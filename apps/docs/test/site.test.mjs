@@ -115,12 +115,12 @@ const footerSlugs = ['quickstart', 'examples', 'security', 'audit', 'schema', 'c
 /** Filhos do guia de middleware, na ordem editorial (depois do overview). */
 const baseMiddlewareSlugs = ['cors', 'rate-limit', 'jwt', 'logger', 'compress', 'helmet', 'request-id', 'cookies', 'timing', 'csrf'];
 /** Guias gerados de src/data/middleware-guides.ts, na ordem da sidebar. */
-const saasMiddlewareSlugs = ['session', 'tenant', 'client-ip', 'body-limit', 'timeout', 'webhook-signature', 'idempotency', 'captcha', 'api-key', 'audit', 'error-reporter', 'etag', 'cache-control', 'locale', 'maintenance', 'basic-auth', 'ip-allow', 'tracing'];
+const saasMiddlewareSlugs = ['session', 'tenant', 'client-ip', 'body-limit', 'timeout', 'webhook-signature', 'idempotency', 'captcha', 'api-key', 'audit', 'error-reporter', 'etag', 'cache-control', 'edge-cache', 'locale', 'maintenance', 'basic-auth', 'ip-allow', 'tracing'];
 const middlewareSlugs = [...baseMiddlewareSlugs, ...saasMiddlewareSlugs];
 const middlewareTitlesEn = ['CORS', 'Rate limiting', 'JWT', 'Request logger', 'Compression', 'Helmet', 'Request ID', 'Cookies', 'Server-Timing', 'CSRF',
-  'Sessions', 'Tenant', 'Client IP', 'Body limit', 'Timeout', 'Webhook signatures', 'Idempotency', 'Captcha', 'API keys', 'Audit trail', 'Error reporter', 'ETag', 'Cache-Control', 'Locale', 'Maintenance mode', 'Basic auth', 'IP allowlist', 'Tracing'];
+  'Sessions', 'Tenant', 'Client IP', 'Body limit', 'Timeout', 'Webhook signatures', 'Idempotency', 'Captcha', 'API keys', 'Audit trail', 'Error reporter', 'ETag', 'Cache-Control', 'Edge cache', 'Locale', 'Maintenance mode', 'Basic auth', 'IP allowlist', 'Tracing'];
 const middlewareTitlesPt = ['CORS', 'Limite de requisições', 'JWT', 'Logger de requisições', 'Compressão', 'Helmet', 'ID de requisição', 'Cookies', 'Server-Timing', 'CSRF',
-  'Sessões', 'Tenant (workspace)', 'IP do cliente', 'Limite de corpo', 'Timeout', 'Assinatura de webhooks', 'Idempotência', 'Captcha', 'Chaves de API', 'Trilha de auditoria', 'Relator de erros', 'ETag', 'Cache-Control', 'Idioma (locale)', 'Modo de manutenção', 'Basic auth', 'Lista de IPs permitidos', 'Tracing'];
+  'Sessões', 'Tenant (workspace)', 'IP do cliente', 'Limite de corpo', 'Timeout', 'Assinatura de webhooks', 'Idempotência', 'Captcha', 'Chaves de API', 'Trilha de auditoria', 'Relator de erros', 'ETag', 'Cache-Control', 'Cache na borda', 'Idioma (locale)', 'Modo de manutenção', 'Basic auth', 'Lista de IPs permitidos', 'Tracing'];
 /** Entradas da sidebar/índice: guias de topo + filhos de middleware. */
 const docEntryCount = slugs.length + middlewareSlugs.length;
 /** Escapa como o Astro faz em expressões de texto. */
@@ -148,11 +148,11 @@ function publicPath(htmlPath) {
 }
 
 // ---------------------------------------------------------------------------
-// Build: 57 páginas (home + índice + 27 guias de topo + 28 filhos de middleware)
+// Build: 58 páginas (home + índice + 27 guias de topo + 29 filhos de middleware)
 // ---------------------------------------------------------------------------
 
-test('o build gera exatamente 57 páginas HTML', () => {
-  assert.equal(allHtmlPaths.length, 57);
+test('o build gera exatamente 58 páginas HTML', () => {
+  assert.equal(allHtmlPaths.length, 58);
   function listHtml(dir, prefix = '') {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const rel = prefix + entry.name;
@@ -1667,7 +1667,7 @@ test('infra: assinaturas reais de storage, logger e tracing em EN e PT-BR', () =
 
 /** Nomes exportados, na mesma ordem de middlewareSlugs. */
 const middlewareNames = ['cors', 'rateLimit', 'jwt', 'logger', 'compress', 'helmet', 'requestId', 'cookies', 'timing', 'csrf',
-  'session', 'tenant', 'clientIp', 'bodyLimit', 'timeout', 'webhookSignature', 'idempotency', 'captcha', 'apiKey', 'audit', 'errorReporter', 'etag', 'cacheControl', 'locale', 'maintenance', 'basicAuth', 'ipAllow', 'tracing'];
+  'session', 'tenant', 'clientIp', 'bodyLimit', 'timeout', 'webhookSignature', 'idempotency', 'captcha', 'apiKey', 'audit', 'errorReporter', 'etag', 'cacheControl', 'edgeCache', 'locale', 'maintenance', 'basicAuth', 'ipAllow', 'tracing'];
 const middlewareSlugOf = (name) => middlewareSlugs[middlewareNames.indexOf(name)];
 const middlewareSections = [
   ['What it does', 'O que faz'],
@@ -1737,6 +1737,7 @@ test('middleware: cada filho publica as seis seções, um exemplo e sua assinatu
     'error-reporter': 'errorReporter(options: ErrorReporterOptions): MiddlewareHandler',
     etag: 'etag(options?: EtagOptions): MiddlewareHandler',
     'cache-control': 'cacheControl(options: CacheControlOptions): MiddlewareHandler',
+    'edge-cache': 'edgeCache(options: EdgeCacheOptions): MiddlewareHandler',
     locale: escapeHtml('locale<TLocale>(options: LocaleOptions<TLocale>): LocaleMiddleware<TLocale>'),
     maintenance: 'maintenance(options: MaintenanceOptions): MiddlewareHandler',
     'basic-auth': 'basicAuth(options: BasicAuthOptions): MiddlewareHandler',

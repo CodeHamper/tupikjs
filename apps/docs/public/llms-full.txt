@@ -1555,6 +1555,52 @@ pnpm --filter @tupik/core --filter @tupik/edge build
 pnpm --filter @tupik/edge smoke:fastly   # node scripts/smoke-fastly.mjs
 ```
 
+## Cloudflare: cache, D1 replicas and placement
+
+Three platform features that cut latency more than any per-request micro-optimization:
+
+**Edge cache for public reads.** `edgeCache` from `@tupik/middleware` answers repeated public reads from
+`caches.default` without running the handler. It decides by what the route declares: only `access: 'public'` routes
+without authentication, without `pii`, `health` or `secret` response fields, and requests without `authorization`
+or `cookie`. The Cache API only works on a custom domain or route; on `*.workers.dev` it stores nothing.
+
+```ts
+import { edgeCache } from '@tupik/middleware';
+
+const catalog = createModule('/catalog')
+  .use(edgeCache({ maxAge: 300 }))
+  .get('/products/:id', { access: 'public', handler: (ctx) => getProduct(ctx.params.id) });
+```
+
+**D1 read replicas.** With read replication enabled on the database (dashboard: D1, Settings, Enable Read
+Replication), queries run on a nearby replica only through the Sessions API. Keep the session's bookmark between
+requests (a header or cookie) so a user reads at least what they wrote:
+
+```ts
+const catalog = createModule('/catalog').get('/products', {
+  access: 'public',
+  handler: async (ctx) => {
+    const env = getEnv<Env>(ctx);
+    const session = env.DB.withSession(ctx.req.headers.get('x-d1-bookmark') ?? 'first-unconstrained');
+    const { results } = await session.prepare('SELECT id, name FROM products').all();
+    ctx.header('x-d1-bookmark', session.getBookmark() ?? '');
+    return { products: results };
+  },
+});
+```
+
+Use `withSession('first-primary')` for writes and for reads that must see the latest data.
+
+**Smart Placement.** A Worker that makes several round trips to one back end (D1, an external API) runs faster near
+that back end than near the user. Turn it on in the Wrangler file and Cloudflare moves the Worker after measuring
+(up to 15 minutes); it only affects `fetch` handlers:
+
+```jsonc
+{ "placement": { "mode": "smart" } }
+```
+
+When the back end is in a known cloud region, `"placement": { "region": "aws:us-east-1" }` places it directly.
+
 ## Cron, queues and email
 
 `createEdgeWorker` also takes the other Worker events. Only the handlers you pass are exported.
@@ -2004,7 +2050,7 @@ MIT
 
 Official universal middlewares for **Tupik**: `cors`, `rateLimit`, `jwt`, `logger`, `compress`, `helmet`, `requestId`, `cookies`, `timing` and `csrf`,
 plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `webhookSignature`, `idempotency`, `captcha`, `apiKey`, `audit`,
-`errorReporter`, `etag`, `cacheControl`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
+`errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
 Web Standards only (WebCrypto, `CompressionStream`), no `node:*` imports. Each middleware lives in its own module (`sideEffects: false`), so
 bundlers keep only what you import. Cloudflare bindings (D1, KV, Durable Objects) are duck-typed: no `cloudflare:workers` import.
 
@@ -2096,6 +2142,7 @@ Secure by default (0.x breaking changes): `rateLimit` needs `trust: 'cloudflare'
 | `errorReporter(options: ErrorReporterOptions): MiddlewareHandler` | Sentry-compatible envelope via `fetch`, redacted with `@tupik/infra`, sent with `waitUntil` when available |
 | `etag(options?: EtagOptions): MiddlewareHandler` | Weak/strong ETag and 304 on `If-None-Match` |
 | `cacheControl(options: CacheControlOptions): MiddlewareHandler` | Per-route value; `no-store` for authenticated requests, writes and errors |
+| `edgeCache(options: EdgeCacheOptions): MiddlewareHandler` | Workers Cache API (`caches.default`) for public reads: only `GET`s of `access: 'public'` routes without authentication and without `pii`/`health`/`secret` response fields, from requests without `authorization` or `cookie`; stores 200s with `s-maxage` through `waitUntil`. Needs a custom domain or route (`*.workers.dev` stores nothing) |
 | `locale<TLocale>(options: LocaleOptions<TLocale>): LocaleMiddleware<TLocale>` | Typed locale from `Accept-Language` |
 | `maintenance(options: MaintenanceOptions): MiddlewareHandler` | 503 + `Retry-After`, with an `allow` rule |
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |
@@ -2642,23 +2689,57 @@ rounds on the same machine (2026-12-02):
 | `hostname` | `'127.0.0.1'` | Bind address |
 | `bodyLimit` | 1 MiB | Larger request bodies get 413 |
 | `onError` | logs the error name | Unexpected failures (the client gets a generic 500) |
-| `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS WebSocket routes next to the Tupik app |
+| `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS routes next to the Tupik app |
+| `webSocket` | `true` | `upgradeWebSocket` through the app on `ws('/*')`; `{ maxPayloadLength }` sets the uWS ceiling (16 MiB); `false` turns it off |
 
 ## Several cores
 
 uWS runs on one thread. On Linux it listens with `SO_REUSEPORT`, so start one process per core (for example with
 `node:cluster`) and call `serveUws` with the same port in each.
 
-## Not supported yet
+## WebSockets
 
-`upgradeWebSocket` from `@tupik/node` does not work here. For WebSockets, register uWS's own `ws` routes on the
-`app` you pass in, or use `@tupik/node`.
+`upgradeWebSocket` from `@tupik/node` works here with the same contract: `serveUws` registers `ws('/*')` next to
+`any('/*')`, the upgrade request runs the whole pipeline (hooks, middleware, `access`, validation) before the 101,
+and only a route that returned `upgradeWebSocket(ctx, handlers, options)` gets a socket. An anonymous client on an
+`authenticated` route gets its 401 as plain HTTP; any other answer (403, 404, 426...) too, and the connection closes.
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { upgradeWebSocket } from '@tupik/node';
+import { serveUws } from '@tupik/uws';
+
+const chat = createModule('', { access: 'authenticated' }).get('/ws', {
+  handler: (ctx) =>
+    upgradeWebSocket(ctx, {
+      message: (ws, data) => ws.send(typeof data === 'string' ? 'echo: ' + data : data),
+    }, { origin: ['https://app.example'] }),
+});
+
+// `verify` is your own token check: it returns the principal or null.
+const app = createApp({ authenticate: (ctx) => verify(ctx.req.headers.get('authorization')) }).register(chat);
+serveUws(app, { port: 3000 });
+```
+
+Handlers get the same `ServerWebSocket` (`send`, `ping`, `close`, `readyState`, `bufferedAmount`, `protocol`);
+`origin` (403), `protocols`, `maxPayload` (default 1 MiB, close 1009), a throwing handler (1011) and `idleTimeout`
+(default 120 s, close 1001, one timer per socket) behave as on `@tupik/node`, and `server.close()` closes open
+sockets with 1001. Differences that come from uWS:
+
+- `maxPayloadLength` (option `webSocket: { maxPayloadLength }`, default 16 MiB) is one ceiling for the whole
+  `ws('/*')` route. Each socket's `maxPayload` is checked below it once uWS has the full message; a message above
+  the ceiling makes uWS drop the connection (the client sees 1006, `close` gets 1006).
+- `closeTimeout` is not used: uWS sends the close frame, calls `close` right away with the server's code and ends
+  the TCP connection itself.
+- Response headers the gates set (cookies, request id) ride on the 101, as on Node. Extensions
+  (permessage-deflate) are not negotiated, as on Node.
+- `webSocket: false` skips the `ws('/*')` route, to register your own uWS `ws` routes on `app`.
 
 ## Key API
 
 | Export | Purpose |
 | --- | --- |
-| `serveUws(app, options?)` | Registers the app on `any('/*')`, listens and returns `{ app, port, close() }` |
+| `serveUws(app, options?)` | Registers the app on `any('/*')` and `ws('/*')`, listens and returns `{ app, port, close() }` |
 | `createUwsHandler(app, options?)` | The `(res, req) => void` handler, to mount on your own uWS routes |
 
 ## License

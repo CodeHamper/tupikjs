@@ -1,7 +1,7 @@
 {
   "name": "@tupik/middleware",
   "version": "1.3.0",
-  "description": "Official universal middlewares for Tupik: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf, plus SaaS middlewares (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, locale, maintenance, basicAuth, ipAllow).",
+  "description": "Official universal middlewares for Tupik: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf, plus SaaS middlewares (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, edgeCache, locale, maintenance, basicAuth, ipAllow).",
   "license": "MIT",
   "keywords": [
     "tupik",

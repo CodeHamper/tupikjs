@@ -57,23 +57,57 @@ rounds on the same machine (2026-12-02):
 | `hostname` | `'127.0.0.1'` | Bind address |
 | `bodyLimit` | 1 MiB | Larger request bodies get 413 |
 | `onError` | logs the error name | Unexpected failures (the client gets a generic 500) |
-| `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS WebSocket routes next to the Tupik app |
+| `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS routes next to the Tupik app |
+| `webSocket` | `true` | `upgradeWebSocket` through the app on `ws('/*')`; `{ maxPayloadLength }` sets the uWS ceiling (16 MiB); `false` turns it off |
 
 ## Several cores
 
 uWS runs on one thread. On Linux it listens with `SO_REUSEPORT`, so start one process per core (for example with
 `node:cluster`) and call `serveUws` with the same port in each.
 
-## Not supported yet
+## WebSockets
 
-`upgradeWebSocket` from `@tupik/node` does not work here. For WebSockets, register uWS's own `ws` routes on the
-`app` you pass in, or use `@tupik/node`.
+`upgradeWebSocket` from `@tupik/node` works here with the same contract: `serveUws` registers `ws('/*')` next to
+`any('/*')`, the upgrade request runs the whole pipeline (hooks, middleware, `access`, validation) before the 101,
+and only a route that returned `upgradeWebSocket(ctx, handlers, options)` gets a socket. An anonymous client on an
+`authenticated` route gets its 401 as plain HTTP; any other answer (403, 404, 426...) too, and the connection closes.
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { upgradeWebSocket } from '@tupik/node';
+import { serveUws } from '@tupik/uws';
+
+const chat = createModule('', { access: 'authenticated' }).get('/ws', {
+  handler: (ctx) =>
+    upgradeWebSocket(ctx, {
+      message: (ws, data) => ws.send(typeof data === 'string' ? 'echo: ' + data : data),
+    }, { origin: ['https://app.example'] }),
+});
+
+// `verify` is your own token check: it returns the principal or null.
+const app = createApp({ authenticate: (ctx) => verify(ctx.req.headers.get('authorization')) }).register(chat);
+serveUws(app, { port: 3000 });
+```
+
+Handlers get the same `ServerWebSocket` (`send`, `ping`, `close`, `readyState`, `bufferedAmount`, `protocol`);
+`origin` (403), `protocols`, `maxPayload` (default 1 MiB, close 1009), a throwing handler (1011) and `idleTimeout`
+(default 120 s, close 1001, one timer per socket) behave as on `@tupik/node`, and `server.close()` closes open
+sockets with 1001. Differences that come from uWS:
+
+- `maxPayloadLength` (option `webSocket: { maxPayloadLength }`, default 16 MiB) is one ceiling for the whole
+  `ws('/*')` route. Each socket's `maxPayload` is checked below it once uWS has the full message; a message above
+  the ceiling makes uWS drop the connection (the client sees 1006, `close` gets 1006).
+- `closeTimeout` is not used: uWS sends the close frame, calls `close` right away with the server's code and ends
+  the TCP connection itself.
+- Response headers the gates set (cookies, request id) ride on the 101, as on Node. Extensions
+  (permessage-deflate) are not negotiated, as on Node.
+- `webSocket: false` skips the `ws('/*')` route, to register your own uWS `ws` routes on `app`.
 
 ## Key API
 
 | Export | Purpose |
 | --- | --- |
-| `serveUws(app, options?)` | Registers the app on `any('/*')`, listens and returns `{ app, port, close() }` |
+| `serveUws(app, options?)` | Registers the app on `any('/*')` and `ws('/*')`, listens and returns `{ app, port, close() }` |
 | `createUwsHandler(app, options?)` | The `(res, req) => void` handler, to mount on your own uWS routes |
 
 ## License

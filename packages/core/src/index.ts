@@ -36,7 +36,7 @@ export type {
   RouteDataClasses,
   SchemaConverter,
 } from './data-classes.js';
-export { inspectRoutes, withTags } from './meta.js';
+export { getRouteMeta, inspectRoutes, withTags } from './meta.js';
 export type { DeclaredRouteMeta, RouteInfo, RouteMeta } from './meta.js';
 export { ACCEPTS_LIGHT_RESPONSE, LIGHT_RESPONSE } from './light-response.js';
 export type { LightResponseData } from './light-response.js';

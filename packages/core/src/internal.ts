@@ -35,6 +35,14 @@ export function setResponseShaper(ctx: object, shaper: ResponseShaper): void {
   if (SHAPE_RESPONSE in ctx) (ctx as ShapeableResponse)[SHAPE_RESPONSE] = shaper;
 }
 
+/** Engine-private slot for the matched route's meta, read through `getRouteMeta`. */
+export const ROUTE_META: unique symbol = Symbol('tupik.routeMeta');
+
+/** Records the matched route's meta on contexts built by `createContext`. */
+export function setRouteMeta(ctx: object, meta: unknown): void {
+  if (ROUTE_META in ctx) (ctx as { [ROUTE_META]: unknown })[ROUTE_META] = meta;
+}
+
 /**
  * Engine-private views of a context's response draft: the status set through
  * `ctx.status()` (`undefined` when never called) and the custom headers

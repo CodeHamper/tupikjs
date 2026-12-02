@@ -2,7 +2,7 @@
 
 Official universal middlewares for **Tupik**: `cors`, `rateLimit`, `jwt`, `logger`, `compress`, `helmet`, `requestId`, `cookies`, `timing` and `csrf`,
 plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `webhookSignature`, `idempotency`, `captcha`, `apiKey`, `audit`,
-`errorReporter`, `etag`, `cacheControl`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
+`errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
 Web Standards only (WebCrypto, `CompressionStream`), no `node:*` imports. Each middleware lives in its own module (`sideEffects: false`), so
 bundlers keep only what you import. Cloudflare bindings (D1, KV, Durable Objects) are duck-typed: no `cloudflare:workers` import.
 
@@ -94,6 +94,7 @@ Secure by default (0.x breaking changes): `rateLimit` needs `trust: 'cloudflare'
 | `errorReporter(options: ErrorReporterOptions): MiddlewareHandler` | Sentry-compatible envelope via `fetch`, redacted with `@tupik/infra`, sent with `waitUntil` when available |
 | `etag(options?: EtagOptions): MiddlewareHandler` | Weak/strong ETag and 304 on `If-None-Match` |
 | `cacheControl(options: CacheControlOptions): MiddlewareHandler` | Per-route value; `no-store` for authenticated requests, writes and errors |
+| `edgeCache(options: EdgeCacheOptions): MiddlewareHandler` | Workers Cache API (`caches.default`) for public reads: only `GET`s of `access: 'public'` routes without authentication and without `pii`/`health`/`secret` response fields, from requests without `authorization` or `cookie`; stores 200s with `s-maxage` through `waitUntil`. Needs a custom domain or route (`*.workers.dev` stores nothing) |
 | `locale<TLocale>(options: LocaleOptions<TLocale>): LocaleMiddleware<TLocale>` | Typed locale from `Accept-Language` |
 | `maintenance(options: MaintenanceOptions): MiddlewareHandler` | 503 + `Retry-After`, with an `allow` rule |
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |

@@ -7,8 +7,8 @@ export const apiMiddlewarePackages: readonly ApiPackage[] = [
     name: '@tupik/middleware',
     id: 'middleware',
     purpose: l(
-      'Official universal middlewares: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf and the SaaS set (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, locale, maintenance, basicAuth, ipAllow, tracing).',
-      'Middlewares universais oficiais: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf e o conjunto de SaaS (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, locale, maintenance, basicAuth, ipAllow, tracing).',
+      'Official universal middlewares: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf and the SaaS set (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, edgeCache, locale, maintenance, basicAuth, ipAllow, tracing).',
+      'Middlewares universais oficiais: cors, rateLimit, jwt, logger, compress, helmet, requestId, cookies, timing, csrf e o conjunto de SaaS (session, tenant, clientIp, bodyLimit, timeout, webhookSignature, idempotency, captcha, apiKey, audit, errorReporter, etag, cacheControl, edgeCache, locale, maintenance, basicAuth, ipAllow, tracing).',
     ),
     exports: [
       { name: 'cors', kind: 'function', sig: '(options?: CorsOptions) => MiddlewareHandler' },
@@ -53,6 +53,8 @@ export const apiMiddlewarePackages: readonly ApiPackage[] = [
       { name: 'errorReporter', kind: 'function', sig: '(options: ErrorReporterOptions) => MiddlewareHandler' },
       { name: 'etag', kind: 'function', sig: '(options?: EtagOptions) => MiddlewareHandler' },
       { name: 'cacheControl', kind: 'function', sig: '(options: CacheControlOptions) => MiddlewareHandler' },
+      { name: 'edgeCache', kind: 'function', sig: '(options: EdgeCacheOptions) => MiddlewareHandler', note: l('Workers Cache API for public routes without personal data; see the Edge cache guide.', 'Cache API do Workers para rotas públicas sem dado pessoal; veja o guia Cache na borda.') },
+      { name: 'EdgeCacheOptions / EdgeCacheStore / EdgeCacheStatus', kind: 'type', note: l('See the Edge cache guide.', 'Veja o guia Cache na borda.') },
       { name: 'locale', kind: 'function', sig: '<TLocale>(options: LocaleOptions<TLocale>) => LocaleMiddleware<TLocale>' },
       { name: 'maintenance', kind: 'function', sig: '(options: MaintenanceOptions) => MiddlewareHandler' },
       { name: 'basicAuth', kind: 'function', sig: '(options: BasicAuthOptions) => MiddlewareHandler' },

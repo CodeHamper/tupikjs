@@ -94,6 +94,26 @@ const workerEvents: readonly WorkerEvent[] = [
   },
 ];
 
+const edgeCacheCode = `import { createModule } from '@tupik/core';
+import { edgeCache } from '@tupik/middleware';
+
+const catalog = createModule('/catalog')
+  .use(edgeCache({ maxAge: 300 }))
+  .get('/products/:id', { access: 'public', handler: (ctx) => getProduct(ctx.params.id) });`;
+
+const d1Sessions = `const catalog = createModule('/catalog').get('/products', {
+  access: 'public',
+  handler: async (ctx) => {
+    const env = getEnv<Env>(ctx);
+    const session = env.DB.withSession(ctx.req.headers.get('x-d1-bookmark') ?? 'first-unconstrained');
+    const { results } = await session.prepare('SELECT id, name FROM products').all();
+    ctx.header('x-d1-bookmark', session.getBookmark() ?? '');
+    return { products: results };
+  },
+});`;
+
+const placement = `{ "placement": { "mode": "smart" } }`;
+
 const deno = `import { createApp, createModule } from 'npm:@tupik/core';
 import { toEdgeHandler } from 'npm:@tupik/edge';
 
@@ -196,6 +216,47 @@ Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
     <code>ForwardableEmailMessageLike</code>. São subconjuntos estruturais dos tipos da Cloudflare, então o pacote não
     depende de <code>@cloudflare/workers-types</code>.
   </p>
+
+  <h2><T en="Cloudflare: cache, D1 replicas and placement" pt="Cloudflare: cache, réplicas do D1 e placement" /></h2>
+  <p lang="en">
+    Three platform features cut latency more than any per-request micro-optimization. The first is the edge cache:
+    <a href="/docs/middleware/edge-cache/"><code>edgeCache</code></a> answers repeated public reads from
+    <code>caches.default</code> without running the handler, and decides by what the route declares (public access
+    without authentication, no personal, health or secret response fields, no credentials on the request). The Cache
+    API only works on a custom domain or route; on <code>*.workers.dev</code> it stores nothing.
+  </p>
+  <p lang="pt-BR">
+    Três recursos da plataforma cortam mais latência do que qualquer microajuste por requisição. O primeiro é o cache na
+    borda: o <a href="/docs/middleware/edge-cache/"><code>edgeCache</code></a> responde leituras públicas repetidas pelo
+    <code>caches.default</code> sem rodar o handler, e decide pelo que a rota declara (acesso público sem autenticação,
+    sem campo pessoal, de saúde ou secreto na resposta, sem credencial na requisição). A Cache API só funciona com
+    domínio próprio ou rota; em <code>*.workers.dev</code> ela não guarda nada.
+  </p>
+  <CodeBlock code={edgeCacheCode} label="catalog.ts" />
+  <p lang="en">
+    D1 read replicas: with read replication enabled on the database (dashboard, D1, Settings), queries run on a nearby
+    replica only through the Sessions API. Keep the bookmark between requests so a user reads at least what they wrote;
+    use <code>withSession('first-primary')</code> for writes and for reads that must see the latest data.
+  </p>
+  <p lang="pt-BR">
+    Réplicas de leitura do D1: com a replicação ligada no banco (painel, D1, Settings), as consultas rodam numa réplica
+    próxima só pela Sessions API. Guarde o bookmark entre requisições para o usuário ler pelo menos o que escreveu; use
+    <code>withSession('first-primary')</code> para escritas e para leituras que precisam do dado mais novo.
+  </p>
+  <CodeBlock code={d1Sessions} label="catalog.ts" />
+  <p lang="en">
+    Smart Placement: a Worker that makes several round trips to one back end (D1, an external API) runs faster near
+    that back end than near the user. Cloudflare moves it after measuring (up to 15 minutes); it only affects
+    <code>fetch</code> handlers. With the back end in a known cloud region, <code>placement.region</code> places it
+    directly.
+  </p>
+  <p lang="pt-BR">
+    Smart Placement: um Worker que faz várias idas e voltas a um back end (D1, uma API externa) roda mais rápido perto
+    desse back end do que perto do usuário. A Cloudflare move o Worker depois de medir (até 15 minutos); só vale para
+    handlers <code>fetch</code>. Com o back end numa região de nuvem conhecida, <code>placement.region</code> já o
+    posiciona.
+  </p>
+  <CodeBlock code={placement} label="wrangler.jsonc" />
 
   <h2>Deno</h2>
   <p lang="en">

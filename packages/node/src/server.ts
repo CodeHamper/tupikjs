@@ -19,6 +19,12 @@ export type { SignalSource } from './fast-path.js';
 
 export { upgradeWebSocket } from './websocket.js';
 export type { ServerWebSocket, UpgradeWebSocketOptions, WebSocketHandlers, WebSocketReadyState } from './websocket.js';
+/**
+ * Driver hooks for other servers (`@tupik/uws`): after the app answered an upgrade request, `takeUpgrade(request)`
+ * returns what `upgradeWebSocket` accepted for that request object, and the response carries `UPGRADE_STATUS`.
+ */
+export { takeUpgrade, UPGRADE_STATUS } from './websocket.js';
+export type { AcceptedUpgrade } from './websocket.js';
 
 /** Minimal universal surface consumed by the Node driver. */
 export interface NodeApp {

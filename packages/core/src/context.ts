@@ -2,7 +2,7 @@ import { RouteFailure } from './catalog.js';
 import { parseCookies, serializeCookie } from './cookies.js';
 import type { CookieOptions } from './cookies.js';
 import type { ResponseShaper } from './data-classes.js';
-import { DEFER_BODY, OWN_HEADERS, OWN_STATUS, SHAPE_RESPONSE } from './internal.js';
+import { DEFER_BODY, OWN_HEADERS, OWN_STATUS, ROUTE_META, SHAPE_RESPONSE } from './internal.js';
 import type { DeferrableBody, ResponseDraft, ShapeableResponse } from './internal.js';
 import { acceptsLightResponse, createLightResponse, lightStatus } from './light-response.js';
 import type { RedirectStatus, RequestLike, RuntimeBindings, TupikContext } from './types.js';
@@ -92,6 +92,7 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   /** Set by the access guard; `null` until (and unless) `authenticate` ran. */
   principal: unknown = null;
   [SHAPE_RESPONSE]: ResponseShaper | undefined = undefined;
+  [ROUTE_META]: unknown = undefined;
   #cookies: Record<string, string> | undefined = undefined;
   /** `undefined` until `status()` is called (200 for bodies, 204 for `undefined`). */
   #statusCode: number | undefined = undefined;

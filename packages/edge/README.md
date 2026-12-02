@@ -83,6 +83,52 @@ pnpm --filter @tupik/core --filter @tupik/edge build
 pnpm --filter @tupik/edge smoke:fastly   # node scripts/smoke-fastly.mjs
 ```
 
+## Cloudflare: cache, D1 replicas and placement
+
+Three platform features that cut latency more than any per-request micro-optimization:
+
+**Edge cache for public reads.** `edgeCache` from `@tupik/middleware` answers repeated public reads from
+`caches.default` without running the handler. It decides by what the route declares: only `access: 'public'` routes
+without authentication, without `pii`, `health` or `secret` response fields, and requests without `authorization`
+or `cookie`. The Cache API only works on a custom domain or route; on `*.workers.dev` it stores nothing.
+
+```ts
+import { edgeCache } from '@tupik/middleware';
+
+const catalog = createModule('/catalog')
+  .use(edgeCache({ maxAge: 300 }))
+  .get('/products/:id', { access: 'public', handler: (ctx) => getProduct(ctx.params.id) });
+```
+
+**D1 read replicas.** With read replication enabled on the database (dashboard: D1, Settings, Enable Read
+Replication), queries run on a nearby replica only through the Sessions API. Keep the session's bookmark between
+requests (a header or cookie) so a user reads at least what they wrote:
+
+```ts
+const catalog = createModule('/catalog').get('/products', {
+  access: 'public',
+  handler: async (ctx) => {
+    const env = getEnv<Env>(ctx);
+    const session = env.DB.withSession(ctx.req.headers.get('x-d1-bookmark') ?? 'first-unconstrained');
+    const { results } = await session.prepare('SELECT id, name FROM products').all();
+    ctx.header('x-d1-bookmark', session.getBookmark() ?? '');
+    return { products: results };
+  },
+});
+```
+
+Use `withSession('first-primary')` for writes and for reads that must see the latest data.
+
+**Smart Placement.** A Worker that makes several round trips to one back end (D1, an external API) runs faster near
+that back end than near the user. Turn it on in the Wrangler file and Cloudflare moves the Worker after measuring
+(up to 15 minutes); it only affects `fetch` handlers:
+
+```jsonc
+{ "placement": { "mode": "smart" } }
+```
+
+When the back end is in a known cloud region, `"placement": { "region": "aws:us-east-1" }` places it directly.
+
 ## Cron, queues and email
 
 `createEdgeWorker` also takes the other Worker events. Only the handlers you pass are exported.

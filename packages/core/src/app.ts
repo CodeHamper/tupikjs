@@ -8,7 +8,7 @@ import { createContext } from './context.js';
 import type { ResponseMode, SchemaConverter } from './data-classes.js';
 import { HttpError } from './errors.js';
 import { allowHeader, encodeRoutePath, finalize, internalErrorResponse, jsonError, pathnameOf } from './http.js';
-import { deferBody, isThenable, promised, setResponseShaper, withContextHeaders } from './internal.js';
+import { deferBody, isThenable, promised, setResponseShaper, setRouteMeta, withContextHeaders } from './internal.js';
 import { Lifecycle } from './lifecycle.js';
 import type { ErrorHook, RequestHook, SendHook, ShutdownHook, StartupHook } from './lifecycle.js';
 import type { ModuleBuilder } from './module.js';
@@ -305,6 +305,7 @@ export class TupikApp<
       authenticate: this.#settings.authenticate,
     });
     if (entry.shaper !== undefined) setResponseShaper(ctx, entry.shaper);
+    if (matched !== undefined) setRouteMeta(ctx, matched.route.meta);
 
     try {
       if (params === undefined) {

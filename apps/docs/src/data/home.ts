@@ -161,7 +161,7 @@ export const runtimes: readonly Runtime[] = [
     pkg: '@tupik/uws',
     entry: 'serveUws(app, { port })',
     status: 'verified',
-    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as @tupik/node, about 35% more requests per second.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do @tupik/node, cerca de 35% mais requisições por segundo.'),
+    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as @tupik/node, WebSocket included, about 35% more requests per second.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do @tupik/node, WebSocket incluso, cerca de 35% mais requisições por segundo.'),
   },
   {
     name: 'Cloudflare Workers',
@@ -204,7 +204,7 @@ export const packageRows: readonly PackageRow[] = [
   { name: '@tupik/hono', role: l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota') },
   { name: '@tupik/client', role: l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket') },
   { name: '@tupik/openapi', role: l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map') },
-  { name: '@tupik/middleware', role: l('28 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, tracing and more', '28 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, tracing e outros') },
+  { name: '@tupik/middleware', role: l('29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing and more', '29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing e outros') },
   { name: '@tupik/infra', role: l('Storage, JSON logger with redaction, trace helpers', 'Storage, logger JSON com redação, helpers de trace') },
   { name: '@tupik/env', role: l('Env vars, secrets and bindings validated at startup', 'Variáveis, segredos e bindings validados na subida') },
   { name: '@tupik/password', role: l('Argon2id in WebAssembly for Workers, Node.js and Bun', 'Argon2id em WebAssembly para Workers, Node.js e Bun') },

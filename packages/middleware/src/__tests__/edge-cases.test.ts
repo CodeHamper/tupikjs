@@ -34,6 +34,7 @@ describe('package barrel', () => {
       'cookies',
       'cors',
       'csrf',
+      'edgeCache',
       'errorReporter',
       'etag',
       'generateApiKey',

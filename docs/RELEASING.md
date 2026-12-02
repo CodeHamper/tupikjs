@@ -158,8 +158,10 @@ is published by hand and then linked. The release workflow publishes every other
 new one. From a clean checkout of the released `main`:
 
 ```bash
-pnpm install --frozen-lockfile && pnpm --filter <name> build
-cd packages/<dir> && npm publish --access public   # browser approval, once
+pnpm install --frozen-lockfile && pnpm --filter <name>... build
+# `pnpm pack` turns `workspace:^` into real ranges; a bare `npm publish` in the folder would not.
+cd packages/<dir> && pnpm pack --pack-destination /tmp
+npm publish /tmp/<tarball>.tgz --access public   # browser approval, once
 npm trust github <name> --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
 ```
 

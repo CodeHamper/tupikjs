@@ -568,6 +568,39 @@ const pub = createModule('/public')
     whenNot: l('It does not add Vary: if the body changes with a header (language, auth), add <code>Vary</code> yourself before caching publicly.', 'Ele não adiciona Vary: se o corpo muda com um header (idioma, auth), adicione <code>Vary</code> antes de fazer cache público.'),
   },
   {
+    name: 'edgeCache',
+    slug: 'edge-cache',
+    title: l('Edge cache', 'Cache na borda'),
+    description: l('Serve public reads from the Cloudflare edge cache, decided by what each route declares.', 'Sirva leituras públicas do cache da borda da Cloudflare, decidido pelo que cada rota declara.'),
+    summary: l('Workers Cache API for public routes only.', 'Cache API do Workers só para rotas públicas.'),
+    lead: l('Answer repeated public reads from the edge without running the handler, and never cache a personal or authenticated response.', 'Responda leituras públicas repetidas pela borda sem rodar o handler, e nunca guarde uma resposta pessoal ou autenticada.'),
+    signature: 'edgeCache(options: EdgeCacheOptions): MiddlewareHandler',
+    what: l(
+      'A hit answers before the handler runs; a miss runs it and stores a copy with <code>waitUntil</code>, so the response is not delayed. The route decides, not a list of paths: only <code>GET</code>s of routes whose <code>access</code> is <code>\'public\'</code> with no authentication (an optional one could answer per user), whose response schema has no <code>pii</code>, <code>health</code> or <code>secret</code> field, from requests without <code>authorization</code> or <code>cookie</code>. Only 200s without <code>set-cookie</code>, <code>private</code>, <code>no-store</code>, <code>no-cache</code> or <code>vary: *</code> are stored. The stored copy gets <code>s-maxage</code>; a hit answers with the <code>cache-control</code> the app sent.',
+      'Um acerto responde antes de o handler rodar; uma falta roda o handler e guarda uma cópia com <code>waitUntil</code>, sem atrasar a resposta. Quem decide é a rota, não uma lista de caminhos: só <code>GET</code> de rotas com <code>access</code> <code>\'public\'</code> sem autenticação (uma opcional poderia responder por usuário), cujo schema de resposta não tem campo <code>pii</code>, <code>health</code> ou <code>secret</code>, de requisições sem <code>authorization</code> nem <code>cookie</code>. Só respostas 200 sem <code>set-cookie</code>, <code>private</code>, <code>no-store</code>, <code>no-cache</code> ou <code>vary: *</code> são guardadas. A cópia guardada recebe <code>s-maxage</code>; um acerto responde com o <code>cache-control</code> que o app enviou.',
+    ),
+    order: l('Register it after the rate limiter (hits still count) and before the routes it should cover, on the app or on a module.', 'Registre depois do limitador de requisições (os acertos continuam contando) e antes das rotas que ele deve cobrir, no app ou num módulo.'),
+    example: `import { createModule } from '@tupik/core';
+import { edgeCache } from '@tupik/middleware';
+
+const catalog = createModule('/catalog')
+  .use(edgeCache({ maxAge: 300 })) // «5 minutes at the edge|5 minutos na borda»
+  .get('/products/:id', { access: 'public', schema: { response: { 200: Product } }, handler: (ctx) => getProduct(ctx.params.id) });`,
+    options: [
+      opt('maxAge', 'number', 'Required. Seconds a stored response stays fresh (s-maxage).', 'Obrigatório. Segundos em que a resposta guardada vale (s-maxage).'),
+      opt('cache', 'EdgeCacheStore', 'caches.default when the runtime has it; elsewhere nothing is cached.', 'caches.default quando o runtime tem; fora dele nada é guardado.'),
+      opt('key', '(ctx) => string', 'The request URL, path and query.', 'A URL da requisição, caminho e query.'),
+      opt('header', 'boolean', 'false. true adds x-tupik-cache: HIT, MISS or BYPASS.', 'false. true adiciona x-tupik-cache: HIT, MISS ou BYPASS.'),
+    ],
+    shape: 'interface EdgeCacheOptions { maxAge: number; cache?; key?; header? }',
+    errors: [
+      l('A <code>maxAge</code> that is not a positive whole number throws at creation.', 'Um <code>maxAge</code> que não seja número inteiro positivo lança na criação.'),
+      l('The Workers Cache API works only on a custom domain or route: on <code>*.workers.dev</code> it stores nothing.', 'A Cache API do Workers só funciona com domínio próprio ou rota: em <code>*.workers.dev</code> ela não guarda nada.'),
+      l('Each Cloudflare data center keeps its own copy; there is no global purge from here.', 'Cada data center da Cloudflare guarda sua cópia; não há purga global por aqui.'),
+    ],
+    whenNot: l('For data that must be fresh on every read (stock, balances), keep the route uncached; for per-user responses the middleware already bypasses, so there is nothing to configure.', 'Para dado que precisa estar fresco em toda leitura (estoque, saldo), deixe a rota sem cache; respostas por usuário o middleware já ignora, sem nada a configurar.'),
+  },
+  {
     name: 'locale',
     slug: 'locale',
     title: l('Locale', 'Idioma (locale)'),

@@ -1,6 +1,7 @@
 import type { AccessKind, AuthLevel } from './access.js';
 import type { ErrorDefinition } from './catalog.js';
 import type { RouteDataClasses } from './data-classes.js';
+import { ROUTE_META } from './internal.js';
 import type { CompiledRoute, HTTPMethod, MiddlewareHandler, RouteSchema } from './types.js';
 
 /**
@@ -62,4 +63,13 @@ export function inspectRoutes<TDeps extends Record<string, unknown>>(app: { read
       ? { method: route.method, path: route.path, meta: route.meta }
       : { method: route.method, path: route.path, schema: route.schema, meta: route.meta },
   );
+}
+
+/**
+ * Meta of the route that matched this request (access rule, auth level, data classes, tags), so a middleware can
+ * decide by what the route declares: `getRouteMeta(ctx)?.access === 'public'`. `undefined` when no route matched
+ * (404/405) or for a context the engine did not build.
+ */
+export function getRouteMeta(ctx: object): RouteMeta | undefined {
+  return (ctx as { [ROUTE_META]?: RouteMeta })[ROUTE_META];
 }

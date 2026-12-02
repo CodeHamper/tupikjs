@@ -98,3 +98,5 @@ export { errorReporter } from './error-reporter.js';
 export type { ErrorReporterOptions } from './error-reporter.js';
 export { tracing, setTraceAttributes, getTraceparent } from './tracing.js';
 export type { TraceableRoute, TracingMiddlewareOptions } from './tracing.js';
+export { edgeCache } from './edge-cache.js';
+export type { EdgeCacheOptions, EdgeCacheStatus, EdgeCacheStore } from './edge-cache.js';
