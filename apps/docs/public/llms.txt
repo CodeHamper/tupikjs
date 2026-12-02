@@ -43,4 +43,3 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 - [README](https://github.com/CodeHamper/tupikjs/blob/main/README.md): overview, minimal example and status
 - [Security policy](https://github.com/CodeHamper/tupikjs/blob/main/SECURITY.md): Tupik exists to make APIs harder to get wrong, so security reports get priority over feature work.
 - [Contributing to Tupik](https://github.com/CodeHamper/tupikjs/blob/main/CONTRIBUTING.md): Thanks for helping.
-- [Roadmap after 1.0](https://github.com/CodeHamper/tupikjs/blob/main/ROADMAP.md): Tupik is an API framework where the security rules people forget (access, ownership, validation, personal data, rate limits) are enforced by types, startup checks and CI tools, on Node.js, Bun and Cloudflare Workers.

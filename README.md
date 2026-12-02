@@ -6,8 +6,7 @@
 
 Tupik is a TypeScript web framework that is secure by construction: every route declares who may call it, validates its input and classifies the sensitive data it handles, so an API does not leak data by omission, even when the code is written by an AI assistant.
 
-**Version 1.0.0** is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The public API follows semver: see the [changelog](CHANGELOG.md) and the
-[roadmap](ROADMAP.md).
+**Version 1.0.0** is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The public API follows semver: see the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -110,7 +109,7 @@ through `@tupik/edge` but are not supported yet.
 - Documentation: [tupik.org/docs](https://tupik.org/docs/)
 - Examples you can run: [`examples/`](examples)
 - For AI assistants: [`skills/tupik/SKILL.md`](skills/tupik/SKILL.md), [`llms.txt`](https://tupik.org/llms.txt)
-- [Changelog](CHANGELOG.md), [security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md), [roadmap](ROADMAP.md)
+- [Changelog](CHANGELOG.md), [security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md)
 
 ## License
 

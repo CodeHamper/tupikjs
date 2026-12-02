@@ -56,7 +56,7 @@ export function sources() {
     readme: 'README.md',
     skill: ['skills/tupik/SKILL.md', ...mdFiles('skills/tupik/references')],
     packages,
-    project: ['SECURITY.md', 'CONTRIBUTING.md', 'ROADMAP.md'].filter((path) => existsSync(join(ROOT, path))),
+    project: ['SECURITY.md', 'CONTRIBUTING.md'].filter((path) => existsSync(join(ROOT, path))),
   };
 }
 
