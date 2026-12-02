@@ -2309,12 +2309,16 @@ Only Argon2id v1.3 is read and written. Hashes from `argon2`, `@node-rs/argon2`,
 
 ## Cost and the Workers CPU limit
 
-Measured on Node.js 24 (x86-64, this WASM build, one hash at a time; native `@node-rs/argon2` for comparison):
+CPU time per hash or verification, one at a time. Node.js 24 on x86-64 (native `@node-rs/argon2` for
+comparison), and a deployed Cloudflare Worker using the published 1.1.0 package (CPU time reported by
+`wrangler tail`, 2026-12-02):
 
-| Profile | m / t / p | WASM | Native |
-| --- | --- | --- | --- |
-| `owasp` | 19456 KiB / 2 / 1 | ~40 to 55 ms | ~25 ms |
-| `light` | 4096 KiB / 1 / 1 | ~4 to 6 ms | ~2 ms |
+| Profile | m / t / p | WASM on Node.js | WASM on Workers | Native on Node.js |
+| --- | --- | --- | --- | --- |
+| `owasp` | 19456 KiB / 2 / 1 | ~40 to 55 ms | ~40 to 60 ms | ~25 ms |
+| `light` | 4096 KiB / 1 / 1 | ~4 to 6 ms | ~6 to 9 ms | ~2 ms |
+
+A sign-in that hashes once and verifies once costs about twice the per-operation figure.
 
 Cloudflare Workers count **CPU time** per request: **10 ms on the free plan**, 30 s by default on the paid plan.
 `owasp` does not fit the free plan (the request fails with "exceeded CPU"); on the paid plan it is fine.

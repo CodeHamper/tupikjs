@@ -130,10 +130,10 @@ const passwordGuide: ContentGuide = {
       l('Cost and the Workers CPU limit', 'Custo e o limite de CPU do Workers'),
       table(
         l('Hash cost per profile', 'Custo do hash por perfil'),
-        [l('Profile', 'Perfil'), l('m / t / p', 'm / t / p'), l('WASM (Node.js 24)', 'WASM (Node.js 24)'), l('Native @node-rs/argon2', 'Nativo @node-rs/argon2')],
+        [l('Profile', 'Perfil'), l('m / t / p', 'm / t / p'), l('WASM (Node.js 24)', 'WASM (Node.js 24)'), l('WASM (Cloudflare Worker)', 'WASM (Cloudflare Worker)'), l('Native @node-rs/argon2', 'Nativo @node-rs/argon2')],
         [
-          ['<code>owasp</code>', '19456 KiB / 2 / 1', l('about 40 to 55 ms', 'cerca de 40 a 55 ms'), l('about 25 ms', 'cerca de 25 ms')],
-          ['<code>light</code>', '4096 KiB / 1 / 1', l('about 4 to 6 ms', 'cerca de 4 a 6 ms'), l('about 2 ms', 'cerca de 2 ms')],
+          ['<code>owasp</code>', '19456 KiB / 2 / 1', l('about 40 to 55 ms', 'cerca de 40 a 55 ms'), l('about 40 to 60 ms', 'cerca de 40 a 60 ms'), l('about 25 ms', 'cerca de 25 ms')],
+          ['<code>light</code>', '4096 KiB / 1 / 1', l('about 4 to 6 ms', 'cerca de 4 a 6 ms'), l('about 6 to 9 ms', 'cerca de 6 a 9 ms'), l('about 2 ms', 'cerca de 2 ms')],
         ],
       ),
       p(
@@ -141,8 +141,8 @@ const passwordGuide: ContentGuide = {
         'Medido em 2026-12-01, Node.js 24.21.0, x86-64, um hash por vez, com a máquina carregada: leia os números como faixas. O Workers cobra <strong>tempo de CPU</strong> por requisição: 10 ms no plano grátis, 30 s por padrão nos pagos. O <code>owasp</code> não cabe no plano grátis. O <code>light</code> cabe, mas cada tentativa contra um banco vazado fica cerca de 10 vezes mais barata, abaixo do mínimo da OWASP. Use <code>light</code> só se o plano obrigar e depois troque o alvo para <code>owasp</code>: o <code>needsRehash</code> devolve <code>true</code> para os hashes antigos e atualiza cada usuário no próximo login. Limite a taxa das rotas de login em qualquer caso.',
       ),
       note(
-        'Not yet measured on a real Worker: the CPU time there may differ from Node.js.',
-        'Ainda não medido num Worker real: o tempo de CPU lá pode diferir do Node.js.',
+        'The Worker column was measured on 2026-12-02 on a deployed Worker that installed the published 1.1.0 package, with the CPU time reported by <code>wrangler tail</code>. Each figure is one hash or one verification; a sign-in that hashes and verifies costs about twice as much.',
+        'A coluna do Worker foi medida em 2026-12-02 num Worker publicado que instalou o pacote 1.1.0 do npm, com o tempo de CPU informado pelo <code>wrangler tail</code>. Cada número é um hash ou uma verificação; um login que gera e confere o hash custa cerca do dobro.',
       ),
     ),
     section(
