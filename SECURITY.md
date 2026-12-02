@@ -4,7 +4,7 @@ Tupik exists to make APIs harder to get wrong, so security reports get priority 
 
 ## Supported versions
 
-Tupik 1.0.0 is published on npm. All `@tupik/*` packages and `create-tupik` share one version, so a version
+Tupik 1.1.0 is published on npm. All `@tupik/*` packages and `create-tupik` share one version, so a version
 number means the same thing for every package. Security fixes land in the latest `1.x` release; upgrade within
 the major to get them. Versions before 1.0 are not patched.
 

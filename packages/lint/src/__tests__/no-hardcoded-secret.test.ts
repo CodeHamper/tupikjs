@@ -38,6 +38,7 @@ describe('tupik/no-hardcoded-secret', () => {
     ['header name', `const authHeader = 'Authorization'; const apiKeyHeader = 'x-api-key';`],
     ['random string under a neutral name', `const requestId = 'q8Zr2LmX9vKp4TnW7sYb';`],
     ['sentence', `const passwordHint = 'Use at least twelve characters please';`],
+    ['CSS custom property under a token name', `const bot = { corToken: '--bot-qualificador', tokenVar: '--color-primary-strong' };`],
     ['test publishable key', `const pk = ${JSON.stringify(fake('pk_', 'test_', '51H8aB2cD3eF4gH5iJ6kL7'))};`],
   ];
 

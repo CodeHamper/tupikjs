@@ -28,6 +28,8 @@ const DESCRIPTOR_NAME = /(url|uri|endpoint|path|name|field|header|label|type|pre
 const PLACEHOLDER = /^(x+|\*+|\.+|changeme|change[-_]me|replace[-_]?me|your[-_ ].*|<.*>|\$\{.*\}|example.*|dummy.*|placeholder|todo|test)$|:\/\/|^[./~]|\s/i;
 /** An environment variable name (`JWT_SECRET`), not its value. */
 const ENV_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
+/** A CSS custom property (`--color-primary`), the usual value of a design "token". */
+const CSS_VARIABLE = /^--[A-Za-z0-9-]+$/;
 const MIN_SECRET_LENGTH = 16;
 const MIN_ENTROPY_BITS = 3.5;
 
@@ -48,7 +50,13 @@ function knownFormat(value: string): string | undefined {
 }
 
 function looksRandom(value: string): boolean {
-  return value.length >= MIN_SECRET_LENGTH && !PLACEHOLDER.test(value) && !ENV_NAME.test(value) && entropy(value) >= MIN_ENTROPY_BITS;
+  return (
+    value.length >= MIN_SECRET_LENGTH &&
+    !PLACEHOLDER.test(value) &&
+    !ENV_NAME.test(value) &&
+    !CSS_VARIABLE.test(value) &&
+    entropy(value) >= MIN_ENTROPY_BITS
+  );
 }
 
 /** `(name, value)` pairs: declarations, properties, assignments, defaults and class fields. */

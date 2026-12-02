@@ -414,6 +414,11 @@
   font-size: 0.86rem;
 }
 
+.runtime__link {
+  align-self: flex-start;
+  font-size: 0.86rem;
+}
+
 .runtime__status {
   display: flex;
   align-items: center;

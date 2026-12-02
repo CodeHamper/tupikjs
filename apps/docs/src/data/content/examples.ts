@@ -1,49 +1,58 @@
-import { REPO_URL } from '../site';
+import { EXAMPLES_URL, REPO_URL } from '../site';
 import { l, type Localized } from '../i18n';
 import { note, p, section, table, type ContentGuide } from '../guide-blocks';
 
 /** Um app de exemplo em tupik-monorepo/examples/<name>. */
 export interface ExampleApp {
   name: string;
+  /** Pasta do exemplo no repositório público. */
+  url: string;
   summary: Localized;
   /** Guias que o exemplo põe em prática. */
   docs: readonly string[];
 }
 
+const example = (name: string, summary: Localized, docs: readonly string[]): ExampleApp => ({
+  name,
+  url: `${EXAMPLES_URL}/${name}`,
+  summary,
+  docs,
+});
+
 export const exampleApps: readonly ExampleApp[] = [
-  {
-    name: 'minimal',
-    summary: l('Node.js. Public routes with validated input, a typed error and one route that needs a signed-in user.', 'Node.js. Rotas públicas com entrada validada, um erro tipado e uma rota que exige usuário logado.'),
-    docs: ['quickstart', 'security'],
-  },
-  {
-    name: 'saas-workers-d1',
-    summary: l(
+  example(
+    'minimal',
+    l('Node.js. Public routes with validated input, a typed error and one route that needs a signed-in user.', 'Node.js. Rotas públicas com entrada validada, um erro tipado e uma rota que exige usuário logado.'),
+    ['quickstart', 'security'],
+  ),
+  example(
+    'saas-workers-d1',
+    l(
       'Cloudflare Workers and D1. Session, CSRF, tenant, owner (BOLA), data classes, Argon2id, Durable Object rate limit, OpenAPI, typed client and data subject requests.',
       'Cloudflare Workers com D1. Sessão, CSRF, tenant, dono (BOLA), classes de dado, Argon2id, rate limit com Durable Object, OpenAPI, cliente tipado e pedidos do titular.',
     ),
-    docs: ['recipes/multi-tenant', 'recipes/d1-drizzle', 'recipes/session-csrf'],
-  },
-  {
-    name: 'webhooks',
-    summary: l('Node.js. GitHub and Stripe signatures, replay window, delivery dedup and <code>Idempotency-Key</code>.', 'Node.js. Assinaturas do GitHub e do Stripe, janela contra replay, deduplicação de entrega e <code>Idempotency-Key</code>.'),
-    docs: ['recipes/webhooks', 'middleware/webhook-signature', 'middleware/idempotency'],
-  },
-  {
-    name: 'realtime',
-    summary: l('Node.js. SSE that resumes from <code>Last-Event-ID</code> and WebSocket, both with client reconnection.', 'Node.js. SSE que retoma do <code>Last-Event-ID</code> e WebSocket, os dois com reconexão no cliente.'),
-    docs: ['client'],
-  },
-  {
-    name: 'hono-mount',
-    summary: l('Any Hono runtime. A Tupik module inside an existing Hono app, with fallthrough to the Hono routes not moved yet.', 'Qualquer runtime do Hono. Um módulo Tupik dentro de um app Hono existente, com fallthrough para as rotas Hono ainda não migradas.'),
-    docs: ['hono'],
-  },
-  {
-    name: 'mcp-server',
-    summary: l('Node.js. Routes as MCP tools: access applies, and <code>pii</code> and <code>health</code> fields never reach the model.', 'Node.js. Rotas como ferramentas MCP: o access vale, e campos <code>pii</code> e <code>health</code> nunca chegam ao modelo.'),
-    docs: ['mcp', 'recipes/mcp'],
-  },
+    ['recipes/multi-tenant', 'recipes/d1-drizzle', 'recipes/session-csrf'],
+  ),
+  example(
+    'webhooks',
+    l('Node.js. GitHub and Stripe signatures, replay window, delivery dedup and <code>Idempotency-Key</code>.', 'Node.js. Assinaturas do GitHub e do Stripe, janela contra replay, deduplicação de entrega e <code>Idempotency-Key</code>.'),
+    ['recipes/webhooks', 'middleware/webhook-signature', 'middleware/idempotency'],
+  ),
+  example(
+    'realtime',
+    l('Node.js. SSE that resumes from <code>Last-Event-ID</code> and WebSocket, both with client reconnection.', 'Node.js. SSE que retoma do <code>Last-Event-ID</code> e WebSocket, os dois com reconexão no cliente.'),
+    ['client'],
+  ),
+  example(
+    'hono-mount',
+    l('Any Hono runtime. A Tupik module inside an existing Hono app, with fallthrough to the Hono routes not moved yet.', 'Qualquer runtime do Hono. Um módulo Tupik dentro de um app Hono existente, com fallthrough para as rotas Hono ainda não migradas.'),
+    ['hono'],
+  ),
+  example(
+    'mcp-server',
+    l('Node.js. Routes as MCP tools: access applies, and <code>pii</code> and <code>health</code> fields never reach the model.', 'Node.js. Rotas como ferramentas MCP: o access vale, e campos <code>pii</code> e <code>health</code> nunca chegam ao modelo.'),
+    ['mcp', 'recipes/mcp'],
+  ),
 ];
 
 const docLinks = (slugs: readonly string[]): string =>
@@ -62,7 +71,7 @@ export const examplesGuides: readonly ContentGuide[] = [
         table(
           l('Example apps', 'Apps de exemplo'),
           [l('Folder', 'Pasta'), l('What it shows', 'O que mostra'), l('Related guides', 'Guias relacionados')],
-          exampleApps.map((app) => [`<code>examples/${app.name}</code>`, app.summary, docLinks(app.docs)]),
+          exampleApps.map((app) => [`<a href="${app.url}"><code>examples/${app.name}</code></a>`, app.summary, docLinks(app.docs)]),
         ),
       ),
       section(

@@ -1,5 +1,5 @@
 import type { RuntimeBindings } from '@tupik/core';
-import type { EdgeApp, EdgeHandler } from './types.js';
+import type { EdgeApp, EdgeHandler, EdgeWorker, EdgeWorkerHandlers, QueueBatchHandler, QueueConsumer } from './types.js';
 
 /** Zero-conversion Fetch adapter for Edge runtimes (Cloudflare, Fastly, Deno). */
 export function toEdgeHandler<TEnv = unknown>(app: EdgeApp): EdgeHandler<TEnv> {
@@ -7,11 +7,41 @@ export function toEdgeHandler<TEnv = unknown>(app: EdgeApp): EdgeHandler<TEnv> {
 }
 
 /**
- * Worker-style module export: `export default createEdgeWorker<Env>(app);`.
- * Cloudflare calls `fetch(request, env, ctx)`; both reach handlers as `ctx.runtime`.
+ * Worker-style module export: `export default createEdgeWorker<Env>(app, { scheduled, queue, email });`.
+ * Cloudflare calls `fetch(request, env, ctx)`; both reach handlers as `ctx.runtime`. Only the handlers
+ * you pass are exported, so Cloudflare never sees a `queue` or `scheduled` the Worker does not have.
  */
-export function createEdgeWorker<TEnv = unknown>(app: EdgeApp): { fetch: EdgeHandler<TEnv> } {
-  return { fetch: toEdgeHandler<TEnv>(app) };
+export function createEdgeWorker<TEnv = unknown>(app: EdgeApp, handlers: EdgeWorkerHandlers<TEnv> = {}): EdgeWorker<TEnv> {
+  const { scheduled, queue, email } = handlers;
+  return {
+    fetch: toEdgeHandler<TEnv>(app),
+    ...(scheduled === undefined ? {} : { scheduled }),
+    ...(queue === undefined ? {} : { queue: typeof queue === 'function' ? queue : consumeEachMessage(queue) }),
+    ...(email === undefined ? {} : { email }),
+  };
+}
+
+/** Turns a per-message consumer into a batch handler that acks or retries each message on its own. */
+function consumeEachMessage<TEnv>(consumer: QueueConsumer<TEnv>): QueueBatchHandler<TEnv> {
+  const retryOptions = consumer.retryDelaySeconds === undefined ? undefined : { delaySeconds: consumer.retryDelaySeconds };
+  return async (batch, env, ctx) => {
+    for (const message of batch.messages) {
+      try {
+        await consumer.message(message.body, message, env, ctx);
+        message.ack();
+      } catch (error) {
+        message.retry(retryOptions);
+        const failure = { queue: batch.queue, messageId: message.id, attempts: message.attempts };
+        if (consumer.onError !== undefined) consumer.onError(error, failure);
+        // The error name only: error messages and bodies can carry personal data or tokens.
+        else console.error(`[tupik] queue ${failure.queue} message ${failure.messageId} failed (attempt ${failure.attempts}): ${errorName(error)}`);
+      }
+    }
+  };
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
 }
 
 /**

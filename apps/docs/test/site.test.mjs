@@ -5,6 +5,10 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+/** Versão publicada (todos os pacotes andam juntos); os textos do site anunciam esta versão. */
+const VERSION = JSON.parse(readFileSync(new URL('../../../packages/core/package.json', import.meta.url), 'utf8')).version;
+const VERSION_RE = VERSION.replace(/\./g, '\\.');
+
 const docsDir = fileURLToPath(new URL('..', import.meta.url));
 const distDir = join(docsDir, 'dist');
 
@@ -185,7 +189,7 @@ test('o GitHub aponta apenas para github.com/CodeHamper/tupikjs', () => {
     const html = readDistHtml(path);
     assert.ok(html.includes('https://github.com/CodeHamper/tupikjs'), `link do GitHub ausente em ${path}`);
     const others = (html.match(/https:\/\/github\.com\/[^"'\s<]*/g) ?? []).filter(
-      (url) => url !== 'https://github.com/CodeHamper/tupikjs',
+      (url) => url !== 'https://github.com/CodeHamper/tupikjs' && !url.startsWith('https://github.com/CodeHamper/tupikjs/'),
     );
     assert.deepEqual(others, [], `links GitHub inesperados em ${path}`);
   }
@@ -384,7 +388,7 @@ test('todas as páginas compartilham header com mascote, wordmark, badge de vers
     assert.ok(header, `header ausente em ${path}`);
     assert.match(header, /<img[^>]+src="\/mascot-tupi\.svg"/, `mascote ausente do header em ${path}`);
     assert.match(header, /class="brand__word"[^>]*>tupik/, `wordmark ausente em ${path}`);
-    assert.match(header, /class="badge"[^>]*>v1\.0\.0</, `badge de versão ausente em ${path}`);
+    assert.match(header, new RegExp(`class="badge"[^>]*>v${VERSION_RE}<`), `badge de versão ausente em ${path}`);
     const nav = header.match(/<nav[^>]*class="site-nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
     for (const [href, label] of [
       ['/docs/', 'Docs'],
@@ -769,7 +773,7 @@ test('home: instalação copiável sem chrome falso de terminal', () => {
   for (const fake of ['$ tupik --features', '$ tupik runtimes', '$ tupik --version', '~/my-api', 'terminal__dots', 'terminal__bar']) {
     assert.ok(!html.includes(fake), 'chrome falso de terminal: ' + fake);
   }
-  assert.match(html, /Version 1\.0\.0 is published on npm/);
+  assert.match(html, new RegExp(`Version ${VERSION_RE} is published on npm`));
   assert.match(html, /npm install @tupik\/core @tupik\/node/);
 });
 
@@ -869,7 +873,7 @@ test('home: tabela editorial com os 16 pacotes publicados no npm', () => {
   const dirs = readdirSync(join(docsDir, '..', '..', 'packages'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
   assert.equal(homePackages.length, dirs.length, 'a home deve listar todos os pacotes de packages/');
   const html = readDistHtml('index.html');
-  assert.match(html, /published on npm as 1\.0\.0/);
+  assert.match(html, new RegExp(`published on npm as ${VERSION_RE}`));
   assert.doesNotMatch(html, /not published on npm yet|pre-release|coming soon/i, 'texto de pré-lançamento na home');
   assert.doesNotMatch(html, /create-tupik[\s\S]{0,120}pending/i, 'create-tupik ainda descrito como pendente');
 });
@@ -932,15 +936,62 @@ test('home: âncoras e runtimes com status verificado ou não testado', () => {
   assert.match(runtimes, /Node\.js 22\/24/);
 });
 
+const exampleNames = ['minimal', 'saas-workers-d1', 'webhooks', 'realtime', 'hono-mount', 'mcp-server'];
+const exampleUrl = (name) => `https://github.com/CodeHamper/tupikjs/tree/main/examples/${name}`;
+
 test('home: seção de exemplos lista os seis apps e o repositório com o código', () => {
   const html = readDistHtml('index.html');
   const section = html.match(/<section[^>]*id="examples"[\s\S]*?<\/section>/)?.[0] ?? '';
-  for (const name of ['minimal', 'saas-workers-d1', 'webhooks', 'realtime', 'hono-mount', 'mcp-server']) {
+  for (const name of exampleNames) {
     assert.ok(section.includes(`<h3>${name}</h3>`), `exemplo ${name} ausente da home`);
+    assert.ok(section.includes(`href="${exampleUrl(name)}"`), `link da pasta de ${name} ausente da home`);
   }
   assert.match(section, /href="\/docs\/examples\/"/);
   assert.match(section, /href="https:\/\/github\.com\/CodeHamper\/tupikjs"/);
   assert.match(section, /Source code on GitHub/);
+});
+
+test('exemplos: cada app linka a própria pasta no GitHub', () => {
+  const html = readDistHtml('docs/examples/index.html');
+  for (const name of exampleNames) {
+    const link = new RegExp(`<a href="${exampleUrl(name)}"[^>]*><code>examples/${name}</code>`);
+    assert.match(html, link, `link da pasta de ${name} ausente em /docs/examples/`);
+  }
+});
+
+/** Todas as tags <a> com href do corpo de uma página. */
+function anchors(html) {
+  return [...bodyMarkup(html).matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>/g)].map((match) => ({ tag: match[0], href: match[1] }));
+}
+
+test('links externos abrem em nova aba com rel noopener e aviso nos dois idiomas', () => {
+  let external = 0;
+  for (const path of allHtmlPaths) {
+    const html = readDistHtml(path);
+    for (const { tag, href } of anchors(html)) {
+      if (!/^https?:\/\//.test(href) || href.startsWith('https://tupik.pages.dev')) continue;
+      external += 1;
+      assert.match(tag, /\starget="_blank"/, `link externo sem target em ${path}: ${tag}`);
+      assert.match(tag, /\srel="[^"]*\bnoopener\b[^"]*"/, `link externo sem noopener em ${path}: ${tag}`);
+      assert.match(tag, /\srel="[^"]*\bnoreferrer\b[^"]*"/, `link externo sem noreferrer em ${path}: ${tag}`);
+    }
+    const marked = html.match(/target="_blank"/g)?.length ?? 0;
+    const notes = html.match(/<span class="visually-hidden"><span lang="en"> \(opens in a new tab\)<\/span><span lang="pt-BR"> \(abre em nova aba\)<\/span><\/span><\/a>/g)?.length ?? 0;
+    assert.equal(notes, marked, `aviso de nova aba ausente em algum link de ${path}`);
+  }
+  assert.ok(external > allHtmlPaths.length, `poucos links externos conferidos: ${external}`);
+});
+
+test('links internos e âncoras abrem na mesma aba', () => {
+  let internal = 0;
+  for (const path of allHtmlPaths) {
+    for (const { tag, href } of anchors(readDistHtml(path))) {
+      if (/^https?:\/\//.test(href) && !href.startsWith('https://tupik.pages.dev')) continue;
+      internal += 1;
+      assert.doesNotMatch(tag, /\starget=/, `link interno com target em ${path}: ${tag}`);
+    }
+  }
+  assert.ok(internal > allHtmlPaths.length * 10, `poucos links internos conferidos: ${internal}`);
 });
 
 test('home: tabela de pacotes empilha no mobile sem perder semântica', () => {
@@ -1290,7 +1341,7 @@ test('footer: encerra a rota com marca, CTA e duas colunas de guias', () => {
   assert.doesNotMatch(footer, /coming soon|em breve/, 'repositório ainda prometido como vazio');
   assert.match(footer, /class="site-footer__status-dot"[^>]*aria-hidden="true"/, 'indicador de status ausente');
   assert.match(footer, /lang="en">Stable on npm<\/span><span lang="pt-BR">Estável no npm/, 'status bilíngue ausente');
-  assert.match(footer, /class="site-footer__version">v1\.0\.0</, 'versão 1.0.0 no footer ausente');
+  assert.match(footer, new RegExp(`class="site-footer__version">v${VERSION_RE}<`), 'versão 1.1.0 no footer ausente');
   assert.match(footer, /class="site-footer__version">v\d+\.\d+\.\d+</, 'versão no footer ausente');
   assert.match(footer, /class="site-footer__legal">MIT · tupik\.pages\.dev</, 'barra legal deve manter MIT sem repetir a versão');
   assert.doesNotMatch(footer, /site-footer__(col|title)\b/, 'classes antigas do footer ainda são emitidas');
@@ -1351,9 +1402,9 @@ const pageExpectations = {
     pt: ['Caminho da requisição', 'sem alocar um'],
   },
   'docs/edge-bun/index.html': {
-    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv'],
-    en: ['Bindings reach handlers', 'or, with full control over Bun.serve'],
-    pt: ['Os bindings chegam aos', 'ou, com controle total do Bun.serve'],
+    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv', 'scheduled', 'retryDelaySeconds', 'onError', 'setReject', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike', 'MessageLike', 'ForwardableEmailMessageLike', 'EdgeWorkerHandlers'],
+    en: ['Bindings reach handlers', 'or, with full control over Bun.serve', 'Only the handlers you pass are exported', 'never the body'],
+    pt: ['Os bindings chegam aos', 'ou, com controle total do Bun.serve', 'Só os handlers passados são exportados', 'nunca o corpo'],
   },
   'docs/client/index.html': {
     shared: ['createClient', 'streamSse', 'createWebSocket', 'createRpcProxy', 'createTypedClient'],
@@ -1524,7 +1575,7 @@ test('middleware: README, metadados e changeset cobrem os dez middlewares', () =
   const config = JSON.parse(readFileSync(join(repo, '.changeset/config.json'), 'utf8'));
   assert.equal(config.fixed?.[0]?.length, 16, 'grupo fixed com os 16 pacotes publicáveis');
   assert.ok(config.fixed[0].includes('@tupik/middleware'));
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, VERSION);
   const changelog = readFileSync(join(repo, 'CHANGELOG.md'), 'utf8');
   assert.match(changelog, /## 1\.0\.0 \(2026-12-02\)/);
   for (const name of ['requestId', 'cookies', 'timing', 'csrf']) {
@@ -1785,6 +1836,8 @@ test('api: exports dos src/index.ts aparecem na referência', () => {
     'createRedactor', 'session', 'tenant', 'clientIp', 'getClientIp', 'bodyLimit', 'timeout', 'getSignal', 'webhookSignature',
     'idempotency', 'captcha', 'apiKey', 'generateApiKey', 'hashApiKey', 'audit', 'errorReporter', 'etag', 'cacheControl',
     'locale', 'maintenance', 'basicAuth', 'ipAllow', 'getRawBody', 'getTenantId',
+    'EdgeWorker', 'EdgeWorkerHandlers', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike',
+    'MessageLike', 'ForwardableEmailMessageLike',
   ]) {
     assert.ok(html.includes(`<code>${name}</code>`), `export ${name} ausente`);
   }

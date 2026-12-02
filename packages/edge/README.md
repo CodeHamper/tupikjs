@@ -26,11 +26,52 @@ const response = await worker.fetch(new Request('https://example.com/'), { GREET
 console.log(await response.json()); // { greeting: 'hi from the edge' }
 ```
 
+## Cron, queues and email
+
+`createEdgeWorker` also takes the other Worker events. Only the handlers you pass are exported.
+
+```ts
+import { createEdgeWorker } from '@tupik/edge';
+
+interface Env {
+  readonly DB: D1Database;
+}
+
+interface EmailJob {
+  readonly to: string;
+  readonly template: string;
+}
+
+export default createEdgeWorker<Env>(app, {
+  // Cron Triggers
+  scheduled: async (controller, env) => {
+    await env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(controller.scheduledTime).run();
+  },
+  // One message at a time: acked when it resolves, retried when it throws.
+  queue: {
+    message: async (job: EmailJob, message, env) => {
+      await sendEmail(env, job);
+    },
+    retryDelaySeconds: 60,
+  },
+  // Email Routing
+  email: async (message) => {
+    if (!message.from.endsWith('@example.com')) message.setReject('Unknown sender');
+  },
+});
+```
+
+A failed queue message is logged with the error name and message id only, never its body or error message,
+since those can carry personal data or tokens. Pass `onError(error, { queue, messageId, attempts })` to report it
+elsewhere. To handle the whole batch yourself, pass a function instead: `queue: (batch, env, ctx) => { ... }`.
+
 ## Key API
 
 | Export | Purpose |
 | --- | --- |
-| `createEdgeWorker(app)` | `{ fetch(request, env, ctx) }` module-worker object |
+| `createEdgeWorker(app, handlers?)` | Module worker with `fetch` and the `scheduled`, `queue` and `email` handlers you pass |
+| `QueueConsumer<Env, Body>` | Per-message queue consumer: `message`, `retryDelaySeconds`, `onError` |
+| `ScheduledControllerLike`, `MessageBatchLike`, `MessageLike`, `ForwardableEmailMessageLike` | Structural types of the Cloudflare event objects, no dependency on `@cloudflare/workers-types` |
 | `toEdgeHandler(app)` | Bare `(request, env?, ctx?) => Promise<Response>` handler |
 | `getEnv<TEnv>(ctx)` | Typed access to the runtime bindings inside a handler |
 

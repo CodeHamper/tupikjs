@@ -1,5 +1,15 @@
 # @tupik/edge
 
+## 1.1.0
+
+### Minor Changes
+
+- `createEdgeWorker(app, { scheduled, queue, email })` exports Cron Trigger, Queue and Email Routing handlers next to `fetch`. A per-message queue consumer acks each message that resolves and retries the ones that throw, logging only the error name and message id.
+
+### Patch Changes
+
+- @tupik/core@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

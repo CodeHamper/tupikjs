@@ -3,6 +3,15 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.1.0 (2026-12-02)
+
+- `@tupik/edge`: `createEdgeWorker(app, { scheduled, queue, email })` exports Cron Trigger, Queue and Email Routing
+  handlers next to `fetch`. A per-message queue consumer acks each message that resolves and retries the ones that
+  throw, logging only the error name and message id.
+- `@tupik/lint`: `tupik/no-hardcoded-secret` no longer flags a CSS custom property (`--color-primary`) stored under a
+  name that contains "token".
+- `create-tupik`: new projects depend on `^1.1.0`.
+
 ## 1.0.0 (2026-12-02)
 
 First stable release, published on npm (`@tupik/*` and `create-tupik`) with the source at

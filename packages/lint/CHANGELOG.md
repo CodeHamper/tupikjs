@@ -1,0 +1,7 @@
+# @tupik/lint
+
+## 1.1.0
+
+### Patch Changes
+
+- `tupik/no-hardcoded-secret` no longer flags a CSS custom property (`--color-primary`) stored under a name that contains "token", such as a design token.
