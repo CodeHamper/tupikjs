@@ -164,7 +164,7 @@ function readme(name: string, template: TemplateName, spec: TemplateSpec): strin
   const install = template === 'bun' ? 'bun install' : 'npm install';
   return `# ${name}
 
-A [Tupik](https://tupik.pages.dev) app for ${spec.runtime} (template \`${template}\`).
+A [Tupik](https://tupik.org) app for ${spec.runtime} (template \`${template}\`).
 
 \`\`\`sh
 ${install}
