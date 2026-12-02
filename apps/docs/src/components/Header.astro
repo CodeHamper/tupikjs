@@ -1,0 +1,40 @@
+---
+import Mascot from './Mascot.astro';
+import { REPO_URL, VERSION } from '../data/site';
+
+interface Props {
+  current?: 'home' | 'docs';
+}
+
+const { current } = Astro.props;
+const links = [
+  { href: '/docs/', label: 'Docs', key: 'docs' },
+  { href: '/#runtimes', label: 'Runtimes', key: 'runtimes' },
+  { href: '/#benchmarks', label: 'Benchmarks', key: 'benchmarks' },
+  { href: '/#packages', label: 'Packages', key: 'packages' },
+] as const;
+---
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="/" aria-label="Tupik home" data-aria-en="Tupik home" data-aria-pt="Tupik, página inicial">
+      <Mascot size="sm" />
+      <span class="brand__word">tupik<span class="brand__cursor" aria-hidden="true">_</span></span>
+    </a>
+    <span class="badge" title="Version on npm">v{VERSION}</span>
+
+    <nav class="site-nav" aria-label="Main navigation" data-aria-en="Main navigation" data-aria-pt="Navegação principal">
+      {
+        links.map((link) => (
+          <a href={link.href} aria-current={current === link.key ? 'page' : undefined}>{link.label}</a>
+        ))
+      }
+      <a href={REPO_URL} rel="noopener">GitHub</a>
+    </nav>
+
+    <div class="lang-switch" role="group" aria-label="Language" data-aria-en="Language" data-aria-pt="Idioma">
+      <button type="button" class="lang-switch__btn" data-set-lang="en" aria-pressed="true" title="English">EN</button>
+      <button type="button" class="lang-switch__btn" data-set-lang="pt-BR" aria-pressed="false" title="Português (Brasil)">PT-BR</button>
+    </div>
+  </div>
+</header>

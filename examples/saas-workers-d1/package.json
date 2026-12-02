@@ -1,0 +1,35 @@
+{
+  "name": "@tupik-examples/saas-workers-d1",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-tenant SaaS on Cloudflare Workers + D1: session, CSRF, tenant, owner (BOLA), data classes, Argon2id, Durable Object rate limit, OpenAPI and a typed client.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "audit": "node --import tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./test/support/app.ts",
+    "fuzz": "node --import tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./test/support/app.ts --seed 1",
+    "lint": "tupik-lint .",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/env": "workspace:^",
+    "@tupik/middleware": "workspace:^",
+    "@tupik/openapi": "workspace:^",
+    "@tupik/password": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tupik/client": "workspace:^",
+    "@tupik/lint": "workspace:^",
+    "@tupik/testing": "workspace:^",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

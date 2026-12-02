@@ -1,0 +1,105 @@
+---
+import CodeBlock from '../../../components/CodeBlock.astro';
+import DocPage from '../../../components/DocPage.astro';
+import T from '../../../components/T.astro';
+import { l } from '../../../data/i18n';
+
+const install = `pnpm add @tupik/middleware`;
+
+const compressCode = `import { compress } from '@tupik/middleware';
+
+const rows = Array.from({ length: 500 }, (_, id) => ({ id, name: 'item-' + id }));
+
+createModule()
+  .use(compress({
+    threshold: 1024,
+    encodings: ['gzip', 'deflate'],
+    // «skip pages that mix a secret with reflected input (BREACH)|pule páginas que misturam segredo com entrada refletida (BREACH)»
+    filter: (ctx) => !ctx.req.url.includes('/account'),
+  }))
+  .get('/report', { access: 'public', handler: (ctx) => ctx.json({ rows }) });
+
+// accept-encoding: gzip → content-encoding: gzip, vary: accept-encoding, content-length removed`;
+---
+
+<DocPage
+  slug="middleware/compress"
+  lead={l(
+    'Compress response bodies with the standard CompressionStream, negotiating gzip or deflate from accept-encoding.',
+    'Comprima corpos de resposta com o CompressionStream padrão, negociando gzip ou deflate a partir do accept-encoding.',
+  )}
+>
+  <h2><T en="What it does" pt="O que faz" /></h2>
+  <p lang="en">
+    <code>compress(options?: CompressOptions): MiddlewareHandler</code>. Compresses with the standard
+    <code>CompressionStream</code> (gzip or deflate, negotiated from <code>accept-encoding</code> in server order) when
+    <code>content-length</code> is at least <code>threshold</code> bytes (default 1024) or, without
+    <code>content-length</code>, the type is textual (compressed as it streams, never buffered or measured) and
+    <code>filter(ctx, response)</code>, when given, returns <code>true</code>. Sets <code>content-encoding</code> and <code>vary: accept-encoding</code> and
+    removes <code>content-length</code>.
+  </p>
+  <p lang="pt-BR">
+    <code>compress(options?: CompressOptions): MiddlewareHandler</code>. Comprime com o <code>CompressionStream</code>
+    padrão (gzip ou deflate, negociado pelo <code>accept-encoding</code> na ordem do servidor) quando o body tem pelo
+    menos <code>threshold</code> bytes (padrão 1024) pelo <code>content-length</code> ou, sem <code>content-length</code>,
+    o tipo é textual (comprimido enquanto flui, sem buffer nem medição), e o <code>filter(ctx, response)</code>, quando
+    informado, devolve <code>true</code>. Define <code>content-encoding</code> e <code>vary: accept-encoding</code> e remove
+    <code>content-length</code>.
+  </p>
+
+  <h2><T en="Install and order" pt="Instalar e ordenar" /></h2>
+  <CodeBlock code={install} label="terminal" />
+  <p lang="en">
+    Register it with <code>.use(compress())</code> before the routes that return compressible bodies. It only wraps
+    downstream responses, so it can sit next to cors, rateLimit and logger in the same chain.
+  </p>
+  <p lang="pt-BR">
+    Registre com <code>.use(compress())</code> antes das rotas que retornam corpos comprimíveis. Ele só envolve as
+    respostas seguintes, então pode ficar ao lado de cors, rateLimit e logger na mesma cadeia.
+  </p>
+
+  <h2><T en="Example" pt="Exemplo" /></h2>
+  <CodeBlock code={compressCode} label="compress.ts" />
+
+  <h2><T en="API" pt="API" /></h2>
+  <div
+    class="api-table-wrap"
+    tabindex="0"
+    role="region"
+    aria-label="compress options"
+    data-aria-en="compress options"
+    data-aria-pt="opções do compress"
+  >
+    <table class="api-table">
+      <thead><tr><th><T en="Type" pt="Tipo" /></th><th><T en="Shape" pt="Formato" /></th></tr></thead>
+      <tbody>
+        <tr><td><code>CompressOptions</code></td><td><code>{'{ threshold?: number; encodings?: readonly CompressEncoding[]; filter?: (ctx, response: Response) => boolean }'}</code></td></tr>
+        <tr><td><code>CompressEncoding</code></td><td><code>{"'gzip' | 'deflate'"}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><T en="Errors and limits" pt="Erros e limites" /></h2>
+  <ul class="docs-guide__points" lang="en">
+    <li>It skips 204/304 (and other bodyless or partial statuses), already encoded bodies, <code>text/event-stream</code>, <code>cache-control: no-transform</code> and HEAD.</li>
+    <li>Compressing weakens a strong ETag: the middleware converts it to a weak tag, so caches and conditional requests still behave.</li>
+    <li>Compression costs CPU per request; below the threshold (by <code>content-length</code>) the body is passed through untouched. Textual bodies without <code>content-length</code> are always compressed.</li>
+    <li>Compressing a response that mixes a secret (CSRF token, session data) with attacker-controlled input exposes it to BREACH; turn those routes off with <code>filter</code>.</li>
+  </ul>
+  <ul class="docs-guide__points" lang="pt-BR">
+    <li>Ignora 204/304 (e outros status sem body ou parciais), bodies já codificados, <code>text/event-stream</code>, <code>cache-control: no-transform</code> e HEAD.</li>
+    <li>Comprimir enfraquece um ETag forte: o middleware o converte em tag fraca, então caches e requisições condicionais continuam funcionando.</li>
+    <li>Compressão custa CPU por requisição; abaixo do threshold (pelo <code>content-length</code>) o body passa intacto. Bodies textuais sem <code>content-length</code> são sempre comprimidos.</li>
+    <li>Comprimir uma resposta que mistura segredo (token CSRF, dados de sessão) com entrada do atacante a expõe ao BREACH; desligue essas rotas com <code>filter</code>.</li>
+  </ul>
+
+  <h2><T en="When not to use it" pt="Quando não usar" /></h2>
+  <p lang="en">
+    Do not compress tiny responses, already compressed payloads or long-lived streams. If a CDN or reverse proxy
+    already compresses, adding it again only spends CPU without shrinking the transfer.
+  </p>
+  <p lang="pt-BR">
+    Não comprima respostas minúsculas, payloads já comprimidos ou streams de longa duração. Se um CDN ou proxy reverso
+    já comprime, adicionar de novo só gasta CPU sem reduzir a transferência.
+  </p>
+</DocPage>

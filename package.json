@@ -1,0 +1,45 @@
+{
+  "name": "tupik-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "turbo run build",
+    "test": "vitest run --passWithNoTests --workspace=vitest.workspace.ts",
+    "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.all --coverage.include='**/src/**/*.ts' --coverage.exclude='**/__tests__/**' --coverage.exclude='**/*.test.ts' --coverage.exclude='**/*.d.ts' --passWithNoTests --workspace=vitest.workspace.ts",
+    "typecheck": "turbo run typecheck",
+    "bench": "pnpm --filter benchmarks bench",
+    "bench:ci": "pnpm --filter benchmarks bench:ci",
+    "bench:body": "pnpm --filter benchmarks bench:body",
+    "bench:types": "node benchmarks/types/run.mjs",
+    "bench:types:matrix": "node benchmarks/types/run.mjs --shape single-module --handler object --no-client && node benchmarks/types/run.mjs --handler object",
+    "test:types-fixture": "node --test benchmarks/types/run.test.mjs",
+    "bench:parity": "node benchmarks/parity.mjs",
+    "bench:parity:bun": "bun run benchmarks/parity-bun.ts",
+    "test:parity": "node --test benchmarks/parity.test.mjs",
+    "contract:snapshot": "node packages/openapi/bin/contract-cli.mjs snapshot ./contract/app.mjs --out contract/baseline.json",
+    "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking",
+    "test:changeset-gate": "node --test scripts/changeset-gate.test.mjs",
+    "test:skill": "vitest run --config skills/vitest.config.ts",
+    "llms": "node scripts/build-llms.mjs",
+    "llms:check": "node scripts/build-llms.mjs --check",
+    "test:llms": "node --test scripts/build-llms.test.mjs",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "turbo run build && changeset publish",
+    "size:core": "node scripts/check-core-size.mjs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.27.11",
+    "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^2.1.9",
+    "turbo": "^2.3.0",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=22.12",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.12.0"
+}

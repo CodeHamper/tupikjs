@@ -1,0 +1,35 @@
+{
+  "name": "@tupik-examples/webhooks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Signed GitHub and Stripe webhooks with delivery dedup, and an Idempotency-Key API route.",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "audit": "node --import tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./test/support.ts",
+    "fuzz": "node --import tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./test/support.ts --seed 1",
+    "lint": "tupik-lint .",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/env": "workspace:^",
+    "@tupik/middleware": "workspace:^",
+    "@tupik/node": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tupik/lint": "workspace:^",
+    "@tupik/openapi": "workspace:^",
+    "@tupik/testing": "workspace:^",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "name": "@tupik/password",
+  "version": "1.0.0",
+  "description": "Argon2id password hashing for Tupik, compiled from Rust to WebAssembly: PHC strings, constant-time verify and needsRehash on Workers, Node.js and Bun.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "argon2",
+    "argon2id",
+    "password",
+    "hash",
+    "wasm",
+    "cloudflare-workers"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/password#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/password"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "./workers.mjs"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "wasm",
+    "workers.mjs",
+    "workers.d.ts"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./workers": {
+      "types": "./workers.d.ts",
+      "import": "./workers.mjs"
+    },
+    "./argon2.wasm": "./wasm/argon2.wasm"
+  },
+  "scripts": {
+    "build": "unbuild",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@node-rs/argon2": "^2.0.2",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  }
+}

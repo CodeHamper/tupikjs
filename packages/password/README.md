@@ -1,0 +1,90 @@
+# @tupik/password
+
+Argon2id password hashing for **Tupik**, compiled from Rust (RustCrypto `argon2`) to WebAssembly.
+One API on Cloudflare Workers, Node.js and Bun: PHC strings, constant-time verification, `needsRehash`
+and OWASP defaults. Workers only ships PBKDF2 in WebCrypto; this package fills that gap.
+
+- `wasm/argon2.wasm`: **34.4 kB** (12.9 kB gzip), no imports, no JS glue. Ships in the package: no Rust needed to install.
+- Zero runtime dependencies.
+
+## Install
+
+```bash
+npm install @tupik/password
+```
+
+## Usage
+
+```ts
+import { hashPassword, needsRehash, verifyPassword } from '@tupik/password';
+
+const phc = await hashPassword(password); // $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>
+await db.saveUser({ email, passwordHash: phc });
+
+// Login (inside a route with errors: [Errors.INVALID_CREDENTIALS])
+if (!(await verifyPassword(user.passwordHash, password))) return ctx.fail('INVALID_CREDENTIALS');
+if (needsRehash(user.passwordHash)) await db.updateHash(user.id, await hashPassword(password));
+```
+
+### Loading the WebAssembly module
+
+| Runtime | How |
+| --- | --- |
+| Node.js 22.12 or later, Bun | Nothing to do: the first call reads `wasm/argon2.wasm` from the package. |
+| Cloudflare Workers (Wrangler) | `import { hashPassword } from '@tupik/password/workers'`. The entry imports the `.wasm` (Wrangler compiles it to a `WebAssembly.Module`) and calls `initPassword` for you. |
+| Workers, manual | `import wasm from '@tupik/password/argon2.wasm'; await initPassword(wasm);` |
+| Anything else | `await initPassword(bytes \| WebAssembly.Module \| Response)` before the first hash. |
+
+Workers forbid compiling WebAssembly from bytes at runtime, so there the module must come from a `.wasm` import.
+
+## API
+
+| Export | Purpose |
+| --- | --- |
+| `hashPassword(password, options?)` | Argon2id with a fresh 16-byte salt (`crypto.getRandomValues`); returns the PHC string |
+| `verifyPassword(phc, password, options?)` | Constant-time check; `false` for a wrong password, throws `TypeError` for a malformed PHC string |
+| `needsRehash(phc, options?)` | `true` when the stored costs/tag length differ from the target (or the string is malformed) |
+| `PROFILES` | `owasp` (m=19456 KiB, t=2, p=1) and `light` (m=4096 KiB, t=1, p=1) |
+| `initPassword(source?)` | Loads the wasm module (see above) |
+| `argon2idRaw(input)` | Raw RFC 9106 Argon2id tag (password, salt, secret, associated data) for test vectors or KDF use |
+| `parsePhc(phc)` | Decodes an Argon2id v1.3 PHC string, `undefined` if malformed |
+
+Options: `profile`, `memoryCost` (KiB), `timeCost`, `parallelism`, `hashLength` (32), `saltLength` (16),
+`secret` (pepper, Argon2 `K` input; keep it outside the database), `maxPasswordBytes` (1024; longer passwords
+make `hashPassword` throw and `verifyPassword` answer `false`, so a 1 MB "password" cannot burn CPU) and
+`normalize: 'NFC'` (off by default to stay compatible with other Argon2 libraries; use the same value on both sides).
+
+Only Argon2id v1.3 is read and written. Hashes from `argon2`, `@node-rs/argon2`, `argon2-cffi` or PHP verify as is.
+
+## Cost and the Workers CPU limit
+
+Measured on Node.js 24 (x86-64, this WASM build, one hash at a time; native `@node-rs/argon2` for comparison):
+
+| Profile | m / t / p | WASM | Native |
+| --- | --- | --- | --- |
+| `owasp` | 19456 KiB / 2 / 1 | ~40 to 55 ms | ~25 ms |
+| `light` | 4096 KiB / 1 / 1 | ~4 to 6 ms | ~2 ms |
+
+Cloudflare Workers count **CPU time** per request: **10 ms on the free plan**, 30 s by default on the paid plan.
+`owasp` does not fit the free plan (the request fails with "exceeded CPU"); on the paid plan it is fine.
+`light` fits the free plan with room for the rest of the request, but each attacker guess against a stolen
+database is about 10x cheaper: it is below the OWASP minimum. Use `light` only when the plan forces it, and
+move to `owasp` later with `needsRehash(phc)` (it returns `true` for `light` hashes by default), which upgrades
+each user on their next login.
+
+Keep sign-in endpoints rate limited (`rateLimit` from `@tupik/middleware`): a slow hash is also a cheap way to
+spend your CPU budget.
+
+## Rebuilding the WebAssembly
+
+```bash
+rustup target add wasm32-unknown-unknown
+pnpm --filter @tupik/password build:wasm   # cargo build --release + copy to wasm/argon2.wasm (+ wasm-opt -Oz if installed)
+```
+
+The crate in `rust/` exports `alloc`, `dealloc` and `argon2id_hash` as plain `extern "C"` functions
+(`opt-level = "z"`, LTO, `panic = "abort"`, stripped). The build is reproducible from `rust/Cargo.lock`.
+
+## License
+
+MIT

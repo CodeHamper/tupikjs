@@ -1,0 +1,255 @@
+import type { HTTPMethod } from '@tupik/core';
+import { encodeSegment } from './segment.js';
+
+/** Retry policy for idempotent methods (GET, HEAD, PUT, DELETE, OPTIONS). Off unless set. */
+export interface RetryOptions {
+  /** Extra attempts after the first request. */
+  attempts: number;
+  /** First backoff delay; doubles on every retry. Default 100 ms. */
+  baseDelayMs?: number;
+  /** Backoff ceiling; a `Retry-After` longer than this ends the retries. Default 5000 ms. */
+  maxDelayMs?: number;
+  /** Statuses worth retrying. Default 408, 425, 429, 500, 502, 503, 504. */
+  statuses?: readonly number[];
+}
+
+/** Fetch controls set on the client (defaults) and per call (overrides; signals combine). */
+export interface FetchControls {
+  signal?: AbortSignal;
+  /** Milliseconds for the whole call, retries included. */
+  timeout?: number;
+  credentials?: RequestCredentials;
+  retry?: RetryOptions;
+}
+
+export interface ClientOptions extends FetchControls {
+  baseUrl: string;
+  headers?: Record<string, string> | (() => Record<string, string>);
+  fetch?: typeof fetch;
+}
+
+/** Query value: arrays repeat the key (`?tag=a&tag=b`), `undefined` is omitted. */
+export type QueryValue = string | number | boolean | undefined | readonly (string | number | boolean)[];
+
+export interface RequestOptions extends FetchControls {
+  params?: Record<string, string>;
+  query?: Record<string, QueryValue>;
+  headers?: Record<string, string>;
+  body?: unknown;
+}
+
+/**
+ * RFC 9457 problem details (`application/problem+json`), extension members
+ * included. `code` is the Tupik error code (`ctx.fail`, access denials);
+ * validation problems carry none.
+ */
+export interface Problem<TCode extends string = string> {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
+  code?: TCode;
+  [extension: string]: unknown;
+}
+
+/** Why a request produced no response. */
+export type ClientFailureKind = 'network' | 'timeout' | 'abort';
+
+/** Error carried by a result that has no response (network failure, timeout or abort). */
+export class ClientRequestError extends Error {
+  readonly kind: ClientFailureKind;
+
+  constructor(kind: ClientFailureKind, cause: unknown) {
+    super('Request failed: ' + kind, { cause });
+    this.name = 'ClientRequestError';
+    this.kind = kind;
+  }
+}
+
+/**
+ * Never rejects for HTTP, network, timeout or abort failures: branch on `ok`,
+ * then `kind`. `TErrorCode` types `error.code` of a problem (the typed client
+ * fills it from the route's `errors`).
+ */
+export type ClientResult<TData, TErrorCode extends string = string> =
+  | { ok: true; data: TData; response: Response }
+  | { ok: false; kind: 'problem'; error: Problem<TErrorCode>; response: Response }
+  | { ok: false; kind: 'http'; error: unknown; response: Response }
+  | { ok: false; kind: ClientFailureKind; error: ClientRequestError; response: undefined };
+
+const CONTENT_TYPE = 'application/json; charset=utf-8';
+const IDEMPOTENT: ReadonlySet<HTTPMethod> = new Set<HTTPMethod>(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
+const RETRY_STATUSES: readonly number[] = [408, 425, 429, 500, 502, 503, 504];
+
+function joinUrl(baseUrl: string, path: string): string {
+  if (baseUrl === '') return path;
+  const trimmedBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
+  return trimmedBase + (path.startsWith('/') ? path : '/' + path);
+}
+
+function interpolate(path: string, params?: Record<string, string>): string {
+  if (params === undefined) return path;
+  return path.replace(/:([A-Za-z0-9_]+)/g, (_match, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error('Missing route param: ' + name);
+    return encodeSegment(value);
+  });
+}
+
+function applyQuery(url: string, query?: Record<string, QueryValue>): string {
+  if (query === undefined) return url;
+  const search = new URLSearchParams();
+  for (const key of Object.keys(query)) {
+    const value = query[key];
+    if (value === undefined) continue;
+    if (Array.isArray(value)) for (const item of value as readonly (string | number | boolean)[]) search.append(key, String(item));
+    else search.append(key, String(value));
+  }
+  const qs = search.toString();
+  if (qs === '') return url;
+  return url + (url.includes('?') ? '&' : '?') + qs;
+}
+
+function resolveHeaders(base: ClientOptions['headers']): Record<string, string> {
+  if (base === undefined) return {};
+  return typeof base === 'function' ? base() : base;
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text === '') return undefined;
+  const contentType = response.headers.get('content-type') ?? '';
+  if (contentType.includes('json')) {
+    try { return JSON.parse(text); } catch { return text; }
+  }
+  return text;
+}
+
+async function toResult<TData>(response: Response): Promise<ClientResult<TData>> {
+  const data = await parseBody(response);
+  // `as TData`: the response body is trusted to match the route's declared output.
+  if (response.ok) return { ok: true, data: data as TData, response };
+  const isProblem = (response.headers.get('content-type') ?? '').includes('application/problem+json');
+  if (isProblem && typeof data === 'object' && data !== null && !Array.isArray(data)) {
+    return { ok: false, kind: 'problem', error: data as Problem, response };
+  }
+  return { ok: false, kind: 'http', error: data, response };
+}
+
+/** One signal for the whole call: caller/client signals plus the timeout. */
+interface CallSignal { readonly signal: AbortSignal; timedOut: boolean; dispose(): void; }
+
+function linkSignals(signals: readonly (AbortSignal | undefined)[], timeout: number | undefined): CallSignal {
+  const controller = new AbortController();
+  const cleanups: (() => void)[] = [];
+  const call: CallSignal = {
+    signal: controller.signal,
+    timedOut: false,
+    dispose: () => { for (const cleanup of cleanups) cleanup(); },
+  };
+  for (const signal of signals) {
+    if (signal === undefined) continue;
+    if (signal.aborted) { controller.abort(signal.reason); continue; }
+    const onAbort = (): void => controller.abort(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    cleanups.push(() => signal.removeEventListener('abort', onAbort));
+  }
+  if (timeout !== undefined && !controller.signal.aborted) {
+    const timer = setTimeout(() => {
+      call.timedOut = true;
+      controller.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+    }, timeout);
+    cleanups.push(() => clearTimeout(timer));
+  }
+  return call;
+}
+
+function failure<TData>(call: CallSignal, cause: unknown): ClientResult<TData> {
+  const kind: ClientFailureKind = call.timedOut ? 'timeout' : call.signal.aborted ? 'abort' : 'network';
+  return { ok: false, kind, error: new ClientRequestError(kind, cause), response: undefined };
+}
+
+function retryAfterMs(value: string | null): number | undefined {
+  if (value === null || value.trim() === '') return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+/** Delay before the next attempt, or `undefined` when this outcome is final. */
+function retryDelay(retry: RetryOptions, attempt: number, response: Response | undefined): number | undefined {
+  const maxDelay = retry.maxDelayMs ?? 5000;
+  const backoff = Math.min((retry.baseDelayMs ?? 100) * 2 ** attempt, maxDelay);
+  if (response === undefined) return backoff;
+  if (!(retry.statuses ?? RETRY_STATUSES).includes(response.status)) return undefined;
+  const after = retryAfterMs(response.headers.get('retry-after'));
+  if (after === undefined) return backoff;
+  return after > maxDelay ? undefined : after;
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(signal.reason); return; }
+    const onAbort = (): void => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export class TupikClient {
+  readonly #options: ClientOptions;
+  readonly #fetch: typeof fetch;
+
+  constructor(options: ClientOptions) {
+    this.#options = options;
+    this.#fetch = options.fetch ?? globalThis.fetch;
+  }
+
+  async request<TData = unknown>(method: HTTPMethod, path: string, options?: RequestOptions): Promise<ClientResult<TData>> {
+    // Interpolate before joining: a baseUrl port (`:3000`) must not be read as a route param.
+    const url = applyQuery(joinUrl(this.#options.baseUrl, interpolate(path, options?.params)), options?.query);
+    const headers = new Headers(resolveHeaders(this.#options.headers));
+    if (options?.headers !== undefined) {
+      for (const key of Object.keys(options.headers)) headers.set(key, options.headers[key] as string);
+    }
+    const call = linkSignals([this.#options.signal, options?.signal], options?.timeout ?? this.#options.timeout);
+    const init: RequestInit = { method, headers, signal: call.signal };
+    if (options?.body !== undefined && method !== 'GET' && method !== 'HEAD') {
+      init.body = JSON.stringify(options.body);
+      if (!headers.has('content-type')) headers.set('content-type', CONTENT_TYPE);
+    }
+    const credentials = options?.credentials ?? this.#options.credentials;
+    if (credentials !== undefined) init.credentials = credentials;
+    const retry = IDEMPOTENT.has(method) ? options?.retry ?? this.#options.retry : undefined;
+
+    try {
+      for (let attempt = 0; ; attempt += 1) {
+        let response: Response | undefined;
+        let error: unknown;
+        try { response = await this.#fetch(new Request(url, init)); } catch (caught) { error = caught; }
+        const delay = retry !== undefined && attempt < retry.attempts && !call.signal.aborted
+          ? retryDelay(retry, attempt, response)
+          : undefined;
+        if (delay === undefined) return response === undefined ? failure(call, error) : await toResult<TData>(response);
+        await response?.body?.cancel();
+        await sleep(delay, call.signal);
+      }
+    } catch (error) {
+      return failure(call, error);
+    } finally {
+      call.dispose();
+    }
+  }
+
+  get<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('GET', path, options); }
+  post<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('POST', path, options); }
+  put<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('PUT', path, options); }
+  patch<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('PATCH', path, options); }
+  delete<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('DELETE', path, options); }
+  head<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('HEAD', path, options); }
+  options<TData = unknown>(path: string, options?: RequestOptions): Promise<ClientResult<TData>> { return this.request<TData>('OPTIONS', path, options); }
+}
+
+export function createClient(options: ClientOptions): TupikClient { return new TupikClient(options); }

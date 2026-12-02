@@ -1,0 +1,87 @@
+---
+import Mascot from './Mascot.astro';
+import T from './T.astro';
+import { REPO_URL, SITE_URL, VERSION } from '../data/site';
+import { footerDocs } from '../data/docs';
+
+const midpoint = Math.ceil(footerDocs.length / 2);
+const guideColumns = [footerDocs.slice(0, midpoint), footerDocs.slice(midpoint)];
+---
+
+<footer class="site-footer">
+  <div class="site-footer__route" aria-hidden="true">
+    <svg viewBox="0 0 1200 88" preserveAspectRatio="none" focusable="false" aria-hidden="true">
+      <path d="M0 78h708c24 0 38-9 52-28 13-18 28-28 50-28h390" />
+    </svg>
+    <span class="site-footer__node"></span>
+  </div>
+
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      <p class="site-footer__eyebrow">
+        <Mascot size="sm" />
+        <span><T en="End of the route" pt="Fim da rota" /></span>
+      </p>
+      <a class="site-footer__mark" href="/" aria-label="Tupik home" data-aria-en="Tupik home" data-aria-pt="Tupik, página inicial">
+        <span>tupik</span><span class="site-footer__underscore" aria-hidden="true">_</span>
+      </a>
+      <p class="site-footer__lede">
+        <T
+          en="A TypeScript web framework built around one contract: typed routes, validated inputs, and the same app on every runtime."
+          pt="Um framework web TypeScript em torno de um único contrato: rotas tipadas, entradas validadas e o mesmo app em todo runtime."
+        />
+      </p>
+      <div class="site-footer__actions">
+        <a class="site-footer__cta" href="/docs/quickstart/"><T en="Start building" pt="Comece agora" /></a>
+        <a class="site-footer__quiet" href="/docs/"><T en="Browse the guides" pt="Ver os guias" /></a>
+      </div>
+      <p class="site-footer__meta">
+        <strong>@tupik/core</strong>
+        <T en="zero dependencies · no node:* · no decorators" pt="zero dependências · sem node:* · sem decorators" />
+      </p>
+    </div>
+
+    <nav class="site-footer__guides" aria-label="Guides" data-aria-en="Guides" data-aria-pt="Guias">
+      <p class="site-footer__label">docs/</p>
+      <div class="site-footer__guide-columns">
+        {guideColumns.map((column) => (
+          <ul>
+            {column.map((doc) => (
+              <li><a href={`/docs/${doc.slug}/`}><T en={doc.title.en} pt={doc.title.pt} /></a></li>
+            ))}
+          </ul>
+        ))}
+      </div>
+      <a class="site-footer__all" href="/docs/">
+        <T en="All guides" pt="Todos os guias" /><span aria-hidden="true">→</span>
+      </a>
+    </nav>
+
+    <div class="site-footer__project">
+      <p class="site-footer__label"><T en="project/" pt="projeto/" /></p>
+      <ul>
+        <li><a href={SITE_URL + '/'}>tupik.org</a></li>
+        <li>
+          <a href={REPO_URL} rel="noopener">github.com/CodeHamper/tupikjs</a>
+          <span class="site-footer__note"><T en="(source code)" pt="(código-fonte)" /></span>
+        </li>
+      </ul>
+      <p class="site-footer__status">
+        <span class="site-footer__status-dot" aria-hidden="true"></span>
+        <T en="Stable on npm" pt="Estável no npm" />
+        <span class="site-footer__version">v{VERSION}</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="site-footer__bar">
+    <p class="site-footer__origin">
+      <span class="site-footer__bolt" aria-hidden="true">ϟ</span> <strong>by Brasil</strong>
+      <span class="site-footer__origin-note"><T
+        en="· made in Brazil. Tupã (thunder, in Tupi-Guarani) + quick."
+        pt="· feito no Brasil. Tupã (trovão, em tupi-guarani) + quick."
+      /></span>
+    </p>
+    <p class="site-footer__legal">MIT · tupik.org</p>
+  </div>
+</footer>

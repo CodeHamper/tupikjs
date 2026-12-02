@@ -1,0 +1,53 @@
+---
+import T from './T.astro';
+
+/** Diagrama decorativo do hero: o mascote envia uma requisição ao roteador Radix. */
+---
+
+<figure class="hero__art">
+  <svg class="router-diagram" viewBox="0 0 660 380" role="presentation" aria-hidden="true" focusable="false">
+    <g class="router-diagram__input" transform="translate(24 100)">
+      <rect class="router-diagram__mascot-bg" width="160" height="160" rx="20" />
+      <polygon class="router-diagram__mascot-bolt" points="94,18 42,88 76,88 64,142 118,70 84,70" />
+      <polygon class="router-diagram__mascot-inner" points="91,27 52,82 81,82 71,129 109,76 80,76" />
+      <ellipse class="router-diagram__mascot-eye" cx="73" cy="76" rx="7" ry="9" />
+      <circle class="router-diagram__mascot-glint" cx="71" cy="73" r="2.5" />
+      <ellipse class="router-diagram__mascot-eye" cx="93" cy="76" rx="7" ry="9" />
+      <circle class="router-diagram__mascot-glint" cx="91" cy="73" r="2.5" />
+      <path class="router-diagram__mascot-spark" d="M30 52 L42 52 M118 106 L130 106 M26 112 L36 118" />
+    </g>
+    <text class="router-diagram__caption" x="104" y="288" text-anchor="middle">one Request</text>
+
+    <path class="router-diagram__link" d="M184 180 H286" />
+    <rect class="router-diagram__node" x="286" y="140" width="120" height="80" rx="10" />
+    <text class="router-diagram__label" x="346" y="174" text-anchor="middle">Radix</text>
+    <text class="router-diagram__sub" x="346" y="196" text-anchor="middle">router</text>
+
+    <path class="router-diagram__link" d="M406 180 C446 180 452 66 492 66" />
+    <path class="router-diagram__link" d="M406 180 H492" />
+    <path class="router-diagram__link" d="M406 180 C446 180 452 294 492 294" />
+
+    <rect class="router-diagram__route" x="492" y="48" width="164" height="36" rx="6" />
+    <text class="router-diagram__route-text" x="574" y="72" text-anchor="middle">/health</text>
+    <rect class="router-diagram__route" x="492" y="162" width="164" height="36" rx="6" />
+    <text class="router-diagram__route-text" x="574" y="186" text-anchor="middle">/users/:id</text>
+    <rect class="router-diagram__route" x="492" y="276" width="164" height="36" rx="6" />
+    <text class="router-diagram__route-text" x="574" y="300" text-anchor="middle">*path</text>
+
+    <path class="router-diagram__trace" d="M184 180 H286 M406 180 C446 180 452 66 492 66" />
+  </svg>
+  <figcaption class="hero__caption">
+    <span class="hero__caption-text">
+      <T
+        en="Input: one Fetch Request into the Radix router. Output: /health, /users/:id and *path."
+        pt="Entrada: uma Request Fetch no roteador Radix. Saída: /health, /users/:id e *path."
+      />
+    </span>
+    <span class="visually-hidden">
+      <T
+        en="Diagram: the Tupik mascot sends one request into the Radix router, which resolves the static /health route, the parametric /users/:id route and the *path wildcard."
+        pt="Diagrama: o mascote do Tupik envia uma requisição para o roteador Radix, que resolve a rota estática /health, a rota paramétrica /users/:id e o curinga *path."
+      />
+    </span>
+  </figcaption>
+</figure>

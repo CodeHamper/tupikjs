@@ -1,0 +1,65 @@
+import type { AccessKind, AuthLevel } from './access.js';
+import type { ErrorDefinition } from './catalog.js';
+import type { RouteDataClasses } from './data-classes.js';
+import type { CompiledRoute, HTTPMethod, MiddlewareHandler, RouteSchema } from './types.js';
+
+/**
+ * Read-only facts about a route, for OpenAPI, audits and agent tooling. Built
+ * once at registration; `inspectRoutes` adds the app-level middleware tags.
+ */
+export interface RouteMeta {
+  /** `'public'` also covers `{ auth: 'optional' }` without a check. */
+  readonly access: AccessKind;
+  /** Whether `authenticate` runs and must return a principal. */
+  readonly auth: AuthLevel;
+  readonly dataClasses: RouteDataClasses;
+  readonly errors: readonly ErrorDefinition[];
+  /** Free-form marks: route `tags` plus the `meta.tags` of its middleware (e.g. `'rate-limited'`). */
+  readonly tags: ReadonlySet<string>;
+}
+
+/** Meta of a declared (not yet registered) route: the access rule may still be missing. */
+export type DeclaredRouteMeta = Omit<RouteMeta, 'access' | 'auth'> & {
+  readonly access: AccessKind | undefined;
+  readonly auth: AuthLevel | undefined;
+};
+
+/** A route as `inspectRoutes` reports it (no pipeline). */
+export interface RouteInfo {
+  readonly method: HTTPMethod;
+  readonly path: string;
+  readonly schema?: RouteSchema;
+  readonly meta: RouteMeta;
+}
+
+/**
+ * Marks a middleware so every route it guards carries `tags` in its meta,
+ * without the core knowing the middleware: `withTags(rateLimit(...), 'rate-limited')`.
+ * Returns the same function.
+ */
+export function withTags<TDeps extends Record<string, unknown>>(
+  middleware: MiddlewareHandler<TDeps>,
+  ...tags: string[]
+): MiddlewareHandler<TDeps> {
+  const previous = middleware.meta?.tags ?? [];
+  Object.defineProperty(middleware, 'meta', { value: { tags: [...previous, ...tags] }, configurable: true });
+  return middleware;
+}
+
+/** Union of the tags of `middlewares` and `extra`. */
+export function collectTags(middlewares: readonly { readonly meta?: { readonly tags?: readonly string[] } }[], extra: readonly string[] = []): Set<string> {
+  const tags = new Set(extra);
+  for (const middleware of middlewares) {
+    for (const tag of middleware.meta?.tags ?? []) tags.add(tag);
+  }
+  return tags;
+}
+
+/** Every route of `app` with its meta (app-level middleware tags included). */
+export function inspectRoutes<TDeps extends Record<string, unknown>>(app: { readonly routes: readonly CompiledRoute<TDeps>[] }): RouteInfo[] {
+  return app.routes.map((route) =>
+    route.schema === undefined
+      ? { method: route.method, path: route.path, meta: route.meta }
+      : { method: route.method, path: route.path, schema: route.schema, meta: route.meta },
+  );
+}

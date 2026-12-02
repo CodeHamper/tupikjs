@@ -1,0 +1,65 @@
+{
+  "name": "@tupik/testing",
+  "version": "1.0.0",
+  "description": "In-process TestKit for Tupik apps: app.inject() without sockets, contract assertions, generated authorization tests and a seeded security fuzzer (tupik-fuzz).",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "testing",
+    "inject",
+    "contract-testing",
+    "fuzzing",
+    "authorization",
+    "bola"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/testing#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/testing"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/openapi": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  },
+  "bin": {
+    "tupik-fuzz": "./bin/tupik-fuzz.mjs"
+  }
+}

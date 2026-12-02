@@ -1,0 +1,25 @@
+---
+import { hasBilingual, highlight, pickLang } from '../lib/highlight';
+
+interface Props {
+  /** Código do exemplo; comentários podem usar «inglês|português». */
+  code: string;
+  label?: string;
+}
+
+const { code, label = 'app.ts' } = Astro.props;
+const bilingual = hasBilingual(code);
+const versions = bilingual
+  ? [
+      { lang: 'en', html: highlight(pickLang(code, 'en')) },
+      { lang: 'pt-BR', html: highlight(pickLang(code, 'pt')) },
+    ]
+  : [{ lang: undefined, html: highlight(code) }];
+---
+
+<figure class="code-block">
+  <figcaption class="code-block__label">
+    <span>{label}</span>
+  </figcaption>
+  {versions.map((version) => <pre lang={version.lang} tabindex="0"><code set:html={version.html} /></pre>)}
+</figure>

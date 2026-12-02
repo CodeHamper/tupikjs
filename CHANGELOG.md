@@ -1,0 +1,94 @@
+# Changelog
+
+All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
+package's `CHANGELOG.md`.
+
+## 1.0.0 (2026-12-02)
+
+First stable release, published on npm (`@tupik/*` and `create-tupik`) with the source at
+[github.com/CodeHamper/tupikjs](https://github.com/CodeHamper/tupikjs). From now on the public API follows
+semver: any runtime or type-level break needs a major. All 16 packages move to `1.0.0` together.
+
+```bash
+npm create tupik@latest my-api
+# or add it to an existing project
+pnpm add @tupik/core @tupik/node
+```
+
+### Breaking changes since 0.2.1
+
+- Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner }`), on the
+  route or as a module default; without it the route does not compile and `register` throws.
+- Responses with a known response schema are stripped to the declared fields by default
+  (`createApp({ response: 'off' })` restores the old behaviour); `secret` fields never leave.
+- `TupikContext`, `ModuleBuilder`, `TupikApp`, `WithRoute`, `RouteTypeInfo` and `Handler` gain type parameters;
+  `RouteContract` requires `access` and `meta`.
+- `@tupik/client`: failures carry `kind` and `response` is `undefined` for network, timeout and abort.
+- `@tupik/openapi`: a schema that cannot be converted throws naming the route (`onMissingConverter: 'warn'`
+  keeps the old output); apps with route metadata emit `security`, `x-access` and problem responses.
+- `@tupik/middleware` and `@tupik/infra`: safer defaults in `rateLimit` (no header trust without `trust`),
+  `jwt` (`exp` required, secrets of at least 32 bytes), `csrf` (`__Host-` cookie, `Sec-Fetch-Site` check),
+  `cors` (no `*` with credentials), `serializeCookie` (`Secure`, `HttpOnly`, `SameSite=Lax`), `compress`
+  (streams unknown-length text) and `createLogger` (default redaction list, IP masking, no stacks by default).
+
+### Core: secure by construction
+
+- Access rules per route with `createApp({ authenticate })`, a typed `ctx.principal` and the `owner` guard
+  against BOLA (someone else's record answers 404 by default). Policies fail closed.
+- Data classes: `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })` marks the
+  field schemas, so derived schemas (`pick`, `omit`, `extend`, arrays, unions) keep them; `routeDataClasses` and
+  `schemaDataClasses` expose them to loggers, tracing, OpenAPI, MCP and fuzzing.
+- Response shaping (`response: 'strip' | 'validate' | 'off'`) and a typed error catalog (`defineErrors`,
+  `ctx.fail(code)`, RFC 9457 problems).
+- Route metadata (`meta.access`, `auth`, `dataClasses`, `errors`, `tags`), `inspectRoutes(app)` and
+  `withTags(mw, tag)`.
+- `ctx.getPrincipal()`, `ctx.redirect()` that refuses unsafe targets, `ctx.cookie()` and `ctx.setCookie()`.
+- Fixes: a `Host` header that could change the routed path answers 400 on `@tupik/node`; 405 with `Allow`
+  and `OPTIONS` without a route; `app.notFound`; HEAD falls back to GET; encoded slashes stay encoded in
+  wildcards; validator exceptions become a generic 500.
+
+### Middlewares
+
+- New: `session` (opaque cookie, hashed ids, memory, D1 and KV stores), `tenant`, `clientIp`, `bodyLimit`,
+  `timeout`, `webhookSignature` (GitHub, Stripe and Asaas presets), `idempotency`, `captcha` (Turnstile),
+  `apiKey`, `audit`, `errorReporter`, `etag`, `cacheControl`, `locale`, `maintenance`, `basicAuth`, `ipAllow`
+  and `tracing` (OpenTelemetry spans without query, body or personal data).
+- Earlier middlewares kept: `cors`, `rateLimit` (memory, Cloudflare Rate Limiting and Durable Object
+  stores), `jwt` (with `audience`, `issuer` and key rotation), `logger`, `compress`, `helmet`, `requestId`,
+  `cookies`, `timing` and `csrf` (now bound to the session).
+- Every error answers RFC 9457 `application/problem+json` with a `code`; Cloudflare bindings are duck-typed.
+
+### Tools
+
+- `@tupik/openapi`: OpenAPI 3.1 from the route metadata (security, `x-access`, `x-data-class`, problem
+  responses), contract snapshots with access and data class changes, and the `tupik` CLI (`audit` with text,
+  JSON and SARIF output, `data-map`, `contract`, `fuzz`, `lint`); `defineSubjectRequests` for data export and
+  erasure; `acceptAudit(rule, reason)`.
+- `@tupik/testing`: `generateAccessTests`, `fuzz` and the `tupik-fuzz` CLI with hostile inputs from each
+  route's schema, plus `expectValid`, `expectProblem`, `expectContract` and `expectType`.
+- `@tupik/client`: per-call `signal`, `timeout`, `credentials` and `headers`, opt-in retry, results that
+  never reject, typed problem codes, `connectSse` and a reconnecting WebSocket.
+- `create-tupik`: templates with an access rule on every route, an `authenticate` stub, `AGENTS.md`,
+  `llms.txt`, the Tupik skill and `audit` and `data-map` scripts.
+
+### New packages
+
+- `@tupik/env`: environment and Cloudflare bindings validated at startup, with inferred types and secrets that
+  never print.
+- `@tupik/hono`: mount a Tupik app inside Hono (`toHono`, `tupikHandler`, `honoAuthenticate`) and migrate
+  one route at a time.
+- `@tupik/lint`: static rules for BOLA, raw row responses, logged request data and hard-coded secrets, with
+  the `tupik-lint` CLI and SARIF output.
+- `@tupik/mcp`: expose opt-in routes as MCP tools over Streamable HTTP, with personal and health fields
+  removed unless released.
+- `@tupik/password`: Argon2id compiled to a 34 kB WebAssembly module, OWASP and Workers-friendly profiles,
+  pepper and constant-time verification.
+
+### Performance
+
+- `app.handle()` returns the `Response` synchronously when nothing has to wait; validation skips `await`
+  when every validator is synchronous; `createRunner` is the synchronous-capable pipeline.
+- `@tupik/node`: lazy abort signal, one web stream over the socket for the body, host cache and
+  `serve({ workers })` with `SO_REUSEPORT` on Linux.
+- `@tupik/bun`: routes registered with `Bun.serve({ routes })`.
+- `@tupik/schema`: `fromAjv`, `fromTypeBox` and `fromTypia` adapters for precompiled synchronous validators.

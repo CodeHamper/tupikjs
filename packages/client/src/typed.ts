@@ -1,0 +1,144 @@
+import type { HTTPMethod, InferOutput, StandardSchemaV1 } from '@tupik/core';
+import { TupikClient } from './client.js';
+import type { ClientOptions, ClientResult, FetchControls, QueryValue, RequestOptions } from './client.js';
+
+/** Route type union carried by a `TupikApp` (its phantom `~routes` member). */
+export type AppRoutes<TApp> = TApp extends { readonly '~routes'?: infer TRoutes }
+  ? Exclude<TRoutes, undefined>
+  : never;
+
+/** Standard Schema input type (`~standard.types.input`), falling back to the output type. */
+export type InferInput<TSchema extends StandardSchemaV1> = TSchema extends {
+  readonly '~standard': { readonly types?: infer TTypes };
+}
+  ? NonNullable<TTypes> extends { readonly input: infer TInput }
+    ? TInput
+    : InferOutput<TSchema>
+  : InferOutput<TSchema>;
+
+/**
+ * Routes keyed by `` `${method} ${path}` `` (e.g. `'GET /users/:id'`), built once per
+ * app type. Keys are unique: registering the same method + path twice already
+ * throws at runtime. The typed client itself uses {@link MethodRoutes} (one
+ * path-keyed map per method), which is cheaper to resolve than filtering these keys.
+ */
+export type RouteMap<TApp> = RouteMapOf<AppRoutes<TApp>>;
+
+type RouteMapOf<TRoutes> = {
+  [TRoute in TRoutes as TRoute extends {
+    readonly method: infer TMethod extends string;
+    readonly path: infer TPath extends string;
+  }
+    ? `${TMethod} ${TPath}`
+    : never]: TRoute;
+};
+
+/**
+ * Routes of the union `TRoutes` registered for `TMethod`, keyed by path, e.g.
+ * `MethodRoutes<AppRoutes<typeof app>, 'GET'>['/users/:id']`. Built once per app
+ * type and method (lazily, only for methods the code calls): the typed call's
+ * path union is `keyof` this map and its route is a single indexed access, so
+ * the client's type cost stays linear in the number of routes.
+ */
+export type MethodRoutes<TRoutes, TMethod extends HTTPMethod> = {
+  [TRoute in TRoutes as TRoute extends { readonly method: TMethod; readonly path: infer TPath extends string }
+    ? TPath
+    : never]: TRoute;
+};
+
+/** `'/users/:id/*rest'` → `{ id: string; rest: string }`. */
+export type PathParams<TPath extends string> = TPath extends `${string}:${infer TName}/${infer TRest}`
+  ? { [K in TName]: string } & PathParams<`/${TRest}`>
+  : TPath extends `${string}:${infer TName}`
+    ? { [K in TName]: string }
+    : TPath extends `${string}*${infer TWildcard}`
+      ? { [K in TWildcard extends '' ? '*' : TWildcard]: string }
+      : unknown;
+
+type Simplify<T> = { [K in keyof T]: T[K] };
+
+type SchemaOf<TRoute, TField extends 'body' | 'query' | 'params'> = TRoute extends {
+  readonly schema: infer TSchema;
+}
+  ? TSchema extends { readonly [K in TField]: infer TFieldSchema extends StandardSchemaV1 }
+    ? TFieldSchema
+    : never
+  : never;
+
+type ParamsPart<TRoute, TPath extends string> = [SchemaOf<TRoute, 'params'>] extends [never]
+  ? unknown extends PathParams<TPath>
+    ? { params?: Record<string, string> }
+    : { params: Simplify<PathParams<TPath>> }
+  : { params: InferInput<SchemaOf<TRoute, 'params'>> };
+
+type BodyPart<TRoute> = [SchemaOf<TRoute, 'body'>] extends [never]
+  ? { body?: unknown }
+  : { body: InferInput<SchemaOf<TRoute, 'body'>> };
+
+type QueryPart<TRoute> = [SchemaOf<TRoute, 'query'>] extends [never]
+  ? { query?: Record<string, QueryValue> }
+  : { query: InferInput<SchemaOf<TRoute, 'query'>> };
+
+/** Request options derived from the route contract, plus the per-call fetch controls. */
+export type TypedRequestOptions<TRoute, TPath extends string> = Simplify<
+  ParamsPart<TRoute, TPath> & BodyPart<TRoute> & QueryPart<TRoute> & FetchControls & { headers?: Record<string, string> }
+>;
+
+type OptionsArgs<TRoute, TPath extends string> = {} extends TypedRequestOptions<TRoute, TPath>
+  ? [options?: TypedRequestOptions<TRoute, TPath>]
+  : [options: TypedRequestOptions<TRoute, TPath>];
+
+type OutputOf<TRoute> = TRoute extends { readonly output: infer TOutput } ? TOutput : never;
+
+/** Codes the core answers when an access rule denies a request (`401`, `403`, `404`). */
+export type AccessProblemCode = 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND';
+
+/** Codes of the `errors` a route declares (`RouteTypeInfo`'s fifth parameter). */
+export type RouteErrorCode<TRoute> = TRoute extends { readonly errors: infer TErrors }
+  ? TErrors extends { readonly code: infer TCode extends string }
+    ? TCode
+    : never
+  : never;
+
+/**
+ * The route at `TPath` in a {@link MethodRoutes} map (one indexed access). The
+ * `` `${TPath}` `` wrapper is deliberate: a conditional checked directly on the
+ * type parameter (`TPath extends keyof TRoutes`) or on `TRoutes[TPath]` breaks
+ * non-call-site inference such as `ReturnType<typeof client.post>` (it falls
+ * back to `any`), while the template-literal form keeps the precise route.
+ */
+type RouteAt<TRoutes, TPath extends string> = `${TPath}` extends keyof TRoutes ? TRoutes[`${TPath}`] : never;
+
+type TypedMethod<TRoutes> = <TPath extends keyof TRoutes & string>(
+  path: TPath,
+  ...args: OptionsArgs<RouteAt<TRoutes, TPath>, TPath>
+) => Promise<ClientResult<OutputOf<RouteAt<TRoutes, TPath>>, RouteErrorCode<RouteAt<TRoutes, TPath>> | AccessProblemCode>>;
+
+/**
+ * Client whose paths, inputs and response data are inferred from the app's
+ * registered routes. Build the app by chaining `register` so the route union
+ * accumulates: `const app = createApp().register(users)`.
+ */
+export interface TypedClient<TRoutes> {
+  get: TypedMethod<MethodRoutes<TRoutes, 'GET'>>;
+  post: TypedMethod<MethodRoutes<TRoutes, 'POST'>>;
+  put: TypedMethod<MethodRoutes<TRoutes, 'PUT'>>;
+  patch: TypedMethod<MethodRoutes<TRoutes, 'PATCH'>>;
+  delete: TypedMethod<MethodRoutes<TRoutes, 'DELETE'>>;
+  head: TypedMethod<MethodRoutes<TRoutes, 'HEAD'>>;
+  options: TypedMethod<MethodRoutes<TRoutes, 'OPTIONS'>>;
+  /** Untyped escape hatch, same as `TupikClient.request`. */
+  request<TData = unknown>(method: HTTPMethod, path: string, options?: RequestOptions): Promise<ClientResult<TData>>;
+}
+
+/**
+ * Creates a client typed end-to-end from `typeof app`. Paths, request options
+ * and response data are resolved through {@link MethodRoutes} (one path-keyed
+ * map per method), so each call costs a key lookup rather than a scan of every route.
+ */
+export function createTypedClient<TApp>(options: ClientOptions): TypedClient<AppRoutes<TApp>> {
+  // The typed surface is a compile-time view over the same runtime client: every
+  // typed method forwards to `TupikClient` with structurally identical options
+  // (params/query/body/headers and fetch controls), so the cast only narrows the declared types.
+  return new TupikClient(options) as unknown as TypedClient<AppRoutes<TApp>>;
+}

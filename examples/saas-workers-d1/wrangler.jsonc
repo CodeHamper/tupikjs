@@ -1,0 +1,22 @@
+// Example configuration. Create the database first and paste its id below (see README).
+{
+  "name": "tupik-saas-example",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "vars": {
+    "APP_ORIGIN": "https://app.example.com"
+  },
+  // SESSION_SECRET is a secret: `wrangler secret put SESSION_SECRET` (at least 32 characters).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tupik-saas",
+      "database_id": "<id printed by wrangler d1 create>",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "RATE_LIMITER", "class_name": "RateLimitDurableObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimitDurableObject"] }]
+}

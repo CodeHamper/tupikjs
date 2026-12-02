@@ -1,0 +1,6 @@
+{
+  "$comment": "Performance budgets (Phase P). router.matchP99MaxNs: worst-case match() ns (bench:ci, env TUPIK_BENCH_MAX_NS). core.maxGzipBytes: packages/core/dist/index.mjs gzip limit. parity.*: hardware-independent req/s ratios vs a same-machine baseline (bench:parity / bench:parity:bun; env TUPIK_PARITY_MIN overrides nodeVsRawMin and bunVsRawMin, TUPIK_PARITY_HONO_MIN overrides nodeVsHonoMin).",
+  "router": { "matchP99MaxNs": 200 },
+  "core": { "maxGzipBytes": 18500 },
+  "parity": { "nodeVsRawMin": 0.8, "nodeVsHonoMin": 0.9, "bunVsRawMin": 0.75 }
+}

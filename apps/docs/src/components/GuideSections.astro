@@ -1,0 +1,73 @@
+---
+import CodeBlock from './CodeBlock.astro';
+import T from './T.astro';
+import type { Cell, GuideSection } from '../data/guide-blocks';
+
+/** Renderiza as seções de um guia escrito como dados (ver data/guide-blocks.ts). */
+interface Props {
+  sections: readonly GuideSection[];
+}
+
+const { sections } = Astro.props;
+const langs = [
+  { lang: 'en', key: 'en' },
+  { lang: 'pt-BR', key: 'pt' },
+] as const;
+const isText = (cell: Cell): cell is string => typeof cell === 'string';
+---
+
+{
+  sections.map((item) => (
+    <>
+      <h2><T en={item.title.en} pt={item.title.pt} /></h2>
+      {item.blocks.map((block) => {
+        if (block.kind === 'p') return langs.map(({ lang, key }) => <p lang={lang} set:html={block.text[key]} />);
+        if (block.kind === 'code') return <CodeBlock code={block.code} label={block.label} />;
+        if (block.kind === 'note')
+          return (
+            <aside class="callout" aria-label="Note" data-aria-en="Note" data-aria-pt="Nota">
+              {langs.map(({ lang, key }) => <p lang={lang} set:html={block.text[key]} />)}
+            </aside>
+          );
+        if (block.kind === 'list')
+          return langs.map(({ lang, key }) => (
+            <ul class="docs-guide__points" lang={lang}>
+              {block.items.map((entry) => <li set:html={entry[key]} />)}
+            </ul>
+          ));
+        return (
+          <div
+            class="api-table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label={block.label.en}
+            data-aria-en={block.label.en}
+            data-aria-pt={block.label.pt}
+          >
+            <table class="api-table">
+              <thead>
+                <tr>{block.head.map((cell) => <th><T en={cell.en} pt={cell.pt} /></th>)}</tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row) => (
+                  <tr>
+                    {row.map((cell) =>
+                      isText(cell) ? (
+                        <td set:html={cell} />
+                      ) : (
+                        <td>
+                          <span lang="en" set:html={cell.en} />
+                          <span lang="pt-BR" set:html={cell.pt} />
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </>
+  ))
+}

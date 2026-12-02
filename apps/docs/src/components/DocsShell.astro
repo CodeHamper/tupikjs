@@ -1,0 +1,147 @@
+---
+import T from './T.astro';
+import { docSections, docs, type DocPage } from '../data/docs';
+
+interface Props {
+  page: DocPage;
+}
+
+const { page } = Astro.props;
+const sectionOrder = new Map(docSections.map((section) => [section.id, section.order]));
+const orderedDocs = [...docs].sort((a, b) => {
+  const sectionDelta = (sectionOrder.get(a.section) ?? 0) - (sectionOrder.get(b.section) ?? 0);
+  return sectionDelta !== 0 ? sectionDelta : a.order - b.order;
+});
+const position = orderedDocs.findIndex((doc) => doc.slug === page.slug);
+const previous = position > 0 ? orderedDocs[position - 1] : undefined;
+const next = position >= 0 && position < orderedDocs.length - 1 ? orderedDocs[position + 1] : undefined;
+const currentSection = docSections.find((section) => section.id === page.section);
+const sections = [...docSections]
+  .sort((a, b) => a.order - b.order)
+  .map((section) => ({
+    ...section,
+    pages: orderedDocs.filter((doc) => doc.section === section.id),
+  }));
+---
+
+<div class="docs-shell">
+  {/* Duas cópias da mesma lista: uma fixa no desktop e outra dentro do disclosure mobile. */}
+  <nav
+    class="docs-sidebar"
+    data-docs-sidebar="desktop"
+    aria-label="Documentation guides"
+    data-aria-en="Documentation guides"
+    data-aria-pt="Guias de documentação"
+  >
+    <p class="docs-sidebar__title">~/docs</p>
+    {
+      sections.map((section) => (
+        section.pages.length > 0 && (
+          <div
+            class:list={['docs-nav__group', { 'is-current': section.id === page.section }]}
+            data-docs-section={section.id}
+          >
+            <p class="docs-nav__title"><T en={section.title.en} pt={section.title.pt} /></p>
+            <ul>
+              {section.pages.map((doc) => (
+                <li>
+                  <a
+                    href={`/docs/${doc.slug}/`}
+                    class={doc.slug === page.slug ? 'is-current' : undefined}
+                    aria-current={doc.slug === page.slug ? 'page' : undefined}
+                  >
+                    <T en={doc.title.en} pt={doc.title.pt} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      ))
+    }
+    <a class="docs-sidebar__index" href="/docs/">← <T en="All guides" pt="Todos os guias" /></a>
+  </nav>
+
+  <details class="docs-drawer">
+    <summary class="docs-drawer__summary">
+      <span class="docs-drawer__label"><T en="Documentation menu" pt="Menu da documentação" /></span>
+    </summary>
+    <nav
+      class="docs-sidebar"
+      data-docs-sidebar="mobile"
+      aria-label="Documentation guides"
+      data-aria-en="Documentation guides"
+      data-aria-pt="Guias de documentação"
+    >
+      <p class="docs-sidebar__title">~/docs</p>
+      {
+        sections.map((section) => (
+          section.pages.length > 0 && (
+            <div
+              class:list={['docs-nav__group', { 'is-current': section.id === page.section }]}
+              data-docs-section={section.id}
+            >
+              <p class="docs-nav__title"><T en={section.title.en} pt={section.title.pt} /></p>
+              <ul>
+                {section.pages.map((doc) => (
+                  <li>
+                    <a
+                      href={`/docs/${doc.slug}/`}
+                      class={doc.slug === page.slug ? 'is-current' : undefined}
+                      aria-current={doc.slug === page.slug ? 'page' : undefined}
+                    >
+                      <T en={doc.title.en} pt={doc.title.pt} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        ))
+      }
+      <a class="docs-sidebar__index" href="/docs/">← <T en="All guides" pt="Todos os guias" /></a>
+    </nav>
+  </details>
+
+  <div class="docs-article">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li><a href="/">Home</a></li>
+        <li><a href="/docs/">Docs</a></li>
+        {
+          currentSection && (
+            <li>
+              <a href={`/docs/#${currentSection.id}`}>
+                <T en={currentSection.title.en} pt={currentSection.title.pt} />
+              </a>
+            </li>
+          )
+        }
+        <li aria-current="page"><T en={page.title.en} pt={page.title.pt} /></li>
+      </ol>
+    </nav>
+
+    <slot />
+
+    <nav class="docs-pager" aria-label="Guide navigation" data-aria-en="Guide navigation" data-aria-pt="Navegação entre guias">
+      {
+        previous && (
+          <a class="docs-pager__link" rel="prev" href={`/docs/${previous.slug}/`}>
+            <span class="docs-pager__dir">← <T en="Previous" pt="Anterior" /></span>
+            <span class="docs-pager__title"><T en={previous.title.en} pt={previous.title.pt} /></span>
+          </a>
+        )
+      }
+      {
+        next && (
+          <a class="docs-pager__link docs-pager__link--next" rel="next" href={`/docs/${next.slug}/`}>
+            <span class="docs-pager__dir"><T en="Next" pt="Próximo" /> →</span>
+            <span class="docs-pager__title"><T en={next.title.en} pt={next.title.pt} /></span>
+          </a>
+        )
+      }
+    </nav>
+  </div>
+
+  <slot name="toc" />
+</div>

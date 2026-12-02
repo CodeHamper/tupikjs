@@ -1,0 +1,237 @@
+/**
+ * Session stores. Keys are SHA-256 hashes of the session ids (the middleware
+ * never hands a raw id to a store), so a leaked table cannot be replayed as
+ * cookies. Each store keeps a user index for `deleteByUser`.
+ */
+import { checkTableName, kvTtlSeconds, purgeExpiredRows, listKvKeys, resolveBinding } from './bindings.js';
+import type { BindingSource, D1DatabaseLike, KVNamespaceLike, StoreContext } from './bindings.js';
+import type { Awaitable } from './headers.js';
+
+export interface SessionRecord {
+  /** Application data (JSON-serializable). */
+  data: unknown;
+  /** Owner, indexed for revocation of every session of a user. */
+  userId?: string;
+  /** Creation time (epoch ms). */
+  createdAt: number;
+  /** Sliding (idle) expiry, epoch ms. */
+  expiresAt: number;
+  /** Absolute expiry, epoch ms; sliding renewals never pass it. */
+  absoluteExpiresAt: number;
+}
+
+export interface SessionStore {
+  /** Live record, or `undefined` when absent or past `expiresAt`. */
+  get(key: string, context?: StoreContext): Awaitable<SessionRecord | undefined>;
+  /** Creates or replaces a record; it may be dropped after `record.expiresAt`. */
+  set(key: string, record: SessionRecord, context?: StoreContext): Awaitable<void>;
+  delete(key: string, context?: StoreContext): Awaitable<void>;
+  /** Deletes every session of `userId`; returns how many. */
+  deleteByUser(userId: string, context?: StoreContext): Awaitable<number>;
+}
+
+function isSessionRecord(value: unknown): value is SessionRecord {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    'data' in record &&
+    typeof record['createdAt'] === 'number' &&
+    typeof record['expiresAt'] === 'number' &&
+    typeof record['absoluteExpiresAt'] === 'number' &&
+    (record['userId'] === undefined || typeof record['userId'] === 'string')
+  );
+}
+
+function parseRecord(text: string): SessionRecord | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isSessionRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface MemorySessionStoreOptions {
+  /** Clock in epoch ms. Default `Date.now`. */
+  now?: () => number;
+}
+
+/** Single-process store (tests, a Node/Bun instance). Records are copied in and out. */
+export class MemorySessionStore implements SessionStore {
+  readonly #records = new Map<string, SessionRecord>();
+  readonly #byUser = new Map<string, Set<string>>();
+  readonly #now: () => number;
+
+  constructor(options: MemorySessionStoreOptions = {}) {
+    this.#now = options.now ?? Date.now;
+  }
+
+  get(key: string): SessionRecord | undefined {
+    const record = this.#records.get(key);
+    if (record === undefined) return undefined;
+    if (record.expiresAt > this.#now()) return structuredClone(record);
+    this.delete(key);
+    return undefined;
+  }
+
+  set(key: string, record: SessionRecord): void {
+    this.delete(key);
+    this.#records.set(key, structuredClone(record));
+    if (record.userId !== undefined) {
+      const keys = this.#byUser.get(record.userId) ?? new Set<string>();
+      keys.add(key);
+      this.#byUser.set(record.userId, keys);
+    }
+  }
+
+  delete(key: string): void {
+    const record = this.#records.get(key);
+    if (record === undefined) return;
+    this.#records.delete(key);
+    if (record.userId !== undefined) this.#byUser.get(record.userId)?.delete(key);
+  }
+
+  deleteByUser(userId: string): number {
+    const keys = this.#byUser.get(userId);
+    if (keys === undefined) return 0;
+    this.#byUser.delete(userId);
+    let count = 0;
+    for (const key of keys) {
+      if (this.#records.delete(key)) count += 1;
+    }
+    return count;
+  }
+}
+
+export interface KVSessionStoreOptions {
+  namespace: BindingSource<KVNamespaceLike>;
+  /** Prefix of every key. Default `''`. */
+  prefix?: string;
+  /** Clock in epoch ms. Default `Date.now`. */
+  now?: () => number;
+}
+
+/**
+ * Workers KV store: records under `<prefix>s:<key>`, user index under
+ * `<prefix>u:<userId>:<key>`. KV is eventually consistent: a revocation can
+ * take up to ~60 s to reach every location. Prefer `D1SessionStore` when
+ * revocation must be immediate.
+ */
+export class KVSessionStore implements SessionStore {
+  readonly #namespace: BindingSource<KVNamespaceLike>;
+  readonly #prefix: string;
+  readonly #now: () => number;
+
+  constructor(options: KVSessionStoreOptions) {
+    this.#namespace = options.namespace;
+    this.#prefix = options.prefix ?? '';
+    this.#now = options.now ?? Date.now;
+  }
+
+  #kv(context: StoreContext | undefined): KVNamespaceLike {
+    return resolveBinding(this.#namespace, context, 'KVSessionStore');
+  }
+
+  #userPrefix(userId: string): string {
+    return this.#prefix + 'u:' + encodeURIComponent(userId) + ':';
+  }
+
+  async get(key: string, context?: StoreContext): Promise<SessionRecord | undefined> {
+    const text = await this.#kv(context).get(this.#prefix + 's:' + key);
+    const record = text === null ? undefined : parseRecord(text);
+    return record !== undefined && record.expiresAt > this.#now() ? record : undefined;
+  }
+
+  async set(key: string, record: SessionRecord, context?: StoreContext): Promise<void> {
+    const kv = this.#kv(context);
+    const options = { expirationTtl: kvTtlSeconds(record.expiresAt - this.#now()) };
+    await kv.put(this.#prefix + 's:' + key, JSON.stringify(record), options);
+    if (record.userId !== undefined) await kv.put(this.#userPrefix(record.userId) + key, '', options);
+  }
+
+  async delete(key: string, context?: StoreContext): Promise<void> {
+    const kv = this.#kv(context);
+    const text = await kv.get(this.#prefix + 's:' + key);
+    const userId = text === null ? undefined : parseRecord(text)?.userId;
+    await kv.delete(this.#prefix + 's:' + key);
+    if (userId !== undefined) await kv.delete(this.#userPrefix(userId) + key);
+  }
+
+  async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
+    const kv = this.#kv(context);
+    const prefix = this.#userPrefix(userId);
+    const names = await listKvKeys(kv, prefix);
+    for (const name of names) {
+      await kv.delete(this.#prefix + 's:' + name.slice(prefix.length));
+      await kv.delete(name);
+    }
+    return names.length;
+  }
+}
+
+export interface D1SessionStoreOptions {
+  database: BindingSource<D1DatabaseLike>;
+  /** Table created with `D1SessionStore.schema(table)`. Default `tupik_sessions`. */
+  table?: string;
+  /** Clock in epoch ms. Default `Date.now`. */
+  now?: () => number;
+}
+
+/** D1 store with an index on `user_id`: revocation is one statement and immediate. */
+export class D1SessionStore implements SessionStore {
+  readonly #database: BindingSource<D1DatabaseLike>;
+  readonly #table: string;
+  readonly #now: () => number;
+
+  /** Migration SQL for the table and its indexes. */
+  static schema(table = 'tupik_sessions'): string {
+    checkTableName(table, 'D1SessionStore');
+    return (
+      `CREATE TABLE IF NOT EXISTS ${table} (key TEXT PRIMARY KEY, user_id TEXT, record TEXT NOT NULL, expires_at INTEGER NOT NULL);\n` +
+      `CREATE INDEX IF NOT EXISTS ${table}_user_id ON ${table} (user_id);\n` +
+      `CREATE INDEX IF NOT EXISTS ${table}_expires_at ON ${table} (expires_at);`
+    );
+  }
+
+  constructor(options: D1SessionStoreOptions) {
+    this.#database = options.database;
+    this.#table = checkTableName(options.table ?? 'tupik_sessions', 'D1SessionStore');
+    this.#now = options.now ?? Date.now;
+  }
+
+  #db(context: StoreContext | undefined): D1DatabaseLike {
+    return resolveBinding(this.#database, context, 'D1SessionStore');
+  }
+
+  async get(key: string, context?: StoreContext): Promise<SessionRecord | undefined> {
+    const row = await this.#db(context)
+      .prepare(`SELECT record FROM ${this.#table} WHERE key = ?1 AND expires_at > ?2`)
+      .bind(key, this.#now())
+      .first<{ record: string }>();
+    return row === null ? undefined : parseRecord(row.record);
+  }
+
+  async set(key: string, record: SessionRecord, context?: StoreContext): Promise<void> {
+    await this.#db(context)
+      .prepare(
+        `INSERT INTO ${this.#table} (key, user_id, record, expires_at) VALUES (?1, ?2, ?3, ?4) ` +
+          'ON CONFLICT(key) DO UPDATE SET user_id = excluded.user_id, record = excluded.record, expires_at = excluded.expires_at',
+      )
+      .bind(key, record.userId ?? null, JSON.stringify(record), record.expiresAt)
+      .run();
+  }
+
+  async delete(key: string, context?: StoreContext): Promise<void> {
+    await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE key = ?1`).bind(key).run();
+  }
+
+  async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
+    const result = await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE user_id = ?1`).bind(userId).run();
+    return result.meta?.changes ?? 0;
+  }
+
+  /** Deletes expired rows (run it from a cron trigger); returns how many. */
+  purgeExpired(context?: StoreContext): Promise<number> {
+    return purgeExpiredRows(this.#db(context), this.#table, this.#now());
+  }
+}

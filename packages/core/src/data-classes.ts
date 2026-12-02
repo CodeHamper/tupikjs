@@ -1,0 +1,361 @@
+import type { InferSchemaOutput, RouteSchema, StandardSchemaV1 } from './types.js';
+
+/**
+ * Data classes live on the field schema: `classify(User, { email: 'pii' })`
+ * marks the schema instance of `User`'s `email` field, so every schema built
+ * from it (`z.array(User)`, `User.extend()`, `.pick()`, `.partial()`, nesting,
+ * unions) carries the class too. `classify(z.email(), 'pii')` marks a field
+ * directly; a JSON Schema node says `'x-data-class': 'pii'`. The classes of a
+ * schema are found by walking its structure (Zod, Valibot, JSON Schema); a
+ * path `classify` cannot reach stays on that schema object only.
+ * Paths use dots and see through arrays (`'tags.label'`).
+ */
+export type DataClass = 'pii' | 'health' | 'secret';
+
+const CLASSES: readonly unknown[] = ['pii', 'health', 'secret'];
+
+type PrevDepth = [never, 0, 1, 2, 3];
+
+/** Dot paths of `T` (up to 4 levels, arrays are transparent). */
+export type DataPath<T, TDepth extends number = 4> = [TDepth] extends [never]
+  ? never
+  : unknown extends T
+    ? string
+    : T extends readonly (infer TItem)[]
+      ? DataPath<TItem, TDepth>
+      : T extends Date | ((...args: never[]) => unknown)
+        ? never
+        : T extends object
+          ? { [K in keyof T & string]: K | `${K}.${DataPath<NonNullable<T[K]>, PrevDepth[TDepth]>}` }[keyof T & string]
+          : never;
+
+export type DataClassMap<TSchema extends StandardSchemaV1> = {
+  readonly [TPath in DataPath<InferSchemaOutput<TSchema>>]?: DataClass;
+};
+
+export interface ClassifyOptions<TSchema extends StandardSchemaV1> {
+  /**
+   * Fields the response may carry, for schemas without a JSON Schema
+   * (Standard Schema does not expose its shape). Anything else is stripped.
+   */
+  readonly fields?: readonly DataPath<InferSchemaOutput<TSchema>>[];
+}
+
+/** Paths per class, e.g. `{ pii: ['email'], secret: ['passwordHash'] }`. */
+export type ClassPaths = { readonly [TClass in DataClass]?: readonly string[] };
+
+/** Class paths of every schema slot of a route. */
+export interface RouteDataClasses {
+  readonly body?: ClassPaths;
+  readonly query?: ClassPaths;
+  readonly params?: ClassPaths;
+  readonly headers?: ClassPaths;
+  readonly response?: Readonly<Record<number, ClassPaths>>;
+}
+
+interface Classification {
+  readonly classes: ClassPaths;
+  readonly fields: readonly string[] | undefined;
+}
+
+/** Field marks, keyed by schema identity: schemas stay untouched (converters keep working). */
+const marks = new WeakMap<object, DataClass>();
+/** `fields`, and the paths `classify` found no field schema for. */
+const registry = new WeakMap<object, Classification>();
+
+type Node = Record<string, unknown>;
+const isNode = (value: unknown): value is Node => (typeof value === 'object' || typeof value === 'function') && value !== null;
+/** Object fields (first three keys), then transparent children (items, wrappers, unions) of Zod 4, Valibot and JSON Schema nodes. */
+const CHILD_KEYS = ['shape', 'entries', 'properties', 'element', 'item', 'items', 'wrapped', 'innerType', 'in', 'left', 'right', 'options', 'anyOf', 'oneOf', 'allOf', 'jsonSchema'];
+
+/**
+ * Calls `visit` with every node reachable from `node` and its dot path. Local
+ * `$ref`s resolve against `root` (the JSON Schema being walked); a node already
+ * on the way down is not entered again (recursive schemas).
+ */
+function walk(node: unknown, path: string, visit: (node: Node, path: string) => void, root = node, stack = new Set<unknown>()): void {
+  if (!isNode(node) || stack.has(node) || stack.size > 32) return;
+  visit(node, path);
+  stack.add(node);
+  // Zod 4 keeps the structure in `_zod.def`; Valibot and JSON Schema on the node.
+  const source = ((node['_zod'] as Node | undefined)?.['def'] ?? node) as Node;
+  CHILD_KEYS.forEach((key, index) => {
+    const value = source[key];
+    if (index > 2) for (const child of [value].flat()) walk(child, path, visit, key === 'jsonSchema' ? child : root, stack);
+    else if (isNode(value)) for (const name in value) walk(value[name], path === '' ? name : path + '.' + name, visit, root, stack);
+  });
+  const ref = source['$ref'];
+  if (typeof ref === 'string' && ref.startsWith('#/')) {
+    const target = ref.slice(2).split('/').reduce<unknown>((at, part) => (isNode(at) ? at[part.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined), root);
+    walk(target, path, visit, root, stack);
+  }
+  stack.delete(node);
+}
+
+function checked(dataClass: unknown, path: string): DataClass {
+  if (!CLASSES.includes(dataClass)) {
+    throw new TypeError(`classify: unknown data class '${String(dataClass)}' for '${path}': use 'pii', 'health' or 'secret'`);
+  }
+  return dataClass as DataClass;
+}
+
+/**
+ * Marks the fields of `schema` with their data classes (given one class, the
+ * schema itself: `email: classify(z.email(), 'pii')`) and returns the same schema.
+ */
+export function classify<TSchema extends StandardSchemaV1>(schema: TSchema, dataClass: DataClass): TSchema;
+export function classify<TSchema extends StandardSchemaV1>(
+  schema: TSchema,
+  classes: DataClassMap<TSchema>,
+  options?: ClassifyOptions<TSchema>,
+): TSchema;
+export function classify<TSchema extends StandardSchemaV1>(
+  schema: TSchema,
+  classes: DataClass | DataClassMap<TSchema>,
+  options: ClassifyOptions<TSchema> = {},
+): TSchema {
+  if (typeof classes === 'string') {
+    marks.set(schema, checked(classes, ''));
+    return schema;
+  }
+  const kept: { [TClass in DataClass]?: string[] } = {};
+  for (const [path, value] of Object.entries(classes as Record<string, unknown>)) {
+    const dataClass = checked(value, path);
+    let found = false;
+    // Standard Schema instances only: a plain JSON Schema node may be shared, it carries `x-data-class` itself.
+    walk(schema, '', (node, at) => {
+      if (at === path && '~standard' in node) found = !!marks.set(node, dataClass);
+    });
+    if (!found) (kept[dataClass] ??= []).push(path);
+  }
+  registry.set(schema, { classes: kept, fields: options.fields });
+  return schema;
+}
+
+/** Class paths of `schema`: marked fields, `x-data-class` nodes and what `classify` kept on a schema (`{}` for none). */
+export function schemaDataClasses(schema: StandardSchemaV1): ClassPaths {
+  const found: { [TClass in DataClass]?: string[] } = {};
+  const add = (dataClass: unknown, path: string): void => {
+    const paths = (found[dataClass as DataClass] ??= []);
+    if (!paths.includes(path)) paths.push(path);
+  };
+  walk(schema, '', (node, path) => {
+    const own = marks.get(node) ?? node['x-data-class'];
+    if (CLASSES.includes(own)) add(own, path);
+    for (const [dataClass, paths] of Object.entries(registry.get(node)?.classes ?? {})) {
+      for (const kept of paths) add(dataClass, path === '' ? kept : path + '.' + kept);
+    }
+  });
+  return found;
+}
+
+/** Class paths of a route's schemas, for loggers, error reporters and audits. */
+export function routeDataClasses(route: { readonly schema?: RouteSchema | undefined }): RouteDataClasses {
+  const result: Record<string, unknown> = {};
+  const keep = (target: Record<string, unknown>, key: string, schema: StandardSchemaV1): void => {
+    const paths = schemaDataClasses(schema);
+    if (Object.keys(paths).length > 0) target[key] = paths;
+  };
+  for (const [slot, schema] of Object.entries(route.schema ?? {})) {
+    if (slot !== 'response') keep(result, slot, schema as StandardSchemaV1);
+  }
+  const response: Record<string, unknown> = {};
+  for (const [status, schema] of Object.entries(route.schema?.response ?? {})) keep(response, status, schema);
+  if (Object.keys(response).length > 0) result['response'] = response;
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Response shaping
+// ---------------------------------------------------------------------------
+
+/**
+ * `'strip'` (default) drops fields the response schema does not declare, when
+ * its field list is known; `'validate'` also runs the schema and sends its
+ * output; `'off'` sends the value as is. Secret fields are removed in every mode.
+ */
+export type ResponseMode = 'strip' | 'validate' | 'off';
+
+export type JsonSchemaObject = Record<string, unknown>;
+
+/** Standard Schema → JSON Schema (e.g. `z.toJSONSchema`), same as `@tupik/openapi`'s option. */
+export type SchemaConverter = (schema: StandardSchemaV1) => JsonSchemaObject | undefined;
+
+export type ResponseShaper = (data: unknown, status: number) => unknown;
+
+/** Allowed keys; `undefined` keeps the value whole. */
+type FieldTree = Map<string, FieldTree | undefined>;
+
+/** Allowed keys per dot path; `null` keeps the value at that path whole. */
+type FieldKeys = Map<string, Set<string> | null>;
+
+function allow(keys: FieldKeys, path: string, names: readonly string[] | null): void {
+  const known = keys.get(path);
+  if (known !== null) keys.set(path, names === null ? null : new Set([...(known ?? []), ...names]));
+}
+
+function treeAt(keys: FieldKeys, path: string): FieldTree | undefined {
+  const names = keys.get(path);
+  return names ? new Map([...names].map((name) => [name, treeAt(keys, path === '' ? name : path + '.' + name)])) : undefined;
+}
+
+/** Field tree of `fields` paths (a listed parent is kept whole). */
+function treeFromPaths(paths: readonly string[]): FieldTree | undefined {
+  const keys: FieldKeys = new Map([['', new Set()]]);
+  for (const path of paths) {
+    const segments = path.split('.');
+    segments.forEach((segment, index) => allow(keys, segments.slice(0, index).join('.'), [segment]));
+    allow(keys, path, null);
+  }
+  return treeAt(keys, '');
+}
+
+/**
+ * Field tree of a JSON Schema: closed objects only (union branches merged,
+ * items and `$ref` followed); an open object keeps the value whole.
+ */
+function treeOf(json: JsonSchemaObject): FieldTree | undefined {
+  const keys: FieldKeys = new Map();
+  walk(json, '', (node, path) => {
+    const properties = node['properties'];
+    const extra = node['additionalProperties'];
+    const closed = isNode(properties) && (extra === undefined || extra === false);
+    if (closed || extra !== undefined) allow(keys, path, closed ? Object.keys(properties) : null);
+  });
+  return treeAt(keys, '');
+}
+
+function pick(value: unknown, tree: FieldTree): unknown {
+  if (Array.isArray(value)) return value.map((item) => pick(item, tree));
+  if (typeof value !== 'object' || value === null || typeof (value as { toJSON?: unknown }).toJSON === 'function') return value;
+  const record = value as Record<string, unknown>;
+  const picked: Record<string, unknown> = {};
+  for (const [key, child] of tree) {
+    const field = record[key];
+    if (field !== undefined) picked[key] = child === undefined ? field : pick(field, child);
+  }
+  return picked;
+}
+
+/** Copy of `value` without `path` (arrays transparent); the same reference when absent. */
+function omitPath(value: unknown, path: readonly string[], at: number): unknown {
+  if (Array.isArray(value)) {
+    let changed = false;
+    const items = value.map((item) => {
+      const next = omitPath(item, path, at);
+      if (next !== item) changed = true;
+      return next;
+    });
+    return changed ? items : value;
+  }
+  const key = path[at];
+  if (typeof value !== 'object' || value === null || key === undefined) return value;
+  const record = value as Record<string, unknown>;
+  const field = record[key];
+  if (field === undefined) return value;
+  if (at === path.length - 1) {
+    const copy = { ...record };
+    delete copy[key];
+    return copy;
+  }
+  const next = omitPath(field, path, at + 1);
+  return next === field ? value : { ...record, [key]: next };
+}
+
+function jsonSchemaOf(schema: StandardSchemaV1, converter: SchemaConverter | undefined): JsonSchemaObject | undefined {
+  const own = (schema as { jsonSchema?: unknown }).jsonSchema;
+  if (isNode(own)) return own;
+  // Standard JSON Schema (`~standard.jsonSchema.output`), exposed by recent Zod/ArkType/Valibot.
+  const standard = schema['~standard'] as { jsonSchema?: { output?: (options: { target: string }) => unknown } };
+  const output = standard.jsonSchema?.output?.({ target: 'draft-2020-12' });
+  if (isNode(output)) return output;
+  return converter?.(schema);
+}
+
+interface ShapePlan {
+  readonly tree: FieldTree | undefined;
+  readonly validate: StandardSchemaV1 | undefined;
+  readonly secrets: readonly (readonly string[])[];
+}
+
+export interface ShaperOptions {
+  readonly mode: ResponseMode;
+  readonly converter: SchemaConverter | undefined;
+  readonly dev: boolean;
+  /** `METHOD /path`, for messages. */
+  readonly label: string;
+}
+
+function issueText(issues: readonly StandardSchemaV1.Issue[]): string {
+  return issues
+    .map((issue) => '/' + (issue.path ?? []).map((part) => String(typeof part === 'object' ? part.key : part)).join('/') + ': ' + issue.message)
+    .join('; ');
+}
+
+function planFor(schema: StandardSchemaV1, status: number, options: ShaperOptions): ShapePlan {
+  const classification = registry.get(schema);
+  let tree: FieldTree | undefined;
+  if (options.mode !== 'off') {
+    if (classification?.fields !== undefined) tree = treeFromPaths(classification.fields);
+    else {
+      let json: JsonSchemaObject | undefined;
+      try {
+        json = jsonSchemaOf(schema, options.converter);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `${options.label}: could not convert the ${status} response schema to JSON Schema (${reason}); ` +
+            "fix schemaConverter, list the fields with classify(schema, classes, { fields }) or set createApp({ response: 'off' })",
+        );
+      }
+      if (json !== undefined) tree = treeOf(json);
+    }
+  }
+  return {
+    tree,
+    validate: options.mode === 'validate' ? schema : undefined,
+    secrets: (schemaDataClasses(schema).secret ?? []).map((path) => path.split('.')),
+  };
+}
+
+/** Compiles the response shaping of one route (once, at registration). `undefined` when there is nothing to do. */
+export function compileResponseShaper(
+  response: Readonly<Record<number, StandardSchemaV1>> | undefined,
+  options: ShaperOptions,
+): ResponseShaper | undefined {
+  const plans = new Map<number, ShapePlan>();
+  for (const [status, schema] of Object.entries(response ?? {})) {
+    const plan = planFor(schema, Number(status), options);
+    if (plan.tree !== undefined || plan.validate !== undefined || plan.secrets.length > 0) plans.set(Number(status), plan);
+  }
+  if (plans.size === 0) return undefined;
+  const { dev, label } = options;
+
+  return (data, status) => {
+    const plan = plans.get(status);
+    if (plan === undefined) return data;
+    let value = data;
+    if (plan.validate !== undefined) {
+      const result = plan.validate['~standard'].validate(value);
+      if (result instanceof Promise) {
+        throw new Error(`${label}: the ${status} response schema validates asynchronously; use a synchronous schema or createApp({ response: 'strip' })`);
+      }
+      if (result.issues !== undefined) {
+        throw new Error(`${label}: the ${status} response does not match its schema (${issueText(result.issues)}); fix the handler or the schema`);
+      }
+      value = result.value;
+    }
+    if (plan.tree !== undefined) value = pick(value, plan.tree);
+    for (const path of plan.secrets) {
+      const next = omitPath(value, path, 0);
+      if (next === value) continue;
+      const field = path.join('.');
+      if (dev) {
+        throw new Error(`${label} returned the secret field "${field}" in the ${status} response: remove it from the handler result (secret fields never leave the API)`);
+      }
+      console.warn(`[tupik] ${label}: removed secret field "${field}" from the ${status} response`);
+      value = next;
+    }
+    return value;
+  };
+}

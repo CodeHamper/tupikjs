@@ -1,0 +1,57 @@
+{
+  "name": "@tupik/hono",
+  "version": "1.0.0",
+  "description": "Mount a Tupik app inside a Hono app and migrate one route at a time.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "hono",
+    "migration",
+    "cloudflare-workers"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/hono#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/hono"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "hono": "^4.10.0"
+  },
+  "devDependencies": {
+    "hono": "^4.13.23",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "@tupik/client",
+  "version": "1.0.0",
+  "description": "Type-safe RPC client for Tupik apps with SSE and WebSocket helpers, inferred from typeof app.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "rpc",
+    "client",
+    "type-safe",
+    "sse",
+    "websocket"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/client#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/client"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -1,0 +1,14 @@
+---
+/**
+ * Texto bilíngue inline: renderiza as duas versões com atributo lang;
+ * o CSS global esconde a que não corresponde a <html data-lang>.
+ */
+interface Props {
+  en: string;
+  pt: string;
+}
+
+const { en, pt } = Astro.props;
+---
+
+<span lang="en">{en}</span><span lang="pt-BR">{pt}</span>

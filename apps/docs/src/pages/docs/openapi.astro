@@ -1,0 +1,203 @@
+---
+import CodeBlock from '../../components/CodeBlock.astro';
+import DocPage from '../../components/DocPage.astro';
+import T from '../../components/T.astro';
+import { l } from '../../data/i18n';
+
+const generate = `import { createApp, createModule } from '@tupik/core';
+import { generateOpenApiDocument } from '@tupik/openapi';
+
+const routes = createModule('/api')
+  .get('/health', { access: 'public', handler: (ctx) => ctx.json({ ok: true }) })
+  .get('/users/:id', { access: 'authenticated', handler: (ctx) => ({ id: ctx.params.id }) });
+
+const app = createApp({ authenticate: (ctx) => findUser(ctx.req.headers.get('authorization')) }).register(routes);
+
+const document = generateOpenApiDocument(app, {
+  info: { title: 'Tupik API', version: '1.0.0' },
+  securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
+});`;
+
+const output = `{
+  "openapi": "3.1.0",
+  "info": { "title": "Tupik API", "version": "1.0.0" },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getApiHealth",
+        "tags": ["api"],
+        "x-access": "public",
+        "security": [],
+        "responses": { "200": { "description": "Successful response" } }
+      }
+    },
+    "/api/users/{id}": {
+      "get": {
+        "operationId": "getApiUsersById",
+        "tags": ["api"],
+        "x-access": "authenticated",
+        "security": [{ "bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Successful response" },
+          "401": { "description": "Unauthorized", "content": { "application/problem+json": { "...": "code: UNAUTHORIZED" } } }
+        }
+      }
+    }
+  },
+  "components": { "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } } }
+}`;
+
+const converter = `import { z } from 'zod';
+import { generateOpenApiDocument, type SchemaConverter } from '@tupik/openapi';
+
+// «Turns any Standard Schema into JSON Schema (here, with Zod 4).|Converte qualquer Standard Schema em JSON Schema (aqui, com Zod 4).»
+const schemaConverter: SchemaConverter = (schema) =>
+  schema instanceof z.ZodType ? z.toJSONSchema(schema) : {};
+
+const document = generateOpenApiDocument(app, { schemaConverter });`;
+
+const security = `const document = generateOpenApiDocument(app, {
+  securitySchemes: {
+    bearer: { type: 'http', scheme: 'bearer' },
+    apiKey: { type: 'apiKey', in: 'header', name: 'x-api-key' },
+  },
+  securityScheme: 'bearer', // «with two schemes, say which one access uses|com dois esquemas, diga qual o access usa»
+  // «override one route; undefined keeps what access gives|sobrescreve uma rota; undefined mantém o que o access dá»
+  routeSecurity: (route) => (route.path.startsWith('/partners') ? [{ apiKey: [] }] : undefined),
+});`;
+
+const contract = `import { z } from 'zod';
+
+const User = z.object({ id: z.string(), name: z.string() });
+const NewUser = z.object({ name: z.string() });
+
+export const users = createModule('/users').post('/', {
+  access: 'authenticated',
+  // «validates the body, cuts undeclared response fields, documents 201|valida o body, corta campos não declarados da resposta, documenta 201»
+  schema: { body: NewUser, response: { 201: User } },
+  handler: (ctx) => ctx.status(201).json({ id: '1', name: ctx.body.name }),
+});
+
+// «client side: result.data is { id: string; name: string }|no cliente: result.data é { id: string; name: string }»
+const result = await createTypedClient<typeof app>({ baseUrl }).post('/users', { body: { name: 'Tupi' } });`;
+
+const contractCli = `$ npx tupik contract snapshot ./dist/app.js --out contract.json
+snapshot written: contract.json (12 routes)
+
+$ npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
+BREAKING route-removed DELETE /users/:id
+BREAKING access-changed GET /users/:id (public/none -> authenticated/required)
+exit code 1`;
+
+const serveDoc = `const docs = createModule().get('/openapi.json', {
+  access: 'public',
+  handler: (ctx) => ctx.json(document),
+});`;
+---
+
+<DocPage
+  slug="openapi"
+  lead={l(
+    'The generator turns the routes registered in the app into an OpenAPI 3.1.0 document.',
+    'O gerador converte as rotas registradas no app em um documento OpenAPI 3.1.0.',
+  )}
+>
+  <h2><T en="Generation" pt="Geração" /></h2>
+  <p lang="en">
+    <code>generateOpenApiDocument(app, options)</code> reads <code>method</code>, <code>path</code> and
+    <code>schema</code> from each route. <code>:id</code> parameters become <code>{'{id}'}</code> and are listed as
+    path parameters (typed by the <code>params</code> schema when present, else <code>string</code>); the properties of
+    the <code>query</code> and <code>headers</code> schemas become query and header parameters. Each operation gets a
+    stable, unique <code>operationId</code> and a tag from the first path segment (override with <code>tags</code>).
+  </p>
+  <p lang="pt-BR">
+    <code>generateOpenApiDocument(app, options)</code> lê <code>method</code>, <code>path</code> e <code>schema</code>
+    de cada rota. Parâmetros <code>:id</code> viram <code>{'{id}'}</code> e entram como parâmetros de path (com o tipo
+    do schema de <code>params</code>, se houver, senão <code>string</code>); as propriedades dos schemas de
+    <code>query</code> e <code>headers</code> viram parâmetros de query e de header. Cada operação ganha um
+    <code>operationId</code> estável e único e uma tag pelo primeiro segmento do path (troque com <code>tags</code>).
+  </p>
+  <CodeBlock code={generate} label="openapi.ts" />
+  <CodeBlock code={output} label="openapi.json" />
+
+  <h2>schemaConverter</h2>
+  <p lang="en">
+    Standard Schema does not expose structure, so the JSON Schema conversion is pluggable. Without a converter, the
+    generator uses the schema's <code>jsonSchema</code> property and throws when it is missing (Zod, Valibot), naming
+    the route; <code>onMissingConverter: 'warn'</code> logs a warning and emits <code>{'{}'}</code> instead.
+  </p>
+  <p lang="pt-BR">
+    Standard Schema não expõe estrutura, então a conversão para JSON Schema é plugável. Sem conversor, o gerador usa a
+    propriedade <code>jsonSchema</code> do schema e lança erro, com o nome da rota, quando ela falta (Zod, Valibot);
+    <code>onMissingConverter: 'warn'</code> só avisa e emite <code>{'{}'}</code>.
+  </p>
+  <CodeBlock code={converter} label="converter.ts" />
+
+  <h2><T en="Security" pt="Segurança" /></h2>
+  <p lang="en">
+    Each operation takes its security from the route's <code>access</code>: <code>[]</code> on public routes, the scheme
+    when a principal is required, <code>[{'{}'}, {'{ bearer: [] }'}]</code> for <code>auth: 'optional'</code>. The
+    scheme is <code>securityScheme</code>, or the only entry of <code>securitySchemes</code>. Operations also get
+    <code>x-access</code> (<code>public</code>, <code>authenticated</code>, <code>policy</code>, <code>owner</code>),
+    <code>x-data-class</code> on fields marked with <code>classify</code>, and one <code>application/problem+json</code>
+    response per status with the <code>code</code> enum (declared <code>errors</code> plus the 401, 403 and 404 of the
+    access rule). <code>routeSecurity</code> overrides a single operation. The <a href="/docs/audit/">audit page</a>
+    covers the CI checks built on the same metadata.
+  </p>
+  <p lang="pt-BR">
+    Cada operação tira o security do <code>access</code> da rota: <code>[]</code> em rota pública, o esquema quando exige
+    principal, <code>[{'{}'}, {'{ bearer: [] }'}]</code> com <code>auth: 'optional'</code>. O esquema é o
+    <code>securityScheme</code>, ou a única entrada de <code>securitySchemes</code>. As operações também ganham
+    <code>x-access</code> (<code>public</code>, <code>authenticated</code>, <code>policy</code>, <code>owner</code>),
+    <code>x-data-class</code> nos campos marcados com <code>classify</code> e uma resposta
+    <code>application/problem+json</code> por status com o enum de <code>code</code> (os <code>errors</code> declarados
+    mais o 401, 403 e 404 da regra de acesso). O <code>routeSecurity</code> sobrescreve uma operação. A
+    <a href="/docs/audit/">página de auditoria</a> cobre as checagens de CI feitas com os mesmos metadados.
+  </p>
+  <CodeBlock code={security} label="security.ts" />
+
+  <h2><T en="One contract, end to end" pt="Um contrato, de ponta a ponta" /></h2>
+  <p lang="en">
+    The route <code>schema</code> is the single source. At runtime, the <code>body</code>, <code>query</code>,
+    <code>params</code> and <code>headers</code> schemas validate the request and failures answer 400 as problem
+    details. On the way out, a <code>schema.response</code> cuts fields it does not declare (<code>'strip'</code>, the
+    default of <code>createApp({'{ response }'})</code>; <code>'validate'</code> also runs the schema) and a
+    <code>secret</code> field never leaves. The generator emits one OpenAPI response per
+    status declared in <code>schema.response</code>, converted with the <code>schemaConverter</code> (204 has no
+    body); an explicit 400 replaces the default validation error, and without a declared 2xx status the default 200 is
+    kept. The typed client reads the 200 (or 201) schema output, so <code>result.data</code> has the same type.
+  </p>
+  <p lang="pt-BR">
+    O <code>schema</code> da rota é a fonte única. Em runtime, os schemas de <code>body</code>, <code>query</code>,
+    <code>params</code> e <code>headers</code> validam a requisição e falhas respondem 400 como problem details. Na saída, um <code>schema.response</code> corta
+    os campos que não declara (<code>'strip'</code>, padrão do <code>createApp({'{ response }'})</code>;
+    <code>'validate'</code> também roda o schema) e um campo <code>secret</code> nunca sai. O gerador emite uma resposta OpenAPI por status declarado em
+    <code>schema.response</code>, convertida pelo <code>schemaConverter</code> (204 não tem corpo); um 400 explícito
+    substitui o erro de validação padrão, e sem status 2xx declarado o 200 padrão é mantido. O cliente tipado lê a
+    saída do schema 200 (ou 201), então <code>result.data</code> tem o mesmo tipo.
+  </p>
+  <CodeBlock code={contract} label="contract.ts" />
+
+  <h2><T en="Contract drift" pt="Drift de contrato" /></h2>
+  <p lang="en">
+    <code>tupik contract</code> (also the <code>tupik-contract</code> bin) snapshots the runtime contract of a built app
+    and diffs it against a baseline. A removed route, a removed response status, a newly required request schema or
+    body field, or a route that now asks for more access fails CI as <code>breaking</code>. A new 4xx/5xx status or a
+    new sensitive field in a response is a <code>WARNING</code>. The snapshot records routes, methods, declared
+    statuses, which request schemas exist, the access kind and auth level, data classes and required body fields (when
+    the body schema exposes a JSON Schema). Type-level shapes are erased at runtime and are not compared.
+  </p>
+  <p lang="pt-BR">
+    O <code>tupik contract</code> (e o bin <code>tupik-contract</code>) grava um snapshot do contrato em runtime de um
+    app já compilado e compara com uma baseline. Rota removida, status de resposta removido, schema ou campo obrigatório
+    novo na requisição, ou rota que passou a exigir mais acesso falham o CI como <code>breaking</code>. Um novo status
+    4xx/5xx ou um novo campo sensível na resposta sai como <code>WARNING</code>. O snapshot grava rotas, métodos,
+    status declarados, quais schemas de requisição existem, o tipo de acesso e o nível de auth, classes de dado e campos
+    obrigatórios do corpo (quando o schema expõe JSON Schema). Formas de tipo somem em runtime e não são comparadas.
+  </p>
+  <CodeBlock code={contractCli} label="terminal" />
+
+  <h2><T en="Serving the document" pt="Servir o documento" /></h2>
+  <CodeBlock code={serveDoc} label="docs-route.ts" />
+</DocPage>

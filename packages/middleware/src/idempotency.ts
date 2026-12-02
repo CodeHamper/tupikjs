@@ -1,0 +1,135 @@
+import type { MiddlewareHandler, TupikContext } from '@tupik/core';
+import { readRawBody } from './body.js';
+import { fromBase64, sha256Hex, toBase64 } from './crypto.js';
+import { problem } from './headers.js';
+import type { Awaitable } from './headers.js';
+import type { TtlStore } from './ttl-store.js';
+
+type IdempotencyContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
+
+export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> {
+  /** Where first responses are kept. Use `MemoryTtlStore` or `D1TtlStore` (atomic); `KVTtlStore` can race. */
+  store: TtlStore;
+  /**
+   * Who is calling (user id, API key owner): keys never collide across principals.
+   * May be async, e.g. `async (ctx) => (await ctx.getPrincipal())?.id`.
+   */
+  principal?: (ctx: IdempotencyContext<TDeps>) => Awaitable<string | undefined>;
+  /** How long a response is replayed. Default 24 h. */
+  ttlMs?: number;
+  /** Methods covered. Default `POST` and `PATCH`. */
+  methods?: readonly string[];
+  /** Answer `400 IDEMPOTENCY_KEY_REQUIRED` when the header is missing. Default `false`. */
+  required?: boolean;
+  /** Largest request body fingerprinted and response body stored. Default 1 MiB. */
+  maxBytes?: number;
+}
+
+interface Pending {
+  readonly state: 'pending';
+  readonly fingerprint: string;
+}
+
+interface Done {
+  readonly state: 'done';
+  readonly fingerprint: string;
+  readonly status: number;
+  readonly headers: ReadonlyArray<readonly [string, string]>;
+  readonly body: string;
+}
+
+type Entry = Pending | Done;
+
+const HEADER = 'idempotency-key';
+const KEY = /^[\x21-\x7e]{1,255}$/;
+/** Never replayed: a cookie belongs to the response that set it. */
+const NOT_REPLAYED: ReadonlySet<string> = new Set(['set-cookie', 'content-length', 'date']);
+const DEFAULT_METHODS = ['POST', 'PATCH'] as const;
+
+function isEntry(value: unknown): value is Entry {
+  if (typeof value !== 'object' || value === null) return false;
+  const entry = value as Record<string, unknown>;
+  if (typeof entry['fingerprint'] !== 'string') return false;
+  if (entry['state'] === 'pending') return true;
+  return entry['state'] === 'done' && typeof entry['status'] === 'number' && Array.isArray(entry['headers']) && typeof entry['body'] === 'string';
+}
+
+function replay(entry: Done): Response {
+  const headers = new Headers(entry.headers.map(([name, value]) => [name, value]));
+  headers.set('idempotent-replayed', 'true');
+  const body = fromBase64(entry.body);
+  const empty = entry.status === 204 || entry.status === 205 || entry.status === 304;
+  return new Response(empty || body === undefined || body.length === 0 ? null : body, { status: entry.status, headers });
+}
+
+/**
+ * `Idempotency-Key` support for unsafe methods (default `POST`, `PATCH`).
+ * The first response per key + principal + route (status, headers except
+ * `set-cookie`, body) is stored and replayed with `idempotent-replayed:
+ * true`. Reusing a key with another body answers `422
+ * IDEMPOTENCY_KEY_REUSED`; a retry while the first is still running answers
+ * `409 IDEMPOTENCY_IN_PROGRESS`. Errors (thrown or 5xx) are not stored, so
+ * the client can retry. Streams (`text/event-stream`) are never stored.
+ */
+export function idempotency<TDeps extends Record<string, unknown> = Record<string, unknown>>(
+  options: IdempotencyOptions<TDeps>,
+): MiddlewareHandler<TDeps> {
+  const { store, principal } = options;
+  if (typeof store?.add !== 'function') throw new TypeError('idempotency: store is required');
+  const ttlMs = options.ttlMs ?? 86_400_000;
+  const maxBytes = options.maxBytes ?? 1_048_576;
+  const required = options.required === true;
+  const methods = new Set((options.methods ?? DEFAULT_METHODS).map((method) => method.toUpperCase()));
+
+  return async (ctx, next) => {
+    const method = ctx.req.method.toUpperCase();
+    if (!methods.has(method)) return next();
+    const key = ctx.req.headers.get(HEADER);
+    if (key === null) {
+      return required ? problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required') : next();
+    }
+    if (!KEY.test(key)) return problem(400, 'IDEMPOTENCY_KEY_INVALID', 'Idempotency-Key must be 1-255 visible ASCII characters');
+    const body = await readRawBody(ctx, maxBytes);
+    if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
+
+    const path = new URL(ctx.req.url).pathname;
+    const storeKey = 'idem:' + (await sha256Hex([(await principal?.(ctx)) ?? '', method + ' ' + path, key].join('\n')));
+    const fingerprint = await sha256Hex(body);
+    const context = ctx.runtime;
+
+    if (!(await store.add(storeKey, { state: 'pending', fingerprint } satisfies Pending, ttlMs, context))) {
+      const existing = await store.get(storeKey, context);
+      if (!isEntry(existing)) return problem(409, 'IDEMPOTENCY_IN_PROGRESS', 'A request with this key is in progress');
+      if (existing.fingerprint !== fingerprint) {
+        return problem(422, 'IDEMPOTENCY_KEY_REUSED', 'Idempotency-Key was used with a different request');
+      }
+      if (existing.state === 'pending') return problem(409, 'IDEMPOTENCY_IN_PROGRESS', 'A request with this key is in progress');
+      return replay(existing);
+    }
+
+    let response: Response | void;
+    try {
+      response = await next();
+    } catch (error) {
+      await store.delete(storeKey, context);
+      throw error;
+    }
+    const streaming = (response?.headers.get('content-type') ?? '').includes('text/event-stream');
+    if (response === undefined || response.status >= 500 || response.status === 0 || streaming) {
+      await store.delete(storeKey, context);
+      return response;
+    }
+    const bytes = new Uint8Array(await response.clone().arrayBuffer());
+    if (bytes.length > maxBytes) {
+      await store.delete(storeKey, context);
+      return response;
+    }
+    const headers: Array<[string, string]> = [];
+    response.headers.forEach((value, name) => {
+      if (!NOT_REPLAYED.has(name)) headers.push([name, value]);
+    });
+    const done: Done = { state: 'done', fingerprint, status: response.status, headers, body: toBase64(bytes) };
+    await store.set(storeKey, done, ttlMs, context);
+    return response;
+  };
+}

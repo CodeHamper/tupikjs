@@ -1,0 +1,87 @@
+---
+import CodeBlock from '../../components/CodeBlock.astro';
+import DocPage from '../../components/DocPage.astro';
+import { l } from '../../data/i18n';
+
+const worker = `import { createApp, createModule } from '@tupik/core';
+import { createEdgeWorker, getEnv } from '@tupik/edge';
+
+interface Env {
+  GREETING: string;
+}
+
+const routes = createModule().get('/', {
+  access: 'public',
+  handler: (ctx) => ({ message: getEnv<Env>(ctx).GREETING }),
+});
+
+export default createEdgeWorker<Env>(createApp().register(routes));`;
+
+const handler = `import { toEdgeHandler } from '@tupik/edge';
+
+// «Deno, Fastly or any runtime with fetch(request):|Deno, Fastly ou qualquer runtime com fetch(request):»
+const handle = toEdgeHandler(app);
+Deno.serve((request) => handle(request));`;
+
+const bun = `import { createApp, createModule } from '@tupik/core';
+import { createBunHandler, serveBun } from '@tupik/bun';
+
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ ok: true }) }),
+);
+
+serveBun(app, { port: 3000 });
+
+// «or, with full control over Bun.serve:|ou, com controle total do Bun.serve:»
+Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
+---
+
+<DocPage
+  slug="edge-bun"
+  lead={l(
+    'The same app runs on Cloudflare Workers, Deno, Fastly and Bun: the adapters only forward the incoming Request.',
+    'O mesmo app roda em Cloudflare Workers, Deno, Fastly e Bun: os adaptadores só encaminham a Request recebida.',
+  )}
+>
+  <h2>Cloudflare Workers</h2>
+  <p lang="en">
+    <code>createEdgeWorker(app)</code> exports <code>{'{ fetch(request, env, ctx) }'}</code>. Bindings reach handlers
+    through <code>ctx.runtime</code>; <code>getEnv&lt;Env&gt;(ctx)</code> gives typed access and throws if the runtime
+    did not provide <code>env</code>.
+  </p>
+  <p lang="pt-BR">
+    <code>createEdgeWorker(app)</code> exporta <code>{'{ fetch(request, env, ctx) }'}</code>. Os bindings chegam aos
+    handlers em <code>ctx.runtime</code>; <code>getEnv&lt;Env&gt;(ctx)</code> dá acesso tipado e lança erro se o
+    runtime não forneceu <code>env</code>.
+  </p>
+  <CodeBlock code={worker} label="worker.ts" />
+  <p lang="en">
+    To validate bindings and secrets before the first request, wrap the worker with <code>withEnv</code> from
+    <a href="/docs/env/"><code>@tupik/env</code></a>.
+  </p>
+  <p lang="pt-BR">
+    Para validar bindings e segredos antes da primeira requisição, envolva o worker com o <code>withEnv</code> do
+    <a href="/docs/env/"><code>@tupik/env</code></a>.
+  </p>
+
+  <h2>toEdgeHandler</h2>
+  <p lang="en">A plain <code>(request) =&gt; Promise&lt;Response&gt;</code> for Deno, Fastly and other Fetch runtimes.</p>
+  <p lang="pt-BR">Um <code>(request) =&gt; Promise&lt;Response&gt;</code> simples para Deno, Fastly e outros runtimes Fetch.</p>
+  <CodeBlock code={handler} label="deno.ts" />
+
+  <h2>Bun</h2>
+  <p lang="en">
+    <code>createBunHandler(app)</code> returns a <code>fetch</code> compatible with <code>Bun.serve</code>;
+    <code>serveBun(app, options)</code> starts the server and throws outside Bun. It registers the app paths as native
+    <code>Bun.serve({'{ routes }'})</code> and keeps <code>fetch</code> as fallback; hooks, access rules and middleware run
+    the same way.
+  </p>
+  <p lang="pt-BR">
+    <code>createBunHandler(app)</code> devolve um <code>fetch</code> compatível com <code>Bun.serve</code>;
+    <code>serveBun(app, options)</code> sobe o servidor e lança erro fora do Bun. Ele registra os caminhos do app como
+    <code>Bun.serve({'{ routes }'})</code> nativo e mantém o <code>fetch</code> como reserva; hooks, regras de acesso e
+    middleware funcionam igual.
+  </p>
+  <CodeBlock code={bun} label="bun.ts" />
+
+</DocPage>

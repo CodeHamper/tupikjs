@@ -1,0 +1,47 @@
+{
+  "name": "create-tupik",
+  "version": "1.0.0",
+  "description": "Scaffold a new Tupik app: pnpm create tupik.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "scaffold",
+    "cli",
+    "create"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/create-tupik#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/create-tupik"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "create-tupik": "./dist/index.mjs"
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  }
+}

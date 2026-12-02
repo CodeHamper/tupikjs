@@ -1,0 +1,257 @@
+---
+import CodeBlock from '../../components/CodeBlock.astro';
+import DocPage from '../../components/DocPage.astro';
+import T from '../../components/T.astro';
+import { l } from '../../data/i18n';
+
+/**
+ * Os exemplos desta página foram executados contra packages/infra/dist antes de
+ * publicados (Phase W). Ao mudar a API de @tupik/infra, atualize-os junto.
+ */
+
+const install = `pnpm add @tupik/infra`;
+
+const storageCode = `import { createMemoryStorage, namespaced } from '@tupik/infra';
+
+const storage = createMemoryStorage();
+const sessions = namespaced(storage, 'sessions'); // «keys become "sessions:<key>"|as chaves viram "sessions:<key>"»
+
+await sessions.set('abc', { userId: 1 }, { ttlMs: 60_000 });
+await sessions.get<{ userId: number }>('abc'); // «{ userId: 1 } for 60 s, then undefined|{ userId: 1 } por 60 s, depois undefined»
+await sessions.delete('abc');                  // true
+await sessions.clear();                        // «only "sessions:*"|só "sessions:*"»`;
+
+const ttlCode = `let now = 0;
+const cache = createMemoryStorage({ now: () => now }); // «injected clock, no timers|relógio injetado, sem timers»
+
+await cache.set('token', 't1', { ttlMs: 100 });
+now = 99;  await cache.get('token'); // 't1'
+now = 100; await cache.get('token'); // «undefined, and the entry is dropped|undefined, e a entrada é removida»`;
+
+const customStorage = `import type { Storage } from '@tupik/infra';
+
+// «Any backend fits the same four methods (KV, Redis, D1...).|Qualquer backend cabe nos mesmos quatro métodos (KV, Redis, D1...).»
+export function kvStorage(kv: KVNamespace): Storage {
+  return {
+    get: async (key) => (await kv.get(key, 'json')) ?? undefined,
+    set: async (key, value, options) =>
+      kv.put(key, JSON.stringify(value), options?.ttlMs ? { expirationTtl: Math.ceil(options.ttlMs / 1000) } : {}),
+    delete: async (key) => (await kv.delete(key), true),
+    clear: async () => { throw new Error('not supported'); },
+  };
+}`;
+
+const loggerCode = `import { createLogger } from '@tupik/infra';
+
+const log = createLogger({
+  level: 'info',
+  base: { service: 'api' },
+  redact: ['password', 'authorization'],
+});
+
+const requestLog = log.child({ requestId: 'r-42' });
+requestLog.debug('cache miss');                           // «below the threshold: not written|abaixo do limiar: não escreve»
+requestLog.info('login', { user: 'ana', password: 'x' });
+// {"level":"info","time":1764547200000,"msg":"login","service":"api","requestId":"r-42","user":"ana","password":"[redacted]"}`;
+
+const tracingCode = `import { trace } from '@opentelemetry/api';
+import { createRuntimeTracer } from '@tupik/infra';
+
+const tracing = createRuntimeTracer({
+  tracer: trace.getTracer('api'), // «optional: without it every span is a no-op|opcional: sem ele todo span é no-op»
+  attributes: { 'service.name': 'api' },
+});
+
+const user = await tracing.span('db.find-user', async (span) => {
+  span.setAttribute('db.table', 'users');
+  return db.users.find(1); // «throws? exception recorded, span ended, same error rethrown|lançou? exceção registrada, span encerrado, mesmo erro relançado»
+});`;
+
+const together = `import { createApp, createModule } from '@tupik/core';
+import { z } from 'zod';
+import { createLogger, createMemoryStorage, createRuntimeTracer, namespaced } from '@tupik/infra';
+
+const log = createLogger({ base: { service: 'users' } });
+const tracing = createRuntimeTracer();
+const cache = namespaced(createMemoryStorage(), 'users');
+
+const users = createModule('/users').get('/:id', {
+  access: 'public',
+  schema: { params: z.object({ id: z.string() }) }, // «typed id|id tipado»
+  handler: (ctx) =>
+    tracing.span('users.get', async () => {
+      const hit = await cache.get<{ id: string }>(ctx.params.id);
+      if (hit !== undefined) return hit;
+      const user = { id: ctx.params.id };
+      await cache.set(ctx.params.id, user, { ttlMs: 30_000 });
+      log.info('user loaded', { id: ctx.params.id });
+      return user;
+    }),
+});
+
+export const app = createApp().register(users);`;
+---
+
+<DocPage
+  slug="infra"
+  lead={l(
+    'Production building blocks with zero dependencies and no node:* imports: pluggable storage, a structured JSON logger and OpenTelemetry-compatible tracing.',
+    'Blocos de produção sem dependências e sem imports node:*: storage plugável, logger JSON estruturado e tracing compatível com OpenTelemetry.',
+  )}
+>
+  <h2><T en="Install" pt="Instalar" /></h2>
+  <p lang="en">
+    <code>@tupik/infra</code> runs on Node.js, Bun, Deno and Cloudflare Workers. The three modules are independent:
+    use one without the others.
+  </p>
+  <p lang="pt-BR">
+    <code>@tupik/infra</code> roda em Node.js, Bun, Deno e Cloudflare Workers. Os três módulos são independentes:
+    use um sem os outros.
+  </p>
+  <CodeBlock code={install} label="terminal" />
+
+  <h2>Storage</h2>
+  <p lang="en">
+    <code>createMemoryStorage(options?: MemoryStorageOptions): Storage</code> is an in-memory key/value store with
+    per-entry TTL. Expired entries read as <code>undefined</code> and are dropped on access.
+    <code>namespaced(storage, prefix)</code> stores keys as <code>prefix + ':' + key</code>, and its
+    <code>clear()</code> only clears that namespace.
+  </p>
+  <p lang="pt-BR">
+    <code>createMemoryStorage(options?: MemoryStorageOptions): Storage</code> é um armazenamento chave/valor em memória
+    com TTL por entrada. Entradas expiradas são lidas como <code>undefined</code> e removidas no acesso.
+    <code>namespaced(storage, prefix)</code> grava as chaves como <code>prefix + ':' + key</code>, e o
+    <code>clear()</code> dele limpa só aquele namespace.
+  </p>
+  <CodeBlock code={storageCode} label="storage.ts" />
+  <p lang="en">The clock is injectable, so TTL is testable without timers:</p>
+  <p lang="pt-BR">O relógio é injetável, então o TTL é testável sem timers:</p>
+  <CodeBlock code={ttlCode} label="ttl.test.ts" />
+  <div class="api-table-wrap">
+    <table class="api-table">
+      <thead><tr><th><T en="Type" pt="Tipo" /></th><th><T en="Shape" pt="Formato" /></th></tr></thead>
+      <tbody>
+        <tr><td><code>Storage</code></td><td><code>{'get<T>(key) · set<T>(key, value, options?) · delete(key): Promise<boolean> · clear() · keys?(prefix?)'}</code></td></tr>
+        <tr><td><code>StorageEntryOptions</code></td><td><code>{'{ ttlMs?: number }'}</code></td></tr>
+        <tr><td><code>MemoryStorageOptions</code></td><td><code>{'{ now?: () => number }'}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p lang="en">
+    To use another backend, implement <code>Storage</code>. The optional <code>keys(prefix?)</code> method is what lets
+    <code>namespaced(...).clear()</code> find the namespace's keys; without it, that <code>clear()</code> rejects with
+    a <code>TypeError</code> instead of clearing nothing or everything.
+  </p>
+  <p lang="pt-BR">
+    Para usar outro backend, implemente <code>Storage</code>. O método opcional <code>keys(prefix?)</code> é o que permite
+    a <code>namespaced(...).clear()</code> achar as chaves do namespace; sem ele, esse <code>clear()</code> rejeita com
+    <code>TypeError</code> em vez de não limpar nada ou limpar tudo.
+  </p>
+  <CodeBlock code={customStorage} label="kv-storage.ts" />
+
+  <h2>Logger</h2>
+  <p lang="en">
+    <code>createLogger(options?: LoggerOptions): Logger</code> writes one JSON object per call to the sink (default
+    <code>console.log</code>). Records below <code>level</code> (default <code>info</code>) are skipped. Fields are
+    merged in order: <code>base</code>, then <code>child</code> bindings, then per-call fields, and the per-call fields
+    win. <code>level</code>, <code>time</code> and <code>msg</code> cannot be overridden.
+  </p>
+  <p lang="pt-BR">
+    <code>createLogger(options?: LoggerOptions): Logger</code> escreve um objeto JSON por chamada no sink (padrão
+    <code>console.log</code>). Registros abaixo de <code>level</code> (padrão <code>info</code>) são ignorados. Os
+    campos são mesclados nesta ordem: <code>base</code>, depois os bindings de <code>child</code>, depois os campos da
+    chamada, e os campos da chamada vencem. <code>level</code>, <code>time</code> e <code>msg</code> não podem ser
+    sobrescritos.
+  </p>
+  <CodeBlock code={loggerCode} label="logger.ts" />
+  <p lang="en">
+    <code>DEFAULT_REDACT_KEYS</code> (<code>authorization</code>, <code>cookie</code>, <code>set-cookie</code>,
+    <code>x-csrf-token</code>, <code>x-api-key</code>, <code>x-auth-token</code>, <code>proxy-authorization</code>,
+    <code>password</code>, <code>senha</code>, <code>token</code>, <code>secret</code>, <code>cpf</code>) plus your
+    <code>redact</code> keys (case-insensitive) become <code>'[redacted]'</code> at any depth up to 8 levels; deeper
+    values become <code>'[truncated]'</code> and cycles <code>'[circular]'</code>. IP fields (<code>ip</code>,
+    <code>cf-connecting-ip</code>, <code>x-forwarded-for</code>, <code>x-real-ip</code>) are masked unless
+    <code>maskIp: false</code>. <code>Error</code> values keep <code>name</code> and <code>message</code>
+    (<code>errorDetail: 'name'</code> drops the message; <code>'stack'</code> adds the stack, for non-production only).
+    The logger never throws: a failing sink or clock is ignored, and fields that cannot be serialized become
+    <code>logError: 'unserializable fields'</code>.
+  </p>
+  <p lang="pt-BR">
+    <code>DEFAULT_REDACT_KEYS</code> (<code>authorization</code>, <code>cookie</code>, <code>set-cookie</code>,
+    <code>x-csrf-token</code>, <code>x-api-key</code>, <code>x-auth-token</code>, <code>proxy-authorization</code>,
+    <code>password</code>, <code>senha</code>, <code>token</code>, <code>secret</code>, <code>cpf</code>) mais as chaves
+    de <code>redact</code> (sem diferenciar maiúsculas) viram <code>'[redacted]'</code> em qualquer profundidade até 8
+    níveis; o que passar disso vira <code>'[truncated]'</code> e ciclos viram <code>'[circular]'</code>. Campos de IP
+    (<code>ip</code>, <code>cf-connecting-ip</code>, <code>x-forwarded-for</code>, <code>x-real-ip</code>) são
+    mascarados, salvo <code>maskIp: false</code>. Valores <code>Error</code> mantêm <code>name</code> e
+    <code>message</code> (<code>errorDetail: 'name'</code> tira a mensagem; <code>'stack'</code> inclui a stack, só fora
+    de produção). O
+    logger nunca lança: falha do sink ou do relógio é ignorada, e campos que não serializam viram
+    <code>logError: 'unserializable fields'</code>.
+  </p>
+  <div class="api-table-wrap">
+    <table class="api-table">
+      <thead><tr><th><T en="Type" pt="Tipo" /></th><th><T en="Shape" pt="Formato" /></th></tr></thead>
+      <tbody>
+        <tr><td><code>LogLevel</code></td><td><code>{"'debug' | 'info' | 'warn' | 'error'"}</code></td></tr>
+        <tr><td><code>LoggerOptions</code></td><td><code>{"{ level?; base?; sink?: LogSink; redact?: readonly string[]; maskIp?: boolean; errorDetail?: 'name' | 'message' | 'stack'; now?: () => number }"}</code></td></tr>
+        <tr><td><code>Logger</code></td><td><code>{'debug · info · warn · error (msg, fields?) · child(bindings)'}</code></td></tr>
+        <tr><td><code>LogRecord</code></td><td><code>{'{ level: LogLevel; time: number; msg: string; [key: string]: unknown }'}</code></td></tr>
+        <tr><td><code>LogSink</code></td><td><code>{'(line: string) => void'}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Tracing</h2>
+  <p lang="en">
+    <code>createRuntimeTracer(options?: TracingOptions): RuntimeTracer</code> accepts any tracer shaped like
+    OpenTelemetry's (<code>TracerLike</code>), so <code>@tupik/infra</code> does not depend on the SDK. Without a
+    tracer, <code>enabled</code> is <code>false</code> and <code>span()</code> still runs the function with a no-op span.
+    With one, the span ends on success and on error; on error it records the exception, sets the error status
+    (code 2) and rethrows the same error. With <code>errorDetail: 'name'</code>, only <code>error.type</code> reaches the
+    trace, never the message. For one span per request that respects the route's data classes, use the
+    <a href="/docs/middleware/tracing/"><code>tracing</code></a> middleware.
+  </p>
+  <p lang="pt-BR">
+    <code>createRuntimeTracer(options?: TracingOptions): RuntimeTracer</code> aceita qualquer tracer no formato do
+    OpenTelemetry (<code>TracerLike</code>), então o <code>@tupik/infra</code> não depende do SDK. Sem tracer,
+    <code>enabled</code> é <code>false</code> e <code>span()</code> ainda roda a função com um span no-op. Com tracer, o
+    span termina no sucesso e no erro; no erro ele registra a exceção, marca o status de erro (código 2) e relança o
+    mesmo erro. Com <code>errorDetail: 'name'</code>, só o <code>error.type</code> vai para o trace, nunca a mensagem.
+    Para um span por requisição com as classes de dado da rota, use o middleware
+    <a href="/docs/middleware/tracing/"><code>tracing</code></a>.
+  </p>
+  <CodeBlock code={tracingCode} label="tracing.ts" />
+  <div class="api-table-wrap">
+    <table class="api-table">
+      <thead><tr><th><T en="Type" pt="Tipo" /></th><th><T en="Shape" pt="Formato" /></th></tr></thead>
+      <tbody>
+        <tr><td><code>SpanLike</code></td><td><code>{'setAttribute(key, value) · setStatus?(status) · recordException?(error) · end()'}</code></td></tr>
+        <tr><td><code>TracerLike</code></td><td><code>{'startSpan(name, options?: { attributes?; kind?; links? }, context?): SpanLike'}</code></td></tr>
+        <tr><td><code>TracingOptions</code></td><td><code>{"{ tracer?: TracerLike; attributes?: Record<string, unknown>; errorDetail?: 'name' | 'message' }"}</code></td></tr>
+        <tr><td><code>RuntimeTracer</code></td><td><code>{'span<T>(name, fn: (span) => T | Promise<T>, options?: { attributes?; kind?; links?; context? }): Promise<T> · readonly enabled'}</code></td></tr>
+        <tr><td><code>parseTraceparent / formatTraceparent</code></td><td><code>{'(header) => SpanContextLike | undefined · (spanContext) => string | undefined'}</code></td></tr>
+        <tr><td><code>createAttributeRedactor</code></td><td><code>{'({ redact?, maskIp?, sensitive? }) => (attributes) => flat, redacted attributes'}</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><T en="All three in a route" pt="Os três numa rota" /></h2>
+  <CodeBlock code={together} label="users.ts" />
+
+  <h2><T en="Limitations" pt="Limitações" /></h2>
+  <aside class="callout" aria-label="Known limitations" data-aria-en="Known limitations" data-aria-pt="Limitações conhecidas">
+    <ul class="docs-guide__points" lang="en">
+      <li>The memory storage lives in one process (or one Worker isolate) and keeps values by reference, without cloning.</li>
+      <li>Expired entries are dropped when accessed, not by a timer; keys that are never read again stay in memory until <code>clear()</code>.</li>
+      <li>Tracing does not manage context by itself: pass a parent with <code>span(name, fn, {'{ context }'})</code> or read the incoming header with <code>parseTraceparent</code>; for parent/child spans across async calls, use the OpenTelemetry context API.</li>
+      <li>This <code>createLogger</code> is an application logger; the request-logging middleware is <code>logger()</code> from <code>@tupik/middleware</code>.</li>
+    </ul>
+    <ul class="docs-guide__points" lang="pt-BR">
+      <li>O storage em memória vive em um processo (ou um isolate de Worker) e guarda valores por referência, sem clonar.</li>
+      <li>Entradas expiradas são removidas no acesso, não por timer; chaves que nunca mais são lidas ficam na memória até o <code>clear()</code>.</li>
+      <li>O tracing não gerencia contexto sozinho: passe o pai com <code>span(nome, fn, {'{ context }'})</code> ou leia o header recebido com <code>parseTraceparent</code>; para spans pai/filho entre chamadas assíncronas, use a API de contexto do OpenTelemetry.</li>
+      <li>Este <code>createLogger</code> é um logger de aplicação; o middleware de log de requisições é o <code>logger()</code> do <code>@tupik/middleware</code>.</li>
+    </ul>
+  </aside>
+</DocPage>

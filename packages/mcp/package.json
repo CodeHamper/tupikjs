@@ -1,0 +1,55 @@
+{
+  "name": "@tupik/mcp",
+  "version": "1.0.0",
+  "description": "MCP server (Streamable HTTP, JSON-RPC 2.0) generated from a Tupik app: opt-in routes become tools that run through the app's own access rules, with pii/health fields removed before they reach the model.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "mcp",
+    "model-context-protocol",
+    "ai-agents",
+    "json-rpc"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/openapi": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0"
+  }
+}

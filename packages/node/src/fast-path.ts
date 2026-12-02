@@ -1,0 +1,276 @@
+import type { IncomingHttpHeaders } from 'node:http';
+import type { RequestLike } from '@tupik/core';
+
+/** An abort signal, or a factory that creates it on first access. */
+export type SignalSource = AbortSignal | (() => AbortSignal);
+
+/**
+ * Same registry key as `ACCEPTS_LIGHT_RESPONSE` in `@tupik/core`: requests
+ * carrying it get light responses from `ctx.json`/`text`/`html`, which
+ * `sendResponse` writes without a native `Response`.
+ */
+const ACCEPTS_LIGHT_RESPONSE = Symbol.for('tupik.acceptsLightResponse');
+
+/** Stateless (no `stream: true`), so one instance serves every request. */
+const UTF8 = new TextDecoder();
+
+/**
+ * Path + query that the WHATWG URL parser serializes unchanged: only
+ * characters outside every percent-encode set, no backslash, no `#`.
+ */
+const PLAIN_TARGET = /^\/[A-Za-z0-9\-._~!$&()*+,;=:@/%?]*$/;
+/** Dot segments (`/.`, `/%2e`) are resolved by the parser. */
+const DOT_SEGMENT = /\/(?:\.|%2e)/i;
+/** Lowercase registered name (no IDNA `xn--`, no empty labels), port already stripped. */
+const PLAIN_HOST = /^(?!.*(?:^|\.)xn--)[a-z0-9-]+(?:\.[a-z0-9-]+)*$/;
+/** Last label that the parser would treat as an IPv4 number (decimal or hex). */
+const NUMERIC_LABEL = /(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)$/;
+const DOTTED_QUAD = /^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$/;
+/**
+ * Host values that could end the authority early (and so move the path, query
+ * or userinfo): `/ ? # @ \`, whitespace, control characters, or empty.
+ */
+const UNSAFE_HOST = /^$|[/?#@\\\s\x00-\x1f\x7f]/;
+const ABSOLUTE_FORM = /^https?:\/\//i;
+/** Port the parser keeps verbatim (no leading zero; range checked separately). */
+const PLAIN_PORT = /^[1-9][0-9]{0,4}$/;
+
+function plainHost(host: string): boolean {
+  let name = host;
+  const colon = host.lastIndexOf(':');
+  if (colon !== -1) {
+    const port = host.slice(colon + 1);
+    // The parser drops the scheme's default port and rejects ports above 65535.
+    if (port === '80' || !PLAIN_PORT.test(port) || Number(port) > 65535) return false;
+    name = host.slice(0, colon);
+  }
+  if (!PLAIN_HOST.test(name)) return DOTTED_QUAD.test(name);
+  return !NUMERIC_LABEL.test(name) || DOTTED_QUAD.test(name);
+}
+
+/**
+ * Hosts that passed `plainHost` (a server sees one or a few: its names, with
+ * and without port), so the per-request check is one `Set` lookup. Bounded:
+ * cleared when full, so spoofed `Host` values cannot grow it.
+ */
+const knownHosts = new Set<string>(['localhost']);
+const MAX_KNOWN_HOSTS = 64;
+
+/** Most targets contain neither `.` nor `%`, so the dot-segment regex rarely runs. */
+function hasDotSegment(target: string): boolean {
+  return (target.includes('.') || target.includes('%')) && DOT_SEGMENT.test(target);
+}
+
+function isKnownHost(host: string): boolean {
+  if (knownHosts.has(host)) return true;
+  if (UNSAFE_HOST.test(host)) throw new TypeError('Invalid Host header');
+  if (!plainHost(host)) return false;
+  if (knownHosts.size >= MAX_KNOWN_HOSTS) knownHosts.clear();
+  knownHosts.add(host);
+  return true;
+}
+
+/**
+ * Absolute request URL, serialized exactly as `new Request(url).url` would
+ * (WHATWG URL parser). The common case (plain lowercase host, plain path) is a
+ * concatenation; anything the parser would rewrite (dot segments, `:80`,
+ * uppercase or IDN hosts, IPv6, characters it percent-encodes) goes through
+ * `new URL`, which also throws for the inputs `Request` would reject.
+ *
+ * The path always comes from `target`: a `Host` that could end the authority
+ * (`a/admin?`, `user@a`, empty...) throws a `TypeError` (the driver answers
+ * 400), and so does a target that is neither origin-form (`/path`) nor
+ * absolute-form (`http://x/path`, of which only path and query are kept).
+ */
+export function requestUrl(host: string, target: string): string {
+  const plain = isKnownHost(host);
+  if (target.charCodeAt(0) !== 47) {
+    if (!ABSOLUTE_FORM.test(target)) throw new TypeError('Invalid request target');
+    const absolute = new URL(target);
+    return requestUrl(host, absolute.pathname + absolute.search);
+  }
+  const url = 'http://' + host + target;
+  if (plain && PLAIN_TARGET.test(target) && !hasDotSegment(target)) return url;
+  return new URL(url).href;
+}
+
+/** Copies Node's raw header record into a web `Headers` (repeated values appended). */
+export function toHeaders(raw: IncomingHttpHeaders): Headers {
+  const headers = new Headers();
+  for (const key in raw) {
+    const value = raw[key];
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) headers.append(key, item);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  return headers;
+}
+
+async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0];
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/**
+ * Lightweight request built straight from a Node `IncomingMessage`, handed to
+ * apps that accept a `RequestLike` (Tupik apps) instead of an undici `Request`.
+ *
+ * It mirrors the `Request` members handlers use: `method`, `url`, `headers`
+ * (a real `Headers`, built lazily on first access), `body` (the streamed,
+ * byte-counted request body or `null`), `bodyUsed`, `signal` (created lazily
+ * for bodyless requests), `text()`, `json()`, `arrayBuffer()`, `bytes()`,
+ * `blob()`, `formData()` and `clone()`. `toRequest()` returns a native
+ * `Request` for APIs that need the real class (e.g. passing it to `fetch`).
+ */
+export class NodeRequest implements RequestLike {
+  readonly method: string;
+  readonly url: string;
+  #raw: IncomingHttpHeaders;
+  #headers: Headers | undefined = undefined;
+  #body: ReadableStream<Uint8Array> | null;
+  #used = false;
+  #signal: SignalSource | undefined;
+
+  constructor(
+    method: string,
+    url: string,
+    rawHeaders: IncomingHttpHeaders,
+    body: ReadableStream<Uint8Array> | null,
+    signal?: SignalSource,
+  ) {
+    this.method = method;
+    this.url = url;
+    this.#raw = rawHeaders;
+    this.#body = body;
+    this.#signal = signal;
+  }
+
+  /** Opts into light responses (see `ACCEPTS_LIGHT_RESPONSE`). */
+  get [ACCEPTS_LIGHT_RESPONSE](): true {
+    return true;
+  }
+
+  get headers(): Headers {
+    let headers = this.#headers;
+    if (headers === undefined) {
+      headers = toHeaders(this.#raw);
+      this.#headers = headers;
+    }
+    return headers;
+  }
+
+  get body(): ReadableStream<Uint8Array> | null {
+    return this.#body;
+  }
+
+  get bodyUsed(): boolean {
+    return this.#used;
+  }
+
+  get signal(): AbortSignal {
+    const source = this.#signal;
+    if (source instanceof AbortSignal) return source;
+    // No driver-provided signal (a hand-built request): one that never aborts.
+    const signal = source === undefined ? new AbortController().signal : source();
+    this.#signal = signal;
+    return signal;
+  }
+
+  async text(): Promise<string> {
+    return UTF8.decode(await this.#consume());
+  }
+
+  async json(): Promise<unknown> {
+    return JSON.parse(await this.text()) as unknown;
+  }
+
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    return (await this.bytes()).buffer;
+  }
+
+  /** A fresh copy backed by its own `ArrayBuffer`, like `Request.bytes()`. */
+  async bytes(): Promise<Uint8Array<ArrayBuffer>> {
+    const bytes = await this.#consume();
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    return copy;
+  }
+
+  async blob(): Promise<Blob> {
+    const type = this.#contentType();
+    const bytes = await this.bytes();
+    return new Blob([bytes], type === undefined ? {} : { type });
+  }
+
+  /** Multipart/urlencoded parsing is delegated to a native `Request` (rare path). */
+  async formData(): Promise<FormData> {
+    const bytes = await this.bytes();
+    return new Request(this.url, { method: this.method, headers: this.headers, body: bytes }).formData();
+  }
+
+  /**
+   * Same semantics as `Request.clone()`: the body is tee'd, this request keeps
+   * one branch and the clone gets the other. Both share the abort signal.
+   */
+  clone(): NodeRequest {
+    if (this.#used) throw new TypeError('Request.clone: Body has already been consumed.');
+    let branch: ReadableStream<Uint8Array> | null = null;
+    if (this.#body !== null) {
+      const [mine, theirs] = this.#body.tee();
+      this.#body = mine;
+      branch = theirs;
+    }
+    const source = this.#signal;
+    const signal: SignalSource | undefined =
+      source === undefined || source instanceof AbortSignal ? source : () => this.signal;
+    const copy = new NodeRequest(this.method, this.url, this.#raw, branch, signal);
+    if (this.#headers !== undefined) copy.#headers = new Headers(this.#headers);
+    return copy;
+  }
+
+  /** Native `Request` with the same method, url, headers, signal and (unread) body. */
+  toRequest(): Request {
+    // `duplex` is required by fetch for stream bodies but missing from the DOM lib.
+    const init: RequestInit & { duplex?: 'half' } = { method: this.method, headers: this.headers, signal: this.signal };
+    if (this.#body !== null) {
+      if (this.#used) throw new TypeError('Request: Body has already been consumed.');
+      init.body = this.#body;
+      init.duplex = 'half';
+    }
+    return new Request(this.url, init);
+  }
+
+  #contentType(): string | undefined {
+    return this.#raw['content-type'];
+  }
+
+  #consume(): Promise<Uint8Array> {
+    if (this.#used) return Promise.reject(new TypeError('Body is unusable: Body has already been read'));
+    this.#used = true;
+    const body = this.#body;
+    if (body === null) return Promise.resolve(new Uint8Array(0));
+    return readAll(body);
+  }
+}

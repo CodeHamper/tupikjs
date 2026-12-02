@@ -1,0 +1,90 @@
+---
+import CodeBlock from '../../components/CodeBlock.astro';
+import DocPage from '../../components/DocPage.astro';
+import T from '../../components/T.astro';
+import { apiPackages, KIND_LABEL } from '../../data/api-reference';
+import { l } from '../../data/i18n';
+import { VERSION } from '../../data/site';
+
+const together = `import { createApp, createModule } from '@tupik/core';
+import { helmet } from '@tupik/middleware';
+import { createTestApp } from '@tupik/testing';
+
+const app = createApp().register(
+  createModule().use(helmet()).get('/', { access: 'public', handler: () => ({ ok: true }) }),
+);
+
+const t = createTestApp(app);
+const res = await t.get<{ ok: boolean }>('/');
+// «in-process, no socket: 200, { ok: true }, x-frame-options: DENY|in-process, sem socket: 200, { ok: true }, x-frame-options: DENY»
+await t.close();`;
+---
+
+<DocPage
+  slug="api"
+  lead={l(
+    `Public exports of the ${apiPackages.length} packages, taken from each package src/index.ts. Signatures are shortened; the source code is the reference.`,
+    `Exports públicos dos ${apiPackages.length} pacotes, tirados do src/index.ts de cada pacote. Assinaturas resumidas; o código-fonte é a referência.`,
+  )}
+>
+  <h2><T en="Packages" pt="Pacotes" /></h2>
+  <ul class="api-index">
+    {apiPackages.map((pkg) => <li><a href={`#${pkg.id}`}><code>{pkg.name}</code></a></li>)}
+  </ul>
+  <p lang="en">
+    Version <code>{VERSION}</code>, published on npm; every package shares it. <code>create-tupik</code> is a CLI
+    (<code>pnpm create tupik</code>), listed with its command. Other command lines: <code>tupik</code> and
+    <code>tupik-contract</code> (<code>@tupik/openapi</code>, helpers in <code>@tupik/openapi/cli</code>),
+    <code>tupik-fuzz</code> (<code>@tupik/testing</code>, <code>@tupik/testing/cli</code>) and <code>tupik-lint</code>
+    (<code>@tupik/lint</code>). On Cloudflare Workers, import <code>@tupik/password/workers</code>.
+  </p>
+  <p lang="pt-BR">
+    Versão <code>{VERSION}</code>, publicada no npm; todos os pacotes a compartilham. <code>create-tupik</code> é uma CLI
+    (<code>pnpm create tupik</code>), listada com o seu comando. Outras linhas de comando: <code>tupik</code> e
+    <code>tupik-contract</code> (<code>@tupik/openapi</code>, helpers em <code>@tupik/openapi/cli</code>),
+    <code>tupik-fuzz</code> (<code>@tupik/testing</code>, <code>@tupik/testing/cli</code>) e <code>tupik-lint</code>
+    (<code>@tupik/lint</code>). No Cloudflare Workers, importe <code>@tupik/password/workers</code>.
+  </p>
+  <CodeBlock code={together} label="packages-together.ts" />
+
+  {
+    apiPackages.map((pkg) => (
+      <section class="api-package" aria-labelledby={pkg.id}>
+        <h2 id={pkg.id}>{pkg.name}</h2>
+        <p><T en={pkg.purpose.en} pt={pkg.purpose.pt} /></p>
+        {pkg.status && (
+          <aside class="callout" aria-label="Package status" data-aria-en="Package status" data-aria-pt="Status do pacote">
+            <p><T en={pkg.status.en} pt={pkg.status.pt} /></p>
+          </aside>
+        )}
+        {pkg.exports.length > 0 && (
+          <div class="api-table-wrap">
+            <table class="api-table">
+              <thead>
+                <tr>
+                  <th>Export</th>
+                  <th><T en="Kind" pt="Tipo" /></th>
+                  <th><T en="Signature" pt="Assinatura" /></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pkg.exports.map((item) => (
+                  <tr>
+                    <td><code>{item.name}</code></td>
+                    <td class="api-table__kind"><T en={KIND_LABEL[item.kind].en} pt={KIND_LABEL[item.kind].pt} /></td>
+                    <td>
+                      {item.sig !== undefined && <code>{item.sig}</code>}
+                      {item.note !== undefined && (
+                        <span class="api-table__note"><T en={item.note.en} pt={item.note.pt} /></span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    ))
+  }
+</DocPage>

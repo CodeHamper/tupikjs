@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import {
+  D1SessionStore,
+  D1TtlStore,
+  KVSessionStore,
+  KVTtlStore,
+  MemorySessionStore,
+  MemoryTtlStore,
+} from '../index.js';
+import type { SessionRecord, SessionStore, TtlStore } from '../index.js';
+import { FakeD1, FakeKV } from './fakes.js';
+
+const record = (userId: string | undefined, expiresAt: number): SessionRecord => ({
+  data: { theme: 'dark' },
+  ...(userId === undefined ? {} : { userId }),
+  createdAt: 0,
+  expiresAt,
+  absoluteExpiresAt: expiresAt + 1000,
+});
+
+function sessionContract(name: string, make: (clock: { now: number }) => SessionStore): void {
+  describe(name, () => {
+    it('stores, expires, deletes and revokes by user', async () => {
+      const clock = { now: 0 };
+      const store = make(clock);
+      await store.set('a', record('u1', 120_000));
+      await store.set('b', record('u1', 120_000));
+      await store.set('c', record('u2', 120_000));
+      await store.set('d', record(undefined, 120_000));
+      expect(await store.get('a')).toEqual(record('u1', 120_000));
+      expect(await store.deleteByUser('u1')).toBe(2);
+      expect(await store.get('a')).toBeUndefined();
+      expect(await store.get('b')).toBeUndefined();
+      expect(await store.get('c')).toBeDefined();
+      await store.delete('c');
+      expect(await store.get('c')).toBeUndefined();
+      clock.now = 200_000;
+      expect(await store.get('d')).toBeUndefined();
+    });
+  });
+}
+
+sessionContract('MemorySessionStore', (clock) => new MemorySessionStore({ now: () => clock.now }));
+sessionContract('KVSessionStore', (clock) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now }));
+sessionContract('D1SessionStore', (clock) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now }));
+
+function ttlContract(name: string, make: (clock: { now: number }) => TtlStore, atomic: boolean): void {
+  describe(name, () => {
+    it('adds only when absent or expired, sets, reads and deletes', async () => {
+      const clock = { now: 0 };
+      const store = make(clock);
+      expect(await store.add('k', { v: 1 }, 60_000)).toBe(true);
+      if (atomic) expect(await store.add('k', { v: 2 }, 60_000)).toBe(false);
+      expect(await store.get('k')).toEqual({ v: 1 });
+      await store.set('k', { v: 3 }, 60_000);
+      expect(await store.get('k')).toEqual({ v: 3 });
+      clock.now = 61_000;
+      expect(await store.get('k')).toBeUndefined();
+      expect(await store.add('k', { v: 4 }, 60_000)).toBe(true);
+      await store.delete('k');
+      expect(await store.get('k')).toBeUndefined();
+    });
+  });
+}
+
+ttlContract('MemoryTtlStore', (clock) => new MemoryTtlStore({ now: () => clock.now }), true);
+ttlContract('KVTtlStore', (clock) => new KVTtlStore({ namespace: new FakeKV(clock) }), true);
+ttlContract('D1TtlStore', (clock) => new D1TtlStore({ database: new FakeD1(), now: () => clock.now }), true);
+
+describe('store details', () => {
+  it('KV keeps the 60 s minimum TTL and pages through the user index', async () => {
+    const kv = new FakeKV({ now: 0 }, 1);
+    const store = new KVSessionStore({ namespace: kv, prefix: 'app:' });
+    await store.set('a', record('u:1', 1000));
+    await store.set('b', record('u:1', 1000));
+    expect(Math.min(...kv.ttls)).toBe(60);
+    expect([...kv.data.keys()].every((key) => key.startsWith('app:'))).toBe(true);
+    expect(await store.deleteByUser('u:1')).toBe(2);
+    expect(kv.data.size).toBe(0);
+  });
+
+  it('D1 stores expose the schema, validate the table and purge expired rows', async () => {
+    expect(D1SessionStore.schema()).toContain('CREATE TABLE IF NOT EXISTS tupik_sessions');
+    expect(D1TtlStore.schema('cache')).toContain('CREATE TABLE IF NOT EXISTS cache');
+    expect(() => new D1SessionStore({ database: new FakeD1(), table: 'x; DROP' })).toThrow(TypeError);
+    const clock = { now: 0 };
+    const db = new FakeD1();
+    const store = new D1SessionStore({ database: db, now: () => clock.now });
+    await store.set('a', record('u', 10));
+    clock.now = 20;
+    expect(await store.purgeExpired()).toBe(1);
+  });
+
+  it('resolves bindings from env per request and fails loudly without them', async () => {
+    const kv = new FakeKV();
+    const store = new KVTtlStore({ namespace: (env) => (env as { KV?: FakeKV }).KV });
+    await store.set('k', 1, 60_000, { env: { KV: kv } });
+    expect(await store.get('k', { env: { KV: kv } })).toBe(1);
+    await expect(store.get('k', { env: {} })).rejects.toThrow(/binding not found/);
+  });
+
+  it('ignores corrupted rows', async () => {
+    const kv = new FakeKV();
+    await kv.put('s:x', 'not json');
+    expect(await new KVSessionStore({ namespace: kv }).get('x')).toBeUndefined();
+  });
+
+  it('MemoryTtlStore bounds growth', async () => {
+    const store = new MemoryTtlStore({ maxEntries: 2 });
+    await store.set('a', 1, 1000);
+    await store.set('b', 1, 1000);
+    await store.set('c', 1, 1000);
+    expect(await store.get('a')).toBeUndefined();
+    expect(await store.get('c')).toBe(1);
+  });
+});

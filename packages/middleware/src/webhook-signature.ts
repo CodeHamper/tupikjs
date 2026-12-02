@@ -1,0 +1,216 @@
+import type { MiddlewareHandler, TupikContext } from '@tupik/core';
+import { readRawBody } from './body.js';
+import { fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
+import { problem } from './headers.js';
+import type { TtlStore } from './ttl-store.js';
+
+type WebhookContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
+/** Header name holding the delivery id, or a function reading it (from the verified body). */
+type DeliveryId<TDeps extends Record<string, unknown>> = string | ((ctx: WebhookContext<TDeps>, body: string) => string | undefined);
+
+interface WebhookCommon<TDeps extends Record<string, unknown>> {
+  /** Delivery id used for deduplication (needs `store`). */
+  deliveryId?: DeliveryId<TDeps>;
+  /** Remembers delivery ids: a repeated delivery answers `200 { duplicate: true }` without the handler. */
+  store?: TtlStore;
+  /** How long a delivery id is remembered. Default 24 h. */
+  dedupeTtlMs?: number;
+  /** Largest body read. Default 1 MiB; larger answers 413. */
+  maxBytes?: number;
+  /** Clock in epoch ms (timestamp window). Default `Date.now`. */
+  now?: () => number;
+}
+
+export interface HmacWebhookOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> extends WebhookCommon<TDeps> {
+  mode?: 'hmac';
+  /** HMAC-SHA256 secret, or several during a rotation (any one may match). */
+  secret: string | readonly string[];
+  /** Header carrying the signature. */
+  header: string;
+  /** Signature encoding. Default `'hex'`. */
+  encoding?: 'hex' | 'base64';
+  /** Prefix stripped from the header value (`'sha256='`). */
+  prefix?: string;
+  /** `'stripe'` parses `t=<ts>,v1=<sig>` and signs `"<t>.<body>"`. Default `'plain'`. */
+  format?: 'plain' | 'stripe';
+  /** Header with the send time (Unix seconds); then `"<timestamp>.<body>"` is signed. */
+  timestampHeader?: string;
+  /** Accepted clock skew for the timestamp, in seconds. Default 300. */
+  toleranceSec?: number;
+}
+
+export interface TokenWebhookOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> extends WebhookCommon<TDeps> {
+  mode: 'token';
+  /** Static token (or several during a rotation) the provider sends as is. */
+  token: string | readonly string[];
+  header: string;
+}
+
+export type WebhookPreset = 'github' | 'stripe' | 'asaas';
+
+export interface PresetWebhookOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> extends WebhookCommon<TDeps> {
+  preset: WebhookPreset;
+  /** HMAC secret (`github`, `stripe`) or access token (`asaas`). */
+  secret: string | readonly string[];
+}
+
+export type WebhookSignatureOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> =
+  | HmacWebhookOptions<TDeps>
+  | TokenWebhookOptions<TDeps>
+  | PresetWebhookOptions<TDeps>;
+
+/** `id` of a JSON event body (Stripe `evt_…`, Asaas `evt_…`). */
+function jsonEventId(_ctx: unknown, body: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const id = typeof parsed === 'object' && parsed !== null ? (parsed as { id?: unknown }).id : undefined;
+    return typeof id === 'string' && id !== '' ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Provider defaults; options passed next to `preset` override them. */
+const PRESETS = {
+  github: { mode: 'hmac', header: 'x-hub-signature-256', prefix: 'sha256=', encoding: 'hex', deliveryId: 'x-github-delivery' },
+  stripe: { mode: 'hmac', header: 'stripe-signature', format: 'stripe', encoding: 'hex', deliveryId: jsonEventId },
+  asaas: { mode: 'token', header: 'asaas-access-token', deliveryId: jsonEventId },
+} as const satisfies Record<WebhookPreset, { mode: 'hmac' | 'token'; header: string; deliveryId: DeliveryId<Record<string, unknown>> } & Record<string, unknown>>;
+
+function resolvePreset<TDeps extends Record<string, unknown>>(
+  options: WebhookSignatureOptions<TDeps>,
+): HmacWebhookOptions<TDeps> | TokenWebhookOptions<TDeps> {
+  if (!('preset' in options)) return options;
+  const { preset, secret, ...rest } = options;
+  if (!Object.hasOwn(PRESETS, preset)) throw new TypeError(`webhookSignature: unknown preset ${JSON.stringify(preset)}`);
+  const base = PRESETS[preset];
+  if (base.mode === 'token') return { ...base, ...rest, token: secret };
+  return { ...base, ...rest, secret };
+}
+
+function secretList(value: string | readonly string[], label: string): readonly string[] {
+  const list = typeof value === 'string' ? [value] : value;
+  if (!Array.isArray(list) || list.length === 0 || list.some((item) => typeof item !== 'string' || item === '')) {
+    throw new TypeError(`webhookSignature: ${label} must be a non-empty string or list of strings`);
+  }
+  return list;
+}
+
+function concat(head: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
+  const prefix = utf8(head);
+  const out = new Uint8Array(prefix.length + body.length);
+  out.set(prefix);
+  out.set(body, prefix.length);
+  return out;
+}
+
+interface Presented {
+  readonly signatures: readonly string[];
+  readonly timestamp: string | undefined;
+}
+
+/** Signatures and timestamp from the request, per format. */
+function presentedSignature(
+  headers: { get(name: string): string | null },
+  options: Pick<HmacWebhookOptions, 'header' | 'format' | 'prefix' | 'timestampHeader'>,
+): Presented | undefined {
+  const value = headers.get(options.header);
+  if (value === null) return undefined;
+  if (options.format === 'stripe') {
+    const pairs = value.split(',').map((part) => part.trim().split('='));
+    const timestamp = pairs.find(([name]) => name === 't')?.[1];
+    const signatures = pairs.filter(([name, sig]) => name === 'v1' && sig !== undefined).map(([, sig]) => sig ?? '');
+    return timestamp === undefined || signatures.length === 0 ? undefined : { signatures, timestamp };
+  }
+  const prefix = options.prefix ?? '';
+  if (!value.startsWith(prefix)) return undefined;
+  const timestamp = options.timestampHeader === undefined ? undefined : (headers.get(options.timestampHeader) ?? '');
+  return { signatures: [value.slice(prefix.length).trim()], timestamp };
+}
+
+function importKeys(secrets: readonly string[]): Promise<CryptoKey[]> {
+  return Promise.all(
+    secrets.map((secret) => crypto.subtle.importKey('raw', utf8(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify'])),
+  );
+}
+
+/**
+ * Verifies inbound webhooks before the handler runs:
+ * - HMAC-SHA256 (hex or base64, optional `sha256=` prefix, Stripe's
+ *   `t=…,v1=…`), checked with `crypto.subtle.verify` (constant time), any
+ *   secret of a rotation list;
+ * - a timestamp window (`toleranceSec`, default 5 min) against replays;
+ * - static tokens (`mode: 'token'`, Asaas) compared in constant time;
+ * - delivery deduplication by id with a `TtlStore` (released when the
+ *   handler fails or answers 5xx, so the provider's retry goes through).
+ * Presets: `github`, `stripe`, `asaas`. The raw body is read from a clone:
+ * the handler still reads `ctx.req`, and `getRawBody(ctx)` returns the bytes.
+ * Failures answer `401 WEBHOOK_SIGNATURE_INVALID`.
+ */
+export function webhookSignature<TDeps extends Record<string, unknown> = Record<string, unknown>>(
+  input: WebhookSignatureOptions<TDeps>,
+): MiddlewareHandler<TDeps> {
+  if (typeof input !== 'object' || input === null) throw new TypeError('webhookSignature: options is required');
+  const options = resolvePreset(input);
+  if (typeof options.header !== 'string' || options.header === '') throw new TypeError('webhookSignature: header is required');
+  const maxBytes = options.maxBytes ?? 1_048_576;
+  const dedupeTtlMs = options.dedupeTtlMs ?? 86_400_000;
+  const now = options.now ?? Date.now;
+  const { store, deliveryId } = options;
+  const invalid = (): Response => problem(401, 'WEBHOOK_SIGNATURE_INVALID', 'Webhook signature is invalid');
+
+  let verify: (headers: { get(name: string): string | null }, body: Uint8Array<ArrayBuffer>) => Promise<boolean>;
+  if (options.mode === 'token') {
+    const tokens = secretList(options.token, 'token');
+    const header = options.header;
+    verify = async (headers) => {
+      const given = headers.get(header) ?? '';
+      const results = await Promise.all(tokens.map((token) => secretEqual(token, given)));
+      return given !== '' && results.includes(true);
+    };
+  } else {
+    const keys = importKeys(secretList(options.secret, 'secret'));
+    const decode = options.encoding === 'base64' ? fromBase64 : fromHex;
+    const toleranceMs = (options.toleranceSec ?? 300) * 1000;
+    const hmacOptions = options;
+    verify = async (headers, body) => {
+      const presented = presentedSignature(headers, hmacOptions);
+      if (presented === undefined) return false;
+      const { timestamp } = presented;
+      if (timestamp !== undefined) {
+        if (!/^\d{1,13}$/.test(timestamp)) return false;
+        const sentMs = timestamp.length > 11 ? Number(timestamp) : Number(timestamp) * 1000;
+        if (Math.abs(now() - sentMs) > toleranceMs) return false;
+      }
+      const signed = timestamp === undefined ? body : concat(timestamp + '.', body);
+      for (const key of await keys) {
+        for (const signature of presented.signatures) {
+          const bytes = decode(signature);
+          if (bytes !== undefined && bytes.length === 32 && (await crypto.subtle.verify('HMAC', key, bytes, signed))) return true;
+        }
+      }
+      return false;
+    };
+  }
+
+  return async (ctx, next) => {
+    const body = await readRawBody(ctx, maxBytes);
+    if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
+    if (!(await verify(ctx.req.headers, body))) return invalid();
+    if (store === undefined || deliveryId === undefined) return next();
+
+    const id =
+      typeof deliveryId === 'string' ? (ctx.req.headers.get(deliveryId) ?? undefined) : deliveryId(ctx, new TextDecoder().decode(body));
+    if (id === undefined || id === '') return next();
+    const key = 'webhook:' + id;
+    if (!(await store.add(key, 1, dedupeTtlMs, ctx.runtime))) return Response.json({ duplicate: true });
+    try {
+      const response = await next();
+      if (response !== undefined && response.status >= 500) await store.delete(key, ctx.runtime);
+      return response;
+    } catch (error) {
+      await store.delete(key, ctx.runtime);
+      throw error;
+    }
+  };
+}

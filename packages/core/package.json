@@ -1,0 +1,54 @@
+{
+  "name": "@tupik/core",
+  "version": "1.0.0",
+  "description": "Zero-dependency core of the Tupik TypeScript framework: Radix Tree router, typed modules, middleware pipeline and app engine on Web Standards.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "router",
+    "radix-tree",
+    "web-standards",
+    "standard-schema"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/core#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "valibot": "^1.5.0",
+    "vitest": "^2.1.0",
+    "zod": "^4.6.7"
+  }
+}

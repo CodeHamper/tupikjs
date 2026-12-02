@@ -1,0 +1,55 @@
+{
+  "name": "@tupik/schema",
+  "version": "1.0.0",
+  "description": "Standard Schema v1 validation for Tupik: route input validation, RFC 9457 problem details and a compiled JSON serializer.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "standard-schema",
+    "validation",
+    "zod",
+    "problem-details"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/schema#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/schema"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^2.1.0",
+    "zod": "^3.25.76"
+  }
+}

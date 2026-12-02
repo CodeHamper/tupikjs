@@ -1,0 +1,63 @@
+---
+import Layout from '../../components/Layout.astro';
+import T from '../../components/T.astro';
+import TerminalCard from '../../components/TerminalCard.astro';
+import { docSections, docs } from '../../data/docs';
+import { l } from '../../data/i18n';
+
+const sections = [...docSections]
+  .sort((a, b) => a.order - b.order)
+  .map((section) => ({
+    ...section,
+    pages: docs.filter((page) => page.section === section.id).sort((a, b) => a.order - b.order),
+  }))
+  .filter((section) => section.pages.length > 0);
+---
+
+<Layout
+  title={l('Documentation · Tupik', 'Documentação · Tupik')}
+  description={l(
+    'Tupik guides: start, security, guides and recipes, middleware, packages and the API reference.',
+    'Guias do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
+  )}
+  path="/docs/"
+  current="docs"
+>
+  <section class="docs-index" aria-labelledby="docs-title">
+    <p class="docs-guide__eyebrow">$ ls docs/</p>
+    <h1 id="docs-title"><T en="Documentation" pt="Documentação" /></h1>
+    <p class="docs-index__intro">
+      <T
+        en="Start with the quickstart and the security model. Recipes show whole features; each middleware and package has its own page."
+        pt="Comece pelo quickstart e pelo modelo de segurança. As receitas mostram funcionalidades inteiras; cada middleware e pacote tem página própria."
+      />
+    </p>
+    <TerminalCard
+      command="pnpm add @tupik/core @tupik/node"
+      note={l('Version 1.0.0 on npm. With npm: npm install @tupik/core @tupik/node.', 'Versão 1.0.0 no npm. Com npm: npm install @tupik/core @tupik/node.')}
+    />
+    <div class="docs-index__columns">
+      {
+        sections.map((section) => (
+          <section class="docs-index__group" data-docs-section={section.id} aria-labelledby={section.id}>
+            <h2 class="docs-index__group-title" id={section.id}>
+              <T en={section.title.en} pt={section.title.pt} />
+            </h2>
+            <ul class="docs-index__items">
+              {section.pages.map((page) => (
+                <li class="docs-index__item">
+                  <a href={`/docs/${page.slug}/`}>
+                    <span class="docs-index__title"><T en={page.title.en} pt={page.title.pt} /></span>
+                    <span class="docs-index__arrow" aria-hidden="true">→</span>
+                  </a>
+                  <p><T en={page.description.en} pt={page.description.pt} /></p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+    </div>
+    <p class="docs-index__back"><a href="/">← <T en="Back to home" pt="Voltar à home" /></a></p>
+  </section>
+</Layout>

@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "generatedWith": "@tupik/openapi",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/orgs/:org/repos/:repo",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/api/v1/orgs/:org/repos/:repo",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/files/*",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "OPTIONS",
+      "path": "/files/upload",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "HEAD",
+      "path": "/health",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/users",
+      "request": {
+        "body": false,
+        "query": true,
+        "params": false,
+        "headers": false
+      },
+      "responses": [
+        200
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "POST",
+      "path": "/users",
+      "request": {
+        "body": true,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [
+        201,
+        400
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "DELETE",
+      "path": "/users/:id",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": true,
+        "headers": false
+      },
+      "responses": [
+        204
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/users/:id",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": true,
+        "headers": false
+      },
+      "responses": [
+        200,
+        404
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "PATCH",
+      "path": "/users/:id",
+      "request": {
+        "body": true,
+        "query": false,
+        "params": true,
+        "headers": true
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "PUT",
+      "path": "/users/:id",
+      "request": {
+        "body": true,
+        "query": false,
+        "params": true,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    }
+  ]
+}

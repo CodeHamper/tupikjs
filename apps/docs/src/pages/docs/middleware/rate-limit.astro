@@ -1,0 +1,144 @@
+---
+import CodeBlock from '../../../components/CodeBlock.astro';
+import DocPage from '../../../components/DocPage.astro';
+import T from '../../../components/T.astro';
+import { l } from '../../../data/i18n';
+
+const install = `pnpm add @tupik/middleware`;
+
+const rateLimitCode = `import {
+  DurableObjectRateLimitStore,
+  MemoryStore,
+  rateLimit,
+} from '@tupik/middleware';
+
+// «Choose where the client IP comes from (required): behind Cloudflare...|Escolha de onde vem o IP do cliente (obrigatório): atrás da Cloudflare...»
+createModule().use(rateLimit({ windowMs: 60_000, limit: 100, trust: 'cloudflare', store: new MemoryStore() }));
+
+// «...behind your own proxies (2 hops: load balancer + nginx)|...atrás dos seus proxies (2 saltos: balanceador + nginx)»
+createModule().use(rateLimit({ windowMs: 60_000, limit: 100, trust: 'proxy', trustedHops: 2 }));
+
+// «Distributed on Workers: exact counters in a Durable Object, sharded by key hash|Distribuído no Workers: contadores exatos num Durable Object, com shards pelo hash da chave»
+export { RateLimitDurableObject } from '@tupik/middleware'; // «bind it as RATE_LIMITER in wrangler|ligue como RATE_LIMITER no wrangler»
+createModule().use(rateLimit({
+  windowMs: 60_000,
+  limit: 20,
+  keyGenerator: (ctx) => ctx.req.headers.get('x-api-key') ?? undefined, // «undefined = no key|undefined = sem chave»
+  onMissingKey: 'reject', // «400 instead of letting it through uncounted|400 em vez de passar sem contar»
+  store: new DurableObjectRateLimitStore({ namespace: (env) => (env as Env).RATE_LIMITER, shards: 32 }),
+}));
+
+// «Per signed-in user: authenticate runs once here and access reuses it|Por usuário logado: o authenticate roda uma vez aqui e o access reaproveita»
+createModule().use(rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: async (ctx) => (await ctx.getPrincipal())?.id, // «anonymous: no key (onMissingKey); keep an IP limit too|anônimo: sem chave (onMissingKey); mantenha também um limite por IP»
+}));
+
+// 429 → { "code": "RATE_LIMITED", "message": "Too many requests" }
+//       ratelimit-limit: 100 · ratelimit-remaining: 0 · ratelimit-reset: 42 · retry-after: 42`;
+---
+
+<DocPage
+  slug="middleware/rate-limit"
+  lead={l(
+    'Fixed-window rate limiting per key, with in-memory storage for one process or a store you inject for distributed limits.',
+    'Limite de requisições por chave em janela fixa, com storage em memória para um processo ou um store injetado para limites distribuídos.',
+  )}
+>
+  <h2><T en="What it does" pt="O que faz" /></h2>
+  <p lang="en">
+    <code>rateLimit(options: RateLimitOptions): MiddlewareHandler</code>. Fixed window per key; <code>windowMs</code> and
+    <code>limit</code> are required (it throws <code>TypeError</code> when <code>windowMs &lt;= 0</code> or
+    <code>limit &lt; 0</code>) and requires an explicit client key: <code>trust: 'cloudflare'</code>,
+    <code>trust: 'proxy'</code> (with <code>trustedHops</code>) or <code>keyGenerator</code>; without one it throws at
+    creation. Over the limit it answers <code>429</code>
+    <code>{'{ code: \'RATE_LIMITED\', message: \'Too many requests\' }'}</code> without calling <code>next()</code>.
+  </p>
+  <p lang="pt-BR">
+    <code>rateLimit(options: RateLimitOptions): MiddlewareHandler</code>. Janela fixa por chave; <code>windowMs</code> e
+    <code>limit</code> são obrigatórios (lança <code>TypeError</code> quando <code>windowMs &lt;= 0</code> ou
+    <code>limit &lt; 0</code>) e exige uma chave de cliente explícita: <code>trust: 'cloudflare'</code>,
+    <code>trust: 'proxy'</code> (com <code>trustedHops</code>) ou <code>keyGenerator</code>; sem ela lança na criação.
+    Acima do limite responde <code>429</code>
+    <code>{'{ code: \'RATE_LIMITED\', message: \'Too many requests\' }'}</code> sem chamar <code>next()</code>.
+  </p>
+
+  <h2><T en="Install and order" pt="Instalar e ordenar" /></h2>
+  <CodeBlock code={install} label="terminal" />
+  <p lang="en">
+    Call <code>.use(rateLimit(...))</code> before the routes it limits, on the app or on one module. To count per API
+    key or tenant, provide <code>keyGenerator</code>. To count per user, return
+    <code>(await ctx.getPrincipal())?.id</code>: the middleware runs before <code>access</code>, and
+    <code>getPrincipal</code> runs the app's <code>authenticate</code> once per request, which <code>access</code> then reuses. To share counters across isolates on Workers, use
+    <code>DurableObjectRateLimitStore</code> (exact) or <code>CloudflareRateLimitStore</code> (the Rate Limiting binding,
+    per location); elsewhere implement <code>RateLimitStore</code> over Redis or similar.
+  </p>
+  <p lang="pt-BR">
+    Chame <code>.use(rateLimit(...))</code> antes das rotas que ele limita, no app ou em um módulo. Para contar por API
+    key ou tenant, forneça <code>keyGenerator</code>. Para contar por usuário, devolva
+    <code>(await ctx.getPrincipal())?.id</code>: o middleware roda antes do <code>access</code>, e o
+    <code>getPrincipal</code> roda o <code>authenticate</code> do app uma vez por requisição, que o <code>access</code> depois reaproveita. Para compartilhar contadores entre isolates no Workers, use
+    <code>DurableObjectRateLimitStore</code> (exato) ou <code>CloudflareRateLimitStore</code> (o binding Rate Limiting,
+    por localidade); fora dele implemente <code>RateLimitStore</code> sobre Redis ou similar.
+  </p>
+
+  <h2><T en="Example" pt="Exemplo" /></h2>
+  <CodeBlock code={rateLimitCode} label="rate-limit.ts" />
+
+  <h2><T en="API" pt="API" /></h2>
+  <div
+    class="api-table-wrap"
+    tabindex="0"
+    role="region"
+    aria-label="rateLimit options"
+    data-aria-en="rateLimit options"
+    data-aria-pt="opções do rateLimit"
+  >
+    <table class="api-table">
+      <thead><tr><th><T en="Type" pt="Tipo" /></th><th><T en="Shape" pt="Formato" /></th></tr></thead>
+      <tbody>
+        <tr><td><code>RateLimitOptions</code></td><td><code>{"{ windowMs: number; limit: number; trust?: 'cloudflare' | 'proxy'; trustedHops?: number; keyGenerator?: (ctx) => string | undefined | Promise<string | undefined>; onMissingKey?: 'allow' | 'reject' | ((ctx) => Response | undefined | Promise<Response | undefined>); store?: RateLimitStore; headers?: boolean }"}</code></td></tr>
+        <tr><td><code>RateLimitStore</code></td><td><code>{'{ get(key, context?): Awaitable<RateLimitEntry | undefined>; increment(key, windowMs, context?: { env }): Awaitable<RateLimitEntry>; now?(): number }'}</code></td></tr>
+        <tr><td><code>RateLimitEntry</code></td><td><code>{'{ count: number; resetAt: number; limited?: boolean }'}</code> <T en="(resetAt in epoch milliseconds; limited is set by stores that decide themselves)" pt="(resetAt em milissegundos epoch; limited vem de stores que decidem sozinhos)" /></td></tr>
+        <tr><td><code>DurableObjectRateLimitStore</code></td><td><code>{'new DurableObjectRateLimitStore({ namespace, shards?, now? })'}</code> <T en="(talks to RateLimitDurableObject; one object per key or a fixed number of shards)" pt="(fala com o RateLimitDurableObject; um objeto por chave ou um número fixo de shards)" /></td></tr>
+        <tr><td><code>CloudflareRateLimitStore</code></td><td><code>{'new CloudflareRateLimitStore({ binding, now? })'}</code> <T en="(limit and period live in the wrangler config; no ratelimit-remaining)" pt="(limite e período ficam no wrangler; sem ratelimit-remaining)" /></td></tr>
+        <tr><td><code>MemoryStoreOptions</code></td><td><code>{'{ now?: () => number; sweepIntervalMs?: number; maxEntries?: number }'}</code> <T en="(default: unbounded; when set, evicts the least-recently-used key first)" pt="(padrão: ilimitado; quando definido, remove primeiro a chave menos usada recentemente)" /></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="docs-guide__points" lang="en">
+    <li>Headers: <code>ratelimit-limit</code>, <code>ratelimit-remaining</code>, <code>ratelimit-reset</code> (seconds) and, on 429, <code>retry-after</code>. <code>headers: false</code> disables them.</li>
+    <li><code>resolveClientIp(headers, {'{ trust, trustedHops? }'})</code>: <code>'cloudflare'</code> reads only <code>cf-connecting-ip</code>; <code>'proxy'</code> reads <code>x-forwarded-for</code> from the right, <code>trustedHops</code> entries in. It never falls back to another header and returns <code>undefined</code> when the IP is unknown.</li>
+    <li>Requests without a key are never pooled into one shared bucket: <code>onMissingKey</code> defaults to <code>'allow'</code> (continue uncounted); <code>'reject'</code> answers <code>400 CLIENT_KEY_MISSING</code>; a callback may answer itself.</li>
+    <li><code>MemoryStore</code>: a <code>Map</code> with expiration, swept lazily on <code>increment</code> (no timers, safe on Workers). Options <code>now</code>, <code>sweepIntervalMs</code> (default 60 000) and <code>maxEntries</code> (default unbounded; a cap evicts the least-recently-used key first).</li>
+  </ul>
+  <ul class="docs-guide__points" lang="pt-BR">
+    <li>Headers: <code>ratelimit-limit</code>, <code>ratelimit-remaining</code>, <code>ratelimit-reset</code> (segundos) e, no 429, <code>retry-after</code>. <code>headers: false</code> os desativa.</li>
+    <li><code>resolveClientIp(headers, {'{ trust, trustedHops? }'})</code>: <code>'cloudflare'</code> lê só <code>cf-connecting-ip</code>; <code>'proxy'</code> lê <code>x-forwarded-for</code> pela direita, <code>trustedHops</code> itens para dentro. Nunca cai em outro header e devolve <code>undefined</code> quando o IP é desconhecido.</li>
+    <li>Requisições sem chave nunca são agrupadas num balde comum: <code>onMissingKey</code> é <code>'allow'</code> por padrão (segue sem contar); <code>'reject'</code> responde <code>400 CLIENT_KEY_MISSING</code>; um callback pode responder por conta própria.</li>
+    <li><code>MemoryStore</code>: um <code>Map</code> com expiração, limpo de forma preguiçosa no <code>increment</code> (sem timers, seguro em Workers). Opções <code>now</code>, <code>sweepIntervalMs</code> (padrão 60 000) e <code>maxEntries</code> (padrão ilimitado; um limite remove primeiro a chave menos usada recentemente).</li>
+  </ul>
+
+  <h2><T en="Errors and limits" pt="Erros e limites" /></h2>
+  <ul class="docs-guide__points" lang="en">
+    <li>It never trusts IP headers by default: pick <code>trust</code> to match your edge. With <code>'allow'</code>, a request that bypasses your edge (no trusted IP header) is not counted; use <code>'reject'</code> when that path must be closed.</li>
+    <li><code>MemoryStore</code> counts within one process only; replicas and Workers isolates get independent windows.</li>
+    <li>The 429 response is produced by the middleware, so later <code>onSend</code> hooks still run but engine error handling does not.</li>
+  </ul>
+  <ul class="docs-guide__points" lang="pt-BR">
+    <li>Nunca confia em headers de IP por padrão: escolha <code>trust</code> conforme a sua borda. Com <code>'allow'</code>, uma requisição que contorna a borda (sem header de IP confiável) não é contada; use <code>'reject'</code> quando esse caminho precisar ficar fechado.</li>
+    <li><code>MemoryStore</code> conta só dentro de um processo; réplicas e isolates do Workers mantêm janelas independentes.</li>
+    <li>A resposta 429 é produzida pelo middleware, então hooks <code>onSend</code> posteriores ainda rodam, mas o tratamento de erro do engine não.</li>
+  </ul>
+
+  <h2><T en="When not to use it" pt="Quando não usar" /></h2>
+  <p lang="en">
+    Do not use it as authentication or as a hard quota on money-moving endpoints; a fixed window still allows a burst
+    at the boundary. For multiple processes without a shared store, add the store first or rate-limit at the edge.
+  </p>
+  <p lang="pt-BR">
+    Não use como autenticação nem como cota rígida em endpoints que movem dinheiro; uma janela fixa ainda permite um
+    burst na virada. Para múltiplos processos sem store compartilhado, adicione o store antes ou limite na borda.
+  </p>
+</DocPage>

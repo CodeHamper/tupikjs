@@ -1,0 +1,69 @@
+{
+  "name": "@tupik/openapi",
+  "version": "1.0.0",
+  "description": "OpenAPI 3.1 from Tupik route metadata, plus the tupik CLI: security audit (text/JSON/SARIF), personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "web-framework",
+    "openapi",
+    "openapi-3.1",
+    "contract-testing",
+    "api-contract",
+    "security-audit",
+    "sarif",
+    "lgpd",
+    "gdpr"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/openapi#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/openapi"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "tupik": "./bin/tupik.mjs",
+    "tupik-contract": "./bin/contract-cli.mjs"
+  },
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@valibot/to-json-schema": "^1.8.0",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "valibot": "^1.5.0",
+    "vitest": "^2.1.0",
+    "zod": "^4.6.7"
+  }
+}

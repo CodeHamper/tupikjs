@@ -1,0 +1,168 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changeset:
+    name: changeset required for packages/**
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gate self-test
+        run: node --test scripts/changeset-gate.test.mjs
+      # Fails when the PR changes packages/** without adding, editing or consuming a .changeset/*.md.
+      - name: Require a changeset
+        run: node scripts/changeset-gate.mjs "origin/${{ github.base_ref }}"
+
+  verify:
+    name: verify (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Node 20 left support in April 2026; engines.node is >=22.12 everywhere.
+        node-version: [22, 24]
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+      - name: Toolchain versions
+        run: node -v && pnpm -v && pnpm exec node -v
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:coverage
+      - name: Skill examples type-check
+        run: pnpm test:skill
+      - name: llms.txt is up to date
+        run: pnpm llms:check && pnpm test:llms
+
+  bench:
+    name: router bench gate (match() <= 200 ns/op)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      TUPIK_BENCH_MAX_NS: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build @tupik/core
+        run: pnpm exec turbo run build --filter=@tupik/core
+      - name: Core size gate (gzip <= benchmarks/budgets.json core.maxGzipBytes)
+        run: pnpm size:core
+      # Only the in-process router benchmark is gated; autocannon-based
+      # node.bench.ts / compare.mjs depend on sockets and hardware and stay local.
+      - name: Router regression gate
+        run: pnpm bench:ci
+
+  types:
+    name: type-cost gate (500 routes <= 120k instantiations)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      TUPIK_TYPES_MAX_MS: 4000
+      TUPIK_TYPES_MAX_INSTANTIATIONS: 120000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # The fixtures typecheck against dist d.ts, so every package must be built.
+      - run: pnpm build
+      # Guards the shape fixed by Phases T/U: an anonymous (object-literal)
+      # handler output must stay linear in the number of routes.
+      - name: Typed-app cost (modules x json)
+        run: pnpm bench:types
+      - name: Typed-app cost (modules x object)
+        run: node benchmarks/types/run.mjs --handler object
+
+  contract:
+    name: route contract (tupik-contract --fail-on-breaking)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # contract/app.mjs imports the built dist of core, middleware and the openapi CLI.
+      - run: pnpm exec turbo run build --filter=@tupik/core --filter=@tupik/middleware --filter=@tupik/openapi
+      # A breaking diff (removed route/method/response, new required input) exits 1.
+      # Intentional breaks: bump minor (docs/RELEASING.md) and refresh with `pnpm contract:snapshot`.
+      - name: Contract check against contract/baseline.json
+        run: pnpm contract:check
+
+  examples:
+    name: examples (Node ${{ matrix.node-version }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # The examples import the built dist of the packages (and run their bins).
+      - run: pnpm exec turbo run build --filter="./packages/*"
+      # Each example: typecheck, tests, tupik audit (0 errors), tupik fuzz --seed 1, tupik-lint.
+      - name: Examples check
+        run: pnpm --filter "./examples/*" check

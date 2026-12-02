@@ -1,0 +1,55 @@
+import { buildRequest } from './request.js';
+import { readResponse } from './response.js';
+import type {
+  CreateTestAppOptions,
+  InjectableApp,
+  InjectBodyOptions,
+  InjectOptions,
+  InjectRequestOptions,
+  InjectResponse,
+  TestApp,
+} from './types.js';
+
+const DEFAULT_BASE_URL = 'http://test.local';
+
+/**
+ * Wraps an app (anything with `fetch(Request)`, e.g. a `TupikApp`) for
+ * in-process testing: each call builds a Web Standards `Request` and awaits
+ * `app.fetch` directly — no socket, no `node:*`.
+ *
+ * `inject` resolves for every status; it rejects only if `app.fetch` throws.
+ */
+export function createTestApp<TApp extends InjectableApp>(
+  app: TApp,
+  options: CreateTestAppOptions = {},
+): TestApp<TApp> {
+  const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+  let closing: Promise<void> | undefined;
+
+  async function inject<T = unknown>(injectOptions: InjectOptions): Promise<InjectResponse<T>> {
+    const response = await app.fetch(buildRequest(baseUrl, injectOptions));
+    return readResponse<T>(response);
+  }
+
+  function withBody<T>(method: string, path: string, body: unknown, rest: InjectBodyOptions | undefined) {
+    return inject<T>({ ...rest, method, path, body });
+  }
+
+  return {
+    app,
+    baseUrl,
+    inject,
+    get: <T = unknown>(path: string, rest?: InjectRequestOptions) => inject<T>({ ...rest, method: 'GET', path }),
+    post: <T = unknown>(path: string, body?: unknown, rest?: InjectBodyOptions) => withBody<T>('POST', path, body, rest),
+    put: <T = unknown>(path: string, body?: unknown, rest?: InjectBodyOptions) => withBody<T>('PUT', path, body, rest),
+    patch: <T = unknown>(path: string, body?: unknown, rest?: InjectBodyOptions) =>
+      withBody<T>('PATCH', path, body, rest),
+    delete: <T = unknown>(path: string, rest?: InjectRequestOptions) =>
+      inject<T>({ ...rest, method: 'DELETE', path }),
+    head: (path: string, rest?: InjectRequestOptions) => inject({ ...rest, method: 'HEAD', path }),
+    close(): Promise<void> {
+      closing ??= app.stop === undefined ? Promise.resolve() : app.stop();
+      return closing;
+    },
+  };
+}

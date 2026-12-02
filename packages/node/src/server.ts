@@ -1,0 +1,612 @@
+import { createServer } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
+import { Buffer } from 'node:buffer';
+import type { LightResponseData } from '@tupik/core';
+import cluster from 'node:cluster';
+import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
+import type { ClusterOptions, ServeCluster } from './cluster.js';
+import { NodeRequest, requestUrl, toHeaders } from './fast-path.js';
+
+export { reusePortSupported } from './cluster.js';
+export type { ClusterOptions, ServeCluster } from './cluster.js';
+
+export { NodeRequest } from './fast-path.js';
+export type { SignalSource } from './fast-path.js';
+
+/** Minimal universal surface consumed by the Node driver. */
+export interface NodeApp {
+  fetch(request: Request): Promise<Response>;
+}
+
+/** Response, or the promise of one (`app.handle` of `@tupik/core` answers synchronously when it can). */
+type MaybeResponse = Response | Promise<Response>;
+
+export interface ServeOptions extends ClusterOptions {
+  /** Port to listen on; 0 picks an ephemeral port. Default 0. */
+  port?: number;
+  /** Bind address. Default '127.0.0.1'. */
+  hostname?: string;
+  /** Maximum request body size in bytes; larger bodies get 413. Default 1 MiB. */
+  bodyLimit?: number;
+  /**
+   * Called for unexpected driver/app failures. The client only ever receives a
+   * generic 500, so this is where details should be logged. Default: `console.error`.
+   */
+  onError?: (error: unknown, req: IncomingMessage) => void;
+  /** Time (ms) to receive the full request headers (`server.headersTimeout`). Node default. */
+  headersTimeout?: number;
+  /** Time (ms) to receive the whole request (`server.requestTimeout`). Node default. */
+  requestTimeout?: number;
+  /** Idle time (ms) before a keep-alive socket is closed (`server.keepAliveTimeout`). Node default. */
+  keepAliveTimeout?: number;
+}
+
+export interface ToWebRequestOptions {
+  /** Maximum request body size in bytes. Default 1 MiB. */
+  bodyLimit?: number;
+  /** Aborted when the client disconnects before the response is finished. */
+  signal?: AbortSignal;
+}
+
+const BODYLESS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const DEFAULT_BODY_LIMIT = 1024 * 1024;
+
+/** Thrown by `toWebRequest` when the request body exceeds `bodyLimit`. */
+export class PayloadTooLargeError extends Error {
+  readonly status = 413;
+
+  constructor(limit: number) {
+    super('Request body exceeds ' + limit + ' bytes');
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+const defaultOnError = (error: unknown): void => {
+  console.error('[@tupik/node] unhandled error', error);
+};
+
+/**
+ * Start a native Node HTTP server backed by `app.fetch`.
+ *
+ * With `workers`, the primary process forks that many `node:cluster` workers
+ * and returns a `ServeCluster` handle; each worker re-runs the entry script,
+ * where this same call just listens (with `SO_REUSEPORT` where supported, see
+ * `ClusterOptions.reusePort`) and returns its `Server`.
+ */
+export function serve(app: NodeApp, options: ServeOptions & { workers: number | 'auto' }): Server | ServeCluster;
+export function serve(app: NodeApp, options?: ServeOptions): Server;
+export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeCluster {
+  const hostname = options.hostname ?? '127.0.0.1';
+  const port = options.port ?? 0;
+  const clustered = options.workers !== undefined;
+  const reusePort = clustered && (options.reusePort ?? reusePortSupported());
+  if (clustered && cluster.isPrimary) {
+    const count = workerCount(options.workers ?? 1);
+    return serveCluster(count, { port, hostname, reusePort, shutdownTimeout: options.shutdownTimeout ?? 10_000 });
+  }
+  const server = createServer((req, res) => {
+    void handleRequest(app, req, res, options);
+  });
+  if (options.headersTimeout !== undefined) server.headersTimeout = options.headersTimeout;
+  if (options.requestTimeout !== undefined) server.requestTimeout = options.requestTimeout;
+  if (options.keepAliveTimeout !== undefined) server.keepAliveTimeout = options.keepAliveTimeout;
+  if (clustered) joinCluster(server);
+  // `exclusive`: each worker owns its SO_REUSEPORT socket instead of the primary's shared one.
+  server.listen(reusePort ? { port: workerPort(port), host: hostname, reusePort, exclusive: true } : { port: workerPort(port), host: hostname });
+  return server;
+}
+
+function writeJson(res: ServerResponse, status: number, body: unknown, extra: OutgoingHttpHeaders = {}): void {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...extra });
+  res.end(JSON.stringify(body));
+}
+
+/** Apps whose `fetch` accepts a `RequestLike` (Tupik apps set this marker). */
+interface RequestLikeApp {
+  fetch(request: NodeRequest): Promise<Response>;
+  /** `@tupik/core` apps: like `fetch`, but returns the `Response` itself when nothing had to wait. */
+  handle?(request: NodeRequest): MaybeResponse;
+}
+
+/** Same registry key as `ACCEPTS_REQUEST_LIKE` in `@tupik/core`. */
+const ACCEPTS_REQUEST_LIKE = Symbol.for('tupik.acceptsRequestLike');
+
+function acceptsRequestLike(app: NodeApp): app is NodeApp & RequestLikeApp {
+  return (app as NodeApp & { [ACCEPTS_REQUEST_LIKE]?: unknown })[ACCEPTS_REQUEST_LIKE] === true;
+}
+
+/** True once the client disconnected before the response finished (the source of the abort signal). */
+function clientGone(res: ServerResponse): boolean {
+  return res.destroyed && !res.writableFinished;
+}
+
+/**
+ * Abort signal tied to the client connection. Created on demand (`NodeRequest`
+ * calls it on the first `signal` read): requests that never read it pay for
+ * no `AbortController` nor `close` listener. A late read after the client left
+ * gets an already aborted signal.
+ */
+function watchClose(res: ServerResponse): AbortSignal {
+  const controller = new AbortController();
+  if (res.destroyed) {
+    if (!res.writableFinished) controller.abort();
+  } else {
+    res.once('close', () => {
+      if (clientGone(res)) controller.abort();
+    });
+  }
+  return controller.signal;
+}
+
+/**
+ * Adapt one Node request, run the app, and write the web `Response`.
+ *
+ * Fast path (apps exposing `ACCEPTS_REQUEST_LIKE`, i.e. Tupik apps): the app
+ * receives a `NodeRequest` built straight from the `IncomingMessage`, so no
+ * undici `Request` is constructed, headers are only copied into `Headers`
+ * when read and the abort signal is only created when read. A synchronous
+ * `app.handle` result is written without any `await`. Other apps receive a
+ * native `Request` (with its signal wired up front). An unsafe `Host` header
+ * or request target (see `requestUrl`) gets a 400 before the app runs, so the
+ * host can never change the routed path.
+ */
+export function dispatch(
+  app: NodeApp,
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: Pick<ServeOptions, 'bodyLimit' | 'onError'> = {},
+): Promise<void> {
+  return Promise.resolve(handleRequest(app, req, res, options));
+}
+
+/** `dispatch` without the promise: synchronous when the app answered synchronously. Never throws. */
+function handleRequest(
+  app: NodeApp,
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: Pick<ServeOptions, 'bodyLimit' | 'onError'>,
+): void | Promise<void> {
+  let url: string;
+  try {
+    url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
+  } catch {
+    writeJson(res, 400, { code: 'BAD_REQUEST', message: 'Invalid Host header or request target' }, { connection: 'close' });
+    return;
+  }
+  let body: StreamedBody | null = null;
+  try {
+    // llhttp only accepts registered methods, always uppercase.
+    const method = req.method ?? 'GET';
+    if (hasBody(req, method)) {
+      const limit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
+      checkDeclaredLength(req, limit);
+      body = streamBody(req, limit);
+      // Overflow after the status line is out (a handler that streams its
+      // response while reading the body): the only option left is to abort.
+      body.onOverflow = () => {
+        if (res.headersSent) res.destroy();
+      };
+      // Whatever happens, an unfinished upload is released once the response
+      // is done, so a stalled or endless client cannot pin the socket.
+      const pending = body;
+      res.once('finish', () => {
+        if (!req.complete) pending.cancelSource();
+      });
+    }
+
+    let result: MaybeResponse;
+    if (acceptsRequestLike(app)) {
+      const request = new NodeRequest(method, url, req.headers, body?.stream ?? null, () => watchClose(res));
+      result = app.handle === undefined ? app.fetch(request) : app.handle(request);
+    } else {
+      result = app.fetch(nativeRequest(method, url, req.headers, body, watchClose(res)));
+    }
+    if (body === null && result instanceof Response) {
+      const sent = finish(res, result);
+      return sent === undefined ? undefined : sent.catch((error: unknown) => fail(error, null, req, res, options));
+    }
+    return settle(result, body, req, res, options);
+  } catch (error) {
+    fail(error, body, req, res, options);
+  }
+}
+
+/** Awaits the app, enforces the body limit on what it left unread, then writes the response. */
+async function settle(
+  result: MaybeResponse,
+  body: StreamedBody | null,
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: Pick<ServeOptions, 'bodyLimit' | 'onError'>,
+): Promise<void> {
+  try {
+    const response = await result;
+    // The app never touched the body: drain (and discard) it here so the
+    // limit is still enforced and keep-alive stays usable. Nothing is buffered.
+    if (body !== null && !body.stream.locked && !body.overflowed) await drain(body.stream);
+    if (body?.overflowed === true) {
+      // The app saw a failing body read; its response is moot.
+      discard(response);
+      throw new PayloadTooLargeError(body.limit);
+    }
+    await finish(res, response);
+  } catch (error) {
+    fail(error, body, req, res, options);
+  }
+}
+
+/** Writes `response`, or releases it when the client already left. */
+function finish(res: ServerResponse, response: Response): void | Promise<void> {
+  if (clientGone(res)) {
+    // The client left while the app was pending: nobody will read the body,
+    // so release it now (an SSE stream would otherwise stay open).
+    discard(response);
+    return;
+  }
+  return writeResponse(res, response);
+}
+
+/** Maps a failure to 413, a reported 500, or an aborted socket once headers are out. */
+function fail(
+  error: unknown,
+  body: StreamedBody | null,
+  req: IncomingMessage,
+  res: ServerResponse,
+  options: Pick<ServeOptions, 'bodyLimit' | 'onError'>,
+): void {
+  if (error instanceof PayloadTooLargeError || body?.overflowed === true) {
+    if (!res.headersSent) {
+      // Close the connection: the rest of the oversized body is not read;
+      // the origin stream is cancelled once the 413 is flushed.
+      writeJson(res, 413, { code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' }, { connection: 'close' });
+    } else {
+      res.destroy();
+    }
+    return;
+  }
+
+  if (clientGone(res)) return;
+
+  try {
+    (options.onError ?? defaultOnError)(error, req);
+  } catch {
+    // A failing reporter must not prevent the 500 below.
+  }
+
+  if (res.headersSent) {
+    // Mid-stream failure: the status is already on the wire, so abort.
+    res.destroy();
+    return;
+  }
+  writeJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
+}
+
+/**
+ * Convert a Node `IncomingMessage` into a web-standard `Request`. The body is
+ * not buffered: it is the request stream itself (`Readable.toWeb`) behind a
+ * byte counter that errors with `PayloadTooLargeError` above `bodyLimit`.
+ * A declared `content-length` above the limit rejects before reading anything,
+ * and an unsafe `Host` header or request target rejects with a `TypeError`.
+ */
+export async function toWebRequest(req: IncomingMessage, options: ToWebRequestOptions = {}): Promise<Request> {
+  return adaptRequest(req, options.bodyLimit ?? DEFAULT_BODY_LIMIT, options.signal).request;
+}
+
+/** Streaming request body plus the bookkeeping `dispatch` needs. */
+interface StreamedBody {
+  /** Counted stream handed to the `Request` (identity transform over the origin). */
+  readonly stream: ReadableStream<Uint8Array>;
+  readonly limit: number;
+  overflowed: boolean;
+  onOverflow: (() => void) | undefined;
+  /** Cancels the origin stream (destroys the Node request). */
+  cancelSource(): void;
+}
+
+function hasBody(req: IncomingMessage, method: string): boolean {
+  if (BODYLESS.has(method)) return false;
+  const length = req.headers['content-length'];
+  if (length !== undefined) return length !== '0';
+  // Without content-length, only a transfer-encoding announces a body (RFC 9112 §6.3).
+  return req.headers['transfer-encoding'] !== undefined;
+}
+
+/** Rejects (413) a declared `content-length` above the limit before reading. */
+function checkDeclaredLength(req: IncomingMessage, limit: number): void {
+  const declared = Number(req.headers['content-length']);
+  if (Number.isFinite(declared) && declared > limit) throw new PayloadTooLargeError(limit);
+}
+
+function nativeRequest(
+  method: string,
+  url: string,
+  raw: IncomingMessage['headers'],
+  body: StreamedBody | null,
+  signal: AbortSignal | undefined,
+): Request {
+  // `duplex` is required by fetch for stream bodies but missing from the DOM lib.
+  const init: RequestInit & { duplex?: 'half' } = { method, headers: toHeaders(raw) };
+  if (signal !== undefined) init.signal = signal;
+  if (body !== null) {
+    init.body = body.stream;
+    init.duplex = 'half';
+  }
+  return new Request(url, init);
+}
+
+function adaptRequest(
+  req: IncomingMessage,
+  limit: number,
+  signal: AbortSignal | undefined,
+): { request: Request; body: StreamedBody | null } {
+  const method = (req.method ?? 'GET').toUpperCase();
+  // Throws a `TypeError` for an unsafe Host header or request target.
+  const url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
+  let body: StreamedBody | null = null;
+  if (hasBody(req, method)) {
+    checkDeclaredLength(req, limit);
+    body = streamBody(req, limit);
+  }
+  return { request: nativeRequest(method, url, req.headers, body, signal), body };
+}
+
+/**
+ * One web `ReadableStream` straight over the request's `data` events (no
+ * `Readable.toWeb` + `TransformStream` + `pipeTo` chain): bytes are counted as
+ * they arrive and the stream errors with `PayloadTooLargeError` above `limit`.
+ * Backpressure pauses the socket. A consumer cancel or an overflow only stops
+ * listening (the socket must survive until the 413 is written); `cancelSource`
+ * destroys the request once the response is done.
+ */
+function streamBody(req: IncomingMessage, limit: number): StreamedBody {
+  let total = 0;
+  let settled = false;
+  const stop = (): void => {
+    settled = true;
+    req.off('data', onData);
+    req.off('end', onEnd);
+    req.off('close', onClose);
+    req.off('error', onError);
+  };
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const fail = (error: unknown): void => {
+    if (settled) return;
+    stop();
+    controller.error(error);
+  };
+  const onData = (chunk: Buffer): void => {
+    total += chunk.byteLength;
+    if (total > limit) {
+      body.overflowed = true;
+      req.pause();
+      fail(new PayloadTooLargeError(limit));
+      body.onOverflow?.();
+      return;
+    }
+    controller.enqueue(chunk);
+    if ((controller.desiredSize ?? 1) <= 0) req.pause();
+  };
+  const onEnd = (): void => {
+    if (settled) return;
+    stop();
+    controller.close();
+  };
+  // 'close' before 'end': the client went away mid-upload.
+  const onClose = (): void => fail(new Error('Request aborted'));
+  const onError = (error: Error): void => fail(error);
+  const stream = new ReadableStream<Uint8Array>({
+    start(ready) {
+      controller = ready;
+      req.on('data', onData);
+      req.once('end', onEnd);
+      req.once('close', onClose);
+      req.once('error', onError);
+    },
+    pull() {
+      req.resume();
+    },
+    cancel() {
+      stop();
+      req.pause();
+    },
+  });
+  const body: StreamedBody = {
+    stream,
+    limit,
+    overflowed: false,
+    onOverflow: undefined,
+    cancelSource() {
+      if (!req.destroyed) req.destroy();
+    },
+  };
+  return body;
+}
+
+/** Reads and discards a stream; errors (overflow, abort) are reported via state. */
+async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done } = await reader.read();
+      if (done) return;
+    }
+  } catch {
+    // Overflow is flagged on the body state; an aborted client is handled by
+    // the close listener.
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function collectHeaders(response: Response): OutgoingHttpHeaders {
+  const headers: OutgoingHttpHeaders = {};
+  response.headers.forEach((value, key) => {
+    if (key !== 'set-cookie') headers[key] = value;
+  });
+  // `forEach` joins Set-Cookie values with ", ", which corrupts cookies whose
+  // attributes contain commas (Expires). Send each one as its own header.
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length > 0) headers['set-cookie'] = cookies;
+  return headers;
+}
+
+function waitForDrain(res: ServerResponse): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const done = (): void => {
+      res.off('drain', done);
+      res.off('close', done);
+      resolve();
+    };
+    res.once('drain', done);
+    res.once('close', done);
+  });
+}
+
+const NOT_READY: unique symbol = Symbol('not-ready');
+const notReady: Promise<typeof NOT_READY> = Promise.resolve(NOT_READY);
+type ReadResult = ReadableStreamReadResult<Uint8Array>;
+
+/**
+ * Settles with the read result if it is already available, else `NOT_READY`.
+ * `Promise.race` subscribes in order, so an already-fulfilled read wins.
+ */
+function readyOrNot(read: Promise<ReadResult>): Promise<ReadResult | typeof NOT_READY> {
+  return Promise.race([read, notReady]);
+}
+
+const NO_BODY_STATUS = new Set([204, 205, 304]);
+
+/** Same registry key as `LIGHT_RESPONSE` in `@tupik/core`. */
+const LIGHT_RESPONSE = Symbol.for('tupik.lightResponse');
+
+/**
+ * Data of a light response from `@tupik/core` that nothing materialized yet
+ * (headers/body untouched), else `undefined`. The cast only probes the key.
+ */
+function lightData(response: Response): LightResponseData | undefined {
+  return (response as Response & { [LIGHT_RESPONSE]?: LightResponseData })[LIGHT_RESPONSE];
+}
+
+/** Releases the body of a response nobody will send (a light one has no stream). */
+function discard(response: Response): void {
+  if (lightData(response) !== undefined) return;
+  response.body?.cancel().catch(() => undefined);
+}
+
+function writeHead(res: ServerResponse, response: Response, headers: OutgoingHttpHeaders): void {
+  if (response.statusText === '') {
+    res.writeHead(response.status, headers);
+  } else {
+    res.writeHead(response.status, response.statusText, headers);
+  }
+}
+
+/**
+ * Write a web-standard `Response` onto a Node `ServerResponse` without ever
+ * buffering it (`arrayBuffer()` is never called).
+ *
+ * Fast path: when the whole body is already available (string, JSON or byte
+ * responses), headers and body leave in a single `end()` with an exact
+ * `content-length`. Otherwise the body is streamed chunk by chunk with
+ * backpressure (`drain`), so SSE and large or infinite streams work; headers
+ * are flushed right away if no chunk is ready yet, and the source stream is
+ * cancelled if the client leaves.
+ */
+export async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
+  await writeResponse(res, response);
+}
+
+/** `sendResponse`, synchronous for a light response (no promise, no `await`). */
+function writeResponse(res: ServerResponse, response: Response): void | Promise<void> {
+  const light = lightData(response);
+  if (light !== undefined) {
+    // Status, content type and string body are all known: one `end()` writes
+    // head and body together, no native Response, Headers or stream involved.
+    if (res.destroyed) return;
+    res.writeHead(light.status, {
+      'content-type': light.contentType,
+      'content-length': Buffer.byteLength(light.body),
+    });
+    res.end(light.body);
+    return;
+  }
+  return streamResponse(res, response);
+}
+
+async function streamResponse(res: ServerResponse, response: Response): Promise<void> {
+  const body = response.body;
+  if (res.destroyed) {
+    // 'close' may already have fired, so no listener would ever see it.
+    body?.cancel().catch(() => undefined);
+    return;
+  }
+
+  const headers = collectHeaders(response);
+  if (body === null) {
+    writeHead(res, response, headers);
+    res.end();
+    return;
+  }
+
+  const reader = body.getReader();
+  let closed = false;
+  const onClose = (): void => {
+    if (res.writableFinished) return;
+    closed = true;
+    reader.cancel().catch(() => undefined);
+  };
+  // Registered before any write so a disconnect is always observed.
+  res.once('close', onClose);
+
+  try {
+    let pending = reader.read();
+    let head = await readyOrNot(pending);
+    if (head !== NOT_READY) {
+      if (head.done) {
+        writeHead(res, response, headers);
+        res.end();
+        return;
+      }
+      pending = reader.read();
+      const tail = await readyOrNot(pending);
+      if (tail !== NOT_READY && tail.done) {
+        const sized =
+          headers['content-length'] === undefined &&
+          headers['transfer-encoding'] === undefined &&
+          !NO_BODY_STATUS.has(response.status);
+        if (sized) headers['content-length'] = head.value.byteLength;
+        writeHead(res, response, headers);
+        res.end(head.value);
+        return;
+      }
+    }
+
+    writeHead(res, response, headers);
+    if (head === NOT_READY) {
+      // Nothing to send yet (e.g. an idle SSE stream): get the headers out now.
+      res.flushHeaders();
+    } else if (!res.write(head.value)) {
+      await waitForDrain(res);
+    }
+    head = NOT_READY;
+
+    while (!closed && !res.destroyed) {
+      const { done, value } = await pending;
+      if (done || closed) break;
+      if (!res.write(value)) await waitForDrain(res);
+      pending = reader.read();
+    }
+    if (closed || res.destroyed) {
+      closed = true;
+      reader.cancel().catch(() => undefined);
+    } else {
+      res.end();
+    }
+  } catch (error) {
+    reader.cancel(error).catch(() => undefined);
+    throw error;
+  } finally {
+    res.off('close', onClose);
+    reader.releaseLock();
+  }
+}

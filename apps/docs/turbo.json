@@ -1,0 +1,18 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/build-llms.mjs",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/SECURITY.md",
+        "$TURBO_ROOT$/CONTRIBUTING.md",
+        "$TURBO_ROOT$/ROADMAP.md",
+        "$TURBO_ROOT$/skills/tupik/**",
+        "$TURBO_ROOT$/packages/*/README.md"
+      ]
+    }
+  }
+}

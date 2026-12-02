@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.0.4/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [
+    [
+      "@tupik/core",
+      "@tupik/schema",
+      "@tupik/node",
+      "@tupik/edge",
+      "@tupik/bun",
+      "@tupik/client",
+      "@tupik/openapi",
+      "@tupik/infra",
+      "@tupik/middleware",
+      "@tupik/testing",
+      "create-tupik",
+      "@tupik/env",
+      "@tupik/hono",
+      "@tupik/lint",
+      "@tupik/mcp",
+      "@tupik/password"
+    ]
+  ],
+  "linked": [],
+  "access": "public",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "@tupik/docs",
+    "benchmarks"
+  ]
+}

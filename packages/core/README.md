@@ -1,0 +1,94 @@
+# @tupik/core
+
+Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router,
+fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on
+Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
+Bun and Cloudflare Workers through a driver package. Deno and Fastly are not verified yet (planned).
+
+## Install
+
+```bash
+npm install @tupik/core
+```
+
+Requires an ESM project (`"type": "module"`), Node.js 22.12 or later (or Bun, or Cloudflare Workers) and TypeScript 5.4+.
+
+## Usage
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+
+const users = createModule('/users')
+  .get('/:id', { access: 'public', handler: (ctx) => ({ id: ctx.params.id }) })
+  .post('/', { access: 'authenticated', handler: (ctx) => ctx.status(201).json({ by: ctx.principal.id }) });
+
+const app = createApp({ authenticate: (ctx) => findUser(ctx.req.headers.get('authorization')) ?? null }).register(users);
+
+// `app.fetch` is the universal port: drivers, tests and edge runtimes all call it.
+const response = await app.fetch(new Request('http://localhost/users/42'));
+console.log(response.status, await response.json()); // 200 { id: '42' }
+```
+
+## Key API
+
+| Export | Purpose |
+| --- | --- |
+| `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
+| `createApp(options?)` | App engine: `register(...modules)`, `use(middleware)`, `fetch(request, env?, ctx?)`, `routes`; options `authenticate`, `response`, `schemaConverter`, `dev` |
+| `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
+| `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
+| `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
+| `InferSchemaOutput`, `StandardSchemaV1`, `RouteSchema` | Types for the Standard Schema v1 contract (`schema: { body, query, params, headers, response }`) |
+
+Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner }`); without it
+the route does not compile and `register` throws. Handlers may return a `Response`, an object (JSON), a string,
+or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`/`ctx.setCookie`/`ctx.fail`.
+
+Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
+`noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare `schema: { params: z.object({ id: z.string() }) }` to get a validated `string`.
+
+## Data classes
+
+`classify` marks how sensitive a field is. The class lives on the field schema, not on the object, so every schema
+built from it keeps it: `z.array(User)`, `.extend()`, `.pick()`, `.omit()`, `.partial()`, `.optional()`, nesting,
+unions, intersections and pipes (Zod 4 and Valibot). A JSON Schema node may carry `'x-data-class': 'pii'` (also behind
+a local `$ref`).
+
+```ts
+import { classify, schemaDataClasses } from '@tupik/core';
+import { z } from 'zod';
+
+const User = classify(z.object({ id: z.string(), email: z.string(), passwordHash: z.string() }), {
+  email: 'pii',
+  passwordHash: 'secret',
+});
+const PublicUser = User.omit({ passwordHash: true });
+schemaDataClasses(z.array(PublicUser)); // { pii: ['email'] }
+
+// One field, marked directly.
+const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') });
+```
+
+Response shaping (undeclared fields cut, `secret` fields removed), OpenAPI `x-data-class`, the audit, MCP, fuzzing
+and tracing all read the same marks. Limit: a path inside an opaque schema the walker cannot reach stays on that
+schema object only, and a schema derived from it does not see it. A field schema instance shared by two fields
+carries its class in both (fails closed).
+
+## The principal in middleware
+
+`access` runs after the middleware, so a session or JWT middleware can prepare the principal. A middleware that needs
+the caller earlier (rate limit or idempotency per user, tenant membership) calls `await ctx.getPrincipal()`: it runs
+`createApp({ authenticate })` on demand, once per request, and `access` reuses the cached result. It returns the
+registered principal or `null` and does not set `ctx.principal`.
+
+```ts
+createModule('/users').use(async (ctx, next) => {
+  const principal = await ctx.getPrincipal(); // User | null
+  ctx.header('x-caller', principal === null ? 'anonymous' : 'user');
+  await next();
+});
+```
+
+## License
+
+MIT

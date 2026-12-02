@@ -1,0 +1,305 @@
+import { l } from '../i18n';
+import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
+import { performanceGuide } from './performance';
+
+/** Páginas de pacotes escritas como dados: hono, env e mcp (performance vem de performance.ts). */
+
+const honoMount = `import { Hono } from 'hono';
+import { createApp, createModule } from '@tupik/core';
+import { toHono, tupikHandler } from '@tupik/hono';
+import { z } from 'zod';
+
+const users = createModule('/users')
+  .access('public')
+  .get('/:id', { schema: { params: z.object({ id: z.string() }) }, handler: (ctx) => ({ id: ctx.params.id }) });
+
+const v2 = createApp().register(users);
+
+const hono = new Hono();
+hono.route('/v2', toHono(v2)); // «GET /v2/users/7: Tupik sees /users/7|GET /v2/users/7: o Tupik vê /users/7»
+hono.all('/v3/*', tupikHandler(v2, { basePath: '/v3' })); // «same, with a pattern|o mesmo, com padrão»
+
+export default hono;`;
+
+const honoAuth = `import type { Context } from 'hono';
+import { createApp } from '@tupik/core';
+import { honoAuthenticate } from '@tupik/hono';
+
+type AppEnv = { Variables: { user: User | undefined } };
+
+const v2 = createApp({ authenticate: honoAuthenticate((c: Context<AppEnv>) => c.get('user')) });`;
+
+const hono: ContentGuide = {
+  slug: 'hono',
+  lead: l(
+    'Mount a Tupik app in an existing Hono app and move the API one route at a time.',
+    'Monte um app Tupik num app Hono que já existe e mova a API uma rota de cada vez.',
+  ),
+  sections: [
+    section(
+      l('What it does', 'O que faz'),
+      p(
+        '<code>@tupik/hono</code> serves part of a Hono app with Tupik. The Hono request, the bindings (<code>c.env</code>) and the execution context (<code>c.executionCtx</code>, for <code>waitUntil</code>) reach Tupik as <code>ctx.req</code> and <code>ctx.runtime</code>. The Tupik <code>Response</code>, headers and streams included, goes back to Hono as is. It works wherever Hono runs: Cloudflare Workers, Bun, Deno and Node.js.',
+        'O <code>@tupik/hono</code> serve parte de um app Hono com o Tupik. A requisição do Hono, os bindings (<code>c.env</code>) e o contexto de execução (<code>c.executionCtx</code>, para o <code>waitUntil</code>) chegam ao Tupik como <code>ctx.req</code> e <code>ctx.runtime</code>. A <code>Response</code> do Tupik, com headers e streams, volta intacta ao Hono. Funciona onde o Hono roda: Cloudflare Workers, Bun, Deno e Node.js.',
+      ),
+      code('npm install @tupik/hono @tupik/core hono', 'terminal'),
+      p(
+        '<code>hono</code> (<code>^4.10.0</code>) is a peer dependency: the adapter uses the one your app already has.',
+        'O <code>hono</code> (<code>^4.10.0</code>) é dependência par: o adaptador usa o que o seu app já tem.',
+      ),
+      code(honoMount, 'server.ts'),
+    ),
+    section(
+      l('Options', 'Opções'),
+      table(
+        l('@tupik/hono options', 'opções do @tupik/hono'),
+        [l('Option', 'Opção'), l('Default', 'Padrão'), l('Effect', 'Efeito')],
+        [
+          [
+            '<code>basePath</code> (<code>tupikHandler</code>)',
+            l('prefix of <code>hono.route</code>', 'prefixo do <code>hono.route</code>'),
+            l('Removed from the path before Tupik matches it.', 'Sai do caminho antes de o Tupik procurar a rota.'),
+          ],
+          [
+            '<code>fallthrough</code>',
+            '<code>false</code>',
+            l(
+              'Paths with no Tupik route go to the next Hono handler instead of a Tupik 404.',
+              'Caminho sem rota no Tupik vai para o próximo handler do Hono em vez do 404 do Tupik.',
+            ),
+          ],
+        ],
+      ),
+      p(
+        "Only unmatched paths fall through: a 404 from a handler or from <code>access.owner</code> stays a 404. <code>fallthrough</code> registers the app's <code>notFound</code>, so do not set your own.",
+        'Só o caminho sem rota passa adiante: o 404 de um handler ou do <code>access.owner</code> continua 404. O <code>fallthrough</code> registra o <code>notFound</code> do app, então não defina o seu.',
+      ),
+    ),
+    section(
+      l('Reusing the Hono user', 'Aproveitar o usuário do Hono'),
+      code(honoAuth, 'auth.ts'),
+      p(
+        "The principal your Hono auth middleware already resolved feeds Tupik's <code>access</code> (401, 403 and the owner 404). A request that did not come through the adapter is anonymous.",
+        'O principal que o middleware de login do Hono já resolveu alimenta o <code>access</code> do Tupik (401, 403 e o 404 do dono). Requisição que não passou pelo adaptador é anônima.',
+      ),
+    ),
+    section(
+      l('Migrating from Hono', 'Migrar do Hono'),
+      list(
+        l(
+          "<strong>Mount first, move nothing.</strong> Create an empty Tupik app and mount it with <code>fallthrough: true</code> before the Hono routes of that area: <code>hono.route('/api', toHono(tupikApp, { fallthrough: true }))</code>. Every request still reaches Hono.",
+          "<strong>Monte antes, sem mover nada.</strong> Crie um app Tupik vazio e monte com <code>fallthrough: true</code> antes das rotas Hono daquela área: <code>hono.route('/api', toHono(tupikApp, { fallthrough: true }))</code>. Toda requisição ainda chega ao Hono.",
+        ),
+        l(
+          '<strong>Bridge auth.</strong> Pass <code>honoAuthenticate(...)</code> to <code>createApp</code>, reading what your Hono middleware sets.',
+          '<strong>Ligue o login.</strong> Passe <code>honoAuthenticate(...)</code> ao <code>createApp</code>, lendo o que o seu middleware do Hono guarda.',
+        ),
+        l(
+          '<strong>Move one route.</strong> Rewrite it as a Tupik route with its <code>access</code> and schemas, then delete the Hono one. Path and response stay the same; the client does not notice.',
+          '<strong>Mova uma rota.</strong> Reescreva como rota Tupik com <code>access</code> e schemas e apague a do Hono. Caminho e resposta ficam iguais; o cliente não percebe.',
+        ),
+        l(
+          '<strong>Mind the methods.</strong> A path that exists in Tupik with another method answers 405. Move all methods of a path together, or declare the remaining Hono route before the mount.',
+          '<strong>Cuidado com os métodos.</strong> Um caminho que existe no Tupik com outro método responde 405. Mova todos os métodos de um caminho juntos ou declare a rota Hono que sobrou antes da montagem.',
+        ),
+        l(
+          '<strong>Check the contract.</strong> Run <code>tupik-contract snapshot</code> on the Tupik app after each move and <code>--fail-on-breaking</code> in CI.',
+          '<strong>Confira o contrato.</strong> Rode <code>tupik-contract snapshot</code> no app Tupik depois de cada rota e <code>--fail-on-breaking</code> no CI.',
+        ),
+        l(
+          '<strong>Finish.</strong> When the area is empty in Hono, drop <code>fallthrough</code>, or serve the Tupik app directly with <code>@tupik/edge</code>.',
+          '<strong>Termine.</strong> Quando a área estiver vazia no Hono, tire o <code>fallthrough</code> ou sirva o app Tupik direto com o <code>@tupik/edge</code>.',
+        ),
+      ),
+      table(
+        l('Hono to Tupik', 'Do Hono para o Tupik'),
+        [l('Hono', 'Hono'), l('Tupik', 'Tupik')],
+        [
+          ["<code>app.post('/x', zValidator('json', s), h)</code>", "<code>.post('/x', { schema: { body: s }, access, handler })</code>"],
+          [
+            l('<code>requireAuth</code> middleware per route', 'middleware <code>requireAuth</code> rota a rota'),
+            l("<code>access: 'authenticated'</code> (required on every route)", "<code>access: 'authenticated'</code> (obrigatório em toda rota)"),
+          ],
+          ["<code>c.req.valid('json')</code>", '<code>ctx.body</code>'],
+          [
+            '<code>c.json(data, 201)</code>',
+            l('<code>ctx.status(201).json(data)</code> or return the object', '<code>ctx.status(201).json(data)</code> ou devolver o objeto'),
+          ],
+          ['<code>c.env.DB</code>', '<code>getEnv&lt;Env&gt;(ctx).DB</code> (<code>@tupik/edge</code>)'],
+          ['<code>c.executionCtx.waitUntil(p)</code>', '<code>ctx.runtime.executionCtx?.waitUntil(p)</code>'],
+        ],
+      ),
+      note(
+        'A Hono middleware that reads the body before the mount (<code>c.req.json()</code>, a validator) consumes it. Validate in Tupik instead. Hono middleware declared before the mount (CORS, logger, auth) also runs for Tupik routes.',
+        'Middleware do Hono que lê o corpo antes da montagem (<code>c.req.json()</code>, um validador) o consome. Valide no Tupik. Middleware do Hono declarado antes da montagem (CORS, logger, login) também roda nas rotas do Tupik.',
+      ),
+    ),
+  ],
+};
+
+const envDefine = `import { binding, defineEnv, number, oneOf, secret, url, type InferEnv } from '@tupik/env';
+
+export const env = defineEnv({
+  JWT_SECRET: secret({ minLength: 32 }),
+  DB: binding.d1<D1Database>(),
+  CACHE: binding.kv<KVNamespace>(),
+  PUBLIC_URL: url(),
+  MODE: oneOf(['development', 'production']),
+  PORT: number({ integer: true, default: 3000 }),
+});
+
+export type Vars = InferEnv<typeof env>;`;
+
+const envNode = `import { serve } from '@tupik/node';
+import { env } from './env';
+
+const vars = env.parse(); // «throws one EnvError listing every problem|lança um EnvError com todos os problemas»
+serve(app, { port: vars.PORT });`;
+
+const envWorkers = `import { createModule } from '@tupik/core';
+import { getEnv } from '@tupik/edge';
+import { withEnv } from '@tupik/env';
+import { env, type Vars } from './env';
+
+const health = createModule().get('/health', {
+  access: 'public',
+  handler: (ctx) => ({ mode: getEnv<Vars>(ctx).MODE }),
+});
+
+export default {
+  fetch: withEnv(env, (request, vars, ctx: ExecutionContext) => app.fetch(request, vars, ctx)),
+};`;
+
+const env: ContentGuide = {
+  slug: 'env',
+  lead: l(
+    'Declare variables, secrets and bindings once. If anything is missing in production, the app does not start.',
+    'Declare variáveis, segredos e bindings uma vez. Se faltar algo em produção, o app não sobe.',
+  ),
+  sections: [
+    section(
+      l('Declare', 'Declarar'),
+      code('npm install @tupik/env', 'terminal'),
+      code(envDefine, 'env.ts'),
+      p(
+        'Zero dependencies and no <code>node:*</code> imports. <code>D1Database</code> and <code>KVNamespace</code> come from <code>@cloudflare/workers-types</code>; without them, <code>binding.d1()</code> types the binding by its shape.',
+        'Zero dependências e sem imports <code>node:*</code>. <code>D1Database</code> e <code>KVNamespace</code> vêm do <code>@cloudflare/workers-types</code>; sem eles, <code>binding.d1()</code> tipa o binding pelo formato.',
+      ),
+    ),
+    section(
+      l('Node.js, Bun and Deno', 'Node.js, Bun e Deno'),
+      p(
+        'Call <code>parse()</code> before <code>serve</code>. It reads <code>process.env</code>, <code>Bun.env</code> or <code>Deno.env</code>; <code>serve</code> itself does not change.',
+        'Chame <code>parse()</code> antes do <code>serve</code>. Ele lê <code>process.env</code>, <code>Bun.env</code> ou <code>Deno.env</code>; o <code>serve</code> não muda.',
+      ),
+      code(envNode, 'server.ts'),
+    ),
+    section(
+      l('Cloudflare Workers', 'Cloudflare Workers'),
+      code(envWorkers, 'worker.ts'),
+      p(
+        'The env is validated once per isolate, on the first request. If it is invalid, the problems are logged once and every request gets a generic <code>500 application/problem+json</code>: the app never runs half configured. Handlers read the typed values with <code>getEnv&lt;Vars&gt;(ctx)</code> from <code>@tupik/edge</code> (the raw <code>ctx.runtime.env</code> is <code>unknown</code>).',
+        'O ambiente é validado uma vez por isolate, na primeira requisição. Se estiver inválido, os problemas vão para o log uma vez e toda requisição recebe um <code>500 application/problem+json</code> genérico: o app nunca roda meio configurado. Os handlers leem os valores tipados com <code>getEnv&lt;Vars&gt;(ctx)</code> do <code>@tupik/edge</code> (o <code>ctx.runtime.env</code> cru é <code>unknown</code>).',
+      ),
+    ),
+    section(
+      l('What is checked', 'O que é conferido'),
+      list(
+        l(
+          '<strong>Builders:</strong> <code>string({ minLength, pattern })</code>, <code>secret({ minLength })</code>, <code>url({ protocols })</code> (default http and https), <code>number({ integer, min, max })</code>, <code>boolean()</code> (<code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>on/off</code>), <code>oneOf([...])</code>. All take <code>optional</code> and <code>default</code>; <code>secret</code> has no default on purpose. An empty string counts as missing.',
+          '<strong>Construtores:</strong> <code>string({ minLength, pattern })</code>, <code>secret({ minLength })</code>, <code>url({ protocols })</code> (padrão http e https), <code>number({ integer, min, max })</code>, <code>boolean()</code> (<code>true/false</code>, <code>1/0</code>, <code>yes/no</code>, <code>on/off</code>), <code>oneOf([...])</code>. Todos aceitam <code>optional</code> e <code>default</code>; <code>secret</code> não tem <code>default</code>, de propósito. Texto vazio conta como ausente.',
+        ),
+        l(
+          '<strong>Any Standard Schema</strong> (Zod, Valibot, ArkType) works per variable, as long as it validates synchronously.',
+          '<strong>Qualquer Standard Schema</strong> (Zod, Valibot, ArkType) serve por variável, desde que valide de forma síncrona.',
+        ),
+        l(
+          '<strong>Bindings by shape:</strong> <code>binding.d1()</code> (prepare, batch), <code>kv()</code> (get, put, delete), <code>r2()</code> (get, put, head), <code>queue()</code> (send, sendBatch), <code>durableObject()</code> (idFromName, get), <code>rateLimit()</code> (limit), <code>service()</code> (fetch).',
+          '<strong>Bindings pelo formato:</strong> <code>binding.d1()</code> (prepare, batch), <code>kv()</code> (get, put, delete), <code>r2()</code> (get, put, head), <code>queue()</code> (send, sendBatch), <code>durableObject()</code> (idFromName, get), <code>rateLimit()</code> (limit), <code>service()</code> (fetch).',
+        ),
+        l(
+          '<strong>All problems at once:</strong> one <code>EnvError</code> with <code>issues: [{ key, message }]</code>. Messages never contain the values. <code>safeParse()</code> returns the result instead of throwing.',
+          '<strong>Todos os problemas de uma vez:</strong> um <code>EnvError</code> com <code>issues: [{ key, message }]</code>. As mensagens nunca trazem os valores. O <code>safeParse()</code> devolve o resultado em vez de lançar.',
+        ),
+      ),
+    ),
+    section(
+      l('Types and leaks', 'Tipos e vazamentos'),
+      p(
+        "Values are inferred: <code>vars.JWT_SECRET</code> is <code>string</code>, <code>vars.MODE</code> is <code>'development' | 'production'</code>, and <code>InferEnv&lt;typeof env&gt;</code> names the whole object. The parsed object is frozen. <code>JSON.stringify(vars)</code> and <code>console.log(vars)</code> show secrets as <code>'[redacted]'</code> and bindings as <code>'[binding]'</code>.",
+        "Os tipos são inferidos: <code>vars.JWT_SECRET</code> é <code>string</code>, <code>vars.MODE</code> é <code>'development' | 'production'</code>, e <code>InferEnv&lt;typeof env&gt;</code> nomeia o objeto inteiro. O objeto é congelado. <code>JSON.stringify(vars)</code> e <code>console.log(vars)</code> mostram segredos como <code>'[redacted]'</code> e bindings como <code>'[binding]'</code>.",
+      ),
+      note(
+        'A secret read on its own (<code>vars.JWT_SECRET</code>) is a plain string. Never log it.',
+        'Um segredo lido sozinho (<code>vars.JWT_SECRET</code>) é uma string comum. Nunca o coloque no log.',
+      ),
+    ),
+  ],
+};
+
+const mcpServer = `import { createMcpServer } from '@tupik/mcp';
+
+// «routes with tags: ['mcp'] become tools|rotas com tags: ['mcp'] viram ferramentas»
+const mcp = createMcpServer(app, { name: 'clinic', version: '1.0.0' });
+
+export default {
+  fetch: (request: Request) => (new URL(request.url).pathname === '/mcp' ? mcp.fetch(request) : app.fetch(request)),
+};`;
+
+const mcp: ContentGuide = {
+  slug: 'mcp',
+  lead: l(
+    'Routes become tools for AI agents, with the same access rules and no personal data by default.',
+    'As rotas viram ferramentas para agentes de IA, com as mesmas regras de acesso e sem dado pessoal por padrão.',
+  ),
+  sections: [
+    section(
+      l('Create the server', 'Criar o servidor'),
+      code('npm install @tupik/mcp @tupik/core', 'terminal'),
+      code(mcpServer, 'worker.ts'),
+      p(
+        "Tools are opt in: <code>tags: ['mcp']</code> on the route, or <code>tools: ['GET /patients/:id']</code>. An unknown entry in <code>tools</code> throws. The input schema of a tool is <code>{ params, query, body }</code> from the route contract, and the method sets the read only and destructive hints.",
+        "As ferramentas são opt-in: <code>tags: ['mcp']</code> na rota, ou <code>tools: ['GET /patients/:id']</code>. Uma entrada desconhecida em <code>tools</code> lança erro. O input schema da ferramenta é <code>{ params, query, body }</code> tirado do contrato da rota, e o método define as dicas de somente leitura e destrutiva.",
+      ),
+    ),
+    section(
+      l('Same rules as any client', 'As mesmas regras de qualquer cliente'),
+      p(
+        "A tool call is a request to <code>app.fetch</code> with the <code>authorization</code> and <code>cookie</code> headers of the MCP request. The access rule, the principal, validation and response shaping run as for any client: no principal gives <code>UNAUTHORIZED</code>, someone else's record gives <code>NOT_FOUND</code>.",
+        'A chamada de ferramenta é um pedido a <code>app.fetch</code> com os headers <code>authorization</code> e <code>cookie</code> do pedido MCP. Regra de acesso, principal, validação e corte da resposta valem como para qualquer cliente: sem principal vem <code>UNAUTHORIZED</code>, registro de outro vem <code>NOT_FOUND</code>.',
+      ),
+      p(
+        "Fields classified <code>pii</code> and <code>health</code> are removed from the result and listed in <code>_meta['tupik/removed']</code>, unless <code>allowDataClasses: ['pii']</code> releases them. <code>secret</code> never goes.",
+        "Campos classificados como <code>pii</code> e <code>health</code> saem do resultado e ficam listados em <code>_meta['tupik/removed']</code>, salvo <code>allowDataClasses: ['pii']</code>. <code>secret</code> nunca vai.",
+      ),
+    ),
+    section(
+      l('Options', 'Opções'),
+      table(
+        l('createMcpServer options', 'opções do createMcpServer'),
+        [l('Option', 'Opção'), l('Default', 'Padrão'), l('Purpose', 'Para que serve')],
+        [
+          ['<code>tools</code>', "<code>{ tag: 'mcp' }</code>", l("Routes with that tag, or a list of <code>'METHOD /path'</code>.", "Rotas com essa marca, ou uma lista de <code>'METHOD /path'</code>.")],
+          ['<code>allowDataClasses</code>', '<code>[]</code>', l("Classes the model may receive (<code>'pii'</code>, <code>'health'</code>).", "Classes que o modelo pode receber (<code>'pii'</code>, <code>'health'</code>).")],
+          ['<code>forwardHeaders</code>', "<code>['authorization', 'cookie']</code>", l('Headers copied to the app call.', 'Headers copiados para a chamada ao app.')],
+          ['<code>allowedOrigins</code>', '<code>[]</code>', l('Accepted <code>Origin</code> values (DNS rebinding guard); requests without <code>Origin</code> pass.', 'Valores de <code>Origin</code> aceitos (proteção contra DNS rebinding); pedido sem <code>Origin</code> passa.')],
+          ['<code>name</code>, <code>version</code>, <code>instructions</code>', '<code>tupik</code>, <code>0.0.0</code>', l('Sent on <code>initialize</code>.', 'Enviados no <code>initialize</code>.')],
+          ['<code>schemaConverter</code>', l('none', 'nenhum'), l('Standard Schema to JSON Schema for the tool inputs.', 'Standard Schema para JSON Schema nas entradas das ferramentas.')],
+        ],
+      ),
+    ),
+    section(
+      l('Protocol', 'Protocolo'),
+      p(
+        'Streamable HTTP, JSON-RPC 2.0, stateless: <code>initialize</code> (versions <code>2025-06-18</code> and <code>2025-03-26</code>), <code>ping</code>, <code>tools/list</code> and <code>tools/call</code>. Notifications get 202. Batches, GET streams and sessions are not offered. There is no SDK dependency, so it runs on Workers.',
+        'Streamable HTTP, JSON-RPC 2.0, sem sessão: <code>initialize</code> (versões <code>2025-06-18</code> e <code>2025-03-26</code>), <code>ping</code>, <code>tools/list</code> e <code>tools/call</code>. Notificações recebem 202. Lotes, streams por GET e sessões não são oferecidos. Não há dependência do SDK, então roda no Workers.',
+      ),
+      p(
+        'A step by step example with a doctor, patients and appointments is in <a href="/docs/recipes/mcp/">the MCP recipe</a>.',
+        'Um exemplo passo a passo com médico, pacientes e consultas está na <a href="/docs/recipes/mcp/">receita de MCP</a>.',
+      ),
+    ),
+  ],
+};
+
+export const packagesGuides: readonly ContentGuide[] = [performanceGuide, hono, env, mcp];
