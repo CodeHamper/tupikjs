@@ -1,5 +1,5 @@
 /** Constantes do site: domínio canônico, repositório público e versão exibida. */
-export const SITE_URL = 'https://tupik.org';
+export const SITE_URL = 'https://tupik.pages.dev';
 
 /** Repositório público com o código do monorepo. */
 export const REPO_URL = 'https://github.com/CodeHamper/tupikjs';

@@ -159,10 +159,10 @@ test('o build gera exatamente 57 páginas HTML', () => {
 // URLs canônicas, SEO e GitHub
 // ---------------------------------------------------------------------------
 
-test('cada página declara canonical e og:url próprios em https://tupik.org', () => {
+test('cada página declara canonical e og:url próprios em https://tupik.pages.dev', () => {
   for (const path of allHtmlPaths) {
     const html = readDistHtml(path);
-    const url = `https://tupik.org${publicPath(path)}`;
+    const url = `https://tupik.pages.dev${publicPath(path)}`;
     assert.ok(html.includes(`<link rel="canonical" href="${url}">`), `canonical ${url} ausente em ${path}`);
     assert.ok(html.includes(`property="og:url" content="${url}"`), `og:url ${url} ausente em ${path}`);
     assert.match(html, /property="og:title"/, `og:title ausente em ${path}`);
@@ -173,7 +173,7 @@ test('cada página declara canonical e og:url próprios em https://tupik.org', (
 test('cada página declara alternates hreflang en / pt-BR no domínio canônico', () => {
   for (const path of allHtmlPaths) {
     const html = readDistHtml(path);
-    const url = `https://tupik.org${publicPath(path)}`;
+    const url = `https://tupik.pages.dev${publicPath(path)}`;
     assert.ok(html.includes(`hreflang="en" href="${url}"`), `hreflang en ausente em ${path}`);
     assert.ok(html.includes(`hreflang="pt-BR" href="${url}?lang=pt-BR"`), `hreflang pt-BR ausente em ${path}`);
     assert.ok(html.includes(`hreflang="x-default" href="${url}"`), `x-default ausente em ${path}`);
@@ -278,7 +278,7 @@ function runLangScript(html, { search = '', stored = null } = {}) {
     },
   };
   const window = {
-    location: { search, href: `https://tupik.org/docs/${search}` },
+    location: { search, href: `https://tupik.pages.dev/docs/${search}` },
     localStorage: {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -1292,7 +1292,7 @@ test('footer: encerra a rota com marca, CTA e duas colunas de guias', () => {
   assert.match(footer, /lang="en">Stable on npm<\/span><span lang="pt-BR">Estável no npm/, 'status bilíngue ausente');
   assert.match(footer, /class="site-footer__version">v1\.0\.0</, 'versão 1.0.0 no footer ausente');
   assert.match(footer, /class="site-footer__version">v\d+\.\d+\.\d+</, 'versão no footer ausente');
-  assert.match(footer, /class="site-footer__legal">MIT · tupik\.org</, 'barra legal deve manter MIT sem repetir a versão');
+  assert.match(footer, /class="site-footer__legal">MIT · tupik\.pages\.dev</, 'barra legal deve manter MIT sem repetir a versão');
   assert.doesNotMatch(footer, /site-footer__(col|title)\b/, 'classes antigas do footer ainda são emitidas');
 });
 
@@ -1546,10 +1546,10 @@ test('docs: o guia Node documenta o fast-path sem alocação de Request nativo',
 // Middleware e referência de API
 // ---------------------------------------------------------------------------
 
-test('infra: guia existe com canonical https://tupik.org, link para /docs/ e entrada no índice', () => {
+test('infra: guia existe com canonical https://tupik.pages.dev, link para /docs/ e entrada no índice', () => {
   assert.ok(existsSync(join(distDir, 'docs/infra/index.html')), 'docs/infra/index.html ausente');
   const html = readDistHtml('docs/infra/index.html');
-  assert.ok(html.includes('<link rel="canonical" href="https://tupik.org/docs/infra/">'), 'canonical do guia infra ausente');
+  assert.ok(html.includes('<link rel="canonical" href="https://tupik.pages.dev/docs/infra/">'), 'canonical do guia infra ausente');
   assert.match(html, /<a[^>]+href="\/docs\/"/, 'link para /docs/ ausente no guia infra');
   const index = readDistHtml('docs/index.html');
   assert.ok(index.includes('href="/docs/infra/"'), 'guia infra ausente do índice /docs/');

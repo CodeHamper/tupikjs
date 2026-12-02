@@ -56,7 +56,7 @@ Out of scope:
 - vulnerabilities in third-party dependencies or runtimes (please report them upstream; tell us if Tupik makes
   them reachable);
 - denial of service that needs traffic volume rather than a flaw (use `rateLimit`, `bodyLimit` and `timeout`);
-- the content of the tupik.org site, except code examples.
+- the content of the tupik.pages.dev site, except code examples.
 
 ## What Tupik guarantees by default
 

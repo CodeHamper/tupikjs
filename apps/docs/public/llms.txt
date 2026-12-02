@@ -6,8 +6,8 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 
 ## Docs
 
-- [Documentation](https://tupik.org/docs/): guides, middleware and API reference
-- [Full text for language models](https://tupik.org/llms-full.txt): the skill, its references and every package README in one file
+- [Documentation](https://tupik.pages.dev/docs/): guides, middleware and API reference
+- [Full text for language models](https://tupik.pages.dev/llms-full.txt): the skill, its references and every package README in one file
 
 ## Agent skill
 

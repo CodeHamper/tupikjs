@@ -90,7 +90,7 @@ ${references}
 
 ## Tupik docs
 
-- [Tupik](https://tupik.org/llms.txt): framework documentation for language models
+- [Tupik](https://tupik.pages.dev/llms.txt): framework documentation for language models
 `;
 }
 
