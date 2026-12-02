@@ -40,6 +40,7 @@ All `@tupik/*` packages and `create-tupik` keep one shared version and follow [s
 | WebSocket upgrade in `@tupik/node` | Accept WebSocket upgrades in the Node driver, with the same access rules as HTTP routes. |
 | External security audit | An independent review of `@tupik/core`, the access engine and the security middleware, with the report published. |
 | Deno and Fastly | Test the `@tupik/edge` fetch handler on Deno and Fastly Compute and support them officially, or ship adapters if needed. |
+| Lower type cost | Bring the worst typed-app case (500 routes, object handlers) back under 120k instantiations. The CI gate was raised to 130k for 1.0 after typed errors and typed access landed. |
 | More stores and presets | New session, rate limit and webhook presets as real users ask for them. |
 
 ## Out of scope

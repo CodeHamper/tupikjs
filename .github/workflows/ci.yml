@@ -89,14 +89,14 @@ jobs:
         run: pnpm bench:ci
 
   types:
-    name: type-cost gate (500 routes <= 120k instantiations)
+    name: type-cost gate (500 routes <= 130k instantiations)
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TURBO_TELEMETRY_DISABLED: 1
       TUPIK_TYPES_MAX_MS: 4000
-      TUPIK_TYPES_MAX_INSTANTIATIONS: 120000
+      TUPIK_TYPES_MAX_INSTANTIATIONS: 130000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
