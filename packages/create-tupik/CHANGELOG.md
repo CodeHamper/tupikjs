@@ -1,5 +1,11 @@
 # create-tupik
 
+## 1.2.1
+
+### Patch Changes
+
+- 96f718f: New projects link to the documentation at https://tupik.org (README and `AGENTS.md`).
+
 ## 1.2.0
 
 ## 1.1.0

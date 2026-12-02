@@ -1,6 +1,6 @@
 {
   "name": "@tupik/node",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Node.js HTTP driver for Tupik with a fast path that skips the native Request for body-less requests.",
   "license": "MIT",
   "keywords": [

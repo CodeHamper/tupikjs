@@ -8,7 +8,7 @@ export { TEMPLATES } from './templates.js';
 export type { TemplateName } from './templates.js';
 
 /** Keep in sync with package.json (asserted by the test suite). */
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 const DEFAULT_NAME = 'tupik-app';
 const DEFAULT_TEMPLATE: TemplateName = 'node';
