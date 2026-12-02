@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = join(ROOT, 'apps/docs/public');
-const SITE = 'https://tupik.pages.dev';
+const SITE = 'https://tupik.org';
 const REPO = 'https://github.com/CodeHamper/tupikjs/blob/main';
 
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');

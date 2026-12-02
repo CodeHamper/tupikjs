@@ -105,9 +105,9 @@ through `@tupik/edge` but are not supported yet.
 
 ## Learn more
 
-- Documentation: [tupik.pages.dev/docs](https://tupik.pages.dev/docs/)
+- Documentation: [tupik.org/docs](https://tupik.org/docs/)
 - Examples you can run: [`examples/`](examples)
-- For AI assistants: [`skills/tupik/SKILL.md`](skills/tupik/SKILL.md), [`llms.txt`](https://tupik.pages.dev/llms.txt)
+- For AI assistants: [`skills/tupik/SKILL.md`](skills/tupik/SKILL.md), [`llms.txt`](https://tupik.org/llms.txt)
 - [Changelog](CHANGELOG.md), [security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md)
 
 ## License

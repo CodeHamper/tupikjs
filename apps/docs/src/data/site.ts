@@ -1,7 +1,7 @@
 import { l, type Localized } from './i18n';
 
 /** Constantes do site: domínio canônico, repositório público e versão exibida. */
-export const SITE_URL = 'https://tupik.pages.dev';
+export const SITE_URL = 'https://tupik.org';
 
 /** Repositório público com o código do monorepo. */
 export const REPO_URL = 'https://github.com/CodeHamper/tupikjs';
