@@ -3,6 +3,19 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.3.0 (2026-12-02)
+
+- New `@tupik/uws`: serve a Tupik app on uWebSockets.js (`serveUws`, `createUwsHandler`) with the same request
+  handling as `@tupik/node` (lightweight request, safe `Host` check, streamed bodies with backpressure and 413,
+  streamed responses, abort signal). Measured on the same machine: about 39.5k against 28.4k requests per second
+  on a JSON GET. `uWebSockets.js` is a peer dependency installed from its GitHub tag.
+- `@tupik/node` exports `requestUrl`, the request URL builder both adapters use.
+- `@tupik/edge`: verified on Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) with `smoke:fastly`. Wire it
+  with `addEventListener('fetch', ...)`; configuration comes from `fastly:env`.
+- `@tupik/core`: JSON bodies of native requests (Workers, Deno, Bun) are read once instead of through a tee, with the
+  runtime's reader when the length is declared; `ctx.req` stays readable from the same bytes. A validated JSON POST
+  on local workerd went from about 93 to 62 µs per request.
+
 ## 1.2.1 (2026-12-02)
 
 - `create-tupik`: new projects link to the documentation at https://tupik.org.
