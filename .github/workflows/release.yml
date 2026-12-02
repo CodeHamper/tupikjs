@@ -27,13 +27,13 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 9.12.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: 'pnpm'
@@ -47,7 +47,7 @@ jobs:
       # Merging that pull request is the release decision; the next run on main publishes it.
       - name: Version Packages pull request
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
           version: node .github/scripts/version-packages.mjs
           commit: 'chore(release): version packages'
