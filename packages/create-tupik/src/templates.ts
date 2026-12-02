@@ -7,7 +7,7 @@ export type TemplateName = (typeof TEMPLATES)[number];
 /** Relative path -> file contents. */
 export type FileMap = Readonly<Record<string, string>>;
 
-export const TUPIK_RANGE = '^1.3.0';
+export const TUPIK_RANGE = '^1.4.0';
 
 /** Pinned so generated projects are reproducible across days. */
 export const COMPATIBILITY_DATE = '2025-11-01';
