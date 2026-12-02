@@ -39,7 +39,8 @@
     "build": "unbuild",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "smoke:deno": "npx -y deno@2.9.6 run --allow-net=127.0.0.1 --allow-env --allow-read scripts/smoke-deno.ts"
+    "smoke:deno": "npx -y deno@2.9.6 run --allow-net=127.0.0.1 --allow-env --allow-read scripts/smoke-deno.ts",
+    "smoke:fastly": "node scripts/smoke-fastly.mjs"
   },
   "engines": {
     "node": ">=22.12"

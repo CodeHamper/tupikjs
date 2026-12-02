@@ -157,6 +157,13 @@ export const runtimes: readonly Runtime[] = [
     note: l('Verified on Bun 1.4.5: routes go to Bun.serve({ routes }), with fetch as fallback.', 'Verificado no Bun 1.4.5: as rotas vão para Bun.serve({ routes }), com fetch de reserva.'),
   },
   {
+    name: 'uWebSockets.js',
+    pkg: '@tupik/uws',
+    entry: 'serveUws(app, { port })',
+    status: 'verified',
+    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as @tupik/node, about 35% more requests per second.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do @tupik/node, cerca de 35% mais requisições por segundo.'),
+  },
+  {
     name: 'Cloudflare Workers',
     pkg: '@tupik/edge',
     entry: 'createEdgeWorker(app)',
@@ -173,9 +180,12 @@ export const runtimes: readonly Runtime[] = [
   {
     name: 'Fastly',
     pkg: '@tupik/edge',
-    entry: 'toEdgeHandler(app)',
-    status: 'untested',
-    note: l('Untested: the Fetch adapter exists, but no end-to-end run was made.', 'Não testado: o adaptador Fetch existe, mas nenhuma execução ponta a ponta foi feita.'),
+    entry: "addEventListener('fetch', ...)",
+    status: 'verified',
+    note: l(
+      'Verified on Viceroy 0.23.0 (@fastly/js-compute 4.3.0) by a real smoke test; read configuration with fastly:env.',
+      'Verificado no Viceroy 0.23.0 (@fastly/js-compute 4.3.0) por um smoke test real; leia a configuração com fastly:env.',
+    ),
   },
 ];
 
@@ -188,8 +198,9 @@ export const packageRows: readonly PackageRow[] = [
   { name: '@tupik/core', role: l('Router, access rules, data classes, error catalog, modules and app', 'Roteador, regras de acesso, classes de dado, catálogo de erros, módulos e app') },
   { name: '@tupik/schema', role: l('Standard Schema v1, RFC 9457 problems, Ajv/TypeBox/typia adapters', 'Standard Schema v1, problemas RFC 9457, adaptadores Ajv/TypeBox/typia') },
   { name: '@tupik/node', role: l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo') },
-  { name: '@tupik/edge', role: l('Cloudflare Workers and Deno adapter (Fetch handler)', 'Adaptador Cloudflare Workers e Deno (handler Fetch)') },
+  { name: '@tupik/edge', role: l('Cloudflare Workers, Deno and Fastly Compute adapter (Fetch handler)', 'Adaptador Cloudflare Workers, Deno e Fastly Compute (handler Fetch)') },
   { name: '@tupik/bun', role: l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas') },
+  { name: '@tupik/uws', role: l('uWebSockets.js server: about 35% more requests per second than node:http', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o node:http') },
   { name: '@tupik/hono', role: l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota') },
   { name: '@tupik/client', role: l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket') },
   { name: '@tupik/openapi', role: l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map') },

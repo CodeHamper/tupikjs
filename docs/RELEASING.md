@@ -17,6 +17,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/openapi` | ships the `tupik-contract` bin (`bin/contract-cli.mjs`) and the `./cli` export |
 | `@tupik/infra` | zero dependencies, no `node:*` |
 | `@tupik/env`, `@tupik/hono`, `@tupik/mcp` | `@tupik/hono` has `hono` as a peer dependency |
+| `@tupik/uws` | depends on `@tupik/core` and `@tupik/node`; `uWebSockets.js` is a peer dependency installed from its GitHub tag |
 | `@tupik/lint` | ships the `tupik-lint` bin; depends on `oxc-parser` |
 | `@tupik/password` | ships the Argon2id `.wasm` and the `./workers` entry |
 | `create-tupik` | CLI only (`bin`), no `exports` |
@@ -119,7 +120,7 @@ Each of the 16 packages needs its own trusted publisher. Values (case sensitive,
 | Environment name | leave empty (the workflow uses no GitHub environment) |
 | Allowed actions | **npm publish** must be enabled (configurations created since September 2026 default to stage publish only, which would wait for manual approval) |
 
-Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/hono`,
+Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/uws`, `@tupik/hono`,
 `@tupik/client`, `@tupik/openapi`, `@tupik/middleware`, `@tupik/infra`, `@tupik/testing`, `@tupik/env`,
 `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`.
 
@@ -136,7 +137,7 @@ call asks for 2FA; tick "skip two-factor authentication for the next 5 minutes" 
 ```bash
 npm install -g npm@latest   # needs npm >= 11.15.0 for `npm trust`
 npm login
-for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/hono @tupik/client \
+for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/uws @tupik/hono @tupik/client \
   @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
   @tupik/password create-tupik; do
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
@@ -149,6 +150,20 @@ npm allows one configuration per package through `npm trust`; to replace one, `n
 id, then `npm trust revoke <pkg> --id=<id>`. npm does not validate the configuration when saved: a mistake
 shows up only as an authentication error at publish time. A new configuration must be used for a successful
 publish within 2 days or it expires (create it shortly before merging the first version pull request).
+
+### A new package
+
+npm only accepts a trusted publisher for a package that already exists, so the first version of a new package
+is published by hand and then linked. The release workflow publishes every other package, then fails listing the
+new one. From a clean checkout of the released `main`:
+
+```bash
+pnpm install --frozen-lockfile && pnpm --filter <name> build
+cd packages/<dir> && npm publish --access public   # browser approval, once
+npm trust github <name> --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
+```
+
+From the next release on, CI publishes it like the others.
 
 ### After the first successful CI release
 

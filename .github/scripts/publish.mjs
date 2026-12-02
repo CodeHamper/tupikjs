@@ -58,12 +58,24 @@ if (pending.length === 0) {
 
 const out = join(process.env.RUNNER_TEMP ?? tmpdir(), 'tupik-release-tarballs');
 mkdirSync(out, { recursive: true });
+// One failure (typically a brand-new package that has no trusted publisher yet, so its first version has to be
+// published by hand) must not hold back the others: publish the rest, then fail listing what is missing.
+const failed = [];
 for (const p of pending) {
   const { name, version } = p.json;
-  run('pnpm', ['pack', '--pack-destination', out], { cwd: p.dir, stdio: ['ignore', 'pipe', 'inherit'] });
-  const tarball = join(out, `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`);
-  if (!existsSync(tarball)) throw new Error(`pnpm pack did not produce ${tarball}`);
-  console.log(`Publishing ${name}@${version}`);
-  execFileSync('npm', ['publish', tarball, '--access', 'public', '--provenance'], { stdio: 'inherit' });
+  try {
+    run('pnpm', ['pack', '--pack-destination', out], { cwd: p.dir, stdio: ['ignore', 'pipe', 'inherit'] });
+    const tarball = join(out, `${name.replace(/^@/, '').replace('/', '-')}-${version}.tgz`);
+    if (!existsSync(tarball)) throw new Error(`pnpm pack did not produce ${tarball}`);
+    console.log(`Publishing ${name}@${version}`);
+    execFileSync('npm', ['publish', tarball, '--access', 'public', '--provenance'], { stdio: 'inherit' });
+  } catch {
+    console.error(`::error::${name}@${version} was not published (a new package needs its first publish by hand, see docs/RELEASING.md)`);
+    failed.push(`${name}@${version}`);
+  }
 }
-console.log(`Published ${pending.length} package(s).`);
+console.log(`Published ${pending.length - failed.length} of ${pending.length} package(s).`);
+if (failed.length > 0) {
+  console.error(`Not published: ${failed.join(', ')}`);
+  process.exit(1);
+}

@@ -3,7 +3,7 @@
 Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router,
 fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on
 Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
-Bun and Cloudflare Workers through a driver package. Deno is verified on Deno 2.9.6 through `@tupik/edge`; Fastly is not verified yet (planned).
+Bun and Cloudflare Workers through a driver package. Deno (2.9.6) and Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) are verified through `@tupik/edge`.
 
 ## Install
 

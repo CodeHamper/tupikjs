@@ -19,7 +19,8 @@
       "@tupik/hono",
       "@tupik/lint",
       "@tupik/mcp",
-      "@tupik/password"
+      "@tupik/password",
+      "@tupik/uws"
     ]
   ],
   "linked": [],

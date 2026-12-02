@@ -15,7 +15,7 @@ that true. Code that breaks them may still compile; it is still wrong.
   apply to the routes declared **after** the call, so put them first.
 - **App** (`createApp(options).register(...modules)`): owns `authenticate` (request to principal or `null`),
   response shaping and the error handling. `app.fetch(request, env?, ctx?)` is the only entry point; drivers
-  (`@tupik/node`, `@tupik/bun`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
+  (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
   handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. Middleware that

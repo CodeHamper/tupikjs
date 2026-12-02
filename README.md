@@ -88,7 +88,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/core`](packages/core) | Router, modules, access rules, data classes, error catalog (zero dependencies) |
 | [`@tupik/schema`](packages/schema) | Standard Schema validation and precompiled validators |
 | [`@tupik/middleware`](packages/middleware) | Sessions, CSRF, tenants, rate limits, webhooks, idempotency and more |
-| [`@tupik/node`](packages/node), [`@tupik/bun`](packages/bun), [`@tupik/edge`](packages/edge) | Runtime drivers |
+| [`@tupik/node`](packages/node), [`@tupik/bun`](packages/bun), [`@tupik/edge`](packages/edge), [`@tupik/uws`](packages/uws) | Runtime drivers (`@tupik/uws`: the uWebSockets.js server, about 35% more requests per second than `node:http`) |
 | [`@tupik/hono`](packages/hono) | Mount a Tupik app inside Hono, one route at a time |
 | [`@tupik/client`](packages/client) | Typed client inferred from the app, SSE and WebSocket |
 | [`@tupik/openapi`](packages/openapi) | OpenAPI 3.1, `tupik audit`, data map, contract checks |

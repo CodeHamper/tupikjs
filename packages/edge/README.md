@@ -1,8 +1,9 @@
 # @tupik/edge
 
-Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers and Deno. Worker `env` and
-`ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Workers (production) and on Deno 2.9.6; Fastly and
-other fetch-based runtimes are not verified yet (planned).
+Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers, Deno and Fastly Compute.
+Worker `env` and `ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Workers (production), on Deno 2.9.6
+and on Fastly Compute (Viceroy 0.23.0 with `@fastly/js-compute` 4.3.0); other fetch-based runtimes are not
+verified yet.
 
 ## Install
 
@@ -47,6 +48,39 @@ and malformed JSON), with the official `deno` npm package, so nothing is downloa
 ```bash
 pnpm --filter @tupik/core --filter @tupik/edge build
 pnpm --filter @tupik/edge smoke:deno   # npx -y deno@2.9.6 run ... scripts/smoke-deno.ts
+```
+
+## Fastly Compute
+
+```ts
+/// <reference types="@fastly/js-compute" />
+import { env } from 'fastly:env';
+import { createApp, createModule } from '@tupik/core';
+import { toEdgeHandler } from '@tupik/edge';
+
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ host: env('FASTLY_HOSTNAME') }) }),
+);
+const handler = toEdgeHandler(app);
+
+addEventListener('fetch', (event) => event.respondWith(handler(event.request, undefined, event)));
+```
+
+Fastly's JavaScript runtime only dispatches the `fetch` event: `export default { fetch }` (or
+`export default createEdgeWorker(app)`) compiles but every request fails with a 500, so use `addEventListener`.
+Fastly passes no Worker-style bindings, so on Fastly `ctx.runtime.env` is `undefined` and `getEnv` throws: read
+configuration with `env()` from `fastly:env`, a Config Store or a Secret Store. Pass the `FetchEvent` as the third
+argument and it becomes `ctx.runtime.executionCtx`: its `waitUntil` keeps the instance alive after the response,
+and `client`/`server` carry the connection details.
+
+Verified on Viceroy 0.23.0 (Fastly's local Compute runtime) by the same smoke test as Deno, with the official
+`@fastly/js-compute` 4.3.0 and `@fastly/cli` 17.2.0 npm packages run by `npx` at exact versions. It compiles the
+app to Wasm in a temp dir and serves it with `fastly compute serve`, locally: no Fastly account, login or deploy.
+On first use the CLI fetches the Viceroy release from github.com/fastly/viceroy.
+
+```bash
+pnpm --filter @tupik/core --filter @tupik/edge build
+pnpm --filter @tupik/edge smoke:fastly   # node scripts/smoke-fastly.mjs
 ```
 
 ## Cron, queues and email

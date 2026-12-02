@@ -101,6 +101,18 @@ async function readJsonBranch(
     throw payloadTooLarge();
   }
 
+  if (branch === undefined && isNativeRequest(request)) {
+    // No hook could have read it: read the body itself (a tee costs more than the read) and serve later
+    // reads of `ctx.req` from the same bytes, so a handler can still check a signature over the raw body.
+    // With a declared length (checked against the limit above) HTTP framing bounds the body, so the
+    // runtime's own reader is used: on Workers it costs half of a JavaScript stream loop. A chunked body
+    // is counted chunk by chunk.
+    const bytes = declared === null ? await readLimitedBytes(request.body, limit) : new Uint8Array(await request.arrayBuffer());
+    if (bytes.byteLength > limit) throw payloadTooLarge();
+    replayBody(request, bytes);
+    return bytes;
+  }
+
   const clone = branch ?? request.clone();
   if (clone.body === null) return undefined;
   try {
@@ -112,6 +124,52 @@ async function readJsonBranch(
     cancelBody(request);
     throw error;
   }
+}
+
+function isNativeRequest(request: Request | RequestLike): request is Request & { body: ReadableStream<Uint8Array> } {
+  return typeof Request !== 'undefined' && request instanceof Request && request.body !== null;
+}
+
+/**
+ * Makes `request`'s body readable again from `bytes`: `text`, `json`, `arrayBuffer`, `bytes`, `blob`, `body`
+ * and `clone` become own properties of this one object, with the same one-read rule as a native body
+ * (`bodyUsed`, then a `TypeError`). Headers, URL, method and signal are untouched.
+ */
+function replayBody(request: Request, bytes: Uint8Array): void {
+  let used = false;
+  let stream: ReadableStream<Uint8Array> | undefined;
+  const consumed = (): boolean => used || stream?.locked === true;
+  const take = (): Promise<Uint8Array> => {
+    if (consumed()) return Promise.reject(new TypeError('Body has already been used'));
+    used = true;
+    return Promise.resolve(bytes);
+  };
+  const copy = (data: Uint8Array): ArrayBuffer => data.slice().buffer as ArrayBuffer;
+  // The methods are plain writable properties of Request.prototype, so an assignment shadows them cheaply;
+  // only the two accessors need `defineProperty`.
+  const target = request as unknown as Record<string, unknown>;
+  target['arrayBuffer'] = () => take().then(copy);
+  target['bytes'] = () => take().then((data) => data.slice());
+  target['text'] = () => take().then((data) => UTF8.decode(data));
+  target['json'] = () => take().then((data) => JSON.parse(UTF8.decode(data)) as unknown);
+  target['blob'] = () => take().then((data) => new Blob([copy(data)], { type: request.headers.get('content-type') ?? '' }));
+  target['clone'] = () => {
+    if (consumed()) throw new TypeError('Body has already been used');
+    return new Request(request.url, { method: request.method, headers: request.headers, body: bytes.slice(), signal: request.signal });
+  };
+  Object.defineProperty(request, 'bodyUsed', { configurable: true, get: consumed });
+  Object.defineProperty(request, 'body', {
+    configurable: true,
+    get: () => {
+      stream ??= new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes.slice());
+          controller.close();
+        },
+      });
+      return stream;
+    },
+  });
 }
 
 /** Decode + JSON parse of a body read by `readJsonBody`; blank bodies are `undefined`. */

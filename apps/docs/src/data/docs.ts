@@ -263,8 +263,8 @@ export const docs: readonly DocPage[] = [
     'Sirva o app com o driver HTTP nativo do @tupik/node, com upgrade de WebSocket.',
   )),
   page('packages', 2, 'edge-bun', l('Edge & Bun', 'Edge e Bun'), l(
-    'Reuse the same app on Cloudflare Workers, Deno and Bun without Request adapters.',
-    'Reuse o mesmo app em Cloudflare Workers, Deno e Bun sem adaptadores de Request.',
+    'Reuse the same app on Cloudflare Workers, Deno, Fastly Compute and Bun without Request adapters.',
+    'Reuse o mesmo app em Cloudflare Workers, Deno, Fastly Compute e Bun sem adaptadores de Request.',
   ), false),
   page('packages', 3, 'hono', l('Inside Hono', 'Dentro do Hono'), l(
     'Mount a Tupik app in an existing Hono app and migrate one route at a time.',

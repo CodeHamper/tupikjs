@@ -25,7 +25,7 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 - [@tupik/client](https://github.com/CodeHamper/tupikjs/blob/main/packages/client/README.md): Type-safe RPC client for **Tupik**.
 - [@tupik/core](https://github.com/CodeHamper/tupikjs/blob/main/packages/core/README.md): Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router, fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on Web Standards (`Request`/`Response`).
 - [create-tupik](https://github.com/CodeHamper/tupikjs/blob/main/packages/create-tupik/README.md): Scaffold a new **Tupik** app for Node.js, Bun or Cloudflare Workers.
-- [@tupik/edge](https://github.com/CodeHamper/tupikjs/blob/main/packages/edge/README.md): Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers and Deno.
+- [@tupik/edge](https://github.com/CodeHamper/tupikjs/blob/main/packages/edge/README.md): Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers, Deno and Fastly Compute.
 - [@tupik/env](https://github.com/CodeHamper/tupikjs/blob/main/packages/env/README.md): Environment validated at startup for **Tupik**: typed variables, secrets that never reach logs and Cloudflare bindings checked by shape.
 - [@tupik/hono](https://github.com/CodeHamper/tupikjs/blob/main/packages/hono/README.md): Mount a **Tupik** app inside a [Hono](https://hono.dev) app and move an API to Tupik one route at a time.
 - [@tupik/infra](https://github.com/CodeHamper/tupikjs/blob/main/packages/infra/README.md): Universal production building blocks for **Tupik**: pluggable key/value storage with TTL, a structured JSON logger and duck-typed OpenTelemetry tracing.
@@ -37,6 +37,7 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 - [@tupik/password](https://github.com/CodeHamper/tupikjs/blob/main/packages/password/README.md): Argon2id password hashing for **Tupik**, compiled from Rust (RustCrypto `argon2`) to WebAssembly.
 - [@tupik/schema](https://github.com/CodeHamper/tupikjs/blob/main/packages/schema/README.md): [Standard Schema v1](https://standardschema.dev) integration for **Tupik**: validate route input with any compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json` responses, and compile fast JSON serializers.
 - [@tupik/testing](https://github.com/CodeHamper/tupikjs/blob/main/packages/testing/README.md): In-process TestKit for **Tupik** apps: inject requests through `app.fetch` without opening a socket, and assert route contracts (`schema.response`) and RFC 9457 problems.
+- [@tupik/uws](https://github.com/CodeHamper/tupikjs/blob/main/packages/uws/README.md): [uWebSockets.js](https://github.com/uNetworking/uWebSockets.js) adapter for **Tupik**: serves an app on the uWS HTTP server instead of `node:http`.
 
 ## Optional
 

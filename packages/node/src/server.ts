@@ -14,7 +14,7 @@ import type { LiveWebSocket } from './websocket.js';
 export { reusePortSupported } from './cluster.js';
 export type { ClusterOptions, ServeCluster } from './cluster.js';
 
-export { NodeRequest } from './fast-path.js';
+export { NodeRequest, requestUrl } from './fast-path.js';
 export type { SignalSource } from './fast-path.js';
 
 export { upgradeWebSocket } from './websocket.js';

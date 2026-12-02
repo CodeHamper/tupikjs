@@ -19,7 +19,7 @@ that true. Code that breaks them may still compile; it is still wrong.
   apply to the routes declared **after** the call, so put them first.
 - **App** (`createApp(options).register(...modules)`): owns `authenticate` (request to principal or `null`),
   response shaping and the error handling. `app.fetch(request, env?, ctx?)` is the only entry point; drivers
-  (`@tupik/node`, `@tupik/bun`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
+  (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
   handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. Middleware that
@@ -1335,7 +1335,7 @@ MIT
 Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router,
 fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on
 Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
-Bun and Cloudflare Workers through a driver package. Deno is verified on Deno 2.9.6 through `@tupik/edge`; Fastly is not verified yet (planned).
+Bun and Cloudflare Workers through a driver package. Deno (2.9.6) and Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) are verified through `@tupik/edge`.
 
 ## Install
 
@@ -1472,9 +1472,10 @@ MIT
 
 # @tupik/edge
 
-Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers and Deno. Worker `env` and
-`ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Workers (production) and on Deno 2.9.6; Fastly and
-other fetch-based runtimes are not verified yet (planned).
+Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers, Deno and Fastly Compute.
+Worker `env` and `ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Workers (production), on Deno 2.9.6
+and on Fastly Compute (Viceroy 0.23.0 with `@fastly/js-compute` 4.3.0); other fetch-based runtimes are not
+verified yet.
 
 ## Install
 
@@ -1519,6 +1520,39 @@ and malformed JSON), with the official `deno` npm package, so nothing is downloa
 ```bash
 pnpm --filter @tupik/core --filter @tupik/edge build
 pnpm --filter @tupik/edge smoke:deno   # npx -y deno@2.9.6 run ... scripts/smoke-deno.ts
+```
+
+## Fastly Compute
+
+```ts
+/// <reference types="@fastly/js-compute" />
+import { env } from 'fastly:env';
+import { createApp, createModule } from '@tupik/core';
+import { toEdgeHandler } from '@tupik/edge';
+
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ host: env('FASTLY_HOSTNAME') }) }),
+);
+const handler = toEdgeHandler(app);
+
+addEventListener('fetch', (event) => event.respondWith(handler(event.request, undefined, event)));
+```
+
+Fastly's JavaScript runtime only dispatches the `fetch` event: `export default { fetch }` (or
+`export default createEdgeWorker(app)`) compiles but every request fails with a 500, so use `addEventListener`.
+Fastly passes no Worker-style bindings, so on Fastly `ctx.runtime.env` is `undefined` and `getEnv` throws: read
+configuration with `env()` from `fastly:env`, a Config Store or a Secret Store. Pass the `FetchEvent` as the third
+argument and it becomes `ctx.runtime.executionCtx`: its `waitUntil` keeps the instance alive after the response,
+and `client`/`server` carry the connection details.
+
+Verified on Viceroy 0.23.0 (Fastly's local Compute runtime) by the same smoke test as Deno, with the official
+`@fastly/js-compute` 4.3.0 and `@fastly/cli` 17.2.0 npm packages run by `npx` at exact versions. It compiles the
+app to Wasm in a temp dir and serves it with `fastly compute serve`, locally: no Fastly account, login or deploy.
+On first use the CLI fetches the Viceroy release from github.com/fastly/viceroy.
+
+```bash
+pnpm --filter @tupik/core --filter @tupik/edge build
+pnpm --filter @tupik/edge smoke:fastly   # node scripts/smoke-fastly.mjs
 ```
 
 ## Cron, queues and email
@@ -2544,3 +2578,89 @@ win over a fixture's.
 ## License
 
 MIT
+
+---
+
+<!-- source: packages/uws/README.md -->
+
+# @tupik/uws
+
+[uWebSockets.js](https://github.com/uNetworking/uWebSockets.js) adapter for **Tupik**: serves an app on the
+uWS HTTP server instead of `node:http`. Same app, same behavior (routing, hooks, `access`, validation, 404/405,
+the 400 for an unsafe `Host`), more requests per second.
+
+## Install
+
+uWebSockets.js is not on the npm registry: it installs from its GitHub release tag, and this package takes it as a
+peer dependency.
+
+```bash
+npm install @tupik/uws @tupik/core uNetworking/uWebSockets.js#v20.72.0
+```
+
+## Usage
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { serveUws } from '@tupik/uws';
+
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ server: 'uws' }) }),
+);
+
+const server = serveUws(app, { port: 3000 });
+console.log('listening on', server.port);
+// later: server.close();
+```
+
+## Measured
+
+Same app (one JSON GET and one JSON POST echo route), Node 24, autocannon with 64 connections for 8 s, two
+rounds on the same machine (2026-12-02):
+
+| Route | `@tupik/node` | `@tupik/uws` |
+| --- | --- | --- |
+| `GET /json` | ~28.4k req/s, p99 4 to 5 ms | ~39.5k req/s, p99 3 ms |
+| `POST /echo` | ~12.6k req/s | ~17k req/s |
+
+## What it does
+
+- Tupik apps get the same lightweight request as on `@tupik/node` (no native `Request`, headers copied only when
+  read, abort signal created only when read), and a synchronous `app.handle` result is written without an `await`.
+- Request bodies stream into the app with backpressure (the socket pauses while the app is not reading) and stop
+  at `bodyLimit` (default 1 MiB) with a 413.
+- Responses whose body is known leave in one write with an exact `content-length`; streams (SSE, large files) are
+  written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
+- `ctx.req.signal` aborts when the client disconnects.
+- Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
+
+## Options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `port` | `0` | Port; read the one picked by the OS from `server.port` |
+| `hostname` | `'127.0.0.1'` | Bind address |
+| `bodyLimit` | 1 MiB | Larger request bodies get 413 |
+| `onError` | logs the error name | Unexpected failures (the client gets a generic 500) |
+| `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS WebSocket routes next to the Tupik app |
+
+## Several cores
+
+uWS runs on one thread. On Linux it listens with `SO_REUSEPORT`, so start one process per core (for example with
+`node:cluster`) and call `serveUws` with the same port in each.
+
+## Not supported yet
+
+`upgradeWebSocket` from `@tupik/node` does not work here. For WebSockets, register uWS's own `ws` routes on the
+`app` you pass in, or use `@tupik/node`.
+
+## Key API
+
+| Export | Purpose |
+| --- | --- |
+| `serveUws(app, options?)` | Registers the app on `any('/*')`, listens and returns `{ app, port, close() }` |
+| `createUwsHandler(app, options?)` | The `(res, req) => void` handler, to mount on your own uWS routes |
+
+## License
+
+MIT. uWebSockets.js is Apache-2.0.

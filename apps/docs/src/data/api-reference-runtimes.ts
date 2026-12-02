@@ -1,7 +1,7 @@
 import { l } from './i18n';
 import type { ApiPackage } from './api-reference';
 
-/** Runtimes and client: @tupik/node, @tupik/edge, @tupik/bun, @tupik/hono and @tupik/client. Conferido contra packages/<pkg>/src/index.ts. */
+/** Runtimes and client: @tupik/node, @tupik/edge, @tupik/bun, @tupik/uws, @tupik/hono and @tupik/client. Conferido contra packages/<pkg>/src/index.ts. */
 export const apiRuntimePackages: readonly ApiPackage[] = [
   {
     name: '@tupik/node',
@@ -17,6 +17,7 @@ export const apiRuntimePackages: readonly ApiPackage[] = [
       { name: 'dispatchUpgrade', kind: 'function', sig: "(app: NodeApp, req: IncomingMessage, socket: Duplex, head: Buffer, options?: Pick<ServeOptions, 'onError'>) => Promise<void>", note: l("For the 'upgrade' event of your own server; serve wires it up.", "Para o evento 'upgrade' do seu próprio servidor; o serve já liga.") },
       { name: 'toWebRequest', kind: 'function', sig: '(req: IncomingMessage, options?: ToWebRequestOptions) => Promise<Request>' },
       { name: 'sendResponse', kind: 'function', sig: '(res: ServerResponse, response: Response) => Promise<void>' },
+      { name: 'requestUrl', kind: 'function', sig: '(host: string, target: string) => string', note: l('Absolute request URL as new Request(url).url would serialize it; throws a TypeError for a Host or target that could change the routed path. Used by @tupik/uws too.', 'URL absoluta da requisição como new Request(url).url serializaria; lança TypeError para Host ou alvo que mudaria o caminho roteado. Também usada pelo @tupik/uws.') },
       { name: 'NodeRequest', kind: 'class', sig: 'class NodeRequest implements RequestLike · new NodeRequest(method, url, rawHeaders, body, signal?)' },
       { name: 'PayloadTooLargeError', kind: 'class', sig: 'class extends Error { status = 413 }' },
       { name: 'NodeApp', kind: 'type', sig: '{ fetch(request: Request): Promise<Response> }' },
@@ -36,8 +37,8 @@ export const apiRuntimePackages: readonly ApiPackage[] = [
     name: '@tupik/edge',
     id: 'edge',
     purpose: l(
-      'Fetch-handler adapter for Cloudflare Workers and Deno (both verified) and other WinterCG runtimes; forwards env and executionCtx, and exports the scheduled, queue and email handlers.',
-      'Adaptador fetch-handler para Cloudflare Workers e Deno (os dois verificados) e outros runtimes WinterCG; repassa env e executionCtx, e exporta os handlers scheduled, queue e email.',
+      'Fetch-handler adapter for Cloudflare Workers, Deno and Fastly Compute (all three verified) and other WinterCG runtimes; forwards env and executionCtx, and exports the scheduled, queue and email handlers.',
+      'Adaptador fetch-handler para Cloudflare Workers, Deno e Fastly Compute (os três verificados) e outros runtimes WinterCG; repassa env e executionCtx, e exporta os handlers scheduled, queue e email.',
     ),
     exports: [
       { name: 'toEdgeHandler', kind: 'function', sig: '<TEnv>(app: EdgeApp) => EdgeHandler<TEnv>', note: l('Deno: Deno.serve(toEdgeHandler(app)); ctx.runtime.env is the ServeHandlerInfo, so read config with Deno.env.', 'Deno: Deno.serve(toEdgeHandler(app)); ctx.runtime.env é o ServeHandlerInfo, então leia config com Deno.env.') },
@@ -76,6 +77,21 @@ export const apiRuntimePackages: readonly ApiPackage[] = [
       { name: 'createBunRoutes', kind: 'function', sig: '(app: BunApp, handler: BunRouteHandler) => Record<string, BunRouteHandler>', note: l('The app paths for Bun.serve({ routes }); serveBun uses it and keeps fetch as fallback.', 'Os caminhos do app para Bun.serve({ routes }); o serveBun usa e mantém o fetch como reserva.') },
       { name: 'toBunPath', kind: 'function', sig: '(path: string) => string | undefined', note: l('Tupik path to a Bun route pattern, or undefined when Bun cannot express it.', 'Caminho Tupik para um padrão de rota do Bun, ou undefined quando o Bun não consegue expressar.') },
       { name: 'BunRouteHandler', kind: 'type', sig: '(request: Request) => Response | Promise<Response>' },
+    ],
+  },
+  {
+    name: '@tupik/uws',
+    id: 'uws',
+    purpose: l(
+      'uWebSockets.js adapter: the same request handling as @tupik/node on the uWS HTTP server (uWebSockets.js is a peer dependency installed from its GitHub tag).',
+      'Adaptador uWebSockets.js: o mesmo tratamento de requisição do @tupik/node no servidor HTTP do uWS (o uWebSockets.js é peer dependency instalada pela tag do GitHub).',
+    ),
+    exports: [
+      { name: 'serveUws', kind: 'function', sig: '(app: UwsApp, options?: UwsServeOptions) => UwsServer', note: l('Registers the app on any(\'/*\') and listens; throws when the port cannot be bound.', 'Registra o app em any(\'/*\') e escuta; lança erro quando a porta não pode ser usada.') },
+      { name: 'createUwsHandler', kind: 'function', sig: "(app: UwsApp, options?: Pick<UwsServeOptions, 'bodyLimit' | 'onError'>) => (res: HttpResponse, req: HttpRequest) => void" },
+      { name: 'UwsServeOptions', kind: 'type', sig: '{ port?: number; hostname?: string; bodyLimit?: number; onError?(error: unknown): void; app?: TemplatedApp }' },
+      { name: 'UwsServer', kind: 'type', sig: '{ app: TemplatedApp; port: number; close(): void }' },
+      { name: 'UwsApp', kind: 'type', sig: '{ fetch(request: Request): Promise<Response> }' },
     ],
   },
   {

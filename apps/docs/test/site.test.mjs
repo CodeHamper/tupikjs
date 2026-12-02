@@ -890,9 +890,9 @@ test('home: diagrama do contrato com quatro checagens na ordem do motor', () => 
   }
 });
 
-/** Os 16 pacotes de tupik-monorepo/packages, na ordem da tabela da home. */
+/** Os 17 pacotes de tupik-monorepo/packages, na ordem da tabela da home. */
 const homePackages = [
-  '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/hono', '@tupik/client',
+  '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/uws', '@tupik/hono', '@tupik/client',
   '@tupik/openapi', '@tupik/middleware', '@tupik/infra', '@tupik/env', '@tupik/password', '@tupik/lint',
   '@tupik/mcp', '@tupik/testing', 'create-tupik',
 ];
@@ -904,7 +904,7 @@ function homeTable(id) {
   return section.match(/<table[^>]*class="packages-table"[\s\S]*?<\/table>/)?.[0] ?? '';
 }
 
-test('home: tabela editorial com os 16 pacotes publicados no npm', () => {
+test('home: tabela editorial com os 17 pacotes publicados no npm', () => {
   const table = homeTable('packages');
   assert.ok(table, 'tabela de pacotes ausente');
   assert.deepEqual([...table.matchAll(/data-package="([^"]+)"/g)].map((match) => match[1]), homePackages);
@@ -968,10 +968,11 @@ test('home: âncoras e runtimes com status verificado ou não testado', () => {
     assert.match(html, new RegExp('<section[^>]+id="' + id + '"'), 'seção #' + id + ' ausente');
   }
   const runtimes = html.match(/<section[^>]*id="runtimes"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 4);
-  assert.equal((runtimes.match(/data-runtime-status="untested"/g) ?? []).length, 1);
+  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 6);
+  assert.equal((runtimes.match(/data-runtime-status="untested"/g) ?? []).length, 0);
   assert.match(runtimes, /Deno 2\.9\.6/);
   assert.match(runtimes, /Fastly/);
+  assert.match(runtimes, /Viceroy 0\.23\.0/);
   assert.match(runtimes, /Node\.js 22\/24/);
 });
 
@@ -1441,7 +1442,7 @@ const pageExpectations = {
     pt: ['Caminho da requisição', 'sem alocar um', 'rodam antes do 101'],
   },
   'docs/edge-bun/index.html': {
-    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv', 'scheduled', 'retryDelaySeconds', 'onError', 'setReject', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike', 'MessageLike', 'ForwardableEmailMessageLike', 'EdgeWorkerHandlers', 'Deno.serve', 'Deno 2.9.6', 'ServeHandlerInfo', 'Deno.env', 'smoke:deno'],
+    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv', 'scheduled', 'retryDelaySeconds', 'onError', 'setReject', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike', 'MessageLike', 'ForwardableEmailMessageLike', 'EdgeWorkerHandlers', 'Deno.serve', 'Deno 2.9.6', 'ServeHandlerInfo', 'Deno.env', 'smoke:deno', 'fastly:env', 'Viceroy 0.23.0', 'smoke:fastly'],
     en: ['Bindings reach handlers', 'not verified yet', 'or, with full control over Bun.serve', 'Only the handlers you pass are exported', 'never the body'],
     pt: ['Os bindings chegam aos', 'ainda não foram verificados', 'ou, com controle total do Bun.serve', 'Só os handlers passados são exportados', 'nunca o corpo'],
   },
@@ -1612,7 +1613,7 @@ test('middleware: README, metadados e changeset cobrem os dez middlewares', () =
   }
   // Os changesets foram consumidos na 1.0.0: o grupo fixed e o CHANGELOG da raiz guardam o registro.
   const config = JSON.parse(readFileSync(join(repo, '.changeset/config.json'), 'utf8'));
-  assert.equal(config.fixed?.[0]?.length, 16, 'grupo fixed com os 16 pacotes publicáveis');
+  assert.equal(config.fixed?.[0]?.length, 17, 'grupo fixed com os 17 pacotes publicáveis');
   assert.ok(config.fixed[0].includes('@tupik/middleware'));
   assert.equal(pkg.version, VERSION);
   const changelog = readFileSync(join(repo, 'CHANGELOG.md'), 'utf8');
@@ -1845,12 +1846,12 @@ test('docs: o artigo declara a seção e o ajuste de tabela fica restrito aos gu
 
 /** Seções da referência de API, na ordem renderizada: uma por pasta de tupik-monorepo/packages. */
 const apiPackages = [
-  '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/client', '@tupik/hono',
+  '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/uws', '@tupik/client', '@tupik/hono',
   '@tupik/middleware', '@tupik/infra', '@tupik/env', '@tupik/openapi', '@tupik/testing', '@tupik/lint',
   '@tupik/mcp', '@tupik/password', 'create-tupik',
 ];
 
-test('api: a referência lista os 16 pacotes, cada um com seção própria', () => {
+test('api: a referência lista os 17 pacotes, cada um com seção própria', () => {
   const html = readDistHtml('docs/api/index.html');
   const sections = html.match(/<section class="api-package"/g) ?? [];
   assert.equal(sections.length, apiPackages.length);
@@ -1868,7 +1869,7 @@ test('api: exports dos src/index.ts aparecem na referência', () => {
   for (const name of [
     'createModule', 'ModuleBuilder', 'TupikApp', 'MatchState', 'HttpError', 'compose', 'createContext',
     'compileSerializer', 'problemResponse', 'dispatch', 'toWebRequest', 'sendResponse', 'NodeRequest',
-    'createEdgeWorker', 'getEnv', 'createBunHandler', 'createTypedClient', 'createRpcProxy', 'streamSse',
+    'createEdgeWorker', 'getEnv', 'createBunHandler', 'serveUws', 'createUwsHandler', 'requestUrl', 'createTypedClient', 'createRpcProxy', 'streamSse',
     'createWebSocket', 'toOpenApiPath', 'cors', 'jwt', 'signJwt', 'helmet', 'compress', 'logger', 'MemoryStore',
     'createTestApp', 'InjectOptions', 'InjectResponse',
     'createMemoryStorage', 'namespaced', 'createLogger', 'createRuntimeTracer', 'requestId', 'timing',

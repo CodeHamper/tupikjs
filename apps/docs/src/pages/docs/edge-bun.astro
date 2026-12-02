@@ -107,6 +107,21 @@ Deno.serve({ port: 8000 }, toEdgeHandler(app));`;
 const denoSmoke = `pnpm --filter @tupik/core --filter @tupik/edge build
 pnpm --filter @tupik/edge smoke:deno   # npx -y deno@2.9.6 run ... scripts/smoke-deno.ts`;
 
+const fastly = `import { env } from 'fastly:env';
+import { createApp, createModule } from '@tupik/core';
+import { toEdgeHandler } from '@tupik/edge';
+
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ host: env('FASTLY_HOSTNAME') }) }),
+);
+const handler = toEdgeHandler(app);
+
+// «no env on Fastly; the FetchEvent becomes ctx.runtime.executionCtx|sem env no Fastly; o FetchEvent vira ctx.runtime.executionCtx»
+addEventListener('fetch', (event) => event.respondWith(handler(event.request, undefined, event)));`;
+
+const fastlySmoke = `pnpm --filter @tupik/core --filter @tupik/edge build
+pnpm --filter @tupik/edge smoke:fastly   # js-compute-runtime + fastly compute serve (Viceroy)`;
+
 const bun = `import { createApp, createModule } from '@tupik/core';
 import { createBunHandler, serveBun } from '@tupik/bun';
 
@@ -123,8 +138,8 @@ Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
 <DocPage
   slug="edge-bun"
   lead={l(
-    'The same app runs on Cloudflare Workers, Deno and Bun, all verified: the adapters only forward the incoming Request.',
-    'O mesmo app roda em Cloudflare Workers, Deno e Bun, todos verificados: os adaptadores só encaminham a Request recebida.',
+    'The same app runs on Cloudflare Workers, Deno, Fastly Compute and Bun, all verified: the adapters only forward the incoming Request.',
+    'O mesmo app roda em Cloudflare Workers, Deno, Fastly Compute e Bun, todos verificados: os adaptadores só encaminham a Request recebida.',
   )}
 >
   <h2>Cloudflare Workers</h2>
@@ -207,11 +222,43 @@ Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
     malformado) pelo pacote npm oficial <code>deno</code>, então nenhum script de shell baixa nada:
   </p>
   <CodeBlock code={denoSmoke} label="terminal" />
+
+  <h2>Fastly Compute</h2>
   <p lang="en">
-    Fastly and other Fetch runtimes can call the same handler, but they are not verified yet.
+    Fastly's JavaScript runtime only dispatches the <code>fetch</code> event, so wire <code>toEdgeHandler(app)</code>
+    with <code>addEventListener</code>: <code>export default {'{ fetch }'}</code> compiles, but every request fails
+    with a 500. Fastly passes no Worker bindings, so <code>ctx.runtime.env</code> is <code>undefined</code> and
+    <code>getEnv</code> throws: read configuration with <code>env()</code> from <code>fastly:env</code>, a Config Store
+    or a Secret Store. Pass the <code>FetchEvent</code> as the third argument and it becomes
+    <code>ctx.runtime.executionCtx</code>, with <code>waitUntil</code>.
   </p>
   <p lang="pt-BR">
-    Fastly e outros runtimes Fetch podem chamar o mesmo handler, mas ainda não foram verificados.
+    O runtime JavaScript do Fastly só dispara o evento <code>fetch</code>, então ligue o <code>toEdgeHandler(app)</code>
+    com <code>addEventListener</code>: <code>export default {'{ fetch }'}</code> compila, mas toda requisição falha com
+    500. O Fastly não passa bindings de Worker, então o <code>ctx.runtime.env</code> é <code>undefined</code> e o
+    <code>getEnv</code> lança erro: leia a configuração com <code>env()</code> de <code>fastly:env</code>, um Config
+    Store ou um Secret Store. Passe o <code>FetchEvent</code> como terceiro argumento e ele vira o
+    <code>ctx.runtime.executionCtx</code>, com <code>waitUntil</code>.
+  </p>
+  <CodeBlock code={fastly} label="fastly.js" />
+  <p lang="en">
+    Verified on Viceroy 0.23.0, Fastly's local Compute runtime, by the same smoke test as Deno. It compiles the app to
+    Wasm with the official <code>@fastly/js-compute</code> 4.3.0 and serves it with <code>@fastly/cli</code> 17.2.0
+    (<code>fastly compute serve</code>), both run by <code>npx</code> at exact versions, locally: no Fastly account,
+    login or deploy.
+  </p>
+  <p lang="pt-BR">
+    Verificado no Viceroy 0.23.0, o runtime Compute local do Fastly, pelo mesmo smoke test do Deno. Ele compila o app
+    para Wasm com o pacote oficial <code>@fastly/js-compute</code> 4.3.0 e o serve com o <code>@fastly/cli</code> 17.2.0
+    (<code>fastly compute serve</code>), os dois rodados pelo <code>npx</code> em versão exata, localmente: sem conta,
+    login nem deploy no Fastly.
+  </p>
+  <CodeBlock code={fastlySmoke} label="terminal" />
+  <p lang="en">
+    Other Fetch runtimes can call the same handler, but they are not verified yet.
+  </p>
+  <p lang="pt-BR">
+    Outros runtimes Fetch podem chamar o mesmo handler, mas ainda não foram verificados.
   </p>
 
   <h2>Bun</h2>
