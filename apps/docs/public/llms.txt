@@ -1,6 +1,6 @@
 # Tupik
 
-> Tupik is a TypeScript web framework that is secure by construction: every route declares who may call it, validates its input and classifies the sensitive data it handles, so an API does not leak data by omission, even when the code is written by an AI assistant.
+> [![npm](https://img.shields.io/npm/v/@tupik/core?label=%40tupik%2Fcore)](https://www.npmjs.com/package/@tupik/core) [![npm org](https://img.shields.io/badge/npm-%40tupik-cb3837)](https://www.npmjs.com/org/tupik) [![license](https://img.shields.io/npm/l/@tupik/core)](LICENSE)
 
 Agents writing or reviewing Tupik code should load the Agent Skill first: it holds the rules, recipes and checks.
 
