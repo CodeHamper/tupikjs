@@ -1,7 +1,7 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 
-/** Guia de desempenho (Fase 7). Números de docs/PROGRESS.md, medidos em 2026-12-01 no Node 24.21.0. */
+/** Guia de desempenho (Fase 7). Números medidos em 2026-12-01 no Node 24.21.0. */
 
 const precompiled = `import Ajv from 'ajv';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
@@ -82,23 +82,17 @@ export const performanceGuide: ContentGuide = {
     section(
       l('Measured numbers', 'Números medidos'),
       p(
-        'Measured on 2026-12-01, Node.js 24.21.0, on a loaded machine. Absolute numbers depend on the machine; ratios measured in the same window move less. Compare before and after on the same machine.',
-        'Medido em 2026-12-01, Node.js 24.21.0, com a máquina carregada. Números absolutos dependem da máquina; razões medidas na mesma janela variam menos. Compare antes e depois na mesma máquina.',
+        'Measured on 2026-12-01, Node.js 24.21.0, on a loaded machine. The numbers depend on the machine: compare before and after on the same one.',
+        'Medido em 2026-12-01, Node.js 24.21.0, com a máquina carregada. Os números dependem da máquina: compare antes e depois na mesma.',
       ),
       table(
         l('Performance measurements', 'Medições de desempenho'),
         [l('Measurement', 'Medição'), l('Result', 'Resultado'), l('Command', 'Comando')],
         [
-          [l('GET JSON on Node, before and after Phase 7', 'GET JSON no Node, antes e depois da Fase 7'), l('26.9k to 29.4k req/s', '26,9k para 29,4k req/s'), l('<code>pnpm bench:parity</code> (Tupik row)', '<code>pnpm bench:parity</code> (linha do Tupik)')],
-          [l('POST with a validated JSON body', 'POST com corpo JSON validado'), l('9.0k to 12.0k req/s', '9,0k para 12,0k req/s'), l('Phase 7 before/after run, recorded in <code>docs/PROGRESS.md</code>', 'rodada antes/depois da Fase 7, registrada em <code>docs/PROGRESS.md</code>')],
-          [l('<code>serve({ workers: 4 })</code>', '<code>serve({ workers: 4 })</code>'), l('about 68k req/s (about 26k with 1 process)', 'cerca de 68k req/s (cerca de 26k com 1 processo)'), l('Phase 7 run, recorded in <code>docs/PROGRESS.md</code>', 'rodada da Fase 7, registrada em <code>docs/PROGRESS.md</code>')],
-          [l('Tupik vs Hono on Node (ratio)', 'Tupik vs Hono no Node (razão)'), l('1.00 to 1.07', '1,00 a 1,07'), l('<code>pnpm bench:parity</code>, 3 runs', '<code>pnpm bench:parity</code>, 3 rodadas')],
-          [l('Tupik vs raw <code>node:http</code> (ratio)', 'Tupik vs <code>node:http</code> puro (razão)'), l('0.84 to 0.93', '0,84 a 0,93'), l('<code>pnpm bench:parity</code>, 3 runs', '<code>pnpm bench:parity</code>, 3 rodadas')],
+          [l('GET JSON on Node, before and after Phase 7', 'GET JSON no Node, antes e depois da Fase 7'), l('26.9k to 29.4k req/s', '26,9k para 29,4k req/s'), l('Phase 7 before/after run, autocannon, 8 interleaved rounds', 'rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas')],
+          [l('POST with a validated JSON body', 'POST com corpo JSON validado'), l('9.0k to 12.0k req/s', '9,0k para 12,0k req/s'), l('Phase 7 before/after run, autocannon, 8 interleaved rounds', 'rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas')],
+          [l('<code>serve({ workers: 4 })</code>', '<code>serve({ workers: 4 })</code>'), l('about 68k req/s (about 26k with 1 process)', 'cerca de 68k req/s (cerca de 26k com 1 processo)'), l('Phase 7 run, autocannon, Linux', 'rodada da Fase 7, autocannon, Linux')],
         ],
-      ),
-      p(
-        'The minimum ratios are gated in <code>benchmarks/budgets.json</code>: 0.8 against <code>node:http</code>, 0.9 against Hono and 0.75 for Bun against <code>Bun.serve</code>.',
-        'As razões mínimas são travadas em <code>benchmarks/budgets.json</code>: 0,8 contra o <code>node:http</code>, 0,9 contra o Hono e 0,75 para o Bun contra o <code>Bun.serve</code>.',
       ),
     ),
     section(
@@ -107,8 +101,8 @@ export const performanceGuide: ContentGuide = {
         l('Benchmark commands', 'Comandos de benchmark'),
         [l('Command', 'Comando'), l('What it measures', 'O que mede')],
         [
-          ['<code>pnpm bench:parity</code>', l('Tupik on Node vs <code>node:http</code> and Hono, ratio gated in <code>budgets.json</code>.', 'Tupik no Node vs <code>node:http</code> e Hono, razão travada no <code>budgets.json</code>.')],
-          ['<code>pnpm bench:parity:bun</code>', l('Tupik on Bun vs <code>Bun.serve</code>.', 'Tupik no Bun vs <code>Bun.serve</code>.')],
+          ['<code>pnpm bench:ci</code>', l('Worst <code>RadixRouter.match()</code> lookup, gated at 200 ns.', 'Pior lookup do <code>RadixRouter.match()</code>, travado em 200 ns.')],
+          ['<code>pnpm bench:parity</code>', l('Requests per second of a <code>GET</code> JSON route on Node, with autocannon.', 'Requisições por segundo de uma rota <code>GET</code> JSON no Node, com autocannon.')],
           ['<code>pnpm bench:body</code>', l('POST with a JSON body: synchronous vs asynchronous validator.', 'POST com corpo JSON: validador síncrono vs assíncrono.')],
         ],
       ),

@@ -2,7 +2,7 @@
 import CodeBlock from '../../components/CodeBlock.astro';
 import DocPage from '../../components/DocPage.astro';
 import T from '../../components/T.astro';
-import { l } from '../../data/i18n';
+import { l, type Localized } from '../../data/i18n';
 
 const serveCode = `import { createApp, createModule } from '@tupik/core';
 import { serve } from '@tupik/node';
@@ -28,6 +28,36 @@ import { dispatch } from '@tupik/node';
 
 // «Bring your own server (HTTPS, HTTP/2 compat, tests):|Use o seu próprio servidor (HTTPS, HTTP/2 compat, testes):»
 createServer((req, res) => void dispatch(app, req, res)).listen(3000);`;
+
+interface Throughput {
+  /** Linha da tabela; aceita HTML. */
+  name: string;
+  result: string;
+  detail: Localized;
+  condition: string;
+}
+
+/** Medições do próprio Tupik (Fase 7), com comando e data. */
+const throughput: readonly Throughput[] = [
+  {
+    name: 'Tupik, <code>GET /</code> JSON',
+    result: '26.9k to 29.4k req/s',
+    detail: l('before and after the driver work', 'antes e depois do trabalho no driver'),
+    condition: 'Node 24.21.0 · Phase 7 before/after run, autocannon, 8 interleaved rounds · 2026-12-01',
+  },
+  {
+    name: 'Tupik, <code>POST</code> with a validated JSON body',
+    result: '9.0k to 12.0k req/s',
+    detail: l('before vs after Phase 7 (one body stream)', 'antes vs depois da Fase 7 (um stream de corpo)'),
+    condition: 'Node 24.21.0 · Phase 7 before/after run, autocannon, 8 interleaved rounds · 2026-12-01',
+  },
+  {
+    name: '<code>serve({ workers: 4 })</code>',
+    result: 'about 68k req/s',
+    detail: l('about 26k with one process', 'cerca de 26k com um processo'),
+    condition: 'Node 24.21.0 · autocannon on <code>GET /</code> JSON, Linux with <code>SO_REUSEPORT</code> · 2026-12-01',
+  },
+];
 ---
 
 <DocPage
@@ -88,13 +118,11 @@ createServer((req, res) => void dispatch(app, req, res)).listen(3000);`;
   <h2><T en="Measured throughput" pt="Throughput medido" /></h2>
   <p lang="en">
     Measured on Node 24.21.0 on 2026-12-01 with autocannon on the same machine, which was under load. Each row carries
-    the command, the connections and the duration. Ratios compare Tupik with a baseline from the same run; they move
-    less than the absolute numbers.
+    the command, the connections and the duration.
   </p>
   <p lang="pt-BR">
     Medido no Node 24.21.0 em 2026-12-01 com autocannon na mesma máquina, que estava com carga. Cada linha traz o
-    comando, as conexões e a duração. As razões comparam o Tupik com uma base da mesma execução; elas variam menos que
-    os números absolutos.
+    comando, as conexões e a duração.
   </p>
   <div class="api-table-wrap">
     <table class="api-table">
@@ -106,59 +134,27 @@ createServer((req, res) => void dispatch(app, req, res)).listen(3000);`;
         </tr>
       </thead>
       <tbody>
-        <tr data-measured="true">
-          <th scope="row">Tupik, <code>GET /</code> JSON</th>
-          <td><code>26.9k to 29.4k req/s</code><br /><span lang="en">before and after the driver work</span><span lang="pt-BR">antes e depois do trabalho no driver</span></td>
-          <td>Node 24.21.0 · <code>pnpm bench:parity</code> (autocannon 50 connections, 5 s) · 2026-12-01</td>
-        </tr>
-        <tr data-measured="true">
-          <th scope="row">Tupik vs Hono</th>
-          <td>ratio <strong>1.00 to 1.07</strong></td>
-          <td>Node 24.21.0 · <code>pnpm bench:parity</code> (3 rounds, 50 connections, 5 s, <code>GET /</code>) · 2026-12-01</td>
-        </tr>
-        <tr data-measured="true">
-          <th scope="row">Tupik vs raw <code>node:http</code></th>
-          <td>ratio <strong>0.84 to 0.93</strong></td>
-          <td>Node 24.21.0 · <code>pnpm bench:parity</code> (3 rounds, 50 connections, 5 s, <code>GET /</code>) · 2026-12-01</td>
-        </tr>
-        <tr data-measured="true">
-          <th scope="row">Tupik, <code>POST</code> with a validated JSON body</th>
-          <td><code>9.0k to 12.0k req/s</code><br /><span lang="en">before vs after Phase 7 (one body stream)</span><span lang="pt-BR">antes vs depois da Fase 7 (um stream de corpo)</span></td>
-          <td>Node 24.21.0 · Phase 7 before/after run, autocannon, 8 interleaved rounds · 2026-12-01</td>
-        </tr>
-        <tr data-measured="true">
-          <th scope="row"><code>serve({'{ workers: 4 }'})</code></th>
-          <td><code>about 68k req/s</code><br /><span lang="en">about 26k with one process</span><span lang="pt-BR">cerca de 26k com um processo</span></td>
-          <td>Node 24.21.0 · autocannon on <code>GET /</code> JSON, Linux with <code>SO_REUSEPORT</code> · 2026-12-01</td>
-        </tr>
-        <tr data-measured="true">
-          <th scope="row">Bun <code>serveBun</code> vs raw <code>Bun.serve</code></th>
-          <td><code>45,006 req/s</code> vs <code>52,749 req/s</code><br />ratio <strong>0.853</strong></td>
-          <td>Bun 1.4.5 · <code>pnpm bench:parity:bun</code> (autocannon 50 connections, 5 s) · 2026-12-01, before the Bun <code>routes</code> change</td>
-        </tr>
+        {
+          throughput.map((row) => (
+            <tr data-measured="true">
+              <th scope="row" set:html={row.name} />
+              <td><code>{row.result}</code><br /><T en={row.detail.en} pt={row.detail.pt} /></td>
+              <td set:html={row.condition} />
+            </tr>
+          ))
+        }
       </tbody>
     </table>
   </div>
 
   <aside class="callout" aria-label="Measurement note" data-aria-en="Measurement note" data-aria-pt="Nota de medição">
     <p lang="en">
-      <strong>Honest limit:</strong> Tupik is still slower than plain <code>node:http</code>, which does no routing,
-      validation or access checks. Against Hono on the same route it is level. Custom headers, streams or a handler
-      that returns a native <code>Response</code> take the standard path (correct, without the fast-path gain).
+      <strong>Honest limit:</strong> Custom headers, streams or a handler that returns a native <code>Response</code> take
+      the standard path (correct, without the fast-path gain).
     </p>
     <p lang="pt-BR">
-      <strong>Limite honesto:</strong> o Tupik ainda é mais lento que o <code>node:http</code> puro, que não roteia,
-      não valida e não confere acesso. Contra o Hono na mesma rota, empata. Headers customizados, streams ou handler
-      que devolve um <code>Response</code> nativo seguem o caminho padrão (correto, sem o ganho do fast-path).
+      <strong>Limite honesto:</strong> headers customizados, streams ou handler que devolve um <code>Response</code> nativo
+      seguem o caminho padrão (correto, sem o ganho do fast-path).
     </p>
   </aside>
-
-  <p class="bench-targets">
-    <span lang="en">Gate minimums, not results: </span><span lang="pt-BR">Mínimos de gate, não resultados: </span>
-    <span data-target="true"><code>0.8</code> <span lang="en">minimum ratio vs raw <code>node:http</code></span><span lang="pt-BR">razão mínima vs <code>node:http</code> puro</span></span>
-    <span aria-hidden="true"> · </span>
-    <span data-target="true"><code>0.9</code> <span lang="en">minimum ratio vs Hono</span><span lang="pt-BR">razão mínima vs Hono</span></span>
-    <span aria-hidden="true"> · </span>
-    <span data-target="true"><code>0.75</code> <span lang="en">minimum ratio vs raw <code>Bun.serve</code></span><span lang="pt-BR">razão mínima vs <code>Bun.serve</code> puro</span></span>
-  </p>
 </DocPage>

@@ -26,9 +26,8 @@ pnpm add @tupik/core @tupik/node
 
 ## Why Tupik
 
-Raw speed is not the pitch: Elysia is faster on Bun and Hono runs everywhere. Tupik is for teams that want
-the rules people forget (authorization, validation, personal data, rate limits) to fail the build or the
-startup instead of depending on review.
+Tupik is for teams that want the rules people forget (authorization, validation, personal data, rate limits)
+to fail the build or the startup instead of depending on review.
 
 - **No route without an access rule.** `access` is required by the types and checked again at startup.
   Public routes are declared as `access: 'public'`, never by omission.

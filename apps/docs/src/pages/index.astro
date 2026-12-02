@@ -8,7 +8,7 @@ import MetricStrip from '../components/MetricStrip.astro';
 import T from '../components/T.astro';
 import TerminalCard from '../components/TerminalCard.astro';
 import { exampleApps } from '../data/content/examples';
-import { comparison, homeExample, packageRows, runtimes, showcasePoints } from '../data/home';
+import { homeExample, packageRows, runtimes, showcasePoints } from '../data/home';
 import { l } from '../data/i18n';
 import { REPO_URL, VERSION } from '../data/site';
 ---
@@ -74,23 +74,6 @@ import { REPO_URL, VERSION } from '../data/site';
     </div>
   </section>
 
-  <section class="packages" id="compare" aria-labelledby="compare-title">
-    <header class="section-head">
-      <h2 id="compare-title"><T en="Tupik, Hono, Elysia and Fastify" pt="Tupik, Hono, Elysia e Fastify" /></h2>
-    </header>
-    <p class="section__intro">
-      <T
-        en="Speed is not the reason to pick Tupik: Hono ties on Node.js and Elysia is faster on Bun. Pick it for the rules it enforces. Each of the others is better at something."
-        pt="Velocidade não é o motivo para escolher o Tupik: o Hono empata no Node.js e o Elysia é mais rápido no Bun. Escolha pelas regras que ele impõe. Cada um dos outros é melhor em alguma coisa."
-      />
-    </p>
-    <HomeTable
-      caption={l('Tupik compared with Hono, Elysia and Fastify', 'Tupik comparado com Hono, Elysia e Fastify')}
-      head={[l('Framework', 'Framework'), l('Where it is better', 'Onde é melhor'), l('Security rules', 'Regras de segurança'), l('Pick it when', 'Escolha quando')]}
-      rows={comparison.map((row) => ({ key: row.name, cells: [row.strengths, row.security, row.pick] }))}
-      rowAttr="framework"
-    />
-  </section>
 
   <section class="runtimes" id="runtimes" aria-labelledby="runtimes-title">
     <header class="section-head">

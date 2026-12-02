@@ -1,7 +1,7 @@
 import { l, type Localized } from './i18n';
 
 /**
- * Dados da home. Medições de docs/PROGRESS.md (Fases 1, 2, 4, 6 e 7), todas em
+ * Dados da home. Medições das Fases 1, 2, 4, 6 e 7, todas em
  * 2026-12-01 no Node 24.21.0; a condição fica visível sob cada número.
  */
 
@@ -29,11 +29,6 @@ export const measured: readonly Measured[] = [
     value: l('~85 ns', '~85 ns'),
     label: l('worst RadixRouter.match() in the CI gate (limit 200 ns)', 'pior RadixRouter.match() no gate de CI (limite 200 ns)'),
     condition: `pnpm bench:ci → 85.0 ns · ${when}`,
-  },
-  {
-    value: l('1.00 to 1.07', '1,00 a 1,07'),
-    label: l('Tupik on Node vs Hono on Node, req/s ratio', 'Tupik no Node vs Hono no Node, razão de req/s'),
-    condition: `pnpm bench:parity, 3 rounds · ${when}`,
   },
   {
     value: l('9.0k → 12.0k', '9,0k → 12,0k'),
@@ -199,57 +194,6 @@ export const packageRows: readonly PackageRow[] = [
   { name: '@tupik/mcp', role: l('MCP server from your routes, same access rules', 'Servidor MCP a partir das rotas, mesmas regras de acesso') },
   { name: '@tupik/testing', role: l('In-process tests, generated access tests and tupik fuzz', 'Testes sem socket, testes de acesso gerados e tupik fuzz') },
   { name: 'create-tupik', role: l('Project scaffolder with AGENTS.md and llms.txt', 'Gerador de projeto com AGENTS.md e llms.txt') },
-];
-
-export interface ComparisonRow {
-  name: string;
-  /** Onde o framework é melhor (honesto também para os outros). */
-  strengths: Localized;
-  security: Localized;
-  pick: Localized;
-}
-
-/** Comparação qualitativa; os únicos números são os medidos acima (paridade com o Hono no Node). */
-export const comparison: readonly ComparisonRow[] = [
-  {
-    name: 'Tupik',
-    strengths: l(
-      'Authorization, data classes and error codes are part of the route, checked by tsc, at startup and in CI. One contract feeds OpenAPI, the typed client and MCP tools.',
-      'Autorização, classes de dado e códigos de erro fazem parte da rota, conferidos pelo tsc, na subida e no CI. Um contrato alimenta OpenAPI, cliente tipado e ferramentas MCP.',
-    ),
-    security: l('Access required on every route; owner 404; secret fields never leave; audit, fuzz and lint included.', 'Acesso obrigatório em toda rota; dono com 404; campo secret nunca sai; audit, fuzz e lint incluídos.'),
-    pick: l(
-      'Your API holds personal or health data and much of the code is written by AI. The trade-off: 1.0 is just released, with a small ecosystem and little time in production.',
-      'Sua API guarda dado pessoal ou de saúde e boa parte do código é escrita por IA. Em troca: a 1.0 acabou de sair, com ecossistema pequeno e pouco tempo em produção.',
-    ),
-  },
-  {
-    name: 'Hono',
-    strengths: l(
-      'Runs on every JavaScript runtime, is small and mature, and has a large middleware ecosystem and community. On Node.js it matches Tupik in our parity run.',
-      'Roda em todo runtime JavaScript, é pequeno e maduro, e tem um grande ecossistema de middlewares e comunidade. No Node.js empata com o Tupik na nossa medição de paridade.',
-    ),
-    security: l('Auth and validation are middleware you add to each route; nothing fails when you forget.', 'Login e validação são middlewares que você liga em cada rota; nada falha quando você esquece.'),
-    pick: l('You want the most used multi-runtime router, many examples and third-party packages.', 'Você quer o roteador multi-runtime mais usado, com muitos exemplos e pacotes de terceiros.'),
-  },
-  {
-    name: 'Elysia',
-    strengths: l(
-      'Built for Bun and faster there. End-to-end types with Eden and validation built in.',
-      'Feito para o Bun e mais rápido nele. Tipos ponta a ponta com o Eden e validação embutida.',
-    ),
-    security: l('Guards and hooks are opt-in per route or group.', 'Guards e hooks são opcionais, por rota ou grupo.'),
-    pick: l('You deploy on Bun and throughput is the first concern.', 'Você publica no Bun e vazão é a primeira preocupação.'),
-  },
-  {
-    name: 'Fastify',
-    strengths: l(
-      'Years in production on Node.js, a large plugin system, JSON Schema validation and fast serialization, long-term support.',
-      'Anos em produção no Node.js, um grande sistema de plugins, validação por JSON Schema e serialização rápida, suporte de longo prazo.',
-    ),
-    security: l('Auth comes from plugins and hooks you register; routes are open unless you add them.', 'Login vem de plugins e hooks que você registra; rotas ficam abertas se você não os ligar.'),
-    pick: l('A Node.js only service that needs mature plugins and a proven track record.', 'Um serviço só Node.js que precisa de plugins maduros e histórico comprovado.'),
-  },
 ];
 
 export interface ContractStage {

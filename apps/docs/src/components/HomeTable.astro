@@ -2,7 +2,7 @@
 import T from './T.astro';
 import type { Localized } from '../data/i18n';
 
-/** Tabela editorial da home (pacotes, comparação): cabeçalho de linha em código e células traduzidas; empilha no mobile. */
+/** Tabela editorial da home (pacotes): cabeçalho de linha em código e células traduzidas; empilha no mobile. */
 interface Row {
   key: string;
   cells: readonly Localized[];
@@ -12,7 +12,7 @@ interface Props {
   caption: Localized;
   head: readonly Localized[];
   rows: readonly Row[];
-  /** Nome do atributo data-* que identifica a linha (ex.: package, framework). */
+  /** Nome do atributo data-* que identifica a linha (ex.: package). */
   rowAttr: string;
 }
 

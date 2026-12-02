@@ -778,14 +778,13 @@ const measuredFacts = [
   { value: '1,332', command: 'pnpm test' },
   { value: '18.3 kB', command: 'pnpm size:core' },
   { value: '~85 ns', command: 'pnpm bench:ci' },
-  { value: '1.00 to 1.07', command: 'pnpm bench:parity' },
   { value: '9.0k → 12.0k', command: 'Phase 7 before/after run' },
   { value: '≈ 68k', command: 'serve({ workers: 4, reusePort })' },
   { value: '12.9 kB', command: 'packages/password/wasm/argon2.wasm' },
   { value: '0', command: 'pnpm --filter @tupik/core list --depth 0' },
 ];
 
-test('home: os oito fatos medidos têm valor, condição datada e comando', () => {
+test('home: os sete fatos medidos têm valor, condição datada e comando', () => {
   const html = readDistHtml('index.html');
   const strip = html.match(/<section[^>]*id="benchmarks"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(strip, 'seção #benchmarks ausente');
@@ -875,11 +874,8 @@ test('home: tabela editorial com os 16 pacotes publicados no npm', () => {
   assert.doesNotMatch(html, /create-tupik[\s\S]{0,120}pending/i, 'create-tupik ainda descrito como pendente');
 });
 
-test('home: as tabelas de pacotes e de comparação mantêm papéis e cabeçalhos de coluna', () => {
-  for (const [id, headers, rows] of [
-    ['packages', ['Package', 'Role'], homePackages.length],
-    ['compare', ['Framework', 'Where it is better', 'Security rules', 'Pick it when'], 4],
-  ]) {
+test('home: a tabela de pacotes mantém papéis e cabeçalhos de coluna', () => {
+  for (const [id, headers, rows] of [['packages', ['Package', 'Role'], homePackages.length]]) {
     const table = homeTable(id);
     assert.match(table, /<table[^>]*role="table"/);
     assert.equal((table.match(/role="rowgroup"/g) ?? []).length, 2);
@@ -892,20 +888,41 @@ test('home: as tabelas de pacotes e de comparação mantêm papéis e cabeçalho
   }
 });
 
-test('home: comparação honesta com Hono, Elysia e Fastify', () => {
-  const table = homeTable('compare');
-  assert.deepEqual([...table.matchAll(/data-framework="([^"]+)"/g)].map((match) => match[1]), ['Tupik', 'Hono', 'Elysia', 'Fastify']);
-  const en = textInLang(table, 'en');
-  // Cada concorrente tem um ponto em que é melhor, e o Tupik admite os próprios limites.
-  for (const fact of ['large middleware ecosystem', 'faster there', 'Years in production', '1.0 is just released']) {
-    assert.ok(en.includes(fact), `comparação sem "${fact}"`);
+/** Páginas da integração @tupik/hono (montagem e guia de migração Hono → Tupik). */
+const honoIntegrationPaths = new Set(['docs/hono/index.html', 'docs/examples/index.html', 'docs/api/index.html']);
+
+/** Juízo sobre o Hono (melhor, pior, mais maduro, sem tal recurso), proibido fora da integração. */
+const honoVerdict =
+  /\bHono\b[^.]{0,80}\b(?:better|worse|mature|ecosystem|lacks|melhor|pior|maduro|ecossistema|não tem)\b|\b(?:better|worse|melhor|pior)\b[^.]{0,40}\bHono\b/i;
+
+test('nenhuma página compara o Tupik com outros frameworks', () => {
+  const others = /\b(?:Elysia|Fastify|Express|Koa|Encore|NestJS)\b/;
+  const comparative = [
+    /\b(?:faster|slower|quicker)\s+than\b/i,
+    /mais\s+(?:rápido|lento)\s+que/i,
+    /\bvs\.?\s+(?:Hono|raw|<code>node:http|<code>Bun\.serve)/i,
+    /\b(?:parity|paridade|ratio|razão)\b/i,
+    /\b(?:ties|empata)\b/i,
+    /Hono\s+(?:does not|doesn't|não faz|can't|cannot)/i,
+  ];
+  for (const path of allHtmlPaths) {
+    const html = readDistHtml(path);
+    const text = [textInLang(html, 'en'), textInLang(html, 'pt-BR')].join('\n');
+    assert.doesNotMatch(text, others, `outro framework citado em ${path}`);
+    for (const pattern of comparative) {
+      assert.doesNotMatch(text, pattern, `frase comparativa ${pattern} em ${path}`);
+    }
+    if (!honoIntegrationPaths.has(path)) {
+      // Fora da integração, o Hono só aparece como alvo de montagem ou detalhe técnico, nunca avaliado.
+      assert.doesNotMatch(text, honoVerdict, `Hono avaliado em ${path}`);
+    }
   }
-  assert.match(textInLang(readDistHtml('index.html'), 'en'), /Hono ties on Node\.js and Elysia is faster on Bun/);
+  assert.doesNotMatch(readDistHtml('index.html'), /id="compare"|data-framework=/, 'tabela de comparação ainda na home');
 });
 
 test('home: âncoras e runtimes com status verificado ou não testado', () => {
   const html = readDistHtml('index.html');
-  for (const id of ['runtimes', 'benchmarks', 'packages', 'contract', 'security', 'compare', 'examples']) {
+  for (const id of ['runtimes', 'benchmarks', 'packages', 'contract', 'security', 'examples']) {
     assert.match(html, new RegExp('<section[^>]+id="' + id + '"'), 'seção #' + id + ' ausente');
   }
   const runtimes = html.match(/<section[^>]*id="runtimes"[\s\S]*?<\/section>/)?.[0] ?? '';
@@ -975,23 +992,20 @@ test('benchmarks: claims obsoletos só podem existir dentro de uma meta rotulada
   }
 });
 
-test('benchmarks: o guia Node traz medições de throughput e paridade com condição', () => {
+test('benchmarks: o guia Node traz medições de throughput do Tupik com condição', () => {
   const html = readDistHtml('docs/node/index.html');
   const rows = html.match(/<tr data-measured="true">[\s\S]*?<\/tr>/g) ?? [];
-  assert.equal(rows.length, 6, 'esperado seis linhas medidas no guia Node, encontradas ' + rows.length);
+  assert.equal(rows.length, 3, 'esperado três linhas medidas no guia Node, encontradas ' + rows.length);
   const all = rows.join('\n');
-  for (const value of ['26.9k to 29.4k', '1.00 to 1.07', '0.84 to 0.93', '9.0k to 12.0k', '68k', '45,006 req/s', '52,749 req/s', '0.853']) {
+  for (const value of ['26.9k to 29.4k', '9.0k to 12.0k', '68k']) {
     assert.ok(all.includes(value), 'valor medido ' + value + ' ausente');
   }
   for (const row of rows) {
-    assert.match(row, /Node 24\.21\.0|Bun 1\.4\.5/, 'runtime ausente na linha medida: ' + row);
+    assert.match(row, /Node 24\.21\.0/, 'runtime ausente na linha medida: ' + row);
     assert.match(row, /2026-12-01/, 'data ausente na linha medida: ' + row);
-    assert.match(row, /pnpm bench(?::parity(?::bun)?|:body)?|autocannon/, 'comando ausente na linha medida: ' + row);
+    assert.match(row, /pnpm bench(?::parity|:body)?|autocannon/, 'comando ausente na linha medida: ' + row);
   }
-  const targets = html.match(/<[^>]+data-target="true"[^>]*>[\s\S]*?<\/[a-z]+>/g) ?? [];
-  for (const minimum of ['0.8', '0.9', '0.75']) {
-    assert.ok(targets.some((target) => target.includes(minimum)), `mínimo de paridade ${minimum} ausente`);
-  }
+  assert.doesNotMatch(html, /data-target="true"/, 'mínimos de razão contra outro servidor não são mais publicados');
   assert.match(html, /href="\/docs\/performance\/"/);
 });
 
