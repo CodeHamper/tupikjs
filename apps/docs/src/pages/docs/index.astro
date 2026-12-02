@@ -4,6 +4,7 @@ import T from '../../components/T.astro';
 import TerminalCard from '../../components/TerminalCard.astro';
 import { docSections, docs, docsIndexMeta } from '../../data/docs';
 import { l } from '../../data/i18n';
+import { VERSION } from '../../data/site';
 
 const sections = [...docSections]
   .sort((a, b) => a.order - b.order)
@@ -31,7 +32,7 @@ const sections = [...docSections]
     </p>
     <TerminalCard
       command="pnpm add @tupik/core @tupik/node"
-      note={l('Version 1.2.0 on npm. With npm: npm install @tupik/core @tupik/node.', 'Versão 1.2.0 no npm. Com npm: npm install @tupik/core @tupik/node.')}
+      note={l(`Version ${VERSION} on npm. With npm: npm install @tupik/core @tupik/node.`, `Versão ${VERSION} no npm. Com npm: npm install @tupik/core @tupik/node.`)}
     />
     <div class="docs-index__columns">
       {

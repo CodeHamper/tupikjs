@@ -42,8 +42,8 @@ import { REPO_URL, VERSION } from '../data/site';
       <TerminalCard
         command="pnpm add @tupik/core @tupik/node"
         note={l(
-          'Version 1.2.0 is published on npm. With npm: npm install @tupik/core @tupik/node.',
-          'A versão 1.2.0 está publicada no npm. Com npm: npm install @tupik/core @tupik/node.',
+          `Version ${VERSION} is published on npm. With npm: npm install @tupik/core @tupik/node.`,
+          `A versão ${VERSION} está publicada no npm. Com npm: npm install @tupik/core @tupik/node.`,
         )}
       />
     </div>
@@ -112,8 +112,8 @@ import { REPO_URL, VERSION } from '../data/site';
     </header>
     <p class="section__intro">
       <T
-        en={`${packageRows.length} packages, one version line, all MIT and native ESM, published on npm as 1.2.0.`}
-        pt={`${packageRows.length} pacotes, uma linha de versão, todos MIT e ESM nativo, publicados no npm como 1.2.0.`}
+        en={`${packageRows.length} packages, one version line, all MIT and native ESM, published on npm as ${VERSION}.`}
+        pt={`${packageRows.length} pacotes, uma linha de versão, todos MIT e ESM nativo, publicados no npm como ${VERSION}.`}
       />
     </p>
     <HomeTable

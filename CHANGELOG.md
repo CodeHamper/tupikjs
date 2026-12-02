@@ -3,6 +3,11 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.2.1 (2026-12-02)
+
+- `create-tupik`: new projects link to the documentation at https://tupik.org.
+- The documentation site moved to [tupik.org](https://tupik.org).
+
 ## 1.2.0 (2026-12-02)
 
 - `@tupik/node`: native WebSocket upgrade (RFC 6455, no new dependency). `upgradeWebSocket(ctx, handlers, options)`

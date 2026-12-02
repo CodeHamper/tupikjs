@@ -1,6 +1,6 @@
 {
   "name": "@tupik/testing",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "In-process TestKit for Tupik apps: app.inject() without sockets, contract assertions, generated authorization tests and a seeded security fuzzer (tupik-fuzz).",
   "license": "MIT",
   "keywords": [

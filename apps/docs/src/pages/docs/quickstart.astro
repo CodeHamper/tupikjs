@@ -4,6 +4,7 @@ import DocPage from '../../components/DocPage.astro';
 import T from '../../components/T.astro';
 import TerminalCard from '../../components/TerminalCard.astro';
 import { l } from '../../data/i18n';
+import { VERSION } from '../../data/site';
 
 const appCode = `import { createApp, createModule } from '@tupik/core';
 import { serve } from '@tupik/node';
@@ -69,8 +70,8 @@ console.log(await response.json()); // { ok: true }`;
   <TerminalCard
     command="pnpm add @tupik/core @tupik/node"
     note={l(
-      'Version 1.2.0 on npm. With npm: npm install @tupik/core @tupik/node. New project: npm create tupik@latest.',
-      'Versão 1.2.0 no npm. Com npm: npm install @tupik/core @tupik/node. Projeto novo: npm create tupik@latest.',
+      `Version ${VERSION} on npm. With npm: npm install @tupik/core @tupik/node. New project: npm create tupik@latest.`,
+      `Versão ${VERSION} no npm. Com npm: npm install @tupik/core @tupik/node. Projeto novo: npm create tupik@latest.`,
     )}
   />
 
