@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "turbo run build",
-    "test": "vitest run --passWithNoTests --workspace=vitest.workspace.ts",
-    "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.all --coverage.include='**/src/**/*.ts' --coverage.exclude='**/__tests__/**' --coverage.exclude='**/*.test.ts' --coverage.exclude='**/*.d.ts' --passWithNoTests --workspace=vitest.workspace.ts",
+    "test": "vitest run --passWithNoTests",
+    "test:coverage": "vitest run --coverage --passWithNoTests",
     "typecheck": "turbo run typecheck",
     "bench": "pnpm --filter benchmarks bench",
     "bench:ci": "pnpm --filter benchmarks bench:ci",
@@ -31,15 +31,20 @@
   "devDependencies": {
     "@changesets/cli": "^2.27.11",
     "@types/node": "^22.0.0",
-    "@vitest/coverage-v8": "^2.1.9",
+    "@vitest/coverage-v8": "^5.1.2",
     "turbo": "^2.3.0",
     "typescript": "^5.6.0",
     "unbuild": "^3.0.0",
-    "vitest": "^2.1.0"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22.12",
     "pnpm": ">=9"
   },
-  "packageManager": "pnpm@9.12.0"
+  "packageManager": "pnpm@9.12.0",
+  "pnpm": {
+    "overrides": {
+      "fflate@<0.7.5": "^0.7.5"
+    }
+  }
 }

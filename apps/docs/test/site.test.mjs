@@ -17,12 +17,19 @@ function readDistHtml(path) {
   return readFileSync(join(distDir, path), 'utf8');
 }
 
-/** Concatena o CSS emitido pelo Astro em dist/_astro. */
+/**
+ * Concatena o CSS emitido pelo Astro em dist/_astro. O minificador do Vite 8 reescreve
+ * `(max-width:X)` como `(width<=X)` e `(min-width:X)` como `(width>=X)`; os testes leem a forma clássica.
+ */
 function readDistCss() {
   const astroDir = join(distDir, '_astro');
   const cssFiles = readdirSync(astroDir).filter((name) => name.endsWith('.css'));
   assert.ok(cssFiles.length > 0, 'nenhum arquivo CSS foi emitido em dist/_astro');
-  return cssFiles.map((name) => readFileSync(join(astroDir, name), 'utf8')).join('\n');
+  return cssFiles
+    .map((name) => readFileSync(join(astroDir, name), 'utf8'))
+    .join('\n')
+    .replace(/\(width<=([^)]+)\)/g, '(max-width:$1)')
+    .replace(/\(width>=([^)]+)\)/g, '(min-width:$1)');
 }
 
 /** Remove <script> e <style> para inspecionar só o conteúdo renderizado. */
@@ -643,7 +650,7 @@ test('a paleta campo elétrico usa exatamente os oito tokens aprovados', () => {
     assert.equal(cssToken(css, name).toLowerCase(), hex, `token --${name}`);
   }
   // O tom de código é derivado do sinal, sem introduzir um hex novo de marca.
-  assert.match(css, /--code-ink:\s*color-mix\(in srgb,\s*var\(--signal\)\s*62%,\s*#ffffff\)/);
+  assert.match(css, /--code-ink:\s*color-mix\(in srgb,\s*var\(--signal\)\s*62%,\s*#fff(?:fff)?\)/);
 });
 
 test('links e botões usam --paper; o amarelo fica restrito à métrica principal', () => {

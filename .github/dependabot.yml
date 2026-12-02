@@ -29,6 +29,12 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # Types follow the oldest supported runtime (Node 22), not the newest Node.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # @changesets/cli 3 needs pnpm 10; it moves together with the pnpm upgrade.
+      - dependency-name: '@changesets/*'
+        update-types: ['version-update:semver-major']
       # Lockstep internal packages are versioned by Changesets, never by Dependabot.
       - dependency-name: '@tupik/*'
       - dependency-name: create-tupik
