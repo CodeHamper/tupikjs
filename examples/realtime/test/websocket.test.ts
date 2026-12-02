@@ -74,8 +74,14 @@ describe('WebSocket', () => {
     expect(response.statusCode).toBe(401);
     response.resume();
 
+    // The client sees a failed handshake. On Node 24 it then moves to CLOSED; the Node 22 client fires `error`
+    // but stays CONNECTING and never fires `close`, so the check is only that the socket never opens.
     const socket = new NodeWebSocket(url);
+    let opened = false;
+    socket.addEventListener('open', () => (opened = true));
     await new Promise((resolve) => socket.addEventListener('error', resolve, { once: true }));
-    expect(socket.readyState).toBe(socket.CLOSED);
+    expect(opened).toBe(false);
+    expect(socket.readyState).not.toBe(socket.OPEN);
+    socket.close();
   });
 });
