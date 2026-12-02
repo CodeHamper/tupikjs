@@ -50,3 +50,7 @@ updates:
     groups:
       github-actions:
         patterns: ['*']
+    ignore:
+      # changesets/action v2 requires @changesets/cli 3 (pnpm 10); it moves with that upgrade.
+      - dependency-name: changesets/action
+        update-types: ['version-update:semver-major']

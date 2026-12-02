@@ -47,7 +47,7 @@ jobs:
       # Merging that pull request is the release decision; the next run on main publishes it.
       - name: Version Packages pull request
         id: changesets
-        uses: changesets/action@v2
+        uses: changesets/action@v1
         with:
           version: node .github/scripts/version-packages.mjs
           commit: 'chore(release): version packages'
