@@ -1,17 +1,24 @@
-import { createServer } from 'node:http';
-import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
+import { createServer, ServerResponse } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeaders, Server } from 'node:http';
+import type { Socket } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { Buffer } from 'node:buffer';
 import type { LightResponseData } from '@tupik/core';
 import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
 import { NodeRequest, requestUrl, toHeaders } from './fast-path.js';
+import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
+import type { LiveWebSocket } from './websocket.js';
 
 export { reusePortSupported } from './cluster.js';
 export type { ClusterOptions, ServeCluster } from './cluster.js';
 
 export { NodeRequest } from './fast-path.js';
 export type { SignalSource } from './fast-path.js';
+
+export { upgradeWebSocket } from './websocket.js';
+export type { ServerWebSocket, UpgradeWebSocketOptions, WebSocketHandlers, WebSocketReadyState } from './websocket.js';
 
 /** Minimal universal surface consumed by the Node driver. */
 export interface NodeApp {
@@ -39,6 +46,12 @@ export interface ServeOptions extends ClusterOptions {
   requestTimeout?: number;
   /** Idle time (ms) before a keep-alive socket is closed (`server.keepAliveTimeout`). Node default. */
   keepAliveTimeout?: number;
+  /**
+   * Handle `Upgrade` requests through the app, so routes can call
+   * `upgradeWebSocket`. Default true. The driver steps aside when another
+   * `'upgrade'` listener is attached to the server (e.g. the `ws` library).
+   */
+  webSocket?: boolean;
 }
 
 export interface ToWebRequestOptions {
@@ -90,6 +103,7 @@ export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeC
   if (options.headersTimeout !== undefined) server.headersTimeout = options.headersTimeout;
   if (options.requestTimeout !== undefined) server.requestTimeout = options.requestTimeout;
   if (options.keepAliveTimeout !== undefined) server.keepAliveTimeout = options.keepAliveTimeout;
+  if (options.webSocket !== false) acceptUpgrades(server, app, options);
   if (clustered) joinCluster(server);
   // `exclusive`: each worker owns its SO_REUSEPORT socket instead of the primary's shared one.
   server.listen(reusePort ? { port: workerPort(port), host: hostname, reusePort, exclusive: true } : { port: workerPort(port), host: hostname });
@@ -209,6 +223,130 @@ function handleRequest(
   } catch (error) {
     fail(error, body, req, res, options);
   }
+}
+
+/**
+ * Routes the server's upgrades through the app and ties open WebSockets to the
+ * server lifecycle: `server.close()` (which calls `closeIdleConnections`)
+ * starts a 1001 closing handshake on each, `closeAllConnections()` drops them.
+ */
+function acceptUpgrades(server: Server, app: NodeApp, options: Pick<ServeOptions, 'onError'>): void {
+  const live = new Set<LiveWebSocket>();
+  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    // Someone else handles upgrades on this server: leave the socket to them.
+    if (server.listenerCount('upgrade') > 1) return;
+    void upgradeRequest(app, req, socket, head, options, live);
+  });
+  const closeIdle = server.closeIdleConnections.bind(server);
+  server.closeIdleConnections = () => {
+    closeIdle();
+    for (const ws of live) ws.shutdown();
+  };
+  const closeAll = server.closeAllConnections.bind(server);
+  server.closeAllConnections = () => {
+    closeAll();
+    for (const ws of live) ws.terminate();
+  };
+}
+
+/** Signal aborted when an upgrade socket closes before the app answered. */
+function socketSignal(socket: Duplex): AbortSignal {
+  const controller = new AbortController();
+  if (socket.destroyed) controller.abort();
+  else socket.once('close', () => controller.abort());
+  return controller.signal;
+}
+
+/**
+ * Handle one HTTP `Upgrade` request (the server's `'upgrade'` event) through
+ * the app. The request runs the whole pipeline (hooks, middleware, `access`,
+ * validation); when the route handler accepted it with `upgradeWebSocket`, the
+ * socket switches to WebSocket. Any other response (401, 404, 426...) is
+ * written as plain HTTP and the connection is closed. `serve` wires this up;
+ * call it yourself from the `'upgrade'` event of your own server.
+ */
+export function dispatchUpgrade(
+  app: NodeApp,
+  req: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+  options: Pick<ServeOptions, 'onError'> = {},
+): Promise<void> {
+  return upgradeRequest(app, req, socket, head, options, undefined);
+}
+
+async function upgradeRequest(
+  app: NodeApp,
+  req: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+  options: Pick<ServeOptions, 'onError'>,
+  live: Set<LiveWebSocket> | undefined,
+): Promise<void> {
+  socket.on('error', () => socket.destroy());
+  const report = (error: unknown): void => {
+    try {
+      (options.onError ?? defaultOnError)(error, req);
+    } catch {
+      // A failing reporter must not take the connection down with it.
+    }
+  };
+  let url: string;
+  try {
+    url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
+  } catch {
+    return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Invalid Host header or request target' });
+  }
+  const method = req.method ?? 'GET';
+  // The upgrade request's body (if any) would be on the raw socket: refuse it.
+  if (hasBody(req, method)) return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Upgrade requests cannot carry a body' });
+  let started = false;
+  try {
+    let request: NodeRequest | Request;
+    let result: MaybeResponse;
+    if (acceptsRequestLike(app)) {
+      const nodeRequest = new NodeRequest(method, url, req.headers, null, () => socketSignal(socket));
+      request = nodeRequest;
+      result = app.handle === undefined ? app.fetch(nodeRequest) : app.handle(nodeRequest);
+    } else {
+      request = nativeRequest(method, url, req.headers, null, socketSignal(socket));
+      result = app.fetch(request);
+    }
+    const response = await result;
+    const upgrade = takeUpgrade(request);
+    if (socket.destroyed) {
+      discard(response);
+      return;
+    }
+    if (upgrade !== undefined && response.status === UPGRADE_STATUS) {
+      discard(response);
+      openWebSocket(socket, head, upgrade, response.headers, report, live);
+      return;
+    }
+    started = true;
+    await writeResponse(socketResponse(req, socket), response);
+  } catch (error) {
+    report(error);
+    if (started) socket.destroy();
+    else refuseUpgrade(req, socket, 500, { code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
+  }
+}
+
+/** A `ServerResponse` over a raw upgrade socket; the connection closes once it is sent. */
+function socketResponse(req: IncomingMessage, socket: Duplex): ServerResponse {
+  const res = new ServerResponse(req);
+  res.shouldKeepAlive = false;
+  res.assignSocket(socket as Socket);
+  res.once('finish', () => {
+    res.detachSocket(socket as Socket);
+    socket.end();
+  });
+  return res;
+}
+
+function refuseUpgrade(req: IncomingMessage, socket: Duplex, status: number, body: unknown): void {
+  if (socket.destroyed) return;
+  writeJson(socketResponse(req, socket), status, body, { connection: 'close' });
 }
 
 /** Awaits the app, enforces the body limit on what it left unread, then writes the response. */

@@ -1,4 +1,5 @@
 ---
+import DocsSearch from './DocsSearch.astro';
 import Mascot from './Mascot.astro';
 import { REPO_URL, VERSION } from '../data/site';
 
@@ -31,6 +32,8 @@ const links = [
       }
       <a href={REPO_URL}>GitHub</a>
     </nav>
+
+    {current === 'docs' && <DocsSearch />}
 
     <div class="lang-switch" role="group" aria-label="Language" data-aria-en="Language" data-aria-pt="Idioma">
       <button type="button" class="lang-switch__btn" data-set-lang="en" aria-pressed="true" title="English">EN</button>

@@ -1,5 +1,26 @@
 # @tupik/client
 
+## 1.2.0
+
+### Patch Changes
+
+- Cheaper type checking for typed apps and clients, same inferred types. With 500 routes whose handlers return object
+  literals (`node benchmarks/types/run.mjs --handler object`) the check drops from 120,515 to 101,500 instantiations,
+  and every further typed client call costs about 2.5k instead of 6k to 15k.
+
+  - `@tupik/core`: a handler that returns a plain object literal gets its output type from one check instead of
+    `Awaited` plus the `Response`/`void` tests; every other result (promises, `Response`, `void`, `never`, `any`,
+    interfaces) still takes the general rule.
+  - `@tupik/client`: `AppRoutes` reads `~routes` by indexed access instead of `infer` (one walk of the route union
+    less), and each typed method looks paths up in a map built from that method's routes only, so a call no longer
+    walks the routes of every method. `MethodRoutes` and `TypedClient` keep their types.
+
+  `@tupik/core`'s published JavaScript no longer carries source comments (they stay in the `.d.ts`), which takes the
+  bundle from 18,311 to 16,647 B gzip. The code itself is unchanged.
+
+- Updated dependencies
+  - @tupik/core@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

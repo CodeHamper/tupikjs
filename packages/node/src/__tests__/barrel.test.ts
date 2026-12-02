@@ -7,6 +7,8 @@ describe('@tupik/node — public entry point', () => {
     expect(typeof node.dispatch).toBe('function');
     expect(typeof node.toWebRequest).toBe('function');
     expect(typeof node.sendResponse).toBe('function');
+    expect(typeof node.upgradeWebSocket).toBe('function');
+    expect(typeof node.dispatchUpgrade).toBe('function');
     expect(new node.PayloadTooLargeError(1).status).toBe(413);
   });
 });

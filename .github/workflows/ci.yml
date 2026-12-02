@@ -10,9 +10,12 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Job names are the status checks required by branch protection on main (docs/RELEASING.md).
+# Keep them short and free of thresholds: renaming one silently drops it from the protection.
 jobs:
   changeset:
-    name: changeset required for packages/**
+    # Fails when packages/** changed without a .changeset/*.md (pull requests only).
+    name: changeset
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -62,7 +65,8 @@ jobs:
         run: pnpm llms:check && pnpm test:llms
 
   bench:
-    name: router bench gate (match() <= 200 ns/op)
+    # Router regression gate: match() worst case <= TUPIK_BENCH_MAX_NS, plus the core size budget.
+    name: bench
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -89,14 +93,15 @@ jobs:
         run: pnpm bench:ci
 
   types:
-    name: type-cost gate (500 routes <= 130k instantiations)
+    # Type-cost gate: 500-route typed app under TUPIK_TYPES_MAX_MS / TUPIK_TYPES_MAX_INSTANTIATIONS.
+    name: types
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       TURBO_TELEMETRY_DISABLED: 1
       TUPIK_TYPES_MAX_MS: 4000
-      TUPIK_TYPES_MAX_INSTANTIATIONS: 130000
+      TUPIK_TYPES_MAX_INSTANTIATIONS: 120000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -117,7 +122,8 @@ jobs:
         run: node benchmarks/types/run.mjs --handler object
 
   contract:
-    name: route contract (tupik-contract --fail-on-breaking)
+    # Route contract: tupik-contract --fail-on-breaking against contract/baseline.json.
+    name: contract
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 10

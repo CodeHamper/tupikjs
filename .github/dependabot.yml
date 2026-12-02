@@ -1,0 +1,46 @@
+version: 2
+updates:
+  # One entry covers the whole pnpm workspace: Dependabot reads pnpm-workspace.yaml and pnpm-lock.yaml.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: chore
+      include: scope
+    labels:
+      - dependencies
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+      production-dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      # Majors of these change the site build or the type-level guarantees (TS2684-class breaks) and
+      # need a deliberate migration, not an automated bump.
+      - dependency-name: astro
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@astrojs/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # Lockstep internal packages are versioned by Changesets, never by Dependabot.
+      - dependency-name: '@tupik/*'
+      - dependency-name: create-tupik
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    labels:
+      - dependencies
+    groups:
+      github-actions:
+        patterns: ['*']

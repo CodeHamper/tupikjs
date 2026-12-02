@@ -34,6 +34,13 @@ Run before opening a pull request; CI runs the same commands.
 
 Filter to one package while working: `pnpm --filter @tupik/core test`.
 
+Runtime smoke tests (outside CI, run them when you touch a driver):
+
+| Command | Checks |
+| --- | --- |
+| `~/.bun/bin/bun run packages/bun/scripts/smoke.ts` | `serveBun` on a real `Bun.serve` |
+| `pnpm --filter @tupik/edge smoke:deno` | `Deno.serve(toEdgeHandler(app))` on Deno 2.9.6 from the official `deno` npm package (build `@tupik/core` and `@tupik/edge` first) |
+
 ## Test first
 
 Write the failing test, watch it fail, write the smallest code that passes, then refactor. Bug fixes start with
@@ -90,4 +97,8 @@ Then the pull request:
 - Small and focused; one concern per pull request.
 - Conventional commit messages (`feat:`, `fix:`, `docs:`, `chore:`, `perf:`, `test:`).
 - Code, comments and documentation in English.
-- Say in the description which validation commands you ran.
+- Say in the description which validation commands you ran (the pull request template has the checklist).
+- Bugs and feature requests use the issue forms; vulnerabilities go to
+  [GitHub Security Advisories](https://github.com/CodeHamper/tupikjs/security/advisories/new), never to a public issue.
+- Releases are cut by the maintainer by merging the "Version Packages" pull request; see
+  [docs/RELEASING.md](docs/RELEASING.md).

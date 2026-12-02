@@ -31,6 +31,15 @@ export const docSections: readonly DocSection[] = [
   { id: 'reference', order: 6, title: l('Reference', 'Referência') },
 ];
 
+/** Título e descrição do índice /docs/ (página e imagem de compartilhamento). */
+export const docsIndexMeta = {
+  title: l('Documentation', 'Documentação'),
+  description: l(
+    'Tupik guides: start, security, guides and recipes, middleware, packages and the API reference.',
+    'Guias do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
+  ),
+} as const satisfies { title: Localized; description: Localized };
+
 /** Atalho para declarar uma entrada; descrições curtas, sem travessão. */
 const page = (
   section: DocSectionId,
@@ -250,12 +259,12 @@ export const docs: readonly DocPage[] = [
     }),
   ),
   page('packages', 1, 'node', l('Node.js', 'Node.js'), l(
-    'Serve the app with the native HTTP driver from @tupik/node.',
-    'Sirva o app com o driver HTTP nativo do @tupik/node.',
+    'Serve the app with the native HTTP driver from @tupik/node, WebSocket upgrade included.',
+    'Sirva o app com o driver HTTP nativo do @tupik/node, com upgrade de WebSocket.',
   )),
   page('packages', 2, 'edge-bun', l('Edge & Bun', 'Edge e Bun'), l(
-    'Reuse the same app on Cloudflare Workers and Bun without Request adapters.',
-    'Reuse o mesmo app em Cloudflare Workers e Bun sem adaptadores de Request.',
+    'Reuse the same app on Cloudflare Workers, Deno and Bun without Request adapters.',
+    'Reuse o mesmo app em Cloudflare Workers, Deno e Bun sem adaptadores de Request.',
   ), false),
   page('packages', 3, 'hono', l('Inside Hono', 'Dentro do Hono'), l(
     'Mount a Tupik app in an existing Hono app and migrate one route at a time.',

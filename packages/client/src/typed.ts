@@ -2,10 +2,15 @@ import type { HTTPMethod, InferOutput, StandardSchemaV1 } from '@tupik/core';
 import { TupikClient } from './client.js';
 import type { ClientOptions, ClientResult, FetchControls, QueryValue, RequestOptions } from './client.js';
 
-/** Route type union carried by a `TupikApp` (its phantom `~routes` member). */
-export type AppRoutes<TApp> = TApp extends { readonly '~routes'?: infer TRoutes }
-  ? Exclude<TRoutes, undefined>
-  : never;
+/**
+ * Route type union carried by a `TupikApp` (its phantom `~routes` member).
+ * Read by indexed access rather than `infer`: inferring from the optional
+ * member re-instantiates every route of the union (a second O(N) walk).
+ */
+export type AppRoutes<TApp> = TApp extends { readonly '~routes'?: unknown } ? DefinedRoutes<TApp['~routes']> : never;
+
+/** `unknown` stays `unknown` (a type without `~routes`), as the `infer` form gave. */
+type DefinedRoutes<TRoutes> = unknown extends TRoutes ? TRoutes : NonNullable<TRoutes>;
 
 /** Standard Schema input type (`~standard.types.input`), falling back to the output type. */
 export type InferInput<TSchema extends StandardSchemaV1> = TSchema extends {
@@ -44,6 +49,17 @@ export type MethodRoutes<TRoutes, TMethod extends HTTPMethod> = {
   [TRoute in TRoutes as TRoute extends { readonly method: TMethod; readonly path: infer TPath extends string }
     ? TPath
     : never]: TRoute;
+};
+
+/**
+ * Same map as {@link MethodRoutes}, built from a union already filtered by
+ * method (`Extract<TRoutes, { readonly method: M }>`). Used by the typed client
+ * for type cost: each typed call re-instantiates its map's type arguments, so a
+ * map over one method's routes (no `MethodRoutes` alias carrying the whole
+ * union) keeps that per-call walk to the routes of the method being called.
+ */
+type PathRoutes<TRoutes> = {
+  [TRoute in TRoutes as TRoute extends { readonly path: infer TPath extends string } ? TPath : never]: TRoute;
 };
 
 /** `'/users/:id/*rest'` → `{ id: string; rest: string }`. */
@@ -120,21 +136,23 @@ type TypedMethod<TRoutes> = <TPath extends keyof TRoutes & string>(
  * accumulates: `const app = createApp().register(users)`.
  */
 export interface TypedClient<TRoutes> {
-  get: TypedMethod<MethodRoutes<TRoutes, 'GET'>>;
-  post: TypedMethod<MethodRoutes<TRoutes, 'POST'>>;
-  put: TypedMethod<MethodRoutes<TRoutes, 'PUT'>>;
-  patch: TypedMethod<MethodRoutes<TRoutes, 'PATCH'>>;
-  delete: TypedMethod<MethodRoutes<TRoutes, 'DELETE'>>;
-  head: TypedMethod<MethodRoutes<TRoutes, 'HEAD'>>;
-  options: TypedMethod<MethodRoutes<TRoutes, 'OPTIONS'>>;
+  // Same maps as `MethodRoutes<TRoutes, M>`, written out (see `PathRoutes`): an
+  // alias over the whole union would walk every route again on each typed call.
+  get: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'GET' }>>>;
+  post: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'POST' }>>>;
+  put: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'PUT' }>>>;
+  patch: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'PATCH' }>>>;
+  delete: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'DELETE' }>>>;
+  head: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'HEAD' }>>>;
+  options: TypedMethod<PathRoutes<Extract<TRoutes, { readonly method: 'OPTIONS' }>>>;
   /** Untyped escape hatch, same as `TupikClient.request`. */
   request<TData = unknown>(method: HTTPMethod, path: string, options?: RequestOptions): Promise<ClientResult<TData>>;
 }
 
 /**
  * Creates a client typed end-to-end from `typeof app`. Paths, request options
- * and response data are resolved through {@link MethodRoutes} (one path-keyed
- * map per method), so each call costs a key lookup rather than a scan of every route.
+ * and response data are resolved through one path-keyed map per method (the
+ * {@link MethodRoutes} map), so each call costs a key lookup rather than a scan of every route.
  */
 export function createTypedClient<TApp>(options: ClientOptions): TypedClient<AppRoutes<TApp>> {
   // The typed surface is a compile-time view over the same runtime client: every

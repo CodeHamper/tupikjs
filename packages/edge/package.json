@@ -1,7 +1,7 @@
 {
   "name": "@tupik/edge",
-  "version": "1.1.0",
-  "description": "Edge adapter for Tupik: Cloudflare Workers, Fastly and any fetch-handler runtime.",
+  "version": "1.2.0",
+  "description": "Edge adapter for Tupik: Cloudflare Workers, Deno and any fetch-handler runtime.",
   "license": "MIT",
   "keywords": [
     "tupik",
@@ -9,6 +9,7 @@
     "web-framework",
     "edge",
     "cloudflare-workers",
+    "deno",
     "fastly",
     "serverless"
   ],
@@ -37,7 +38,8 @@
   "scripts": {
     "build": "unbuild",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke:deno": "npx -y deno@2.9.6 run --allow-net=127.0.0.1 --allow-env --allow-read scripts/smoke-deno.ts"
   },
   "engines": {
     "node": ">=22.12"

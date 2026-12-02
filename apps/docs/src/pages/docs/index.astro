@@ -2,7 +2,7 @@
 import Layout from '../../components/Layout.astro';
 import T from '../../components/T.astro';
 import TerminalCard from '../../components/TerminalCard.astro';
-import { docSections, docs } from '../../data/docs';
+import { docSections, docs, docsIndexMeta } from '../../data/docs';
 import { l } from '../../data/i18n';
 
 const sections = [...docSections]
@@ -15,17 +15,14 @@ const sections = [...docSections]
 ---
 
 <Layout
-  title={l('Documentation · Tupik', 'Documentação · Tupik')}
-  description={l(
-    'Tupik guides: start, security, guides and recipes, middleware, packages and the API reference.',
-    'Guias do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
-  )}
+  title={l(`${docsIndexMeta.title.en} · Tupik`, `${docsIndexMeta.title.pt} · Tupik`)}
+  description={docsIndexMeta.description}
   path="/docs/"
   current="docs"
 >
   <section class="docs-index" aria-labelledby="docs-title">
     <p class="docs-guide__eyebrow">$ ls docs/</p>
-    <h1 id="docs-title"><T en="Documentation" pt="Documentação" /></h1>
+    <h1 id="docs-title"><T en={docsIndexMeta.title.en} pt={docsIndexMeta.title.pt} /></h1>
     <p class="docs-index__intro">
       <T
         en="Start with the quickstart and the security model. Recipes show whole features; each middleware and package has its own page."
@@ -34,7 +31,7 @@ const sections = [...docSections]
     </p>
     <TerminalCard
       command="pnpm add @tupik/core @tupik/node"
-      note={l('Version 1.1.0 on npm. With npm: npm install @tupik/core @tupik/node.', 'Versão 1.1.0 no npm. Com npm: npm install @tupik/core @tupik/node.')}
+      note={l('Version 1.2.0 on npm. With npm: npm install @tupik/core @tupik/node.', 'Versão 1.2.0 no npm. Com npm: npm install @tupik/core @tupik/node.')}
     />
     <div class="docs-index__columns">
       {

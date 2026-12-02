@@ -1,7 +1,8 @@
 # @tupik/edge
 
-Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers. Worker `env` and `ctx`
-are forwarded to `ctx.runtime`. Fastly and other fetch-based runtimes are not verified yet (planned).
+Edge adapter for **Tupik**: exposes an app as a fetch handler for Cloudflare Workers and Deno. Worker `env` and
+`ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Workers (production) and on Deno 2.9.6; Fastly and
+other fetch-based runtimes are not verified yet (planned).
 
 ## Install
 
@@ -24,6 +25,28 @@ const worker = createEdgeWorker(app);
 
 const response = await worker.fetch(new Request('https://example.com/'), { GREETING: 'hi from the edge' });
 console.log(await response.json()); // { greeting: 'hi from the edge' }
+```
+
+## Deno
+
+```ts
+import { createApp, createModule } from 'npm:@tupik/core';
+import { toEdgeHandler } from 'npm:@tupik/edge';
+
+const app = createApp().register(createModule().get('/', { access: 'public', handler: () => ({ hello: 'deno' }) }));
+
+Deno.serve({ port: 8000 }, toEdgeHandler(app));
+```
+
+`Deno.serve` passes its `ServeHandlerInfo` (`remoteAddr`, `completed`) as the second argument, so on Deno
+`ctx.runtime.env` is that object, not Worker bindings. Read configuration with `Deno.env` instead of `getEnv`.
+
+Verified on Deno 2.9.6 by a real smoke test (public and authenticated routes, 401, 404, 405, a validated JSON body
+and malformed JSON), with the official `deno` npm package, so nothing is downloaded by a shell script:
+
+```bash
+pnpm --filter @tupik/core --filter @tupik/edge build
+pnpm --filter @tupik/edge smoke:deno   # npx -y deno@2.9.6 run ... scripts/smoke-deno.ts
 ```
 
 ## Cron, queues and email

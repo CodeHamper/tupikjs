@@ -1,37 +1,85 @@
-name: Release to npm
+name: Release
 on:
   push:
     branches: [main]
+  # Manual rerun after a partial failure: publishes only the versions still missing on npm.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two releases at once, and never cancel one halfway through a publish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
+    name: release
+    # Trusted Publishing only trusts the canonical repository (forks have no npm configuration).
+    if: github.repository == 'CodeHamper/tupikjs'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: write
-      pull-requests: write
-      id-token: write
+      contents: write # push the release tags
+      pull-requests: write # open/update the "Version Packages" pull request
+      id-token: write # npm Trusted Publishing (OIDC) and provenance
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 9.12.0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
+      # Trusted Publishing needs npm >= 11.5.1 (Node 24 already ships npm 11; this pins the floor).
+      - name: npm with Trusted Publishing support
+        run: npm install -g npm@^11.5.1 && npm -v
       - run: pnpm install --frozen-lockfile
-      # npm Trusted Publishing (OIDC) requires npm >= 11.5; Node 22 ships npm 10.
-      - name: Upgrade npm for Trusted Publishing
-        run: npm install -g npm@^11.5.1
-      # Quality gate: never publish without a green typecheck, build and test run.
-      - run: pnpm typecheck
-      - run: pnpm build
-      - run: pnpm test
-      - name: Create Release Pull Request or Publish to npm
+
+      # Step 1. Pending changesets: open or update the "Version Packages" pull request and stop.
+      # Merging that pull request is the release decision; the next run on main publishes it.
+      - name: Version Packages pull request
+        id: changesets
         uses: changesets/action@v1
         with:
-          publish: pnpm release
-          version: pnpm version-packages && pnpm test
+          version: node .github/scripts/version-packages.mjs
+          commit: 'chore(release): version packages'
+          title: 'chore(release): version packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Step 2. No pending changesets: publish only if some package version is missing on npm.
+      - name: Unpublished versions
+        id: check
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: node .github/scripts/publish.mjs --check >> "$GITHUB_OUTPUT"
+
+      # Quality gate: never publish without a green typecheck, build and test run.
+      - if: steps.check.outputs.pending == 'true'
+        run: pnpm typecheck
+      - if: steps.check.outputs.pending == 'true'
+        run: pnpm build
+      - if: steps.check.outputs.pending == 'true'
+        run: pnpm test
+
+      # No NPM_TOKEN: npm exchanges the GitHub OIDC token for a short-lived publish token.
+      - name: Publish to npm with provenance
+        if: steps.check.outputs.pending == 'true'
+        run: node .github/scripts/publish.mjs --publish
+        env:
           NPM_CONFIG_PROVENANCE: true
+
+      - name: Tag the release
+        if: steps.check.outputs.pending == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
+          pnpm exec changeset tag
+          git push origin --tags

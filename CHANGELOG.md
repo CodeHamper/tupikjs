@@ -3,6 +3,18 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.2.0 (2026-12-02)
+
+- `@tupik/node`: native WebSocket upgrade (RFC 6455, no new dependency). `upgradeWebSocket(ctx, handlers, options)`
+  accepts the connection only after hooks, middleware and `access` ran, so an anonymous client gets its 401 before
+  the handshake. Limits by default: 1 MiB per message, 120 s idle, optional `origin` allow list. `dispatchUpgrade`
+  covers custom servers.
+- `@tupik/edge`: verified on Deno 2.9.6 with `Deno.serve(toEdgeHandler(app))` and a real smoke test.
+- `@tupik/core` and `@tupik/client`: the typed app costs about 16% fewer type instantiations (500 routes with the
+  client: 120.5k to 101.5k), with the same public types. The published core bundle drops member JSDoc comments
+  (16.6 kB gzip); the declarations keep them.
+- Releases are published by CI with npm Trusted Publishing and provenance.
+
 ## 1.1.0 (2026-12-02)
 
 - `@tupik/edge`: `createEdgeWorker(app, { scheduled, queue, email })` exports Cron Trigger, Queue and Email Routing

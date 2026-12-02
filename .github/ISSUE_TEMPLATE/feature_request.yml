@@ -1,0 +1,54 @@
+name: Feature request
+description: Propose a new feature, option or middleware.
+title: '[feature] '
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a new middleware, read "Proposing a new middleware" in CONTRIBUTING.md first.
+  - type: input
+    id: version
+    attributes:
+      label: Tupik version you use
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      multiple: true
+      options:
+        - Node.js
+        - Bun
+        - Deno
+        - Cloudflare Workers
+        - Fastly Compute
+        - All runtimes
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and who needs it. A real API that does this by hand is the best argument.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API
+      description: How it would look in code, with the safe value as the default.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security impact
+      description: What an attacker controls and how the feature fails (it must fail closed). Write "none" if it does not apply.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

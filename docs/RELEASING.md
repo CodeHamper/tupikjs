@@ -3,7 +3,8 @@
 This document is the release policy for the publishable packages of this monorepo. **Publishing to npm,
 pushing tags and pushing release commits are separate actions that each require explicit authorization
 from the maintainer.** Nothing in this document or in CI publishes on its own initiative outside the
-`release.yml` workflow, and that workflow only runs on `main` of the real GitHub repository.
+`release.yml` workflow, and that workflow only publishes from `main` of `CodeHamper/tupikjs`, after the
+maintainer merges the "Version Packages" pull request.
 
 ## Packages
 
@@ -30,8 +31,9 @@ scaffolds projects with a single caret range (`^1.0.0`) for `@tupik/core`, the r
 versions that do not match each other.
 
 `create-tupik`'s `VERSION` (`src/cli.ts`) and `TUPIK_RANGE` (`src/templates.ts`) must equal the released
-version; both are asserted by the `create-tupik` test suite, so `pnpm test` fails after
-`pnpm changeset version` until they are updated in the same release commit.
+version; both are asserted by the `create-tupik` test suite. The release pull request updates them
+automatically (`.github/scripts/version-packages.mjs`); a bare `pnpm changeset version` does not, so `pnpm test`
+fails until they are updated in the same commit.
 
 ## Semver policy (1.x)
 
@@ -64,21 +66,116 @@ Rules:
 Node.js **22.12+** and **24** (CI matrix). Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
 (smoke-tested outside CI). Do not use Node 24-only APIs (the floor is 22.12).
 
-## Release procedure
+## Release procedure (CI)
 
-1. `pnpm install --frozen-lockfile && pnpm typecheck && pnpm build && pnpm test && pnpm test:coverage`.
-2. `pnpm changeset version`: consumes `.changeset/*.md`, bumps versions, writes `CHANGELOG.md`.
-   Update `create-tupik` `VERSION`/`TUPIK_RANGE`, rerun `pnpm test`, commit as `chore(release): vX.Y.Z`.
-3. Dry-run the artifacts (no registry access needed):
-   ```bash
-   for p in packages/*; do (cd "$p" && pnpm pack --pack-destination /tmp/tupik-packs); done
-   ```
-   For each tarball check: `dist/` with `.mjs`, `.d.ts` and `.d.mts`; `README.md` and `LICENSE`;
-   no `workspace:` ranges in `package.json`; no tests, no source maps; `bin` files present.
-   Install the tarballs in an empty project and run a smoke (app + driver + client + CLIs).
-4. **Stop.** Publishing requires explicit maintainer authorization. Once given, publishing happens only via
-   `release.yml` (changesets/action, npm Trusted Publishing/OIDC with provenance) on `main`, never
-   from a workstation.
+Releases are published only by `.github/workflows/release.yml` on `main` of `CodeHamper/tupikjs`, through
+npm Trusted Publishing (OIDC) with provenance. There is no `NPM_TOKEN` anywhere: npm exchanges the job's
+GitHub OIDC token for a short-lived publish token. Nothing is ever published from a workstation.
+
+Flow: **Version Packages pull request** (changesets/action).
+
+1. Contributors merge pull requests with changesets (`.changeset/*.md`).
+2. On every push to `main`, `release.yml` runs `changesets/action`. With pending changesets it opens or updates
+   the pull request **`chore(release): version packages`**, whose single commit runs
+   `.github/scripts/version-packages.mjs`: `changeset version` (bumps all 16 packages in lockstep, writes the
+   `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE`. The job stops there.
+3. **Merging that pull request is the release decision** and requires explicit maintainer authorization.
+   GitHub does not start other workflows for a pull request opened with `GITHUB_TOKEN`, so before merging, run
+   CI on it (close and reopen the pull request, or push an empty commit to its branch) so the required checks
+   below report.
+4. The push of the merge runs `release.yml` again. With no changesets left, `.github/scripts/publish.mjs --check`
+   asks npm which package versions are missing. None missing: the job ends without doing anything (this is
+   every ordinary push to `main`). Something missing: `pnpm typecheck`, `pnpm build`, `pnpm test`, then each
+   missing package is packed with `pnpm pack` (rewrites `workspace:^`) and published with
+   `npm publish <tarball> --access public --provenance` (`@tupik/core` first), and the git tags
+   (`<name>@<version>`) are created by `changeset tag` and pushed.
+5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`); it publishes only what is
+   still missing.
+
+Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm 9.12 (pinned in
+`packageManager`) does not support Trusted Publishing. Trusted Publishing needs npm CLI 11.5.1+ on Node 22.14+;
+the release job runs Node 24 and installs `npm@^11.5.1`. It works only on GitHub-hosted runners, and
+`repository.url` of every `package.json` must be exactly `https://github.com/CodeHamper/tupikjs.git` (it is).
+
+Optional local dry run of the artifacts before merging the version pull request (no registry access needed):
+
+```bash
+for p in packages/*; do (cd "$p" && pnpm pack --pack-destination /tmp/tupik-packs); done
+```
+
+For each tarball check: `dist/` with `.mjs`, `.d.ts` and `.d.mts`; `README.md` and `LICENSE`; no `workspace:`
+ranges in `package.json`; no tests, no source maps; `bin` files present.
+
+## One-time setup on npmjs.com (maintainer)
+
+Each of the 16 packages needs its own trusted publisher. Values (case sensitive, exactly as written):
+
+| Field | Value |
+| --- | --- |
+| Publisher | GitHub Actions |
+| Organization or user | `CodeHamper` |
+| Repository | `tupikjs` |
+| Workflow filename | `release.yml` (file name only, not the path) |
+| Environment name | leave empty (the workflow uses no GitHub environment) |
+| Allowed actions | **npm publish** must be enabled (configurations created since September 2026 default to stage publish only, which would wait for manual approval) |
+
+Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/hono`,
+`@tupik/client`, `@tupik/openapi`, `@tupik/middleware`, `@tupik/infra`, `@tupik/testing`, `@tupik/env`,
+`@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`.
+
+### On the website
+
+For each package: `https://www.npmjs.com/package/<name>/access` (Settings tab), section **Trusted Publisher**,
+choose **GitHub Actions**, fill in the table above, save.
+
+### From the command line (npm 11.15.0 or later)
+
+Requires 2FA on the account and an interactive `npm login` (not a granular token with 2FA bypass). The first
+call asks for 2FA; tick "skip two-factor authentication for the next 5 minutes" to let the loop finish:
+
+```bash
+npm install -g npm@latest   # needs npm >= 11.15.0 for `npm trust`
+npm login
+for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/hono @tupik/client \
+  @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
+  @tupik/password create-tupik; do
+  npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
+  sleep 2
+done
+npm trust list @tupik/core   # check one
+```
+
+npm allows one configuration per package through `npm trust`; to replace one, `npm trust list <pkg>` for its
+id, then `npm trust revoke <pkg> --id=<id>`. npm does not validate the configuration when saved: a mistake
+shows up only as an authentication error at publish time. A new configuration must be used for a successful
+publish within 2 days or it expires (create it shortly before merging the first version pull request).
+
+### After the first successful CI release
+
+For each package, Settings → **Publishing access** → "Require two-factor authentication and disallow tokens",
+then revoke any npm automation token that still exists. No GitHub secret is needed for releases.
+
+## Branch protection on `main` (maintainer)
+
+Required status checks (job names of `.github/workflows/ci.yml`, as GitHub shows them):
+
+- `verify (Node 22)`
+- `verify (Node 24)`
+- `bench`
+- `types`
+- `contract`
+- `examples (Node 22)`
+- `examples (Node 24)`
+- `changeset` (runs on pull requests only, which is where branch protection evaluates it)
+
+Renaming a job removes it from the protection silently; the comment at the top of `ci.yml` says so.
+
+## Dependencies
+
+`.github/dependabot.yml` opens weekly npm pull requests (minor and patch grouped into development and
+production groups; majors of `astro`, `@astrojs/*` and `typescript` ignored, internal `@tupik/*` never
+touched) and monthly GitHub Actions pull requests. Dependency bumps of published packages still need a
+changeset when they change what a package ships.
 
 ## Artifacts
 

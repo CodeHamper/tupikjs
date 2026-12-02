@@ -16,6 +16,7 @@ const server = serve(createApp().register(routes), {
   port: 3000, // «0 picks a free port (default)|0 escolhe uma porta livre (padrão)»
   hostname: '127.0.0.1', // «default|padrão»
   bodyLimit: 1024 * 1024, // «1 MiB (default); above it, 413|1 MiB (padrão); acima disso, 413»
+  webSocket: true, // «false turns off upgradeWebSocket (default true)|false desliga o upgradeWebSocket (padrão true)»
   onError: (error) => console.error(error), // «the client only gets a generic 500|o cliente só recebe 500 genérico»
   requestTimeout: 30_000, // «also headersTimeout and keepAliveTimeout|também headersTimeout e keepAliveTimeout»
 });`;
@@ -28,6 +29,102 @@ import { dispatch } from '@tupik/node';
 
 // «Bring your own server (HTTPS, HTTP/2 compat, tests):|Use o seu próprio servidor (HTTPS, HTTP/2 compat, testes):»
 createServer((req, res) => void dispatch(app, req, res)).listen(3000);`;
+
+const webSocketCode = `import { createApp, createModule } from '@tupik/core';
+import { serve, upgradeWebSocket } from '@tupik/node';
+
+// «anonymous clients get 401 before the handshake|cliente anônimo recebe 401 antes do handshake»
+const live = createModule('', { access: 'authenticated' }).get('/ws', {
+  handler: (ctx) =>
+    upgradeWebSocket(
+      ctx,
+      {
+        open: (ws) => ws.send('hello ' + ctx.principal.id),
+        message: (ws, data) => ws.send(typeof data === 'string' ? data.toUpperCase() : data),
+        close: (ws, code, reason) => console.log('closed', code, reason),
+      },
+      { maxPayload: 64 * 1024, origin: ['https://app.example.com'] },
+    ),
+});
+
+serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });`;
+
+const upgradeCode = `import { createServer } from 'node:http';
+import { dispatch, dispatchUpgrade } from '@tupik/node';
+
+const server = createServer((req, res) => void dispatch(app, req, res));
+// «the upgrade runs the same pipeline (hooks, middleware, access)|o upgrade passa pelo mesmo pipeline (hooks, middleware, access)»
+server.on('upgrade', (req, socket, head) => void dispatchUpgrade(app, req, socket, head));
+server.listen(3000);`;
+
+interface OptionRow {
+  name: string;
+  value: string;
+  text: Localized;
+}
+
+/** Opções de upgradeWebSocket, conferidas em packages/node/src/websocket.ts. */
+const webSocketOptions: readonly OptionRow[] = [
+  {
+    name: 'maxPayload',
+    value: '1 MiB',
+    text: l(
+      'Largest message after joining fragments, checked on each frame header before buffering. Bigger messages close with 1009.',
+      'Maior mensagem depois de juntar os fragmentos, conferida no cabeçalho de cada quadro antes de bufferizar. Mensagens maiores fecham com 1009.',
+    ),
+  },
+  {
+    name: 'origin',
+    value: 'undefined',
+    text: l(
+      'A list of allowed <code>Origin</code> values (exact match) or a function. Other origins get 403 before the upgrade. Unset means no check: rely on <code>access</code>, <code>SameSite</code> cookies or a token.',
+      'Lista de valores de <code>Origin</code> permitidos (igualdade exata) ou uma função. Outras origens recebem 403 antes do upgrade. Sem ela não há checagem: conte com o <code>access</code>, cookies <code>SameSite</code> ou um token.',
+    ),
+  },
+  {
+    name: 'idleTimeout',
+    value: '120 s',
+    text: l(
+      'A connection with no traffic in either direction for this long closes with 1001; <code>0</code> disables it.',
+      'Conexão sem tráfego em nenhum sentido por esse tempo fecha com 1001; <code>0</code> desliga.',
+    ),
+  },
+  {
+    name: 'closeTimeout',
+    value: '5 s',
+    text: l(
+      'How long to wait for the client close frame before dropping the socket.',
+      'Quanto esperar pelo quadro de fechamento do cliente antes de derrubar o socket.',
+    ),
+  },
+  {
+    name: 'protocols',
+    value: '[]',
+    text: l(
+      'Subprotocols the server speaks; the first one the client offers wins (<code>Sec-WebSocket-Protocol</code>).',
+      'Subprotocolos que o servidor fala; vence o primeiro que o cliente oferece (<code>Sec-WebSocket-Protocol</code>).',
+    ),
+  },
+];
+
+const handlerRows: readonly OptionRow[] = [
+  { name: 'open', value: '(ws)', text: l('The 101 response is out and the socket is open.', 'A resposta 101 saiu e o socket está aberto.') },
+  {
+    name: 'message',
+    value: '(ws, data)',
+    text: l('A complete message: <code>string</code> for text, <code>Uint8Array</code> for binary.', 'Uma mensagem completa: <code>string</code> para texto, <code>Uint8Array</code> para binário.'),
+  },
+  {
+    name: 'close',
+    value: '(ws, code, reason)',
+    text: l('Called once when the socket is gone; <code>code</code> is 1006 when no close frame arrived.', 'Chamado uma vez quando o socket some; <code>code</code> é 1006 quando nenhum quadro de fechamento chegou.'),
+  },
+  {
+    name: 'error',
+    value: '(ws, error)',
+    text: l('A handler threw and the connection closes with 1011. Default: the driver <code>onError</code>.', 'Um handler lançou erro e a conexão fecha com 1011. Padrão: o <code>onError</code> do driver.'),
+  },
+];
 
 interface Throughput {
   /** Linha da tabela; aceita HTML. */
@@ -99,6 +196,79 @@ const throughput: readonly Throughput[] = [
     memória (rate limit, cache, sessão) é por worker. Detalhes em <a href="/docs/performance/">desempenho</a>.
   </p>
   <CodeBlock code={workersCode} label="server.ts" />
+
+  <h2>WebSocket</h2>
+  <p lang="en">
+    The upgrade request goes through the app like any request: hooks, middleware, <code>access</code> and validation
+    run before the 101. The route handler accepts it with <code>upgradeWebSocket(ctx, handlers, options)</code>, so an
+    anonymous client gets its 401 before the handshake. The frame layer (RFC 6455) is native, with no dependency.
+  </p>
+  <p lang="pt-BR">
+    A requisição de upgrade passa pelo app como qualquer requisição: hooks, middleware, <code>access</code> e validação
+    rodam antes do 101. O handler da rota aceita com <code>upgradeWebSocket(ctx, handlers, options)</code>, então um
+    cliente anônimo recebe 401 antes do handshake. A camada de quadros (RFC 6455) é nativa, sem dependência.
+  </p>
+  <CodeBlock code={webSocketCode} label="server.ts" />
+
+  <h3><T en="Handlers" pt="Handlers" /></h3>
+  <ul>
+    {
+      handlerRows.map((row) => (
+        <li>
+          <code>{row.name}{row.value}</code>: <span lang="en" set:html={row.text.en} /><span lang="pt-BR" set:html={row.text.pt} />
+        </li>
+      ))
+    }
+  </ul>
+
+  <h3><T en="Options" pt="Opções" /></h3>
+  <div class="api-table-wrap">
+    <table class="api-table">
+      <thead>
+        <tr>
+          <th><T en="Option" pt="Opção" /></th>
+          <th><T en="Default" pt="Padrão" /></th>
+          <th><T en="Behavior" pt="Comportamento" /></th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          webSocketOptions.map((row) => (
+            <tr>
+              <th scope="row"><code>{row.name}</code></th>
+              <td><code>{row.value}</code></td>
+              <td><span lang="en" set:html={row.text.en} /><span lang="pt-BR" set:html={row.text.pt} /></td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <h3><T en="Limits and your own server" pt="Limites e servidor próprio" /></h3>
+  <ul class="docs-guide__points" lang="en">
+    <li>Text, binary, fragmented messages, ping/pong and the closing handshake. Invalid UTF-8 closes with 1007, protocol errors with 1002.</li>
+    <li>No <code>permessage-deflate</code>: frames are never compressed.</li>
+    <li>A plain HTTP request to the route, or the same route on any runtime other than <code>@tupik/node</code>, gets 426 Upgrade Required.</li>
+    <li><code>server.close()</code> sends 1001 to open sockets. <code>serve(app, {'{ webSocket: false }'})</code> turns the feature off, and the driver also steps aside when you attach your own <code>'upgrade'</code> listener.</li>
+    <li>With your own <code>node:http</code> server, call <code>dispatchUpgrade(app, req, socket, head)</code> from its <code>'upgrade'</code> event.</li>
+  </ul>
+  <ul class="docs-guide__points" lang="pt-BR">
+    <li>Texto, binário, mensagens fragmentadas, ping/pong e o handshake de fechamento. UTF-8 inválido fecha com 1007, erro de protocolo com 1002.</li>
+    <li>Sem <code>permessage-deflate</code>: os quadros nunca são comprimidos.</li>
+    <li>Uma requisição HTTP comum para a rota, ou a mesma rota em qualquer runtime que não o <code>@tupik/node</code>, recebe 426 Upgrade Required.</li>
+    <li><code>server.close()</code> manda 1001 aos sockets abertos. <code>serve(app, {'{ webSocket: false }'})</code> desliga o recurso, e o driver também sai do caminho quando você liga o seu próprio listener de <code>'upgrade'</code>.</li>
+    <li>Com o seu próprio servidor <code>node:http</code>, chame <code>dispatchUpgrade(app, req, socket, head)</code> no evento <code>'upgrade'</code> dele.</li>
+  </ul>
+  <CodeBlock code={upgradeCode} label="custom-server.ts" />
+  <p lang="en">
+    The <a href="/docs/examples/"><code>realtime</code> example</a> uses this upgrade next to SSE, and
+    <a href="/docs/client/"><code>createWebSocket</code></a> reconnects on the client side.
+  </p>
+  <p lang="pt-BR">
+    O <a href="/docs/examples/">exemplo <code>realtime</code></a> usa esse upgrade ao lado do SSE, e o
+    <a href="/docs/client/"><code>createWebSocket</code></a> reconecta do lado do cliente.
+  </p>
 
   <h2>Fast-path</h2>
   <p lang="en">

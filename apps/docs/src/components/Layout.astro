@@ -3,8 +3,9 @@ import Background from './Background.astro';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
 import T from './T.astro';
-import { canonicalUrl } from '../data/site';
-import { l, LANG_QUERY_PARAM, LANG_STORAGE_KEY, type Localized } from '../data/i18n';
+import { OG_SIZE, ogImagePath } from '../data/og';
+import { absoluteUrl, canonicalUrl, SITE_DESCRIPTION, SITE_TITLE } from '../data/site';
+import { LANG_QUERY_PARAM, LANG_STORAGE_KEY, type Localized } from '../data/i18n';
 import '../styles/global.css';
 
 interface Props {
@@ -16,15 +17,13 @@ interface Props {
 }
 
 const {
-  title = l('Tupik: secure TypeScript web framework', 'Tupik: framework web TypeScript seguro'),
-  description = l(
-    'Tupik is a TypeScript web framework that is secure by construction, even with code written by AI: mandatory access rules, data classes, audit and fuzz in CI. Node.js, Bun and Cloudflare Workers.',
-    'Tupik é um framework web TypeScript seguro por construção, mesmo com código escrito por IA: regra de acesso obrigatória, classes de dado, auditoria e fuzz no CI. Node.js, Bun e Cloudflare Workers.',
-  ),
+  title = SITE_TITLE,
+  description = SITE_DESCRIPTION,
   path = '/',
   current,
 } = Astro.props;
 const canonical = canonicalUrl(path);
+const ogImage = absoluteUrl(ogImagePath(path));
 const langConfig = JSON.stringify({ key: LANG_STORAGE_KEY, param: LANG_QUERY_PARAM });
 ---
 
@@ -57,7 +56,14 @@ const langConfig = JSON.stringify({ key: LANG_STORAGE_KEY, param: LANG_QUERY_PAR
     <meta property="og:title" content={title.en} />
     <meta property="og:description" content={description.en} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content={String(OG_SIZE.width)} />
+    <meta property="og:image:height" content={String(OG_SIZE.height)} />
+    <meta property="og:image:alt" content={title.en} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={title.en} />
     <meta name="twitter:title" content={title.en} />
     <meta name="twitter:description" content={description.en} />
     <meta name="twitter:url" content={canonical} />

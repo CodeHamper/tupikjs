@@ -94,11 +94,18 @@ const workerEvents: readonly WorkerEvent[] = [
   },
 ];
 
-const handler = `import { toEdgeHandler } from '@tupik/edge';
+const deno = `import { createApp, createModule } from 'npm:@tupik/core';
+import { toEdgeHandler } from 'npm:@tupik/edge';
 
-// «Deno, Fastly or any runtime with fetch(request):|Deno, Fastly ou qualquer runtime com fetch(request):»
-const handle = toEdgeHandler(app);
-Deno.serve((request) => handle(request));`;
+const app = createApp().register(
+  createModule().get('/', { access: 'public', handler: () => ({ hello: 'deno' }) }),
+);
+
+// «ctx.runtime.env here is Deno's ServeHandlerInfo; read config with Deno.env|aqui ctx.runtime.env é o ServeHandlerInfo do Deno; leia config com Deno.env»
+Deno.serve({ port: 8000 }, toEdgeHandler(app));`;
+
+const denoSmoke = `pnpm --filter @tupik/core --filter @tupik/edge build
+pnpm --filter @tupik/edge smoke:deno   # npx -y deno@2.9.6 run ... scripts/smoke-deno.ts`;
 
 const bun = `import { createApp, createModule } from '@tupik/core';
 import { createBunHandler, serveBun } from '@tupik/bun';
@@ -116,8 +123,8 @@ Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
 <DocPage
   slug="edge-bun"
   lead={l(
-    'The same app runs on Cloudflare Workers, Deno, Fastly and Bun: the adapters only forward the incoming Request.',
-    'O mesmo app roda em Cloudflare Workers, Deno, Fastly e Bun: os adaptadores só encaminham a Request recebida.',
+    'The same app runs on Cloudflare Workers, Deno and Bun, all verified: the adapters only forward the incoming Request.',
+    'O mesmo app roda em Cloudflare Workers, Deno e Bun, todos verificados: os adaptadores só encaminham a Request recebida.',
   )}
 >
   <h2>Cloudflare Workers</h2>
@@ -175,10 +182,37 @@ Bun.serve({ port: 3001, fetch: createBunHandler(app) });`;
     depende de <code>@cloudflare/workers-types</code>.
   </p>
 
-  <h2>toEdgeHandler</h2>
-  <p lang="en">A plain <code>(request) =&gt; Promise&lt;Response&gt;</code> for Deno, Fastly and other Fetch runtimes.</p>
-  <p lang="pt-BR">Um <code>(request) =&gt; Promise&lt;Response&gt;</code> simples para Deno, Fastly e outros runtimes Fetch.</p>
-  <CodeBlock code={handler} label="deno.ts" />
+  <h2>Deno</h2>
+  <p lang="en">
+    <code>toEdgeHandler(app)</code> is a plain <code>(request, env?, ctx?) =&gt; Promise&lt;Response&gt;</code>, so it goes
+    straight into <code>Deno.serve</code>. Verified on Deno 2.9.6. <code>Deno.serve</code> passes its
+    <code>ServeHandlerInfo</code> (<code>remoteAddr</code>, <code>completed</code>) as the second argument, so on Deno
+    <code>ctx.runtime.env</code> is that object, not Worker bindings: read configuration with <code>Deno.env</code>
+    instead of <code>getEnv</code>.
+  </p>
+  <p lang="pt-BR">
+    <code>toEdgeHandler(app)</code> é um <code>(request, env?, ctx?) =&gt; Promise&lt;Response&gt;</code> simples, então
+    entra direto no <code>Deno.serve</code>. Verificado no Deno 2.9.6. O <code>Deno.serve</code> passa o seu
+    <code>ServeHandlerInfo</code> (<code>remoteAddr</code>, <code>completed</code>) como segundo argumento, então no Deno
+    o <code>ctx.runtime.env</code> é esse objeto, não bindings de Worker: leia a configuração com <code>Deno.env</code>
+    em vez de <code>getEnv</code>.
+  </p>
+  <CodeBlock code={deno} label="deno.ts" />
+  <p lang="en">
+    The smoke test serves a real app on Deno (public and authenticated routes, 401, 404, 405, a validated JSON body and
+    malformed JSON) through the official <code>deno</code> npm package, so no shell script downloads anything:
+  </p>
+  <p lang="pt-BR">
+    O smoke test sobe um app real no Deno (rotas públicas e autenticadas, 401, 404, 405, um corpo JSON validado e JSON
+    malformado) pelo pacote npm oficial <code>deno</code>, então nenhum script de shell baixa nada:
+  </p>
+  <CodeBlock code={denoSmoke} label="terminal" />
+  <p lang="en">
+    Fastly and other Fetch runtimes can call the same handler, but they are not verified yet.
+  </p>
+  <p lang="pt-BR">
+    Fastly e outros runtimes Fetch podem chamar o mesmo handler, mas ainda não foram verificados.
+  </p>
 
   <h2>Bun</h2>
   <p lang="en">

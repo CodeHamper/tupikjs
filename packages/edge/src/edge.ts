@@ -1,7 +1,7 @@
 import type { RuntimeBindings } from '@tupik/core';
 import type { EdgeApp, EdgeHandler, EdgeWorker, EdgeWorkerHandlers, QueueBatchHandler, QueueConsumer } from './types.js';
 
-/** Zero-conversion Fetch adapter for Edge runtimes (Cloudflare, Fastly, Deno). */
+/** Zero-conversion Fetch adapter for Edge runtimes (Cloudflare Workers and Deno verified; Fastly not verified yet). */
 export function toEdgeHandler<TEnv = unknown>(app: EdgeApp): EdgeHandler<TEnv> {
   return (request, env, executionCtx) => app.fetch(request, env, executionCtx);
 }
@@ -46,7 +46,8 @@ function errorName(error: unknown): string {
 
 /**
  * Typed access to Worker bindings from a handler: `getEnv<Env>(ctx).MY_KV`.
- * Throws when the runtime did not provide an `env` (Deno, Fastly, tests).
+ * Throws when the runtime did not provide an `env` (Fastly, tests). On Deno, `Deno.serve` passes its
+ * `ServeHandlerInfo` (`remoteAddr`, `completed`) in that position, so `env` is that object.
  */
 export function getEnv<TEnv>(ctx: { readonly runtime: RuntimeBindings }): TEnv {
   const env = ctx.runtime.env;

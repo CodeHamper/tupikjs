@@ -184,6 +184,37 @@ test('cada página declara alternates hreflang en / pt-BR no domínio canônico'
   }
 });
 
+/** Caminho do PNG de compartilhamento de uma página: '/' → '/og/index.png', '/docs/router/' → '/og/docs/router.png'. */
+function ogImagePath(htmlPath) {
+  const slug = publicPath(htmlPath).replace(/^\/+|\/+$/g, '');
+  return `/og/${slug === '' ? 'index' : slug}.png`;
+}
+
+test('cada página declara og:image 1200x630 própria e twitter:card summary_large_image', () => {
+  for (const path of allHtmlPaths) {
+    const html = readDistHtml(path);
+    const image = `https://tupik.pages.dev${ogImagePath(path)}`;
+    assert.ok(html.includes(`property="og:image" content="${image}"`), `og:image ${image} ausente em ${path}`);
+    assert.ok(html.includes('property="og:image:width" content="1200"'), `og:image:width ausente em ${path}`);
+    assert.ok(html.includes('property="og:image:height" content="630"'), `og:image:height ausente em ${path}`);
+    assert.ok(html.includes('property="og:image:type" content="image/png"'), `og:image:type ausente em ${path}`);
+    assert.match(html, /property="og:image:alt" content="[^"]+"/, `og:image:alt ausente em ${path}`);
+    assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), `twitter:card ausente em ${path}`);
+    assert.ok(html.includes(`name="twitter:image" content="${image}"`), `twitter:image ausente em ${path}`);
+  }
+});
+
+test('o build gera um PNG 1200x630 para cada página', () => {
+  for (const path of allHtmlPaths) {
+    const file = join(distDir, ogImagePath(path));
+    assert.ok(existsSync(file), `imagem de compartilhamento ausente: ${ogImagePath(path)}`);
+    const png = readFileSync(file);
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${ogImagePath(path)} não é PNG`);
+    // IHDR: largura e altura em big-endian nos bytes 16 a 23.
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], `${ogImagePath(path)} fora de 1200x630`);
+  }
+});
+
 test('o GitHub aponta apenas para github.com/CodeHamper/tupikjs', () => {
   for (const path of allHtmlPaths) {
     const html = readDistHtml(path);
@@ -930,9 +961,10 @@ test('home: âncoras e runtimes com status verificado ou não testado', () => {
     assert.match(html, new RegExp('<section[^>]+id="' + id + '"'), 'seção #' + id + ' ausente');
   }
   const runtimes = html.match(/<section[^>]*id="runtimes"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 3);
+  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 4);
   assert.equal((runtimes.match(/data-runtime-status="untested"/g) ?? []).length, 1);
-  assert.match(runtimes, /Deno/);
+  assert.match(runtimes, /Deno 2\.9\.6/);
+  assert.match(runtimes, /Fastly/);
   assert.match(runtimes, /Node\.js 22\/24/);
 });
 
@@ -1397,14 +1429,14 @@ const pageExpectations = {
     pt: ['Validação na rota', 'Validação avulsa', 'Serializer compilado'],
   },
   'docs/node/index.html': {
-    shared: ['serve(', '@tupik/node', 'bodyLimit', 'Fast-path', 'dispatch'],
-    en: ['Request path', 'without allocating a native undici'],
-    pt: ['Caminho da requisição', 'sem alocar um'],
+    shared: ['serve(', '@tupik/node', 'bodyLimit', 'Fast-path', 'dispatch', 'upgradeWebSocket', 'dispatchUpgrade', 'maxPayload', 'idleTimeout', 'closeTimeout', 'permessage-deflate', '1009', '426'],
+    en: ['Request path', 'without allocating a native undici', 'run before the 101'],
+    pt: ['Caminho da requisição', 'sem alocar um', 'rodam antes do 101'],
   },
   'docs/edge-bun/index.html': {
-    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv', 'scheduled', 'retryDelaySeconds', 'onError', 'setReject', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike', 'MessageLike', 'ForwardableEmailMessageLike', 'EdgeWorkerHandlers'],
-    en: ['Bindings reach handlers', 'or, with full control over Bun.serve', 'Only the handlers you pass are exported', 'never the body'],
-    pt: ['Os bindings chegam aos', 'ou, com controle total do Bun.serve', 'Só os handlers passados são exportados', 'nunca o corpo'],
+    shared: ['toEdgeHandler', 'createEdgeWorker', 'createBunHandler', 'serveBun', 'getEnv', 'scheduled', 'retryDelaySeconds', 'onError', 'setReject', 'QueueConsumer', 'QueueFailure', 'ScheduledControllerLike', 'MessageBatchLike', 'MessageLike', 'ForwardableEmailMessageLike', 'EdgeWorkerHandlers', 'Deno.serve', 'Deno 2.9.6', 'ServeHandlerInfo', 'Deno.env', 'smoke:deno'],
+    en: ['Bindings reach handlers', 'not verified yet', 'or, with full control over Bun.serve', 'Only the handlers you pass are exported', 'never the body'],
+    pt: ['Os bindings chegam aos', 'ainda não foram verificados', 'ou, com controle total do Bun.serve', 'Só os handlers passados são exportados', 'nunca o corpo'],
   },
   'docs/client/index.html': {
     shared: ['createClient', 'streamSse', 'createWebSocket', 'createRpcProxy', 'createTypedClient'],
@@ -1899,5 +1931,78 @@ test('cada página nova tem o par PT-BR completo, sem "mesmo texto do inglês"',
   for (const path of allHtmlPaths) {
     const pt = textInLang(readDistHtml(path), 'pt-BR');
     assert.doesNotMatch(pt, /Mesmo (?:código|exemplo) d[ao] (?:exemplo|versão) em inglês|same as (?:the )?EN/i, `tradução pendente em ${path}`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Busca (Pagefind): campo no header das docs e índice estático por idioma
+// ---------------------------------------------------------------------------
+
+const guideHtmlPaths = allHtmlPaths.filter((path) => path !== 'index.html' && path !== 'docs/index.html');
+
+test('as páginas de /docs/ trazem o campo de busca no header; a home não', () => {
+  for (const path of docHtmlPaths()) {
+    const html = readDistHtml(path);
+    const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.match(header, /<div class="docs-search" role="search"[^>]*data-aria-pt="Buscar na documentação"/, `busca ausente no header de ${path}`);
+    assert.match(header, /<label class="visually-hidden" for="docs-search-input">/, `label da busca ausente em ${path}`);
+    assert.match(header, /<input id="docs-search-input"[^>]*role="combobox"[^>]*aria-controls="docs-search-results"[^>]*aria-keyshortcuts="\/"/, `combobox da busca incompleto em ${path}`);
+    assert.match(header, /id="docs-search-results"[^>]*role="listbox"/, `lista de resultados ausente em ${path}`);
+  }
+  assert.doesNotMatch(readDistHtml('index.html'), /docs-search-input/);
+});
+
+test('só o artigo de cada guia entra no índice (header, sidebar, TOC e footer ficam de fora)', () => {
+  for (const path of guideHtmlPaths) {
+    const html = readDistHtml(path);
+    const bodies = html.match(/data-pagefind-body/g) ?? [];
+    assert.equal(bodies.length, 1, `esperado um data-pagefind-body em ${path}`);
+    const article = html.match(/<article class="docs-guide"[^>]*>/)?.[0] ?? '';
+    assert.match(article, /data-pagefind-body/, `data-pagefind-body fora do artigo em ${path}`);
+    assert.match(article, /data-title-en="[^"]+" data-title-pt="[^"]+"/, `títulos do índice ausentes em ${path}`);
+    assert.match(html, /<p class="docs-guide__eyebrow" data-pagefind-ignore>/, `eyebrow indexado em ${path}`);
+  }
+  for (const path of ['index.html', 'docs/index.html']) {
+    assert.doesNotMatch(readDistHtml(path), /data-pagefind-body/, `${path} não deveria entrar no índice`);
+  }
+});
+
+test('o build gera o índice Pagefind com um idioma por variante e todas as páginas de guia', () => {
+  const entry = JSON.parse(readFileSync(join(distDir, 'pagefind', 'pagefind-entry.json'), 'utf8'));
+  assert.ok(existsSync(join(distDir, 'pagefind', 'pagefind.js')), 'pagefind.js ausente');
+  assert.deepEqual(Object.keys(entry.languages).sort(), ['en', 'pt-br']);
+  assert.equal(entry.languages.en.page_count, guideHtmlPaths.length);
+  assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length);
+});
+
+/** Roda o pagefind.js do build no Node, com o <html lang> pedido e fetch lendo de dist/. */
+async function searchIndex(lang, query) {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => new Response(readFileSync(fileURLToPath(String(url))));
+  globalThis.document = { currentScript: null, querySelector: () => ({ getAttribute: () => lang }) };
+  try {
+    // Query string diferente = instância nova do módulo, com o idioma desta chamada.
+    const pagefind = await import(`${new URL(`file://${join(distDir, 'pagefind', 'pagefind.js')}`).href}?lang=${lang}`);
+    const response = await pagefind.search(query);
+    return Promise.all(response.results.map((result) => result.data()));
+  } finally {
+    globalThis.fetch = realFetch;
+    delete globalThis.document;
+  }
+}
+
+test('a busca encontra "classify" e "BOLA" nos dois idiomas, com links e títulos do idioma', async () => {
+  for (const [lang, suffix, title] of [
+    ['en', '/', 'Security model'],
+    ['pt-BR', '/?lang=pt-BR', 'Modelo de segurança'],
+  ]) {
+    for (const query of ['classify', 'BOLA']) {
+      const results = await searchIndex(lang, query);
+      assert.ok(results.length > 0, `"${query}" sem resultado em ${lang}`);
+      assert.ok(results.every((result) => result.url.endsWith(suffix)), `URLs de ${lang} sem ${suffix} para "${query}"`);
+      if (query === 'BOLA') {
+        assert.ok(results.some((result) => result.url.endsWith(`/docs/security${suffix}`) && result.meta.title === title), `"BOLA" não acha ${title}`);
+      }
+    }
   }
 });

@@ -1,17 +1,16 @@
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createWebSocket } from '@tupik/client';
 import type { ReconnectingWebSocket, WebSocketEventType } from '@tupik/client';
 import { serve } from '@tupik/node';
 import { afterAll, describe, expect, it } from 'vitest';
-import WebSocket from 'ws';
 import type { ChatEvent } from '../src/hub.js';
-import { attachWebSockets } from '../src/websocket.js';
 import { BEARERS, realtime } from './support.js';
 
 const { app, hub } = realtime();
 const server = serve(app, { port: 0 });
-attachWebSockets(server, app, hub);
 await once(server, 'listening');
 const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`;
 
@@ -20,9 +19,11 @@ afterAll(() => {
   server.close();
 });
 
-/** Node's built-in WebSocket cannot send headers; `ws` can, like a mobile or server client. */
+/** Node's built-in client (undici) takes `headers` as a non-standard option, like a mobile or server client. */
+const NodeWebSocket = globalThis.WebSocket as unknown as new (url: string, init?: { headers?: Record<string, string> }) => WebSocket;
+
 function signedIn(bearer: string) {
-  return class extends WebSocket {
+  return class extends NodeWebSocket {
     constructor(address: string) {
       super(address, { headers: { authorization: bearer } });
     }
@@ -63,8 +64,18 @@ describe('WebSocket', () => {
     socket.close();
   });
 
-  it('refuses the upgrade without a principal', async () => {
-    const [error] = (await once(new WebSocket(url), 'error')) as [Error];
-    expect(error.message).toContain('401');
+  it('refuses the upgrade with 401 without a principal', async () => {
+    // `node:http` shows the status of the refused handshake (the browser API only reports an error).
+    const request = httpRequest(url.replace('ws:', 'http:'), {
+      headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' },
+    });
+    request.end();
+    const [response] = (await once(request, 'response')) as [IncomingMessage];
+    expect(response.statusCode).toBe(401);
+    response.resume();
+
+    const socket = new NodeWebSocket(url);
+    await new Promise((resolve) => socket.addEventListener('error', resolve, { once: true }));
+    expect(socket.readyState).toBe(socket.CLOSED);
   });
 });

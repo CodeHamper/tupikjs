@@ -40,8 +40,11 @@ export const exampleApps: readonly ExampleApp[] = [
   ),
   example(
     'realtime',
-    l('Node.js. SSE that resumes from <code>Last-Event-ID</code> and WebSocket, both with client reconnection.', 'Node.js. SSE que retoma do <code>Last-Event-ID</code> e WebSocket, os dois com reconexão no cliente.'),
-    ['client'],
+    l(
+      'Node.js. SSE that resumes from <code>Last-Event-ID</code> and a WebSocket upgraded natively by <code>upgradeWebSocket</code> (no <code>ws</code> library), behind the same <code>access</code> and rate limit, both with client reconnection.',
+      'Node.js. SSE que retoma do <code>Last-Event-ID</code> e WebSocket com upgrade nativo pelo <code>upgradeWebSocket</code> (sem a biblioteca <code>ws</code>), atrás do mesmo <code>access</code> e rate limit, os dois com reconexão no cliente.',
+    ),
+    ['node', 'client'],
   ),
   example(
     'hono-mount',

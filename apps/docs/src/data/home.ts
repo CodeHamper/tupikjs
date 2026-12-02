@@ -164,7 +164,14 @@ export const runtimes: readonly Runtime[] = [
     note: l('Verified on Workers: fetch(request, env, ctx) goes straight into the app.', 'Verificado no Workers: fetch(request, env, ctx) entra direto no app.'),
   },
   {
-    name: 'Deno & Fastly',
+    name: 'Deno',
+    pkg: '@tupik/edge',
+    entry: 'Deno.serve(toEdgeHandler(app))',
+    status: 'verified',
+    note: l('Verified on Deno 2.9.6 by a real smoke test; read configuration with Deno.env.', 'Verificado no Deno 2.9.6 por um smoke test real; leia a configuração com Deno.env.'),
+  },
+  {
+    name: 'Fastly',
     pkg: '@tupik/edge',
     entry: 'toEdgeHandler(app)',
     status: 'untested',
@@ -180,8 +187,8 @@ export interface PackageRow {
 export const packageRows: readonly PackageRow[] = [
   { name: '@tupik/core', role: l('Router, access rules, data classes, error catalog, modules and app', 'Roteador, regras de acesso, classes de dado, catálogo de erros, módulos e app') },
   { name: '@tupik/schema', role: l('Standard Schema v1, RFC 9457 problems, Ajv/TypeBox/typia adapters', 'Standard Schema v1, problemas RFC 9457, adaptadores Ajv/TypeBox/typia') },
-  { name: '@tupik/node', role: l('node:http driver, fast path and cluster workers', 'Driver node:http, fast path e workers de cluster') },
-  { name: '@tupik/edge', role: l('Cloudflare Workers adapter (Fetch handler)', 'Adaptador Cloudflare Workers (handler Fetch)') },
+  { name: '@tupik/node', role: l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo') },
+  { name: '@tupik/edge', role: l('Cloudflare Workers and Deno adapter (Fetch handler)', 'Adaptador Cloudflare Workers e Deno (handler Fetch)') },
   { name: '@tupik/bun', role: l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas') },
   { name: '@tupik/hono', role: l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota') },
   { name: '@tupik/client', role: l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket') },

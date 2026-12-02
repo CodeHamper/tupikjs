@@ -1,5 +1,6 @@
 import { createApp, createModule } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
+import { upgradeWebSocket } from '@tupik/node';
 import { z } from 'zod';
 import { createHub } from './hub.js';
 import type { ChatEvent, Hub } from './hub.js';
@@ -54,8 +55,24 @@ export function createRealtimeApp(options: RealtimeOptions = {}) {
         return ctx.header('content-type', 'text/event-stream').header('cache-control', 'no-store').stream(stream);
       },
     })
-    // WebSocket gate: `attachWebSockets` sends the upgrade request here, so it gets the same access rules.
-    .get('/ws', { handler: (ctx) => ({ userId: ctx.principal.id }) })
+    // WebSocket: the upgrade request runs this route like any other (rate limit, `access`), so an
+    // anonymous client gets its 401 before the handshake. `@tupik/node` switches protocols afterwards.
+    .get('/ws', {
+      handler: (ctx) => {
+        const userId = ctx.principal.id;
+        let unsubscribe = (): void => {};
+        return upgradeWebSocket(ctx, {
+          open: (ws) => {
+            unsubscribe = hub.subscribe((event) => ws.send(JSON.stringify(event)), () => ws.close(1012, 'restarting'));
+          },
+          message: (_ws, data) => {
+            const text = MessageText.safeParse(String(data));
+            if (text.success) hub.publish(userId, text.data);
+          },
+          close: () => unsubscribe(),
+        }, { maxPayload: 4096 });
+      },
+    })
     .post('/messages', {
       schema: { body: z.object({ text: MessageText }) },
       handler: (ctx) => ctx.status(201).json(hub.publish(ctx.principal.id, ctx.body.text)),

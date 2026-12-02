@@ -1,5 +1,24 @@
 # @tupik/node
 
+## 1.2.0
+
+### Minor Changes
+
+- `@tupik/node` upgrades WebSocket connections natively (RFC 6455, no new dependency). A route accepts the upgrade
+  with `upgradeWebSocket(ctx, { open, message, close, error }, options)` after hooks, middleware and `access` ran, so
+  an anonymous client gets its 401 before the handshake. Options: `maxPayload` (default 1 MiB, 1009 above it),
+  `idleTimeout`, `closeTimeout`, `origin` (403 for other origins) and `protocols`. `serve` handles upgrades unless
+  another `'upgrade'` listener is attached or `webSocket: false` is passed; `dispatchUpgrade` covers custom servers.
+  `server.close()` sends 1001 to open sockets.
+
+  `@tupik/edge` is verified on Deno 2.9.6 (`Deno.serve(toEdgeHandler(app))`) by a real smoke test,
+  `pnpm --filter @tupik/edge smoke:deno`. Fastly is still not verified.
+
+### Patch Changes
+
+- Updated dependencies
+  - @tupik/core@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

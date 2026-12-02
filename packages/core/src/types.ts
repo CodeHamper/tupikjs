@@ -242,10 +242,25 @@ type SuccessSchema<TSchema extends RouteSchema> = TSchema['response'] extends in
       : never
   : never;
 
-type HandlerOutput<TResult> = [Extract<Awaited<TResult>, Response>] extends [never]
-  ? Awaited<TResult> extends void
+/**
+ * Type-cost note: most handlers return a plain object literal, which is its own
+ * output. One check answers that case (an object literal fits an index
+ * signature, an interface such as `Response` does not; `never` and `any` have
+ * every key, so `'then'` sends them down the general path too). Everything
+ * else takes the general path: `Awaited` once, then `Response` and `void`.
+ */
+type HandlerOutput<TResult> = [TResult] extends [PlainOutput]
+  ? 'then' extends keyof TResult
+    ? AwaitedOutput<Awaited<TResult>>
+    : TResult
+  : AwaitedOutput<Awaited<TResult>>;
+
+type PlainOutput = { readonly then?: undefined; readonly [key: string]: unknown };
+
+type AwaitedOutput<TOutput> = [Extract<TOutput, Response>] extends [never]
+  ? [TOutput] extends [void]
     ? undefined
-    : Awaited<TResult>
+    : TOutput
   : unknown;
 
 /**

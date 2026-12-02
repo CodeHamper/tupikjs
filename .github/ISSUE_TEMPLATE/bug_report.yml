@@ -1,0 +1,84 @@
+name: Bug report
+description: Something in Tupik does not behave as documented.
+title: '[bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Security vulnerabilities do not go here:** report them privately through
+        [GitHub Security Advisories](https://github.com/CodeHamper/tupikjs/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Tupik version
+      description: Output of `npm ls @tupik/core` (all packages share one version).
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: packages
+    attributes:
+      label: Affected packages
+      multiple: true
+      options:
+        - '@tupik/core'
+        - '@tupik/schema'
+        - '@tupik/node'
+        - '@tupik/edge'
+        - '@tupik/bun'
+        - '@tupik/hono'
+        - '@tupik/client'
+        - '@tupik/openapi'
+        - '@tupik/middleware'
+        - '@tupik/infra'
+        - '@tupik/testing'
+        - '@tupik/env'
+        - '@tupik/lint'
+        - '@tupik/mcp'
+        - '@tupik/password'
+        - create-tupik
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      options:
+        - Node.js
+        - Bun
+        - Deno
+        - Cloudflare Workers
+        - Fastly Compute
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: runtime-version
+    attributes:
+      label: Runtime and TypeScript versions
+      placeholder: Node 24.11.0, TypeScript 5.9.3
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: The smallest app or request that shows the problem. A link to a repository or a single file is best.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the full error message, the HTTP status and the response body if any.
+    validations:
+      required: true
