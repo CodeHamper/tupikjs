@@ -1,5 +1,12 @@
 # @tupik/openapi
 
+## 1.4.1
+
+### Patch Changes
+
+- Updated dependencies [42bea6e]
+  - @tupik/core@1.4.1
+
 ## 1.4.0
 
 ### Patch Changes

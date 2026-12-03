@@ -3,6 +3,15 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.4.1 (2026-12-02)
+
+- `@tupik/node` and `@tupik/uws`: JSON bodies are read once instead of through a tee (`NodeRequest` implements the
+  engine's read-once hook and keeps the bytes for later `text()`, `json()`, `body` and `clone()`). Measured on a
+  validated JSON POST with autocannon (64 connections): `@tupik/uws` from about 15k to 24k requests per second,
+  `@tupik/node` from about 10k to 13k.
+- Tooling: pnpm 10 and Changesets 3; the throughput target is now relative (at least 90% of bare `node:http` on the
+  same machine; measured 97%).
+
 ## 1.4.0 (2026-12-02)
 
 - `@tupik/middleware`: new `edgeCache`, the Workers Cache API (`caches.default`) for public reads, decided by what each

@@ -1,6 +1,6 @@
 {
   "name": "@tupik/password",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Argon2id password hashing for Tupik, compiled from Rust to WebAssembly: PHC strings, constant-time verify and needsRehash on Workers, Node.js and Bun.",
   "license": "MIT",
   "keywords": [
