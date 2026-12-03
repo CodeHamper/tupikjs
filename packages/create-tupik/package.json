@@ -1,6 +1,6 @@
 {
   "name": "create-tupik",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Scaffold a new Tupik app: pnpm create tupik.",
   "license": "MIT",
   "keywords": [

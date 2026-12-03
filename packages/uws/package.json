@@ -1,6 +1,6 @@
 {
   "name": "@tupik/uws",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "uWebSockets.js adapter for Tupik: serve a Tupik app on the uWebSockets.js HTTP server.",
   "license": "MIT",
   "keywords": [
