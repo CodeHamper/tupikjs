@@ -8,7 +8,7 @@ Security issues do not go here: follow [SECURITY.md](SECURITY.md).
 ## Setup
 
 - Node.js **22.12 or later** (CI runs 22 and 24; do not use APIs that exist only in 24).
-- pnpm **9.12.0** (pinned in `packageManager`; `corepack enable` picks it up).
+- pnpm **10.34.9** (pinned in `packageManager`; `corepack enable` picks it up).
 
 ```bash
 git clone https://github.com/CodeHamper/tupikjs.git

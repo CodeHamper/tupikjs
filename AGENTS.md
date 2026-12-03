@@ -21,7 +21,7 @@ Você atuará como Engenheiro de Software Principal de Runtimes e Metaprogramaç
 | :--- | :--- | :--- |
 | **Tamanho do Bundle (`@tupik/core`)** | `<= 18 KB` (Minified + Gzip) | `pnpm --filter @tupik/core build` |
 | **Latência do Roteador (Radix Tree)** | `< 150 ns` por rota estática / paramétrica | `pnpm bench` |
-| **Throughput Node.js HTTP** | `>= 85.000 req/sec` | `autocannon -c 100 -d 10s` |
+| **Throughput Node.js HTTP** | `>= 90%` do `node:http` puro na mesma máquina (GET JSON); meta relativa porque req/s absoluto depende do hardware | `pnpm --filter benchmarks bench` (`node.bench.ts`: os dois servidores na mesma execução, rodadas alternadas) |
 | **Cobertura de Testes** | `>= 95%` em todos os pacotes publicáveis | `pnpm test:coverage` |
 | **Alocação Node Fast-Path** | Zero alocação de `Request` nativo quando em fast-path | `node --trace-gc` |
 

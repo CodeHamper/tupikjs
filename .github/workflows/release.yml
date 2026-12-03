@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
         with:
-          version: 9.12.0
+          version: 10.34.9
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -43,22 +43,33 @@ jobs:
         run: npm install -g npm@^11.5.1 && npm -v
       - run: pnpm install --frozen-lockfile
 
+      # Pull requests opened with the default GITHUB_TOKEN do not trigger other workflows, so the
+      # "Version Packages" pull request would wait for CI forever. With a GitHub App configured
+      # (repository variable RELEASE_APP_ID and secret RELEASE_APP_PRIVATE_KEY), it is opened with the
+      # App's token and CI runs on it; without them, the default token is used as before.
+      - name: Release App token
+        id: app-token
+        if: ${{ vars.RELEASE_APP_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       # Step 1. Pending changesets: open or update the "Version Packages" pull request and stop.
       # Merging that pull request is the release decision; the next run on main publishes it.
       - name: Version Packages pull request
         id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          version: node .github/scripts/version-packages.mjs
-          commit: 'chore(release): version packages'
-          title: 'chore(release): version packages'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: node .github/scripts/version-packages.mjs
+          commit-message: 'chore(release): version packages'
+          pr-title: 'chore(release): version packages'
+          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
 
       # Step 2. No pending changesets: publish only if some package version is missing on npm.
       - name: Unpublished versions
         id: check
-        if: steps.changesets.outputs.hasChangesets == 'false'
+        if: steps.changesets.outputs.has-changesets == 'false'
         run: node .github/scripts/publish.mjs --check >> "$GITHUB_OUTPUT"
 
       # Quality gate: never publish without a green typecheck, build and test run.

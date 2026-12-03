@@ -78,12 +78,14 @@ Flow: **Version Packages pull request** (changesets/action).
 1. Contributors merge pull requests with changesets (`.changeset/*.md`).
 2. On every push to `main`, `release.yml` runs `changesets/action`. With pending changesets it opens or updates
    the pull request **`chore(release): version packages`**, whose single commit runs
-   `.github/scripts/version-packages.mjs`: `changeset version` (bumps all 16 packages in lockstep, writes the
-   `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE`. The job stops there.
+   `.github/scripts/version-packages.mjs`: `changeset version` (bumps all 17 packages in lockstep, writes the
+   `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE` and the site's `VERSION`.
+   The job stops there.
 3. **Merging that pull request is the release decision** and requires explicit maintainer authorization.
-   GitHub does not start other workflows for a pull request opened with `GITHUB_TOKEN`, so before merging, run
-   CI on it (close and reopen the pull request, or push an empty commit to its branch) so the required checks
-   below report.
+   GitHub does not start other workflows for a pull request opened with `GITHUB_TOKEN`. With the release GitHub
+   App configured (see "Release GitHub App" below) the pull request is opened with the App's token and CI runs on
+   it by itself; without it, run CI by hand (close and reopen the pull request, or push a commit to its branch)
+   so the required checks below report.
 4. The push of the merge runs `release.yml` again. With no changesets left, `.github/scripts/publish.mjs --check`
    asks npm which package versions are missing. None missing: the job ends without doing anything (this is
    every ordinary push to `main`). Something missing: `pnpm typecheck`, `pnpm build`, `pnpm test`, then each
@@ -93,7 +95,7 @@ Flow: **Version Packages pull request** (changesets/action).
 5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`); it publishes only what is
    still missing.
 
-Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm 9.12 (pinned in
+Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm (10.x, pinned in
 `packageManager`) does not support Trusted Publishing. Trusted Publishing needs npm CLI 11.5.1+ on Node 22.14+;
 the release job runs Node 24 and installs `npm@^11.5.1`. It works only on GitHub-hosted runners, and
 `repository.url` of every `package.json` must be exactly `https://github.com/CodeHamper/tupikjs.git` (it is).
@@ -107,9 +109,23 @@ for p in packages/*; do (cd "$p" && pnpm pack --pack-destination /tmp/tupik-pack
 For each tarball check: `dist/` with `.mjs`, `.d.ts` and `.d.mts`; `README.md` and `LICENSE`; no `workspace:`
 ranges in `package.json`; no tests, no source maps; `bin` files present.
 
+### Release GitHub App (optional, recommended)
+
+So that CI runs on the "Version Packages" pull request without a manual nudge:
+
+1. GitHub, organization settings, Developer settings, GitHub Apps, **New GitHub App**: any name (for example
+   `tupik-release`), no webhook, repository permissions **Contents: Read and write** and **Pull requests: Read
+   and write**, installable only on this account. Create it, generate a **private key** (a `.pem` file).
+2. Install the App on `CodeHamper/tupikjs` only.
+3. In the repository settings: variable **`RELEASE_APP_ID`** (the App ID) and secret
+   **`RELEASE_APP_PRIVATE_KEY`** (the whole `.pem`).
+
+`release.yml` then mints a short-lived token with `actions/create-github-app-token` for `changesets/action`. Without
+the variable it falls back to `GITHUB_TOKEN`.
+
 ## One-time setup on npmjs.com (maintainer)
 
-Each of the 16 packages needs its own trusted publisher. Values (case sensitive, exactly as written):
+Each of the 17 packages needs its own trusted publisher. Values (case sensitive, exactly as written):
 
 | Field | Value |
 | --- | --- |

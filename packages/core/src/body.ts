@@ -112,6 +112,12 @@ async function readJsonBranch(
     replayBody(request, bytes);
     return bytes;
   }
+  if (branch === undefined && readsBodyOnce(request)) {
+    // Driver requests (`NodeRequest`) do the same on their own: read once, then serve later reads from the bytes.
+    const bytes = await request[READ_BODY_ONCE](limit);
+    if (bytes === null) throw payloadTooLarge();
+    return bytes;
+  }
 
   const clone = branch ?? request.clone();
   if (clone.body === null) return undefined;
@@ -124,6 +130,21 @@ async function readJsonBranch(
     cancelBody(request);
     throw error;
   }
+}
+
+/**
+ * Registry key a driver's `RequestLike` implements to let the engine read its body once without a tee:
+ * `[READ_BODY_ONCE](limit)` resolves with the bytes (and keeps them for later `text()`, `json()`, `body`,
+ * `clone()`...) or with `null` when the body is larger than `limit`.
+ */
+const READ_BODY_ONCE: unique symbol = Symbol.for('tupik.readBodyOnce');
+
+interface ReadsBodyOnce {
+  [READ_BODY_ONCE](limit: number): Promise<Uint8Array | null>;
+}
+
+function readsBodyOnce(request: Request | RequestLike): request is RequestLike & ReadsBodyOnce {
+  return typeof (request as Partial<ReadsBodyOnce>)[READ_BODY_ONCE] === 'function';
 }
 
 function isNativeRequest(request: Request | RequestLike): request is Request & { body: ReadableStream<Uint8Array> } {

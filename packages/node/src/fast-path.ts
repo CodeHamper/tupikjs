@@ -11,6 +11,19 @@ export type SignalSource = AbortSignal | (() => AbortSignal);
  */
 const ACCEPTS_LIGHT_RESPONSE = Symbol.for('tupik.acceptsLightResponse');
 
+/** A one-chunk stream over a copy of `bytes`. */
+function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(bytes.slice());
+      controller.close();
+    },
+  });
+}
+
+/** Same registry key as `READ_BODY_ONCE` in `@tupik/core`: the engine reads the body once, without a tee. */
+const READ_BODY_ONCE = Symbol.for('tupik.readBodyOnce');
+
 /** Stateless (no `stream: true`), so one instance serves every request. */
 const UTF8 = new TextDecoder();
 
@@ -109,7 +122,8 @@ export function toHeaders(raw: IncomingHttpHeaders): Headers {
   return headers;
 }
 
-async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+/** Whole stream as bytes; `null` (stream cancelled) as soon as it grows past `limit`. */
+async function readAll(stream: ReadableStream<Uint8Array>, limit = Infinity): Promise<Uint8Array | null> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -117,8 +131,12 @@ async function readAll(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> 
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
       total += value.byteLength;
+      if (total > limit) {
+        reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
     }
   } finally {
     reader.releaseLock();
@@ -150,6 +168,8 @@ export class NodeRequest implements RequestLike {
   #raw: IncomingHttpHeaders;
   #headers: Headers | undefined = undefined;
   #body: ReadableStream<Uint8Array> | null;
+  /** The body, once the engine read it (`READ_BODY_ONCE`): later reads are served from these bytes. */
+  #bytes: Uint8Array | undefined = undefined;
   #used = false;
   #signal: SignalSource | undefined;
 
@@ -182,7 +202,23 @@ export class NodeRequest implements RequestLike {
   }
 
   get body(): ReadableStream<Uint8Array> | null {
+    const bytes = this.#bytes;
+    if (bytes !== undefined && this.#body === null) this.#body = streamOf(bytes);
     return this.#body;
+  }
+
+  /**
+   * Engine hook (`@tupik/core`): reads the body once, up to `limit` bytes (`null` above it), and keeps the bytes
+   * so `text()`, `json()`, `body`, `clone()` and the rest still work afterwards, without teeing the stream.
+   */
+  async [READ_BODY_ONCE](limit: number): Promise<Uint8Array | null> {
+    if (this.#used || this.#bytes !== undefined) throw new TypeError('Body has already been read');
+    const body = this.#body;
+    const bytes = body === null ? new Uint8Array(0) : await readAll(body, limit);
+    if (bytes === null) return null;
+    this.#bytes = bytes;
+    this.#body = null;
+    return bytes;
   }
 
   get bodyUsed(): boolean {
@@ -237,7 +273,9 @@ export class NodeRequest implements RequestLike {
   clone(): NodeRequest {
     if (this.#used) throw new TypeError('Request.clone: Body has already been consumed.');
     let branch: ReadableStream<Uint8Array> | null = null;
-    if (this.#body !== null) {
+    if (this.#bytes !== undefined && (this.#body === null || !this.#body.locked)) {
+      branch = streamOf(this.#bytes);
+    } else if (this.#body !== null) {
       const [mine, theirs] = this.#body.tee();
       this.#body = mine;
       branch = theirs;
@@ -254,7 +292,10 @@ export class NodeRequest implements RequestLike {
   toRequest(): Request {
     // `duplex` is required by fetch for stream bodies but missing from the DOM lib.
     const init: RequestInit & { duplex?: 'half' } = { method: this.method, headers: this.headers, signal: this.signal };
-    if (this.#body !== null) {
+    if (this.#bytes !== undefined) {
+      if (this.#used) throw new TypeError('Request: Body has already been consumed.');
+      init.body = this.#bytes.slice();
+    } else if (this.#body !== null) {
       if (this.#used) throw new TypeError('Request: Body has already been consumed.');
       init.body = this.#body;
       init.duplex = 'half';
@@ -267,10 +308,11 @@ export class NodeRequest implements RequestLike {
   }
 
   #consume(): Promise<Uint8Array> {
-    if (this.#used) return Promise.reject(new TypeError('Body is unusable: Body has already been read'));
+    if (this.#used || this.#body?.locked === true) return Promise.reject(new TypeError('Body is unusable: Body has already been read'));
     this.#used = true;
+    if (this.#bytes !== undefined) return Promise.resolve(this.#bytes);
     const body = this.#body;
     if (body === null) return Promise.resolve(new Uint8Array(0));
-    return readAll(body);
+    return readAll(body) as Promise<Uint8Array>;
   }
 }
