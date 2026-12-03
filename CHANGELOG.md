@@ -3,6 +3,19 @@
 All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
 package's `CHANGELOG.md`.
 
+## 1.4.0 (2026-12-02)
+
+- `@tupik/middleware`: new `edgeCache`, the Workers Cache API (`caches.default`) for public reads, decided by what each
+  route declares. Only `GET`s of `access: 'public'` routes without authentication and without `pii`, `health` or
+  `secret` response fields, from requests without `authorization` or `cookie`, are served from or stored in the
+  cache; 200s are stored with `s-maxage` through `waitUntil`, and a hit answers before the handler runs.
+- `@tupik/core`: `getRouteMeta(ctx)` exposes the matched route's meta (access, auth, data classes, tags) to middleware.
+- `@tupik/uws`: `upgradeWebSocket` works on `serveUws` with the `@tupik/node` contract: the upgrade runs the whole
+  pipeline before the 101, so an anonymous client gets its 401 as plain HTTP. `@tupik/node` exports `takeUpgrade`,
+  `UPGRADE_STATUS` and `AcceptedUpgrade` for other drivers.
+- `@tupik/edge` and the site: a Cloudflare guide for the edge cache, D1 read replicas (Sessions API) and Smart
+  Placement.
+
 ## 1.3.0 (2026-12-02)
 
 - New `@tupik/uws`: serve a Tupik app on uWebSockets.js (`serveUws`, `createUwsHandler`) with the same request
