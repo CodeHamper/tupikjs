@@ -1,0 +1,40 @@
+name: Metrics
+
+on:
+  schedule:
+    # 00:20 UTC: yesterday is complete, today is still partial and is not collected.
+    - cron: '20 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: npm-downloads
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: Collect npm downloads
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fetch npm downloads
+        run: node apps/docs/scripts/fetch-downloads.mjs
+      - name: Commit and push when the data changed
+        run: |
+          if [ -z "$(git status --porcelain -- apps/docs/src/data/downloads.json)" ]; then
+            echo "No download changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/docs/src/data/downloads.json
+          git commit -m "chore(metrics): update npm downloads"
+          git push

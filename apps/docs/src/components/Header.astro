@@ -4,7 +4,7 @@ import Mascot from './Mascot.astro';
 import { REPO_URL, VERSION } from '../data/site';
 
 interface Props {
-  current?: 'home' | 'docs';
+  current?: 'home' | 'docs' | 'metrics';
 }
 
 const { current } = Astro.props;
@@ -12,6 +12,7 @@ const links = [
   { href: '/docs/', label: 'Docs', key: 'docs' },
   { href: '/#runtimes', label: 'Runtimes', key: 'runtimes' },
   { href: '/#benchmarks', label: 'Benchmarks', key: 'benchmarks' },
+  { href: '/metrics/', label: 'Metrics', key: 'metrics' },
   { href: '/#packages', label: 'Packages', key: 'packages' },
 ] as const;
 ---

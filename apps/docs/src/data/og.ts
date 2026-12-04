@@ -34,6 +34,13 @@ export const ogCards: readonly OgCard[] = [
     label: 'TypeScript web framework',
   },
   {
+    path: '/metrics/',
+    eyebrow: '$ npm downloads',
+    title: 'Downloads, measured by npm.',
+    subtitle: 'Daily download counts for every public Tupik package, collected once a day and rebuilt into this page.',
+    label: 'Metrics',
+  },
+  {
     path: '/docs/',
     eyebrow: '$ ls docs/',
     title: docsIndexMeta.title.en,
