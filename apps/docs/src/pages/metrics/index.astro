@@ -1,0 +1,349 @@
+---
+import Layout from '../../components/Layout.astro';
+import T from '../../components/T.astro';
+import downloads from '../../data/downloads.json';
+import { l } from '../../data/i18n';
+
+interface DayPoint {
+  day: string;
+  downloads: number;
+}
+
+interface PackageDownloads {
+  name: string;
+  created: string;
+  total: number;
+  daily: DayPoint[];
+}
+
+interface DownloadsData {
+  updatedAt: string;
+  through: string;
+  source: string;
+  historyDays: number;
+  packages: PackageDownloads[];
+}
+
+const data = downloads as DownloadsData;
+const packages = data.packages;
+
+const number = new Intl.NumberFormat('en-US');
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+const shift = (day: string, delta: number) => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+};
+
+/** Soma os downloads de uma janela de `days` dias terminando `endOffset` dias antes de `through`. */
+const sumWindow = (pkg: PackageDownloads, days: number, endOffset = 0) => {
+  const end = shift(data.through, -endOffset);
+  const start = shift(end, -(days - 1));
+  return pkg.daily.reduce((sum, point) => (point.day >= start && point.day <= end ? sum + point.downloads : sum), 0);
+};
+
+const siteByDay = new Map<string, number>();
+for (const pkg of packages) {
+  for (const point of pkg.daily) {
+    siteByDay.set(point.day, (siteByDay.get(point.day) ?? 0) + point.downloads);
+  }
+}
+const siteDays = [...siteByDay.entries()]
+  .sort(([a], [b]) => a.localeCompare(b))
+  .map(([day, count]) => ({ day, downloads: count }));
+const chartDays = siteDays.slice(-30);
+const firstDay = siteDays[0]?.day ?? data.through;
+const previousDay = shift(data.through, -1);
+
+const totalAll = packages.reduce((sum, pkg) => sum + pkg.total, 0);
+const total30 = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 30), 0);
+const lastDay = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 1), 0);
+const previousDayTotal = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 1, 1), 0);
+
+const pctChange = (current: number, previous: number) =>
+  previous > 0 ? ((current - previous) / previous) * 100 : null;
+const trendClass = (value: number | null) =>
+  value === null ? 'trend--none' : value > 0.05 ? 'trend--up' : value < -0.05 ? 'trend--down' : 'trend--flat';
+const trendText = (value: number | null) =>
+  value === null ? 'n/a' : `${value > 0 ? '↑' : value < 0 ? '↓' : '→'} ${Math.abs(value).toFixed(1)}%`;
+
+const dayChange = pctChange(lastDay, previousDayTotal);
+
+const rows = packages
+  .map((pkg) => {
+    const spark = pkg.daily.slice(-30);
+    const sparkMax = Math.max(1, ...spark.map((point) => point.downloads));
+    const sparkWidth = 88;
+    const sparkHeight = 22;
+    const sparkPad = 2;
+    const sparkPoints = spark
+      .map((point, index) => {
+        const x =
+          spark.length === 1
+            ? sparkPad + (sparkWidth - sparkPad * 2) / 2
+            : sparkPad + (index / (spark.length - 1)) * (sparkWidth - sparkPad * 2);
+        const y = sparkHeight - sparkPad - (point.downloads / sparkMax) * (sparkHeight - sparkPad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(' ');
+    return {
+      ...pkg,
+      last: sumWindow(pkg, 1),
+      week: sumWindow(pkg, 7),
+      month: sumWindow(pkg, 30),
+      change: pctChange(sumWindow(pkg, 1), sumWindow(pkg, 1, 1)),
+      sparkPoints,
+    };
+  })
+  .sort((a, b) => b.total - a.total);
+
+const chartMax = Math.max(1, ...chartDays.map((point) => point.downloads));
+const chartConfigs = [
+  { id: 'desktop', width: 720, height: 260, pad: { left: 56, right: 18, top: 20, bottom: 36 } },
+  { id: 'mobile', width: 360, height: 220, pad: { left: 46, right: 12, top: 16, bottom: 32 } },
+];
+const charts = chartConfigs.map((config) => {
+  const plotWidth = config.width - config.pad.left - config.pad.right;
+  const plotHeight = config.height - config.pad.top - config.pad.bottom;
+  const points = chartDays.map((point, index) => ({
+    ...point,
+    x:
+      chartDays.length === 1
+        ? config.pad.left + plotWidth / 2
+        : config.pad.left + (index / (chartDays.length - 1)) * plotWidth,
+    y: config.pad.top + (1 - point.downloads / chartMax) * plotHeight,
+  }));
+  const linePath = points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+    .join(' ');
+  const baseline = (config.pad.top + plotHeight).toFixed(1);
+  const areaPath = points.length
+    ? `M${points[0]?.x.toFixed(1)},${baseline} ${points
+        .map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+        .join(' ')} L${points[points.length - 1]?.x.toFixed(1)},${baseline} Z`
+    : '';
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
+    y: config.pad.top + ratio * plotHeight,
+    value: Math.round(chartMax * (1 - ratio)),
+  }));
+  const xLabelIndices = [
+    ...new Set([0, Math.floor((chartDays.length - 1) / 2), chartDays.length - 1]),
+  ].filter((index) => index >= 0);
+  return { ...config, points, linePath, areaPath, baseline, gridLines, xLabelIndices, lastPoint: points[points.length - 1] };
+});
+
+const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
+---
+
+<Layout
+  title={l('Metrics · Tupik', 'Métricas · Tupik')}
+  description={l(
+    'Daily npm downloads for every public Tupik package, collected from the npm registry and updated once a day.',
+    'Downloads diários no npm de todos os pacotes públicos do Tupik, coletados do registry e atualizados uma vez por dia.',
+  )}
+  path="/metrics/"
+  current="metrics"
+>
+  <section class="metrics-page" aria-labelledby="metrics-title">
+    <p class="metrics-page__eyebrow">$ npm downloads</p>
+    <h1 id="metrics-title"><T en="Metrics" pt="Métricas" /></h1>
+    <p class="metrics-page__intro">
+      <T
+        en="Downloads for every public package, straight from the npm registry. The data is collected once a day; the page is rebuilt from the same versioned JSON."
+        pt="Downloads de todos os pacotes públicos, direto do registry do npm. Os dados são coletados uma vez por dia; a página é reconstruída a partir do mesmo JSON versionado."
+      />
+    </p>
+
+    <ul class="metrics__grid metrics-page__stats">
+      <li class="metric">
+        <span class="metric__value">{number.format(totalAll)}</span>
+        <span class="metric__label"><T en="All-time downloads" pt="Downloads históricos" /></span>
+        <span class="metric__condition"><T en="Sum across every package" pt="Soma de todos os pacotes" /></span>
+      </li>
+      <li class="metric">
+        <span class="metric__value">{number.format(total30)}</span>
+        <span class="metric__label"><T en="Last 30 days" pt="Últimos 30 dias" /></span>
+        <span class="metric__condition"><T en="Rolling window" pt="Janela móvel" /></span>
+      </li>
+      <li class="metric">
+        <span class="metric__value">{number.format(lastDay)}</span>
+        <span class="metric__label"><T en="Last day" pt="Último dia" /></span>
+        <span class="metric__condition"><code>{data.through}</code></span>
+      </li>
+      <li class="metric">
+        <span class:list={['metric__value', 'metric--trend', trendClass(dayChange)]}>{trendText(dayChange)}</span>
+        <span class="metric__label"><T en="Day over day" pt="Variação diária" /></span>
+        <span class="metric__condition">
+          <T en="Compared with" pt="Comparado com" /> <code>{previousDay}</code>
+        </span>
+      </li>
+    </ul>
+
+    <section class="downloads-panel" aria-labelledby="downloads-chart-title">
+      <header class="section-head">
+        <h2 id="downloads-chart-title"><T en="Downloads per day" pt="Downloads por dia" /></h2>
+      </header>
+      <p class="downloads-panel__meta">
+        <T en="All packages combined ·" pt="Todos os pacotes somados ·" />
+        <code>{firstDay}</code> → <code>{data.through}</code>
+      </p>
+
+      <div class="downloads-chart">
+        {
+          charts.map((chart) => (
+            <svg
+              class={`downloads-chart__svg downloads-chart__svg--${chart.id}`}
+              viewBox={`0 0 ${chart.width} ${chart.height}`}
+              role="img"
+              aria-labelledby={`downloads-chart-${chart.id}-title downloads-chart-${chart.id}-desc`}
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <title id={`downloads-chart-${chart.id}-title`}>Downloads per day / Downloads por dia</title>
+              <desc id={`downloads-chart-${chart.id}-desc`}>
+                Daily npm downloads for all public Tupik packages, from {firstDay} to {data.through}. Downloads diários no npm de todos os pacotes públicos do Tupik, de {firstDay} a {data.through}.
+              </desc>
+              <defs>
+                <linearGradient id={`downloads-area-fill-${chart.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--signal)" stop-opacity="0.32"></stop>
+                  <stop offset="100%" stop-color="var(--signal)" stop-opacity="0.02"></stop>
+                </linearGradient>
+              </defs>
+              {chart.gridLines.map((line) => (
+                <>
+                  <line
+                    class="downloads-chart__grid"
+                    x1={chart.pad.left}
+                    x2={chart.width - chart.pad.right}
+                    y1={line.y}
+                    y2={line.y}
+                  />
+                  <text class="downloads-chart__label" x={chart.pad.left - 10} y={line.y + 4} text-anchor="end">
+                    {compact.format(line.value)}
+                  </text>
+                </>
+              ))}
+              <path
+                class="downloads-chart__area"
+                d={chart.areaPath}
+                fill={`url(#downloads-area-fill-${chart.id})`}
+              ></path>
+              <path class="downloads-chart__line" d={chart.linePath}></path>
+              {chart.lastPoint && (
+                <circle
+                  class="downloads-chart__dot"
+                  cx={chart.lastPoint.x}
+                  cy={chart.lastPoint.y}
+                  r="4"
+                ></circle>
+              )}
+              {chart.xLabelIndices.map((index) => {
+                const point = chart.points[index];
+                return point ? (
+                  <text
+                    class="downloads-chart__label"
+                    x={point.x}
+                    y={chart.height - 12}
+                    text-anchor={index === 0 ? 'start' : index === chart.points.length - 1 ? 'end' : 'middle'}
+                  >
+                    {point.day.slice(5)}
+                  </text>
+                ) : null;
+              })}
+            </svg>
+          ))
+        }
+      </div>
+
+      <details class="downloads-chart__data">
+        <summary><T en="View the data table" pt="Ver a tabela de dados" /></summary>
+        <div class="downloads-table-wrap">
+          <table class="downloads-table downloads-table--compact">
+            <thead>
+              <tr>
+                <th scope="col"><T en="Day" pt="Dia" /></th>
+                <th scope="col" class="downloads-table__num"><T en="Downloads" pt="Downloads" /></th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                [...chartDays].reverse().map((point) => (
+                  <tr>
+                    <td><code>{point.day}</code></td>
+                    <td class="downloads-table__num">{number.format(point.downloads)}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="downloads-panel" aria-labelledby="downloads-table-title">
+      <header class="section-head">
+        <h2 id="downloads-table-title"><T en="By package" pt="Por pacote" /></h2>
+      </header>
+      <p class="downloads-panel__meta">
+        <T
+          en="Last day, 7 and 30 days, all-time total and the day-over-day change. The sparkline follows the same window as the chart."
+          pt="Último dia, 7 e 30 dias, total histórico e a variação dia a dia. A sparkline segue a mesma janela do gráfico."
+        />
+      </p>
+
+      <div class="downloads-table-wrap">
+        <table class="downloads-table" aria-labelledby="downloads-table-title">
+          <thead>
+            <tr>
+              <th scope="col"><T en="Package" pt="Pacote" /></th>
+              <th scope="col" class="downloads-table__num"><T en="Last day" pt="Último dia" /></th>
+              <th scope="col" class="downloads-table__num"><T en="7 days" pt="7 dias" /></th>
+              <th scope="col" class="downloads-table__num"><T en="30 days" pt="30 dias" /></th>
+              <th scope="col" class="downloads-table__num"><T en="Total" pt="Total" /></th>
+              <th scope="col" class="downloads-table__num"><T en="Day over day" pt="Dia a dia" /></th>
+              <th scope="col"><T en="Last 30 days" pt="Últimos 30 dias" /></th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              rows.map((row) => (
+                <tr>
+                  <th scope="row">
+                    <a href={`https://www.npmjs.com/package/${row.name}`}><code>{row.name}</code></a>
+                  </th>
+                  <td class="downloads-table__num">{number.format(row.last)}</td>
+                  <td class="downloads-table__num">{number.format(row.week)}</td>
+                  <td class="downloads-table__num">{number.format(row.month)}</td>
+                  <td class="downloads-table__num">{number.format(row.total)}</td>
+                  <td class:list={['downloads-table__num', 'metric--trend', trendClass(row.change)]}>
+                    {trendText(row.change)}
+                  </td>
+                  <td class="downloads-table__spark">
+                    <svg
+                      viewBox="0 0 88 22"
+                      width="88"
+                      height="22"
+                      aria-hidden="true"
+                      focusable="false"
+                      preserveAspectRatio="none"
+                    >
+                      <polyline class="downloads-spark__line" points={row.sparkPoints}></polyline>
+                    </svg>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="metrics-page__source">
+      <T
+        en="Source: npm downloads API. Collected daily at 00:20 UTC. History since"
+        pt="Fonte: npm downloads API. Coleta diária às 00:20 UTC. Histórico desde"
+      />
+      <code>{firstDay}</code>. <T en="Data updated" pt="Dados atualizados" /> <code>{updated}</code>.
+    </p>
+  </section>
+</Layout>

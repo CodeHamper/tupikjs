@@ -1,6 +1,10 @@
 name: CI
 on:
   push:
+    # The daily metrics commit touches only this file; Cloudflare Pages rebuilds
+    # from the push, and there is no code to verify.
+    paths-ignore:
+      - 'apps/docs/src/data/downloads.json'
   pull_request:
 
 permissions:

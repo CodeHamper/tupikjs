@@ -1,0 +1,275 @@
+#!/usr/bin/env node
+/**
+ * Coleta os downloads diários dos pacotes públicos no npm e grava
+ * src/data/downloads.json, lido pelo build estático em /metrics/.
+ *
+ * O npm limita uma consulta de range a 18 meses, então a série completa
+ * (desde `time.created` no registry) é buscada em janelas. O total é a soma
+ * de todos os dias; o JSON guarda só os últimos HISTORY_DAYS dias, o bastante
+ * para o gráfico e as janelas de 7 e 30 dias.
+ */
+import { readFile, readdir, rename, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MONOREPO_ROOT = join(HERE, '..', '..', '..');
+const PACKAGES_DIR = join(MONOREPO_ROOT, 'packages');
+const DEFAULT_OUT = join(HERE, '..', 'src', 'data', 'downloads.json');
+
+export const HISTORY_DAYS = 180;
+const RANGE_MONTHS = 18;
+const API = 'https://api.npmjs.org/downloads';
+const REGISTRY = 'https://registry.npmjs.org';
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Data UTC de hoje no formato YYYY-MM-DD. */
+export function utcToday(now = new Date()) {
+  return now.toISOString().slice(0, 10);
+}
+
+/** Soma (ou subtrai) dias de uma data YYYY-MM-DD, sempre em UTC. */
+export function addDays(day, delta) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+function isIsoDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Divide [start, end] em janelas de no máximo `months` meses, sem sobreposição
+ * e sem buraco. O npm aceita no máximo 18 meses por consulta de range.
+ */
+export function chunkRange(start, end, months = RANGE_MONTHS) {
+  if (!isIsoDay(start) || !isIsoDay(end)) throw new Error(`invalid date range: ${start}:${end}`);
+  if (start > end) return [];
+  const chunks = [];
+  let cursor = start;
+  while (cursor <= end) {
+    const limit = new Date(`${cursor}T00:00:00Z`);
+    limit.setUTCMonth(limit.getUTCMonth() + months);
+    limit.setUTCDate(limit.getUTCDate() - 1);
+    const candidate = limit.toISOString().slice(0, 10);
+    const chunkEnd = candidate > end ? end : candidate;
+    chunks.push({ start: cursor, end: chunkEnd });
+    cursor = addDays(chunkEnd, 1);
+  }
+  return chunks;
+}
+
+/** GET JSON com algumas tentativas; 404 e outros 4xx falham na hora. */
+export async function fetchJson(url, { fetchImpl = fetch, attempts = 4, sleep = defaultSleep } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetchImpl(url, { headers: { accept: 'application/json' } });
+      if (response.ok) return await response.json();
+      const error = new Error(`GET ${url} returned HTTP ${response.status}`);
+      error.status = response.status;
+      if (response.status !== 429 && response.status < 500) throw error;
+      lastError = error;
+    } catch (error) {
+      lastError = error;
+      if (error && typeof error.status === 'number' && error.status !== 429 && error.status < 500) throw error;
+    }
+    if (attempt < attempts - 1) await sleep(500 * 2 ** attempt);
+  }
+  throw new Error(`GET ${url} failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+}
+
+/** Nomes dos pacotes públicos em packages/<name>/package.json. */
+export async function listPublicPackages(dir = PACKAGES_DIR) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const names = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    let manifest;
+    try {
+      manifest = JSON.parse(await readFile(join(dir, entry.name, 'package.json'), 'utf8'));
+    } catch {
+      continue;
+    }
+    if (typeof manifest.name === 'string' && manifest.private !== true) names.push(manifest.name);
+  }
+  return names.sort((a, b) => a.localeCompare(b));
+}
+
+/** Série diária de um pacote, de `start` a `end`, sem dias repetidos. */
+export async function fetchDaily(name, start, end, options = {}) {
+  const byDay = new Map();
+  for (const chunk of chunkRange(start, end)) {
+    const url = `${API}/range/${chunk.start}:${chunk.end}/${name}`;
+    const data = await fetchJson(url, options);
+    if (!Array.isArray(data?.downloads)) throw new Error(`unexpected downloads payload for ${name} (${chunk.start}:${chunk.end})`);
+    for (const entry of data.downloads) {
+      if (isIsoDay(entry?.day) && Number.isFinite(entry.downloads)) byDay.set(entry.day, entry.downloads);
+    }
+  }
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, downloads]) => ({ day, downloads }));
+}
+
+/** Busca um pacote: data de criação no registry, série completa e total. */
+export async function fetchPackage(name, { through, ...options } = {}) {
+  if (!isIsoDay(through)) throw new Error(`invalid through date: ${through}`);
+  const meta = await fetchJson(`${REGISTRY}/${encodeURIComponent(name)}`, options);
+  const created = typeof meta?.time?.created === 'string' ? meta.time.created.slice(0, 10) : null;
+  if (!created || !isIsoDay(created)) throw new Error(`registry has no valid time.created for ${name}`);
+  const daily = await fetchDaily(name, created, through, options);
+  const total = daily.reduce((sum, entry) => sum + entry.downloads, 0);
+  const keepFrom = addDays(through, -(HISTORY_DAYS - 1));
+  return {
+    name,
+    created,
+    total,
+    daily: daily.filter((entry) => entry.day >= keepFrom),
+  };
+}
+
+async function mapLimit(items, limit, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+/** Monta o documento gravado no build: todos os pacotes + metadados. */
+export async function buildDownloads({
+  names,
+  through,
+  fetchImpl = fetch,
+  sleep,
+  attempts,
+  concurrency = 4,
+  now = () => new Date(),
+}) {
+  const packages = await mapLimit(names, concurrency, (name) =>
+    fetchPackage(name, { through, fetchImpl, sleep, attempts }),
+  );
+  packages.sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    updatedAt: now().toISOString(),
+    through,
+    source: 'https://api.npmjs.org/downloads',
+    historyDays: HISTORY_DAYS,
+    packages,
+  };
+}
+
+/** Mescla a série antiga com a nova; o valor novo vence no mesmo dia. */
+export function mergeDaily(previous, next) {
+  const byDay = new Map();
+  for (const entry of previous ?? []) byDay.set(entry.day, entry.downloads);
+  for (const entry of next ?? []) byDay.set(entry.day, entry.downloads);
+  return [...byDay.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, downloads]) => ({ day, downloads }));
+}
+
+/**
+ * Mantém o histórico já gravado (limitado a HISTORY_DAYS) e preserva o total
+ * all-time recém-calculado. O total não pode sair da série curta: ela só tem
+ * os últimos 180 dias, enquanto `total` cobre desde a publicação.
+ */
+export function mergeDownloads(existing, next) {
+  const previous = new Map((existing?.packages ?? []).map((pkg) => [pkg.name, pkg]));
+  const keepFrom = addDays(next.through, -(HISTORY_DAYS - 1));
+  const packages = next.packages.map((pkg) => {
+    const old = previous.get(pkg.name);
+    if (!old) return pkg;
+    const daily = mergeDaily(old.daily, pkg.daily).filter((entry) => entry.day >= keepFrom);
+    return { ...pkg, daily, total: pkg.total };
+  });
+  return { ...next, packages };
+}
+
+/** Escreve o JSON de forma atômica (tmp + rename) para o build nunca ler um arquivo pela metade. */
+export async function writeDownloads(file, data) {
+  await mkdir(dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.tmp`;
+  await writeFile(tmp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  await rename(tmp, file);
+}
+
+async function readJson(file) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+export function parseArgs(argv) {
+  const options = { out: DEFAULT_OUT, today: utcToday(), concurrency: 4, help: false };
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else if (arg === '--out') {
+      options.out = argv[++index];
+    } else if (arg === '--today') {
+      options.today = argv[++index];
+    } else if (arg === '--concurrency') {
+      options.concurrency = Number(argv[++index]);
+    } else {
+      throw new Error(`unknown argument: ${arg}`);
+    }
+  }
+  if (!options.out) throw new Error('--out requires a path');
+  if (!isIsoDay(options.today)) throw new Error(`--today must be YYYY-MM-DD, got ${options.today}`);
+  if (!Number.isInteger(options.concurrency) || options.concurrency < 1) {
+    throw new Error(`--concurrency must be a positive integer, got ${options.concurrency}`);
+  }
+  return options;
+}
+
+const USAGE = `Usage: node apps/docs/scripts/fetch-downloads.mjs [options]
+
+  --out <file>          output JSON (default: apps/docs/src/data/downloads.json)
+  --today <YYYY-MM-DD>  UTC day the job runs; data is collected through the day before
+  --concurrency <n>     packages fetched in parallel (default: 4)
+  -h, --help            show this help
+`;
+
+export async function main(argv = process.argv.slice(2)) {
+  const options = parseArgs(argv);
+  if (options.help) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  const names = await listPublicPackages();
+  if (names.length === 0) throw new Error('no public packages found');
+  const through = addDays(options.today, -1);
+  const existing = await readJson(options.out);
+  const next = await buildDownloads({ names, through, concurrency: options.concurrency });
+  const data = existing ? mergeDownloads(existing, next) : next;
+  await writeDownloads(options.out, data);
+  const total = data.packages.reduce((sum, pkg) => sum + pkg.total, 0);
+  process.stdout.write(
+    `Wrote ${data.packages.length} packages through ${through} (${total.toLocaleString('en-US')} downloads) to ${options.out}\n`,
+  );
+  return 0;
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  main().catch((error) => {
+    process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  });
+}

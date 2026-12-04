@@ -1,0 +1,235 @@
+/* Página /metrics/: hero, cards de totais, gráfico SVG e tabela por pacote. */
+
+.metrics-page {
+  padding: 4.5rem 0 5rem;
+}
+
+.metrics-page__eyebrow {
+  margin: 0 0 0.9rem;
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+}
+
+.metrics-page h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+
+.metrics-page__intro {
+  max-width: 52rem;
+  margin: 1.4rem 0 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.metrics-page__stats {
+  margin: 2.75rem 0 0;
+}
+
+.metric__value.metric--trend {
+  font-size: clamp(1.7rem, 4vw, 2.6rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric--trend.trend--up {
+  color: var(--signal);
+}
+
+.metric--trend.trend--down {
+  color: var(--muted);
+}
+
+.metric--trend.trend--flat,
+.metric--trend.trend--none {
+  color: var(--muted);
+}
+
+.downloads-panel {
+  margin-top: 4rem;
+  border-top: 1px solid var(--line);
+  padding-top: 2.25rem;
+}
+
+.downloads-panel__meta {
+  max-width: 56rem;
+  margin: 0.6rem 0 1.6rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.downloads-chart {
+  border: 1px solid var(--line);
+  background: var(--ink-raised);
+  padding: 1rem 1rem 0.6rem;
+}
+
+.downloads-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Duas geometrias: a compacta evita reduzir os rótulos a ~5 px no celular. */
+.downloads-chart svg.downloads-chart__svg--mobile {
+  display: none;
+}
+
+.downloads-chart__grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.downloads-chart__label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.downloads-chart__area {
+  stroke: none;
+}
+
+.downloads-chart__line {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.downloads-chart__dot {
+  fill: var(--charge);
+  stroke: var(--ink-raised);
+  stroke-width: 2;
+}
+
+.downloads-chart__data {
+  margin-top: 1rem;
+}
+
+.downloads-chart__data summary {
+  cursor: pointer;
+  color: var(--signal);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.downloads-chart__data[open] summary {
+  margin-bottom: 0.9rem;
+}
+
+.downloads-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--ink-raised);
+}
+
+.downloads-table {
+  width: 100%;
+  min-width: 58rem;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.downloads-table th,
+.downloads-table td {
+  padding: 0.72rem 1rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.downloads-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ink-raised);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.downloads-table tbody tr:last-child th,
+.downloads-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.downloads-table tbody tr:hover {
+  background: color-mix(in srgb, var(--signal) 5%, transparent);
+}
+
+.downloads-table tbody th {
+  font-weight: 500;
+}
+
+.downloads-table tbody th a {
+  text-decoration: none;
+}
+
+.downloads-table tbody th a:hover code,
+.downloads-table tbody th a:focus-visible code {
+  color: var(--signal);
+}
+
+.downloads-table__num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.downloads-table__spark {
+  width: 118px;
+}
+
+.downloads-spark__line {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.downloads-table--compact {
+  min-width: 26rem;
+}
+
+.metrics-page__source {
+  margin: 3rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+@media (max-width: 40rem) {
+  .metrics-page {
+    padding: 3rem 0 3.5rem;
+  }
+
+  .downloads-panel {
+    margin-top: 3rem;
+    padding-top: 1.75rem;
+  }
+
+  .downloads-chart {
+    padding: 0.5rem 0.5rem 0.25rem;
+  }
+
+  .downloads-chart svg.downloads-chart__svg--desktop {
+    display: none;
+  }
+
+  .downloads-chart svg.downloads-chart__svg--mobile {
+    display: block;
+  }
+}

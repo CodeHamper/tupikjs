@@ -140,7 +140,7 @@ function docHtmlPaths() {
   ];
 }
 
-const allHtmlPaths = ['index.html', ...docHtmlPaths()];
+const allHtmlPaths = ['index.html', 'metrics/index.html', ...docHtmlPaths()];
 
 /** Caminho público (com barra final) de um HTML em dist/. */
 function publicPath(htmlPath) {
@@ -148,11 +148,11 @@ function publicPath(htmlPath) {
 }
 
 // ---------------------------------------------------------------------------
-// Build: 58 páginas (home + índice + 27 guias de topo + 29 filhos de middleware)
+// Build: 59 páginas (home + métricas + índice + 27 guias de topo + 29 filhos de middleware)
 // ---------------------------------------------------------------------------
 
-test('o build gera exatamente 58 páginas HTML', () => {
-  assert.equal(allHtmlPaths.length, 58);
+test('o build gera exatamente 59 páginas HTML', () => {
+  assert.equal(allHtmlPaths.length, 59);
   function listHtml(dir, prefix = '') {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const rel = prefix + entry.name;
@@ -432,6 +432,7 @@ test('todas as páginas compartilham header com mascote, wordmark, badge de vers
       ['/docs/', 'Docs'],
       ['/#runtimes', 'Runtimes'],
       ['/#benchmarks', 'Benchmarks'],
+      ['/metrics/', 'Metrics'],
       ['/#packages', 'Packages'],
       ['https://github.com/CodeHamper/tupikjs', 'GitHub'],
     ]) {
@@ -445,6 +446,20 @@ test('o header é fixo (sticky no topo)', () => {
   const header = css.match(/\.site-header\{([^}]*)\}/)?.[1] ?? '';
   assert.match(header, /position:sticky/);
   assert.match(header, /top:0/);
+});
+
+test('a página /metrics/ publica o gráfico, a tabela por pacote e a nota de fonte', () => {
+  const html = readDistHtml('metrics/index.html');
+  assert.match(html, /<h1 id="metrics-title">/);
+  assert.match(html, /Métricas/);
+  assert.match(html, /href="\/metrics\/"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/metrics\/"/);
+  assert.match(html, /class="downloads-chart"/);
+  assert.match(html, /viewBox="0 0 720 260"/);
+  assert.match(html, /class="downloads-table"/);
+  assert.match(html, /https:\/\/www\.npmjs\.com\/package\/@tupik\/core/);
+  assert.ok((html.match(/npmjs\.com\/package\//g) ?? []).length >= 10, 'tabela com poucos pacotes');
+  assert.match(html, /Dados atualizados/);
+  assert.match(html, /Histórico desde/);
 });
 
 test('o footer de todas as páginas diz "by Brasil" e mantém nota em EN e PT-BR', () => {
@@ -479,6 +494,10 @@ test('o mascote usa /mascot-tupi.svg como imagem decorativa em todas as páginas
       assert.match(img, /focusable="false"/, `focusable="false" ausente em ${path}`);
     }
     for (const svg of html.match(/<svg[\s\S]*?<\/svg>/g) ?? []) {
+      if (/role="img"/.test(svg)) {
+        assert.match(svg, /<title[^>]*>/, `SVG com role="img" sem <title> em ${path}`);
+        continue;
+      }
       assert.match(svg, /aria-hidden="true"/, `SVG inline sem aria-hidden em ${path}`);
       assert.match(svg, /focusable="false"/, `SVG inline sem focusable em ${path}`);
     }
@@ -1947,7 +1966,7 @@ test('cada página nova tem o par PT-BR completo, sem "mesmo texto do inglês"',
 // Busca (Pagefind): campo no header das docs e índice estático por idioma
 // ---------------------------------------------------------------------------
 
-const guideHtmlPaths = allHtmlPaths.filter((path) => path !== 'index.html' && path !== 'docs/index.html');
+const guideHtmlPaths = docHtmlPaths().filter((path) => path !== 'docs/index.html');
 
 test('as páginas de /docs/ trazem o campo de busca no header; a home não', () => {
   for (const path of docHtmlPaths()) {
