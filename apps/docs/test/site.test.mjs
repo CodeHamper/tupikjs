@@ -123,7 +123,11 @@ const allHtmlPaths = ['index.html', 'metrics/index.html', ...docHtmlPaths()];
 /** Pastas de packages/ do framework; os pacotes do Tupik UI (ui, ui-*) são documentados em /ui. */
 function frameworkPackageDirs() {
   return readdirSync(join(docsDir, '..', '..', 'packages'), { withFileTypes: true }).filter(
-    (entry) => entry.isDirectory() && entry.name !== 'ui' && !entry.name.startsWith('ui-'),
+    (entry) =>
+      entry.isDirectory() &&
+      entry.name !== 'ui' &&
+      !entry.name.startsWith('ui-') &&
+      JSON.parse(readFileSync(join(docsDir, '..', '..', 'packages', entry.name, 'package.json'), 'utf8')).private !== true,
   );
 }
 

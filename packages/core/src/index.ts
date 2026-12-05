@@ -24,7 +24,7 @@ export { defineErrors, problemResponse } from './catalog.js';
 export type { ErrorCatalog, ErrorCodes, ErrorDefinition, ErrorSpec, Problem } from './catalog.js';
 export { parseCookies, serializeCookie } from './cookies.js';
 export type { CookieOptions } from './cookies.js';
-export { classify, routeDataClasses, schemaDataClasses } from './data-classes.js';
+export { classify, compileResponseShaper, routeDataClasses, schemaDataClasses } from './data-classes.js';
 export type {
   ClassifyOptions,
   ClassPaths,
@@ -33,8 +33,10 @@ export type {
   DataPath,
   JsonSchemaObject,
   ResponseMode,
+  ResponseShaper,
   RouteDataClasses,
   SchemaConverter,
+  ShaperOptions,
 } from './data-classes.js';
 export { getRouteMeta, inspectRoutes, withTags } from './meta.js';
 export type { DeclaredRouteMeta, RouteInfo, RouteMeta } from './meta.js';

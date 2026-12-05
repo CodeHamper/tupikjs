@@ -292,7 +292,14 @@ function treeOf(json: JsonSchemaObject): FieldTree | undefined {
 
 function pick(value: unknown, tree: FieldTree): unknown {
   if (Array.isArray(value)) return value.map((item) => pick(item, tree));
-  if (typeof value !== 'object' || value === null || typeof (value as { toJSON?: unknown }).toJSON === 'function') return value;
+  if (typeof value !== 'object' || value === null) return value;
+  // An object with toJSON (an ORM entity, a class) serializes as what toJSON returns: cut that, or undeclared
+  // fields it adds would be sent. A primitive result (a Date's ISO string) is kept as the original value.
+  const toJSON = (value as { toJSON?: unknown }).toJSON;
+  if (typeof toJSON === 'function') {
+    const json: unknown = toJSON.call(value);
+    return typeof json === 'object' && json !== null ? pick(json, tree) : value;
+  }
   const record = value as Record<string, unknown>;
   const picked: Record<string, unknown> = {};
   for (const [key, child] of tree) {
