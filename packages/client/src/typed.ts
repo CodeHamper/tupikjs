@@ -87,9 +87,12 @@ type ParamsPart<TRoute, TPath extends string> = [SchemaOf<TRoute, 'params'>] ext
     : { params: Simplify<PathParams<TPath>> }
   : { params: InferInput<SchemaOf<TRoute, 'params'>> };
 
-type BodyPart<TRoute> = [SchemaOf<TRoute, 'body'>] extends [never]
-  ? { body?: unknown }
-  : { body: InferInput<SchemaOf<TRoute, 'body'>> };
+/** GET and HEAD cannot carry a body (the client throws), so their call never takes one. */
+type BodyPart<TRoute> = [TRoute] extends [{ readonly method: 'GET' | 'HEAD' }]
+  ? { body?: undefined }
+  : [SchemaOf<TRoute, 'body'>] extends [never]
+    ? { body?: unknown }
+    : { body: InferInput<SchemaOf<TRoute, 'body'>> };
 
 type QueryPart<TRoute> = [SchemaOf<TRoute, 'query'>] extends [never]
   ? { query?: Record<string, QueryValue> }

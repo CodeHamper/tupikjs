@@ -11,7 +11,8 @@
     "audit": "node --import tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts",
     "fuzz": "node --import tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./src/app.ts --seed 1",
     "lint": "tupik-lint .",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint"
+    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint && pnpm run contract",
+    "contract": "node --import tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking"
   },
   "engines": {
     "node": ">=22.12"

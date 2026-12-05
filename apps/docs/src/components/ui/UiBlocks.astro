@@ -1,0 +1,123 @@
+---
+import T from '../T.astro';
+import { codeBlock, copyButton, dedent, esc, md, suffixIds } from '../../lib/ui-markdown';
+import { brands } from '../../data/ui/home';
+import type { UiBlock } from '../../data/ui';
+
+/**
+ * Renderiza os blocos de uma seção. Texto Localized sai duas vezes (lang="en" e lang="pt-BR");
+ * o CSS esconde a versão que não é a do <html data-lang>.
+ */
+interface Props {
+  blocks: readonly UiBlock[];
+  /** Prefixo dos iframes de exemplo: /ui/examples/<slug>/<seção>-<n>/. */
+  examplePath: string;
+}
+
+const { blocks, examplePath } = Astro.props;
+
+/** Na prévia, h1 do exemplo vira h2 (a página já tem o seu h1); o código copiado mantém o h1. */
+const demote = (html: string): string => html.replace(/<(\/?)h1\b/g, '<$1h2');
+const preview = (html: string, lang: string | undefined): string => (lang === 'pt-BR' ? suffixIds(demote(html)) : demote(html));
+let exampleIndex = 0;
+const items = blocks.map((block) => (block.kind === 'example' && block.frame === 'iframe' ? { block, frame: ++exampleIndex } : { block, frame: 0 }));
+
+/**
+ * Controles do palco da demonstração (Task 8): tema e marca locais, só no `.demo-stage` vizinho.
+ * Não reaproveita `data-theme-toggle` de propósito: o handler global do ui.js troca o tema da
+ * página inteira e salva a escolha. Quem cuida destes é o site.js, sem persistir nada. O palco
+ * começa escuro/signal, como o <html> padrão do showcase (UiLayout). A barra aparece nos dois
+ * ramos abaixo (iframe e inline) porque .astro não define componente no frontmatter. O <option>
+ * de marca não usa <T>: dentro dele os dois idiomas concatenariam; o rótulo vem de data-en/data-pt
+ * pelo site.js (idioma corrente, re-sincronizado quando data-lang troca).
+ */
+---
+{
+  items.map(({ block, frame }) => {
+    if (block.kind === 'md') {
+      return (
+        <>
+          <div class="doc-text" lang="en" set:html={md(block.text.en)} />
+          <div class="doc-text" lang="pt-BR" set:html={md(block.text.pt)} />
+        </>
+      );
+    }
+    if (block.kind === 'code') {
+      return block.title ? (
+        <div>
+          <p class="doc-code-title"><T en={block.title.en} pt={block.title.pt} /></p>
+          <Fragment set:html={codeBlock(block.lang, dedent(block.code))} />
+        </div>
+      ) : (
+        <Fragment set:html={codeBlock(block.lang, dedent(block.code))} />
+      );
+    }
+    if (block.kind === 'html') {
+      return (
+        <>
+          <div lang="en" set:html={block.html.en} />
+          <div lang="pt-BR" set:html={block.html.pt} />
+        </>
+      );
+    }
+    const variants =
+      typeof block.html === 'string'
+        ? [{ lang: undefined, html: block.html }]
+        : [
+            { lang: 'en', html: block.html.en },
+            { lang: 'pt-BR', html: block.html.pt },
+          ];
+    const code = variants.map((variant) => (
+      <div class="code-block" lang={variant.lang}>
+        <div class="code-block-header"><span>HTML</span><Fragment set:html={copyButton} /></div>
+        <pre><code set:html={esc(dedent(variant.html))} /></pre>
+      </div>
+    ));
+    // Iframe: uma só página por exemplo, com os dois idiomas dentro; ela segue o idioma e o tema do site.
+    // O palco envolve a moldura; o site.js reaplica tema/marca ao documento do iframe (mesma origem).
+    if (block.frame === 'iframe') {
+      return (
+        <div class="demo">
+          <div class="demo-toolbar" role="group" aria-label="Stage" data-aria-en="Stage" data-aria-pt="Palco" data-pagefind-ignore>
+            <button class="btn btn-ghost btn-sm" type="button" data-stage-theme-toggle aria-pressed="true" data-dark-en="Dark" data-dark-pt="Escuro" data-light-en="Light" data-light-pt="Claro">
+              <T en="Dark" pt="Escuro" />
+            </button>
+            <select class="select" data-stage-brand aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
+              {brands.map((brand) => (
+                <option value={brand.id} selected={brand.id === 'signal'} data-en={brand.label.en} data-pt={brand.label.pt}>
+                  {brand.label.en}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div class="demo-stage" data-theme="dark" data-brand="signal">
+            <div class="demo-frame">
+              <iframe src={`${examplePath}${frame}/`} title="Example" loading="lazy" style={`height: ${block.height ?? 480}px`} />
+            </div>
+          </div>
+          {code}
+        </div>
+      );
+    }
+    return variants.map((variant, index) => (
+      <div class="demo" lang={variant.lang}>
+        <div class="demo-toolbar" role="group" aria-label="Stage" data-aria-en="Stage" data-aria-pt="Palco" data-pagefind-ignore>
+          <button class="btn btn-ghost btn-sm" type="button" data-stage-theme-toggle aria-pressed="true" data-dark-en="Dark" data-dark-pt="Escuro" data-light-en="Light" data-light-pt="Claro">
+            <T en="Dark" pt="Escuro" />
+          </button>
+          <select class="select" data-stage-brand aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
+            {brands.map((brand) => (
+              <option value={brand.id} selected={brand.id === 'signal'} data-en={brand.label.en} data-pt={brand.label.pt}>
+                {brand.label.en}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div class="demo-stage" data-theme="dark" data-brand="signal">
+          <div class:list={['demo-preview', { 'demo-plain': block.layout === 'block' }]} set:html={preview(dedent(variant.html), variant.lang)} />
+        </div>
+        {code[index]}
+      </div>
+    ));
+  })
+}

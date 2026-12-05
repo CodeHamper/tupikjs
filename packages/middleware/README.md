@@ -6,6 +6,8 @@ plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `web
 Web Standards only (WebCrypto, `CompressionStream`), no `node:*` imports. Each middleware lives in its own module (`sideEffects: false`), so
 bundlers keep only what you import. Cloudflare bindings (D1, KV, Durable Objects) are duck-typed: no `cloudflare:workers` import.
 
+Documentation: [tupik.org/docs/middleware](https://tupik.org/docs/middleware/)
+
 ## Install
 
 ```bash
@@ -52,16 +54,17 @@ console.log(response.headers.get('x-content-type-options')); // nosniff
 `app.use(cors())` also answers preflights for paths without an `OPTIONS` route; a module-level `cors` only runs
 for that module's matched routes, so register `.options('/*path', ...)` there.
 
-Secure by default (0.x breaking changes): `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGenerator`,
-`jwt` requires `exp` and a secret of at least 32 bytes, `csrf` uses the `__Host-tupik_csrf` cookie, `cors` throws on
-`'*'` with credentials, and `serializeCookie` emits `Secure; HttpOnly; SameSite=Lax` unless turned off.
+Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGenerator`,
+`jwt` requires `exp` and a secret of at least 32 bytes, `csrf` requires the same 32-byte floor and uses the
+`__Host-tupik_csrf` cookie, `MemoryStore` keeps at most 100 000 keys, `cors` throws on `'*'` with credentials, and `serializeCookie` emits
+`Secure; HttpOnly; SameSite=Lax` unless turned off. `Vary: *` absorbs every other name a middleware adds to `Vary`.
 
 ## Key API
 
 | Export | Purpose |
 | --- | --- |
 | `cors(options?: CorsOptions): MiddlewareHandler` | CORS headers + preflight |
-| `rateLimit(options: RateLimitOptions): MiddlewareHandler`, `MemoryStore`, `resolveClientIp` | Fixed-window rate limiting with an explicit client key |
+| `rateLimit(options: RateLimitOptions): MiddlewareHandler`, `MemoryStore` (100 000 keys by default; at the limit a new key is answered 429, see `maxEntries`), `resolveClientIp` | Fixed-window rate limiting with an explicit client key |
 | `DurableObjectRateLimitStore`, `RateLimitDurableObject`, `CloudflareRateLimitStore` | Shared counters on Workers (Durable Object or the Rate Limiting binding) |
 | `jwt(options: JwtOptions): MiddlewareHandler`, `signJwt`, `verifyJwt` | HS256/384/512 via WebCrypto; `exp`, `aud`, `iss`, `kid` rotation |
 | `logger(options?: LoggerOptions): MiddlewareHandler` | One JSON line per request |
@@ -71,7 +74,7 @@ Secure by default (0.x breaking changes): `rateLimit` needs `trust: 'cloudflare'
 | `timing(options?: TimingOptions): MiddlewareHandler` | One `Server-Timing` entry per response, appended to an existing value |
 | `cookies(): MiddlewareHandler` | Parse the `cookie` header into `ctx.rawStore.get('cookies')`; never writes `set-cookie` |
 | `csrf(options: CsrfOptions): MiddlewareHandler` | Signed double-submit cookie + header check for unsafe methods; not authentication |
-| `parseCookies(header: string \| null): Record<string, string>` | Decode one `cookie` header into a record (re-export of `@tupik/core`) |
+| `parseCookies(header: string \| null): Record<string, string>` | Decode one `cookie` header into a record without prototype: `cookies.constructor` is `undefined` (re-export of `@tupik/core`) |
 | `serializeCookie(name: string, value: string, options?: CookieOptions): string` | Build a `Set-Cookie` value in a fixed attribute order (re-export of `@tupik/core`) |
 
 ### SaaS middlewares
@@ -122,8 +125,48 @@ const api = createModule('/api')
   .post('/orders', { access: 'authenticated', handler: (ctx) => ctx.status(201).json({ by: ctx.principal.id }) });
 ```
 
-Anonymous requests get no key from these functions: `rateLimit` then follows `onMissingKey` (`'allow'` by default,
-`'reject'` answers 400), and `idempotency` keys them without a principal.
+Anonymous requests get no key from these functions: `rateLimit` then follows `onMissingKey` (`'allow'` by default, which
+lets them through uncounted; `'reject'` answers 400 `CLIENT_KEY_MISSING`), and `idempotency` keys them without a principal.
+
+### Rate limiting login and signup
+
+The default `onMissingKey: 'allow'` is kept for compatibility, but it means a request whose key does not resolve is
+never counted. On routes that guess credentials, either key by client IP (`trust` always yields one behind a proxy
+that sets it) and refuse the keyless ones:
+
+```ts
+import { createModule, HttpError } from '@tupik/core';
+import { MemoryStore, rateLimit } from '@tupik/middleware';
+
+// One store per process; `trust: 'proxy', trustedHops: 1` means one proxy of yours sets x-forwarded-for.
+const loginLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  store: new MemoryStore(),
+  trust: 'proxy',
+  trustedHops: 1,
+  onMissingKey: 'reject', // 400 CLIENT_KEY_MISSING instead of an uncounted attempt
+});
+
+const auth = createModule('/auth').use(loginLimit).post('/login', { access: 'public', handler: (ctx) => signIn(ctx) });
+```
+
+Behind Cloudflare alone, use `trust: 'cloudflare'` instead. A `MemoryStore` counts per process: with several instances
+or on Workers use a shared store (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`).
+
+### Numeric options
+
+Numeric options are checked when the middleware is created: `NaN`, `Infinity` or a value out of range throws a
+`RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
+`limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
+(`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `maxBytes`), `webhookSignature`
+(`toleranceSec`, `dedupeTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
+
+### Early answers and headers
+
+The core answers two cases before the middleware pipeline runs: a body over the app's `bodyLimit` option (413) and a
+body that fails the route's body schema (400). Those answers carry no header set by middlewares (CSP, CORS, `requestId`,
+`Vary`) and no line in `logger`. When the 413 must carry them, use `bodyLimit()` in the pipeline instead of the app option.
 
 New middlewares answer errors as RFC 9457 (`application/problem+json` with a `code` member).
 

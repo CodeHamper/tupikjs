@@ -447,3 +447,26 @@ describe('requestUrl', () => {
     expect(() => requestUrl('localhost:99999', '/')).toThrow();
   });
 });
+
+describe('NodeRequest.formData', () => {
+  it('reads a GET or HEAD without a body as an empty form, like a native Request', async () => {
+    const headers = { 'content-type': 'application/x-www-form-urlencoded' };
+    for (const method of ['GET', 'HEAD']) {
+      const request = new NodeRequest(method, 'http://localhost/search', headers, null);
+      expect([...(await request.formData()).keys()], method).toEqual([]);
+    }
+  });
+
+  it('parses a urlencoded body on POST', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('a=1&b=two'));
+        controller.close();
+      },
+    });
+    const request = new NodeRequest('POST', 'http://localhost/form', { 'content-type': 'application/x-www-form-urlencoded' }, body);
+    const form = await request.formData();
+    expect(form.get('a')).toBe('1');
+    expect(form.get('b')).toBe('two');
+  });
+});

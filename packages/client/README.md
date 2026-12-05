@@ -4,6 +4,8 @@ Type-safe RPC client for **Tupik**. `createTypedClient<typeof app>()` infers pat
 response `data` from the app's routes, with no code generation. Includes an SSE stream parser and a
 WebSocket helper.
 
+Documentation: [tupik.org/docs/client](https://tupik.org/docs/client/)
+
 ## Install
 
 ```bash
@@ -40,6 +42,18 @@ if (body) for await (const event of streamSse(body, { onControl })) console.log(
 A frame with `retry:` or `id:` and no `data` dispatches no event, but the WHATWG spec still applies it: `streamSse`
 hands it to `onControl`, and `connectSse` uses it for the reconnect delay and the next `Last-Event-ID`. A server that
 sends `retry: 3000` on connect no longer needs `reconnect.delayMs` to match.
+
+`id` and `retry` persist, as in the WHATWG spec: every event after an `id:` or `retry:` line carries the last ones seen.
+`streamSse` accepts CRLF, LF and a lone CR as line endings, and a CRLF split across two chunks counts as one break.
+
+`params` fills the `:name` and `*name` placeholders (a bare `*` takes the key `*`). A plain param is one encoded
+segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`, and so does
+a missing param. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
+
+Reconnect delays (`baseDelayMs`, `maxDelayMs`, `delayMs`, `maxAttempts`) must be numbers of 0 or more: NaN or a negative
+value throws a `RangeError` when the connection starts. Delays are at least 100 ms and at most the `setTimeout` maximum
+(`Infinity` is clamped). A listener that throws does not stop a reconnect: the error goes to
+`reportError`, or to `console.error` where it does not exist.
 
 ## Key API
 

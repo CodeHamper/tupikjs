@@ -5,6 +5,7 @@ import { checkClientIpOptions, resolveClientIp } from './client-ip.js';
 import type { RateLimitTrust } from './client-ip.js';
 import { applyHeaders, jsonError } from './headers.js';
 import type { Awaitable } from './headers.js';
+import { checkNumber, optionalNumber } from './numeric-options.js';
 
 export interface RateLimitEntry {
   /** Hits counted in the current window (including the current one after `increment`). */
@@ -42,7 +43,9 @@ type RateLimitContext<TDeps extends Record<string, unknown>> = TupikContext<TDep
  * What to do when no key can be resolved (no trusted IP header, or the
  * `keyGenerator` returned `undefined`/`''`). Requests are never pooled into a
  * shared bucket:
- * - `'allow'` (default): continue without counting;
+ * - `'allow'` (default): continue without counting, so a keyless request
+ *   (an anonymous client before `authenticate`) still reaches the 401 of the
+ *   route instead of a 400 from the limiter;
  * - `'reject'`: answer `400 { code: 'CLIENT_KEY_MISSING' }`;
  * - a callback: its `Response` is sent; `undefined` continues uncounted.
  */
@@ -61,13 +64,16 @@ export interface RateLimitOptions<TDeps extends Record<string, unknown> = Record
   trustedHops?: number;
   /** Client key (API key, user id...). Replaces `trust`; `undefined`/`''` means "no key". */
   keyGenerator?: (ctx: RateLimitContext<TDeps>) => Awaitable<string | undefined>;
-  /** Requests without a key. Default `'allow'` (continue uncounted). */
+  /** Requests without a key. Default `'allow'` (continue uncounted); `'reject'` answers 400 `CLIENT_KEY_MISSING`. */
   onMissingKey?: MissingKeyPolicy<TDeps>;
-  /** Default: a fresh `MemoryStore` per middleware instance. */
+  /** Default: a fresh `MemoryStore` (100 000 keys) per middleware instance. */
   store?: RateLimitStore;
   /** Emits `ratelimit-*` and `retry-after` headers unless `false`. */
   headers?: boolean;
 }
+
+/** Default `MemoryStore` capacity: about 100 000 live keys (a few tens of MB at most). */
+const DEFAULT_MAX_ENTRIES = 100_000;
 
 export interface MemoryStoreOptions {
   /** Clock, in epoch milliseconds (injectable for tests). Default `Date.now`. */
@@ -75,9 +81,14 @@ export interface MemoryStoreOptions {
   /** Minimum time between sweeps of expired keys. Default 60 000 ms. */
   sweepIntervalMs?: number;
   /**
-   * Maximum number of live keys. When inserting a new key would exceed it, the
-   * least-recently-used key (oldest; recency refreshed on `get`/`increment`)
-   * is evicted first, bounding memory. Default: unbounded.
+   * Maximum number of live keys (default 100 000; `Infinity` opts out). Bounds
+   * memory: at the limit a new key is answered as limited (see below).
+   *
+   * Trade-off: a new key that finds the store full is limited (429) at once,
+   * and no live key is evicted: an attacker who cycles through distinct keys
+   * cannot reset the counters of other clients. The cost is that new clients
+   * are refused until a window ends and frees a slot. Use a shared store
+   * (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`) for many keys.
    */
   maxEntries?: number;
 }
@@ -85,9 +96,9 @@ export interface MemoryStoreOptions {
 /**
  * Fixed-window in-memory store. Expired keys are swept lazily on `increment`
  * (at most once per `sweepIntervalMs`): no timers, so it is safe on Workers
- * and never keeps a Node process alive. With `maxEntries`, the
- * least-recently-used key is evicted first once capacity is reached, bounding
- * key growth; by default growth is unbounded.
+ * and never keeps a Node process alive. Once `maxEntries` (default 100 000)
+ * live keys are stored, a new key is answered as limited instead of evicting a
+ * live one; see `MemoryStoreOptions.maxEntries`.
  */
 export class MemoryStore implements RateLimitStore {
   readonly #entries = new Map<string, RateLimitEntry>();
@@ -98,8 +109,8 @@ export class MemoryStore implements RateLimitStore {
 
   constructor(options: MemoryStoreOptions = {}) {
     this.#now = options.now ?? Date.now;
-    this.#sweepIntervalMs = options.sweepIntervalMs ?? 60_000;
-    const maxEntries = options.maxEntries ?? Number.POSITIVE_INFINITY;
+    this.#sweepIntervalMs = optionalNumber('MemoryStore', 'sweepIntervalMs', options.sweepIntervalMs, 60_000);
+    const maxEntries = options.maxEntries ?? DEFAULT_MAX_ENTRIES;
     if (maxEntries !== Number.POSITIVE_INFINITY && !Number.isInteger(maxEntries)) throw new RangeError('MemoryStore: maxEntries must be an integer >= 1');
     if (!(maxEntries >= 1)) throw new RangeError('MemoryStore: maxEntries must be >= 1');
     this.#maxEntries = maxEntries;
@@ -121,9 +132,6 @@ export class MemoryStore implements RateLimitStore {
       this.#entries.delete(key);
       return undefined;
     }
-    // Refresh LRU order.
-    this.#entries.delete(key);
-    this.#entries.set(key, entry);
     return { count: entry.count, resetAt: entry.resetAt };
   }
 
@@ -132,18 +140,12 @@ export class MemoryStore implements RateLimitStore {
     if (now - this.#lastSweep >= this.#sweepIntervalMs) this.#sweep(now);
 
     let entry = this.#entries.get(key);
-    // Refresh LRU order for existing keys.
-    if (entry !== undefined) this.#entries.delete(key);
     if (entry === undefined || entry.resetAt <= now) {
+      // Full of live keys: refuse the new one (limited) rather than evict another client's counter.
+      if (entry === undefined && this.#entries.size >= this.#maxEntries) return { count: 0, resetAt: now + windowMs, limited: true };
       entry = { count: 0, resetAt: now + windowMs };
+      this.#entries.set(key, entry);
     }
-    // Bound growth: evict least-recently-used keys before inserting a new one.
-    while (this.#entries.size >= this.#maxEntries) {
-      const oldest = this.#entries.keys().next().value;
-      if (oldest === undefined) break;
-      this.#entries.delete(oldest);
-    }
-    this.#entries.set(key, entry);
     entry.count += 1;
     return { count: entry.count, resetAt: entry.resetAt };
   }
@@ -189,8 +191,11 @@ export function rateLimit<TDeps extends Record<string, unknown> = Record<string,
   options: RateLimitOptions<TDeps>,
 ): MiddlewareHandler<TDeps> {
   const { windowMs, limit } = options;
-  if (!(windowMs > 0) || !(limit >= 0)) {
-    throw new TypeError('rateLimit: windowMs must be > 0 and limit >= 0');
+  if (!Number.isFinite(windowMs) || windowMs <= 0) {
+    throw new TypeError('rateLimit: windowMs must be a finite number of milliseconds greater than 0');
+  }
+  if (!Number.isFinite(limit) || limit < 0) {
+    throw new TypeError('rateLimit: limit must be a finite number, 0 or more');
   }
   const keyFor = keySource(options);
   const onMissingKey = options.onMissingKey ?? 'allow';

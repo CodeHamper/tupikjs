@@ -23,6 +23,7 @@ function harness(files: Record<string, string> = {}, spawnCode = 0): Harness {
     deps: {
       cwd: '/work',
       stdout: (line) => { lines.push(line); },
+      stderr: (line) => { lines.push(line); },
       loadModule: async () => ({ app: secureApp() }),
       readFile: async (path) => {
         const value = stored.get(path);

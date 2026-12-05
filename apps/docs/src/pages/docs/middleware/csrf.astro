@@ -78,7 +78,7 @@ await fetch('/api/orders', {
   <p lang="en">
     Register it with <code>app.use(csrf(...))</code> so every state-changing route is covered, or with
     <code>createModule().use(csrf(...))</code> to protect one module. Put it before the routes it protects. Read
-    <code>secret</code> from your environment; rotating the secret invalidates every token already issued. Pass
+    <code>secret</code> (at least 32 bytes) from your environment; rotating the secret invalidates every token already issued. Pass
     <code>origins</code> when browsers call the API cross-origin: an unsafe request whose <code>Origin</code> is not
     listed gets 403. Without <code>Origin</code> (or without <code>origins</code>), <code>Sec-Fetch-Site</code> must be
     <code>same-origin</code>, <code>same-site</code>, <code>none</code> or absent (older browsers and non-browser
@@ -87,7 +87,7 @@ await fetch('/api/orders', {
   <p lang="pt-BR">
     Registre com <code>app.use(csrf(...))</code> para cobrir todas as rotas que mudam estado, ou com
     <code>createModule().use(csrf(...))</code> para proteger um módulo. Coloque-o antes das rotas que ele protege. Leia
-    <code>secret</code> do ambiente; rotacionar o segredo invalida todos os tokens já emitidos. Passe
+    <code>secret</code> (pelo menos 32 bytes) do ambiente; rotacionar o segredo invalida todos os tokens já emitidos. Passe
     <code>origins</code> quando navegadores chamam a API de outra origem: requisição insegura com <code>Origin</code>
     fora da lista recebe 403. Sem <code>Origin</code> (ou sem <code>origins</code>), o <code>Sec-Fetch-Site</code>
     precisa ser <code>same-origin</code>, <code>same-site</code>, <code>none</code> ou ausente (navegadores antigos e

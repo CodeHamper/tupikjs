@@ -1,6 +1,6 @@
 import { defaultPrincipalId } from './access.js';
 import type { Authenticate } from './access.js';
-import { isJsonContentType, parseJsonBytes, readJsonBody } from './body.js';
+import { cancelBody, parseJsonBytes, readJsonBody } from './body.js';
 import { failureProblem, problemResponse, RouteFailure } from './catalog.js';
 import { compileRoute, FALLBACK_META, withAppTags } from './compile.js';
 import type { CompileSettings, RouteEntry, RoutePipeline } from './compile.js';
@@ -83,6 +83,13 @@ export type ModulesRoutes<TModules extends readonly { readonly '~routes'?: unkno
   TModules[number]['~routes'],
   undefined
 >;
+
+/** Method of a request as the router knows it: fetch methods are arbitrary strings, so only the rest is uppercased. */
+function methodOf(request: Request | RequestLike): HTTPMethod {
+  // Node and Fetch already uppercase the common ones, so skip the copy for them.
+  const raw = request.method;
+  return (raw === 'GET' || raw === 'POST' || raw === 'PUT' || raw === 'DELETE' ? raw : raw.toUpperCase()) as HTTPMethod;
+}
 
 /**
  * Application engine. Request hooks are layered:
@@ -202,19 +209,39 @@ export class TupikApp<
     ...modules: TModules
   ): TupikApp<TDeps, TAppRoutes | ModulesRoutes<TModules>, TPrincipal>;
   register(...modules: readonly AnyModuleBuilder<TDeps, TPrincipal>[]): TupikApp<TDeps, unknown, TPrincipal> {
-    for (const module of modules) this.#registerOne(module);
+    const inserted: RouteEntry<TDeps>[][] = [];
+    try {
+      for (const module of modules) inserted.push(this.#insertModule(module));
+    } catch (error) {
+      // All or nothing: a refused route (duplicate, conflicting parameter) leaves the app as it was.
+      for (const entries of inserted) for (const entry of entries) this.#router.remove(entry.route.method, encodeRoutePath(entry.route.path));
+      throw error;
+    }
+    modules.forEach((module, index) => {
+      for (const entry of inserted[index] ?? []) this.#routes.push(entry.route);
+      if (!this.#scopes.includes(module.lifecycle)) this.#scopes.push(module.lifecycle);
+    });
     return this;
   }
 
-  /** Compiles every route first (a configuration error registers nothing), then inserts them. */
-  #registerOne(module: AnyModuleBuilder<TDeps, TPrincipal>): void {
-    const scope = module.lifecycle;
-    const entries = module.routes.map((contract) => compileRoute(contract, scope, this.#settings));
-    for (const entry of entries) {
-      this.#router.insert(entry.route.method, encodeRoutePath(entry.route.path), entry);
-      this.#routes.push(entry.route);
+  /**
+   * Compiles every route first (a configuration error registers nothing), then
+   * inserts them. Returns the entries inserted; a refused route rolls back the
+   * ones of this module already inserted.
+   */
+  #insertModule(module: AnyModuleBuilder<TDeps, TPrincipal>): RouteEntry<TDeps>[] {
+    const entries = module.routes.map((contract) => compileRoute(contract, module.lifecycle, this.#settings));
+    const inserted: RouteEntry<TDeps>[] = [];
+    try {
+      for (const entry of entries) {
+        this.#router.insert(entry.route.method, encodeRoutePath(entry.route.path), entry);
+        inserted.push(entry);
+      }
+    } catch (error) {
+      for (const entry of inserted) this.#router.remove(entry.route.method, encodeRoutePath(entry.route.path));
+      throw error;
     }
-    if (!this.#scopes.includes(scope)) this.#scopes.push(scope);
+    return inserted;
   }
 
   /** App-level middleware, applied to every route before module middleware. */
@@ -254,6 +281,15 @@ export class TupikApp<
     return this;
   }
 
+  /**
+   * True when a route answers the request's method and path, that is when
+   * `handle` would run a route instead of the 404/405 fallback. Adapters use it
+   * to pass unmatched requests on without replacing `notFound`.
+   */
+  matches(request: Request | RequestLike): boolean {
+    return this.#router.matchInto(methodOf(request), pathnameOf(request.url), this.#state);
+  }
+
   /** Handler for requests no route matches (default: JSON 404 `NOT_FOUND`). */
   notFound(handler: Handler<TDeps, RouteSchema>): this {
     this.#notFound = createRunner<TDeps>([], handler);
@@ -278,8 +314,7 @@ export class TupikApp<
    * drivers skip a microtask. Failures still become a response.
    */
   handle(request: Request | RequestLike, env?: unknown, executionCtx?: ExecutionContextLike): Response | Promise<Response> {
-    // Fetch methods are arbitrary strings; the router only knows the HTTP verbs.
-    const method = request.method.toUpperCase() as HTTPMethod;
+    const method = methodOf(request);
     const pathname = pathnameOf(request.url);
     const state = this.#state;
 
@@ -336,27 +371,34 @@ export class TupikApp<
     const global = this.#lifecycle;
     const request = ctx.req;
     let branch: Request | RequestLike | undefined;
-    if (global.hasRequest || scope.hasRequest) {
-      // A hook may read `ctx.req`'s body (signature check): keep a branch for the engine.
-      if (request.body !== null && isJsonContentType(request.headers.get('content-type') ?? '')) {
-        branch = request.clone();
+    try {
+      if (global.hasRequest || scope.hasRequest) {
+        // A hook may read `ctx.req`'s body (signature check, any media type): keep a branch for the engine.
+        if (request.body !== null) branch = request.clone();
+        const early = (await global.runRequest(ctx)) ?? (await scope.runRequest(ctx));
+        if (early !== undefined) {
+          // The body was not read: release the source too, not only the branch.
+          cancelBody(request);
+          return this.#send(method, scope, ctx, early);
+        }
       }
-      const early = (await global.runRequest(ctx)) ?? (await scope.runRequest(ctx));
-      if (early !== undefined) return this.#send(method, scope, ctx, early);
-    }
 
-    // The byte limit (413) is enforced here, before the handler; JSON
-    // parsing is deferred to the first `ctx.body` read unless a body schema
-    // needs the value now (validation runs before the handler).
-    if (request.body !== null) {
-      const bodySchema = route.schema?.body;
-      const bytes = await readJsonBody(request, branch, bodySchema !== undefined, this.#bodyLimit);
-      if (bytes !== undefined) {
-        if (bodySchema !== undefined) ctx.body = parseJsonBytes(bytes);
-        else deferBody(ctx, () => parseJsonBytes(bytes));
+      // The byte limit (413) is enforced here, before the handler; JSON
+      // parsing is deferred to the first `ctx.body` read unless a body schema
+      // needs the value now (validation runs before the handler).
+      if (request.body !== null) {
+        const bodySchema = route.schema?.body;
+        const bytes = await readJsonBody(request, branch, bodySchema !== undefined, this.#bodyLimit);
+        if (bytes !== undefined) {
+          if (bodySchema !== undefined) ctx.body = parseJsonBytes(bytes);
+          else deferBody(ctx, () => parseJsonBytes(bytes));
+        }
       }
+      return undefined;
+    } finally {
+      // An early answer or a throwing hook leaves the clone unread: release it, or a tee would buffer the body.
+      if (branch !== undefined) cancelBody(branch);
     }
-    return undefined;
   }
 
   #main(method: string, entry: RouteEntry<TDeps>, ctx: TupikContext<TDeps, Record<string, unknown>>): Response | Promise<Response> {
@@ -395,7 +437,13 @@ export class TupikApp<
     ctx: TupikContext<TDeps, Record<string, unknown>>,
     pathname: string,
   ): Promise<Response> {
-    return this.#send(method, entry.scope, ctx, withContextHeaders(await this.#failure(error, entry, ctx, pathname), ctx));
+    const response = withContextHeaders(await this.#failure(error, entry, ctx, pathname), ctx);
+    try {
+      return await this.#send(method, entry.scope, ctx, response);
+    } catch (sendError) {
+      // An `onSend` hook threw on the failure response too: answer 500 without running the hooks again.
+      return finalize(method, withContextHeaders(internalErrorResponse(sendError, this.#exposeErrors), ctx));
+    }
   }
 
   /**
@@ -469,7 +517,11 @@ export class TupikApp<
     return scope
       .runSend(ctx, response)
       .then((current) => global.runSend(ctx, current))
-      .then((current) => finalize(method, current));
+      .then((current) => finalize(method, current), (error: unknown) => {
+        // The hook refused the response: its body (maybe a stream) is dropped, so release it.
+        if (response.body !== null && !response.body.locked) response.body.cancel().catch(() => undefined);
+        throw error;
+      });
   }
 
   async start(): Promise<void> {

@@ -7,6 +7,8 @@ and OWASP defaults. Workers only ships PBKDF2 in WebCrypto; this package fills t
 - `wasm/argon2.wasm`: **34.4 kB** (12.9 kB gzip), no imports, no JS glue. Ships in the package: no Rust needed to install.
 - Zero runtime dependencies.
 
+Documentation: [tupik.org/docs/password](https://tupik.org/docs/password/)
+
 ## Install
 
 ```bash

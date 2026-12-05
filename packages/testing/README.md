@@ -3,6 +3,8 @@
 In-process TestKit for **Tupik** apps: inject requests through `app.fetch` without opening a socket, and
 assert route contracts (`schema.response`) and RFC 9457 problems. Web Standards only.
 
+Documentation: [tupik.org/docs/security-testing](https://tupik.org/docs/security-testing/)
+
 ## Install
 
 ```bash

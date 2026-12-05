@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from '@tupik/core';
 import { buildRequest } from './request.js';
 import { readResponse } from './response.js';
+import { fillPath } from './routes.js';
 import type {
   Contract,
   ContractApp,
@@ -90,7 +91,7 @@ export async function expectContract(app: ContractApp, contract: Contract): Prom
   const response = await app.fetch(
     buildRequest(CONTRACT_BASE_URL, {
       method: contract.method,
-      path: contract.path,
+      path: requestPath(route.path, contract.path),
       ...(request.headers === undefined ? {} : { headers: request.headers }),
       ...(request.body === undefined ? {} : { body: request.body }),
       ...(request.query === undefined ? {} : { query: request.query }),
@@ -138,6 +139,28 @@ function findRoute(routes: readonly ContractRoute[], method: string, path: strin
   if (exact !== undefined) return exact;
   const segments = splitPath(path);
   return routes.find((route) => route.method === method && matchPattern(splitPath(route.path), segments));
+}
+
+/**
+ * The request path for a contract path. A capture written as in the route
+ * pattern (`:id`, `*rest`) is a placeholder, not a value: it is sent as
+ * `fillPath` sends it (`test-id`, `test-wildcard`).
+ */
+function requestPath(routePath: string, path: string): string {
+  // The query is not a path segment: placeholders are filled in the pathname and the query is sent as written.
+  const at = path.indexOf('?');
+  const pathname = at === -1 ? path : path.slice(0, at);
+  const search = at === -1 ? '' : path.slice(at);
+  const pattern = routePath.split('/');
+  const filled = pathname
+    .split('/')
+    .map((segment, index) => {
+      const part = pattern[index];
+      const isCapture = part !== undefined && (part.startsWith(':') || part.startsWith('*'));
+      return isCapture && segment === part ? fillPath(part) : segment;
+    })
+    .join('/');
+  return filled + search;
 }
 
 function splitPath(path: string): string[] {

@@ -1,0 +1,44 @@
+/* Entradas ao aparecer e stagger.
+   data-motion="fade | fade-up | fade-down | scale | blur | slide-left | slide-right" */
+
+[data-motion] {
+  --motion-from: 0 0;
+  --motion-from-scale: 1;
+  --motion-from-filter: none;
+}
+[data-motion="fade-up"] { --motion-from: 0 var(--motion-distance); }
+[data-motion="fade-down"] { --motion-from: 0 calc(var(--motion-distance) * -1); }
+/* slide-left entra vindo da esquerda; slide-right, da direita. */
+[data-motion="slide-left"] { --motion-from: calc(var(--motion-distance) * -1) 0; }
+[data-motion="slide-right"] { --motion-from: var(--motion-distance) 0; }
+[data-motion="scale"] { --motion-from-scale: 0.92; }
+[data-motion="blur"] { --motion-from-filter: blur(12px); }
+
+/* Stagger: <div data-stagger="fade-up"> dá a cada filho --i (motion.js).
+   Sem JS, os 12 primeiros filhos já recebem --i pelo :nth-child. */
+[data-stagger] > :nth-child(1) { --i: 0; }
+[data-stagger] > :nth-child(2) { --i: 1; }
+[data-stagger] > :nth-child(3) { --i: 2; }
+[data-stagger] > :nth-child(4) { --i: 3; }
+[data-stagger] > :nth-child(5) { --i: 4; }
+[data-stagger] > :nth-child(6) { --i: 5; }
+[data-stagger] > :nth-child(7) { --i: 6; }
+[data-stagger] > :nth-child(8) { --i: 7; }
+[data-stagger] > :nth-child(9) { --i: 8; }
+[data-stagger] > :nth-child(10) { --i: 9; }
+[data-stagger] > :nth-child(11) { --i: 10; }
+[data-stagger] > :nth-child(12) { --i: 11; }
+[data-stagger] > [data-motion] {
+  transition-delay: calc(var(--motion-delay, 0ms) + var(--i, 0) * var(--motion-stagger, 80ms));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Só o fade: sem deslocamento, escala ou desfoque. */
+  [data-motion] {
+    --motion-from: 0 0;
+    --motion-from-scale: 1;
+    --motion-from-filter: none;
+  }
+  [data-stagger] > [data-motion] { transition-delay: 0ms; }
+  [data-motion-text] .motion-word { --motion-word-from: 0 0; transition-delay: 0ms; }
+}

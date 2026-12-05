@@ -1,0 +1,59 @@
+{
+  "name": "@tupik/ui-motion",
+  "version": "0.0.0",
+  "description": "Motion for Tupik UI: entrances, stagger, scroll-driven reveals, marquee, counters, text reveal and view transitions in CSS with a small optional script. Respects reduced motion.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "tupik-ui",
+    "motion",
+    "animation",
+    "css",
+    "scroll-driven",
+    "view-transitions",
+    "marquee"
+  ],
+  "homepage": "https://tupik.org/ui/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/ui-motion"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "./dist/motion.js"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/motion.css",
+    "./css": "./dist/motion.css",
+    "./min": "./dist/motion.min.css",
+    "./js": "./dist/motion.js",
+    "./view-transitions": "./dist/view-transitions.css",
+    "./view-transitions.min": "./dist/view-transitions.min.css",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@tupik/ui": "workspace:^",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,11 +1,11 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { isTemplate, renderTemplate, TEMPLATES } from './templates.js';
-import type { TemplateName } from './templates.js';
+import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLATES } from './templates.js';
+import type { ExampleName, TemplateName } from './templates.js';
 
-export { TEMPLATES } from './templates.js';
-export type { TemplateName } from './templates.js';
+export { EXAMPLES, TEMPLATES } from './templates.js';
+export type { ExampleName, TemplateName } from './templates.js';
 
 /** Keep in sync with package.json (asserted by the test suite). */
 export const VERSION = '1.4.1';
@@ -27,6 +27,7 @@ export interface CliIO {
 export interface CliOptions {
   dir?: string;
   template?: string;
+  example?: string;
   force: boolean;
   help: boolean;
   version: boolean;
@@ -45,15 +46,18 @@ Scaffold a new Tupik app.
 
 Options:
   -t, --template <name>  ${TEMPLATES.join(' | ')}
+  --example <name>       complete example app: ${EXAMPLES.join(' | ')} (implies the Node.js
+                         runtime; orthogonal to --template, which may only be node or omitted)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
 
-Missing directory or template are asked interactively.
+Missing directory or template are asked interactively. With --example, only the directory is asked.
 
 Examples:
   pnpm create tupik my-api --template node
   npx create-tupik edge-api -t workers
+  npx create-tupik chat --example realtime
 `;
 
 export function parseArgs(argv: readonly string[]): CliOptions {
@@ -69,6 +73,11 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
       options.template = value;
     } else if (arg.startsWith('--template=')) options.template = arg.slice('--template='.length);
+    else if (arg === '--example') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
+      options.example = value;
+    } else if (arg.startsWith('--example=')) options.example = arg.slice('--example='.length);
     else if (arg.startsWith('-')) throw new CliError('Unknown option: ' + arg);
     else if (options.dir === undefined) options.dir = arg;
     else throw new CliError('Unexpected argument: ' + arg);
@@ -76,12 +85,17 @@ export function parseArgs(argv: readonly string[]): CliOptions {
   return options;
 }
 
-/** npm package name derived from the target directory basename. */
+/** npm's limit for a package name. */
+const NPM_NAME_MAX = 214;
+
+/** npm package name derived from the target directory basename, within npm's 214-character limit. */
 export function toPackageName(dir: string): string {
   const slug = basename(resolve(dir))
     .toLowerCase()
     .replace(/[^a-z0-9._~-]+/g, '-')
-    .replace(/^[._-]+|-+$/g, '');
+    .replace(/^[._-]+|-+$/g, '')
+    .slice(0, NPM_NAME_MAX)
+    .replace(/-+$/, '');
   return slug === '' ? DEFAULT_NAME : slug;
 }
 
@@ -92,10 +106,34 @@ function assertTemplate(value: string): TemplateName {
   return value;
 }
 
+function assertExample(value: string): ExampleName {
+  if (!isExample(value)) {
+    throw new CliError('Invalid example "' + value + '". Use one of: ' + EXAMPLES.join(', '));
+  }
+  return value;
+}
+
+/** `--example` is orthogonal to `--template` but implies Node.js: a non-Node template conflicts. */
+function assertExampleFitsTemplate(example: ExampleName, template: string | undefined): void {
+  assertExample(example);
+  if (template !== undefined && template !== 'node') {
+    throw new CliError('--example ' + example + ' runs on Node.js; --template ' + template + ' conflicts (omit --template or use node)');
+  }
+  if (template !== undefined) assertTemplate(template);
+}
+
+interface Prompted {
+  dir: string;
+  template: TemplateName;
+  example?: ExampleName;
+}
+
 /** Ask for whatever is missing. Lines are read through one buffered iterator so piped input is not lost. */
-async function prompt(options: CliOptions, io: CliIO): Promise<{ dir: string; template: TemplateName }> {
-  if (options.dir !== undefined && options.template !== undefined) {
-    return { dir: options.dir, template: assertTemplate(options.template) };
+async function prompt(options: CliOptions, io: CliIO): Promise<Prompted> {
+  const example = options.example === undefined ? undefined : assertExample(options.example);
+  if (options.dir !== undefined && (example !== undefined || options.template !== undefined)) {
+    if (example !== undefined) assertExampleFitsTemplate(example, options.template);
+    return { dir: options.dir, template: 'node', ...(example !== undefined ? { example } : { template: assertTemplate(options.template as string) }) };
   }
   const rl = createInterface({ input: io.input, terminal: false });
   const lines = rl[Symbol.asyncIterator]();
@@ -106,6 +144,10 @@ async function prompt(options: CliOptions, io: CliIO): Promise<{ dir: string; te
   };
   try {
     const dir = options.dir ?? ((await ask('Project name (' + DEFAULT_NAME + '): ')) || DEFAULT_NAME);
+    if (example !== undefined) {
+      assertExampleFitsTemplate(example, options.template);
+      return { dir, template: 'node', example };
+    }
     const template =
       options.template ??
       ((await ask('Template [' + TEMPLATES.join('/') + '] (' + DEFAULT_TEMPLATE + '): ')) || DEFAULT_TEMPLATE);
@@ -137,14 +179,15 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
       return 0;
     }
     if (options.template !== undefined) assertTemplate(options.template);
+    if (options.example !== undefined) assertExampleFitsTemplate(assertExample(options.example), options.template);
 
-    const { dir, template } = await prompt(options, io);
+    const { dir, template, example } = await prompt(options, io);
     const target = resolve(io.cwd, dir);
     if (!options.force && !(await isEmptyDir(target))) {
       throw new CliError('Directory "' + dir + '" is not empty. Use --force to write into it.');
     }
 
-    const files = renderTemplate(template, toPackageName(target));
+    const files = example !== undefined ? renderExample(example, toPackageName(target)) : renderTemplate(template, toPackageName(target));
     for (const [file, contents] of Object.entries(files)) {
       const path = join(target, file);
       await mkdir(dirname(path), { recursive: true });
@@ -153,7 +196,7 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
 
     const shown = relative(io.cwd, target) || '.';
     io.stdout.write(
-      'Created ' + template + ' app in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
+      'Created ' + (example !== undefined ? example + ' example' : template + ' app') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
         (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n',
     );
     return 0;

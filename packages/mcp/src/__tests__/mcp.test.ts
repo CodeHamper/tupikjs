@@ -153,3 +153,47 @@ describe('createMcpServer — tools', () => {
     expect(() => createMcpServer(app(), { tools: ['GET /nope'] })).toThrow(/GET \/nope is not a route of the app/);
   });
 });
+
+describe('createMcpServer — wildcard and duplicate routes', () => {
+  const files = createModule('/files').get('/*path', {
+    access: 'public',
+    tags: ['mcp'],
+    handler: (ctx) => ({ path: ctx.params['path'] }),
+  });
+  const server = createMcpServer(createApp().register(files));
+
+  it('exposes the wildcard capture as a required string param', async () => {
+    const { body } = await rpc(server, 'tools/list');
+    const tools = body.result?.['tools'] as { inputSchema: Record<string, unknown> }[];
+    expect(tools[0]?.inputSchema).toMatchObject({ properties: { params: { properties: { path: { type: 'string' } }, required: ['path'] } }, required: ['params'] });
+  });
+
+  it('sends the rest of the path with its slashes and encodes each segment', async () => {
+    const { body } = await rpc(server, 'tools/call', { name: 'getFilesWildcardPath', arguments: { params: { path: 'docs/a b.md' } } });
+    expect(body.result).toMatchObject({ isError: false, structuredContent: { path: 'docs/a b.md' } });
+  });
+
+  it('refuses dot segments that would leave the wildcard prefix', async () => {
+    const { body } = await rpc(server, 'tools/call', { name: 'getFilesWildcardPath', arguments: { params: { path: '../secret' } } });
+    expect(body.error).toMatchObject({ code: -32602 });
+    expect(body.error?.message).toMatch(/'\.' or '\.\.'/);
+  });
+
+  it('refuses a dot segment in a :param too, since it would normalize out of the route', async () => {
+    const patients = createModule('/patients').get('/:id', { access: 'public', tags: ['mcp'], handler: (ctx) => ({ id: ctx.params['id'] }) });
+    const single = createMcpServer(createApp().register(patients));
+    for (const id of ['..', '.']) {
+      const { body } = await rpc(single, 'tools/call', { name: 'getPatientsById', arguments: { params: { id } } });
+      expect(body.error).toMatchObject({ code: -32602 });
+      expect(body.error?.message).toMatch(/'\.' or '\.\.'/);
+    }
+    const { body } = await rpc(single, 'tools/call', { name: 'getPatientsById', arguments: { params: { id: '../../admin' } } });
+    expect(body.result).toMatchObject({ isError: false });
+  });
+
+  it('refuses two routes that would become the same tool', () => {
+    const twin = createModule('/a-b').get('/', { access: 'public', tags: ['mcp'], handler: () => ({}) });
+    const other = createModule('/a/b').get('/', { access: 'public', tags: ['mcp'], handler: () => ({}) });
+    expect(() => createMcpServer(createApp().register(twin, other))).toThrow(/both become tool "getAB"/);
+  });
+});

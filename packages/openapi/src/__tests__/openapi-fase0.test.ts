@@ -131,3 +131,31 @@ describe('@tupik/openapi — contract severity and security (0.18)', () => {
     expect(() => parseContractSnapshot(bad)).toThrow('routes[0]');
   });
 });
+
+describe('@tupik/openapi — wildcards, reserved headers and public routes (review)', () => {
+  it('documents a named wildcard as a path parameter', () => {
+    const doc = generateOpenApiDocument(appOf(route('GET', '/files/*path', {
+      params: fakeSchema({ type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }),
+    })));
+    expect(doc.paths['/files/*path']).toBeUndefined();
+    expect(doc.paths['/files/{path}']?.get?.parameters).toEqual([
+      expect.objectContaining({ name: 'path', in: 'path', required: true, schema: { type: 'string' } }),
+    ]);
+  });
+
+  it('leaves the reserved Accept, Content-Type and Authorization headers out of the parameters', () => {
+    const doc = generateOpenApiDocument(appOf(route('GET', '/x', {
+      headers: fakeSchema({ type: 'object', properties: { authorization: { type: 'string' }, accept: { type: 'string' }, 'content-type': { type: 'string' }, 'x-trace': { type: 'string' } } }),
+    })));
+    expect(doc.paths['/x']?.get?.parameters?.map((p) => p.name)).toEqual(['x-trace']);
+  });
+
+  it('answers a public route with no security even when the document requires some', () => {
+    const app = createApp().register(createModule().access('public').get('/open', { handler: () => 'ok' }));
+    const doc = generateOpenApiDocument(app, {
+      securitySchemes: { bearer: { type: 'http', scheme: 'bearer' }, key: { type: 'apiKey', name: 'x-key', in: 'header' } },
+      security: [{ bearer: [] }],
+    });
+    expect(doc.paths['/open']?.get?.security).toEqual([]);
+  });
+});

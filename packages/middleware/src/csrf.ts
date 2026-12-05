@@ -4,7 +4,7 @@ import { jsonError, writeSetCookies } from './headers.js';
 import { base64UrlDecode, base64UrlEncode } from './jwt.js';
 
 export interface CsrfOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> {
-  /** HMAC secret (UTF-8). Must not be empty. */
+  /** HMAC secret (UTF-8), at least 32 bytes. */
   secret: string;
   /**
    * Session id of the request. It enters the HMAC, so a token only validates
@@ -60,6 +60,8 @@ const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS', 'TR
 /** `Sec-Fetch-Site` values that cannot come from a cross-site attacker page. */
 const TRUSTED_FETCH_SITES: ReadonlySet<string> = new Set(['same-origin', 'same-site', 'none']);
 const NONCE_BYTES = 32;
+/** Same floor as `jwt`: a short HMAC key is brute-forceable from observed tokens. */
+const CSRF_MIN_SECRET_BYTES = 32;
 const SIGNATURE_BYTES = 32;
 const encoder = new TextEncoder();
 
@@ -148,8 +150,10 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
   if (typeof options !== 'object' || options === null) {
     throw new TypeError('csrf: options is required');
   }
-  if (typeof options.secret !== 'string' || options.secret.length === 0) {
-    throw new TypeError('csrf: secret must be a non-empty string');
+  if (typeof options.secret !== 'string' || encoder.encode(options.secret).length < CSRF_MIN_SECRET_BYTES) {
+    throw new TypeError(
+      `csrf: secret must be a string of at least ${CSRF_MIN_SECRET_BYTES} bytes (UTF-8), e.g. 32 random bytes in base64`,
+    );
   }
   const cookieName = readName(options.cookieName, DEFAULT_COOKIE, 'cookieName');
   const headerName = readName(options.headerName, DEFAULT_HEADER, 'headerName').toLowerCase();
@@ -180,7 +184,8 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
 
   return async (ctx, next) => {
     const key = await keyPromise;
-    const cookie = parseCookies(ctx.req.headers.get('cookie'))[cookieName];
+    const cookies = parseCookies(ctx.req.headers.get('cookie'));
+    const cookie = Object.hasOwn(cookies, cookieName) ? cookies[cookieName] : undefined;
     const safe = SAFE_METHODS.has(ctx.req.method.toUpperCase());
     const session = (sessionOf === undefined ? undefined : await sessionOf(ctx)) ?? '';
 

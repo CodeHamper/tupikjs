@@ -94,9 +94,7 @@ function checkResponse(route: InspectableRoute, fuzzCase: FuzzCase, response: In
   if (fuzzCase.expect === 'foreign' && response.status < 400) {
     failures.push(['cross-access', `${WHO[fuzzCase.as]} got ${response.status} for a record it does not own (expected 403 or 404)`]);
   }
-  if (response.status < 400) {
-    for (const leak of leakedFields(route, response.body, fuzzCase.as)) failures.push(['leaked-field', `${leak} sent to ${WHO[fuzzCase.as]}`]);
-  }
+  for (const leak of leakedFields(route, response.body, fuzzCase.as)) failures.push(['leaked-field', `${leak} sent to ${WHO[fuzzCase.as]}`]);
   return failures;
 }
 

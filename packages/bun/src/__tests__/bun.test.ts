@@ -97,3 +97,21 @@ describe('@tupik/bun — native routes (Fase 7)', () => {
     expect(toBunPath('/a b')).toBeUndefined();
   });
 });
+
+describe('@tupik/bun — other Bun.serve options', () => {
+  it('forwards every other Bun.serve option and keeps fetch under the adapter', () => {
+    let captured: Record<string, unknown> | undefined;
+    const fake: BunRuntime = {
+      serve(options) {
+        captured = { ...options };
+        return { port: 4100, stop() {} };
+      },
+    };
+    const server = serveBun(app(), { bun: fake, port: 4100, idleTimeout: 10, maxRequestBodySize: 2048, fetch: 'ignored' } as Parameters<typeof serveBun>[1]);
+    expect(captured?.['idleTimeout']).toBe(10);
+    expect(captured?.['maxRequestBodySize']).toBe(2048);
+    expect(captured?.['port']).toBe(4100);
+    expect(typeof captured?.['fetch']).toBe('function');
+    expect(server.port).toBe(4100);
+  });
+});

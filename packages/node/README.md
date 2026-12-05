@@ -4,6 +4,8 @@ Node.js HTTP driver for **Tupik**. It serves any `app.fetch` over `node:http`, s
 bodies, enforces a body limit (413), takes a fast path that skips building a native `Request`
 for body-less requests and upgrades WebSocket connections natively (RFC 6455, no dependency).
 
+Documentation: [tupik.org/docs/node](https://tupik.org/docs/node/)
+
 ## Install
 
 ```bash
@@ -73,7 +75,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 | Export | Purpose |
 | --- | --- |
 | `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket? })` | Starts a `node:http` server; returns the `Server` |
-| `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`) |
+| `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
 | `dispatchUpgrade(app, req, socket, head, options?)` | Run an `'upgrade'` event of your own server through the app |

@@ -72,7 +72,11 @@ function checkText(options: StringOptions | undefined): (raw: unknown) => string
     const text = asText(raw);
     if (text instanceof Invalid) return text;
     if (options?.minLength !== undefined && text.length < options.minLength) return new Invalid(`must have at least ${options.minLength} characters`);
-    if (options?.pattern !== undefined && !options.pattern.test(text)) return new Invalid('does not match the expected format');
+    if (options?.pattern !== undefined) {
+      // A `g` or `y` pattern keeps `lastIndex` between calls: every check starts from the first character.
+      options.pattern.lastIndex = 0;
+      if (!options.pattern.test(text)) return new Invalid('does not match the expected format');
+    }
     return text;
   };
 }
@@ -96,7 +100,8 @@ export interface UrlOptions extends FieldOptions<string> {
 
 /** Absolute URL (kept as the original string). */
 export function url<const TOptions extends UrlOptions = {}>(options?: TOptions): EnvField<Resolve<string, TOptions>> {
-  const protocols = options?.protocols ?? ['http:', 'https:'];
+  // `https` and `HTTPS:` both mean `https:`, as `URL.protocol` reports it.
+  const protocols = (options?.protocols ?? ['http:', 'https:']).map((protocol) => (protocol.endsWith(':') ? protocol : `${protocol}:`).toLowerCase());
   return field('var', options, (raw) => {
     const text = asText(raw);
     if (text instanceof Invalid) return text;
@@ -130,14 +135,24 @@ export function number<const TOptions extends NumberOptions = {}>(options?: TOpt
   });
 }
 
-const BOOLEAN_WORDS: Readonly<Record<string, boolean>> = { true: true, '1': true, yes: true, on: true, false: false, '0': false, no: false, off: false };
+/** A `Map`, not a record: `constructor` or `__proto__` must not be found on `Object.prototype`. */
+const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
+  ['true', true],
+  ['1', true],
+  ['yes', true],
+  ['on', true],
+  ['false', false],
+  ['0', false],
+  ['no', false],
+  ['off', false],
+]);
 
 /** `true/false`, `1/0`, `yes/no`, `on/off` (case-insensitive). */
 export function boolean<const TOptions extends FieldOptions<boolean> = {}>(options?: TOptions): EnvField<Resolve<boolean, TOptions>> {
   return field('var', options, (raw) => {
     const text = asText(raw);
     if (text instanceof Invalid) return text;
-    return BOOLEAN_WORDS[text.trim().toLowerCase()] ?? new Invalid('must be true or false');
+    return BOOLEAN_WORDS.get(text.trim().toLowerCase()) ?? new Invalid('must be true or false');
   });
 }
 

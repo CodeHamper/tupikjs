@@ -13,7 +13,7 @@ import { pillars, stages } from '../data/home';
         <article class="narrative__item" data-narrative="true">
           <h3 class="narrative__title"><T en={pillar.title.en} pt={pillar.title.pt} /></h3>
           <div class="narrative__body">
-            <p><T en={pillar.body.en} pt={pillar.body.pt} /></p>
+            <p><T en={pillar.body.en} pt={pillar.body.pt} code /></p>
             <p class="narrative__links">
               {pillar.links.map((link) => (
                 <a href={link.href}><T en={link.label.en} pt={link.label.pt} /> →</a>
@@ -26,7 +26,7 @@ import { pillars, stages } from '../data/home';
   </div>
 </section>
 
-<section class="contract section--data" id="contract" aria-labelledby="contract-title">
+<section class="contract" id="contract" aria-labelledby="contract-title">
   <header class="section-head">
     <h2 id="contract-title"><T en="One request, four checks" pt="Uma requisição, quatro checagens" /></h2>
   </header>
@@ -41,7 +41,7 @@ import { pillars, stages } from '../data/home';
       stages.map((stage) => (
         <li class="contract-flow__stage" data-stage={stage.id}>
           <h3 class="contract-flow__name"><T en={stage.name.en} pt={stage.name.pt} /></h3>
-          <p class="contract-flow__body"><T en={stage.body.en} pt={stage.body.pt} /></p>
+          <p class="contract-flow__body"><T en={stage.body.en} pt={stage.body.pt} code /></p>
         </li>
       ))
     }

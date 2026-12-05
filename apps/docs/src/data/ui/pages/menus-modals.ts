@@ -1,0 +1,571 @@
+import { l } from '../../i18n';
+import type { UiDocPage } from '../types';
+
+/** Menus, modais, painéis laterais e popovers nativos. */
+const page: UiDocPage = {
+  slug: 'menus-modals',
+  group: 'components',
+  order: 6,
+  title: l('Menus, modals and tips', 'Menus, modais e dicas'),
+  description: l(
+    'Dropdown menus, side navigation lists, modal dialogs, side drawers and native popovers.',
+    'Menus suspensos, listas de navegação lateral, janelas modais, painéis laterais e popovers nativos.',
+  ),
+  sections: [
+    {
+      id: 'dropdown',
+      title: l('Dropdown menu', 'Menu suspenso'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            \`details.dropdown\` opens an action menu from a \`summary\` styled like a button. It is native HTML: it works without JavaScript. \`ui.js\` adds closing on an outside click, after choosing an option, and with the Esc key.
+
+            Inside the \`.dropdown-menu\`, each action is a \`.menu-item\` (a link or a button). \`.menu-label\` names a group, \`.menu-divider\` separates, \`.menu-item-danger\` marks destructive actions, and a \`<kbd>\` shows the shortcut on the right.
+            `,
+            `
+            \`details.dropdown\` abre um menu de ações a partir de um \`summary\` com aparência de botão. É HTML nativo: funciona sem JavaScript. O \`ui.js\` acrescenta o fechamento ao clicar fora, ao escolher uma opção e com a tecla Esc.
+
+            Dentro do \`.dropdown-menu\`, cada ação é um \`.menu-item\` (link ou botão). \`.menu-label\` dá nome a um grupo, \`.menu-divider\` separa, \`.menu-item-danger\` marca ações destrutivas, e um \`<kbd>\` mostra o atalho à direita.
+            `,
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 300,
+          html: l(
+            `
+<details class="dropdown">
+  <summary class="btn">
+    Actions
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="dropdown-menu">
+    <p class="menu-label">Invoice</p>
+    <button class="menu-item" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg>
+      Edit
+      <kbd>E</kbd>
+    </button>
+    <button class="menu-item" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+      Duplicate
+      <kbd>D</kbd>
+    </button>
+    <div class="menu-divider"></div>
+    <button class="menu-item menu-item-danger" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+      Delete
+    </button>
+  </div>
+</details>`,
+            `
+<details class="dropdown">
+  <summary class="btn">
+    Ações
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </summary>
+  <div class="dropdown-menu">
+    <p class="menu-label">Cobrança</p>
+    <button class="menu-item" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg>
+      Editar
+      <kbd>E</kbd>
+    </button>
+    <button class="menu-item" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+      Duplicar
+      <kbd>D</kbd>
+    </button>
+    <div class="menu-divider"></div>
+    <button class="menu-item menu-item-danger" type="button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+      Excluir
+    </button>
+  </div>
+</details>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'position',
+      title: l('Menu position', 'Posição do menu'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            '`dropdown-end` aligns the menu with the right edge of the button (use it when the button sits in the right corner of the screen, like an account menu). `dropdown-up` opens upward (buttons in the footer). Combine both if needed. An icon-only button takes an `aria-label` on the `summary`.',
+            '`dropdown-end` alinha o menu à borda direita do botão (use quando o botão está no canto direito da tela, como o menu da conta). `dropdown-up` abre para cima (botões no rodapé). Combine as duas se precisar. Botão só de ícone leva `aria-label` no `summary`.',
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 320,
+          html: l(
+            `
+<details class="dropdown dropdown-end">
+  <summary class="btn btn-ghost btn-icon" aria-label="More actions">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+  </summary>
+  <div class="dropdown-menu">
+    <a class="menu-item" href="#">View profile</a>
+    <a class="menu-item" href="#">Settings</a>
+    <div class="menu-divider"></div>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>
+      Sign out
+    </a>
+  </div>
+</details>
+<details class="dropdown dropdown-up">
+  <summary class="btn">Filter by status</summary>
+  <div class="dropdown-menu">
+    <button class="menu-item" type="button">All</button>
+    <button class="menu-item" type="button">Paid</button>
+    <button class="menu-item" type="button">Open</button>
+    <button class="menu-item" type="button">Overdue</button>
+  </div>
+</details>`,
+            `
+<details class="dropdown dropdown-end">
+  <summary class="btn btn-ghost btn-icon" aria-label="Mais ações">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+  </summary>
+  <div class="dropdown-menu">
+    <a class="menu-item" href="#">Ver perfil</a>
+    <a class="menu-item" href="#">Configurações</a>
+    <div class="menu-divider"></div>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>
+      Sair
+    </a>
+  </div>
+</details>
+<details class="dropdown dropdown-up">
+  <summary class="btn">Filtrar por status</summary>
+  <div class="dropdown-menu">
+    <button class="menu-item" type="button">Todas</button>
+    <button class="menu-item" type="button">Pagas</button>
+    <button class="menu-item" type="button">Em aberto</button>
+    <button class="menu-item" type="button">Atrasadas</button>
+  </div>
+</details>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'vertical-menu',
+      title: l('Vertical menu', 'Menu vertical'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'A `.menu` stacks `.menu-item` entries into a side navigation list: settings screens, filters, categories. The current page takes `aria-current="page"` and gets a background and an icon in the brand color. Wrap it in a `nav` with an `aria-label`.',
+            '`.menu` empilha `.menu-item` numa lista de navegação lateral: telas de configurações, filtros, categorias. A página atual leva `aria-current="page"` e ganha fundo e ícone na cor da marca. Fica dentro de um `nav` com `aria-label`.',
+          ),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<nav class="max-w-xs" aria-label="Settings">
+  <div class="menu">
+    <a class="menu-item" href="#" aria-current="page">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>
+      Company profile
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>
+      Team
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>
+      Billing and plan
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+      Notifications
+    </a>
+  </div>
+</nav>`,
+            `
+<nav class="max-w-xs" aria-label="Configurações">
+  <div class="menu">
+    <a class="menu-item" href="#" aria-current="page">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>
+      Perfil da empresa
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>
+      Equipe
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>
+      Cobrança e plano
+    </a>
+    <a class="menu-item" href="#">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+      Notificações
+    </a>
+  </div>
+</nav>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'modal',
+      title: l('Modal', 'Modal'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            The modal uses the native \`<dialog class="modal">\`: the browser keeps focus inside it, blocks the rest of the page and closes with Esc. Any element with \`data-open="dialog-id"\` opens it; any element with \`data-close\` inside the dialog closes it. A click on the dark backdrop also closes it (\`ui.js\` handles this).
+
+            The structure is \`.modal-header\` (with \`.modal-title\` and \`.modal-description\`), \`.modal-body\` and \`.modal-footer\`. Link the title to the dialog with \`aria-labelledby\`. Footer buttons go in the order Cancel, then the main action.
+            `,
+            `
+            O modal usa o \`<dialog class="modal">\` nativo: o navegador prende o foco dentro dele, bloqueia o resto da página e fecha com Esc. Quem abre é qualquer elemento com \`data-open="id-do-dialog"\`; quem fecha é qualquer elemento com \`data-close\` dentro do diálogo. Clicar no fundo escuro também fecha (o \`ui.js\` cuida disso).
+
+            A estrutura é \`.modal-header\` (com \`.modal-title\` e \`.modal-description\`), \`.modal-body\` e \`.modal-footer\`. Ligue o título ao diálogo com \`aria-labelledby\`. Os botões do rodapé ficam na ordem Cancelar e depois a ação principal.
+            `,
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 300,
+          html: l(
+            `
+<button class="btn btn-danger" type="button" data-open="modal-delete">Delete customer</button>
+
+<dialog class="modal modal-sm" id="modal-delete" aria-labelledby="modal-delete-title">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="modal-delete-title">Delete Boa Massa Bakery?</h2>
+      <p class="modal-description">The 12 open invoices will be canceled and the history erased. This cannot be undone.</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Close">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <p>If you only want to pause invoices, archive the customer instead. They stay in the history.</p>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" type="button" data-close="cancel">Cancel</button>
+    <button class="btn btn-danger" type="button" data-close="confirm">Delete customer</button>
+  </div>
+</dialog>`,
+            `
+<button class="btn btn-danger" type="button" data-open="modal-excluir-pt">Excluir cliente</button>
+
+<dialog class="modal modal-sm" id="modal-excluir-pt" aria-labelledby="modal-excluir-titulo-pt">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="modal-excluir-titulo-pt">Excluir Padaria Boa Massa?</h2>
+      <p class="modal-description">As 12 cobranças em aberto serão canceladas e o histórico será apagado. Esta ação não pode ser desfeita.</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Fechar">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <p>Se você só quer pausar as cobranças, arquive o cliente. Ele continua no histórico.</p>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" type="button" data-close="cancelar">Cancelar</button>
+    <button class="btn btn-danger" type="button" data-close="confirmar">Excluir cliente</button>
+  </div>
+</dialog>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'modal-sizes',
+      title: l('Modal sizes', 'Tamanhos do modal'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            | Class | Width | Use |
+            | --- | --- | --- |
+            | \`modal-sm\` | 24rem | Short confirmations |
+            | (default) | 32rem | Forms with a few fields |
+            | \`modal-lg\` | 44rem | Larger forms, previews |
+            | \`modal-xl\` | 60rem | Rich content, tables |
+
+            For a custom width, set \`--modal-w\` on the dialog: \`style="--modal-w: 36rem"\`. The modal never exceeds the width of the screen. \`data-close\` accepts a value, which becomes the dialog's \`returnValue\`, so you know which button closed it.
+            `,
+            `
+            | Classe | Largura | Uso |
+            | --- | --- | --- |
+            | \`modal-sm\` | 24rem | Confirmações curtas |
+            | (padrão) | 32rem | Formulários de poucos campos |
+            | \`modal-lg\` | 44rem | Formulários maiores, pré-visualizações |
+            | \`modal-xl\` | 60rem | Conteúdo rico, tabelas |
+
+            Para uma largura própria, defina \`--modal-w\` no diálogo: \`style="--modal-w: 36rem"\`. O modal nunca passa da largura da tela. O \`data-close\` aceita um valor, que vira o \`returnValue\` do diálogo, para você saber qual botão fechou.
+            `,
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 320,
+          html: l(
+            `
+<button class="btn" type="button" data-open="modal-invite">Invite a person</button>
+
+<dialog class="modal modal-lg" id="modal-invite" aria-labelledby="modal-invite-title">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="modal-invite-title">Invite to the team</h2>
+      <p class="modal-description">The person gets an email with the access link.</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Close">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <form method="dialog">
+    <div class="modal-body stack">
+      <div class="field">
+        <label class="label" for="invite-email">Email</label>
+        <input class="input" id="invite-email" type="email" autocomplete="off" placeholder="name@company.com" />
+      </div>
+      <div class="field">
+        <label class="label" for="invite-role">Role</label>
+        <select class="select" id="invite-role">
+          <option>Support</option>
+          <option>Finance</option>
+          <option>Administrator</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit">Send invite</button>
+    </div>
+  </form>
+</dialog>`,
+            `
+<button class="btn" type="button" data-open="modal-convite-pt">Convidar pessoa</button>
+
+<dialog class="modal modal-lg" id="modal-convite-pt" aria-labelledby="modal-convite-titulo-pt">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="modal-convite-titulo-pt">Convidar para a equipe</h2>
+      <p class="modal-description">A pessoa recebe um e-mail com o link de acesso.</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Fechar">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <form method="dialog">
+    <div class="modal-body stack">
+      <div class="field">
+        <label class="label" for="convite-email-pt">E-mail</label>
+        <input class="input" id="convite-email-pt" type="email" autocomplete="off" placeholder="nome@empresa.com.br" />
+      </div>
+      <div class="field">
+        <label class="label" for="convite-papel-pt">Papel</label>
+        <select class="select" id="convite-papel-pt">
+          <option>Atendimento</option>
+          <option>Financeiro</option>
+          <option>Administrador</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <button class="btn btn-primary" type="submit">Enviar convite</button>
+    </div>
+  </form>
+</dialog>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'drawer',
+      title: l('Side drawer', 'Painel lateral (drawer)'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Add `drawer` to the modal and it becomes a panel that slides in from the right, full height. The inner structure is the same (header, body, footer), and it opens and closes with `data-open` and `data-close`. Default width 26rem; adjust with `--modal-w`. Good for item details from a list without losing context.',
+            'Acrescente `drawer` ao modal e ele vira um painel que desliza da direita, com altura total. A estrutura interna é a mesma (header, body, footer) e abre e fecha com `data-open` e `data-close`. Largura padrão 26rem; ajuste com `--modal-w`. Bom para detalhes de um item da lista sem perder o contexto.',
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 340,
+          html: l(
+            `
+<button class="btn" type="button" data-open="drawer-invoice">View invoice details</button>
+
+<dialog class="modal drawer" id="drawer-invoice" aria-labelledby="drawer-invoice-title">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="drawer-invoice-title">Invoice 1042</h2>
+      <p class="modal-description">Boa Massa Bakery</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Close panel">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body stack">
+    <div class="cluster">
+      <span class="badge badge-warning badge-dot">Due in 5 days</span>
+      <span class="text-sm text-muted">$149.90 via Pix</span>
+    </div>
+    <p>Issued on November 3 by Ana Lima. The customer opened the link twice and has not paid yet.</p>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" type="button" data-close>Close</button>
+    <button class="btn btn-primary" type="button">Resend link</button>
+  </div>
+</dialog>`,
+            `
+<button class="btn" type="button" data-open="drawer-cobranca-pt">Ver detalhes da cobrança</button>
+
+<dialog class="modal drawer" id="drawer-cobranca-pt" aria-labelledby="drawer-cobranca-titulo-pt">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="drawer-cobranca-titulo-pt">Cobrança 1042</h2>
+      <p class="modal-description">Padaria Boa Massa</p>
+    </div>
+    <button class="close" type="button" data-close aria-label="Fechar painel">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body stack">
+    <div class="cluster">
+      <span class="badge badge-warning badge-dot">Vence em 5 dias</span>
+      <span class="text-sm text-muted">R$ 149,90 via Pix</span>
+    </div>
+    <p>Gerada em 3 de novembro por Ana Lima. O cliente abriu o link duas vezes e ainda não pagou.</p>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" type="button" data-close>Fechar</button>
+    <button class="btn btn-primary" type="button">Reenviar link</button>
+  </div>
+</dialog>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'popover',
+      title: l('Popover', 'Popover'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'The `.popover` uses the browser\'s native `popover` attribute: a button with `popovertarget="id"` opens and closes the panel, which also closes on an outside click or Esc, with no JavaScript. It is a small panel with information or a mini form, not an action menu (use the dropdown for that).\n\nThe default width is 20rem; change it with `--popover-w`. Give the button an `aria-label` when it is icon-only.',
+            'O `.popover` usa o atributo nativo `popover` do navegador: um botão com `popovertarget="id"` abre e fecha o painel, que também fecha ao clicar fora ou apertar Esc, sem JavaScript. É um painel pequeno com informação ou um mini-formulário, não um menu de ações (para isso, use o dropdown).\n\nA largura padrão é 20rem; mude com `--popover-w`. Dê ao botão `aria-label` quando for só ícone.',
+          ),
+        },
+        {
+          kind: 'example',
+          html: l(
+            `
+<button class="btn" type="button" popovertarget="pop-help">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+  How due dates work
+</button>
+<div class="popover" id="pop-help" popover>
+  <p class="font-semibold">Automatic due date</p>
+  <p class="text-sm text-muted mt-2">An invoice is due 7 days after it is issued. You can change the term in Settings, Billing and plan.</p>
+</div>`,
+            `
+<button class="btn" type="button" popovertarget="pop-ajuda">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+  Como funciona o vencimento
+</button>
+<div class="popover" id="pop-ajuda" popover>
+  <p class="font-semibold">Vencimento automático</p>
+  <p class="text-sm text-muted mt-2">A cobrança vence 7 dias após a emissão. Você pode mudar o prazo em Configurações, Cobrança e plano.</p>
+</div>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'choose',
+      title: l('Modal, side panel or page?', 'Modal, painel lateral ou página?'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            | Situation | Use |
+            | --- | --- |
+            | Confirm or cancel an action in one sentence | Modal \`modal-sm\` |
+            | A short form (up to 4 fields) that keeps the context | Modal |
+            | View or edit an item's details without leaving the list | Side drawer |
+            | A long flow with several steps, or content that needs its own link | Page |
+            | A short explanation tied to a button | Popover |
+            | The list of actions for one item | Dropdown menu |
+            `,
+            `
+            | Situação | Use |
+            | --- | --- |
+            | Confirmar ou cancelar uma ação em uma frase | Modal \`modal-sm\` |
+            | Formulário curto (até 4 campos) que não muda de contexto | Modal |
+            | Ver ou editar detalhes de um item sem sair da lista | Painel lateral |
+            | Fluxo longo, com várias etapas ou conteúdo que precisa de link próprio | Página |
+            | Explicação curta ligada a um botão | Popover |
+            | Lista de ações de um item | Menu suspenso |
+            `,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'rules',
+      title: l('Rules', 'Regras'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            - Every \`dialog.modal\` has an \`id\`, an \`aria-labelledby\` pointing to the \`.modal-title\`, and a close button with an \`aria-label\`. The button that opens it uses \`data-open\` with the same \`id\`.
+            - A modal has one primary action, in the \`.modal-footer\`. For a destructive confirmation, use \`btn-danger\` and write the verb on the button ("Delete customer", not "Yes").
+            - Do not open a modal inside another one. If the flow needs more steps, make it a page.
+            - Do not use a modal for a message that asks for no decision: use an alert or a toast.
+            - Do not put long scrolling content in a small modal; use \`modal-lg\`, a side drawer or a page.
+            - A dropdown is for actions, not for primary navigation. Each action is a \`.menu-item\`; destructive actions go last, after a \`.menu-divider\`, with \`menu-item-danger\`.
+            - A menu button with only an icon takes an \`aria-label\` on the \`summary\`. Do not put form fields inside a dropdown; use a popover.
+            - Vertical menu: the current page has \`aria-current="page"\`; the \`nav\` has an \`aria-label\`.
+            - Do not hide essential information in a popover or tooltip; they are not seen by people who do not hover or press the button.
+            `,
+            `
+            - Todo \`dialog.modal\` tem \`id\`, \`aria-labelledby\` apontando para o \`.modal-title\` e um botão de fechar com \`aria-label\`. O botão que abre usa \`data-open\` com o mesmo \`id\`.
+            - Modal tem uma só ação primária, no \`.modal-footer\`. Em confirmação destrutiva, use \`btn-danger\` e escreva o verbo no botão ("Excluir cliente", não "Sim").
+            - Não abra um modal dentro de outro. Se o fluxo precisa de mais passos, faça uma página.
+            - Não use modal para mensagem que não pede decisão: use alerta ou toast.
+            - Não coloque conteúdo longo com rolagem dentro de modal pequeno; use \`modal-lg\`, painel lateral ou página.
+            - Dropdown é para ações, não para navegação principal. Cada ação é \`.menu-item\`; destrutiva vai por último, depois de \`.menu-divider\`, com \`menu-item-danger\`.
+            - Botão que só abre menu e só tem ícone leva \`aria-label\` no \`summary\`. Não coloque campos de formulário dentro de dropdown; use popover.
+            - Menu vertical: a página atual com \`aria-current="page"\`; \`nav\` com \`aria-label\`.
+            - Não esconda informação essencial em popover ou tooltip; eles não aparecem para quem não passa o mouse nem aciona o botão.
+            `,
+          ),
+        },
+      ],
+    },
+  ],
+};
+
+export default page;

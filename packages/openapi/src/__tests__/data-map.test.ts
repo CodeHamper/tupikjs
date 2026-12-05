@@ -85,3 +85,15 @@ describe('defineSubjectRequests', () => {
     expect(await response.json()).toMatchObject({ subjectId: 'u9' });
   });
 });
+
+describe('review fixes: subject access and data map keys', () => {
+  it('refuses optional auth, which would let anonymous requests reach the subject routes', () => {
+    expect(() => defineSubjectRequests({ export: () => ({}), erase: () => undefined, access: { auth: 'optional' } })).toThrow(/optional/);
+  });
+
+  it('rejects a routes key that is not "METHOD /path", so a typo cannot silently drop an annotation', () => {
+    expect(() => parseDataMapConfig({ routes: { 'get /users': { purpose: 'x' } } })).toThrow(/"METHOD \/path"/);
+    expect(() => parseDataMapConfig({ routes: { '/users': { purpose: 'x' } } })).toThrow(/"METHOD \/path"/);
+    expect(parseDataMapConfig({ routes: { 'GET /users/:id': { purpose: 'x' } } }).routes).toEqual({ 'GET /users/:id': { purpose: 'x' } });
+  });
+});

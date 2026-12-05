@@ -15,6 +15,11 @@ export type BunRouteHandler = (request: Request) => Response | Promise<Response>
 export interface BunServeOptions {
   readonly port?: number;
   readonly hostname?: string;
+  /**
+   * Every other `Bun.serve` option (`tls`, `idleTimeout`, `maxRequestBodySize`, `development`...) is forwarded
+   * unchanged. `fetch` and `routes` belong to the adapter and are set after these.
+   */
+  readonly [option: string]: unknown;
 }
 
 /** Minimal structural shape of `Bun.serve`. */
@@ -25,5 +30,7 @@ export interface BunRuntime {
 }
 
 export interface BunServer {
+  /** Port the server listens on (the one picked by the OS when `port` was 0); `undefined` on a unix socket. */
+  readonly port?: number;
   stop(): void;
 }

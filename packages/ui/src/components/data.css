@@ -1,0 +1,155 @@
+/* Indicador (KPI). <div class="stat"><span class="stat-label">…</span><span class="stat-value">…</span><span class="stat-delta" data-trend="up">+12%</span></div> */
+.stat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; align-content: start; }
+.stat-label { display: flex; align-items: center; gap: 0.5rem; font-size: var(--tk-fs-sm); font-weight: 500; color: var(--tk-fg-muted); }
+.stat-value {
+  font-size: var(--tk-fs-3xl);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.stat-value small { margin-left: 0.25rem; font-size: 0.45em; font-weight: 500; letter-spacing: 0; color: var(--tk-fg-muted); }
+.stat-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: var(--tk-fs-xs); color: var(--tk-fg-subtle); }
+.stat-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.125rem 0.375rem;
+  font-size: var(--tk-fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface-2);
+  border-radius: var(--tk-radius-sm);
+}
+.stat-delta[data-trend="up"] { color: var(--tk-success-fg); background: var(--tk-success-soft); }
+.stat-delta[data-trend="up"]::before { content: "↑"; }
+.stat-delta[data-trend="down"] { color: var(--tk-danger-fg); background: var(--tk-danger-soft); }
+.stat-delta[data-trend="down"]::before { content: "↓"; }
+/* A seta diz a direção; o tom diz se é bom. Inadimplência subindo: data-trend="up" data-tone="bad". */
+.stat-delta[data-tone="good"] { color: var(--tk-success-fg); background: var(--tk-success-soft); }
+.stat-delta[data-tone="bad"] { color: var(--tk-danger-fg); background: var(--tk-danger-soft); }
+.stat-delta[data-tone="neutral"] { color: var(--tk-fg-muted); background: var(--tk-surface-2); }
+
+/* Faixa de indicadores separados por linha (sem cartão em volta de cada um). */
+.stat-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-card);
+  box-shadow: var(--tk-shadow-xs);
+  overflow: hidden;
+}
+.stat-group > .stat { padding: 1.25rem 1.5rem; box-shadow: -1px 0 0 var(--tk-border), 0 -1px 0 var(--tk-border); }
+
+/* Gráfico de barras só com CSS: <div class="bars"><span style="--v:.6" data-label="Seg"></span>…</div> */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap, 0.5rem);
+  height: var(--h, 10rem);
+  padding-bottom: 1.5rem;
+}
+.bars > span {
+  position: relative;
+  flex: 1;
+  height: calc(var(--v, 0.5) * 100%);
+  min-height: 2px;
+  background: linear-gradient(to top, var(--tk-brand-500), var(--tk-brand-400));
+  border-radius: var(--tk-radius-sm) var(--tk-radius-sm) 2px 2px;
+  transition: opacity var(--tk-duration);
+}
+.bars > span[data-muted] { background: var(--tk-surface-3); }
+.bars:hover > span:not(:hover) { opacity: 0.55; }
+.bars > span::after {
+  content: attr(data-label);
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-top: 0.375rem;
+  font-size: var(--tk-fs-xs);
+  color: var(--tk-fg-subtle);
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+/* Linha de lista com ação: <ul class="list"><li class="list-item">…</li></ul> */
+.list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--tk-border);
+}
+.list-item:last-child { border-bottom: 0; }
+.list-item-main { flex: 1; min-width: 0; }
+.list-padded .list-item { padding-inline: 1.25rem; }
+.list-interactive .list-item { transition: background-color 120ms; }
+.list-interactive .list-item:hover { background: color-mix(in oklch, var(--tk-surface-2) 55%, transparent); }
+
+/* Pares rótulo/valor: <dl class="dl"><div><dt>…</dt><dd>…</dd></div></dl> */
+.dl { display: grid; grid-template-columns: minmax(0, 1fr); font-size: var(--tk-fs-sm); }
+.dl > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; padding-block: 0.875rem; border-bottom: 1px solid var(--tk-border); }
+.dl > div:last-child { border-bottom: 0; }
+.dl dt { font-weight: 500; color: var(--tk-fg-muted); }
+@media (min-width: 40rem) { .dl > div { grid-template-columns: 12rem 1fr; gap: 1rem; } }
+
+/* Linha do tempo: <ol class="timeline"><li><time>…</time><p>…</p></li></ol> */
+.timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-left: 1.5rem; border-left: 2px solid var(--tk-border); }
+.timeline > li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; font-size: var(--tk-fs-sm); }
+.timeline > li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  left: calc(-1.5rem - 6px);
+  width: 10px;
+  height: 10px;
+  background: var(--tk-surface);
+  border: 2px solid var(--tk-primary);
+  border-radius: 50%;
+}
+.timeline time { font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }
+
+/* Estado vazio. */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.5rem;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+}
+.empty-icon > svg { width: 1.5rem; height: 1.5rem; }
+.empty-title { font-size: var(--tk-fs-base); font-weight: 600; }
+.empty-text { max-width: 24rem; font-size: var(--tk-fs-sm); color: var(--tk-fg-muted); }
+.empty > .cluster, .empty > .btn { margin-top: 0.75rem; }
+.empty-dashed { border: 1px dashed var(--tk-border-strong); border-radius: var(--tk-radius-card); }
+
+/* Cabeçalho ordenável: th[data-sortable] com <button data-sort> (o ui.js ordena
+   as linhas e marca aria-sort no th; a seta só lê esse atributo). */
+th[data-sortable] [data-sort] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+th[data-sortable] [data-sort]:hover { color: var(--tk-fg); }
+th[data-sortable][aria-sort="ascending"] [data-sort]::after { content: "↑"; }
+th[data-sortable][aria-sort="descending"] [data-sort]::after { content: "↓"; }

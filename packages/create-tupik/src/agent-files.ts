@@ -41,7 +41,7 @@ export function section(markdown: string, heading: string): string {
 }
 
 /** AGENTS.md: the skill's rules and checklist (same text, one source) plus this project's commands. */
-function agents(skill: string): string {
+function agents(skill: string, withDataMap: boolean): string {
   return `# AGENTS.md
 
 Rules for coding agents (and people) working on this Tupik API. They come from the Tupik skill in
@@ -57,15 +57,14 @@ ${section(skill, 'Non-negotiable rules')}
 | --- | --- |
 | \`npm run typecheck\` | Type-checks the app (a route without \`access\` does not compile) |
 | \`npm run audit\` | \`tupik audit\`: security report of the routes; fails on errors |
-| \`npm run data-map\` | Personal data map (LGPD/GDPR) in \`docs/data-map.md\` |
-
+${withDataMap ? '| `npm run data-map` | Personal data map (LGPD/GDPR) in `docs/data-map.md` |\n' : ''}\
 ## Before you finish
 
 ${section(skill, 'Before you finish')}
 `;
 }
 
-function llms(name: string, runtime: string, skill: FileMap): string {
+function llms(name: string, runtime: string, skill: FileMap, entry: string): string {
   const references = Object.keys(skill)
     .filter((path) => path.startsWith('references/'))
     .map((path) => `- [${path.slice('references/'.length, -'.md'.length)}](${SKILL_DIR}/${path})`)
@@ -80,7 +79,7 @@ Read \`AGENTS.md\` first: it lists the rules every change must follow.
 ## Code
 
 - [src/app.ts](src/app.ts): routes (\`createModule\`) and the app (\`createApp\`, \`authenticate\`)
-- [src/index.ts](src/index.ts): runtime entry point
+- [${entry}](${entry}): runtime entry point
 - [AGENTS.md](AGENTS.md): rules and commands
 
 ## Tupik skill
@@ -94,11 +93,23 @@ ${references}
 `;
 }
 
-/** `AGENTS.md`, `llms.txt` and the Agent Skill (with its references) of a new project. */
-export function agentFiles(name: string, runtime: string, skill: FileMap = readSkill()): FileMap {
+/**
+ * `AGENTS.md`, `llms.txt` and the Agent Skill (with its references) of a new project.
+ * `entry` is the runtime entry point the generated `llms.txt` points at (`src/index.ts`
+ * for the runtime templates, `src/server.ts` for the `--example` apps). `withDataMap`
+ * says whether the generated project has the `data-map` script (runtime templates do,
+ * `--example` apps do not); it is passed explicitly, never inferred from `entry`.
+ */
+export function agentFiles(
+  name: string,
+  runtime: string,
+  skill: FileMap = readSkill(),
+  entry = 'src/index.ts',
+  withDataMap = true,
+): FileMap {
   const main = skill['SKILL.md'];
   if (main === undefined) throw new Error('create-tupik: the Tupik skill has no SKILL.md');
-  const files: Record<string, string> = { 'AGENTS.md': agents(main), 'llms.txt': llms(name, runtime, skill) };
+  const files: Record<string, string> = { 'AGENTS.md': agents(main, withDataMap), 'llms.txt': llms(name, runtime, skill, entry) };
   for (const [path, contents] of Object.entries(skill)) files[`${SKILL_DIR}/${path}`] = contents;
   return files;
 }

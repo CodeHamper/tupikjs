@@ -19,9 +19,9 @@ interface Props {
 const { caption, head, rows, rowAttr } = Astro.props;
 ---
 
-<div class="packages-table-wrap">
+<div class="packages-table-wrap" role="region" aria-labelledby={`${rowAttr}-table-caption`} tabindex="0">
   <table class="packages-table" role="table">
-    <caption class="visually-hidden"><T en={caption.en} pt={caption.pt} /></caption>
+    <caption id={`${rowAttr}-table-caption`} class="visually-hidden"><T en={caption.en} pt={caption.pt} /></caption>
     <thead role="rowgroup">
       <tr role="row">{head.map((cell) => <th scope="col" role="columnheader"><T en={cell.en} pt={cell.pt} /></th>)}</tr>
     </thead>

@@ -1,0 +1,38 @@
+---
+import T from '../../T.astro';
+import Icon from './Icon.astro';
+import ProductShot from './ProductShot.astro';
+import { copyButton } from '../../../lib/ui-markdown';
+import { hero } from '../../../data/ui/home';
+---
+
+<section class="hero hero-center ui-home-hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class="container hero-content">
+    <a class="pill" href="/ui/docs/motion/">
+      <span class="badge badge-brand"><T en="New" pt="Novo" /></span>
+      <T en={hero.pill.en} pt={hero.pill.pt} />
+      <Icon name="arrow-right" class="icon icon-sm" />
+    </a>
+    <h1 class="display ui-home-title">
+      <T en={hero.title.en} pt={hero.title.pt} />
+      <span class="text-gradient"><T en={hero.titleAccent.en} pt={hero.titleAccent.pt} /></span>
+    </h1>
+    <p class="lead"><T en={hero.lead.en} pt={hero.lead.pt} /></p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg btn-shine" href="/ui/docs/getting-started/">
+        <T en={hero.primary.en} pt={hero.primary.pt} />
+        <Icon name="arrow-right" />
+      </a>
+      <a class="btn btn-lg" href="/ui/docs/buttons/"><T en={hero.secondary.en} pt={hero.secondary.pt} /></a>
+    </div>
+    <div class="code-block ui-home-install">
+      <div class="code-block-header"><span>terminal</span><Fragment set:html={copyButton} /></div>
+      <pre><code>{hero.install}</code></pre>
+    </div>
+  </div>
+  <div class="container container-wide ui-home-shot" data-motion="fade-up" data-motion-delay="300">
+    <ProductShot />
+  </div>
+</section>

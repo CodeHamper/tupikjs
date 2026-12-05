@@ -5,6 +5,8 @@ tools whose input schema comes from the route contract. A tool call is a request
 rules, principal, validation and response shaping apply; classified `pii`/`health` fields are removed before the
 result reaches the model unless you release them.
 
+Documentation: [tupik.org/docs/mcp](https://tupik.org/docs/mcp/)
+
 ## Install
 
 ```bash

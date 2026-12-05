@@ -2,7 +2,7 @@
 import Layout from '../../components/Layout.astro';
 import T from '../../components/T.astro';
 import downloads from '../../data/downloads.json';
-import { l } from '../../data/i18n';
+import { l, type Localized } from '../../data/i18n';
 
 interface DayPoint {
   day: string;
@@ -27,8 +27,9 @@ interface DownloadsData {
 const data = downloads as DownloadsData;
 const packages = data.packages;
 
-const number = new Intl.NumberFormat('en-US');
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+// Numbers follow the page language: <T> renders both versions and CSS shows the active one.
+const numberFormat = { en: new Intl.NumberFormat('en-US'), pt: new Intl.NumberFormat('pt-BR') };
+const bilingual = (value: number) => ({ en: numberFormat.en.format(value), pt: numberFormat.pt.format(value) });
 
 const shift = (day: string, delta: number) => {
   const date = new Date(`${day}T00:00:00Z`);
@@ -36,9 +37,9 @@ const shift = (day: string, delta: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-/** Soma os downloads de uma janela de `days` dias terminando `endOffset` dias antes de `through`. */
-const sumWindow = (pkg: PackageDownloads, days: number, endOffset = 0) => {
-  const end = shift(data.through, -endOffset);
+/** Soma os downloads dos últimos `days` dias, terminando em `through` (incluso). */
+const sumWindow = (pkg: PackageDownloads, days: number) => {
+  const end = data.through;
   const start = shift(end, -(days - 1));
   return pkg.daily.reduce((sum, point) => (point.day >= start && point.day <= end ? sum + point.downloads : sum), 0);
 };
@@ -52,23 +53,16 @@ for (const pkg of packages) {
 const siteDays = [...siteByDay.entries()]
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([day, count]) => ({ day, downloads: count }));
-const chartDays = siteDays.slice(-30);
-const firstDay = siteDays[0]?.day ?? data.through;
-const previousDay = shift(data.through, -1);
+// "History since" is the earliest package creation date (all-time totals count from there); the collector keeps
+// `historyDays` per package, a different number.
+const historySince = packages.map((pkg) => pkg.created).sort()[0] ?? data.through;
+
+// Dias de histórico efetivamente coletados: janelas maiores que isso repetiriam o total histórico.
+const coveredDays = siteDays.length;
 
 const totalAll = packages.reduce((sum, pkg) => sum + pkg.total, 0);
 const total30 = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 30), 0);
 const lastDay = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 1), 0);
-const previousDayTotal = packages.reduce((sum, pkg) => sum + sumWindow(pkg, 1, 1), 0);
-
-const pctChange = (current: number, previous: number) =>
-  previous > 0 ? ((current - previous) / previous) * 100 : null;
-const trendClass = (value: number | null) =>
-  value === null ? 'trend--none' : value > 0.05 ? 'trend--up' : value < -0.05 ? 'trend--down' : 'trend--flat';
-const trendText = (value: number | null) =>
-  value === null ? 'n/a' : `${value > 0 ? '↑' : value < 0 ? '↓' : '→'} ${Math.abs(value).toFixed(1)}%`;
-
-const dayChange = pctChange(lastDay, previousDayTotal);
 
 const rows = packages
   .map((pkg) => {
@@ -92,48 +86,39 @@ const rows = packages
       last: sumWindow(pkg, 1),
       week: sumWindow(pkg, 7),
       month: sumWindow(pkg, 30),
-      change: pctChange(sumWindow(pkg, 1), sumWindow(pkg, 1, 1)),
       sparkPoints,
     };
   })
   .sort((a, b) => b.total - a.total);
 
-const chartMax = Math.max(1, ...chartDays.map((point) => point.downloads));
-const chartConfigs = [
-  { id: 'desktop', width: 720, height: 260, pad: { left: 56, right: 18, top: 20, bottom: 36 } },
-  { id: 'mobile', width: 360, height: 220, pad: { left: 46, right: 12, top: 16, bottom: 32 } },
-];
-const charts = chartConfigs.map((config) => {
-  const plotWidth = config.width - config.pad.left - config.pad.right;
-  const plotHeight = config.height - config.pad.top - config.pad.bottom;
-  const points = chartDays.map((point, index) => ({
-    ...point,
-    x:
-      chartDays.length === 1
-        ? config.pad.left + plotWidth / 2
-        : config.pad.left + (index / (chartDays.length - 1)) * plotWidth,
-    y: config.pad.top + (1 - point.downloads / chartMax) * plotHeight,
-  }));
-  const linePath = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)},${point.y.toFixed(1)}`)
-    .join(' ');
-  const baseline = (config.pad.top + plotHeight).toFixed(1);
-  const areaPath = points.length
-    ? `M${points[0]?.x.toFixed(1)},${baseline} ${points
-        .map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`)
-        .join(' ')} L${points[points.length - 1]?.x.toFixed(1)},${baseline} Z`
-    : '';
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
-    y: config.pad.top + ratio * plotHeight,
-    value: Math.round(chartMax * (1 - ratio)),
-  }));
-  const xLabelIndices = [
-    ...new Set([0, Math.floor((chartDays.length - 1) / 2), chartDays.length - 1]),
-  ].filter((index) => index >= 0);
-  return { ...config, points, linePath, areaPath, baseline, gridLines, xLabelIndices, lastPoint: points[points.length - 1] };
-});
-
 const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
+
+interface Stat {
+  value: number;
+  label: Localized;
+  condition: Localized | { code: string };
+  show: boolean;
+}
+
+const stats: Stat[] = [
+  { value: totalAll, label: l('All-time downloads', 'Downloads históricos'), condition: l('Sum across every package', 'Soma de todos os pacotes'), show: true },
+  { value: total30, label: l('Last 30 days', 'Últimos 30 dias'), condition: l('Rolling window', 'Janela móvel'), show: coveredDays >= 30 },
+  { value: lastDay, label: l('Last day', 'Último dia'), condition: { code: data.through }, show: true },
+].filter((stat) => stat.show);
+
+/** Colunas por janela: só entram as que o histórico coletado já cobre. */
+const windows = [
+  { key: 'last', days: 1, label: l('Last day', 'Último dia') },
+  { key: 'week', days: 7, label: l('7 days', '7 dias') },
+  { key: 'month', days: 30, label: l('30 days', '30 dias') },
+] as const;
+const visibleWindows = windows.filter((window) => coveredDays >= window.days);
+// Com menos de 7 pontos a linha engana (3 pontos já parecem tendência).
+const showSpark = coveredDays >= 7;
+
+// Lista diária: os últimos 14 dias, do mais recente ao mais antigo, com barra proporcional ao maior dia.
+const dailyList = [...siteDays.slice(-14)].reverse();
+const dailyMax = Math.max(1, ...dailyList.map((point) => point.downloads));
 ---
 
 <Layout
@@ -155,29 +140,18 @@ const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
       />
     </p>
 
-    <ul class="metrics__grid metrics-page__stats">
-      <li class="metric">
-        <span class="metric__value">{number.format(totalAll)}</span>
-        <span class="metric__label"><T en="All-time downloads" pt="Downloads históricos" /></span>
-        <span class="metric__condition"><T en="Sum across every package" pt="Soma de todos os pacotes" /></span>
-      </li>
-      <li class="metric">
-        <span class="metric__value">{number.format(total30)}</span>
-        <span class="metric__label"><T en="Last 30 days" pt="Últimos 30 dias" /></span>
-        <span class="metric__condition"><T en="Rolling window" pt="Janela móvel" /></span>
-      </li>
-      <li class="metric">
-        <span class="metric__value">{number.format(lastDay)}</span>
-        <span class="metric__label"><T en="Last day" pt="Último dia" /></span>
-        <span class="metric__condition"><code>{data.through}</code></span>
-      </li>
-      <li class="metric">
-        <span class:list={['metric__value', 'metric--trend', trendClass(dayChange)]}>{trendText(dayChange)}</span>
-        <span class="metric__label"><T en="Day over day" pt="Variação diária" /></span>
-        <span class="metric__condition">
-          <T en="Compared with" pt="Comparado com" /> <code>{previousDay}</code>
-        </span>
-      </li>
+    <ul class="metrics__grid metrics-page__stats" data-count={stats.length}>
+      {
+        stats.map((stat) => (
+          <li class="metric">
+            <span class="metric__value"><T {...bilingual(stat.value)} /></span>
+            <span class="metric__label"><T en={stat.label.en} pt={stat.label.pt} /></span>
+            <span class="metric__condition">
+              {'code' in stat.condition ? <code>{stat.condition.code}</code> : <T en={stat.condition.en} pt={stat.condition.pt} />}
+            </span>
+          </li>
+        ))
+      }
     </ul>
 
     <section class="downloads-panel" aria-labelledby="downloads-chart-title">
@@ -185,99 +159,26 @@ const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
         <h2 id="downloads-chart-title"><T en="Downloads per day" pt="Downloads por dia" /></h2>
       </header>
       <p class="downloads-panel__meta">
-        <T en="All packages combined ·" pt="Todos os pacotes somados ·" />
-        <code>{firstDay}</code> → <code>{data.through}</code>
+        <T
+          en={`All packages combined, last ${dailyList.length} days ·`}
+          pt={`Todos os pacotes somados, últimos ${dailyList.length} dias ·`}
+        />
+        <code>{dailyList.at(-1)?.day ?? data.through}</code> → <code>{data.through}</code>
       </p>
 
-      <div class="downloads-chart">
+      <ol class="daily-bars">
         {
-          charts.map((chart) => (
-            <svg
-              class={`downloads-chart__svg downloads-chart__svg--${chart.id}`}
-              viewBox={`0 0 ${chart.width} ${chart.height}`}
-              role="img"
-              aria-labelledby={`downloads-chart-${chart.id}-title downloads-chart-${chart.id}-desc`}
-              preserveAspectRatio="xMidYMid meet"
-            >
-              <title id={`downloads-chart-${chart.id}-title`}>Downloads per day / Downloads por dia</title>
-              <desc id={`downloads-chart-${chart.id}-desc`}>
-                Daily npm downloads for all public Tupik packages, from {firstDay} to {data.through}. Downloads diários no npm de todos os pacotes públicos do Tupik, de {firstDay} a {data.through}.
-              </desc>
-              <defs>
-                <linearGradient id={`downloads-area-fill-${chart.id}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="var(--signal)" stop-opacity="0.32"></stop>
-                  <stop offset="100%" stop-color="var(--signal)" stop-opacity="0.02"></stop>
-                </linearGradient>
-              </defs>
-              {chart.gridLines.map((line) => (
-                <>
-                  <line
-                    class="downloads-chart__grid"
-                    x1={chart.pad.left}
-                    x2={chart.width - chart.pad.right}
-                    y1={line.y}
-                    y2={line.y}
-                  />
-                  <text class="downloads-chart__label" x={chart.pad.left - 10} y={line.y + 4} text-anchor="end">
-                    {compact.format(line.value)}
-                  </text>
-                </>
-              ))}
-              <path
-                class="downloads-chart__area"
-                d={chart.areaPath}
-                fill={`url(#downloads-area-fill-${chart.id})`}
-              ></path>
-              <path class="downloads-chart__line" d={chart.linePath}></path>
-              {chart.lastPoint && (
-                <circle
-                  class="downloads-chart__dot"
-                  cx={chart.lastPoint.x}
-                  cy={chart.lastPoint.y}
-                  r="4"
-                ></circle>
-              )}
-              {chart.xLabelIndices.map((index) => {
-                const point = chart.points[index];
-                return point ? (
-                  <text
-                    class="downloads-chart__label"
-                    x={point.x}
-                    y={chart.height - 12}
-                    text-anchor={index === 0 ? 'start' : index === chart.points.length - 1 ? 'end' : 'middle'}
-                  >
-                    {point.day.slice(5)}
-                  </text>
-                ) : null;
-              })}
-            </svg>
+          dailyList.map((point) => (
+            <li class="daily-bars__row">
+              <code class="daily-bars__day">{point.day}</code>
+              <span class="daily-bars__track" aria-hidden="true">
+                <span class="daily-bars__fill" style={`--bar: ${((point.downloads / dailyMax) * 100).toFixed(1)}%`} />
+              </span>
+              <span class="daily-bars__value"><T {...bilingual(point.downloads)} /></span>
+            </li>
           ))
         }
-      </div>
-
-      <details class="downloads-chart__data">
-        <summary><T en="View the data table" pt="Ver a tabela de dados" /></summary>
-        <div class="downloads-table-wrap">
-          <table class="downloads-table downloads-table--compact">
-            <thead>
-              <tr>
-                <th scope="col"><T en="Day" pt="Dia" /></th>
-                <th scope="col" class="downloads-table__num"><T en="Downloads" pt="Downloads" /></th>
-              </tr>
-            </thead>
-            <tbody>
-              {
-                [...chartDays].reverse().map((point) => (
-                  <tr>
-                    <td><code>{point.day}</code></td>
-                    <td class="downloads-table__num">{number.format(point.downloads)}</td>
-                  </tr>
-                ))
-              }
-            </tbody>
-          </table>
-        </div>
-      </details>
+      </ol>
     </section>
 
     <section class="downloads-panel" aria-labelledby="downloads-table-title">
@@ -285,23 +186,29 @@ const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
         <h2 id="downloads-table-title"><T en="By package" pt="Por pacote" /></h2>
       </header>
       <p class="downloads-panel__meta">
-        <T
-          en="Last day, 7 and 30 days, all-time total and the day-over-day change. The sparkline follows the same window as the chart."
-          pt="Último dia, 7 e 30 dias, total histórico e a variação dia a dia. A sparkline segue a mesma janela do gráfico."
-        />
+        {
+          showSpark ? (
+            <T
+              en="Last day, rolling windows and all-time total. The sparkline shows the last 30 days."
+              pt="Último dia, janelas móveis e total histórico. A sparkline mostra os últimos 30 dias."
+            />
+          ) : (
+            <T
+              en={`Last day and all-time total. The 7 and 30-day windows and the sparkline appear once ${coveredDays < 7 ? 7 : 30} days of history are collected.`}
+              pt={`Último dia e total histórico. As janelas de 7 e 30 dias e a sparkline aparecem quando houver ${coveredDays < 7 ? 7 : 30} dias de histórico.`}
+            />
+          )
+        }
       </p>
 
-      <div class="downloads-table-wrap">
+      <div class="downloads-table-wrap" role="region" aria-labelledby="downloads-table-title" tabindex="0">
         <table class="downloads-table" aria-labelledby="downloads-table-title">
           <thead>
             <tr>
               <th scope="col"><T en="Package" pt="Pacote" /></th>
-              <th scope="col" class="downloads-table__num"><T en="Last day" pt="Último dia" /></th>
-              <th scope="col" class="downloads-table__num"><T en="7 days" pt="7 dias" /></th>
-              <th scope="col" class="downloads-table__num"><T en="30 days" pt="30 dias" /></th>
+              {visibleWindows.map((window) => <th scope="col" class="downloads-table__num"><T en={window.label.en} pt={window.label.pt} /></th>)}
               <th scope="col" class="downloads-table__num"><T en="Total" pt="Total" /></th>
-              <th scope="col" class="downloads-table__num"><T en="Day over day" pt="Dia a dia" /></th>
-              <th scope="col"><T en="Last 30 days" pt="Últimos 30 dias" /></th>
+              {showSpark && <th scope="col"><T en="Last 30 days" pt="Últimos 30 dias" /></th>}
             </tr>
           </thead>
           <tbody>
@@ -311,25 +218,15 @@ const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
                   <th scope="row">
                     <a href={`https://www.npmjs.com/package/${row.name}`}><code>{row.name}</code></a>
                   </th>
-                  <td class="downloads-table__num">{number.format(row.last)}</td>
-                  <td class="downloads-table__num">{number.format(row.week)}</td>
-                  <td class="downloads-table__num">{number.format(row.month)}</td>
-                  <td class="downloads-table__num">{number.format(row.total)}</td>
-                  <td class:list={['downloads-table__num', 'metric--trend', trendClass(row.change)]}>
-                    {trendText(row.change)}
-                  </td>
-                  <td class="downloads-table__spark">
-                    <svg
-                      viewBox="0 0 88 22"
-                      width="88"
-                      height="22"
-                      aria-hidden="true"
-                      focusable="false"
-                      preserveAspectRatio="none"
-                    >
-                      <polyline class="downloads-spark__line" points={row.sparkPoints}></polyline>
-                    </svg>
-                  </td>
+                  {visibleWindows.map((window) => <td class="downloads-table__num"><T {...bilingual(row[window.key])} /></td>)}
+                  <td class="downloads-table__num"><T {...bilingual(row.total)} /></td>
+                  {showSpark && (
+                    <td class="downloads-table__spark">
+                      <svg viewBox="0 0 88 22" width="88" height="22" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+                        <polyline class="downloads-spark__line" points={row.sparkPoints}></polyline>
+                      </svg>
+                    </td>
+                  )}
                 </tr>
               ))
             }
@@ -340,10 +237,10 @@ const updated = `${data.updatedAt.replace('T', ' ').slice(0, 16)} UTC`;
 
     <p class="metrics-page__source">
       <T
-        en="Source: npm downloads API. Collected daily at 00:20 UTC. History since"
-        pt="Fonte: npm downloads API. Coleta diária às 00:20 UTC. Histórico desde"
+        en={`Source: npm downloads API. Collected daily at 00:20 UTC, keeping the last ${data.historyDays} days per package. History since`}
+        pt={`Fonte: npm downloads API. Coleta diária às 00:20 UTC, guardando os últimos ${data.historyDays} dias por pacote. Histórico desde`}
       />
-      <code>{firstDay}</code>. <T en="Data updated" pt="Dados atualizados" /> <code>{updated}</code>.
+      <code>{historySince}</code>. <T en="Data updated" pt="Dados atualizados" /> <code>{updated}</code>.
     </p>
   </section>
 </Layout>

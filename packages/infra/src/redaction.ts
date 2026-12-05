@@ -93,7 +93,8 @@ function cleanField(key: string, value: unknown, config: RedactConfig, ancestors
 /**
  * Copies `value`: redacts and masks keys at any depth, writes Errors per
  * `errorDetail`, turns bigint into a string, cuts at `MAX_LOG_DEPTH` and
- * replaces cycles. Objects with `toJSON` are left to it.
+ * replaces cycles. Objects with `toJSON` (Date, URL) are replaced by what
+ * `toJSON` returns, which is then cleaned like any other value.
  */
 function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>, depth: number): unknown {
   if (typeof value === 'bigint') return value.toString();
@@ -101,9 +102,12 @@ function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>
   if (depth >= MAX_LOG_DEPTH) return '[truncated]';
   if (ancestors.has(value)) return '[circular]';
   const source: object = value instanceof Error ? errorFields(value, config.errorDetail) : value;
-  if (!Array.isArray(source) && typeof (source as { toJSON?: unknown }).toJSON === 'function') return source;
   ancestors.add(value);
   try {
+    if (!Array.isArray(source) && typeof (source as { toJSON?: unknown }).toJSON === 'function') {
+      // One level per hop: a toJSON that returns a new object with another toJSON must hit the depth cap, not the stack.
+      return cleanValue((source as { toJSON: () => unknown }).toJSON(), config, ancestors, depth + 1);
+    }
     if (Array.isArray(source)) return source.map((inner) => cleanValue(inner, config, ancestors, depth + 1));
     const out: Record<string, unknown> = {};
     for (const [key, inner] of Object.entries(source)) out[key] = cleanField(key, inner, config, ancestors, depth + 1);

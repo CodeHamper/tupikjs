@@ -64,20 +64,29 @@ const METHOD_KEYS: Record<HTTPMethod, keyof OpenApiPathItem> = {
   GET: 'get', POST: 'post', PUT: 'put', DELETE: 'delete', PATCH: 'patch', HEAD: 'head', OPTIONS: 'options',
 };
 
+/**
+ * Name of a named route param, as the core router reads it: a segment `:id`
+ * or the named wildcard `*path`. A bare `*` has no name and yields `undefined`.
+ */
+function paramNameOf(segment: string): string | undefined {
+  if (segment.length < 2 || (segment[0] !== ':' && segment[0] !== '*')) return undefined;
+  return segment.slice(1);
+}
+
+/** `/users/:id` and `/files/*path` → `/users/{id}` and `/files/{path}`; a bare `*` stays as written. */
 export function toOpenApiPath(path: string): string {
-  return path.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+  return path.split('/').map((segment) => {
+    const name = paramNameOf(segment);
+    return name === undefined ? segment : `{${name}}`;
+  }).join('/');
 }
 
 function pathParameterNames(path: string): string[] {
-  const names: string[] = [];
-  const re = /:([A-Za-z0-9_]+)/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(path)) !== null) {
-    const name = match[1];
-    if (name !== undefined) names.push(name);
-  }
-  return names;
+  return path.split('/').map(paramNameOf).filter((name): name is string => name !== undefined);
 }
+
+/** Header parameters OpenAPI ignores (its spec drops them from `parameters`); they are described elsewhere. */
+const RESERVED_HEADERS: ReadonlySet<string> = new Set(['accept', 'content-type', 'authorization']);
 
 type RouteConverter = (schema: StandardSchemaV1, slot: string, direction?: SchemaDirection) => JsonSchemaObject;
 
@@ -127,6 +136,7 @@ function parametersOf(route: OpenApiRouteInfo, convert: RouteConverter): OpenApi
     const slotSchema = schema?.[slot];
     if (slotSchema === undefined) continue;
     for (const p of objectProperties(convert(slotSchema, slot))) {
+      if (location === 'header' && RESERVED_HEADERS.has(p.name.toLowerCase())) continue;
       parameters.push({ name: p.name, in: location, required: p.required, schema: p.schema });
     }
   }
@@ -192,10 +202,22 @@ function defaultScheme(options: GenerateOpenApiOptions): string | undefined {
   return scheme;
 }
 
+/**
+ * Security a public route states on its own: `[]` for `auth: 'none'`, so the
+ * document-level requirement does not reach it; `undefined` means it inherits.
+ * `snapshotContract` uses it too, so the contract agrees with the document.
+ */
+export function publicRouteSecurity(route: { readonly meta?: RouteMeta | undefined }): OpenApiSecurityRequirement[] | undefined {
+  return route.meta?.auth === 'none' ? [] : undefined;
+}
+
 function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions, scheme: string | undefined): OpenApiSecurityRequirement[] | undefined {
   const custom = options.routeSecurity?.(route);
   if (custom !== undefined) return custom;
-  return route.meta === undefined || scheme === undefined ? undefined : securityFor(route.meta.auth, scheme);
+  const stated = publicRouteSecurity(route);
+  if (stated !== undefined) return stated;
+  if (route.meta === undefined) return undefined;
+  return scheme === undefined ? undefined : securityFor(route.meta.auth, scheme);
 }
 
 /**

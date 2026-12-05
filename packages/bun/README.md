@@ -2,6 +2,8 @@
 
 Bun adapter for **Tupik**: serves an app with `Bun.serve`.
 
+Documentation: [tupik.org/docs/edge-bun](https://tupik.org/docs/edge-bun/)
+
 ## Install
 
 ```bash
@@ -30,7 +32,7 @@ server.stop();
 
 | Export | Purpose |
 | --- | --- |
-| `serveBun(app, { port?, hostname? })` | Starts `Bun.serve` with the app's paths as native `routes` and `fetch` as fallback; returns the server (`stop()`) |
+| `serveBun(app, options?)` | Starts `Bun.serve` with the app's paths as native `routes` and `fetch` as fallback; every other `Bun.serve` option (`tls`, `idleTimeout`...) is forwarded. Returns the server (`port`, `stop()`) |
 | `createBunRoutes(app, handler)` / `toBunPath(path)` | The `routes` object `serveBun` builds |
 | `createBunHandler(app)` | Bare fetch handler for `Bun.serve({ fetch })` |
 

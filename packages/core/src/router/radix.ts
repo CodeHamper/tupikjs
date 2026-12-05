@@ -360,6 +360,28 @@ export class RadixRouter<T> {
     return this;
   }
 
+  /**
+   * Removes a route that `insert` stored under the same method and path (the
+   * rollback of a registration that failed part way). Nodes stay in place
+   * without a value, so later lookups miss them.
+   */
+  remove(method: HTTPMethod, path: string): this {
+    let node = this.#roots.get(method);
+    for (const segment of splitPath(path)) {
+      if (node === undefined) break;
+      const first = segment.charCodeAt(0);
+      if (first === 58) node = node.param ?? undefined;
+      else if (first === 42) node = node.wildcard ?? undefined;
+      else node = node.findChildBySegment(segment);
+    }
+    if (node === undefined || !node.hasValue) return this;
+    node.value = undefined;
+    node.hasValue = false;
+    this.#size -= 1;
+    this.#caches.clear();
+    return this;
+  }
+
   match(method: HTTPMethod, path: string): RouteMatch<T> | null {
     // Matching is synchronous and never calls user code, so one scratch state
     // per router is safe to reuse; only the returned record is allocated.

@@ -8,47 +8,55 @@ import { l, type Localized } from './i18n';
 export interface Measured {
   value: Localized;
   label: Localized;
-  /** Condição visível: comando e data da medição. */
-  condition: string;
+  /** Condição visível sob o número: comando e data da medição, partes separadas por " · ". */
+  condition: Localized;
+  /** Os quatro principais abrem a faixa; os demais ficam na linha menor logo abaixo. */
+  featured?: true;
 }
 
 const when = 'Node 24.21.0 · 2026-12-01';
+/** Comando ou texto igual nos dois idiomas. */
+const same = (text: string): Localized => l(text, text);
 
 export const measured: readonly Measured[] = [
   {
+    featured: true,
     value: l('1,332', '1.332'),
     label: l('tests passing in 124 files', 'testes passando em 124 arquivos'),
-    condition: `pnpm test · ${when}`,
+    condition: same(`pnpm test · ${when}`),
   },
   {
+    featured: true,
     value: l('18.3 kB', '18,3 kB'),
     label: l('@tupik/core ESM, gzip (limit 18.5 kB)', '@tupik/core ESM, gzip (limite 18,5 kB)'),
-    condition: `pnpm size:core → 18311 · ${when}`,
+    condition: same(`pnpm size:core → 18311 · ${when}`),
   },
   {
+    featured: true,
     value: l('~85 ns', '~85 ns'),
     label: l('worst RadixRouter.match() in the CI gate (limit 200 ns)', 'pior RadixRouter.match() no gate de CI (limite 200 ns)'),
-    condition: `pnpm bench:ci → 85.0 ns · ${when}`,
+    condition: same(`pnpm bench:ci → 85.0 ns · ${when}`),
   },
   {
+    featured: true,
     value: l('9.0k → 12.0k', '9,0k → 12,0k'),
     label: l('req/s on a POST with a validated JSON body, before and after the Phase 7 driver work (one body stream instead of three)', 'req/s num POST com corpo JSON validado, antes e depois do trabalho da Fase 7 no driver (um stream de corpo no lugar de três)'),
-    condition: `Phase 7 before/after run, autocannon, 8 interleaved rounds · ${when}`,
+    condition: l(`Phase 7 before/after run, autocannon, 8 interleaved rounds · ${when}`, `rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas · ${when}`),
   },
   {
     value: l('≈ 68k', '≈ 68k'),
     label: l('req/s with serve({ workers: 4 }), against ≈ 26k with one process', 'req/s com serve({ workers: 4 }), contra ≈ 26k com um processo'),
-    condition: `serve({ workers: 4, reusePort }) · Linux · ${when}`,
+    condition: same(`serve({ workers: 4, reusePort }) · Linux · ${when}`),
   },
   {
     value: l('12.9 kB', '12,9 kB'),
     label: l('Argon2id WebAssembly in @tupik/password, gzip', 'Argon2id em WebAssembly no @tupik/password, gzip'),
-    condition: `gzip -c packages/password/wasm/argon2.wasm | wc -c → 12927 · ${when}`,
+    condition: same(`gzip -c packages/password/wasm/argon2.wasm | wc -c → 12927 · ${when}`),
   },
   {
     value: l('0', '0'),
     label: l('runtime dependencies in @tupik/core', 'dependências de runtime no @tupik/core'),
-    condition: `pnpm --filter @tupik/core list --depth 0 · ${when}`,
+    condition: same(`pnpm --filter @tupik/core list --depth 0 · ${when}`),
   },
 ];
 
@@ -63,24 +71,24 @@ export const pillars: readonly Pillar[] = [
   {
     title: l('Access is mandatory', 'Acesso é obrigatório'),
     body: l(
-      "Every route declares access: 'public', 'authenticated', a policy or an owner rule. A route without it does not compile and the app does not start. An owner check answers 404 for someone else's record, so a forgotten authorization (BOLA) is not a silent bug.",
-      "Toda rota declara access: 'public', 'authenticated', uma política ou uma regra de dono. Rota sem regra não compila e o app não sobe. A checagem de dono responde 404 para o registro de outra pessoa, então uma autorização esquecida (BOLA) não vira bug silencioso.",
+      "Every route declares `access`: `'public'`, `'authenticated'`, a policy or an owner rule. A route without it does not compile and the app does not start. An owner check answers 404 for someone else's record, so a forgotten authorization (BOLA) is not a silent bug.",
+      "Toda rota declara `access`: `'public'`, `'authenticated'`, uma política ou uma regra de dono. Rota sem regra não compila e o app não sobe. A checagem de dono responde 404 para o registro de outra pessoa, então uma autorização esquecida (BOLA) não vira bug silencioso.",
     ),
     links: [{ href: '/docs/security/', label: l('Security model', 'Modelo de segurança') }],
   },
   {
     title: l('Data has a class', 'Dado tem classe'),
     body: l(
-      'classify marks fields as pii, health or secret. Fields the response schema does not declare are cut, a secret never leaves, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
-      'classify marca campos como pii, health ou secret. Campos que o schema de resposta não declara são cortados, um secret nunca sai, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
+      '`classify` marks fields as `pii`, `health` or `secret`. Fields the response schema does not declare are cut, a `secret` field never leaves, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
+      '`classify` marca campos como `pii`, `health` ou `secret`. Campos que o schema de resposta não declara são cortados, um campo `secret` nunca sai, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
     ),
     links: [{ href: '/docs/security/', label: l('Data classes', 'Classes de dado') }],
   },
   {
     title: l('CI checks what review misses', 'O CI confere o que a revisão deixa passar'),
     body: l(
-      'tupik audit flags public routes with personal data and ids without an owner rule. tupik fuzz sends hostile input and ids of other users. tupik-lint reads the handlers for unscoped lookups, raw rows and secrets in code.',
-      'O tupik audit aponta rota pública com dado pessoal e id sem regra de dono. O tupik fuzz manda entrada hostil e ids de outros usuários. O tupik-lint lê os handlers atrás de consulta sem dono, linha crua e segredo no código.',
+      '`tupik audit` flags public routes with personal data and ids without an owner rule. `tupik fuzz` sends hostile input and ids of other users. `tupik-lint` reads the handlers for unscoped lookups, raw rows and secrets in code.',
+      'O `tupik audit` aponta rota pública com dado pessoal e id sem regra de dono. O `tupik fuzz` manda entrada hostil e ids de outros usuários. O `tupik-lint` procura nos handlers por consulta sem dono, linha crua e segredo no código.',
     ),
     links: [
       { href: '/docs/audit/', label: l('tupik audit', 'tupik audit') },
@@ -91,8 +99,8 @@ export const pillars: readonly Pillar[] = [
   {
     title: l('LGPD and GDPR from the code', 'LGPD e GDPR a partir do código'),
     body: l(
-      'tupik data-map lists which route receives and returns which personal data. defineSubjectRequests adds the export and erase routes for data subject requests, behind a login.',
-      'O tupik data-map lista que rota recebe e devolve que dado pessoal. O defineSubjectRequests cria as rotas de exportar e apagar dos pedidos do titular, atrás de login.',
+      '`tupik data-map` lists which route receives and returns which personal data. `defineSubjectRequests` adds the export and erase routes for data subject requests, behind a login.',
+      'O `tupik data-map` lista que rota recebe e devolve que dado pessoal. O `defineSubjectRequests` cria as rotas de exportar e apagar dos pedidos do titular, atrás de login.',
     ),
     links: [{ href: '/docs/data-map/', label: l('Personal data map', 'Mapa de dados pessoais') }],
   },
@@ -100,10 +108,10 @@ export const pillars: readonly Pillar[] = [
 
 /** Pontos ao lado do exemplo de código da home. */
 export const showcasePoints: readonly Localized[] = [
-  l("access is part of the route. Remove it and tsc fails; register also throws at startup.", 'access faz parte da rota. Tire e o tsc falha; o register também lança erro na subida.'),
-  l("owner returns the record's owner id. Another user gets 404, not the note.", 'owner devolve o id do dono do registro. Outro usuário recebe 404, não a nota.'),
-  l('classify marks diagnosis as health. Undeclared fields are cut from the response.', 'classify marca diagnosis como health. Campos não declarados saem da resposta.'),
-  l("defineErrors declares codes once; ctx.fail('NOTE_LOCKED') answers problem+json and the client gets the code typed.", "defineErrors declara os códigos uma vez; ctx.fail('NOTE_LOCKED') responde problem+json e o cliente recebe o código tipado."),
+  l("`access` is part of the route. Remove it and `tsc` fails; `register` also throws at startup.", '`access` faz parte da rota. Tire e o `tsc` falha; o `register` também lança erro na subida.'),
+  l("`owner` returns the record's owner id. Another user gets 404, not the note.", '`owner` devolve o id do dono do registro. Outro usuário recebe 404, não a nota.'),
+  l('`classify` marks `diagnosis` as `health`. Undeclared fields are cut from the response.', '`classify` marca `diagnosis` como `health`. Campos não declarados saem da resposta.'),
+  l("`defineErrors` declares codes once; `ctx.fail('NOTE_LOCKED')` answers `problem+json` and the client gets the code typed.", "`defineErrors` declara os códigos uma vez; `ctx.fail('NOTE_LOCKED')` responde `problem+json` e o cliente recebe o código tipado."),
 ];
 
 /** Exemplo da home, conferido com tsc (strict, noUncheckedIndexedAccess) contra packages/core/src. */
@@ -111,9 +119,10 @@ export const homeExample = `import { classify, createApp, createModule, defineEr
 import { z } from 'zod';
 
 // «diagnosis is health data: logs, traces and MCP tools hide it|diagnosis é dado de saúde: logs, traces e MCP escondem»
-const Note = classify(z.object({ id: z.string(), title: z.string(), diagnosis: z.string() }), {
-  diagnosis: 'health',
-});
+const Note = classify(
+  z.object({ id: z.string(), title: z.string(), diagnosis: z.string() }),
+  { diagnosis: 'health' },
+);
 
 const errors = defineErrors({ NOTE_LOCKED: { status: 423, title: 'Note is locked' } });
 
@@ -130,7 +139,8 @@ const notes = createModule('/notes').get('/:id', {
 });
 
 export const app = createApp({
-  authenticate: (ctx) => sessions.userFor(ctx.req.headers.get('authorization')),
+  authenticate: (ctx) =>
+    sessions.userFor(ctx.req.headers.get('authorization')),
 }).register(notes);`;
 
 export interface Runtime {
@@ -147,35 +157,35 @@ export const runtimes: readonly Runtime[] = [
     pkg: '@tupik/node',
     entry: 'serve(app, { port, workers })',
     status: 'verified',
-    note: l('Verified on Node.js 22.12+ and 24: node:http with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24: node:http com backpressure, limite de corpo e workers de cluster opcionais.'),
+    note: l('Verified on Node.js 22.12+ and 24: `node:http` with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24: `node:http` com backpressure, limite de corpo e workers de cluster opcionais.'),
   },
   {
     name: 'Bun',
     pkg: '@tupik/bun',
     entry: 'serveBun(app, { port })',
     status: 'verified',
-    note: l('Verified on Bun 1.4.5: routes go to Bun.serve({ routes }), with fetch as fallback.', 'Verificado no Bun 1.4.5: as rotas vão para Bun.serve({ routes }), com fetch de reserva.'),
+    note: l('Verified on Bun 1.4.5: routes go to `Bun.serve({ routes })`, with `fetch` as fallback.', 'Verificado no Bun 1.4.5: as rotas vão para `Bun.serve({ routes })`, com `fetch` de reserva.'),
   },
   {
     name: 'uWebSockets.js',
     pkg: '@tupik/uws',
     entry: 'serveUws(app, { port })',
     status: 'verified',
-    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as @tupik/node, WebSocket included, about 35% more requests per second.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do @tupik/node, WebSocket incluso, cerca de 35% mais requisições por segundo.'),
+    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as `@tupik/node`, WebSocket included, about 35% more requests per second than `@tupik/node` on `POST /echo`.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do `@tupik/node`, WebSocket incluso, cerca de 35% mais requisições por segundo que o `@tupik/node` em `POST /echo`.'),
   },
   {
     name: 'Cloudflare Workers',
     pkg: '@tupik/edge',
     entry: 'createEdgeWorker(app)',
     status: 'verified',
-    note: l('Verified on Workers: fetch(request, env, ctx) goes straight into the app.', 'Verificado no Workers: fetch(request, env, ctx) entra direto no app.'),
+    note: l('Verified on Workers: `fetch(request, env, ctx)` goes straight into the app.', 'Verificado no Workers: `fetch(request, env, ctx)` entra direto no app.'),
   },
   {
     name: 'Deno',
     pkg: '@tupik/edge',
     entry: 'Deno.serve(toEdgeHandler(app))',
     status: 'verified',
-    note: l('Verified on Deno 2.9.6 by a real smoke test; read configuration with Deno.env.', 'Verificado no Deno 2.9.6 por um smoke test real; leia a configuração com Deno.env.'),
+    note: l('Verified on Deno 2.9.6 by a real smoke test; read configuration with `Deno.env`.', 'Verificado no Deno 2.9.6 por um smoke test real; leia a configuração com `Deno.env`.'),
   },
   {
     name: 'Fastly',
@@ -183,8 +193,8 @@ export const runtimes: readonly Runtime[] = [
     entry: "addEventListener('fetch', ...)",
     status: 'verified',
     note: l(
-      'Verified on Viceroy 0.23.0 (@fastly/js-compute 4.3.0) by a real smoke test; read configuration with fastly:env.',
-      'Verificado no Viceroy 0.23.0 (@fastly/js-compute 4.3.0) por um smoke test real; leia a configuração com fastly:env.',
+      'Verified on Viceroy 0.23.0 (@fastly/js-compute 4.3.0) by a real smoke test; read configuration with `fastly:env`.',
+      'Verificado no Viceroy 0.23.0 (@fastly/js-compute 4.3.0) por um smoke test real; leia a configuração com `fastly:env`.',
     ),
   },
 ];
@@ -200,7 +210,7 @@ export const packageRows: readonly PackageRow[] = [
   { name: '@tupik/node', role: l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo') },
   { name: '@tupik/edge', role: l('Cloudflare Workers, Deno and Fastly Compute adapter (Fetch handler)', 'Adaptador Cloudflare Workers, Deno e Fastly Compute (handler Fetch)') },
   { name: '@tupik/bun', role: l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas') },
-  { name: '@tupik/uws', role: l('uWebSockets.js server: about 35% more requests per second than node:http', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o node:http') },
+  { name: '@tupik/uws', role: l('uWebSockets.js server: about 35% more requests per second than @tupik/node on POST /echo', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o @tupik/node em POST /echo') },
   { name: '@tupik/hono', role: l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota') },
   { name: '@tupik/client', role: l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket') },
   { name: '@tupik/openapi', role: l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map') },
@@ -226,24 +236,24 @@ export const stages: readonly ContractStage[] = [
     id: 'schema',
     name: l('Validate', 'Validar'),
     body: l(
-      'body, query, params and headers are checked against the route schema. Invalid input is a 400 problem before any of your code runs.',
-      'body, query, params e headers são conferidos pelo schema da rota. Entrada inválida vira um problema 400 antes de qualquer código seu rodar.',
+      '`body`, `query`, `params` and `headers` are checked against the route schema. Invalid input is a 400 problem before any of your code runs.',
+      '`body`, `query`, `params` e `headers` são conferidos pelo schema da rota. Entrada inválida vira um problema 400 antes de qualquer código seu rodar.',
     ),
   },
   {
     id: 'access',
     name: l('Authorize', 'Autorizar'),
     body: l(
-      'authenticate finds the principal, then check and owner run: 401, 403 or 404 before the handler.',
-      'authenticate acha o principal, depois rodam check e owner: 401, 403 ou 404 antes do handler.',
+      '`authenticate` finds the principal, then `check` and `owner` run: 401, 403 or 404 before the handler.',
+      '`authenticate` acha o principal, depois rodam `check` e `owner`: 401, 403 ou 404 antes do handler.',
     ),
   },
   {
     id: 'handler',
     name: l('Handle', 'Tratar'),
     body: l(
-      'The handler gets typed input and ctx.principal. Declared errors go out with ctx.fail(code).',
-      'O handler recebe entrada tipada e ctx.principal. Erros declarados saem com ctx.fail(code).',
+      'The handler gets typed input and `ctx.principal`. Declared errors go out with `ctx.fail(code)`.',
+      'O handler recebe entrada tipada e `ctx.principal`. Erros declarados saem com `ctx.fail(code)`.',
     ),
   },
   {
@@ -251,7 +261,7 @@ export const stages: readonly ContractStage[] = [
     name: l('Shape', 'Cortar'),
     body: l(
       'The response schema cuts undeclared fields and removes secret ones. The same schema types the client and OpenAPI.',
-      'O schema de resposta corta campos não declarados e tira os secret. O mesmo schema tipa o cliente e o OpenAPI.',
+      'O schema de resposta corta campos não declarados e remove os campos secret. O mesmo schema tipa o cliente e o OpenAPI.',
     ),
   },
 ];

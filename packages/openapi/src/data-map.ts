@@ -37,9 +37,12 @@ export interface DataMap {
   readonly subjectRequests: { readonly [TKind in SubjectRequestKind]?: string };
   /** Routes with classified data but no purpose or legal basis. */
   readonly unannotated: readonly string[];
+  /** Config keys (`METHOD /path`) that match no route of the app: usually a typo, so their annotation is dropped. */
+  readonly unmatchedConfig: readonly string[];
 }
 
 const ANNOTATION_KEYS = ['purpose', 'legalBasis', 'retention', 'notes'] as const;
+const ROUTE_KEY = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \//;
 const CLASS_ORDER: readonly DataClass[] = ['pii', 'health', 'secret'];
 const INPUT_SLOTS = ['body', 'query', 'params', 'headers'] as const;
 
@@ -64,6 +67,10 @@ export function parseDataMapConfig(value: unknown): DataMapConfig {
     if (key === 'defaults') config.defaults = parseAnnotation(entry, 'defaults');
     else if (key === 'routes') {
       if (!isRecord(entry)) throw new Error('invalid data map config: routes must be an object keyed by "METHOD /path"');
+      for (const route of Object.keys(entry)) {
+        // Keys must match buildDataMap's `${method} ${path}`; a typo would otherwise drop the annotation silently.
+        if (!ROUTE_KEY.test(route)) throw new Error(`invalid data map config: routes key ${JSON.stringify(route)} must be "METHOD /path" (e.g. "GET /users/:id")`);
+      }
       config.routes = Object.fromEntries(Object.entries(entry).map(([route, annotation]) => [route, parseAnnotation(annotation, `routes[${JSON.stringify(route)}]`)]));
     } else throw new Error(`invalid data map config: unknown key "${key}" (use defaults, routes)`);
   }
@@ -115,7 +122,9 @@ export function buildDataMap(app: ContractAppLike, config: DataMapConfig = {}): 
     routes.push({ method: route.method, path: route.path, access: meta.access, receives, returns, ...annotation });
     if (annotation.purpose === undefined || annotation.legalBasis === undefined) unannotated.push(key);
   }
-  return { routes, subjectRequests, unannotated };
+  const known = new Set(app.routes.map((route) => `${route.method} ${route.path}`));
+  const unmatchedConfig = Object.keys(config.routes ?? {}).filter((key) => !known.has(key));
+  return { routes, subjectRequests, unannotated, unmatchedConfig };
 }
 
 function listFields(fields: FieldsByClass): string {
@@ -150,6 +159,10 @@ export function formatDataMapMarkdown(map: DataMap): string {
     '## Missing purpose or legal basis',
     '',
     ...(map.unannotated.length === 0 ? ['None.'] : map.unannotated.map((route) => `- \`${route}\``)),
+    '',
+    '## Config entries without a route',
+    '',
+    ...(map.unmatchedConfig.length === 0 ? ['None.'] : map.unmatchedConfig.map((route) => `- \`${route}\``)),
     '',
   ].join('\n');
 }

@@ -4,6 +4,8 @@ Mount a **Tupik** app inside a [Hono](https://hono.dev) app and move an API to T
 The Hono request (`c.req.raw`), bindings (`c.env`) and execution context (`c.executionCtx`, for `waitUntil`)
 reach the Tupik app as `ctx.req` and `ctx.runtime`; its `Response` (headers and streams included) goes back to Hono as is.
 
+Documentation: [tupik.org/docs/hono](https://tupik.org/docs/hono/)
+
 ## Install
 
 ```bash
@@ -43,8 +45,8 @@ hono.get('/api/reports', legacyReports); // still Hono
 ```
 
 Only unmatched paths fall through. A 404 from a Tupik handler or from `access.owner` is returned as is.
-`fallthrough` registers the app's `notFound` handler, so do not set your own. A path that exists in Tupik with another
-method answers 405: declare that Hono route **before** the mount, or move both methods together.
+A path that exists in Tupik with another method falls through too, so a Hono route for that method works whether it is
+declared before or after the mount. The app is not changed: its `notFound` stays yours.
 
 ### Reusing the Hono user
 

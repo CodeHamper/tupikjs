@@ -49,6 +49,35 @@ describe('tupik/no-unscoped-lookup', () => {
     ['param only in a non-lookup call', route(`(ctx) => ({ id: String(ctx.params.id) })`)],
   ];
 
+  it('does not take a role check on the caller as an ownership check', () => {
+    const source = route(`async (ctx) => { if (ctx.principal.role !== 'admin') return ctx.status(403).json({}); return db.select().from(t).where(eq(t.id, ctx.params.id)).get(); }`);
+    expect(flagged(source)).toBe(1);
+  });
+
+  it('does not take a comparison of the caller with itself as an ownership check', () => {
+    const source = route(`async (ctx) => { if (ctx.principal.ownerId === ctx.principal.id) return ctx.status(404).json({}); return db.select().from(t).where(eq(t.id, ctx.params.id)).get(); }`);
+    expect(flagged(source)).toBe(1);
+  });
+
+  const lookupAfter = (check: string): string => route(`async (ctx) => { ${check} return db.select().from(t).where(eq(t.id, ctx.params.id)).get(); }`);
+
+  it.each([
+    ['a comparison whose result is discarded', lookupAfter('const same = ctx.principal.id === ctx.principal.ownerId;')],
+    ['a comparison against a literal', lookupAfter("if (ctx.principal.id === 'admin') return ctx.status(404).json({});")],
+    ['a comparison whose branch does not leave the handler', lookupAfter('if (ctx.principal.ownerId !== ctx.principal.id) console.log("x");')],
+    ['a comparison inside a nested function that returns', lookupAfter('const check = () => { if (row.ownerId !== ctx.principal.id) return 1; };')],
+  ])('still flags %s', (_name, source) => {
+    expect(flagged(source)).toBe(1);
+  });
+
+  it.each([
+    ['a comparison that throws', lookupAfter('if (row.ownerId !== ctx.principal.id) throw new Error("forbidden");')],
+    ['a comparison ORed with another test', lookupAfter('if (row.ownerId !== ctx.principal.id || !row.active) return ctx.status(404).json({});')],
+    ['a comparison in an if that returns, nested in a block', lookupAfter('if (ctx.principal) { if (row.ownerId !== ctx.principal.id) return ctx.status(403).json({}); }')],
+  ])('accepts %s as a manual ownership check', (_name, source) => {
+    expect(flagged(source)).toBe(0);
+  });
+
   it.each(negatives)('does not flag %s', (_name, source) => {
     expect(flagged(source)).toBe(0);
   });

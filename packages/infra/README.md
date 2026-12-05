@@ -3,6 +3,8 @@
 Universal production building blocks for **Tupik**: pluggable key/value storage with TTL, a structured
 JSON logger and duck-typed OpenTelemetry tracing. Zero dependencies and no `node:*` imports, so it runs on any runtime.
 
+Documentation: [tupik.org/docs/infra](https://tupik.org/docs/infra/)
+
 ## Install
 
 ```bash

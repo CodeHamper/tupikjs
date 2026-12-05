@@ -32,22 +32,23 @@ export function createBunRoutes(app: BunApp, handler: BunRouteHandler): Record<s
 /**
  * Serve a Tupik app with `Bun.serve`: registered routes go through Bun's
  * native router (`routes`), anything else through `fetch`. Uses `app.handle`
- * (synchronous when it can) when the app has it. Runtime injectable for tests.
+ * (synchronous when it can) when the app has it. Every other `Bun.serve`
+ * option is forwarded as given. Runtime injectable for tests (`bun`).
  */
 export function serveBun(
   app: BunApp,
   options: BunServeOptions & { readonly bun?: BunRuntime } = {},
 ): BunServer {
-  const bun = options.bun ?? (globalThis as { Bun?: BunRuntime }).Bun;
+  const { bun: injected, ...serveOptions } = options;
+  const bun = injected ?? (globalThis as { Bun?: BunRuntime }).Bun;
   if (bun === undefined) {
     throw new Error('Bun runtime not found');
   }
   const handler: BunRouteHandler = app.handle === undefined ? createBunHandler(app) : app.handle.bind(app);
   const routes = createBunRoutes(app, handler);
   return bun.serve({
+    ...serveOptions,
     fetch: handler,
     ...(Object.keys(routes).length > 0 ? { routes } : {}),
-    ...(options.port !== undefined ? { port: options.port } : {}),
-    ...(options.hostname !== undefined ? { hostname: options.hostname } : {}),
   });
 }

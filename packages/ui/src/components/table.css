@@ -1,0 +1,58 @@
+/* Tabela de dados. Envolva em .table-wrap para borda e rolagem no mobile. */
+.table-wrap {
+  position: relative; /* prende elementos absolutos (sr-only) dentro da rolagem */
+  overflow-x: auto;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-card);
+  box-shadow: var(--tk-shadow-xs);
+}
+.card > .table-wrap { border: 0; border-radius: 0; box-shadow: none; }
+
+.table {
+  width: 100%;
+  font-size: var(--tk-fs-sm);
+  text-align: left;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.table th {
+  padding: 0.625rem 1rem;
+  font-size: var(--tk-fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tk-fg-muted);
+  background: color-mix(in oklch, var(--tk-surface-2) 60%, var(--tk-surface));
+  border-bottom: 1px solid var(--tk-border);
+}
+.table td {
+  padding: 0.875rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--tk-border);
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+.table :is(th, td):first-child { padding-left: 1.25rem; }
+.table :is(th, td):last-child { padding-right: 1.25rem; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table .actions { width: 1%; text-align: right; white-space: nowrap; }
+.table .muted { color: var(--tk-fg-muted); }
+
+.table-hover tbody tr { transition: background-color 120ms; }
+.table-hover tbody tr:hover { background: color-mix(in oklch, var(--tk-surface-2) 50%, transparent); }
+.table-striped tbody tr:nth-child(even) { background: color-mix(in oklch, var(--tk-surface-2) 45%, transparent); }
+.table-compact :is(th, td) { padding-block: 0.5rem; }
+.table tr[aria-selected="true"] { background: color-mix(in oklch, var(--tk-primary-soft) 70%, transparent); }
+
+/* Cabeçalho fixo ao rolar dentro de .table-wrap com altura limitada. */
+.table-sticky th { position: sticky; top: 0; z-index: 1; }
+
+/* Barra acima da tabela: busca, filtros, ações. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--tk-border);
+}
+.toolbar > .grow, .toolbar > .input-icon { flex: 1 1 14rem; }

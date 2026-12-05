@@ -145,7 +145,7 @@ describe('rateLimit key resolution', () => {
     expect((await app.fetch(from('1.1.1.1', '3.3.3.3'))).status).toBe(429);
   });
 
-  it('lets requests without a resolvable key through uncounted by default (never one shared "unknown" bucket)', async () => {
+  it('lets a keyless request through uncounted by default, without a shared bucket', async () => {
     const { app, calls } = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'cloudflare' }));
     for (let i = 0; i < 3; i += 1) {
       const response = await app.fetch(request('/'));
@@ -153,6 +153,12 @@ describe('rateLimit key resolution', () => {
       expect(response.headers.has('ratelimit-limit')).toBe(false);
     }
     expect(calls()).toBe(3);
+  });
+
+  it('passes a network-error response (status 0) through without a 500', async () => {
+    const { app } = harness(rateLimit({ windowMs: 60_000, limit: 3, trust: 'proxy', trustedHops: 2 }), () => Response.error());
+    const response = await app.fetch(request('/', { headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' } }));
+    expect(response.type).toBe('error');
   });
 
   it("onMissingKey 'reject' answers 400 CLIENT_KEY_MISSING", async () => {
@@ -206,28 +212,58 @@ describe('MemoryStore', () => {
     expect(store.get('b')).toEqual({ count: 1, resetAt: 1_000 });
   });
 
-  it('bounds key growth with optional maxEntries, evicting oldest first, without breaking defaults', () => {
+  it('bounds key growth with optional maxEntries, without evicting a live key', () => {
     const store = new MemoryStore({ maxEntries: 2, now: () => 0 });
 
     store.increment('a', 1_000);
     store.increment('b', 1_000);
     expect(store.size).toBe(2);
 
-    // re-incrementing an existing key never grows the map nor evicts
+    // re-incrementing an existing key never grows the map
     store.increment('a', 1_000);
     expect(store.size).toBe(2);
     expect(store.get('a')).toEqual({ count: 2, resetAt: 1_000 });
 
-    // adding a new key at capacity evicts the oldest entry
-    store.increment('c', 1_000);
+    // a new key at capacity is limited at once and stored nowhere: 'a' and 'b' keep their counters
+    expect(store.increment('c', 1_000)).toEqual({ count: 0, resetAt: 1_000, limited: true });
     expect(store.size).toBe(2);
-    expect(store.get('c')).toBeDefined();
-    // 'a' was most recently used; 'b' (oldest inserted) is evicted
-    expect(store.get('b')).toBeUndefined();
+    expect(store.get('c')).toBeUndefined();
+    expect(store.get('a')).toEqual({ count: 2, resetAt: 1_000 });
+    expect(store.get('b')).toEqual({ count: 1, resetAt: 1_000 });
   });
 
-  it('defaults to unbounded growth when maxEntries is not set', () => {
+  it('frees a slot when a live key expires, and an expired key is renewed in place at capacity', () => {
+    let now = 0;
+    const store = new MemoryStore({ maxEntries: 1, now: () => now, sweepIntervalMs: 10_000 });
+    store.increment('a', 1_000);
+    expect(store.increment('b', 1_000).limited).toBe(true);
+    now = 1_000;
+    // 'a' expired: its own key comes back fresh without needing another slot
+    expect(store.increment('a', 1_000)).toEqual({ count: 1, resetAt: 2_000 });
+    expect(store.size).toBe(1);
+  });
+
+  it('answers a new key at capacity with 429 through rateLimit, with no remaining header', async () => {
+    const store = new MemoryStore({ maxEntries: 1, now: () => 0 });
+    const { app } = harness(rateLimit({ windowMs: 60_000, limit: 5, store, trust: 'proxy', trustedHops: 2 }));
+    expect((await app.fetch(fromIp('1.1.1.1'))).status).toBe(200);
+    const refused = await app.fetch(fromIp('2.2.2.2'));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get('ratelimit-remaining')).toBeNull();
+    expect(refused.headers.get('retry-after')).toBe('60');
+  });
+
+  it('bounds key growth by default (100 000 live keys, then new keys are limited)', () => {
     const store = new MemoryStore({ now: () => 0 });
+    for (let i = 0; i < 100_000; i++) store.increment('k' + i, 1_000);
+    expect(store.size).toBe(100_000);
+    expect(store.increment('k100000', 1_000).limited).toBe(true);
+    expect(store.get('k0')?.count).toBe(1);
+    expect(store.size).toBe(100_000);
+  });
+
+  it('allows unbounded growth only when maxEntries is Infinity explicitly', () => {
+    const store = new MemoryStore({ now: () => 0, maxEntries: Number.POSITIVE_INFINITY });
     for (let i = 0; i < 100; i++) store.increment('k' + i, 1_000);
     expect(store.size).toBe(100);
   });

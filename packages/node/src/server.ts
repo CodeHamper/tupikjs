@@ -7,7 +7,7 @@ import type { LightResponseData } from '@tupik/core';
 import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
-import { NodeRequest, requestUrl, toHeaders } from './fast-path.js';
+import { BODYLESS_METHODS, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
 import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
 import type { LiveWebSocket } from './websocket.js';
 
@@ -67,7 +67,6 @@ export interface ToWebRequestOptions {
   signal?: AbortSignal;
 }
 
-const BODYLESS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
 
 /** Thrown by `toWebRequest` when the request body exceeds `bodyLimit`. */
@@ -81,7 +80,8 @@ export class PayloadTooLargeError extends Error {
 }
 
 const defaultOnError = (error: unknown): void => {
-  console.error('[@tupik/node] unhandled error', error);
+  // The name only: messages and stacks can carry request data.
+  console.error('[@tupik/node] unhandled error: ' + (error instanceof Error ? error.name : typeof error));
 };
 
 /**
@@ -197,7 +197,7 @@ function handleRequest(
   try {
     // llhttp only accepts registered methods, always uppercase.
     const method = req.method ?? 'GET';
-    if (hasBody(req, method)) {
+    if (requestHasBody(method, req.headers)) {
       const limit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
       checkDeclaredLength(req, limit);
       body = streamBody(req, limit);
@@ -305,7 +305,7 @@ async function upgradeRequest(
   }
   const method = req.method ?? 'GET';
   // The upgrade request's body (if any) would be on the raw socket: refuse it.
-  if (hasBody(req, method)) return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Upgrade requests cannot carry a body' });
+  if (requestHasBody(method, req.headers)) return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Upgrade requests cannot carry a body' });
   let started = false;
   try {
     let request: NodeRequest | Request;
@@ -447,12 +447,16 @@ interface StreamedBody {
   cancelSource(): void;
 }
 
-function hasBody(req: IncomingMessage, method: string): boolean {
-  if (BODYLESS.has(method)) return false;
-  const length = req.headers['content-length'];
+/**
+ * Whether a request carries a body the server must read (the rule behind `serve`, `toWebRequest` and the
+ * uWS driver). Bodyless methods never do, whatever their headers say.
+ */
+export function requestHasBody(method: string, headers: { readonly 'content-length'?: string | undefined; readonly 'transfer-encoding'?: string | undefined }): boolean {
+  if (BODYLESS_METHODS.has(method)) return false;
+  const length = headers['content-length'];
   if (length !== undefined) return length !== '0';
   // Without content-length, only a transfer-encoding announces a body (RFC 9112 §6.3).
-  return req.headers['transfer-encoding'] !== undefined;
+  return headers['transfer-encoding'] !== undefined;
 }
 
 /** Rejects (413) a declared `content-length` above the limit before reading. */
@@ -487,7 +491,7 @@ function adaptRequest(
   // Throws a `TypeError` for an unsafe Host header or request target.
   const url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
   let body: StreamedBody | null = null;
-  if (hasBody(req, method)) {
+  if (requestHasBody(method, req.headers)) {
     checkDeclaredLength(req, limit);
     body = streamBody(req, limit);
   }

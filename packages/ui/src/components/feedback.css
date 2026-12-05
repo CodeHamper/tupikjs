@@ -1,0 +1,122 @@
+/* Barra de progresso: <div class="progress" role="progressbar" style="--value: 62%"></div> */
+.progress {
+  position: relative;
+  height: var(--h, 0.5rem);
+  overflow: hidden;
+  background: var(--tk-surface-3);
+  border-radius: var(--tk-radius-full);
+}
+.progress::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--value, 0%);
+  background: var(--bar, var(--tk-primary));
+  border-radius: inherit;
+  transition: width 400ms var(--tk-ease-out);
+}
+.progress-success { --bar: var(--tk-success); }
+.progress-warning { --bar: var(--tk-warning); }
+.progress-danger { --bar: var(--tk-danger); }
+
+/* Rodinha de carregamento. */
+.spinner {
+  display: inline-block;
+  width: var(--size, 1.25rem);
+  height: var(--size, 1.25rem);
+  border: 2px solid color-mix(in oklch, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: tk-spin 0.7s linear infinite;
+}
+.spinner-lg { --size: 2rem; border-width: 3px; }
+
+/* Esqueleto de carregamento: <div class="skeleton h-4 w-1/2"></div> */
+.skeleton {
+  display: block;
+  min-height: 0.75rem;
+  background: linear-gradient(90deg, var(--tk-surface-2) 25%, var(--tk-surface-3) 50%, var(--tk-surface-2) 75%);
+  background-size: 200% 100%;
+  border-radius: var(--tk-radius-md);
+  animation: tk-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .spinner { animation-duration: 2.4s; }
+}
+.skeleton-text { height: 0.75rem; margin-block: 0.375rem; }
+.skeleton-circle { border-radius: 50%; }
+
+/* Dica no hover/foco, só CSS: <button data-tooltip="Copiar">…</button> */
+[data-tooltip] { position: relative; }
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  z-index: 60;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.375rem 0.625rem;
+  font-size: var(--tk-fs-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--tk-on-inverse);
+  text-align: center;
+  white-space: normal;
+  background: var(--tk-inverse);
+  border-radius: var(--tk-radius-md);
+  box-shadow: var(--tk-shadow-md);
+  opacity: 0;
+  translate: -50% 0.25rem;
+  pointer-events: none;
+  transition: opacity 120ms var(--tk-ease-out), translate 120ms var(--tk-ease-out);
+}
+[data-tooltip]:is(:hover, :focus-visible)::after { opacity: 1; translate: -50% 0; transition-delay: 250ms; }
+[data-tooltip-pos="bottom"]::after { top: calc(100% + 0.5rem); bottom: auto; }
+
+/* Notificação flutuante. Região: <div class="toast-region" aria-live="polite"> */
+.toast-region {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 80;
+  display: grid;
+  gap: 0.75rem;
+  width: min(100% - 2rem, 24rem);
+}
+.toast {
+  --toast-accent: var(--tk-success);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  font-size: var(--tk-fs-sm);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-left: 3px solid var(--toast-accent);
+  border-radius: var(--tk-radius-lg);
+  box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset);
+  transition:
+    opacity var(--tk-duration-slow) var(--tk-ease-out),
+    translate var(--tk-duration-slow) var(--tk-ease-spring),
+    display var(--tk-duration-slow) allow-discrete;
+}
+/* Entrada ao ser inserido no DOM: desliza de baixo e aparece. */
+@starting-style { .toast { opacity: 0; translate: 0 0.75rem; } }
+.toast > svg { width: 1.25rem; height: 1.25rem; color: var(--toast-accent); }
+.toast:not(:has(> svg)) { grid-template-columns: 1fr auto; }
+/* Tom do toast (evento tk:toast): cor do indicador lateral e do ícone. */
+.toast-success { --toast-accent: var(--tk-success); }
+.toast-danger { --toast-accent: var(--tk-danger); }
+.toast-warning { --toast-accent: var(--tk-warning); }
+.toast-info { --toast-accent: var(--tk-info); }
+.toast-neutral { --toast-accent: var(--tk-fg-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}
+.toast-title { font-weight: 600; }
+.toast-text { margin-top: 0.125rem; color: var(--tk-fg-muted); }
+.toast-inverse { color: var(--tk-on-inverse); background: var(--tk-inverse); border-color: transparent; }
+.toast-inverse .toast-text { color: color-mix(in oklch, var(--tk-on-inverse) 70%, transparent); }

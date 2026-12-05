@@ -1,5 +1,5 @@
 import type { RuntimeBindings } from '@tupik/core';
-import type { EdgeApp, EdgeHandler, EdgeWorker, EdgeWorkerHandlers, QueueBatchHandler, QueueConsumer } from './types.js';
+import type { EdgeApp, EdgeHandler, EdgeWorker, EdgeWorkerHandlers, QueueBatchHandler, QueueConsumer, QueueFailure } from './types.js';
 
 /** Zero-conversion Fetch adapter for Edge runtimes (Cloudflare Workers, Deno and Fastly Compute verified). */
 export function toEdgeHandler<TEnv = unknown>(app: EdgeApp): EdgeHandler<TEnv> {
@@ -32,12 +32,24 @@ function consumeEachMessage<TEnv>(consumer: QueueConsumer<TEnv>): QueueBatchHand
       } catch (error) {
         message.retry(retryOptions);
         const failure = { queue: batch.queue, messageId: message.id, attempts: message.attempts };
-        if (consumer.onError !== undefined) consumer.onError(error, failure);
-        // The error name only: error messages and bodies can carry personal data or tokens.
-        else console.error(`[tupik] queue ${failure.queue} message ${failure.messageId} failed (attempt ${failure.attempts}): ${errorName(error)}`);
+        reportFailure(consumer, error, failure);
       }
     }
   };
+}
+
+/**
+ * Reports a failed message without ever throwing: a throwing `onError` must not abort the batch (the message
+ * is already retried). The fallback log carries the error name only: messages and bodies can carry personal
+ * data or tokens.
+ */
+function reportFailure<TEnv>(consumer: QueueConsumer<TEnv>, error: unknown, failure: QueueFailure): void {
+  try {
+    if (consumer.onError !== undefined) consumer.onError(error, failure);
+    else console.error(`[tupik] queue ${failure.queue} message ${failure.messageId} failed (attempt ${failure.attempts}): ${errorName(error)}`);
+  } catch (reporterError) {
+    console.error(`[tupik] queue ${failure.queue} message ${failure.messageId} reporter failed: ${errorName(reporterError)}`);
+  }
 }
 
 function errorName(error: unknown): string {

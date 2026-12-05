@@ -1,0 +1,5 @@
+# Gerados pelo scripts/copy-ui.mjs a partir dos pacotes @tupik/ui*
+public/ui/assets/
+public/ui/templates/
+public/ui/blocks/
+public/ui/AGENTS.md

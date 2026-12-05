@@ -1,33 +1,14 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import { performanceGuide } from './performance';
+import honoMount from '../snippets/hono-mount.ts?raw';
+import honoAuth from '../snippets/hono-auth.fragment.ts?raw';
+import envDefine from '../snippets/env-define.fragment.ts?raw';
+import envNode from '../snippets/env-node.fragment.ts?raw';
+import envWorkers from '../snippets/env-workers.fragment.ts?raw';
+import mcpServer from '../snippets/mcp-server.fragment.ts?raw';
 
 /** Páginas de pacotes escritas como dados: hono, env e mcp (performance vem de performance.ts). */
-
-const honoMount = `import { Hono } from 'hono';
-import { createApp, createModule } from '@tupik/core';
-import { toHono, tupikHandler } from '@tupik/hono';
-import { z } from 'zod';
-
-const users = createModule('/users')
-  .access('public')
-  .get('/:id', { schema: { params: z.object({ id: z.string() }) }, handler: (ctx) => ({ id: ctx.params.id }) });
-
-const v2 = createApp().register(users);
-
-const hono = new Hono();
-hono.route('/v2', toHono(v2)); // «GET /v2/users/7: Tupik sees /users/7|GET /v2/users/7: o Tupik vê /users/7»
-hono.all('/v3/*', tupikHandler(v2, { basePath: '/v3' })); // «same, with a pattern|o mesmo, com padrão»
-
-export default hono;`;
-
-const honoAuth = `import type { Context } from 'hono';
-import { createApp } from '@tupik/core';
-import { honoAuthenticate } from '@tupik/hono';
-
-type AppEnv = { Variables: { user: User | undefined } };
-
-const v2 = createApp({ authenticate: honoAuthenticate((c: Context<AppEnv>) => c.get('user')) });`;
 
 const hono: ContentGuide = {
   slug: 'hono',
@@ -45,7 +26,7 @@ const hono: ContentGuide = {
       code('npm install @tupik/hono @tupik/core hono', 'terminal'),
       p(
         '<code>hono</code> (<code>^4.10.0</code>) is a peer dependency: the adapter uses the one your app already has.',
-        'O <code>hono</code> (<code>^4.10.0</code>) é dependência par: o adaptador usa o que o seu app já tem.',
+        'O <code>hono</code> (<code>^4.10.0</code>) é uma peer dependency: o adaptador usa o que o seu app já tem.',
       ),
       code(honoMount, 'server.ts'),
     ),
@@ -137,44 +118,11 @@ const hono: ContentGuide = {
   ],
 };
 
-const envDefine = `import { binding, defineEnv, number, oneOf, secret, url, type InferEnv } from '@tupik/env';
-
-export const env = defineEnv({
-  JWT_SECRET: secret({ minLength: 32 }),
-  DB: binding.d1<D1Database>(),
-  CACHE: binding.kv<KVNamespace>(),
-  PUBLIC_URL: url(),
-  MODE: oneOf(['development', 'production']),
-  PORT: number({ integer: true, default: 3000 }),
-});
-
-export type Vars = InferEnv<typeof env>;`;
-
-const envNode = `import { serve } from '@tupik/node';
-import { env } from './env';
-
-const vars = env.parse(); // «throws one EnvError listing every problem|lança um EnvError com todos os problemas»
-serve(app, { port: vars.PORT });`;
-
-const envWorkers = `import { createModule } from '@tupik/core';
-import { getEnv } from '@tupik/edge';
-import { withEnv } from '@tupik/env';
-import { env, type Vars } from './env';
-
-const health = createModule().get('/health', {
-  access: 'public',
-  handler: (ctx) => ({ mode: getEnv<Vars>(ctx).MODE }),
-});
-
-export default {
-  fetch: withEnv(env, (request, vars, ctx: ExecutionContext) => app.fetch(request, vars, ctx)),
-};`;
-
 const env: ContentGuide = {
   slug: 'env',
   lead: l(
-    'Declare variables, secrets and bindings once. If anything is missing in production, the app does not start.',
-    'Declare variáveis, segredos e bindings uma vez. Se faltar algo em produção, o app não sobe.',
+    'Declare variables, secrets and bindings once. If one is missing, the app stops at startup on Node.js, Bun and Deno, and every request answers 500 on Workers.',
+    'Declare variáveis, segredos e bindings uma vez. Se faltar algum, o app para na subida no Node.js, Bun e Deno, e toda requisição recebe 500 no Workers.',
   ),
   sections: [
     section(
@@ -189,8 +137,8 @@ const env: ContentGuide = {
     section(
       l('Node.js, Bun and Deno', 'Node.js, Bun e Deno'),
       p(
-        'Call <code>parse()</code> before <code>serve</code>. It reads <code>process.env</code>, <code>Bun.env</code> or <code>Deno.env</code>; <code>serve</code> itself does not change.',
-        'Chame <code>parse()</code> antes do <code>serve</code>. Ele lê <code>process.env</code>, <code>Bun.env</code> ou <code>Deno.env</code>; o <code>serve</code> não muda.',
+        'Call <code>parse()</code> before <code>serve</code>. It reads <code>process.env</code>, <code>Bun.env</code> or <code>Deno.env</code>; <code>serve</code> itself does not change. If a value is invalid, <code>parse()</code> throws and the process exits before it listens.',
+        'Chame <code>parse()</code> antes do <code>serve</code>. Ele lê <code>process.env</code>, <code>Bun.env</code> ou <code>Deno.env</code>; o <code>serve</code> não muda. Se um valor for inválido, o <code>parse()</code> lança erro e o processo para antes de escutar a porta.',
       ),
       code(envNode, 'server.ts'),
     ),
@@ -237,15 +185,6 @@ const env: ContentGuide = {
   ],
 };
 
-const mcpServer = `import { createMcpServer } from '@tupik/mcp';
-
-// «routes with tags: ['mcp'] become tools|rotas com tags: ['mcp'] viram ferramentas»
-const mcp = createMcpServer(app, { name: 'clinic', version: '1.0.0' });
-
-export default {
-  fetch: (request: Request) => (new URL(request.url).pathname === '/mcp' ? mcp.fetch(request) : app.fetch(request)),
-};`;
-
 const mcp: ContentGuide = {
   slug: 'mcp',
   lead: l(
@@ -258,7 +197,7 @@ const mcp: ContentGuide = {
       code('npm install @tupik/mcp @tupik/core', 'terminal'),
       code(mcpServer, 'worker.ts'),
       p(
-        "Tools are opt in: <code>tags: ['mcp']</code> on the route, or <code>tools: ['GET /patients/:id']</code>. An unknown entry in <code>tools</code> throws. The input schema of a tool is <code>{ params, query, body }</code> from the route contract, and the method sets the read only and destructive hints.",
+        "Tools are opt-in: <code>tags: ['mcp']</code> on the route, or <code>tools: ['GET /patients/:id']</code>. An unknown entry in <code>tools</code> throws. The input schema of a tool is <code>{ params, query, body }</code> from the route contract, and the method sets the read-only and destructive hints.",
         "As ferramentas são opt-in: <code>tags: ['mcp']</code> na rota, ou <code>tools: ['GET /patients/:id']</code>. Uma entrada desconhecida em <code>tools</code> lança erro. O input schema da ferramenta é <code>{ params, query, body }</code> tirado do contrato da rota, e o método define as dicas de somente leitura e destrutiva.",
       ),
     ),
@@ -295,7 +234,7 @@ const mcp: ContentGuide = {
         'Streamable HTTP, JSON-RPC 2.0, sem sessão: <code>initialize</code> (versões <code>2025-06-18</code> e <code>2025-03-26</code>), <code>ping</code>, <code>tools/list</code> e <code>tools/call</code>. Notificações recebem 202. Lotes, streams por GET e sessões não são oferecidos. Não há dependência do SDK, então roda no Workers.',
       ),
       p(
-        'A step by step example with a doctor, patients and appointments is in <a href="/docs/recipes/mcp/">the MCP recipe</a>.',
+        'A step-by-step example with a doctor, patients and appointments is in <a href="/docs/recipes/mcp/">the MCP recipe</a>.',
         'Um exemplo passo a passo com médico, pacientes e consultas está na <a href="/docs/recipes/mcp/">receita de MCP</a>.',
       ),
     ),

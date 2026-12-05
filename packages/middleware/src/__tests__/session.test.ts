@@ -167,7 +167,7 @@ describe('session', () => {
     app.register(
       createModule('', { access: 'public' })
         .use(sessions)
-        .use(csrf({ secret: 'csrf-secret', session: sessions }))
+        .use(csrf({ secret: 'csrf-secret-with-at-least-32-bytes!!', session: sessions }))
         .get('/', { handler: () => ({}) })
         .post('/login', { handler: async (ctx) => (await sessions.get(ctx).create({ n: 1 }), {}) })
         .post('/act', { handler: () => ({ done: true }) }),

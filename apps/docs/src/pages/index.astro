@@ -1,16 +1,19 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import FeatureGrid from '../components/FeatureGrid.astro';
-import HeroDiagram from '../components/HeroDiagram.astro';
 import HomeTable from '../components/HomeTable.astro';
 import Layout from '../components/Layout.astro';
 import MetricStrip from '../components/MetricStrip.astro';
+import RadixHero from '../components/RadixHero.astro';
 import T from '../components/T.astro';
 import TerminalCard from '../components/TerminalCard.astro';
 import { exampleApps } from '../data/content/examples';
 import { homeExample, packageRows, runtimes, showcasePoints } from '../data/home';
 import { l } from '../data/i18n';
 import { REPO_URL, VERSION } from '../data/site';
+
+// Com todos verificados, o selo vira uma frase na introdução em vez de repetir em cada cartão.
+const allVerified = runtimes.every((runtime) => runtime.status === 'verified');
 ---
 
 <Layout path="/" current="home">
@@ -47,7 +50,7 @@ import { REPO_URL, VERSION } from '../data/site';
         )}
       />
     </div>
-    <HeroDiagram />
+    <RadixHero />
   </section>
 
   <MetricStrip />
@@ -66,7 +69,7 @@ import { REPO_URL, VERSION } from '../data/site';
           />
         </p>
         <ul class="showcase__points">
-          {showcasePoints.map((point) => <li><T en={point.en} pt={point.pt} /></li>)}
+          {showcasePoints.map((point) => <li><T en={point.en} pt={point.pt} code /></li>)}
         </ul>
         <p class="section__more"><a href="/docs/security/"><T en="Security model" pt="Modelo de segurança" /> →</a></p>
       </div>
@@ -81,9 +84,11 @@ import { REPO_URL, VERSION } from '../data/site';
     </header>
     <p class="section__intro" lang="en">
       The app exposes a single <code>fetch(request)</code>. Each driver only hands over the runtime's <code>Request</code>.
+      {allVerified && `All ${runtimes.length} runtimes below are verified by a real smoke test.`}
     </p>
     <p class="section__intro" lang="pt-BR">
       O app expõe um único <code>fetch(request)</code>. Cada driver só entrega a <code>Request</code> do runtime.
+      {allVerified && `Os ${runtimes.length} runtimes abaixo são verificados por um smoke test real.`}
     </p>
     <ul class="runtimes__grid">
       {
@@ -92,10 +97,10 @@ import { REPO_URL, VERSION } from '../data/site';
             <h3>{runtime.name}</h3>
             <p class="runtime__pkg">{runtime.pkg}</p>
             <p><code>{runtime.entry}</code></p>
-            <p class="runtime__note"><T en={runtime.note.en} pt={runtime.note.pt} /></p>
-            <p class="runtime__status">
-              {runtime.status === 'verified' ? <T en="verified" pt="verificado" /> : <T en="untested" pt="não testado" />}
-            </p>
+            <p class="runtime__note"><T en={runtime.note.en} pt={runtime.note.pt} code /></p>
+            {runtime.status === 'untested' && (
+              <p class="runtime__status"><T en="untested" pt="não testado" /></p>
+            )}
           </li>
         ))
       }

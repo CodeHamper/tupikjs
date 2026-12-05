@@ -1,61 +1,11 @@
 import { l } from '../i18n';
 import { code, list, p, section, type ContentGuide } from '../guide-blocks';
+import d1App from '../snippets/d1-app.fragment.ts?raw';
+import validatorsApp from '../snippets/validators-app.fragment.ts?raw';
+import mcpApp from '../snippets/mcp-app.fragment.ts?raw';
+import mcpCall from '../snippets/mcp-call.txt?raw';
 
 /** Receitas de dados: D1 com Drizzle, Zod e Valibot, MCP. Exemplos conferidos com tsc (drizzle e valibot por stubs). */
-
-const d1App = `import { createApp, createModule } from '@tupik/core';
-import { getEnv } from '@tupik/edge';
-import { binding, defineEnv, secret, withEnv, type InferEnv } from '@tupik/env';
-import { D1SessionStore, session } from '@tupik/middleware';
-import { and, eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/d1';
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { z } from 'zod';
-
-// «the Worker refuses to run without these|o Worker não roda sem eles»
-const env = defineEnv({ DB: binding.d1<D1Database>(), CSRF_SECRET: secret({ minLength: 32 }) });
-type Vars = InferEnv<typeof env>;
-
-const notes = sqliteTable('notes', {
-  id: text('id').primaryKey(),
-  ownerId: text('owner_id').notNull(),
-  title: text('title').notNull(),
-  body: text('body').notNull(),
-});
-
-type User = { id: string };
-declare module '@tupik/core' {
-  interface TupikRegister {
-    principal: User;
-  }
-}
-
-const sessions = session<User>({ store: new D1SessionStore({ database: (bindings) => (bindings as Vars).DB }) });
-const db = (ctx: Parameters<typeof getEnv>[0]) => drizzle(getEnv<Vars>(ctx).DB);
-
-const notesModule = createModule('/notes').get('/:id', {
-  schema: { params: z.object({ id: z.string() }) },
-  // «owner rule: someone else's note answers 404|regra de dono: a nota de outro responde 404»
-  access: {
-    owner: async (ctx) => {
-      const row = await db(ctx).select({ ownerId: notes.ownerId }).from(notes).where(eq(notes.id, ctx.params.id)).get();
-      return row?.ownerId;
-    },
-  },
-  handler: async (ctx) =>
-    // «the owner is in the WHERE too, so the query is safe on its own|o dono também está no WHERE, então a consulta é segura sozinha»
-    db(ctx)
-      .select({ id: notes.id, title: notes.title, body: notes.body })
-      .from(notes)
-      .where(and(eq(notes.id, ctx.params.id), eq(notes.ownerId, ctx.principal.id)))
-      .get(),
-});
-
-const app = createApp({ authenticate: (ctx) => sessions.get(ctx).data ?? null })
-  .use(sessions)
-  .register(notesModule);
-
-export default { fetch: withEnv(env, (request, vars, ctx: ExecutionContext) => app.fetch(request, vars, ctx)) };`;
 
 const d1Drizzle: ContentGuide = {
   slug: 'recipes/d1-drizzle',
@@ -95,7 +45,7 @@ const d1Drizzle: ContentGuide = {
       list(
         l(
           'The owner query and the handler query run separately. Keep the owner filter in the handler query so a race or a missing rule cannot leak a row.',
-          'A consulta do dono e a do handler rodam separadas. Mantenha o filtro de dono na consulta do handler para que uma corrida ou uma regra ausente não vaze a linha.',
+          'A consulta do dono e a do handler rodam separadas. Mantenha o filtro de dono na consulta do handler para que uma condição de corrida ou uma regra ausente não vaze a linha.',
         ),
         l(
           '<code>getEnv</code> throws when the runtime passed no env (tests without bindings). In tests, call <code>app.fetch(request, env)</code> with a fake env.',
@@ -103,49 +53,12 @@ const d1Drizzle: ContentGuide = {
         ),
         l(
           'Expired sessions stay in the table until <code>purgeExpired()</code> runs. Call it from a Cron Trigger.',
-          'Sessões vencidas ficam na tabela até o <code>purgeExpired()</code> rodar. Chame num Cron Trigger.',
+          'Sessões vencidas ficam na tabela até o <code>purgeExpired()</code> rodar. Chame-o num Cron Trigger.',
         ),
       ),
     ),
   ],
 };
-
-const validatorsApp = `import { classify, createApp, createModule, type StandardSchemaV1 } from '@tupik/core';
-import { generateOpenApiDocument } from '@tupik/openapi';
-import { toJsonSchema } from '@valibot/to-json-schema';
-import * as v from 'valibot';
-import { z } from 'zod';
-
-// «Zod 4 schema with classified fields|schema Zod 4 com campos classificados»
-const Patient = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string().email(), diagnosis: z.string() }),
-  { email: 'pii', diagnosis: 'health' },
-);
-
-// «Valibot: same idea, any Standard Schema works|Valibot: mesma ideia, qualquer Standard Schema serve»
-const NewPatient = classify(
-  v.object({ name: v.pipe(v.string(), v.minLength(1)), email: v.pipe(v.string(), v.email()) }),
-  { email: 'pii' },
-);
-
-// «one converter per vendor; a converter wins over the schema's own JSON Schema|um conversor por fornecedor; o conversor vence o JSON Schema do próprio schema»
-const schemaConverter = (schema: StandardSchemaV1) =>
-  schema['~standard'].vendor === 'valibot' ? toJsonSchema(schema as v.GenericSchema) : z.toJSONSchema(schema as z.ZodType);
-
-const patients = createModule('/patients')
-  .access('authenticated')
-  .get('/:id', {
-    schema: { params: z.object({ id: z.string() }), response: { 200: Patient } },
-    // «passwordHash is not declared: the response drops it|passwordHash não está declarado: a resposta o corta»
-    handler: (ctx) => db.patient(ctx.params.id),
-  })
-  .post('/', {
-    schema: { body: NewPatient },
-    handler: async (ctx) => ctx.status(201).json(await db.create(ctx.body)),
-  });
-
-export const app = createApp({ authenticate, schemaConverter }).register(patients);
-export const document = generateOpenApiDocument(app, { info: { title: 'Clinic', version: '1.0.0' }, schemaConverter });`;
 
 const validators: ContentGuide = {
   slug: 'recipes/validators',
@@ -164,8 +77,8 @@ const validators: ContentGuide = {
     section(
       l('Classify the fields', 'Classificar os campos'),
       p(
-        '<code>classify(schema, { email: \'pii\', diagnosis: \'health\' })</code> records the classes on the schema itself and returns the same schema. Paths are typed from the schema output and use dots (<code>\'address.street\'</code>). The classes travel to the logger, the audit, OpenAPI (<code>x-data-class</code>) and MCP. Fields marked <code>secret</code> never leave in a response.',
-        '<code>classify(schema, { email: \'pii\', diagnosis: \'health\' })</code> grava as classes no próprio schema e devolve o mesmo schema. Os caminhos são tipados pela saída do schema e usam ponto (<code>\'address.street\'</code>). As classes chegam ao logger, à auditoria, ao OpenAPI (<code>x-data-class</code>) e ao MCP. Campos marcados como <code>secret</code> nunca saem numa resposta.',
+        '<code>classify(schema, { email: \'pii\', diagnosis: \'health\' })</code> records the classes on the schema itself and returns the same schema. Paths are typed from the schema output and use dots (<code>\'address.street\'</code>). The classes travel to the logger, the audit, OpenAPI (<code>x-data-class</code>) and MCP. Fields marked <code>secret</code> never appear in a response.',
+        '<code>classify(schema, { email: \'pii\', diagnosis: \'health\' })</code> grava as classes no próprio schema e devolve o mesmo schema. Os caminhos são tipados pela saída do schema e usam ponto (<code>\'address.street\'</code>). As classes chegam ao logger, à auditoria, ao OpenAPI (<code>x-data-class</code>) e ao MCP. Campos marcados como <code>secret</code> nunca aparecem numa resposta.',
       ),
     ),
     section(
@@ -200,62 +113,6 @@ const validators: ContentGuide = {
   ],
 };
 
-const mcpApp = `import { classify, createApp, createModule } from '@tupik/core';
-import { createMcpServer } from '@tupik/mcp';
-import { z } from 'zod';
-import { auth, db } from './services';
-
-type Doctor = { id: string };
-declare module '@tupik/core' {
-  interface TupikRegister {
-    principal: Doctor;
-  }
-}
-
-const Patient = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string(), diagnosis: z.string() }),
-  { email: 'pii', diagnosis: 'health' },
-);
-
-const clinic = createModule()
-  .get('/patients/:id', {
-    access: { owner: async (ctx) => (await db.patient(ctx.params.id))?.doctorId },
-    tags: ['mcp'], // «opt-in: only tagged routes become tools|opt-in: só rotas marcadas viram ferramentas»
-    schema: { params: z.object({ id: z.string() }), response: { 200: Patient } },
-    handler: (ctx) => db.patient(ctx.params.id),
-  })
-  .get('/appointments', {
-    access: 'authenticated',
-    tags: ['mcp'],
-    handler: (ctx) => db.appointments(ctx.principal.id),
-  })
-  .delete('/patients/:id', {
-    // «no tag: agents never see this route|sem marca: agentes nunca veem esta rota»
-    access: (ctx) => ctx.principal.id === 'admin',
-    handler: (ctx) => ctx.status(204).text(''),
-  });
-
-const app = createApp({ authenticate: (ctx) => auth.doctorFromBearer(ctx.req.headers.get('authorization')) }).register(clinic);
-
-const mcp = createMcpServer(app, {
-  name: 'clinic',
-  version: '1.0.0',
-  instructions: 'Read appointments and patient records of the signed-in doctor.',
-  allowDataClasses: ['pii'], // «names and e-mails may go; diagnosis stays out|nome e e-mail podem ir; diagnóstico fica fora»
-  allowedOrigins: ['https://agent.example.com'],
-});
-
-export default {
-  fetch: (request: Request) => (new URL(request.url).pathname === '/mcp' ? mcp.fetch(request) : app.fetch(request)),
-};`;
-
-const mcpCall = `POST /mcp
-authorization: Bearer <doctor token>
-content-type: application/json
-
-{ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-  "params": { "name": "getPatientsById", "arguments": { "params": { "id": "p1" } } } }`;
-
 const mcpRecipe: ContentGuide = {
   slug: 'recipes/mcp',
   lead: l(
@@ -266,7 +123,7 @@ const mcpRecipe: ContentGuide = {
     section(
       l('1. Pick the routes', '1. Escolher as rotas'),
       p(
-        'Mark the routes the agent may call with <code>tags: [\'mcp\']</code>. Everything else stays invisible. Prefer read routes: GET is marked read only, while PUT, PATCH and DELETE carry the destructive hint.',
+        'Mark the routes the agent may call with <code>tags: [\'mcp\']</code>. Everything else stays invisible. Prefer read routes: GET is marked read-only, while PUT, PATCH and DELETE carry the destructive hint.',
         'Marque as rotas que o agente pode chamar com <code>tags: [\'mcp\']</code>. O resto fica invisível. Prefira rotas de leitura: GET sai marcada como somente leitura, enquanto PUT, PATCH e DELETE levam a dica de destrutiva.',
       ),
     ),

@@ -4,13 +4,13 @@ Tupik exists to make APIs harder to get wrong, so security reports get priority 
 
 ## Supported versions
 
-Tupik 1.2.0 is published on npm. All `@tupik/*` packages and `create-tupik` share one version, so a version
-number means the same thing for every package. Security fixes land in the latest `1.x` release; upgrade within
+Tupik is published on npm on the 1.x line. The 17 core packages (`@tupik/*` and `create-tupik`) share one version,
+so a version number means the same thing for every core package; the 5 `@tupik/ui*` packages share another. Security fixes land in the latest `1.x` release; upgrade within
 the major to get them. Versions before 1.0 are not patched.
 
 | Version | Supported |
 | --- | --- |
-| `1.x` (latest minor) | yes |
+| latest `1.x` minor | yes |
 | `0.x` | no |
 | unreleased `main` | best effort |
 
@@ -65,7 +65,7 @@ These hold without configuration. A case where one does not hold is a vulnerabil
 - **Access:** a route without `access` does not compile and `register` throws; nothing is public by omission.
   `access.owner` answers 404 to a principal that does not own the record, before the handler runs.
 - **Input:** declared `body`, `query`, `params` and `headers` are validated before the handler; failures answer
-  400 without internal messages. A validator that throws becomes a generic 500. JSON bodies above 1 MiB get 413.
+  400 without internal messages. A validator that throws becomes a generic 500. JSON bodies above 1 MiB get a 413.
 - **Output:** with a response schema, fields it does not declare are cut; fields classified `secret` are removed
   from every response in every mode.
 - **Errors:** unexpected exceptions answer a generic 500; stack traces and messages are not sent unless

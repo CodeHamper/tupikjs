@@ -43,7 +43,10 @@ const packages = readdirSync(packagesDir)
   // @tupik/core first: everything else depends on it.
   .sort((a, b) => (a.json.name === '@tupik/core' ? -1 : b.json.name === '@tupik/core' ? 1 : a.json.name.localeCompare(b.json.name)));
 
-const pending = packages.filter((p) => !isPublished(p.json.name, p.json.version));
+// 0.0.0 is the placeholder of a package that has never been released (the UI family until its first changeset
+// versions it): it stays out of the pending set, so main is not red before that first release.
+const UNRELEASED = '0.0.0';
+const pending = packages.filter((p) => p.json.version !== UNRELEASED && !isPublished(p.json.name, p.json.version));
 
 if (mode === '--check') {
   for (const p of pending) console.error(`unpublished: ${p.json.name}@${p.json.version}`);

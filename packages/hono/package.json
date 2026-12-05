@@ -11,7 +11,7 @@
     "migration",
     "cloudflare-workers"
   ],
-  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/hono#readme",
+  "homepage": "https://tupik.org/docs/hono/",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeHamper/tupikjs.git",

@@ -52,7 +52,8 @@ export function fillPath(path: string, params: Readonly<Record<string, string>> 
     .split('/')
     .map((segment) => {
       if (segment.startsWith(':')) return encodeURIComponent(params[segment.slice(1)] ?? `test-${segment.slice(1)}`);
-      if (segment.startsWith('*')) return params[segment.slice(1) || '*'] ?? 'test-wildcard';
+      // A wildcard keeps its slashes: each part is encoded, as a client would send it.
+      if (segment.startsWith('*')) return (params[segment.slice(1) || '*'] ?? 'test-wildcard').split('/').map((part) => encodeURIComponent(part)).join('/');
       return segment;
     })
     .join('/');

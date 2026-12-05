@@ -8,7 +8,9 @@ import type { InferSchemaOutput, RouteSchema, StandardSchemaV1 } from './types.j
  * directly; a JSON Schema node says `'x-data-class': 'pii'`. The classes of a
  * schema are found by walking its structure (Zod, Valibot, JSON Schema); a
  * path `classify` cannot reach stays on that schema object only.
- * Paths use dots and see through arrays (`'tags.label'`).
+ * Paths use dots and see through arrays (`'tags.label'`); the values of a
+ * dictionary (record, map, catchall, `additionalProperties`) sit at `*`
+ * (`'settings.*.token'`).
  */
 export type DataClass = 'pii' | 'health' | 'secret';
 
@@ -65,29 +67,90 @@ const registry = new WeakMap<object, Classification>();
 
 type Node = Record<string, unknown>;
 const isNode = (value: unknown): value is Node => (typeof value === 'object' || typeof value === 'function') && value !== null;
-/** Object fields (first three keys), then transparent children (items, wrappers, unions) of Zod 4, Valibot and JSON Schema nodes. */
-const CHILD_KEYS = ['shape', 'entries', 'properties', 'element', 'item', 'items', 'wrapped', 'innerType', 'in', 'left', 'right', 'options', 'anyOf', 'oneOf', 'allOf', 'jsonSchema'];
+/** Named object fields (Zod `shape`, Valibot `entries`, JSON Schema `properties`): each key is a path segment. */
+const FIELD_KEYS = ['shape', 'entries', 'properties'] as const;
+/**
+ * Dictionary-like children, whose keys (or items, for sets) are not names:
+ * Zod `record`/`map`/`set`/`catchall`, Valibot `record`/`map`/`set` (`key`,
+ * `value`) and JSON Schema `additionalProperties`. Their path segment is `*`.
+ */
+const ANY_KEY_CHILDREN = ['keyType', 'valueType', 'key', 'value', 'catchall', 'additionalProperties'] as const;
+/** JSON Schema `patternProperties`: a map of patterns to schemas, each value at `*`. */
+const PATTERN_CHILDREN = 'patternProperties';
+/**
+ * Transparent children, walked at the same path: wrappers, pipes (Zod `in`/`out`,
+ * Valibot `pipe`), unions and intersections, arrays and tuples, `$ref` targets.
+ */
+const TRANSPARENT_CHILDREN = [
+  'element',
+  'item',
+  'items',
+  'prefixItems',
+  'rest',
+  'wrapped',
+  'innerType',
+  'in',
+  'out',
+  'left',
+  'right',
+  'options',
+  'anyOf',
+  'oneOf',
+  'allOf',
+  'pipe',
+  'jsonSchema',
+] as const;
+/** The path segment of a dictionary child (any key of a record or map). */
+const ANY_KEY = '*';
+const anyPath = (path: string): string => (path === '' ? ANY_KEY : path + '.' + ANY_KEY);
+
+/**
+ * Deepest nesting `walk` follows. A schema deeper than this is refused instead
+ * of walked partway: its secret or classified fields could sit past the cut.
+ */
+const MAX_WALK_DEPTH = 256;
 
 /**
  * Calls `visit` with every node reachable from `node` and its dot path. Local
  * `$ref`s resolve against `root` (the JSON Schema being walked); a node already
- * on the way down is not entered again (recursive schemas).
+ * on the way down is not entered again (recursive schemas, via `stack`).
  */
-function walk(node: unknown, path: string, visit: (node: Node, path: string) => void, root = node, stack = new Set<unknown>()): void {
-  if (!isNode(node) || stack.has(node) || stack.size > 32) return;
+function walk(
+  node: unknown,
+  path: string,
+  visit: (node: Node, path: string) => void,
+  root = node,
+  stack = new Set<unknown>(),
+  depth = 0,
+): void {
+  if (!isNode(node) || stack.has(node)) return;
+  if (depth > MAX_WALK_DEPTH) {
+    throw new TypeError(
+      `data classes: a schema is nested deeper than ${MAX_WALK_DEPTH} levels; flatten it so its secret and classified fields can be checked`,
+    );
+  }
   visit(node, path);
   stack.add(node);
   // Zod 4 keeps the structure in `_zod.def`; Valibot and JSON Schema on the node.
   const source = ((node['_zod'] as Node | undefined)?.['def'] ?? node) as Node;
-  CHILD_KEYS.forEach((key, index) => {
-    const value = source[key];
-    if (index > 2) for (const child of [value].flat()) walk(child, path, visit, key === 'jsonSchema' ? child : root, stack);
-    else if (isNode(value)) for (const name in value) walk(value[name], path === '' ? name : path + '.' + name, visit, root, stack);
-  });
+  const child = (value: unknown, at: string, childRoot = root): void => walk(value, at, visit, childRoot, stack, depth + 1);
+  for (const key of FIELD_KEYS) {
+    const fields = source[key];
+    if (isNode(fields)) for (const name in fields) child(fields[name], path === '' ? name : path + '.' + name);
+  }
+  for (const key of ANY_KEY_CHILDREN) for (const item of [source[key]].flat()) child(item, anyPath(path));
+  const patterns = source[PATTERN_CHILDREN];
+  if (isNode(patterns)) for (const name in patterns) child(patterns[name], anyPath(path));
+  for (const key of TRANSPARENT_CHILDREN) {
+    for (const item of [source[key]].flat()) child(item, path, key === 'jsonSchema' ? item : root);
+  }
+  // Zod and Valibot `lazy` schemas: the getter returns the schema (recursion is cut by `stack`).
+  const getter = source['getter'];
+  if (typeof getter === 'function') child((getter as () => unknown)(), path);
   const ref = source['$ref'];
   if (typeof ref === 'string' && ref.startsWith('#/')) {
     const target = ref.slice(2).split('/').reduce<unknown>((at, part) => (isNode(at) ? at[part.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined), root);
-    walk(target, path, visit, root, stack);
+    walk(target, path, visit, root, stack, depth + 1);
   }
   stack.delete(node);
 }
@@ -217,6 +280,8 @@ function treeFromPaths(paths: readonly string[]): FieldTree | undefined {
 function treeOf(json: JsonSchemaObject): FieldTree | undefined {
   const keys: FieldKeys = new Map();
   walk(json, '', (node, path) => {
+    // Under `*` (dictionary values) the fields cannot be named: such a value stays whole.
+    if (path.split('.').includes(ANY_KEY)) return;
     const properties = node['properties'];
     const extra = node['additionalProperties'];
     const closed = isNode(properties) && (extra === undefined || extra === false);
@@ -237,29 +302,49 @@ function pick(value: unknown, tree: FieldTree): unknown {
   return picked;
 }
 
-/** Copy of `value` without `path` (arrays transparent); the same reference when absent. */
+/**
+ * Copy of `value` without the field at `path` (arrays are transparent; `*`
+ * takes every key of a dictionary or every item of an array). The same
+ * reference when nothing is removed.
+ */
 function omitPath(value: unknown, path: readonly string[], at: number): unknown {
-  if (Array.isArray(value)) {
-    let changed = false;
-    const items = value.map((item) => {
-      const next = omitPath(item, path, at);
-      if (next !== item) changed = true;
-      return next;
-    });
-    return changed ? items : value;
-  }
   const key = path[at];
   if (typeof value !== 'object' || value === null || key === undefined) return value;
+  const last = at === path.length - 1;
+  if (Array.isArray(value)) {
+    if (key !== ANY_KEY) return mapIfChanged(value, (item) => omitPath(item, path, at));
+    return last ? (value.length === 0 ? value : []) : mapIfChanged(value, (item) => omitPath(item, path, at + 1));
+  }
   const record = value as Record<string, unknown>;
+  if (key === ANY_KEY) {
+    if (last) return Object.keys(record).length === 0 ? value : {};
+    const copy: Record<string, unknown> = {};
+    let changed = false;
+    for (const name of Object.keys(record)) {
+      copy[name] = omitPath(record[name], path, at + 1);
+      if (copy[name] !== record[name]) changed = true;
+    }
+    return changed ? copy : value;
+  }
   const field = record[key];
   if (field === undefined) return value;
-  if (at === path.length - 1) {
+  if (last) {
     const copy = { ...record };
     delete copy[key];
     return copy;
   }
   const next = omitPath(field, path, at + 1);
   return next === field ? value : { ...record, [key]: next };
+}
+
+function mapIfChanged(items: readonly unknown[], change: (item: unknown) => unknown): unknown[] {
+  let changed = false;
+  const next = items.map((item) => {
+    const copy = change(item);
+    if (copy !== item) changed = true;
+    return copy;
+  });
+  return changed ? next : (items as unknown[]);
 }
 
 function jsonSchemaOf(schema: StandardSchemaV1, converter: SchemaConverter | undefined): JsonSchemaObject | undefined {

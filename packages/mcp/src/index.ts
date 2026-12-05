@@ -79,6 +79,10 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
   const bindings = new Map<string, ToolBinding>();
   for (const route of selectRoutes(app, options.tools)) {
     const binding = bindTool(route, options.schemaConverter);
+    const taken = bindings.get(binding.tool.name);
+    if (taken !== undefined) {
+      throw new Error(`@tupik/mcp: ${taken.route.method} ${taken.route.path} and ${route.method} ${route.path} both become tool "${binding.tool.name}"; rename one route so the tool names are unique`);
+    }
     bindings.set(binding.tool.name, binding);
   }
   const tools = [...bindings.values()].map((binding) => binding.tool);

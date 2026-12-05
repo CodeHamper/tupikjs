@@ -12,6 +12,19 @@ const PORT_ENV = 'TUPIK_SERVE_PORT';
  * event does not fire for `exclusive` (SO_REUSEPORT) sockets.
  */
 const LISTENING = 'tupik:listening';
+/** First respawn delay after a worker dies; each further consecutive death doubles it, up to `RESPAWN_MAX_MS`. */
+const RESPAWN_BASE_MS = 100;
+const RESPAWN_MAX_MS = 5_000;
+/** Consecutive worker deaths (none of them followed by a listening worker) before the primary stops respawning. */
+const MAX_CONSECUTIVE_DEATHS = 10;
+
+/**
+ * Delay before respawning a worker after `deaths` consecutive deaths: exponential from `RESPAWN_BASE_MS`,
+ * capped at `RESPAWN_MAX_MS`, so a worker that crashes on startup cannot spin the primary.
+ */
+export function respawnDelay(deaths: number): number {
+  return Math.min(RESPAWN_MAX_MS, RESPAWN_BASE_MS * 2 ** Math.max(0, deaths - 1));
+}
 
 export interface ClusterOptions {
   /**
@@ -118,13 +131,24 @@ export function serveCluster(
   const workers = new Set<Worker>();
   let closing: Promise<void> | undefined;
   let env: Record<string, string> = {};
+  let deaths = 0;
+  let respawn: ReturnType<typeof setTimeout> | undefined;
 
   const fork = (): Worker => {
     const worker = cluster.fork(env);
     workers.add(worker);
+    worker.on('message', (message: { type?: unknown } | null) => {
+      if (message?.type === LISTENING) deaths = 0;
+    });
     worker.once('exit', () => {
       workers.delete(worker);
-      if (closing === undefined) fork();
+      if (closing !== undefined) return;
+      deaths += 1;
+      if (deaths > MAX_CONSECUTIVE_DEATHS) {
+        console.error('[@tupik/node] workers keep exiting before they listen: not respawning');
+        return;
+      }
+      respawn = setTimeout(fork, respawnDelay(deaths));
     });
     return worker;
   };
@@ -139,6 +163,7 @@ export function serveCluster(
   })();
 
   const close = (): Promise<void> => {
+    if (respawn !== undefined) clearTimeout(respawn);
     closing ??= Promise.all(
       [...workers].map(async (worker) => {
         if (worker.isDead()) return;

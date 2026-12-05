@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "generatedWith": "@tupik/openapi",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/books",
+      "request": {
+        "body": false,
+        "query": true,
+        "params": false,
+        "headers": false
+      },
+      "responses": [
+        200
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/books/:id",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": true,
+        "headers": false
+      },
+      "responses": [
+        200
+      ],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/health",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/me",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "authenticated",
+      "auth": "required",
+      "dataClasses": []
+    }
+  ]
+}

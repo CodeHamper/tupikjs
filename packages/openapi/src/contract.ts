@@ -1,4 +1,5 @@
 import type { AccessKind, AuthLevel, ClassPaths, RouteDataClasses, RouteMeta, RouteSchema } from '@tupik/core';
+import { publicRouteSecurity } from './generator.js';
 import type { OpenApiSecurityRequirement, RouteSecurityResolver } from './generator.js';
 import { isRecord, jsonSchemaOf } from './schema-json.js';
 import type { SchemaConverter } from './schema-json.js';
@@ -35,7 +36,8 @@ export interface ContractRoute {
   responses: number[];
   /**
    * Accepted security alternatives, sorted: each is its scheme names joined by
-   * `+` (`(none)` for an anonymous `{}` alternative); `[]` means no auth. Absent
+   * `+` (`(none)` for an anonymous `{}` alternative); `[]` means no auth, and
+   * `(inherited)` means the route takes the document-level security. Absent
    * when the snapshot was taken without a security resolver.
    */
   security?: string[];
@@ -148,7 +150,11 @@ function routeKey(method: string, path: string): string {
   return `${method} ${path}`;
 }
 
-function securityNames(requirements: readonly OpenApiSecurityRequirement[]): string[] {
+/** Recorded for a route that inherits the document-level security: distinct from `[]` (no auth). */
+const INHERITED_SECURITY = '(inherited)';
+
+function securityNames(requirements: readonly OpenApiSecurityRequirement[] | undefined): string[] {
+  if (requirements === undefined) return [INHERITED_SECURITY];
   const names = requirements.map((requirement) => Object.keys(requirement).sort().join('+') || '(none)');
   return [...new Set(names)].sort();
 }
@@ -175,7 +181,7 @@ export function snapshotContract(app: ContractAppLike, options: SnapshotContract
       },
       responses,
     };
-    if (options.security !== undefined) route.security = securityNames(options.security(r) ?? []);
+    if (options.security !== undefined) route.security = securityNames(options.security(r) ?? publicRouteSecurity(r));
     if (r.meta !== undefined) {
       route.access = r.meta.access;
       route.auth = r.meta.auth;
@@ -268,11 +274,11 @@ export function diffContracts(previous: ContractSnapshot, current: ContractSnaps
     for (const code of afterCodes) {
       if (!beforeCodes.has(code)) push('response-added', after.method, after.path, String(code), code >= 400 ? 'warning' : 'compatible');
     }
-    if (before.security !== undefined) {
-      const afterSecurity = after.security ?? [];
-      if (formatSecurity(before.security) !== formatSecurity(afterSecurity)) {
-        const detail = `${formatSecurity(before.security)} -> ${formatSecurity(afterSecurity)}`;
-        push('security-changed', after.method, after.path, detail, afterSecurity.length === 0 ? 'compatible' : 'breaking');
+    // Both sides must have been taken with a security resolver; an absent field is not "no auth".
+    if (before.security !== undefined && after.security !== undefined) {
+      if (formatSecurity(before.security) !== formatSecurity(after.security)) {
+        const detail = `${formatSecurity(before.security)} -> ${formatSecurity(after.security)}`;
+        push('security-changed', after.method, after.path, detail, after.security.length === 0 ? 'compatible' : 'breaking');
       }
     }
     diffMetaFacts(before, after, push);

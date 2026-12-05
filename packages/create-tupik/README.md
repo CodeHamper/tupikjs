@@ -2,6 +2,8 @@
 
 Scaffold a new **Tupik** app for Node.js, Bun or Cloudflare Workers.
 
+Documentation: [tupik.org/docs/quickstart](https://tupik.org/docs/quickstart/)
+
 ## Usage
 
 ```bash

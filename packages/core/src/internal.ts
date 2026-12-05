@@ -69,12 +69,15 @@ export function ownHeaders(ctx: HeaderSource): Headers | undefined {
 }
 
 function addMissing(target: Headers, source: Headers): void {
-  const cookies = target.getSetCookie();
+  const cookies = new Set(target.getSetCookie());
   source.forEach((value, name) => {
     if (name !== 'set-cookie' && !target.has(name)) target.set(name, value);
   });
   for (const cookie of source.getSetCookie()) {
-    if (!cookies.includes(cookie)) target.append('set-cookie', cookie);
+    if (!cookies.has(cookie)) {
+      cookies.add(cookie);
+      target.append('set-cookie', cookie);
+    }
   }
 }
 

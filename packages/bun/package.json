@@ -11,7 +11,7 @@
     "http",
     "server"
   ],
-  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/bun#readme",
+  "homepage": "https://tupik.org/docs/edge-bun/",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeHamper/tupikjs.git",

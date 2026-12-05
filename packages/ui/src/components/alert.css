@@ -1,0 +1,61 @@
+/* Aviso em linha. Ícone opcional como primeiro filho <svg>. */
+.alert {
+  --alert-bg: var(--tk-surface-2);
+  --alert-fg: var(--tk-fg);
+  --alert-accent: var(--tk-fg-muted);
+  --alert-border: var(--tk-border);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  font-size: var(--tk-fs-sm);
+  line-height: 1.5;
+  color: var(--alert-fg);
+  background: var(--alert-bg);
+  border: 1px solid var(--alert-border);
+  border-radius: var(--tk-radius-lg);
+}
+.alert:not(:has(> svg)) { grid-template-columns: 1fr auto; }
+.alert > svg { width: 1.25rem; height: 1.25rem; color: var(--alert-accent); }
+.alert-title { font-weight: 600; }
+.alert-title + * { margin-top: 0.125rem; }
+.alert-body { color: color-mix(in oklch, var(--alert-fg) 85%, transparent); }
+.alert-actions { display: flex; gap: 1rem; margin-top: 0.625rem; font-weight: 600; }
+.alert-actions :is(a, button) { color: var(--alert-accent); text-decoration: none; }
+.alert-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+.alert-info { --alert-bg: var(--tk-info-soft); --alert-fg: var(--tk-info-fg); --alert-accent: var(--tk-info); --alert-border: color-mix(in oklch, var(--tk-info) 22%, transparent); }
+.alert-success { --alert-bg: var(--tk-success-soft); --alert-fg: var(--tk-success-fg); --alert-accent: var(--tk-success); --alert-border: color-mix(in oklch, var(--tk-success) 22%, transparent); }
+.alert-warning { --alert-bg: var(--tk-warning-soft); --alert-fg: var(--tk-warning-fg); --alert-accent: var(--tk-warning); --alert-border: color-mix(in oklch, var(--tk-warning) 35%, transparent); }
+.alert-danger { --alert-bg: var(--tk-danger-soft); --alert-fg: var(--tk-danger-fg); --alert-accent: var(--tk-danger); --alert-border: color-mix(in oklch, var(--tk-danger) 22%, transparent); }
+
+/* Faixa de aviso no topo da página. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1rem;
+  font-size: var(--tk-fs-sm);
+  color: var(--tk-on-inverse);
+  text-align: center;
+  background: var(--tk-inverse);
+}
+.banner a { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* Botão de fechar (alerta, modal, toast). */
+.close {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.25rem -0.375rem -0.25rem 0;
+  color: inherit;
+  opacity: 0.6;
+  border-radius: var(--tk-radius-md);
+  transition: opacity var(--tk-duration), background-color var(--tk-duration);
+}
+.close:hover { opacity: 1; background: color-mix(in oklch, currentColor 10%, transparent); }
+.close > svg { width: 1rem; height: 1rem; }

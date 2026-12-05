@@ -68,9 +68,10 @@ describe('@tupik/client — SSE over a real node:http server', () => {
 
       expect(events).toEqual([
         { event: 'greeting', data: 'hello', id: '1', retry: 1500 },
-        { event: 'message', data: 'line one\nline two' },
-        { event: 'tick', data: '{"n":2}', id: '2' },
-        { event: 'message', data: 'split-across-chunks' },
+        // id and retry persist on the events after them (WHATWG last event ID and reconnection time).
+        { event: 'message', data: 'line one\nline two', id: '1', retry: 1500 },
+        { event: 'tick', data: '{"n":2}', id: '2', retry: 1500 },
+        { event: 'message', data: 'split-across-chunks', id: '2', retry: 1500 },
         // The unterminated trailing event is discarded (WHATWG SSE: no blank line, no dispatch).
       ]);
     } finally {

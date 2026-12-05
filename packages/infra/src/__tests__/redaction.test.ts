@@ -28,6 +28,22 @@ describe('createRedactor', () => {
     expect(JSON.stringify(createRedactor()(deep))).toContain('[truncated]');
   });
 
+  it('redacts, masks and bounds what a toJSON method returns', () => {
+    const leaky = { toJSON: () => ({ password: 'x', ip: '203.0.113.9', nested: { token: 't' } }) };
+    expect(createRedactor()({ leaky })).toEqual({ leaky: { password: '[redacted]', ip: '203.0.113.0', nested: { token: '[redacted]' } } });
+    const loop: { toJSON: () => unknown } = { toJSON: () => loop };
+    expect(createRedactor()({ loop })).toEqual({ loop: '[circular]' });
+  });
+
+  it('bounds a toJSON chain of new objects instead of overflowing the stack', () => {
+    const endless = (): { toJSON: () => unknown } => ({ toJSON: () => endless() });
+    let result: unknown;
+    expect(() => {
+      result = createRedactor()({ chain: endless() });
+    }).not.toThrow();
+    expect(JSON.stringify(result)).toContain('[truncated]');
+  });
+
   it('passes primitives through and stringifies bigint', () => {
     const clean = createRedactor();
     expect(clean('text')).toBe('text');

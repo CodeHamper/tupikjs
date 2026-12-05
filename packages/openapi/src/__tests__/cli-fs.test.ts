@@ -31,48 +31,58 @@ afterEach(async () => {
 describe('tupik-contract with real filesystem and import()', () => {
   it('snapshot + check with absolute paths, creating nested output dirs', async () => {
     const out = join(dir, 'nested', 'deeper', 'contract.json');
-    expect(await runContractCli(['snapshot', join(dir, 'app-v1.mjs'), '--out', out], { stdout })).toBe(0);
+    expect(await runContractCli(['snapshot', join(dir, 'app-v1.mjs'), '--out', out], { stdout, stderr: stdout })).toBe(0);
     const snapshot = JSON.parse(await readFile(out, 'utf8')) as { routes: { method: string; path: string }[] };
     expect(snapshot.routes.map((r) => `${r.method} ${r.path}`)).toEqual(['POST /users', 'GET /users/:id']);
 
-    expect(await runContractCli(['check', join(dir, 'app-v1.mjs'), '--baseline', out, '--fail-on-breaking'], { stdout })).toBe(0);
+    expect(await runContractCli(['check', join(dir, 'app-v1.mjs'), '--baseline', out, '--fail-on-breaking'], { stdout, stderr: stdout })).toBe(0);
     expect(lines.at(-1)).toBe('no changes');
 
-    expect(await runContractCli(['check', join(dir, 'app-v2.mjs'), '--baseline', out, '--fail-on-breaking'], { stdout })).toBe(1);
+    expect(await runContractCli(['check', join(dir, 'app-v2.mjs'), '--baseline', out, '--fail-on-breaking'], { stdout, stderr: stdout })).toBe(1);
     expect(lines.at(-1)).toContain('GET /users/:id');
   });
 
   it('resolves relative module and file paths against `cwd`', async () => {
-    expect(await runContractCli(['snapshot', './app-v1.mjs', '--out', 'out/c.json'], { stdout, cwd: dir + '/' })).toBe(0);
+    expect(await runContractCli(['snapshot', './app-v1.mjs', '--out', 'out/c.json'], { stdout, stderr: stdout, cwd: dir + '/' })).toBe(0);
     expect(lines).toEqual(['snapshot written: out/c.json (2 routes)']);
     expect(JSON.parse(await readFile(join(dir, 'out', 'c.json'), 'utf8'))).toMatchObject({ version: 1 });
-    expect(await runContractCli(['check', './app-v1.mjs', '--baseline', 'out/c.json'], { stdout, cwd: dir })).toBe(0);
+    expect(await runContractCli(['check', './app-v1.mjs', '--baseline', 'out/c.json'], { stdout, stderr: stdout, cwd: dir })).toBe(0);
   });
 
   it('reports a baseline that is not JSON as an error (exit 3)', async () => {
     await writeFile(join(dir, 'bad.json'), '{ not json');
-    const code = await runContractCli(['check', './app-v1.mjs', '--baseline', 'bad.json'], { stdout, cwd: dir });
+    const code = await runContractCli(['check', './app-v1.mjs', '--baseline', 'bad.json'], { stdout, stderr: stdout, cwd: dir });
     expect(code).toBe(3);
     expect(lines.at(-1)).toMatch(/^error: invalid baseline: bad\.json is not valid JSON/);
   });
 
   it('reports a missing baseline file as an error (exit 3)', async () => {
-    const code = await runContractCli(['check', './app-v1.mjs', '--baseline', 'missing.json'], { stdout, cwd: dir });
+    const code = await runContractCli(['check', './app-v1.mjs', '--baseline', 'missing.json'], { stdout, stderr: stdout, cwd: dir });
     expect(code).toBe(3);
     expect(lines.at(-1)).toMatch(/^error: .*ENOENT/);
   });
 
   it('imports bare specifiers as packages and rejects modules without an app (exit 3)', async () => {
-    const code = await runContractCli(['snapshot', 'node:path', '--out', join(dir, 'x.json')], { stdout });
+    const code = await runContractCli(['snapshot', 'node:path', '--out', join(dir, 'x.json')], { stdout, stderr: stdout });
     expect(code).toBe(3);
     expect(lines.at(-1)).toBe('error: module "node:path" must export a Tupik app with `routes` as `default` or `app`');
   });
 
+  it('writes errors and usage to stderr so stdout carries only the output', async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runContractCli(['snapshot', './app-v1.mjs', '--out'], { stdout: (l) => { out.push(l); }, stderr: (l) => { err.push(l); }, cwd: dir });
+    expect(code).toBe(2);
+    expect(out).toEqual([]);
+    expect(err[0]).toBe('error: missing value for --out');
+    expect(err[1]).toMatch(/^Usage: tupik-contract/);
+  });
+
   it('prints usage for --help and for a value flag without a value', async () => {
-    expect(await runContractCli(['--help'], { stdout })).toBe(0);
+    expect(await runContractCli(['--help'], { stdout, stderr: stdout })).toBe(0);
     expect(lines[0]).toMatch(/^Usage: tupik-contract/);
     lines = [];
-    expect(await runContractCli(['snapshot', './app-v1.mjs', '--out'], { stdout, cwd: dir })).toBe(2);
+    expect(await runContractCli(['snapshot', './app-v1.mjs', '--out'], { stdout, stderr: stdout, cwd: dir })).toBe(2);
     expect(lines[0]).toBe('error: missing value for --out');
     expect(lines[1]).toMatch(/^Usage: tupik-contract/);
   });

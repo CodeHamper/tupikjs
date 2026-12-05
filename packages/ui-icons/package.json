@@ -1,0 +1,52 @@
+{
+  "name": "@tupik/ui-icons",
+  "version": "0.0.0",
+  "description": "Icons for Tupik UI: a stroke icon set as one SVG sprite, single SVG files and a JSON index.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "tupik-ui",
+    "icons",
+    "svg",
+    "sprite"
+  ],
+  "homepage": "https://tupik.org/ui/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/ui-icons"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": true,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./dist/sprite.svg",
+    "./sprite": "./dist/sprite.svg",
+    "./json": "./dist/icons.json",
+    "./source": "./src/icons.mjs",
+    "./svg/*": "./dist/svg/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@tupik/ui": "workspace:^",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,4 +1,5 @@
 import { docSections, docs, docsIndexMeta } from './docs';
+import { uiDocs, uiGroups, uiMeta } from './ui';
 import { SITE_DESCRIPTION } from './site';
 
 /** Tamanho da imagem de compartilhamento (Open Graph e Twitter summary_large_image). */
@@ -23,6 +24,7 @@ export function ogImagePath(path: string): string {
 }
 
 const sectionTitle = new Map(docSections.map((section) => [section.id, section.title.en]));
+const uiGroupTitle = new Map(uiGroups.map((group) => [group.id, group.title.en]));
 
 /** Um card por página do site: home, índice de docs e cada guia de data/docs.ts. Imagem em inglês (idioma padrão). */
 export const ogCards: readonly OgCard[] = [
@@ -53,5 +55,19 @@ export const ogCards: readonly OgCard[] = [
     title: page.title.en,
     subtitle: page.description.en,
     label: `Docs · ${sectionTitle.get(page.section) ?? ''}`,
+  })),
+  {
+    path: '/ui/',
+    eyebrow: '$ npm install @tupik/ui',
+    title: 'Interfaces that look designed, from plain HTML.',
+    subtitle: uiMeta.description.en,
+    label: 'Tupik UI',
+  },
+  ...uiDocs.map((page) => ({
+    path: `/ui/docs/${page.slug}/`,
+    eyebrow: `$ cat ui/docs/${page.slug}.md`,
+    title: page.title.en,
+    subtitle: page.description.en,
+    label: `Tupik UI · ${uiGroupTitle.get(page.group) ?? ''}`,
   })),
 ];

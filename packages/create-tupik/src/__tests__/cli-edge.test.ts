@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HELP, parseArgs, run, toPackageName, VERSION } from '../cli.js';
+import { renderTemplate } from '../templates.js';
 import type { CliIO } from '../cli.js';
 
 function io(cwd: string, input = '', stdoutWrite?: (chunk: string) => boolean) {
@@ -60,6 +61,17 @@ describe('toPackageName', () => {
   it('falls back to the default name when nothing valid remains', () => {
     expect(toPackageName('/tmp/___')).toBe('tupik-app');
     expect(toPackageName('/tmp/!!!')).toBe('tupik-app');
+  });
+
+  it('caps the name at npm\'s 214 characters and does not end the cut name with a hyphen', () => {
+    expect(toPackageName('/tmp/' + 'a'.repeat(300))).toBe('a'.repeat(214));
+    expect(toPackageName('/tmp/' + 'a'.repeat(213) + '-b')).toBe('a'.repeat(213));
+  });
+});
+
+describe('renderTemplate — pinned dependencies', () => {
+  it('pins @types/bun to a range, never latest', () => {
+    expect(renderTemplate('bun', 'app')['package.json']).toMatch(/"@types\/bun": "\^1\.\d+\.\d+"/);
   });
 });
 

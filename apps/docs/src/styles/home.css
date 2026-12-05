@@ -1,10 +1,11 @@
 /* ---------- home: página de produto editorial ---------- */
 
-/* Hero assimétrico 7/5: copy primeiro, diagrama como fonte visual. */
+/* Hero 6/6: copy primeiro (DOM e leitura) e o painel da demo ao lado; o painel
+   se equilibra centrado na altura da coluna de copy. */
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  align-items: start;
+  align-items: center;
   gap: clamp(2rem, 5vw, 4.5rem);
   padding: 3.5rem 0 4rem;
 }
@@ -15,31 +16,35 @@
 
 .hero__eyebrow {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.6rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
+  gap: 0.55rem;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .hero__dot {
+  flex: none;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--signal);
+  background: var(--tk-primary);
 }
 
 .hero__version {
-  color: var(--paper);
+  color: var(--tk-fg);
 }
 
 .hero__pre {
-  padding: 0.05rem 0.45rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.68rem;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
+}
+
+.hero__pre::before {
+  content: '·';
+  margin-right: 0.55rem;
 }
 
 .hero__rule {
@@ -47,14 +52,15 @@
   width: 3.5rem;
   height: 2px;
   margin-top: 1.5rem;
-  background: var(--signal);
+  background: var(--tk-primary);
 }
 
 .hero__title {
   margin-top: 1.1rem;
-  font-size: clamp(2.4rem, 5.2vw, 4.2rem);
+  font-size: clamp(2.4rem, 4.2vw, 3.6rem);
   font-weight: 600;
-  line-height: 1.02;
+  line-height: 1.04;
+  text-wrap: balance;
   letter-spacing: -0.045em;
 }
 
@@ -65,14 +71,14 @@
 .hero__tagline {
   max-width: 46ch;
   margin-top: 1.4rem;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: clamp(1rem, 1.5vw, 1.12rem);
 }
 
 .hero__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: calc(var(--tk-spacing) * 3);
   margin-top: 2rem;
 }
 
@@ -84,11 +90,9 @@
 }
 
 .hero__caption {
-  max-width: 40ch;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1.6;
+  color: var(--tk-fg-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
 }
 
 .hero__caption-text {
@@ -104,75 +108,89 @@
 }
 
 .router-diagram__mascot-bg {
-  fill: transparent;
-  stroke: var(--line);
-  stroke-width: 1;
+  fill: var(--tk-surface-2);
+  stroke: var(--tk-border-strong);
+  stroke-width: 2;
+  transition: stroke 0.25s ease;
+}
+
+/* O mascote é a raiz da árvore: a moldura acende junto com o caminho percorrido. */
+.radix-seg.is-on .router-diagram__mascot-bg {
+  stroke: var(--tk-primary);
+}
+
+.radix-seg__root {
+  fill: var(--tk-fg);
+  font-family: var(--tk-font-mono);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .router-diagram__mascot-bolt {
-  fill: var(--signal-deep);
+  fill: var(--tk-brand-800);
   stroke: transparent;
   stroke-linejoin: round;
   stroke-width: 6;
 }
 
 .router-diagram__mascot-inner {
-  fill: var(--signal);
+  fill: var(--tk-primary);
   opacity: 0.4;
   stroke: transparent;
 }
 
 .router-diagram__mascot-eye {
-  fill: var(--ink);
+  fill: var(--tk-canvas);
 }
 
 .router-diagram__mascot-glint {
-  fill: var(--paper);
+  fill: var(--tk-fg);
 }
 
 .router-diagram__mascot-spark {
   fill: none;
-  stroke: var(--charge);
+  stroke: var(--tk-warning-500);
   stroke-linecap: round;
   stroke-width: 3;
 }
 
 .router-diagram__node,
 .router-diagram__route {
-  fill: var(--ink-raised);
-  stroke: var(--line-strong);
+  fill: var(--tk-surface-2);
+  stroke: var(--tk-border-strong);
   stroke-width: 1;
 }
 
 .router-diagram__label {
-  fill: var(--paper);
-  font-family: var(--font-mono);
+  fill: var(--tk-fg);
+  font-family: var(--tk-font-mono);
   font-size: 21px;
 }
 
 .router-diagram__sub,
 .router-diagram__caption {
-  fill: var(--muted);
-  font-family: var(--font-mono);
+  fill: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: 15px;
 }
 
 .router-diagram__route-text {
-  fill: var(--paper);
-  font-family: var(--font-mono);
+  fill: var(--tk-fg);
+  font-family: var(--tk-font-mono);
   font-size: 26px;
 }
 
 .router-diagram__link {
   fill: none;
-  stroke: var(--line-strong);
+  stroke: var(--tk-border-strong);
   stroke-width: 1.5;
+  transition: stroke 0.25s ease;
 }
 
 /* Um único traço de fluxo; parado em reduced motion. */
 .router-diagram__trace {
   fill: none;
-  stroke: var(--signal);
+  stroke: var(--tk-primary);
   stroke-dasharray: 14 12;
   stroke-width: 2;
   animation: router-trace 3.4s linear 1;
@@ -188,6 +206,98 @@
   }
 }
 
+/* ---------- hero radix interativo ---------- */
+
+/* Um único painel: diagrama, caption, label, input e resultado agrupados. */
+.radix-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(1.1rem, 2vw, 1.5rem);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-card);
+  box-shadow: var(--tk-shadow-md);
+}
+
+.radix-seg__label {
+  fill: var(--tk-fg);
+  font-family: var(--tk-font-mono);
+  font-size: 20px;
+  transition: fill 0.25s ease;
+}
+
+.radix-seg__route {
+  fill: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: 15px;
+}
+
+.radix-seg .router-diagram__route {
+  transition: stroke 0.25s ease;
+}
+
+.radix-seg.is-on .router-diagram__route {
+  stroke: var(--tk-primary);
+  stroke-width: 2;
+}
+
+.radix-seg.is-on .radix-seg__label {
+  fill: var(--tk-primary);
+}
+
+.radix-seg.is-on .router-diagram__route-text {
+  fill: var(--tk-primary);
+}
+
+.router-diagram__link.is-on {
+  stroke: var(--tk-primary);
+  stroke-width: 2.5;
+}
+
+.radix-hero__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tk-border);
+}
+
+.radix-hero__label {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+}
+
+.radix-hero__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+  font-family: var(--tk-font-mono);
+  font-size: 1rem;
+}
+
+.radix-hero__input:focus-visible {
+  outline: 2px solid var(--tk-primary);
+  outline-offset: 2px;
+}
+
+.radix-hero__output {
+  margin: 0;
+  color: var(--tk-fg);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-sm);
+  overflow-wrap: anywhere;
+}
+
 /* ---------- fatos medidos e metas ---------- */
 
 .metrics,
@@ -197,13 +307,13 @@
 .runtimes,
 .packages {
   padding: 3.75rem 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--tk-border);
 }
 
 .metrics__intro {
   max-width: 60ch;
   margin-bottom: 1.5rem;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.92rem;
 }
 
@@ -213,8 +323,8 @@
   gap: 0;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--tk-border-strong);
+  border-bottom: 1px solid var(--tk-border);
   list-style: none;
 }
 
@@ -223,42 +333,52 @@
   flex-direction: column;
   gap: 0.45rem;
   padding: 1.1rem 1.1rem 1.3rem;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--tk-border);
 }
 
-.metric:nth-child(4n + 1) {
+.metric:first-child {
   padding-left: 0;
   border-left: 0;
 }
 
-.metric:nth-child(n + 5) {
-  border-top: 1px solid var(--line);
+/* Linha secundária da home: três fatos, valor menor, sem a régua forte de cima. */
+.metrics__grid--secondary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 0;
+}
+
+.metrics__grid--secondary .metric__value {
+  font-size: 1.2rem;
 }
 
 /* Texto grande: o amarelo marca só a métrica principal. */
 .metric__value {
-  color: var(--paper);
+  color: var(--tk-fg);
   font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 
-.metric:first-child .metric__value {
-  color: var(--charge);
+.metrics__grid:not(.metrics__grid--secondary) .metric:first-child .metric__value {
+  color: var(--tk-warning-500);
 }
 
 .metric__label {
-  color: var(--paper);
-  font-size: 0.85rem;
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
   overflow-wrap: anywhere;
 }
 
 .metric__condition {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
   line-height: 1.55;
   overflow-wrap: anywhere;
+}
+
+.metric__condition-part {
+  display: block;
 }
 
 /* ---------- narrativa em seções com régua ---------- */
@@ -268,22 +388,22 @@
   grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
   gap: 0.65rem 2.5rem;
   padding: 1.75rem 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--tk-border);
 }
 
 .narrative__item:first-child {
-  border-top-color: var(--line-strong);
+  border-top-color: var(--tk-border-strong);
 }
 
 .narrative__title {
-  color: var(--paper);
+  color: var(--tk-fg);
   font-size: 1.2rem;
   letter-spacing: -0.02em;
 }
 
 .narrative__body p {
   max-width: 62ch;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.94rem;
 }
 
@@ -307,10 +427,10 @@
 .contract-flow {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2rem;
+  gap: calc(var(--tk-spacing) * 8);
   margin: 0;
   padding: 1.5rem 0 0;
-  border-top: 1px solid var(--line-strong);
+  border-top: 1px solid var(--tk-border-strong);
   list-style: none;
 }
 
@@ -324,18 +444,18 @@
   position: absolute;
   top: -0.05rem;
   right: 0.1rem;
-  color: var(--signal);
-  font-family: var(--font-mono);
+  color: var(--tk-primary);
+  font-family: var(--tk-font-mono);
 }
 
 .contract-flow__name {
-  color: var(--paper);
-  font-size: 1rem;
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-base);
 }
 
 .contract-flow__body {
   margin-top: 0.5rem;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.88rem;
 }
 
@@ -345,7 +465,7 @@
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
   align-items: start;
-  gap: 2rem;
+  gap: calc(var(--tk-spacing) * 8);
 }
 
 .showcase__points {
@@ -360,7 +480,7 @@
 .showcase__points li {
   position: relative;
   padding-left: 1.25rem;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.92rem;
 }
 
@@ -368,8 +488,8 @@
   content: '›';
   position: absolute;
   left: 0;
-  color: var(--signal);
-  font-family: var(--font-mono);
+  color: var(--tk-primary);
+  font-family: var(--tk-font-mono);
 }
 
 .showcase .code-block {
@@ -392,7 +512,7 @@
   flex-direction: column;
   gap: 0.35rem;
   padding: 1.1rem 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--tk-border);
 }
 
 .runtime h3 {
@@ -400,8 +520,8 @@
 }
 
 .runtime__pkg {
-  color: var(--muted);
-  font-family: var(--font-mono);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: 0.76rem;
 }
 
@@ -410,7 +530,7 @@
 }
 
 .runtime__note {
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.86rem;
 }
 
@@ -423,9 +543,9 @@
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
 }
 
 .runtime__status::before {
@@ -433,11 +553,11 @@
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: var(--line-strong);
+  background: var(--tk-border-strong);
 }
 
 .runtime[data-runtime-status='verified'] .runtime__status::before {
-  background: var(--signal);
+  background: var(--tk-primary);
 }
 
 /* ---------- pacotes ---------- */
@@ -456,16 +576,16 @@
 .packages-table th,
 .packages-table td {
   padding: 0.75rem 0.9rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--tk-border);
   text-align: left;
   vertical-align: top;
 }
 
 .packages-table thead th {
-  color: var(--muted);
-  border-bottom-color: var(--line-strong);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  color: var(--tk-fg-muted);
+  border-bottom-color: var(--tk-border-strong);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -479,26 +599,27 @@
   padding: 0;
   background: none;
   border: 0;
-  color: var(--paper);
+  color: var(--tk-fg);
   font-size: 0.88rem;
 }
 
 .packages-table td {
-  color: var(--muted);
+  color: var(--tk-fg-muted);
 }
 
-.packages-table tbody tr:hover {
-  background: color-mix(in srgb, var(--signal) 3%, transparent);
+.packages-table tbody tr:hover,
+.packages-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--tk-primary) 3%, transparent);
 }
 
 /* ---------- terminal de instalação ---------- */
 
 .terminal__label {
   padding: 0.55rem 1rem;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  border-bottom: 1px solid var(--tk-border);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
 }
 
 /* ---------- responsivo ---------- */
@@ -514,7 +635,7 @@
   }
 
   .metric:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--tk-border);
   }
 
   .contract-flow {
@@ -530,25 +651,54 @@
   }
 }
 
-@media (max-width: 52rem) {
+/* A ordem do DOM (copy, depois painel) vale em todos os tamanhos: no mobile
+   o copy vem primeiro e o painel empilha abaixo, sem troca visual. */
+/* Abaixo de 64rem o painel ganha a largura toda; antes ficava com ~40% e o texto do SVG caía a 7-12px. */
+@media (max-width: 64rem) {
   .hero {
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: calc(var(--tk-spacing) * 8);
   }
 
   .hero__art {
     align-items: flex-start;
   }
 
+  .router-diagram {
+    max-width: 42rem;
+  }
+}
+
+@media (max-width: 52rem) {
   .narrative__item {
     grid-template-columns: 1fr;
-    gap: 0.5rem;
+    gap: calc(var(--tk-spacing) * 2);
   }
 }
 
 @media (max-width: 40rem) {
   .hero {
     padding: 1.75rem 0 2.5rem;
+  }
+
+  /* Em telas estreitas o diagrama reduz para ~0.5x: rótulos secundários somem, os das rotas ficam. */
+  .router-diagram__sub,
+  .router-diagram__caption,
+  .radix-seg__route {
+    display: none;
+  }
+
+  /* O SVG cai para ~0.5x: rótulos dos nós crescem para não ficarem com ~10px na tela. */
+  .radix-seg__label {
+    font-size: 30px;
+  }
+
+  .router-diagram__route-text {
+    font-size: 32px;
+  }
+
+  .radix-seg__root {
+    font-size: 26px;
   }
 
   .hero__actions {
@@ -563,7 +713,7 @@
 
   .metric {
     padding-left: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--tk-border);
     border-left: 0;
   }
 
@@ -594,7 +744,7 @@
   .packages-table tr {
     display: block;
     padding: 0.9rem 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--tk-border);
   }
 
   .packages-table th,
@@ -618,5 +768,10 @@
   .router-diagram__trace {
     animation: none;
     stroke-dashoffset: 0;
+  }
+
+  .radix-hero *,
+  .router-diagram__link {
+    transition: none;
   }
 }

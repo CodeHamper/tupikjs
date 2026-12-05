@@ -1,0 +1,125 @@
+/* Layout: primitivas que resolvem 90% das telas sem pensar em grid.
+   Ajuste fino por variável: style="--gap: 2rem" ou style="--min: 14rem". */
+
+/* Largura de leitura com respiro lateral fluido. */
+.container {
+  width: 100%;
+  max-width: var(--max, var(--tk-container));
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+}
+.container-narrow { --max: 48rem; }
+.container-wide { --max: 84rem; }
+
+/* Seção de página: ritmo vertical consistente. */
+.section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+.section-sm { padding-block: clamp(2rem, 5vw, 3.5rem); }
+.section-lg { padding-block: clamp(5rem, 11vw, 9rem); }
+.section-muted { background: var(--tk-surface-2); }
+.section-inverse {
+  color: var(--tk-on-inverse);
+  background: var(--tk-inverse);
+}
+/* Dentro de áreas invertidas os tokens de texto e borda acompanham o fundo,
+   então text-muted, border-subtle e os componentes continuam legíveis. */
+.section-inverse, .card-inverse, .sidebar-dark, .toast-inverse {
+  --tk-fg: var(--tk-on-inverse);
+  --tk-fg-muted: color-mix(in oklch, var(--tk-on-inverse) 72%, transparent);
+  --tk-fg-subtle: color-mix(in oklch, var(--tk-on-inverse) 55%, transparent);
+  --tk-border: color-mix(in oklch, var(--tk-on-inverse) 14%, transparent);
+  --tk-border-strong: color-mix(in oklch, var(--tk-on-inverse) 26%, transparent);
+  --tk-surface: color-mix(in oklch, var(--tk-on-inverse) 6%, var(--tk-inverse));
+  --tk-surface-2: color-mix(in oklch, var(--tk-on-inverse) 10%, var(--tk-inverse));
+  --tk-surface-3: color-mix(in oklch, var(--tk-on-inverse) 16%, var(--tk-inverse));
+}
+
+/* Pilha vertical. Gap por modificador ou --gap. */
+.stack { display: flex; flex-direction: column; gap: var(--gap, 1rem); }
+.stack-xs { --gap: 0.375rem; }
+.stack-sm { --gap: 0.625rem; }
+.stack-lg { --gap: 1.75rem; }
+.stack-xl { --gap: 3rem; }
+
+/* Fileira que quebra linha: botões, tags, metadados. */
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap, 0.75rem);
+}
+.cluster-between { justify-content: space-between; }
+.cluster-end { justify-content: flex-end; }
+
+/* Grade automática: quantas colunas couberem com largura mínima --min. */
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--min, 16rem), 100%), 1fr));
+  gap: var(--gap, 1.5rem);
+}
+.grid-auto-sm { --min: 11rem; }
+.grid-auto-lg { --min: 20rem; }
+
+/* Duas colunas a partir de md (texto + imagem, formulário + resumo). */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, clamp(2rem, 5vw, 4rem));
+  align-items: center;
+}
+@media (min-width: 48rem) {
+  .split { grid-template-columns: var(--split, 1fr 1fr); }
+  .split-wide-left { --split: 1.25fr 1fr; }
+  .split-wide-right { --split: 1fr 1.25fr; }
+  .split-sidebar { --split: minmax(0, 1fr) 20rem; align-items: start; }
+}
+
+/* Conteúdo + barra lateral que desce no mobile. */
+.with-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 2rem);
+}
+@media (min-width: 64rem) {
+  .with-sidebar { grid-template-columns: var(--sidebar, 15rem) minmax(0, 1fr); align-items: start; }
+}
+
+.center {
+  display: grid;
+  place-items: center;
+}
+
+/* Tela cheia centralizada (login, 404, estados vazios de página). */
+.cover {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+/* Fixa ao topo ao rolar (filtros, cabeçalho de tabela, barra de ações). */
+.sticky-top {
+  position: sticky;
+  top: var(--top, 0);
+  z-index: 20;
+}
+
+/* Proporção fixa para mídia. */
+.frame {
+  aspect-ratio: var(--ratio, 16 / 9);
+  overflow: hidden;
+}
+.frame > :is(img, video, iframe) { width: 100%; height: 100%; object-fit: cover; }
+
+/* Rolagem horizontal com snap (carrossel sem JS). */
+.reel {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--item, min(80%, 20rem));
+  gap: var(--gap, 1rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  padding-bottom: 0.5rem;
+}
+.reel > * { scroll-snap-align: start; }

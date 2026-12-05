@@ -102,6 +102,30 @@ describe('createEdgeWorker handlers', () => {
     expect(onError).toHaveBeenCalledWith(expect.any(TypeError), { queue: 'jobs', messageId: 'bad', attempts: 1 });
   });
 
+  it('keeps the batch going when the onError of a failed message throws', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const seen: string[] = [];
+    const worker = createEdgeWorker<Env>(app(), {
+      queue: {
+        message: (body: { fail: boolean }) => {
+          if (body.fail) throw new Error('provider down');
+          seen.push('ran');
+        },
+        onError: () => {
+          throw new Error('reporter down');
+        },
+      },
+    });
+    const bad = message('bad', { fail: true });
+    const after = message('after', { fail: false });
+    await expect(worker.queue?.(batch([bad, after]), env, executionCtx())).resolves.toBeUndefined();
+    expect(bad.retried).toEqual({});
+    expect(after.acked).toBe(true);
+    expect(seen).toEqual(['ran']);
+    expect(log).toHaveBeenCalledWith('[tupik] queue jobs message bad reporter failed: Error');
+    log.mockRestore();
+  });
+
   it('logs a failed message by error name only when there is no onError', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const worker = createEdgeWorker<Env>(app(), {

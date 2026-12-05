@@ -12,7 +12,7 @@ export interface HstsOptions {
 }
 
 export interface HelmetOptions {
-  /** Default `default-src 'none'; frame-ancestors 'none'`; `false` disables. An explicit string overrides the app's value. */
+  /** Default `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`; `false` disables. An explicit string overrides the app's value. */
   contentSecurityPolicy?: string | false;
   /** `strict-transport-security`; off by default. `true` = 180 days + includeSubDomains. */
   hsts?: boolean | HstsOptions;
@@ -20,12 +20,15 @@ export interface HelmetOptions {
   referrerPolicy?: string;
 }
 
-const DEFAULT_CSP = "default-src 'none'; frame-ancestors 'none'";
+const DEFAULT_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const DEFAULT_HSTS_MAX_AGE = 15_552_000;
 
 function hstsValue(hsts: boolean | HstsOptions | undefined): string | undefined {
   if (hsts === undefined || hsts === false) return undefined;
   const config: HstsOptions = hsts === true ? { maxAge: DEFAULT_HSTS_MAX_AGE } : hsts;
+  if (!Number.isFinite(config.maxAge) || config.maxAge < 0) {
+    throw new RangeError('helmet: hsts.maxAge must be a finite number of seconds, 0 or more');
+  }
   let value = 'max-age=' + Math.floor(config.maxAge);
   if (config.includeSubDomains !== false) value += '; includeSubDomains';
   if (config.preload === true) value += '; preload';
@@ -57,11 +60,14 @@ export function helmet<TDeps extends Record<string, unknown> = Record<string, un
   const hardEntries: HeaderEntries = hard;
 
   return async (ctx, next) => {
+    // Set on `ctx.resHeaders` before `next()`: the engine builds error responses
+    // (500, 404, 405) from them, and a 204 for `undefined`.
+    const own = ctx.resHeaders;
+    for (const [name, value] of softEntries) if (!own.has(name)) own.set(name, value);
+    for (const [name, value] of hardEntries) own.set(name, value);
     const response = await next();
     if (response === undefined) {
-      // The engine turns `undefined` into a 204 carrying `ctx.resHeaders`.
-      const own = ctx.resHeaders;
-      for (const [name, value] of softEntries) if (!own.has(name)) own.set(name, value);
+      // A handler's own header must not beat an explicit option: apply the hard ones again.
       for (const [name, value] of hardEntries) own.set(name, value);
       return undefined;
     }

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <div class="split min-h-screen">
+    <aside class="hidden lg:flex flex-col justify-between p-12 section-inverse" aria-label="Produto">
+      <a class="navbar-brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <figure class="quote max-w-md">
+        <blockquote class="text-xl font-semibold">“O fechamento levava uma semana. Agora leva uma tarde, e eu sei para onde foi cada real.”</blockquote>
+        <figcaption class="person">
+          <span class="avatar">RM</span>
+          <span><span class="person-name block">Rafael Mendes</span><span class="person-meta block">Gerente da Oficina Norte</span></span>
+        </figcaption>
+      </figure>
+      <p class="text-sm opacity-70">Usado por 2.300 pequenas empresas.</p>
+    </aside>
+
+    <main class="flex items-center justify-center p-6 sm:p-10" id="conteudo">
+      <div class="w-full max-w-sm stack stack-lg">
+        <div class="stack stack-sm">
+          <h1 class="title text-2xl">Entre no Fluxo</h1>
+          <p class="text-muted">Ainda não tem conta? <a href="#">Crie uma grátis</a>.</p>
+        </div>
+
+        <form class="stack" novalidate>
+          <div class="field">
+            <label class="label" for="email">E-mail</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" placeholder="voce@empresa.com.br" required>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label class="label" for="senha">Senha</label>
+              <a class="text-sm" href="#">Esqueci a senha</a>
+            </div>
+            <input class="input" id="senha" name="senha" type="password" autocomplete="current-password" required aria-describedby="dica-senha">
+            <p class="hint" id="dica-senha">Pelo menos 8 caracteres.</p>
+          </div>
+          <label class="choice">
+            <input class="checkbox" type="checkbox" name="lembrar">
+            <span>Manter conectado neste aparelho</span>
+          </label>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Entrar</button>
+        </form>
+
+        <div class="divider">ou</div>
+
+        <div class="stack stack-sm">
+          <button class="btn btn-block" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 1 0 18 9 9 0 0 1-6.4-2.6M12 3a9 9 0 0 0-6.4 2.6"/><path d="M3 12h9"/></svg>
+            Continuar com o Google
+          </button>
+          <button class="btn btn-block" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            Receber link de acesso por e-mail
+          </button>
+        </div>
+
+        <p class="text-xs text-subtle">Ao entrar, você concorda com os <a href="#">termos</a> e a <a href="#">política de privacidade</a>.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

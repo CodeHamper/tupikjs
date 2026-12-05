@@ -30,6 +30,11 @@ created. It runs on Cloudflare Workers with D1; the tests run the same app on No
 
 `test/support/app.ts` builds a complete local environment; `tupik audit` and `tupik fuzz` load it too.
 
+## Local development
+
+`pnpm dev` starts the Worker locally with `wrangler dev` (the `dev` script in `package.json`) — use it to
+try the API against local bindings before deploying. The test suite above needs neither Wrangler nor network.
+
 ## Deploy
 
 ```bash

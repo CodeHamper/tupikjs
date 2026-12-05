@@ -5,6 +5,8 @@ It catches the API data leaks that type checking does not: lookups by id without
 rows returned as is, request data in logs and secrets written in the code. CLI for CI with text, JSON and
 SARIF (GitHub code scanning) output, plus a programmatic API.
 
+Documentation: [tupik.org/docs/lint](https://tupik.org/docs/lint/)
+
 ## Install
 
 ```bash
@@ -62,8 +64,9 @@ and `sql\`...\`` templates.
 
 Not reported when the route (or its module, via `access({ owner })` or `createModule(prefix, { access })`) declares
 `access: { owner }`, when the filter mentions `owner`/`tenant`/`principal`/`userId`/`accountId`/`workspaceId`/`orgId`
-(the param itself is ignored, so `/:userId` does not count), or when the handler compares something to the
-principal/owner (`row.ownerId !== ctx.principal.id`).
+(the param itself is ignored, so `/:userId` does not count), or when an `if` whose branch returns or throws compares
+the record's owner with the principal (`if (row.ownerId !== ctx.principal.id) return ...`). A comparison whose result
+is discarded, one against a literal, or one whose branch does not leave the handler does not count.
 
 ```ts
 // reported
@@ -87,6 +90,20 @@ shaper strips unknown fields; routes with a schema, or a schema that is not an i
 (`ctx.body`, `ctx.headers`, `ctx.req.headers`, `request.headers`), the `authorization`/`cookie`/`x-api-key`
 header values, or a value named like a credential (`token`, `password`, `cookie`, `secret`, `apiKey`, ...).
 Log an allow-list of fields, or redact with `createLogger({ redact })` from `@tupik/infra`.
+
+### `tupik/no-dynamic-key-write` (warn)
+
+`obj[key] = value` where `key` comes from the request: `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`,
+`ctx.cookies`, `ctx.req.body`, a local copy of them, a destructured handler parameter (`({ body }) =>`,
+`({ body: b }) =>`), `await ctx.req.json()` / `request.json()`, a `for...in` loop, or an `Object.keys` /
+`Object.entries` callback (`Object.entries(ctx.body).forEach(([k, v]) => ...)`). Taint follows the binding and its
+function, so the same name in another function is not reported. `Reflect.set(obj, key, value)` counts as a write,
+and `Object.assign`, `merge`, `mergeWith`, `defaultsDeep`, `deepmerge`, `defu` or `extend` count with request data
+as a source. A key named `__proto__`, `constructor` or `prototype` changes the prototype of the object (prototype
+pollution). Only `Object.create(null)` is exempt (`Object.create({})` is not). A write is not reported when the key
+is checked first: `if (!ALLOWED.has(k)) continue`, `if (Object.hasOwn(ALLOWED, k)) out[k] = v`, or
+`if (k === '__proto__' || ...) return`. Use a `Map`, an `Object.create(null)` record, an allow-list of keys, or
+copy with `{ ...data }`.
 
 ### `tupik/no-hardcoded-secret` (error)
 

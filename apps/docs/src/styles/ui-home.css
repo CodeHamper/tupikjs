@@ -1,0 +1,115 @@
+/* Página inicial do Tupik UI (/ui/): só o que os componentes do framework não cobrem. */
+
+.ui-home-hero { padding-bottom: 0; }
+/* CTA da vitrine com a cor de ação do site (âmbar), igual à home e ao rodapé. */
+.ui-home-hero .btn-primary {
+  --btn-bg: var(--tk-warning-500);
+  --btn-bg-hover: color-mix(in oklch, var(--tk-warning-500) 88%, var(--tk-fg));
+  --btn-fg: var(--tk-neutral-950);
+  --btn-shadow: var(--tk-shadow-inset), 0 6px 16px -6px color-mix(in oklch, var(--tk-warning-500) 60%, transparent);
+}
+.ui-home-title { max-width: 16ch; margin-inline: auto; text-wrap: balance; }
+.ui-home-title .text-gradient {
+  display: block;
+  /* Só os tons da marca: o terceiro ponto (accent) puxava um verde-oliva no fim da palavra. */
+  background-image: linear-gradient(120deg, var(--tk-brand-600), var(--tk-brand-400));
+}
+.ui-home-install { width: min(100%, 22rem); margin-top: 0.5rem; text-align: left; }
+.ui-home-install pre { padding-block: 0.75rem; }
+
+/* Painel de vitrine */
+.ui-home-shot { margin-top: clamp(3rem, 6vw, 4.5rem); }
+.ui-home-window { overflow: hidden; }
+.ui-home-app { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 22rem; text-align: left; }
+@media (min-width: 56rem) { .ui-home-app { grid-template-columns: 12rem minmax(0, 1fr); } }
+.ui-home-side { display: none; flex-direction: column; gap: 0.25rem; padding: 1rem 0.75rem; border-right: 1px solid var(--tk-border); background: var(--tk-surface-2); }
+@media (min-width: 56rem) { .ui-home-side { display: flex; } }
+.ui-home-side-link { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; font-size: var(--tk-fs-sm); color: var(--tk-fg-muted); border-radius: var(--tk-radius-md); }
+.ui-home-side-link.is-active { color: var(--tk-fg); font-weight: 600; background: var(--tk-surface); box-shadow: var(--tk-shadow-xs); }
+.ui-home-main { display: grid; gap: 1rem; padding: clamp(1rem, 2.5vw, 1.5rem); min-width: 0; }
+.ui-home-stats { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.ui-home-stats .stat { padding: 1rem; }
+.ui-home-stats .stat-delta { justify-self: start; }
+.ui-home-chart { padding: 1rem 1.25rem; }
+
+/* Números */
+.ui-home-facts { border-block: 1px solid var(--tk-border); }
+.ui-home-facts-grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); text-align: center; }
+
+.ui-home-bento .icon-box { margin-bottom: 0.75rem; }
+
+/* Amostra do cartão largo: componentes reais, só para ver (inert, fora da árvore de acessibilidade). */
+.ui-home-bento-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px dashed var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-surface-2);
+  pointer-events: none;
+}
+.ui-home-bento-preview .input { display: inline-flex; align-items: center; width: auto; min-width: 11rem; color: var(--tk-fg-muted); }
+
+/* Marcas: chip só com o ponto de cor; o nome vive no aria-label/title. */
+.ui-home-brand-row { gap: 0.5rem; }
+.ui-home-brand-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border-radius: var(--tk-radius-full);
+}
+.ui-home-brand-chip:hover { border-color: var(--tk-border-strong); }
+/* O anel marca o preset ativo sem depender só da cor do ponto. */
+.ui-home-brand-chip[aria-pressed='true'] {
+  border-color: var(--tk-primary);
+  box-shadow: 0 0 0 2px var(--tk-canvas), 0 0 0 4px var(--tk-primary);
+}
+.ui-home-brand-chip:focus-visible {
+  outline: 2px solid var(--tk-ring, var(--tk-primary));
+  outline-offset: 2px;
+}
+.ui-home-brand-dot { flex: none; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--tk-brand-500); box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.2); }
+.ui-home-brand-code { display: inline-block; justify-self: start; padding: 0.5rem 0.75rem; font-size: var(--tk-fs-sm); }
+
+/* Agentes e pacotes */
+.ui-home-files { display: grid; gap: 0.75rem; align-content: center; padding: 0; list-style: none; }
+.ui-home-npm { justify-self: start; font-size: var(--tk-fs-xs); }
+
+/* Templates: título e link na mesma linha (link à direita no wide, logo
+   abaixo do título no estreito); grade responsiva sem rolagem horizontal. */
+.ui-home-templates-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  max-width: none;
+}
+.ui-home-templates-headtext { display: grid; gap: 1rem; }
+.ui-home-templates-all { flex: none; padding-bottom: 0.35rem; white-space: nowrap; }
+.ui-home-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+/* Altura uniforme pelo aspecto do preview; o rótulo fica logo abaixo dele,
+   sem corpo flexível esticando um bloco vazio. */
+.ui-home-templates .template-card { display: flex; flex-direction: column; }
+.ui-home-templates .card-media { flex: none; aspect-ratio: 16 / 10; overflow: hidden; }
+.ui-home-templates .card-body {
+  flex: none;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--tk-border);
+}
+
+.ui-home-cta-ghost { --btn-bg: transparent; --btn-fg: var(--tk-on-primary); border-color: color-mix(in oklch, var(--tk-on-primary) 40%, transparent); }

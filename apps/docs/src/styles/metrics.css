@@ -1,4 +1,4 @@
-/* Página /metrics/: hero, cards de totais, gráfico SVG e tabela por pacote. */
+/* Página /metrics/: hero, cards de totais e tabelas de downloads. */
 
 .metrics-page {
   padding: 4.5rem 0 5rem;
@@ -6,8 +6,8 @@
 
 .metrics-page__eyebrow {
   margin: 0 0 0.9rem;
-  color: var(--signal);
-  font-family: var(--font-mono);
+  color: var(--tk-primary);
+  font-family: var(--tk-font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.06em;
 }
@@ -22,114 +22,82 @@
 .metrics-page__intro {
   max-width: 52rem;
   margin: 1.4rem 0 0;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 1.02rem;
   line-height: 1.7;
 }
 
 .metrics-page__stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 2.75rem 0 0;
 }
 
-.metric__value.metric--trend {
-  font-size: clamp(1.7rem, 4vw, 2.6rem);
-  font-variant-numeric: tabular-nums;
-}
-
-.metric--trend.trend--up {
-  color: var(--signal);
-}
-
-.metric--trend.trend--down {
-  color: var(--muted);
-}
-
-.metric--trend.trend--flat,
-.metric--trend.trend--none {
-  color: var(--muted);
+/* Enquanto o histórico não cobre 30 dias, a janela de 30 dias sai e ficam dois totais. */
+.metrics-page__stats[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .downloads-panel {
   margin-top: 4rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--tk-border);
   padding-top: 2.25rem;
 }
 
 .downloads-panel__meta {
   max-width: 56rem;
   margin: 0.6rem 0 1.6rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: 0.78rem;
   line-height: 1.6;
 }
 
-.downloads-chart {
-  border: 1px solid var(--line);
-  background: var(--ink-raised);
-  padding: 1rem 1rem 0.6rem;
+.daily-bars {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.downloads-chart svg {
+.daily-bars__row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 5.5rem;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.88rem;
+}
+
+.daily-bars__day {
+  color: var(--tk-fg-muted);
+}
+
+.daily-bars__track {
+  height: 0.6rem;
+  border-radius: var(--tk-radius-full);
+  background: var(--tk-surface-2);
+  overflow: hidden;
+}
+
+.daily-bars__fill {
   display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
+  width: var(--bar);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tk-primary);
 }
 
-/* Duas geometrias: a compacta evita reduzir os rótulos a ~5 px no celular. */
-.downloads-chart svg.downloads-chart__svg--mobile {
-  display: none;
-}
-
-.downloads-chart__grid {
-  stroke: var(--line);
-  stroke-width: 1;
-}
-
-.downloads-chart__label {
-  fill: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.downloads-chart__area {
-  stroke: none;
-}
-
-.downloads-chart__line {
-  fill: none;
-  stroke: var(--signal);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.downloads-chart__dot {
-  fill: var(--charge);
-  stroke: var(--ink-raised);
-  stroke-width: 2;
-}
-
-.downloads-chart__data {
-  margin-top: 1rem;
-}
-
-.downloads-chart__data summary {
-  cursor: pointer;
-  color: var(--signal);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-}
-
-.downloads-chart__data[open] summary {
-  margin-bottom: 0.9rem;
+.daily-bars__value {
+  text-align: right;
+  font-family: var(--tk-font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .downloads-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  background: var(--ink-raised);
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface);
 }
 
 .downloads-table {
@@ -142,17 +110,15 @@
 .downloads-table th,
 .downloads-table td {
   padding: 0.72rem 1rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--tk-border);
   text-align: left;
 }
 
 .downloads-table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--ink-raised);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  background: var(--tk-surface);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -164,8 +130,9 @@
   border-bottom: 0;
 }
 
-.downloads-table tbody tr:hover {
-  background: color-mix(in srgb, var(--signal) 5%, transparent);
+.downloads-table tbody tr:hover,
+.downloads-table tbody tr:focus-within {
+  background: color-mix(in srgb, var(--tk-primary) 5%, transparent);
 }
 
 .downloads-table tbody th {
@@ -178,12 +145,12 @@
 
 .downloads-table tbody th a:hover code,
 .downloads-table tbody th a:focus-visible code {
-  color: var(--signal);
+  color: var(--tk-primary);
 }
 
 .downloads-table__num {
   text-align: right;
-  font-family: var(--font-mono);
+  font-family: var(--tk-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -193,20 +160,16 @@
 
 .downloads-spark__line {
   fill: none;
-  stroke: var(--signal);
+  stroke: var(--tk-primary);
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
-.downloads-table--compact {
-  min-width: 26rem;
-}
-
 .metrics-page__source {
   margin: 3rem 0 0;
-  color: var(--muted);
+  color: var(--tk-fg-muted);
   font-size: 0.78rem;
   line-height: 1.7;
 }
@@ -221,15 +184,17 @@
     padding-top: 1.75rem;
   }
 
-  .downloads-chart {
-    padding: 0.5rem 0.5rem 0.25rem;
+  .daily-bars__row {
+    grid-template-columns: 6.5rem minmax(0, 1fr) 4.5rem;
+    gap: 0.6rem;
   }
 
-  .downloads-chart svg.downloads-chart__svg--desktop {
-    display: none;
-  }
+}
 
-  .downloads-chart svg.downloads-chart__svg--mobile {
-    display: block;
+/* Three KPIs here (the home has four): one row on wide screens, stacked below 64rem. */
+@media (max-width: 64rem) {
+  .metrics-page__stats,
+  .metrics-page__stats[data-count='2'] {
+    grid-template-columns: 1fr;
   }
 }

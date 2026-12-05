@@ -1,0 +1,18 @@
+<section class="card" aria-labelledby="dash-chart-title">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" id="dash-chart-title">Cash in, by week</h2>
+      <p class="card-description">Amounts received, after fees</p>
+    </div>
+    <div class="tabs tabs-pills" role="tablist" aria-label="Period">
+      <button class="tab" role="tab" aria-selected="false">3M</button>
+      <button class="tab" role="tab" aria-selected="true">Month</button>
+      <button class="tab" role="tab" aria-selected="false">Year</button>
+    </div>
+  </div>
+  <div class="card-body">
+                  <tk-chart type="bar" height="208" format="currency" currency="USD" legend="none" label="Cash in, by week">
+                <script type="application/json">{"labels":["W1","W2","W3","W4","W5"],"series":[{"name":"Cash in, by week","values":[5820,8140,4960,10230,9180]}]}</script>
+              </tk-chart>
+  </div>
+</section>

@@ -7,7 +7,9 @@ Security issues do not go here: follow [SECURITY.md](SECURITY.md).
 
 ## Setup
 
-- Node.js **22.12 or later** (CI runs 22 and 24; do not use APIs that exist only in 24).
+- Node.js **22.23.4 or later** to work on the repository and build the site (Astro 7 needs it; the root `engines`
+  says so). The published packages still support **22.12 or later**. CI runs 22 and 24; do not use APIs that exist
+  only in 24.
 - pnpm **10.34.9** (pinned in `packageManager`; `corepack enable` picks it up).
 
 ```bash
@@ -38,7 +40,7 @@ Runtime smoke tests (outside CI, run them when you touch a driver):
 
 | Command | Checks |
 | --- | --- |
-| `~/.bun/bin/bun run packages/bun/scripts/smoke.ts` | `serveBun` on a real `Bun.serve` |
+| `bun run packages/bun/scripts/smoke.ts` | `serveBun` on a real `Bun.serve` |
 | `pnpm --filter @tupik/edge smoke:deno` | `Deno.serve(toEdgeHandler(app))` on Deno 2.9.6 from the official `deno` npm package (build `@tupik/core` and `@tupik/edge` first) |
 
 ## Test first
@@ -55,7 +57,8 @@ Every change to a published package needs a changeset:
 pnpm changeset
 ```
 
-All packages share one version (`.changeset/config.json#fixed`) and follow semver since 1.0.0: a `major` is any
+The 17 core packages share one version, and the 5 `@tupik/ui*` packages share another (`.changeset/config.json#fixed`).
+The core follows semver since 1.0.0: a `major` is any
 change that can break a consumer, type-level breaks included; a `minor` adds without breaking; a `patch` changes
 nothing a correct program can observe. The full
 policy is in [docs/RELEASING.md](docs/RELEASING.md). Never publish, tag or push a release yourself.

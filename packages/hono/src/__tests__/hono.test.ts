@@ -165,6 +165,18 @@ describe('fallthrough', () => {
     expect(await (await hono.request('/v2/nobody')).text()).toBe('404 Not Found');
   });
 
+  it('does not make a mount without fallthrough fall through when another mount of the app enabled it', async () => {
+    const app = usersApp();
+    const hono = new Hono();
+    hono.route('/a', toHono(app, { fallthrough: true }));
+    hono.route('/b', toHono(app));
+    hono.get('/b/legacy', (c) => c.text('hono'));
+
+    const response = await hono.request('/b/legacy');
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('lets a Hono route declared before the mount keep another method of a Tupik path', async () => {
     const hono = new Hono();
     hono.post('/v2/users/:id', (c) => c.text('hono post'));
@@ -172,6 +184,26 @@ describe('fallthrough', () => {
 
     await expect((await hono.request('/v2/users/1', { method: 'POST' })).text()).resolves.toBe('hono post');
     await expect((await hono.request('/v2/users/1')).json()).resolves.toMatchObject({ id: '1' });
+  });
+
+  it('falls through a method the Tupik path does not declare, whatever the registration order', async () => {
+    const hono = new Hono();
+    hono.route('/v2', toHono(usersApp(), { fallthrough: true }));
+    hono.post('/v2/users/:id', (c) => c.text('hono post'));
+
+    await expect((await hono.request('/v2/users/1', { method: 'POST' })).text()).resolves.toBe('hono post');
+    await expect((await hono.request('/v2/users/1')).json()).resolves.toMatchObject({ id: '1' });
+  });
+
+  it('leaves the app notFound to the app: fallthrough does not replace it', async () => {
+    const app = usersApp().notFound(() => new Response('app says no', { status: 404 }));
+    const passing = new Hono().route('/v2', toHono(app, { fallthrough: true }));
+    passing.get('/v2/legacy', (c) => c.text('hono'));
+    expect(await (await passing.request('/v2/legacy')).text()).toBe('hono');
+    expect(await (await passing.request('/v2/nobody')).text()).toBe('404 Not Found');
+
+    const direct = new Hono().route('/v2', toHono(app));
+    expect(await (await direct.request('/v2/nobody')).text()).toBe('app says no');
   });
 
   it('keeps a 404 thrown by a Tupik handler', async () => {

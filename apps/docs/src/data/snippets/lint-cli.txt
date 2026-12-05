@@ -1,0 +1,3 @@
+npm install -D @tupik/lint
+npx tupik-lint src
+npx tupik-lint src --format sarif --output tupik-lint.sarif   # «GitHub code scanning|code scanning do GitHub»

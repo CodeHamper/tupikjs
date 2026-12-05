@@ -1,49 +1,13 @@
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import { l } from '../i18n';
+import lintCli from '../snippets/lint-cli.txt?raw';
+import lintExample from '../snippets/lint-example.fragment.ts?raw';
+import lintConfig from '../snippets/lint-config.txt?raw';
+import lintApi from '../snippets/lint-api.fragment.ts?raw';
+import passwordCode from '../snippets/password-code.fragment.ts?raw';
+import workersCode from '../snippets/workers-code.fragment.ts?raw';
 
 /** Guias de @tupik/lint e @tupik/password. Conferidos contra packages/lint/src, packages/password (src, workers.mjs, package.json) e os READMEs. */
-
-const lintCli = `npm install -D @tupik/lint
-npx tupik-lint src
-npx tupik-lint src --format sarif --output tupik-lint.sarif   # «GitHub code scanning|code scanning do GitHub»`;
-
-const lintExample = `// «reported: any signed-in user reads any document|reportado: qualquer usuário logado lê qualquer documento»
-.get('/:id', { access: 'authenticated', handler: (ctx) => db.select().from(docs).where(eq(docs.id, ctx.params.id)) })
-
-// «fixed: the owner rule|corrigido: a regra de dono»
-.get('/:id', { access: { owner: (ctx) => ownerOf(ctx.params.id) }, handler: (ctx) => loadDoc(ctx.params.id) })
-
-// «fixed: the owner in the same filter|corrigido: o dono no mesmo filtro»
-.get('/:id', {
-  access: 'authenticated',
-  handler: (ctx) =>
-    db.select({ id: docs.id, title: docs.title }).from(docs)
-      .where(and(eq(docs.id, ctx.params.id), eq(docs.ownerId, ctx.principal.id))),
-})`;
-
-const lintConfig = `{
-  "rules": { "tupik/no-raw-row-response": "off" },
-  "ignore": ["**/__tests__/**"]
-}`;
-
-const lintApi = `import { lintFiles, lintSource } from '@tupik/lint';
-
-const diagnostics = lintSource(source, { filename: 'routes.ts', config: { rules: { 'tupik/no-raw-row-response': 'off' } } });
-const { errorCount, warningCount } = await lintFiles(['src'], { cwd: process.cwd() });`;
-
-const passwordCode = `import { hashPassword, needsRehash, verifyPassword } from '@tupik/password';
-
-const phc = await hashPassword(password); // $argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>
-const ok = await verifyPassword(user.passwordHash, password); // «constant time|tempo constante»
-if (ok && needsRehash(user.passwordHash)) await saveHash(user.id, await hashPassword(password));`;
-
-const workersCode = `// «Cloudflare Workers: this entry imports the .wasm and initializes it|Cloudflare Workers: esta entrada importa o .wasm e o inicializa»
-import { hashPassword, verifyPassword } from '@tupik/password/workers';
-
-// «manual form|forma manual»
-import wasm from '@tupik/password/argon2.wasm';
-import { initPassword } from '@tupik/password';
-await initPassword(wasm);`;
 
 const lintGuide: ContentGuide = {
   slug: 'lint',
@@ -69,6 +33,7 @@ const lintGuide: ContentGuide = {
           ['<code>tupik/no-unscoped-lookup</code>', 'warn', l('Lookup by a route param (Drizzle <code>where</code>, D1 <code>bind</code>, Prisma finders, <code>query</code>, <code>sql</code> templates) without owner, tenant or principal in the same filter and without <code>access: { owner }</code>.', 'Consulta por param da rota (Drizzle <code>where</code>, D1 <code>bind</code>, Prisma, <code>query</code>, template <code>sql</code>) sem dono, tenant ou principal no mesmo filtro e sem <code>access: { owner }</code>.')],
           ['<code>tupik/no-raw-row-response</code>', 'warn', l('Handler returns <code>SELECT *</code>, <code>select()</code> or <code>returning()</code> without columns, Prisma without <code>select</code>. Skipped when the route declares <code>schema.response</code>.', 'Handler devolve <code>SELECT *</code>, <code>select()</code> ou <code>returning()</code> sem colunas, Prisma sem <code>select</code>. Ignorado quando a rota declara <code>schema.response</code>.')],
           ['<code>tupik/no-log-request-data</code>', 'warn', l('<code>console</code> or <code>logger</code> with <code>ctx.body</code>, request headers, <code>authorization</code> or <code>cookie</code> values, tokens or passwords.', '<code>console</code> ou <code>logger</code> com <code>ctx.body</code>, headers da requisição, valor de <code>authorization</code> ou <code>cookie</code>, token ou senha.')],
+          ['<code>tupik/no-dynamic-key-write</code>', 'warn', l('<code>obj[key] = value</code> or <code>Reflect.set</code> with a key taken from the body, query, params, headers or cookies, and <code>Object.assign</code> or deep merge with request data (prototype pollution through <code>__proto__</code>). An allow-list check or <code>Object.hasOwn</code> before the write counts as a guard.', '<code>obj[key] = value</code> ou <code>Reflect.set</code> com chave vinda do body, query, params, headers ou cookies, e <code>Object.assign</code> ou merge profundo com dado da requisição (prototype pollution por <code>__proto__</code>). Checar uma lista de chaves permitidas ou <code>Object.hasOwn</code> antes de gravar conta como guarda.')],
           ['<code>tupik/no-hardcoded-secret</code>', 'error', l('Known key formats (Stripe, GitHub, AWS, Slack, Google, OpenAI and Anthropic, PEM, JWT) anywhere; random values in names like <code>secret</code>, <code>token</code>, <code>apiKey</code>, <code>password</code>.', 'Formatos conhecidos de chave (Stripe, GitHub, AWS, Slack, Google, OpenAI e Anthropic, PEM, JWT) em qualquer lugar; valor aleatório em nomes como <code>secret</code>, <code>token</code>, <code>apiKey</code>, <code>password</code>.')],
         ],
       ),
@@ -78,7 +43,7 @@ const lintGuide: ContentGuide = {
       l('Configuration and API', 'Configuração e API'),
       p(
         '<code>tupik-lint.config.json</code> in the working directory (or <code>--config &lt;file&gt;</code>), else the <code>tupikLint</code> field of <code>package.json</code>. Severities: <code>off</code>, <code>warn</code>, <code>error</code>.',
-        '<code>tupik-lint.config.json</code> no diretório de trabalho (ou <code>--config &lt;arquivo&gt;</code>), senão o campo <code>tupikLint</code> do <code>package.json</code>. Gravidades: <code>off</code>, <code>warn</code>, <code>error</code>.',
+        '<code>tupik-lint.config.json</code> no diretório de trabalho (ou <code>--config &lt;file&gt;</code>), senão o campo <code>tupikLint</code> do <code>package.json</code>. Gravidades: <code>off</code>, <code>warn</code>, <code>error</code>.',
       ),
       code(lintConfig, 'tupik-lint.config.json'),
       code(lintApi, 'lint.ts'),
@@ -98,7 +63,7 @@ const passwordGuide: ContentGuide = {
   slug: 'password',
   lead: l(
     'Cloudflare Workers only ship PBKDF2 in WebCrypto. @tupik/password brings Argon2id (RFC 9106), the algorithm OWASP recommends, as a 34.4 kB WebAssembly module (12.9 kB gzip) with no JS glue and no runtime dependencies.',
-    'O Cloudflare Workers só tem PBKDF2 no WebCrypto. O @tupik/password traz o Argon2id (RFC 9106), o algoritmo que a OWASP recomenda, num módulo WebAssembly de 34,4 kB (12,9 kB com gzip), sem código de cola em JS e sem dependências.',
+    'O Cloudflare Workers só tem PBKDF2 no WebCrypto. O @tupik/password traz o Argon2id (RFC 9106), o algoritmo que a OWASP recomenda, num módulo WebAssembly de 34,4 kB (12,9 kB com gzip), sem código de integração em JS e sem dependências.',
   ),
   sections: [
     section(
@@ -137,8 +102,8 @@ const passwordGuide: ContentGuide = {
         ],
       ),
       p(
-        'Measured on 2026-12-01, Node.js 24.21.0, x86-64, one hash at a time, on a loaded machine: read the numbers as ranges. Workers bill <strong>CPU time</strong> per request: 10 ms on the free plan, 30 s by default on paid plans. <code>owasp</code> does not fit the free plan. <code>light</code> does, but each guess against a stolen database is about 10 times cheaper, below the OWASP minimum. Use <code>light</code> only if the plan forces it, then move the target to <code>owasp</code>: <code>needsRehash</code> returns <code>true</code> for the old hashes and upgrades each user at the next login. Rate limit sign-in routes either way.',
-        'Medido em 2026-12-01, Node.js 24.21.0, x86-64, um hash por vez, com a máquina carregada: leia os números como faixas. O Workers cobra <strong>tempo de CPU</strong> por requisição: 10 ms no plano grátis, 30 s por padrão nos pagos. O <code>owasp</code> não cabe no plano grátis. O <code>light</code> cabe, mas cada tentativa contra um banco vazado fica cerca de 10 vezes mais barata, abaixo do mínimo da OWASP. Use <code>light</code> só se o plano obrigar e depois troque o alvo para <code>owasp</code>: o <code>needsRehash</code> devolve <code>true</code> para os hashes antigos e atualiza cada usuário no próximo login. Limite a taxa das rotas de login em qualquer caso.',
+        'Measured on 2026-12-01, Node.js 24.21.0, x86-64, one hash at a time, on a loaded machine: read the numbers as ranges. Workers limit <strong>CPU time</strong> per request: 10 ms on the free plan, 30 s by default on paid plans. <code>owasp</code> does not fit the free plan. <code>light</code> does, but each guess against a stolen database is about 10 times cheaper, below the OWASP minimum. Use <code>light</code> only if the plan forces it, then move the target to <code>owasp</code>: <code>needsRehash</code> returns <code>true</code> for the old hashes and upgrades each user at the next login. Rate limit sign-in routes either way.',
+        'Medido em 2026-12-01, Node.js 24.21.0, x86-64, um hash por vez, com a máquina carregada: leia os números como faixas. O Workers limita o <strong>tempo de CPU</strong> por requisição: 10 ms no plano grátis, 30 s por padrão nos pagos. O <code>owasp</code> não cabe no plano grátis. O <code>light</code> cabe, mas cada tentativa contra um banco vazado fica cerca de 10 vezes mais barata, abaixo do mínimo da OWASP. Use <code>light</code> só se o plano obrigar e depois troque o alvo para <code>owasp</code>: o <code>needsRehash</code> devolve <code>true</code> para os hashes antigos e atualiza cada usuário no próximo login. Limite a taxa das rotas de login em qualquer caso.',
       ),
       note(
         'The Worker column was measured on 2026-12-02 on a deployed Worker that installed the published 1.1.0 package, with the CPU time reported by <code>wrangler tail</code>. Each figure is one hash or one verification; a sign-in that hashes and verifies costs about twice as much.',

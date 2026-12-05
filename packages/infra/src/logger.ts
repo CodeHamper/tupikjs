@@ -27,8 +27,8 @@ export interface LoggerOptions {
    * Extra keys (case-insensitive) replaced by `'[redacted]'`, added to
    * `DEFAULT_REDACT_KEYS`. Applied at any depth (objects and arrays) up to
    * `MAX_LOG_DEPTH`; deeper values become `'[truncated]'` and cycles
-   * `'[circular]'`. Objects with `toJSON` (Date, URL) are kept; inputs are
-   * never mutated.
+   * `'[circular]'`. Objects with `toJSON` (Date, URL) are written as their
+   * `toJSON` output, redacted like the rest; inputs are never mutated.
    */
   redact?: readonly string[];
   /** Masks values under `IP_LOG_KEYS` (IPv4 → `/24`, IPv6 → `/48`). Default `true`. */
@@ -66,14 +66,14 @@ function write(config: LoggerConfig, bindings: Record<string, unknown>, level: L
   if (LEVELS[level] < config.threshold) return;
   try {
     const record: LogRecord = { level, time: config.now(), msg };
-    const merged = fields === undefined ? bindings : { ...bindings, ...fields };
-    // A plain object always comes back as a plain object (see `createRedactor`).
-    const cleaned = config.clean(merged) as Record<string, unknown>;
-    for (const [key, value] of Object.entries(cleaned)) {
-      if (!RESERVED.has(key)) record[key] = value;
-    }
     let line: string;
     try {
+      const merged = fields === undefined ? bindings : { ...bindings, ...fields };
+      // A plain object always comes back as a plain object (see `createRedactor`).
+      const cleaned = config.clean(merged) as Record<string, unknown>;
+      for (const [key, value] of Object.entries(cleaned)) {
+        if (!RESERVED.has(key)) record[key] = value;
+      }
       line = JSON.stringify(record);
     } catch {
       line = JSON.stringify({ level, time: record.time, msg, logError: 'unserializable fields' });

@@ -6,8 +6,9 @@ on:
     - cron: '20 0 * * *'
   workflow_dispatch:
 
+# Read-only by default; only the job that pushes the daily commit gets write access.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: npm-downloads
@@ -16,13 +17,17 @@ concurrency:
 jobs:
   collect:
     name: Collect npm downloads
+    # Manual runs publish only from main: a dispatch from a feature branch must not push its data to main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write # push the daily downloads.json commit
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Fetch npm downloads
@@ -37,4 +42,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/docs/src/data/downloads.json
           git commit -m "chore(metrics): update npm downloads"
-          git push
+          # A merge that lands while the collection runs moves main: rebase the one-file commit onto it and retry.
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "push rejected (attempt $attempt), rebasing again"
+            sleep $((attempt * 5))
+          done
+          echo "::error::could not push the downloads commit after 3 attempts"
+          exit 1

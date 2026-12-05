@@ -1,3 +1,5 @@
+import { assertReconnectNumber, clampDelay } from './reconnect-delay.js';
+
 export interface SseEvent { event: string; data: string; id?: string; retry?: number; }
 
 /** Maximum bytes retained for one unterminated line; a longer line is rejected. */
@@ -13,7 +15,20 @@ export class SseOverflowError extends Error {
   }
 }
 
-interface Pending { event: string; data: string[]; id: string | undefined; retry: number | undefined; size: number; }
+/** `id`/`retry` of a frame without `data`: no event is dispatched, but the WHATWG spec still applies them. */
+export interface SseControl { id?: string; retry?: number; }
+
+interface Pending {
+  event: string;
+  data: string[];
+  size: number;
+  /** `id`/`retry` set by the current frame only (what `onControl` reports). */
+  frame: SseControl;
+  /** Last event ID: the spec keeps it across events, so every later event carries it. */
+  id: string | undefined;
+  /** Reconnection time from the last `retry:` frame, kept across events too. */
+  retry: number | undefined;
+}
 
 function dispatch(pending: Pending): SseEvent | undefined {
   if (pending.data.length === 0) return undefined;
@@ -32,12 +47,27 @@ function handleLine(line: string, pending: Pending): void {
   if (value.startsWith(' ')) value = value.slice(1);
   if (field === 'event') pending.event = value;
   else if (field === 'data') pending.data.push(value);
-  else if (field === 'id') pending.id = value;
-  else if (field === 'retry') { const n = Number(value); if (!Number.isNaN(n)) pending.retry = n; }
+  else if (field === 'id') {
+    pending.id = value;
+    pending.frame.id = value;
+  } else if (field === 'retry') {
+    // WHATWG: only an all-digit value is a retry; anything else (empty, negative, fractional) is ignored.
+    if (/^\d+$/.test(value)) {
+      pending.retry = Number(value);
+      pending.frame.retry = pending.retry;
+    }
+  }
 }
 
-/** `id`/`retry` of a frame without `data`: no event is dispatched, but the WHATWG spec still applies them. */
-export interface SseControl { id?: string; retry?: number; }
+/** Index and length of the first line break at or after `from`: CRLF, LF or a lone CR (WHATWG). */
+function findLineBreak(text: string, from: number): [index: number, length: number] | undefined {
+  for (let index = from; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    if (code === 10) return [index, 1];
+    if (code === 13) return [index, text.charCodeAt(index + 1) === 10 ? 2 : 1];
+  }
+  return undefined;
+}
 
 export interface SseStreamOptions {
   /** Called for a frame that carries `id` or `retry` but no `data` (e.g. `retry: 3000` sent on connect). */
@@ -45,14 +75,12 @@ export interface SseStreamOptions {
 }
 
 function control(pending: Pending): SseControl | undefined {
-  if (pending.data.length > 0 || (pending.id === undefined && pending.retry === undefined)) return undefined;
-  const fields: SseControl = {};
-  if (pending.id !== undefined) fields.id = pending.id;
-  if (pending.retry !== undefined) fields.retry = pending.retry;
-  return fields;
+  if (pending.data.length > 0 || (pending.frame.id === undefined && pending.frame.retry === undefined)) return undefined;
+  return { ...pending.frame };
 }
 
-function reset(pending: Pending): void { pending.event = ''; pending.data = []; pending.id = undefined; pending.retry = undefined; pending.size = 0; }
+/** Ends a frame. `id` and `retry` are not cleared: they persist for the following events. */
+function reset(pending: Pending): void { pending.event = ''; pending.data = []; pending.size = 0; pending.frame = {}; }
 
 /**
  * Parses a Server-Sent Events byte stream. Buffering is bounded: a single
@@ -62,26 +90,33 @@ function reset(pending: Pending): void { pending.event = ''; pending.data = []; 
  * never grows unbounded. As the WHATWG SSE spec requires, an event whose
  * terminating blank line never arrives is discarded at end-of-stream, and a
  * frame with `id`/`retry` but no `data` yields nothing but goes to `onControl`.
+ * Lines end with CRLF, LF or a lone CR; a CRLF split across two chunks counts once.
+ * `id` and `retry` persist: every event carries the last ones seen.
  */
 export async function* streamSse(body: ReadableStream<Uint8Array>, options: SseStreamOptions = {}): AsyncGenerator<SseEvent> {
   const decoder = new TextDecoder();
-  const pending: Pending = { event: '', data: [], id: undefined, retry: undefined, size: 0 };
+  const pending: Pending = { event: '', data: [], size: 0, frame: {}, id: undefined, retry: undefined };
   let buffer = '';
+  // A CR that ended a line at a chunk's end: a LF starting the next chunk is part of that same break.
+  let skipLeadingLf = false;
   const reader = body.getReader();
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      // Bounded partial line: reject before scanning instead of growing without limit.
-      if (buffer.indexOf('\n') === -1 && buffer.length > SSE_MAX_LINE_LENGTH) {
-        throw new SseOverflowError('SSE line exceeds ' + SSE_MAX_LINE_LENGTH + ' bytes');
+      let text = decoder.decode(value, { stream: true });
+      if (skipLeadingLf && text !== '') {
+        skipLeadingLf = false;
+        if (text.startsWith('\n')) text = text.slice(1);
       }
-      let newlineIndex = buffer.indexOf('\n');
-      while (newlineIndex !== -1) {
-        let line = buffer.slice(0, newlineIndex);
-        if (line.endsWith('\r')) line = line.slice(0, -1);
-        buffer = buffer.slice(newlineIndex + 1);
+      buffer += text;
+      let start = 0;
+      let lineBreak = findLineBreak(buffer, start);
+      while (lineBreak !== undefined) {
+        const [index, length] = lineBreak;
+        const line = buffer.slice(start, index);
+        if (length === 1 && index === buffer.length - 1 && buffer[index] === '\r') skipLeadingLf = true;
+        start = index + length;
         if (line.length > SSE_MAX_LINE_LENGTH) throw new SseOverflowError('SSE line exceeds ' + SSE_MAX_LINE_LENGTH + ' bytes');
         if (line === '') {
           const event = dispatch(pending);
@@ -94,12 +129,11 @@ export async function* streamSse(body: ReadableStream<Uint8Array>, options: SseS
           pending.size += line.length;
           if (pending.size > SSE_MAX_EVENT_SIZE) throw new SseOverflowError('SSE event exceeds ' + SSE_MAX_EVENT_SIZE + ' bytes');
         }
-        newlineIndex = buffer.indexOf('\n');
+        lineBreak = findLineBreak(buffer, start);
       }
-      // After consuming complete lines, re-check any unterminated partial line.
-      if (buffer.indexOf('\n') === -1 && buffer.length > SSE_MAX_LINE_LENGTH) {
-        throw new SseOverflowError('SSE line exceeds ' + SSE_MAX_LINE_LENGTH + ' bytes');
-      }
+      buffer = buffer.slice(start);
+      // Bounded partial line: what is left has no line break, so it must stay under the limit.
+      if (buffer.length > SSE_MAX_LINE_LENGTH) throw new SseOverflowError('SSE line exceeds ' + SSE_MAX_LINE_LENGTH + ' bytes');
     }
   } finally {
     // Stop pulling from the source on any exit (end, consumer break, overflow).
@@ -131,7 +165,8 @@ export interface SseConnectOptions {
 function waitFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve) => {
     const done = (): void => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); };
-    const timer = setTimeout(done, ms);
+    // clampDelay: a server `retry: 0` must not turn reconnection into a busy loop.
+    const timer = setTimeout(done, clampDelay(ms));
     signal?.addEventListener('abort', done, { once: true });
   });
 }
@@ -146,6 +181,8 @@ function waitFor(ms: number, signal: AbortSignal | undefined): Promise<void> {
 export async function* connectSse(url: string, options: SseConnectOptions = {}): AsyncGenerator<SseEvent> {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const reconnect = options.reconnect === true ? {} : options.reconnect === false ? undefined : options.reconnect;
+  assertReconnectNumber('delayMs', reconnect?.delayMs);
+  assertReconnectNumber('maxAttempts', reconnect?.maxAttempts);
   const maxAttempts = reconnect?.maxAttempts ?? Infinity;
   const signal = options.signal;
   // A function, not a narrowed read: the signal can flip while awaiting.
@@ -164,8 +201,10 @@ export async function* connectSse(url: string, options: SseConnectOptions = {}):
     let lastError: unknown;
     try {
       const response = await fetchImpl(new Request(url, init));
-      if (!response.ok) throw new Error('SSE request failed with status ' + response.status);
-      if (!(response.headers.get('content-type') ?? '').includes('text/event-stream') || response.body === null) {
+      if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/event-stream') || response.body === null) {
+        // Release the connection before failing: the body is never read.
+        await response.body?.cancel().catch(() => undefined);
+        if (!response.ok) throw new Error('SSE request failed with status ' + response.status);
         throw new Error('SSE response is not text/event-stream');
       }
       const apply = (fields: SseControl): void => {

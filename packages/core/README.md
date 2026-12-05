@@ -5,6 +5,8 @@ fluent modules (no decorators, no reflection), middleware pipeline and an app en
 Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
 Bun and Cloudflare Workers through a driver package. Deno (2.9.6) and Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) are verified through `@tupik/edge`.
 
+Documentation: [tupik.org/docs/router](https://tupik.org/docs/router/)
+
 ## Install
 
 ```bash
@@ -34,7 +36,7 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 | Export | Purpose |
 | --- | --- |
 | `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
-| `createApp(options?)` | App engine: `register(...modules)`, `use(middleware)`, `fetch(request, env?, ctx?)`, `routes`; options `authenticate`, `response`, `schemaConverter`, `dev` |
+| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `dev` |
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
@@ -68,6 +70,10 @@ schemaDataClasses(z.array(PublicUser)); // { pii: ['email'] }
 // One field, marked directly.
 const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') });
 ```
+
+Dictionaries are walked too: Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
+`v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
+segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
 
 Response shaping (undeclared fields cut, `secret` fields removed), OpenAPI `x-data-class`, the audit, MCP, fuzzing
 and tracing all read the same marks. Limit: a path inside an opaque schema the walker cannot reach stays on that

@@ -1,0 +1,159 @@
+/* Efeitos: vidro, bordas com gradiente, fundos decorativos e textos com brilho.
+   Opcionais e para pouco: no máximo um efeito chamativo por área. Todo movimento tem bloco de reduced-motion. */
+
+/* Superfície de vidro: translúcida com desfoque. Use sobre imagem, herói ou barra flutuante. */
+.surface-glass {
+  background: color-mix(in oklch, var(--tk-surface) 62%, transparent);
+  border: 1px solid color-mix(in oklch, var(--tk-fg) 9%, transparent);
+  box-shadow: var(--tk-shadow-md), var(--tk-shadow-inset);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+}
+
+/* Borda com gradiente: <div class="card border-gradient">. O fundo fica por dentro; o gradiente só aparece na borda. */
+.border-gradient {
+  background:
+    linear-gradient(var(--tk-surface), var(--tk-surface)) padding-box,
+    linear-gradient(135deg, var(--tk-primary), var(--tk-accent-400) 55%, transparent) border-box;
+  border: 1px solid transparent;
+}
+
+/* Feixe de luz que percorre a borda: destaque de plano, item novo. <div class="card border-beam">. */
+@property --tk-beam {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.border-beam { position: relative; isolation: isolate; }
+.border-beam::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--tk-beam), transparent 0 80%, var(--tk-primary) 90%, var(--tk-accent-400) 96%, transparent);
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: tk-beam 6s linear infinite;
+}
+@keyframes tk-beam { to { --tk-beam: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .border-beam::before { animation: none; }
+}
+
+/* Fundos decorativos. Aplique na seção; a grade e os pontos somem nas bordas em direção ao fundo. */
+.bg-grid {
+  background-color: var(--tk-canvas);
+  background-image:
+    radial-gradient(ellipse at center, transparent 0 32%, var(--tk-canvas) 80%),
+    linear-gradient(to right, color-mix(in oklch, var(--tk-fg) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--tk-fg) 7%, transparent) 1px, transparent 1px);
+  background-size: auto, 3.5rem 3.5rem, 3.5rem 3.5rem;
+}
+.bg-dots {
+  background-color: var(--tk-canvas);
+  background-image: radial-gradient(color-mix(in oklch, var(--tk-fg) 22%, transparent) 1px, transparent 1.25px);
+  background-size: 1.25rem 1.25rem;
+}
+.bg-mesh {
+  background-color: var(--tk-canvas);
+  background-image:
+    radial-gradient(60% 55% at 15% 0%, color-mix(in oklch, var(--tk-primary) 26%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 90% 15%, color-mix(in oklch, var(--tk-accent-400) 20%, transparent), transparent 70%),
+    radial-gradient(70% 60% at 50% 110%, color-mix(in oklch, var(--tk-primary) 18%, transparent), transparent 75%);
+}
+/* Grão fino por cima do fundo: <section class="bg-noise">. */
+.bg-noise { position: relative; isolation: isolate; }
+.bg-noise::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.06;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Halo de cor atrás do conteúdo: <div class="glow">…</div>. */
+.glow { position: relative; isolation: isolate; }
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: -15% -10%;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--tk-primary) 30%, transparent), transparent);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+/* Escolha única em pílula, sem JS: radio marcado vira a pílula clara. */
+/* <div class="segmented" role="radiogroup"><label><input type="radio" name="p" checked><span>Mensal</span></label>…</div> */
+.segmented {
+  display: inline-flex;
+  padding: 0.1875rem;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-full);
+  box-shadow: var(--tk-shadow-inset);
+}
+.segmented > label { position: relative; display: inline-flex; cursor: pointer; }
+.segmented > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmented > label > span {
+  position: relative;
+  z-index: 1;
+  padding: 0.4375rem 0.9375rem;
+  font-size: var(--tk-fs-sm);
+  font-weight: 550;
+  color: var(--tk-fg-muted);
+  border-radius: var(--tk-radius-full);
+  transition: color var(--tk-duration) var(--tk-ease-out);
+}
+.segmented > label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tk-surface);
+  border-radius: inherit;
+  box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset), 0 0 0 1px var(--tk-border);
+  opacity: 0;
+  scale: 0.92;
+  transition: opacity var(--tk-duration-slow) var(--tk-ease-out), scale var(--tk-duration-slow) var(--tk-ease-spring);
+}
+.segmented > label:hover > span { color: var(--tk-fg); }
+.segmented > label:has(:checked) > span { color: var(--tk-fg); font-weight: 600; }
+.segmented > label:has(:checked)::before { opacity: 1; scale: 1; }
+.segmented > label:has(:focus-visible) > span { outline: 2px solid var(--tk-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .segmented > label::before, .segmented > label > span { transition: none; }
+}
+
+/* Linha com texto no meio: <div class="divider-label">ou</div>. */
+.divider-label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: var(--tk-fs-sm);
+  color: var(--tk-fg-subtle);
+}
+.divider-label::before, .divider-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--tk-border-strong), transparent);
+}
+
+/* Texto com brilho lento que percorre as letras: destaque de herói. <span class="text-shimmer">…</span> */
+.text-shimmer {
+  background: linear-gradient(100deg, var(--tk-fg) 20%, var(--tk-primary) 45%, var(--tk-fg) 70%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tk-shimmer 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer { animation: none; background: none; color: var(--tk-fg); }
+}

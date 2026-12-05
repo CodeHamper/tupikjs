@@ -1,5 +1,13 @@
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import { l } from '../i18n';
+import auditCli from '../snippets/audit-cli.txt?raw';
+import openapiCode from '../snippets/openapi-code.fragment.ts?raw';
+import testsCode from '../snippets/tests-code.fragment.ts?raw';
+import acceptCode from '../snippets/accept-code.ts?raw';
+import fuzzCli from '../snippets/fuzz-cli.txt?raw';
+import dataMapCli from '../snippets/data-map-cli.txt?raw';
+import dataMapConfig from '../snippets/data-map-config.txt?raw';
+import subjectCode from '../snippets/subject-code.fragment.ts?raw';
 
 /**
  * Guias de auditoria, testes de autorização/fuzz e mapa de dados. Conferidos contra
@@ -7,78 +15,11 @@ import { l } from '../i18n';
  * packages/testing/src (access-tests.ts, routes.ts, contract.ts, fuzz/*). Saídas medidas em 2026-12-01 sobre contract/app.mjs.
  */
 
-const auditCli = `npx tupik audit ./dist/app.js                       # «text, fails on errors|texto, falha em erro»
-npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on warning
-npx tupik audit ./dist/app.js --baseline contract.json`;
-
-const openapiCode = `import { generateOpenApiDocument } from '@tupik/openapi';
-
-const document = generateOpenApiDocument(app, {
-  info: { title: 'Clinic API', version: '1.0.0' },
-  securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } },
-});`;
-
-const testsCode = `import { fuzz, generateAccessTests } from '@tupik/testing';
-
-const principals = {
-  owner: { headers: { authorization: 'Bearer ana' } },
-  other: { headers: { authorization: 'Bearer bia' } },
-  // «optional: what a request without a principal still carries (an anonymous CSRF pair)|opcional: o que um pedido sem principal ainda leva (um par CSRF anônimo)»
-  anonymous: { headers: { 'x-csrf-token': anonCsrf }, cookies: { '__Host-tupik_csrf': anonCsrf } },
-};
-const fixtures = {
-  'GET /notes/:id': { params: { id: 'note-of-ana' } }, // «a record owned by principals.owner|um registro do principals.owner»
-  'POST /notes': { body: { title: 'x' } },
-};
-
-for (const c of generateAccessTests(app, { principals, fixtures })) (c.skip ? it.skip : it)(c.name, c.run);
-
-it('survives hostile input', async () => {
-  const report = await fuzz(app, { principals, fixtures, foreignIds: ['note-of-bia'], seed: 1 });
-  expect(report.failures).toEqual([]);
-});`;
-
-const acceptCode = `import { classify, createModule } from '@tupik/core';
-import { acceptAudit } from '@tupik/openapi';
-import { z } from 'zod';
-
-const SignUp = classify(z.object({ email: z.string(), password: z.string() }), { email: 'pii', password: 'secret' });
-
-createModule('/auth').post('/sign-up', {
-  access: 'public',
-  schema: { body: SignUp },
-  // «the reason is mandatory and shows up in every report|o motivo é obrigatório e aparece em todo relatório»
-  tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user')],
-  handler: () => ({ ok: true }),
-});`;
-
-const fuzzCli = `npx tupik fuzz ./dist/app.js --principals principals.json --fixtures fixtures.json --seed 1
-# «same as tupik-fuzz from @tupik/testing|o mesmo que tupik-fuzz do @tupik/testing»`;
-
-const dataMapCli = `npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md   # «writes .md and .json|grava .md e .json»
-npx tupik data-map ./dist/app.js --strict   # «fails while a route lacks purpose or legal basis|falha enquanto faltar finalidade ou base legal»`;
-
-const dataMapConfig = `{
-  "defaults": { "retention": "5 years after the contract ends" },
-  "routes": {
-    "POST /users": { "purpose": "Sign-up", "legalBasis": "LGPD art. 7, V (contract)" }
-  }
-}`;
-
-const subjectCode = `import { defineSubjectRequests } from '@tupik/openapi';
-
-app.register(
-  defineSubjectRequests({
-    export: (subjectId) => db.exportUser(subjectId), // GET /privacy/export
-    erase: (subjectId) => db.eraseUser(subjectId), // DELETE /privacy/data (202)
-  }),
-);`;
-
 const auditGuide: ContentGuide = {
   slug: 'audit',
   lead: l(
     'Every route carries metadata: who may call it (access), which fields are personal data (classify), which errors it raises (errors) and what its middleware guarantees (tags). @tupik/openapi turns it into documentation and a CI gate.',
-    'Toda rota carrega metadados: quem pode chamar (access), quais campos são dado pessoal (classify), que erros levanta (errors) e o que o middleware garante (tags). O @tupik/openapi transforma isso em documentação e trava de CI.',
+    'Toda rota carrega metadados: quem pode chamar (access), quais campos são dado pessoal (classify), que erros levanta (errors) e o que o middleware garante (tags). O @tupik/openapi transforma isso em documentação e gate de CI.',
   ),
   sections: [
     section(
@@ -105,7 +46,7 @@ const auditGuide: ContentGuide = {
           ['<code>public-sensitive-data</code>', 'error', l('A public route receives or returns <code>pii</code> or <code>health</code>.', 'Rota pública que recebe ou devolve <code>pii</code> ou <code>health</code>.')],
           ['<code>sensitive-data</code>', 'warning', l('Any other route with <code>pii</code> or <code>health</code>: record purpose and legal basis.', 'Outra rota com <code>pii</code> ou <code>health</code>: registre finalidade e base legal.')],
           ['<code>write-without-rate-limit</code>', 'warning', l('POST, PUT, PATCH or DELETE without a middleware tagged <code>\'rate-limited\'</code>.', 'POST, PUT, PATCH ou DELETE sem middleware marcado <code>\'rate-limited\'</code>.')],
-          ['<code>id-without-owner</code>', 'warning', l('A <code>:id</code>, <code>:somethingId</code> or <code>:something_id</code> route without <code>owner</code> nor a policy (BOLA risk).', 'Rota com <code>:id</code>, <code>:algoId</code> ou <code>:algo_id</code> sem <code>owner</code> nem política (risco de BOLA).')],
+          ['<code>id-without-owner</code>', 'warning', l('A <code>:id</code>, <code>:somethingId</code> or <code>:something_id</code> route without <code>owner</code> or a policy (BOLA risk).', 'Rota com <code>:id</code>, <code>:algoId</code> ou <code>:algo_id</code> sem <code>owner</code> ou política (risco de BOLA).')],
           ['<code>public-route</code>', 'note', l('The route is public.', 'A rota é pública.')],
           ['<code>breaking-change</code>', 'error', l('Contract change against <code>--baseline</code> that breaks clients.', 'Mudança de contrato contra o <code>--baseline</code> que quebra clientes.')],
           ['<code>contract-warning</code>', 'warning', l('Contract change reviewers should notice: access, required fields, new sensitive output.', 'Mudança de contrato que a revisão deve ver: acesso, campo obrigatório, nova saída sensível.')],
@@ -113,16 +54,16 @@ const auditGuide: ContentGuide = {
       ),
       p(
         '<code>rateLimit</code> from <code>@tupik/middleware</code> tags itself <code>\'rate-limited\'</code>. For your own limiter use <code>withTags(middleware, \'rate-limited\')</code>, or change the tag with <code>--rate-limit-tag</code>. <code>--disable rule,...</code> turns rules off. <code>--fail-on</code> takes <code>error</code> (default), <code>warning</code>, <code>note</code> or <code>none</code>. Formats: <code>text</code>, <code>json</code>, <code>sarif</code>; the SARIF file uploads to GitHub code scanning.',
-        'O <code>rateLimit</code> do <code>@tupik/middleware</code> se marca como <code>\'rate-limited\'</code>. Para um limitador seu, use <code>withTags(middleware, \'rate-limited\')</code>, ou troque a marca com <code>--rate-limit-tag</code>. <code>--disable regra,...</code> desliga regras. <code>--fail-on</code> aceita <code>error</code> (padrão), <code>warning</code>, <code>note</code> ou <code>none</code>. Formatos: <code>text</code>, <code>json</code>, <code>sarif</code>; o SARIF sobe no code scanning do GitHub.',
+        'O <code>rateLimit</code> do <code>@tupik/middleware</code> se marca como <code>\'rate-limited\'</code>. Para um limitador seu, use <code>withTags(middleware, \'rate-limited\')</code>, ou troque a marca com <code>--rate-limit-tag</code>. <code>--disable rule,...</code> desliga regras. <code>--fail-on</code> aceita <code>error</code> (padrão), <code>warning</code>, <code>note</code> ou <code>none</code>. Formatos: <code>text</code>, <code>json</code>, <code>sarif</code>; o SARIF sobe no code scanning do GitHub.',
       ),
       p(
         'Some findings are right on purpose: a sign-up route is public and receives an e-mail. Accept that one finding on that route with <code>acceptAudit(rule, reason)</code> in <code>tags</code>, instead of turning the rule off for the whole app with <code>--disable</code>.',
-        'Alguns achados estão certos de propósito: a rota de cadastro é pública e recebe um e-mail. Aceite aquele achado naquela rota com <code>acceptAudit(regra, motivo)</code> em <code>tags</code>, em vez de desligar a regra no app inteiro com <code>--disable</code>.',
+        'Alguns achados estão certos de propósito: a rota de cadastro é pública e recebe um e-mail. Aceite aquele achado naquela rota com <code>acceptAudit(rule, reason)</code> em <code>tags</code>, em vez de desligar a regra no app inteiro com <code>--disable</code>.',
       ),
       code(acceptCode, 'auth.ts'),
       list(
         l('The finding stays in the report as a <code>note</code> with <code>accepted</code> set to the reason, so it no longer fails <code>--fail-on warning</code> or <code>error</code>.', 'O achado fica no relatório como <code>note</code> com <code>accepted</code> igual ao motivo, então não falha mais com <code>--fail-on warning</code> ou <code>error</code>.'),
-        l('The text report prints <code>accepted: &lt;reason&gt;</code>; SARIF marks the result as suppressed in source with the reason as justification.', 'O relatório em texto imprime <code>accepted: &lt;motivo&gt;</code>; o SARIF marca o resultado como suprimido no código, com o motivo como justificativa.'),
+        l('The text report prints <code>accepted: &lt;reason&gt;</code>; SARIF marks the result as suppressed in source with the reason as justification.', 'O relatório em texto imprime <code>accepted: &lt;reason&gt;</code>; o SARIF marca o resultado como suprimido no código, com o motivo como justificativa.'),
         l('The reason is mandatory: <code>acceptAudit</code> throws on an empty one, and an acceptance tag without a reason is ignored, with a message in the finding saying so.', 'O motivo é obrigatório: <code>acceptAudit</code> lança erro com motivo vazio, e uma marca de aceite sem motivo é ignorada, com uma mensagem no achado dizendo isso.'),
       ),
       p(
@@ -140,8 +81,8 @@ const auditGuide: ContentGuide = {
 const testingGuide: ContentGuide = {
   slug: 'security-testing',
   lead: l(
-    'The access rules become tests, and hostile input proves nothing leaks. Both run in process through app.fetch, with no server.',
-    'As regras de acesso viram teste, e entrada hostil prova que nada vaza. Os dois rodam no processo via app.fetch, sem servidor.',
+    'The access rules become tests, and hostile input proves nothing leaks. Both run in-process through app.fetch, with no server.',
+    'As regras de acesso viram testes, e entrada hostil prova que nada vaza. Os dois rodam no processo via app.fetch, sem servidor.',
   ),
   sections: [
     section(
@@ -157,7 +98,7 @@ const testingGuide: ContentGuide = {
       ),
       p(
         '<code>expectProblem(response, { status?, type? })</code> takes a <code>Response</code> or the <code>InjectResponse</code> of <code>createTestApp</code>, so a problem from <code>t.post(...)</code> is checked without wrapping it.',
-        'O <code>expectProblem(resposta, { status?, type? })</code> aceita uma <code>Response</code> ou a <code>InjectResponse</code> do <code>createTestApp</code>, então um problem de <code>t.post(...)</code> é conferido sem embrulhar.',
+        'O <code>expectProblem(response, { status?, type? })</code> aceita uma <code>Response</code> ou a <code>InjectResponse</code> do <code>createTestApp</code>, então um problem de <code>t.post(...)</code> é conferido sem embrulhar.',
       ),
     ),
     section(
@@ -172,7 +113,7 @@ const testingGuide: ContentGuide = {
         l('<code>__proto__</code> and <code>constructor.prototype</code> payloads in the body and the query.', 'Payloads <code>__proto__</code> e <code>constructor.prototype</code> no corpo e na query.'),
         l('Extra fields such as <code>isAdmin</code>, <code>role</code> and <code>ownerId</code>.', 'Campos a mais como <code>isAdmin</code>, <code>role</code> e <code>ownerId</code>.'),
         l('Hostile unicode: NUL, lone surrogates, right-to-left override, zero-width characters.', 'Unicode hostil: NUL, surrogate solto, inversão direita-esquerda, caracteres de largura zero.'),
-        l('Path traversal ids and ids of other principals (<code>foreignIds</code>).', 'Ids com path traversal e ids de outro principal (<code>foreignIds</code>).'),
+        l('Path traversal ids and ids of other principals (<code>foreignIds</code>).', 'Ids com path traversal e ids de outros principals (<code>foreignIds</code>).'),
       ),
       p(
         'A case fails on a 5xx, a thrown error, a <code>secret</code> field in any response, a <code>health</code> field sent to anyone but the owner, a success on someone else\'s record, or a value planted on <code>Object.prototype</code>. The fuzzer never throws for a finding: read <code>report.failures</code>.',
@@ -203,7 +144,7 @@ const dataMapGuide: ContentGuide = {
       code(dataMapConfig, 'privacy.json'),
       p(
         '<code>defaults</code> apply to every route and each key of <code>routes</code> is <code>METHOD /path</code>, with <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> and <code>notes</code>. <code>--strict</code> exits with 1 while a route with classified data lacks purpose or legal basis.',
-        '<code>defaults</code> vale para todas as rotas e cada chave de <code>routes</code> é <code>MÉTODO /caminho</code>, com <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> e <code>notes</code>. O <code>--strict</code> sai com 1 enquanto uma rota com dado classificado não tiver finalidade ou base legal.',
+        '<code>defaults</code> vale para todas as rotas e cada chave de <code>routes</code> é <code>METHOD /path</code>, com <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> e <code>notes</code>. O <code>--strict</code> sai com 1 enquanto uma rota com dado classificado não tiver finalidade ou base legal.',
       ),
     ),
     section(

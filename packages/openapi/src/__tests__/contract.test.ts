@@ -41,6 +41,7 @@ function harness(modules: Record<string, unknown>, files: Record<string, string>
     files: store,
     deps: {
       stdout: (line) => { lines.push(line); },
+      stderr: (line) => { lines.push(line); },
       loadModule: async (specifier) => {
         if (!(specifier in modules)) throw new Error(`cannot load ${specifier}`);
         return modules[specifier];

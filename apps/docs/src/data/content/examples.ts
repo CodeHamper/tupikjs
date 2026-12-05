@@ -1,4 +1,4 @@
-import { EXAMPLES_URL, REPO_URL } from '../site';
+import { EXAMPLES_URL, REPO_URL, VERSION } from '../site';
 import { l, type Localized } from '../i18n';
 import { note, p, section, table, type ContentGuide } from '../guide-blocks';
 
@@ -80,8 +80,8 @@ export const examplesGuides: readonly ContentGuide[] = [
       section(
         l('Where to get the code', 'Onde pegar o código'),
         p(
-          `The public repository is <a href="${REPO_URL}">github.com/CodeHamper/tupikjs</a>. It holds the code of every package, the examples and the site, and the packages are on npm as 1.0.0.`,
-          `O repositório público é <a href="${REPO_URL}">github.com/CodeHamper/tupikjs</a>. Ele tem o código de todos os pacotes, os exemplos e o site, e os pacotes estão no npm como 1.0.0.`,
+          `The public repository is <a href="${REPO_URL}">github.com/CodeHamper/tupikjs</a>. It holds the code of every package, the examples and the site, and the packages are on npm as ${VERSION}.`,
+          `O repositório público é <a href="${REPO_URL}">github.com/CodeHamper/tupikjs</a>. Ele tem o código de todos os pacotes, os exemplos e o site, e os pacotes estão no npm como ${VERSION}.`,
         ),
         p(
           'In a checkout of the monorepo, build the packages and run <code>pnpm --filter "./examples/*" check</code>, or <code>pnpm check</code> inside one example folder.',

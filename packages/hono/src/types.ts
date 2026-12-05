@@ -2,11 +2,11 @@ import type { ExecutionContextLike } from '@tupik/core';
 
 /**
  * Structural subset of a `@tupik/core` app accepted by the Hono adapter.
- * `notFound` is used only with `fallthrough`.
+ * `matches` is used only with `fallthrough`.
  */
 export interface MountableApp {
   fetch(request: Request, env?: unknown, executionCtx?: ExecutionContextLike): Promise<Response>;
-  notFound(handler: (ctx: { readonly req: object }) => Response): unknown;
+  matches(request: Request): boolean;
 }
 
 export interface TupikHandlerOptions {
@@ -17,10 +17,11 @@ export interface TupikHandlerOptions {
    */
   basePath?: string;
   /**
-   * Paths the Tupik app has no route for go to the next Hono handler instead
-   * of a Tupik 404. Registers the app's `notFound` handler, so do not set your
-   * own. Only unmatched paths fall through: a 404 from a handler or from
-   * `access.owner` is returned as is. Default `false`.
+   * Requests the Tupik app has no route for (no path, or no route with that
+   * method) go to the next Hono handler instead of a Tupik 404 or 405. The app
+   * is not changed (its `notFound` stays yours). Only unmatched requests fall
+   * through: a 404 from a handler or from `access.owner` is returned as is.
+   * Default `false`.
    */
   fallthrough?: boolean;
 }

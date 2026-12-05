@@ -79,7 +79,7 @@ describe('@tupik/client — connectSse', () => {
   it('streamSse reports data-less id/retry frames to onControl without yielding them', async () => {
     const controls: unknown[] = [];
     const events = await collect(streamSse(streamOf('retry: 5\n\nid: 3\n\ndata: x\n\n'), { onControl: (fields) => controls.push(fields) }));
-    expect(events).toEqual([{ event: 'message', data: 'x' }]);
+    expect(events).toEqual([{ event: 'message', data: 'x', id: '3', retry: 5 }]);
     expect(controls).toEqual([{ retry: 5 }, { id: '3' }]);
   });
 
@@ -180,5 +180,56 @@ describe('@tupik/client — WebSocket reconnect', () => {
     }
     class Bare { readyState = 0; send(): void {} close(): void {} }
     expect(() => createWebSocket('ws://h', { WebSocket: Bare, reconnect: true })).toThrow(TypeError);
+  });
+});
+
+describe('@tupik/client — SSE review fixes', () => {
+  it('cancels the body of an HTTP error or a non event-stream response before failing', async () => {
+    const cancelled: boolean[] = [];
+    const unreadBody = (index: number): ReadableStream<Uint8Array> => new ReadableStream<Uint8Array>({
+      pull(controller) { controller.enqueue(new TextEncoder().encode('no')); },
+      cancel() { cancelled[index] = true; },
+    });
+    const http = sseServer([() => new Response(unreadBody(0), { status: 500 })]);
+    await expect(collect(connectSse('http://h/e', { fetch: http.fetch }))).rejects.toThrow('500');
+    const html = sseServer([() => new Response(unreadBody(1), { headers: { 'content-type': 'text/html' } })]);
+    await expect(collect(connectSse('http://h/e', { fetch: html.fetch }))).rejects.toThrow('text/event-stream');
+    expect(cancelled).toEqual([true, true]);
+  });
+
+  it('ignores a retry value that is not all digits (WHATWG)', async () => {
+    const controls: unknown[] = [];
+    await collect(streamSse(streamOf('retry: \n\nretry: -5\n\nretry: 1.5\n\ndata: x\n\n'), { onControl: (fields) => controls.push(fields) }));
+    expect(controls).toEqual([]);
+  });
+
+  it('never reconnects faster than 100 ms, even with retry: 0 and no attempt limit', async () => {
+    const server = sseServer([() => sseResponse('retry: 0\n\n'), () => sseResponse('retry: 0\n\n'), () => sseResponse('retry: 0\n\n')]);
+    const started = Date.now();
+    await expect(collect(connectSse('http://h/e', { fetch: server.fetch, reconnect: { maxAttempts: 2 } }))).rejects.toThrow('attempts exhausted');
+    expect(server.requests).toHaveLength(3);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(150);
+  });
+});
+
+describe('@tupik/client — WebSocket reconnect review fixes', () => {
+  it('keeps reconnecting when opening the next socket throws, and reports the error to listeners', async () => {
+    let opens = 0;
+    const sockets: FakeSocket[] = [];
+    class FlakySocket extends FakeSocket {
+      constructor(url: string) {
+        opens += 1;
+        if (opens === 2) throw new SyntaxError('bad url');
+        super(url);
+        sockets.push(this);
+      }
+    }
+    const errors: unknown[] = [];
+    const socket = createWebSocket('ws://h', { WebSocket: FlakySocket, reconnect: { baseDelayMs: 1 } });
+    socket.addEventListener('error', (event) => errors.push(event));
+    sockets[0]?.emit('close', { code: 1006 });
+    await vi.waitFor(() => expect(sockets).toHaveLength(2));
+    expect(errors).toEqual([expect.any(SyntaxError)]);
+    socket.close();
   });
 });

@@ -1,6 +1,11 @@
 name: Release
 on:
-  push:
+  # Runs only when the CI workflow finished on main: a release waits for the whole CI gate (lint, typecheck,
+  # build, coverage, llms, site, contract, bench, types, examples) to be green on the same commit, instead of a
+  # copy of some of those checks here. A failed or cancelled CI run releases nothing.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   # Manual rerun after a partial failure: publishes only the versions still missing on npm.
   workflow_dispatch:
@@ -16,8 +21,13 @@ concurrency:
 jobs:
   release:
     name: release
-    # Trusted Publishing only trusts the canonical repository (forks have no npm configuration).
-    if: github.repository == 'CodeHamper/tupikjs'
+    # Trusted Publishing only trusts the canonical repository (forks have no npm configuration), and only
+    # main publishes: a manual run (workflow_dispatch) from another branch must not reach npm.
+    if: >-
+      github.repository == 'CodeHamper/tupikjs' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -27,20 +37,25 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v7
+      # Actions are pinned by full commit SHA (the job holds id-token: write); the version in each
+      # comment is the release the SHA belongs to. Dependabot (.github/dependabot.yml) proposes bumps.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v6
+          # The commit the green CI ran on (a manual run has no workflow_run and uses the branch tip).
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.34.9
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
-      # Trusted Publishing needs npm >= 11.5.1 (Node 24 already ships npm 11; this pins the floor).
+      # Trusted Publishing needs npm >= 11.5.1 (Node 24 already ships npm 11). Pinned to an exact version, not a
+      # range: the job holds id-token: write, and a range would pick up whatever npm release is newest that day.
       - name: npm with Trusted Publishing support
-        run: npm install -g npm@^11.5.1 && npm -v
+        run: npm install -g npm@11.21.3 && npm -v
       - run: pnpm install --frozen-lockfile
 
       # Pull requests opened with the default GITHUB_TOKEN do not trigger other workflows, so the
@@ -50,7 +65,7 @@ jobs:
       - name: Release App token
         id: app-token
         if: ${{ vars.RELEASE_APP_ID != '' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -59,7 +74,7 @@ jobs:
       # Merging that pull request is the release decision; the next run on main publishes it.
       - name: Version Packages pull request
         id: changesets
-        uses: changesets/action@v2
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           version-script: node .github/scripts/version-packages.mjs
           commit-message: 'chore(release): version packages'
@@ -87,8 +102,14 @@ jobs:
         env:
           NPM_CONFIG_PROVENANCE: true
 
+      # Tags follow a complete publish. When the publish already finished but the tag push failed, the run
+      # has nothing left to publish (pending is 'false'), so the tags are also created on a re-run
+      # (run_attempt > 1) or a manual workflow_dispatch. `changeset tag` only creates the tags that do not
+      # exist yet, locally or on the remote, so re-running it is safe.
       - name: Tag the release
-        if: steps.check.outputs.pending == 'true'
+        if: >-
+          success() && steps.changesets.outputs.has-changesets == 'false' &&
+          (steps.check.outputs.pending == 'true' || github.event_name == 'workflow_dispatch' || github.run_attempt > 1)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"

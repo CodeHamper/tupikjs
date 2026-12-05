@@ -26,8 +26,19 @@ test('the index links the skill, every reference and every package README', () =
 test('the full text holds every source once', () => {
   const groups = sources();
   const full = buildFull(groups);
-  for (const path of [...groups.skill, ...groups.packages]) {
+  for (const path of [...groups.skill, ...groups.packages, ...groups.examples]) {
     assert.equal(full.split(`<!-- source: ${path} -->`).length, 2, path);
   }
   assert.ok(!full.includes('\nname: tupik\n'), 'skill frontmatter is stripped');
+});
+
+test('the examples are sources: README and src/app.ts of every example app', () => {
+  const { examples } = sources();
+  for (const name of ['minimal', 'webhooks', 'realtime', 'mcp-server', 'saas-workers-d1', 'hono-mount']) {
+    assert.ok(examples.includes(`examples/${name}/README.md`), name);
+    assert.ok(examples.includes(`examples/${name}/src/app.ts`), name);
+  }
+  const index = buildIndex();
+  assert.match(index, /## Examples/);
+  for (const path of examples) assert.ok(index.includes(`${path})`), path);
 });

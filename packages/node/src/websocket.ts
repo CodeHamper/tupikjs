@@ -241,6 +241,11 @@ class Connection implements LiveWebSocket {
   #report: (error: unknown) => void;
   #state: WebSocketReadyState = 1;
   #buffer: Buffer = Buffer.alloc(0);
+  /** Reads that arrived after `#buffer`, joined into it only once the frame in progress can be parsed. */
+  #pending: Buffer[] = [];
+  #pendingBytes = 0;
+  /** Bytes (from the start of `#buffer`) the frame in progress needs before parsing again. */
+  #need = 0;
   #fragments: Buffer[] = [];
   #fragmentSize = 0;
   #fragmentOpcode = 0;
@@ -369,13 +374,21 @@ class Connection implements LiveWebSocket {
 
   #onData(chunk: Buffer): void {
     if (!this.#reading) return;
-    this.#buffer = this.#buffer.byteLength === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
+    this.#pending.push(chunk);
+    this.#pendingBytes += chunk.byteLength;
+    // Joining on every read copies a large frame once per read (quadratic); wait until the frame is complete.
+    if (this.#buffer.byteLength + this.#pendingBytes < this.#need) return;
+    const first = this.#buffer.byteLength === 0 && this.#pending.length === 1 ? this.#pending[0] : undefined;
+    this.#buffer = first ?? Buffer.concat([this.#buffer, ...this.#pending]);
+    this.#pending = [];
+    this.#pendingBytes = 0;
     while (this.#reading && this.#parseFrame());
   }
 
   /** Parses one frame from the buffer; `false` when more bytes are needed (or reading stopped). */
   #parseFrame(): boolean {
     const buffer = this.#buffer;
+    this.#need = 2;
     if (buffer.byteLength < 2) return false;
     const first = buffer[0] ?? 0;
     const second = buffer[1] ?? 0;
@@ -389,10 +402,12 @@ class Connection implements LiveWebSocket {
     let length = second & 0x7f;
     let offset = 2;
     if (length === 126) {
+      this.#need = 4;
       if (buffer.byteLength < 4) return false;
       length = buffer.readUInt16BE(2);
       offset = 4;
     } else if (length === 127) {
+      this.#need = 10;
       if (buffer.byteLength < 10) return false;
       const high = buffer.readUInt32BE(2);
       // Anything at or above 2^32 is far past any sane `maxPayload`.
@@ -410,6 +425,7 @@ class Connection implements LiveWebSocket {
     }
 
     const end = offset + 4 + length;
+    this.#need = end;
     if (buffer.byteLength < end) return false;
     const mask = buffer.subarray(offset, offset + 4);
     const payload = Buffer.from(buffer.subarray(offset + 4, end));

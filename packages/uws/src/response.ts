@@ -33,16 +33,27 @@ export class Exchange {
   aborted = false;
   /** Set once the response is fully written (or the connection closed by us). */
   done = false;
+  /** Set once the status line is on the wire: a second response can no longer be sent. */
+  headersSent = false;
+  /**
+   * Asked when the response ends: `true` closes the connection once it is out (the uWS counterpart of
+   * `@tupik/node` destroying a socket whose request body was not fully read, or a server that is closing).
+   */
+  closeWhen: (() => boolean) | undefined;
   #controller: AbortController | undefined;
   readonly #onAbort: (() => void)[] = [];
   /** Wakes a writer waiting for `onWritable` (also on abort), without piling up abort callbacks. */
   wake: (() => void) | undefined;
 
-  /** `closeConnection` ends the connection once the response is out (refused upgrades). */
+  /** `forceClose` ends the connection once the response is out (refused upgrades). */
   constructor(
     readonly res: HttpResponse,
-    readonly closeConnection = false,
+    private readonly forceClose = false,
   ) {}
+
+  get closeConnection(): boolean {
+    return this.forceClose || (this.closeWhen?.() ?? false);
+  }
 
   abort(): void {
     this.aborted = true;
@@ -64,6 +75,13 @@ export class Exchange {
     else this.#onAbort.push(callback);
   }
 
+  /** Forcefully closes the connection (the client sees a truncated response, as with `@tupik/node`'s `destroy`). */
+  close(): void {
+    if (this.aborted || this.done) return;
+    this.done = true;
+    this.res.close();
+  }
+
   /** `cork` batches the writes into one syscall; nothing may touch `res` after an abort. */
   write(callback: (res: HttpResponse) => void): void {
     if (this.aborted || this.done) return;
@@ -80,7 +98,10 @@ export function discard(response: Response): void {
   response.body?.cancel().catch(() => undefined);
 }
 
-function writeHeaders(res: HttpResponse, response: Response): void {
+/** Writes the status line and the headers of `response`; from here on the status is on the wire. */
+function writeHeaders(exchange: Exchange, response: Response): void {
+  const res = exchange.res;
+  exchange.headersSent = true;
   res.writeStatus(statusLine(response.status, response.statusText));
   for (const [key, value] of response.headers) {
     if (key === 'set-cookie' || SKIPPED_HEADERS.has(key)) continue;
@@ -91,16 +112,25 @@ function writeHeaders(res: HttpResponse, response: Response): void {
 
 export function sendJson(exchange: Exchange, status: number, body: string, close = exchange.closeConnection): void {
   exchange.write((res) => {
+    exchange.headersSent = true;
     res.writeStatus(statusLine(status, '')).writeHeader('content-type', JSON_TYPE).end(body, close);
   });
   exchange.done = true;
 }
 
-/** Writes a response whose body is fully known, or streams it chunk by chunk with backpressure. */
+/** Marks a read that has not settled yet (`Promise.race` against it). */
+const PENDING = undefined;
+
+/**
+ * Writes a response whose body is fully known, or streams it chunk by chunk with backpressure. A body that
+ * is done (or ends after one chunk) gets an exact content-length; a stream that has nothing yet (an idle SSE
+ * stream) gets its headers out at once, so the client sees the response before the first chunk.
+ */
 export async function writeResponse(exchange: Exchange, response: Response, head: boolean): Promise<void> {
   const light = lightData(response);
   if (light !== undefined) {
     exchange.write((res) => {
+      exchange.headersSent = true;
       res.writeStatus(statusLine(light.status, '')).writeHeader('content-type', light.contentType);
       if (head) res.endWithoutBody(Buffer.byteLength(light.body), exchange.closeConnection);
       else res.end(light.body, exchange.closeConnection);
@@ -117,7 +147,7 @@ export async function writeResponse(exchange: Exchange, response: Response, head
     const declared = response.headers.get('content-length');
     discard(response);
     exchange.write((res) => {
-      writeHeaders(res, response);
+      writeHeaders(exchange, response);
       if (head && declared !== null) res.endWithoutBody(Number(declared), exchange.closeConnection);
       else if (head || NO_BODY_STATUS.has(response.status)) res.endWithoutBody(0, exchange.closeConnection);
       else res.end(undefined, exchange.closeConnection);
@@ -131,31 +161,26 @@ export async function writeResponse(exchange: Exchange, response: Response, head
     reader.cancel().catch(() => undefined);
   });
   try {
-    const first = await reader.read();
-    if (first.done) {
-      exchange.write((res) => {
-        writeHeaders(res, response);
-        res.end(undefined, exchange.closeConnection);
-      });
-      exchange.done = true;
-      return;
-    }
     let pending = reader.read();
-    const second = await Promise.race([pending, Promise.resolve(undefined)]);
-    if (second !== undefined && second.done) {
-      // Whole body in one chunk: one `end` with an exact content-length.
-      exchange.write((res) => {
-        writeHeaders(res, response);
-        res.end(first.value, exchange.closeConnection);
-      });
-      exchange.done = true;
+    const first = await Promise.race([pending, Promise.resolve(PENDING)]);
+    if (first !== PENDING && first.done) {
+      endWith(exchange, response, undefined);
       return;
     }
     let writable = true;
-    exchange.write((res) => {
-      writeHeaders(res, response);
-      writable = res.write(first.value);
-    });
+    if (first !== PENDING) {
+      // A body that ends after one more read still goes out with an exact content-length.
+      pending = reader.read();
+      const second = await Promise.race([pending, Promise.resolve(PENDING)]);
+      if (second !== PENDING && second.done) {
+        endWith(exchange, response, first.value);
+        return;
+      }
+      writable = writeChunk(exchange, response, first.value);
+    } else {
+      // Nothing yet: the headers go out now, the first chunk follows whenever it is produced.
+      writable = writeChunk(exchange, response, undefined);
+    }
     for (;;) {
       if (exchange.aborted) return;
       if (!writable) await drained(exchange);
@@ -176,6 +201,30 @@ export async function writeResponse(exchange: Exchange, response: Response, head
     reader.cancel(error).catch(() => undefined);
     throw error;
   }
+}
+
+/** Sends the whole response in one `end`; `value` is its only chunk (absent for an empty body). */
+function endWith(exchange: Exchange, response: Response, value: Uint8Array | undefined): void {
+  exchange.write((res) => {
+    writeHeaders(exchange, response);
+    res.end(value, exchange.closeConnection);
+  });
+  exchange.done = true;
+}
+
+/**
+ * Starts a chunked response: the headers, then `chunk` when there is one. Without a chunk, `beginWrite` puts
+ * the headers on the wire now (an empty write would not: the header block stays unfinished). Returns whether
+ * uWS can take more data right away.
+ */
+function writeChunk(exchange: Exchange, response: Response, chunk: Uint8Array | undefined): boolean {
+  let writable = true;
+  exchange.write((res) => {
+    writeHeaders(exchange, response);
+    if (chunk === undefined) res.beginWrite();
+    else writable = res.write(chunk);
+  });
+  return writable;
 }
 
 /** Resolves when uWS can take more data (or the client left). */

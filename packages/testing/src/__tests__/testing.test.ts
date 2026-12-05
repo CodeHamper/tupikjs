@@ -79,6 +79,13 @@ describe('createTestApp — inject', () => {
     expect(name).toBe('Ada');
   });
 
+  it('sends a null body as JSON null', async () => {
+    const app = createApp();
+    app.register(createModule('/echo').post('/', { access: 'public', handler: (ctx) => ({ body: ctx.body }) }));
+    const res = await createTestApp(app).inject<{ body: unknown }>({ method: 'POST', path: '/echo', body: null });
+    expect(res.body).toEqual({ body: null });
+  });
+
   it('merges query into an existing querystring and forwards headers and cookies', async () => {
     const t = createTestApp(buildApp());
     const res = await t.inject<{ search: Record<string, string>; custom: string; cookie: string }>({

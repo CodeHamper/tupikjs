@@ -5,28 +5,54 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { evaluateChangesetGate } from './changeset-gate.mjs';
+import { changesetPackages, evaluateChangesetGate } from './changeset-gate.mjs';
+
+const publicPackageOf = (dir) => ({ core: '@tupik/core', node: '@tupik/node', ui: '@tupik/ui', private: undefined })[dir];
 
 test('no package change: passes without a changeset', () => {
-  assert.equal(evaluateChangesetGate(['apps/docs/src/x.astro', '.github/workflows/ci.yml', 'docs/RELEASING.md']).ok, true);
+  assert.equal(evaluateChangesetGate(['apps/docs/src/x.astro', '.github/workflows/ci.yml', 'docs/RELEASING.md'], { publicPackageOf }).ok, true);
 });
 
 test('package change without changeset: fails', () => {
-  const r = evaluateChangesetGate(['packages/core/src/app.ts', 'packages/core/README.md']);
+  const r = evaluateChangesetGate(['packages/core/src/app.ts', 'packages/core/README.md'], { publicPackageOf });
   assert.equal(r.ok, false);
   assert.deepEqual(r.packageFiles, ['packages/core/src/app.ts', 'packages/core/README.md']);
+  assert.deepEqual(r.uncovered, ['@tupik/core']);
 });
 
-test('package change with a changeset: passes', () => {
-  assert.equal(evaluateChangesetGate(['packages/core/src/app.ts', '.changeset/brave-fox.md']).ok, true);
+test('package change covered by a changeset that names it: passes', () => {
+  const r = evaluateChangesetGate(['packages/core/src/app.ts', '.changeset/brave-fox.md'], { publicPackageOf, coveredPackages: ['@tupik/core'] });
+  assert.equal(r.ok, true);
+});
+
+test('a changeset for another package does not cover the changed one', () => {
+  const r = evaluateChangesetGate(['packages/node/src/server.ts', '.changeset/brave-fox.md'], { publicPackageOf, coveredPackages: ['@tupik/core'] });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.uncovered, ['@tupik/node']);
+});
+
+test('every changed publishable package must be covered, not just one', () => {
+  const files = ['packages/core/src/a.ts', 'packages/node/src/b.ts', '.changeset/brave-fox.md'];
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, coveredPackages: ['@tupik/core'] }).ok, false);
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, coveredPackages: ['@tupik/core', '@tupik/node'] }).ok, true);
+});
+
+test('a changed private package needs no changeset', () => {
+  assert.equal(evaluateChangesetGate(['packages/private/src/x.ts'], { publicPackageOf }).ok, true);
 });
 
 test('the changeset README and config do not count as a changeset', () => {
-  assert.equal(evaluateChangesetGate(['packages/node/src/server.ts', '.changeset/README.md', '.changeset/config.json']).ok, false);
+  assert.equal(evaluateChangesetGate(['packages/node/src/server.ts', '.changeset/README.md', '.changeset/config.json'], { publicPackageOf, coveredPackages: [] }).ok, false);
 });
 
 test('root-level files named like packages do not trigger the gate', () => {
-  assert.equal(evaluateChangesetGate(['benchmarks/packages/x.ts', 'packages.json']).ok, true);
+  assert.equal(evaluateChangesetGate(['benchmarks/packages/x.ts', 'packages.json'], { publicPackageOf }).ok, true);
+});
+
+test('changesetPackages reads the frontmatter names and ignores the body', () => {
+  assert.deepEqual(changesetPackages("---\n'@tupik/core': patch\n\"@tupik/node\": minor\n---\n\n'@tupik/ui': major\n"), ['@tupik/core', '@tupik/node']);
+  assert.deepEqual(changesetPackages('sem frontmatter'), []);
+  assert.deepEqual(changesetPackages('---\n---\n'), []);
 });
 
 test('CLI against a real git history: fails, then passes once a changeset is committed', () => {
@@ -39,6 +65,7 @@ test('CLI against a real git history: fails, then passes once a changeset is com
     git('config', 'user.name', 'ci');
     mkdirSync(join(dir, 'packages/core'), { recursive: true });
     mkdirSync(join(dir, '.changeset'));
+    writeFileSync(join(dir, 'packages/core/package.json'), JSON.stringify({ name: '@tupik/core', version: '1.0.0' }));
     writeFileSync(join(dir, 'packages/core/a.ts'), 'export {};\n');
     git('add', '.');
     git('commit', '-qm', 'base');

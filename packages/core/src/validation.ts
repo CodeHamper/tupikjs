@@ -1,3 +1,4 @@
+import { problemJson } from './catalog.js';
 import { caseInsensitiveHeaders } from './context.js';
 import { isThenable } from './internal.js';
 import type { RouteSchema, StandardSchemaV1, TupikContext } from './types.js';
@@ -105,9 +106,6 @@ export function validationResponse(issues: readonly ValidationIssue[]): Response
     errors: issues,
   };
 
-  return new Response(JSON.stringify(body), {
-    status: 400,
-    headers: { 'content-type': 'application/problem+json; charset=utf-8' },
-  });
+  return problemJson(body, 400);
 }
 

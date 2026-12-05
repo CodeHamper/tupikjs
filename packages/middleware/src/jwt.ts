@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from '@tupik/core';
 import { jsonError } from './headers.js';
+import { checkNumber } from './numeric-options.js';
 
 export type JwtAlgorithm = 'HS256' | 'HS384' | 'HS512';
 
@@ -139,6 +140,7 @@ export async function signJwt(payload: JwtPayload, secret: string, options: Sign
   const algorithm = options.algorithm ?? 'HS256';
   const claims: JwtPayload = { ...payload };
   if (options.expiresInSec !== undefined) {
+    checkNumber('signJwt', 'expiresInSec', options.expiresInSec, Number.NEGATIVE_INFINITY);
     const iat = typeof claims['iat'] === 'number' ? claims['iat'] : Math.floor(Date.now() / 1000);
     claims['iat'] = iat;
     claims['exp'] = iat + options.expiresInSec;
@@ -153,6 +155,18 @@ export async function signJwt(payload: JwtPayload, secret: string, options: Sign
 
 /** Imported key for `algorithm` and the token's `kid`, or `undefined` when the kid is unknown. */
 type KeyLoader = (algorithm: JwtAlgorithm, kid: unknown) => Promise<CryptoKey> | undefined;
+
+/**
+ * A non-finite leeway or clock turns the time checks off (`NaN` compares false
+ * with everything, `Infinity` accepts any expiry): refused when configured.
+ */
+function checkClaimOptions(options: VerifyJwtOptions, label: string): void {
+  const { clockToleranceSec, now } = options;
+  if (clockToleranceSec !== undefined && (!Number.isFinite(clockToleranceSec) || clockToleranceSec < 0)) {
+    throw new RangeError(`${label}: clockToleranceSec must be a finite number of seconds, 0 or more`);
+  }
+  if (now !== undefined && !Number.isFinite(now)) throw new RangeError(`${label}: now must be a finite epoch in seconds`);
+}
 
 function checkTime(payload: JwtPayload, now: number, tolerance: number, requireExp: boolean): string | undefined {
   const exp = payload['exp'];
@@ -229,6 +243,7 @@ async function verifyWith(token: string, loadKey: KeyLoader, options: VerifyJwtO
  */
 export async function verifyJwt(token: string, secret: JwtSecret, options: VerifyJwtOptions = {}): Promise<JwtVerifyResult> {
   readSecret(secret, 'verifyJwt');
+  checkClaimOptions(options, 'verifyJwt');
   return verifyWith(token, (algorithm, kid) => {
     const selected = secretFor(secret, kid);
     return selected === undefined ? undefined : importKey(selected, algorithm, 'verify');
@@ -247,6 +262,7 @@ export function jwt<TDeps extends Record<string, unknown> = Record<string, unkno
 ): MiddlewareHandler<TDeps> {
   const { secret, header, required: requiredOption, ...verifyOptions } = options;
   readSecret(secret, 'jwt');
+  checkClaimOptions(verifyOptions, 'jwt');
   const headerName = (header ?? 'authorization').toLowerCase();
   const customHeader = headerName !== 'authorization';
   const required = requiredOption !== false;
@@ -280,7 +296,8 @@ export function jwt<TDeps extends Record<string, unknown> = Record<string, unkno
 
     const result = await verifyWith(token, loadKey, verifyOptions);
     if (!result.valid) {
-      return jsonError(401, 'UNAUTHORIZED', result.reason, [
+      // The exact reason (expired, bad signature, unknown kid...) stays in `verifyJwt`'s result for logs, not in the response.
+      return jsonError(401, 'UNAUTHORIZED', 'Invalid token', [
         ['www-authenticate', 'Bearer realm="tupik", error="invalid_token"'],
       ]);
     }

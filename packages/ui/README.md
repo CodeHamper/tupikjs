@@ -1,0 +1,118 @@
+# @tupik/ui
+
+Tupik UI is a zero-dependency CSS framework: design tokens, components, layout primitives, utilities and a few optional behaviors in plain JavaScript. It is written so that people and AI agents can build interfaces that look designed, with light and dark themes, brand presets and motion that respects the user's settings.
+
+- Documentation: https://tupik.org/ui/
+- Index for AI agents: https://tupik.org/ui/llms.txt
+- Rules for agents that generate screens: [AGENTS.md](./AGENTS.md)
+
+## Install
+
+Via npm (bundlers, build tools):
+
+```bash
+npm install @tupik/ui
+```
+
+```js
+import '@tupik/ui/css';   // dist/ui.css
+import '@tupik/ui/js';    // dist/ui.js (optional behaviors)
+```
+
+Via a plain `<link>` (no build step):
+
+```html
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hello · Tupik UI</title>
+  <link rel="stylesheet" href="https://tupik.org/ui/assets/ui.css">
+</head>
+<body>
+  <main class="container section">
+    <span class="eyebrow">New</span>
+    <h1 class="headline">Ship interfaces that look finished</h1>
+    <p class="lead">Tokens, components and motion, with no dependencies.</p>
+    <div class="cluster">
+      <button class="btn btn-primary btn-shine">Get started</button>
+      <button class="btn">Read the docs</button>
+    </div>
+  </main>
+  <script src="https://tupik.org/ui/assets/ui.js" defer></script>
+</body>
+</html>
+```
+
+The package exports `./css` (`dist/ui.css`), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+
+## Cascade layers
+
+The CSS is split into layers, declared in this order:
+
+```css
+@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;
+```
+
+- `tk.tokens`: custom properties (`--tk-*`), palettes, themes and brand presets.
+- `tk.base`: reset and HTML defaults. Every selector has zero specificity.
+- `tk.layout`: primitives such as `container`, `section`, `stack`, `cluster`, `grid-auto` and `split`.
+- `tk.components`: buttons, forms, cards, navigation, overlays, tables and effects. Marketing patterns (hero, pricing, footer) live only in `@tupik/ui-blocks` (`blocks.css`, loaded after `ui.css`).
+- `tk.motion`: reserved for `@tupik/ui-motion`, which puts its entrances and scroll effects there. `@tupik/ui` declares
+  the layer and has no rules in it, so utilities keep winning over motion.
+- `tk.utilities`: single-purpose classes such as `mt-8`, `md:grid-cols-3` and `text-muted`.
+
+A class in a later layer wins without `!important`. To override a component, write your own CSS in an unlayered block or in a layer declared after `tk.components`.
+
+## Theming
+
+Light is the default. Switch the theme with the `data-theme` attribute on `<html>`:
+
+```html
+<html data-theme="light">   <!-- light (default) -->
+<html data-theme="dark">    <!-- dark: deep ink canvas, surfaces step up, low-alpha borders -->
+<html data-theme="auto">    <!-- follows prefers-color-scheme -->
+```
+
+Components only use semantic tokens such as `--tk-canvas`, `--tk-surface`, `--tk-fg`, `--tk-fg-muted`, `--tk-border`, `--tk-primary` and `--tk-danger`. Change a value in `ui.config.mjs` and run the build to change the whole system.
+
+With `ui.js` loaded, `<button data-theme-toggle>` switches the theme and remembers the choice.
+
+## Brands
+
+Brand presets change only the hue and chroma of the brand palette:
+
+```html
+<html data-brand="signal">   <!-- default -->
+<html data-brand="violet">
+<html data-brand="emerald">
+<html data-brand="rose">
+<html data-brand="ember">
+<html data-brand="graphite">
+```
+
+Combine them with any theme: `<html data-theme="dark" data-brand="violet">`. To add a brand, add an entry to `brandPresets` in `ui.config.mjs`.
+
+## Effects
+
+Optional primitives for one featured element per area: `surface-glass`, `border-gradient`, `border-beam`, the backgrounds `bg-grid`, `bg-dots`, `bg-mesh`, `bg-noise` and `glow`, plus `segmented`, `divider-label`, `text-shimmer` and `btn-shine`. Every animated effect stops under `prefers-reduced-motion: reduce`. The live examples are on the Effects page of the documentation. Entrances belong to `@tupik/ui-motion` (`data-motion`); this package observes nothing on scroll.
+
+## Motion
+
+- Overlays (`dialog.modal`, `.drawer`, `.popover`, `.dropdown-menu`, `.toast`) enter with `@starting-style` and `transition-behavior`. Browsers without support show them without the transition.
+- A global rule under `prefers-reduced-motion: reduce` removes animation and transition durations, and each animated component has its own block.
+
+## Build and test
+
+```bash
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, classes.txt
+pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
+pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
+```
+
+`ui.config.mjs` holds every token (spacing, radii, shadows, type scale, palettes, themes and brand presets). The components live in `src/components/*.css`; the order of the files is set by `COMPONENTS` in `scripts/build.mjs`.
+
+## License
+
+MIT

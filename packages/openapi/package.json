@@ -16,7 +16,7 @@
     "lgpd",
     "gdpr"
   ],
-  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/openapi#readme",
+  "homepage": "https://tupik.org/docs/openapi/",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeHamper/tupikjs.git",

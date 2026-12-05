@@ -1,4 +1,4 @@
-import { requestUrl } from '@tupik/node';
+import { requestHasBody, requestUrl } from '@tupik/node';
 import uWS from 'uWebSockets.js';
 import type { HttpRequest, HttpResponse, TemplatedApp, us_listen_socket } from 'uWebSockets.js';
 import { appDispatch, defaultOnError, readHeaders, readTarget } from './request.js';
@@ -37,8 +37,9 @@ export interface UwsServer {
   /** Port the server listens on (the one picked by the OS when `port` was 0). */
   readonly port: number;
   /**
-   * Stops accepting connections and starts a 1001 closing handshake on every open WebSocket; open keep-alive
-   * connections finish their current request.
+   * Stops accepting connections and starts a 1001 closing handshake on every open WebSocket. In-flight HTTP
+   * responses finish and end their connection; idle keep-alive connections are dropped right away (or once
+   * the last in-flight response is out).
    */
   close(): void;
 }
@@ -58,6 +59,43 @@ class PayloadTooLarge extends Error {
 interface Body {
   readonly stream: ReadableStream<Uint8Array>;
   overflowed: boolean;
+  /** Every byte arrived (the last chunk was seen), whether or not the app read them. */
+  complete: boolean;
+}
+
+/**
+ * Open HTTP exchanges of one server, so `close()` can tell when the connections are idle. While closing, every
+ * response ends its connection, and the idle keep-alive sockets are dropped once the last exchange is out.
+ */
+export class HttpConnections {
+  #active = 0;
+  #closing = false;
+  #dropIdle: (() => void) | undefined;
+
+  get closing(): boolean {
+    return this.#closing;
+  }
+
+  enter(): void {
+    this.#active += 1;
+  }
+
+  /** Called once per exchange (on its end or its abort). */
+  leave(): void {
+    this.#active -= 1;
+    if (this.#active === 0 && this.#dropIdle !== undefined) {
+      const drop = this.#dropIdle;
+      this.#dropIdle = undefined;
+      drop();
+    }
+  }
+
+  /** Starts the shutdown: `dropIdle` runs right away when nothing is in flight, else after the last exchange. */
+  close(dropIdle: () => void): void {
+    this.#closing = true;
+    if (this.#active === 0) dropIdle();
+    else this.#dropIdle = dropIdle;
+  }
 }
 
 /**
@@ -71,6 +109,7 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const body: Body = {
     overflowed: false,
+    complete: false,
     stream: new ReadableStream<Uint8Array>(
       {
         start(c) {
@@ -96,6 +135,7 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
   }
   exchange.res.onData((chunk, isLast) => {
     if (body.overflowed) return;
+    if (isLast) body.complete = true;
     received += chunk.byteLength;
     if (received > limit) {
       body.overflowed = true;
@@ -128,11 +168,32 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
 }
 
 
+/** Answers with a JSON error, or closes the connection when the response already started (`@tupik/node` destroys the socket then). */
+function answer(exchange: Exchange, status: number, body: string, close?: boolean): void {
+  if (exchange.done) return;
+  if (exchange.headersSent) exchange.close();
+  else sendJson(exchange, status, body, close);
+}
+
+/** Reads and discards a stream; an overflow or an aborted client ends the read (the body state tells which). */
+async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done } = await reader.read();
+      if (done) return;
+    }
+  } catch {
+    // Overflow is flagged on the body state; an aborted client is handled by the abort callback.
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function fail(exchange: Exchange, error: unknown, body: Body | null, onError: (error: unknown) => void): void {
   if (exchange.aborted) return;
   if (error instanceof PayloadTooLarge || body?.overflowed === true) {
-    if (exchange.done) return;
-    sendJson(exchange, 413, TOO_LARGE, true);
+    answer(exchange, 413, TOO_LARGE, true);
     return;
   }
   try {
@@ -140,8 +201,7 @@ function fail(exchange: Exchange, error: unknown, body: Body | null, onError: (e
   } catch {
     // A failing reporter must not prevent the 500 below.
   }
-  if (exchange.done) return;
-  sendJson(exchange, 500, INTERNAL);
+  answer(exchange, 500, INTERNAL);
 }
 
 /**
@@ -150,9 +210,13 @@ function fail(exchange: Exchange, error: unknown, body: Body | null, onError: (e
  * copied only when read, abort signal created only when read) and a synchronous `app.handle` result is
  * written without an `await`. An unsafe `Host` header or request target gets a 400 before the app runs.
  */
-export function createUwsHandler(app: UwsApp, options: Pick<UwsServeOptions, 'bodyLimit' | 'onError'> = {}): (res: HttpResponse, req: HttpRequest) => void {
+export function createUwsHandler(
+  app: UwsApp,
+  options: Pick<UwsServeOptions, 'bodyLimit' | 'onError'> & { readonly connections?: HttpConnections } = {},
+): (res: HttpResponse, req: HttpRequest) => void {
   const limit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
   const onError = options.onError ?? defaultOnError;
+  const connections = options.connections ?? new HttpConnections();
   const dispatch = appDispatch(app);
   return (res, req) => {
     const exchange = new Exchange(res);
@@ -167,30 +231,48 @@ export function createUwsHandler(app: UwsApp, options: Pick<UwsServeOptions, 'bo
       return;
     }
     const declaredLength = headers['content-length'];
-    const hasBody =
-      headers['transfer-encoding'] !== undefined || (declaredLength !== undefined && declaredLength !== '0');
     let body: Body | null = null;
+    // The connection closes after this response when the server is closing, or when the body was not read
+    // to its end (the app stopped reading it): `@tupik/node` destroys such a socket once the response is out.
+    exchange.closeWhen = () => connections.closing || (body !== null && !body.complete);
+    connections.enter();
+    let left = false;
+    const leave = (): void => {
+      if (left) return;
+      left = true;
+      connections.leave();
+    };
+    exchange.onAbort(leave);
     try {
-      if (hasBody) body = readBody(exchange, limit, declaredLength === undefined ? undefined : Number(declaredLength));
+      if (requestHasBody(method, headers)) {
+        body = readBody(exchange, limit, declaredLength === undefined ? undefined : Number(declaredLength));
+      }
       const result: MaybeResponse = dispatch.call(
         dispatch.request(method, url, headers, body?.stream ?? null, () => exchange.signal()),
       );
       const head = method === 'HEAD';
       if (result instanceof Response && body === null) {
-        writeResponse(exchange, result, head).catch((error: unknown) => fail(exchange, error, body, onError));
+        writeResponse(exchange, result, head)
+          .catch((error: unknown) => fail(exchange, error, body, onError))
+          .finally(leave);
         return;
       }
       Promise.resolve(result)
-        .then((response) => {
+        .then(async (response) => {
+          // The app never touched the body: drain (and discard) it here so the limit is still enforced and
+          // keep-alive stays usable. Nothing is buffered.
+          if (body !== null && !body.stream.locked && !body.overflowed) await drain(body.stream);
           if (body?.overflowed === true) {
             discard(response);
             throw new PayloadTooLarge();
           }
           return writeResponse(exchange, response, head);
         })
-        .catch((error: unknown) => fail(exchange, error, body, onError));
+        .catch((error: unknown) => fail(exchange, error, body, onError))
+        .finally(leave);
     } catch (error) {
       fail(exchange, error, body, onError);
+      leave();
     }
   };
 }
@@ -203,7 +285,8 @@ export function createUwsHandler(app: UwsApp, options: Pick<UwsServeOptions, 'bo
  */
 export function serveUws(app: UwsApp, options: UwsServeOptions = {}): UwsServer {
   const uwsApp = options.app ?? uWS.App();
-  uwsApp.any('/*', createUwsHandler(app, options));
+  const connections = new HttpConnections();
+  uwsApp.any('/*', createUwsHandler(app, { ...options, connections }));
   const webSocket = options.webSocket ?? true;
   const route =
     webSocket === false ? undefined : createWebSocketRoute(app, options.onError ?? defaultOnError, webSocket === true ? {} : webSocket);
@@ -217,12 +300,18 @@ export function serveUws(app: UwsApp, options: UwsServeOptions = {}): UwsServer 
     throw new Error('@tupik/uws: could not listen on ' + hostname + ':' + String(options.port ?? 0));
   }
   const listening: us_listen_socket = token;
+  let closed = false;
   return {
     app: uwsApp,
     port: uWS.us_socket_local_port(listening),
     close() {
+      if (closed) return;
+      closed = true;
       uWS.us_listen_socket_close(listening);
       route?.shutdown();
+      // uWS has no handle on an idle keep-alive socket, so the app drops them all (the listen socket is
+      // already closed). In-flight responses end their connection, so they are dropped once they are out.
+      connections.close(() => uwsApp.close());
     },
   };
 }

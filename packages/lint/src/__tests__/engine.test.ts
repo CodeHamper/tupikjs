@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lintFiles, lintSource, loadConfig, parseConfig, runLintCli } from '../index.js';
+import { RULES } from '../rules/index.js';
 
 const LEAKY = `import { createModule } from '@tupik/core';
 export const users = createModule('/users').get('/:id', {
@@ -102,6 +103,11 @@ describe('files and CLI', () => {
     await rm(join(dir, 'tupik-lint.config.json'));
   });
 
+  it('writes a relative --output under the cwd option, not the process cwd', async () => {
+    await runLintCli(['src', '--format', 'json', '--output', 'relative-report.json'], { cwd: dir, stdout: () => undefined });
+    expect(JSON.parse(await readFile(join(dir, 'relative-report.json'), 'utf8'))).toBeDefined();
+  });
+
   it('writes SARIF 2.1.0 for GitHub code scanning', async () => {
     const output = join(dir, 'report.sarif');
     await runLintCli(['src', '--format', 'sarif', '--output', output], { cwd: dir });
@@ -111,7 +117,7 @@ describe('files and CLI', () => {
     };
     expect(sarif.version).toBe('2.1.0');
     const [run] = sarif.runs;
-    expect(run?.tool.driver.rules.map((r) => r.id)).toHaveLength(4);
+    expect(run?.tool.driver.rules.map((r) => r.id)).toEqual(RULES.map((rule) => rule.id));
     expect(run?.results.find((r) => r.ruleId === 'tupik/no-hardcoded-secret')).toMatchObject({
       level: 'error',
       locations: [{ physicalLocation: { artifactLocation: { uri: 'src/users.ts' }, region: { startLine: 8, startColumn: 19 } } }],

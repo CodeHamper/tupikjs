@@ -1,0 +1,71 @@
+---
+import T from '../../T.astro';
+import Icon from './Icon.astro';
+import { codeBlock } from '../../../lib/ui-markdown';
+import { agentFiles, agentPrompt, packages } from '../../../data/ui/home';
+import { l } from '../../../data/i18n';
+
+const text = {
+  eyebrow: l('Built for AI agents', 'Feito para agentes de IA'),
+  title: l('Your agent reads the rules, not your mind.', 'Seu agente lê as regras, não a sua mente.'),
+  lead: l(
+    'Every page ships as Markdown, every valid class is listed, and the rules say what never to do. Paste the prompt and the first draft already looks right.',
+    'Cada página sai em Markdown, toda classe válida está listada e as regras dizem o que nunca fazer. Cole o prompt e o primeiro rascunho já sai certo.',
+  ),
+  prompt: l('Prompt', 'Prompt'),
+  pkgEyebrow: l('Packages', 'Pacotes'),
+  pkgTitle: l('Install only what you use.', 'Instale só o que usar.'),
+};
+---
+
+<section class="section section-muted">
+  <div class="container split">
+    <div class="stack-lg" data-motion="fade-up">
+      <p class="eyebrow"><T en={text.eyebrow.en} pt={text.eyebrow.pt} /></p>
+      <h2 class="headline"><T en={text.title.en} pt={text.title.pt} /></h2>
+      <p class="lead"><T en={text.lead.en} pt={text.lead.pt} /></p>
+      <div lang="en" set:html={codeBlock(text.prompt.en, agentPrompt.en)} />
+      <div lang="pt-BR" set:html={codeBlock(text.prompt.pt, agentPrompt.pt)} />
+    </div>
+    <ul class="ui-home-files" data-stagger="fade-up">
+      {
+        agentFiles.map((file) => (
+          <li class="card card-interactive">
+            <div class="card-body cluster">
+              <span class="icon-box icon-box-neutral"><Icon name="file-text" /></span>
+              <div class="stack-xs">
+                <a class="card-link font-mono font-semibold" href={file.href}>{file.name}</a>
+                <span class="text-sm text-muted"><T en={file.text.en} pt={file.text.pt} /></span>
+              </div>
+            </div>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container stack-xl">
+    <header class="section-header" data-motion="fade-up">
+      <p class="eyebrow"><T en={text.pkgEyebrow.en} pt={text.pkgEyebrow.pt} /></p>
+      <h2 class="headline"><T en={text.pkgTitle.en} pt={text.pkgTitle.pt} /></h2>
+    </header>
+    <div class="grid-auto" data-stagger="fade-up">
+      {
+        packages.map((pkg) => (
+          <article class="card card-interactive">
+            <div class="card-body stack-sm">
+              <div class="cluster cluster-between">
+                <a class="card-link font-mono font-semibold" href={pkg.href}>{pkg.name}</a>
+                <span class="badge badge-outline"><T en={pkg.size.en} pt={pkg.size.pt} /></span>
+              </div>
+              <p class="text-sm text-muted"><T en={pkg.text.en} pt={pkg.text.pt} /></p>
+              <code class="ui-home-npm">npm i {pkg.name}</code>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

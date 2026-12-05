@@ -4,14 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "node ../../scripts/build-llms.mjs && astro build && node scripts/build-search.mjs",
-    "preview": "astro preview"
+    "dev": "node scripts/copy-ui.mjs && astro dev",
+    "build": "node ../../scripts/build-llms.mjs && node scripts/copy-ui.mjs && astro build && node scripts/build-search.mjs",
+    "preview": "astro preview",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   },
   "devDependencies": {
     "@fontsource/archivo": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@resvg/resvg-js": "2.6.2",
+    "@tupik/ui": "workspace:^",
+    "@tupik/ui-blocks": "workspace:^",
+    "@tupik/ui-charts": "workspace:^",
+    "@tupik/ui-icons": "workspace:^",
+    "@tupik/ui-motion": "workspace:^",
     "astro": "^7.4.14",
     "pagefind": "1.6.0",
     "satori": "0.63.2"

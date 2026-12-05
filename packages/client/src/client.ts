@@ -88,13 +88,27 @@ function joinUrl(baseUrl: string, path: string): string {
   return trimmedBase + (path.startsWith('/') ? path : '/' + path);
 }
 
+/** One route placeholder per path segment, as the router reads them: `:name`, or `*name` (bare `*` is the key `*`). */
+const PLACEHOLDER = /^([:*])([A-Za-z0-9_]*)$/;
+
+/**
+ * Fills `:name` and `*name` placeholders. A plain param is one encoded segment;
+ * a wildcard takes the rest of the path, so its slashes stay and each
+ * subsegment is encoded (`encodeSegment` refuses `.` and `..`).
+ */
 function interpolate(path: string, params?: Record<string, string>): string {
   if (params === undefined) return path;
-  return path.replace(/:([A-Za-z0-9_]+)/g, (_match, name: string) => {
-    const value = params[name];
+  return path.split('/').map((segment) => {
+    const match = PLACEHOLDER.exec(segment);
+    if (match === null || (match[1] === ':' && match[2] === '')) return segment;
+    const isWildcard = match[1] === '*';
+    const name = match[2] === '' ? '*' : match[2] as string;
+    // Own keys only: `params.toString` must not be read as a value.
+    const value = Object.hasOwn(params, name) ? params[name] : undefined;
     if (value === undefined) throw new Error('Missing route param: ' + name);
-    return encodeSegment(value);
-  });
+    if (!isWildcard) return encodeSegment(value);
+    return String(value).split('/').map(encodeSegment).join('/');
+  }).join('/');
 }
 
 function applyQuery(url: string, query?: Record<string, QueryValue>): string {
@@ -208,6 +222,10 @@ export class TupikClient {
   }
 
   async request<TData = unknown>(method: HTTPMethod, path: string, options?: RequestOptions): Promise<ClientResult<TData>> {
+    // A body cannot travel with GET or HEAD (fetch has no such request); refuse it rather than drop it.
+    if (options?.body !== undefined && (method === 'GET' || method === 'HEAD')) {
+      throw new TypeError(method + ' requests cannot carry a body; send the data in query or params');
+    }
     // Interpolate before joining: a baseUrl port (`:3000`) must not be read as a route param.
     const url = applyQuery(joinUrl(this.#options.baseUrl, interpolate(path, options?.params)), options?.query);
     const headers = new Headers(resolveHeaders(this.#options.headers));
@@ -216,7 +234,7 @@ export class TupikClient {
     }
     const call = linkSignals([this.#options.signal, options?.signal], options?.timeout ?? this.#options.timeout);
     const init: RequestInit = { method, headers, signal: call.signal };
-    if (options?.body !== undefined && method !== 'GET' && method !== 'HEAD') {
+    if (options?.body !== undefined) {
       init.body = JSON.stringify(options.body);
       if (!headers.has('content-type')) headers.set('content-type', CONTENT_TYPE);
     }
@@ -233,7 +251,8 @@ export class TupikClient {
           ? retryDelay(retry, attempt, response)
           : undefined;
         if (delay === undefined) return response === undefined ? failure(call, error) : await toResult<TData>(response);
-        await response?.body?.cancel();
+        // The body is discarded before the retry; a body that already failed must not abort the retry.
+        await response?.body?.cancel().catch(() => undefined);
         await sleep(delay, call.signal);
       }
     } catch (error) {

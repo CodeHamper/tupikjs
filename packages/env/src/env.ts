@@ -70,13 +70,18 @@ function pathText(path: StandardSchemaV1.Issue['path']): string {
   return (path ?? []).map((part) => '.' + String(typeof part === 'object' ? part.key : part)).join('');
 }
 
+/** Sets an own property, even for a key named `__proto__` (plain assignment would change the prototype). */
+function define(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 /** Copy for logs: secrets and bindings replaced. */
 function shown(values: Record<string, unknown>, shape: EnvShape): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
-    const schema = shape[key];
+    const schema = Object.hasOwn(shape, key) ? shape[key] : undefined;
     const mask = schema === undefined || value === undefined ? undefined : SHOWN_AS[kindOf(schema)];
-    copy[key] = mask ?? value;
+    define(copy, key, mask ?? value);
   }
   return copy;
 }
@@ -102,7 +107,8 @@ export function defineEnv<const TShape extends EnvShape>(shape: TShape): EnvDefi
     for (const [key, schema] of Object.entries(shape)) {
       let result: StandardSchemaV1.Result<unknown> | Promise<StandardSchemaV1.Result<unknown>>;
       try {
-        result = schema['~standard'].validate(source[key]);
+        // Own properties only: `constructor` or `toString` must not read the prototype as a value.
+        result = schema['~standard'].validate(Object.hasOwn(source, key) ? source[key] : undefined);
       } catch (error) {
         // The error message may quote the value: only its type is reported.
         issues.push({ key, message: `the schema threw (${error instanceof Error ? error.name : typeof error})` });
@@ -114,7 +120,7 @@ export function defineEnv<const TShape extends EnvShape>(shape: TShape): EnvDefi
       } else if (result.issues !== undefined) {
         for (const issue of result.issues) issues.push({ key: key + pathText(issue.path), message: issue.message });
       } else {
-        values[key] = result.value;
+        define(values, key, result.value);
       }
     }
     return issues.length > 0 ? { ok: false, error: new EnvError(issues) } : { ok: true, env: seal(values, shape) };

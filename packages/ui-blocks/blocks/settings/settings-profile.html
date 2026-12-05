@@ -1,0 +1,26 @@
+<section class="card" aria-labelledby="settings-profile-title">
+  <form class="card-body stack">
+    <div class="form-section">
+      <h2 class="form-section-title" id="settings-profile-title">Profile</h2>
+      <p class="form-section-description">This is how your team sees you across the app.</p>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="field">
+        <label class="label" for="sp-name">Full name</label>
+        <input class="input" id="sp-name" type="text" value="Carla Souza" autocomplete="name">
+      </div>
+      <div class="field">
+        <label class="label" for="sp-role">Role</label>
+        <select class="select" id="sp-role">
+          <option selected>Owner</option>
+          <option>Manager</option>
+          <option>Accountant</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save profile</button>
+      <button class="btn btn-ghost" type="reset">Discard</button>
+    </div>
+  </form>
+</section>

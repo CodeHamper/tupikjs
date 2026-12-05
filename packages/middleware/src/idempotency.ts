@@ -3,6 +3,7 @@ import { readRawBody } from './body.js';
 import { fromBase64, sha256Hex, toBase64 } from './crypto.js';
 import { problem } from './headers.js';
 import type { Awaitable } from './headers.js';
+import { optionalNumber } from './numeric-options.js';
 import type { TtlStore } from './ttl-store.js';
 
 type IdempotencyContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
@@ -76,8 +77,8 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
 ): MiddlewareHandler<TDeps> {
   const { store, principal } = options;
   if (typeof store?.add !== 'function') throw new TypeError('idempotency: store is required');
-  const ttlMs = options.ttlMs ?? 86_400_000;
-  const maxBytes = options.maxBytes ?? 1_048_576;
+  const ttlMs = optionalNumber('idempotency', 'ttlMs', options.ttlMs, 86_400_000);
+  const maxBytes = optionalNumber('idempotency', 'maxBytes', options.maxBytes, 1_048_576);
   const required = options.required === true;
   const methods = new Set((options.methods ?? DEFAULT_METHODS).map((method) => method.toUpperCase()));
 

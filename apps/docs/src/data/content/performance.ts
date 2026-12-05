@@ -1,27 +1,9 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
+import precompiled from '../snippets/precompiled.fragment.ts?raw';
+import workers from '../snippets/performance-workers.fragment.ts?raw';
 
 /** Guia de desempenho (Fase 7). Números medidos em 2026-12-01 no Node 24.21.0. */
-
-const precompiled = `import Ajv from 'ajv';
-import { TypeCompiler } from '@sinclair/typebox/compiler';
-import typia from 'typia';
-import { createModule } from '@tupik/core';
-import { fromAjv, fromTypeBox, fromTypia } from '@tupik/schema';
-
-const item = fromAjv<Item>(new Ajv().compile(itemJsonSchema)); // «or an Ajv standalone module|ou um módulo standalone do Ajv»
-const user = fromTypeBox(TypeCompiler.Compile(UserSchema));
-const order = fromTypia(typia.createValidate<Order>());
-
-export const items = createModule('/items').post('/', {
-  access: 'authenticated',
-  schema: { body: item },
-  handler: (ctx) => ctx.status(201).json(ctx.body),
-});`;
-
-const workers = `import { serve } from '@tupik/node';
-
-serve(app, { port: 3000, workers: 'auto' }); // «or a number|ou um número»`;
 
 export const performanceGuide: ContentGuide = {
   slug: 'performance',
@@ -38,8 +20,8 @@ export const performanceGuide: ContentGuide = {
           '<strong>Sem <code>await</code> quando nada espera.</strong> <code>app.handle(request)</code> devolve a própria <code>Response</code> quando a requisição não tem hook <code>onRequest</code>, <code>preHandler</code> ou <code>onSend</code>, não tem corpo e os validadores e o handler são síncronos. O <code>@tupik/node</code> e o <code>@tupik/bun</code> usam esse caminho, então um <code>GET</code> simples não paga microtask extra. <code>app.fetch</code> continua devolvendo promise.',
         ),
         l(
-          '<strong>Abort signal on demand (Node).</strong> <code>ctx.req.signal</code> is created the first time you read it. Requests that never read it pay for no <code>AbortController</code>.',
-          '<strong>Sinal de abort sob demanda (Node).</strong> <code>ctx.req.signal</code> só é criado na primeira leitura. Quem nunca lê não paga <code>AbortController</code>.',
+          '<strong>Abort signal on demand (Node).</strong> <code>ctx.req.signal</code> is created the first time you read it. Requests that never read it never pay for an <code>AbortController</code>.',
+          '<strong>Sinal de abort sob demanda (Node).</strong> <code>ctx.req.signal</code> só é criado na primeira leitura. Quem nunca lê nunca paga um <code>AbortController</code>.',
         ),
         l(
           '<strong>One stream for the body (Node).</strong> The request body is a single web <code>ReadableStream</code> over the socket, with the byte limit (413) counted as data arrives.',
@@ -54,8 +36,8 @@ export const performanceGuide: ContentGuide = {
     section(
       l('Synchronous validation and precompiled validators', 'Validação síncrona e validadores pré-compilados'),
       p(
-        'When every <code>~standard.validate</code> answers synchronously, validation runs without an <code>await</code>. Zod, Valibot and ArkType are already Standard Schema. For validators compiled ahead of time, <code>@tupik/schema</code> has thin adapters that do not depend on the libraries:',
-        'Quando todo <code>~standard.validate</code> responde de forma síncrona, a validação roda sem <code>await</code>. Zod, Valibot e ArkType já são Standard Schema. Para validadores compilados antes, o <code>@tupik/schema</code> tem adaptadores finos que não dependem das bibliotecas:',
+        'When every <code>~standard.validate</code> returns synchronously, validation runs without an <code>await</code>. Zod, Valibot and ArkType are already Standard Schema. For validators compiled ahead of time, <code>@tupik/schema</code> has thin adapters that do not depend on the libraries:',
+        'Quando todo <code>~standard.validate</code> devolve de forma síncrona, a validação roda sem <code>await</code>. Zod, Valibot e ArkType já são Standard Schema. Para validadores compilados antes, o <code>@tupik/schema</code> tem adaptadores finos que não dependem das bibliotecas:',
       ),
       code(precompiled, 'items.ts'),
       p(
@@ -71,11 +53,11 @@ export const performanceGuide: ContentGuide = {
         'O <code>serve</code> cria workers do <code>node:cluster</code>. Cada um roda de novo o script de entrada, onde a mesma chamada só escuta a porta. No Linux com Node 22.12 ou mais novo, cada worker abre o próprio socket com <code>SO_REUSEPORT</code> e o kernel distribui as conexões (<code>reusePort: false</code> desliga). Fora disso os workers dividem o socket do cluster.',
       ),
       p(
-        'A crashed worker is replaced. <code>SIGTERM</code> and <code>SIGINT</code>, or <code>close()</code> on the returned <code>ServeCluster</code>, stop accepting, let in flight requests finish and kill what is left after <code>shutdownTimeout</code> (10 s).',
+        'A crashed worker is replaced. <code>SIGTERM</code> and <code>SIGINT</code>, or <code>close()</code> on the returned <code>ServeCluster</code>, stop accepting, let in-flight requests finish and kill what is left after <code>shutdownTimeout</code> (10 s).',
         'Worker que cai é substituído. <code>SIGTERM</code> e <code>SIGINT</code>, ou <code>close()</code> no <code>ServeCluster</code> devolvido, param de aceitar conexões, deixam as requisições em andamento terminarem e matam o que sobrar depois de <code>shutdownTimeout</code> (10 s).',
       ),
       note(
-        'Each worker has its own memory: in memory rate limits, caches and sessions are per process. Use a shared store when the state must be global.',
+        'Each worker has its own memory: in-memory rate limits, caches and sessions are per process. Use a shared store when the state must be global.',
         'Cada worker tem a sua memória: rate limit, cache e sessão em memória são por processo. Use um store compartilhado quando o estado precisa ser global.',
       ),
     ),
@@ -101,7 +83,7 @@ export const performanceGuide: ContentGuide = {
         l('Benchmark commands', 'Comandos de benchmark'),
         [l('Command', 'Comando'), l('What it measures', 'O que mede')],
         [
-          ['<code>pnpm bench:ci</code>', l('Worst <code>RadixRouter.match()</code> lookup, gated at 200 ns.', 'Pior lookup do <code>RadixRouter.match()</code>, travado em 200 ns.')],
+          ['<code>pnpm bench:ci</code>', l('Worst <code>RadixRouter.match()</code> lookup, gated at 200 ns.', 'Pior lookup do <code>RadixRouter.match()</code>, limitado a 200 ns no gate de CI.')],
           ['<code>pnpm bench:parity</code>', l('Requests per second of a <code>GET</code> JSON route on Node, with autocannon.', 'Requisições por segundo de uma rota <code>GET</code> JSON no Node, com autocannon.')],
           ['<code>pnpm bench:body</code>', l('POST with a JSON body: synchronous vs asynchronous validator.', 'POST com corpo JSON: validador síncrono vs assíncrono.')],
         ],

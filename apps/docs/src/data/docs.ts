@@ -35,8 +35,8 @@ export const docSections: readonly DocSection[] = [
 export const docsIndexMeta = {
   title: l('Documentation', 'Documentação'),
   description: l(
-    'Tupik guides: start, security, guides and recipes, middleware, packages and the API reference.',
-    'Guias do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
+    'Tupik documentation: start, security, guides and recipes, middleware, packages and the API reference.',
+    'Documentação do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
   ),
 } as const satisfies { title: Localized; description: Localized };
 
@@ -66,11 +66,11 @@ export const docs: readonly DocPage[] = [
   )),
   page('security', 2, 'audit', l('OpenAPI and tupik audit', 'OpenAPI e tupik audit'), l(
     'The route metadata becomes documentation and a CI gate.',
-    'Os metadados das rotas viram documentação e trava de CI.',
+    'Os metadados das rotas viram documentação e gate de CI.',
   )),
   page('security', 3, 'security-testing', l('Authorization tests and fuzzing', 'Testes de autorização e fuzz'), l(
     'The access rules become tests; hostile input proves nothing leaks.',
-    'As regras de acesso viram teste; entrada hostil prova que nada vaza.',
+    'As regras de acesso viram testes; entrada hostil prova que nada vaza.',
   ), false),
   page('security', 4, 'lint', l('Security lint', 'Lint de segurança'), l(
     'Static analysis of handlers: lookups without owner, raw rows, request data in logs, hardcoded secrets.',
@@ -201,7 +201,7 @@ export const docs: readonly DocPage[] = [
     title: l('Helmet', 'Helmet'),
     description: l(
       'Add security headers without overwriting values your app already set.',
-      'Adicione headers de segurança sem sobrescrever valores que a app já definiu.',
+      'Adicione headers de segurança sem sobrescrever valores que o app já definiu.',
     ),
   },
   {
@@ -271,8 +271,8 @@ export const docs: readonly DocPage[] = [
     'Monte um app Tupik num app Hono que já existe e migre uma rota de cada vez.',
   ), false),
   page('packages', 4, 'env', l('Validated environment', 'Ambiente validado'), l(
-    'Declare variables, secrets and bindings once; if anything is missing in production, the app does not start.',
-    'Declare variáveis, segredos e bindings uma vez; se faltar algo em produção, o app não sobe.',
+    'Declare variables, secrets and bindings once; if one is missing, Node.js, Bun and Deno stop at startup and Workers answer 500.',
+    'Declare variáveis, segredos e bindings uma vez; se faltar algum, Node.js, Bun e Deno param na subida e o Workers responde 500.',
   ), false),
   page('packages', 5, 'infra', l('Infra', 'Infra'), l(
     'Storage, structured JSON logger with redaction and OpenTelemetry helpers from @tupik/infra.',

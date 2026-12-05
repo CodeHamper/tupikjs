@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { csrf } from '../csrf.js';
 import { harness, request } from './helpers.js';
 
-const SECRET = 'tupik-csrf-test-secret';
+const SECRET = 'tupik-csrf-test-secret-with-32-bytes!!';
 const ORIGIN = 'https://app.example';
 
 /** Full `name=value` pair from the first Set-Cookie header. */
@@ -264,5 +264,17 @@ describe('csrf — session binding', () => {
     session = undefined;
     expect((await app.fetch(post({ cookie: next.cookie, 'x-csrf-token': next.token }))).status).toBe(403);
     expect(calls()).toBe(4);
+  });
+
+  it('rejects a secret shorter than 32 bytes at creation, naming the option', () => {
+    expect(() => csrf({ secret: 'short-secret' })).toThrow(TypeError);
+    expect(() => csrf({ secret: 'short-secret' })).toThrow(/at least 32 bytes/);
+  });
+
+  it('issues a token for a cookieName that names an Object.prototype member', async () => {
+    const { app } = harness(csrf({ secret: SECRET, cookieName: 'constructor', secure: false }));
+    const response = await app.fetch(request('/'));
+    expect(response.status).toBe(200);
+    expect(response.headers.getSetCookie()[0]).toMatch(/^constructor=/);
   });
 });

@@ -3,6 +3,8 @@
 OpenAPI 3.1 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog),
 plus the `tupik` CLI: security audit, personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.
 
+Documentation: [tupik.org/docs/openapi](https://tupik.org/docs/openapi/)
+
 ## Install
 
 ```bash
@@ -50,7 +52,8 @@ public), writes without a `'rate-limited'` middleware, `:id` routes without `own
 `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
 `--disable rule,...`. `tupik data-map` lists per route the classified fields it receives and returns, merged with
 purpose and legal basis from `--config` (`{ "defaults": {...}, "routes": { "POST /users": { "purpose", "legalBasis",
-"retention", "notes" } } }`); `--strict` fails while a route lacks them.
+"retention", "notes" } } }`); `--strict` fails while a route lacks them. A config key that matches no route (a typo) is listed under "Config entries
+without a route" in the report and in the JSON (`unmatchedConfig`).
 
 To accept one finding on purpose, tag the route with `acceptAudit(rule, reason)`. The reason is mandatory (an empty one
 throws, and a hand-written acceptance tag without a reason is ignored with a message saying so). The finding stays in
@@ -74,7 +77,9 @@ createModule('/auth').post('/sign-up', {
 
 `tupik-contract snapshot|check` stays as a standalone bin. Snapshots record routes, methods, declared statuses,
 request schema presence, the access kind, auth level and data classes, and required body fields when the body schema
-exposes a JSON Schema. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
+exposes a JSON Schema. With a `security` resolver, a route that states no security records `[]`, and a route that
+inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
+before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
 
 ### Data subject requests
 

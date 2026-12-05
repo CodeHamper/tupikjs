@@ -1,0 +1,6 @@
+{
+  "defaults": { "retention": "5 years after the contract ends" },
+  "routes": {
+    "POST /users": { "purpose": "Sign-up", "legalBasis": "LGPD art. 7, V (contract)" }
+  }
+}

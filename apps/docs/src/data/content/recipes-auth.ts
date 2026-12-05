@@ -1,88 +1,16 @@
 import { l } from '../i18n';
 import { code, list, p, section, type ContentGuide } from '../guide-blocks';
+import sessionApp from '../snippets/session-app.fragment.ts?raw';
+import sessionClient from '../snippets/session-client.fragment.ts?raw';
+import tenantApp from '../snippets/tenant-app.fragment.ts?raw';
+import webhooksApp from '../snippets/webhooks-app.fragment.ts?raw';
 
 /** Receitas de login, tenant e webhooks. Exemplos conferidos com tsc contra o código dos pacotes (strict). */
-
-const sessionApp = `import { createApp, createModule } from '@tupik/core';
-import { csrf, D1SessionStore, rateLimit, session } from '@tupik/middleware';
-import { verifyPassword } from '@tupik/password';
-import { z } from 'zod';
-import { users } from './users';
-
-type User = { id: string; role: 'admin' | 'member' };
-
-// «declare the principal once for every module|declare o principal uma vez para todos os módulos»
-declare module '@tupik/core' {
-  interface TupikRegister {
-    principal: User;
-  }
-}
-
-const sessions = session<User>({
-  store: new D1SessionStore({ database: (env) => (env as Env).DB }),
-  idleTimeoutMs: 30 * 60_000,
-});
-
-const app = createApp({
-  // «the principal comes from the session|o principal vem da sessão»
-  authenticate: (ctx) => sessions.get(ctx).data ?? null,
-})
-  .use(sessions)
-  .use(csrf({ secret: CSRF_SECRET, session: sessions, origins: ['https://app.example.com'] }));
-
-const Login = z.object({ email: z.string().email(), password: z.string().min(1) });
-
-const auth = createModule('/auth')
-  .use(rateLimit({ windowMs: 60_000, limit: 10, trust: 'cloudflare' }))
-  .post('/login', {
-    access: 'public',
-    schema: { body: Login },
-    handler: async (ctx) => {
-      const user = await users.byEmail(ctx.body.email);
-      if (user === undefined || !(await verifyPassword(user.passwordHash, ctx.body.password))) {
-        return ctx.status(401).json({ ok: false });
-      }
-      // «always a new id: no session fixation|sempre um id novo: sem fixação de sessão»
-      await sessions.get(ctx).create({ id: user.id, role: user.role }, { userId: user.id });
-      return { ok: true };
-    },
-  })
-  .post('/logout', {
-    access: 'authenticated',
-    handler: async (ctx) => {
-      await sessions.get(ctx).destroy();
-      return { ok: true };
-    },
-  })
-  .post('/logout-everywhere', {
-    access: 'authenticated',
-    handler: async (ctx) => ({ revoked: await sessions.get(ctx).revokeAll() }),
-  });
-
-const me = createModule('/me').get('/', {
-  access: 'authenticated',
-  handler: (ctx) => ({ id: ctx.principal.id, role: ctx.principal.role }),
-});
-
-app.register(auth).register(me);
-export default app;`;
-
-const sessionClient = `// «1. any GET sets the __Host-tupik_csrf cookie (readable by the page)|1. qualquer GET grava o cookie __Host-tupik_csrf (legível pela página)»
-await fetch('/me', { credentials: 'include' });
-const token = document.cookie.match(/__Host-tupik_csrf=([^;]+)/)?.[1] ?? '';
-
-// «2. unsafe methods echo it in x-csrf-token|2. métodos inseguros repetem o valor em x-csrf-token»
-await fetch('/auth/login', {
-  method: 'POST',
-  credentials: 'include',
-  headers: { 'content-type': 'application/json', 'x-csrf-token': token },
-  body: JSON.stringify({ email, password }),
-});`;
 
 const sessionCsrf: ContentGuide = {
   slug: 'recipes/session-csrf',
   lead: l(
-    'Log users in with a server side session, bind the CSRF token to that session and let the session feed access.',
+    'Log users in with a server-side session, bind the CSRF token to that session and let the session feed access.',
     'Faça login com sessão no servidor, ligue o token CSRF a essa sessão e deixe a sessão alimentar o access.',
   ),
   sections: [
@@ -147,60 +75,6 @@ const sessionCsrf: ContentGuide = {
   ],
 };
 
-const tenantApp = `import { createApp, createModule } from '@tupik/core';
-import { getTenantId, tenant } from '@tupik/middleware';
-import { z } from 'zod';
-import { auth, db } from './services';
-
-type User = { id: string };
-type Workspace = { id: string; role: 'owner' | 'member' };
-declare module '@tupik/core' {
-  interface TupikRegister {
-    principal: User;
-  }
-}
-
-const workspaces = tenant<Workspace>({
-  from: 'header', // «x-workspace-id by default|x-workspace-id por padrão»
-  verify: async (ctx, workspaceId) => {
-    // «authenticate, run once and reused by access|authenticate, rodado uma vez e reaproveitado pelo access»
-    const user = await ctx.getPrincipal();
-    // «no membership: 403 TENANT_FORBIDDEN|sem vínculo: 403 TENANT_FORBIDDEN»
-    return user === null ? null : db.membership(user.id, workspaceId);
-  },
-});
-
-type Ctx = Parameters<typeof workspaces.get>[0];
-// «the verified id; required: true (default) guarantees it|o id verificado; required: true (padrão) garante que existe»
-const tenantId = (ctx: Ctx): string => {
-  const id = getTenantId(ctx);
-  if (id === undefined) throw new Error('tenant() did not run');
-  return id;
-};
-const isOwner = (ctx: Ctx) => workspaces.get(ctx)?.role === 'owner';
-
-const projects = createModule('/projects')
-  .use(workspaces)
-  .access('authenticated')
-  .get('/', {
-    // «every query takes the verified tenant id|toda consulta recebe o id verificado do tenant»
-    handler: (ctx) => db.projects(tenantId(ctx)),
-  })
-  .get('/:id', {
-    schema: { params: z.object({ id: z.string() }) },
-    handler: async (ctx) => (await db.project(tenantId(ctx), ctx.params.id)) ?? ctx.status(404).json({ code: 'NOT_FOUND' }),
-  })
-  .delete('/:id', {
-    schema: { params: z.object({ id: z.string() }) },
-    access: isOwner,
-    handler: async (ctx) => {
-      await db.deleteProject(tenantId(ctx), ctx.params.id);
-      return ctx.status(204).text('');
-    },
-  });
-
-export default createApp({ authenticate: (ctx) => auth.userFromRequest(ctx.req) }).register(projects);`;
-
 const multiTenant: ContentGuide = {
   slug: 'recipes/multi-tenant',
   lead: l(
@@ -247,51 +121,6 @@ const multiTenant: ContentGuide = {
   ],
 };
 
-const webhooksApp = `import { createApp, createModule } from '@tupik/core';
-import { D1TtlStore, idempotency, rateLimit, webhookSignature } from '@tupik/middleware';
-import { z } from 'zod';
-import { auth, payments } from './services';
-
-// «run D1TtlStore.schema() once as a migration|rode D1TtlStore.schema() uma vez como migration»
-const seen = new D1TtlStore({ database: (env) => (env as Env).DB });
-
-const Event = z.object({ id: z.string(), type: z.string(), data: z.unknown() });
-
-const webhooks = createModule('/webhooks')
-  .use(
-    webhookSignature({
-      preset: 'stripe', // «stripe-signature: t=...,v1=..., 300 s window|stripe-signature: t=...,v1=..., janela de 300 s»
-      secret: STRIPE_WEBHOOK_SECRET,
-      store: seen, // «a repeated event id answers 200 { duplicate: true }|um id de evento repetido responde 200 { duplicate: true }»
-    }),
-  )
-  .post('/stripe', {
-    // «no user here: the signature is the authentication|não há usuário aqui: a assinatura é a autenticação»
-    access: 'public',
-    schema: { body: Event },
-    handler: async (ctx) => {
-      if (ctx.body.type === 'checkout.session.completed') await payments.markPaid(ctx.body.id, ctx.body.data);
-      return { received: true };
-    },
-  });
-
-const api = createModule('/payments')
-  .use(rateLimit({ windowMs: 60_000, limit: 30, trust: 'cloudflare' }))
-  .use(
-    idempotency({
-      store: seen,
-      required: true, // «no Idempotency-Key: 400|sem Idempotency-Key: 400»
-      principal: async (ctx) => (await ctx.getPrincipal())?.id, // «the user, not a header|o usuário, não um header»
-    }),
-  )
-  .post('/', {
-    access: 'authenticated',
-    schema: { body: z.object({ amount: z.number().int().positive() }) },
-    handler: async (ctx) => ctx.status(201).json(await payments.create(ctx.principal.id, ctx.body.amount)),
-  });
-
-export default createApp({ authenticate: (ctx) => auth.userFromRequest(ctx.req) }).register(webhooks).register(api);`;
-
 const webhooks: ContentGuide = {
   slug: 'recipes/webhooks',
   lead: l(
@@ -330,7 +159,7 @@ const webhooks: ContentGuide = {
       list(
         l(
           '<code>KVTtlStore</code> can race: two copies of the same delivery may both run. Use <code>D1TtlStore</code> or <code>MemoryTtlStore</code>, where <code>add</code> is atomic.',
-          'O <code>KVTtlStore</code> pode correr em paralelo: duas cópias da mesma entrega podem rodar. Use <code>D1TtlStore</code> ou <code>MemoryTtlStore</code>, onde o <code>add</code> é atômico.',
+          'O <code>KVTtlStore</code> pode ter condição de corrida: duas cópias da mesma entrega podem rodar. Use <code>D1TtlStore</code> ou <code>MemoryTtlStore</code>, onde o <code>add</code> é atômico.',
         ),
         l(
           'A Hono or proxy layer that reads the body first breaks the signature. The bytes must reach the middleware untouched.',

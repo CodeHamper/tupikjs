@@ -150,9 +150,44 @@ describe('field builders', () => {
     expect(problem(boolean(), 'maybe')).toBe('must be true or false');
   });
 
+  it('boolean rejects prototype names instead of reading Object.prototype', () => {
+    for (const raw of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) expect(problem(boolean(), raw)).toBe('must be true or false');
+  });
+
+  it('url takes protocols written without the colon', () => {
+    expect(parseOne(url({ protocols: ['https'] }), 'https://example.test')).toBe('https://example.test');
+    expect(problem(url({ protocols: ['https'] }), 'http://example.test')).toBe('must be a https: URL');
+  });
+
+  it('an optional variable named like an Object.prototype member is missing, not the inherited value', () => {
+    const env = defineEnv({ constructor: string({ optional: true }), toString: string({ optional: true }) }).parse({});
+    expect(env.constructor).toBeUndefined();
+    expect(env.toString).toBeUndefined();
+  });
+
+  it('a variable named __proto__ is kept as an own value', () => {
+    const shape = { ['__proto__']: string({ optional: true }) };
+    const env = defineEnv(shape).parse({ ['__proto__']: 'kept' } as Record<string, unknown>);
+    expect(Object.getPrototypeOf(env)).toBe(Object.prototype);
+    expect(Object.hasOwn(env, '__proto__')).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(env, '__proto__')?.value).toBe('kept');
+  });
+
   it('url accepts the listed protocols', () => {
     expect(parseOne(url({ protocols: ['postgres:'] }), 'postgres://db/app')).toBe('postgres://db/app');
     expect(problem(url(), 'not a url')).toBe('must be a valid URL');
+  });
+
+  it('url matches protocols whatever the case of the listed names', () => {
+    expect(parseOne(url({ protocols: ['HTTPS:'] }), 'https://example.test')).toBe('https://example.test');
+  });
+
+  it('string pattern with g or y flags validates every value, not every other one', () => {
+    for (const pattern of [/^[a-z]+$/g, /^[a-z]+$/y]) {
+      const field = string({ pattern });
+      expect(parseOne(field, 'abc')).toBe('abc');
+      expect(parseOne(field, 'def')).toBe('def');
+    }
   });
 
   it('oneOf keeps the literal union and a default', () => {

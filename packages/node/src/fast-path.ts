@@ -24,6 +24,12 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
 /** Same registry key as `READ_BODY_ONCE` in `@tupik/core`: the engine reads the body once, without a tee. */
 const READ_BODY_ONCE = Symbol.for('tupik.readBodyOnce');
 
+/**
+ * Methods whose requests carry no body on the server, whatever their headers say (RFC 9110 §9.3). Shared by
+ * `@tupik/node` and the uWS driver, so both drop the body of a GET, HEAD or OPTIONS the same way.
+ */
+export const BODYLESS_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 /** Stateless (no `stream: true`), so one instance serves every request. */
 const UTF8 = new TextDecoder();
 
@@ -263,7 +269,9 @@ export class NodeRequest implements RequestLike {
   /** Multipart/urlencoded parsing is delegated to a native `Request` (rare path). */
   async formData(): Promise<FormData> {
     const bytes = await this.bytes();
-    return new Request(this.url, { method: this.method, headers: this.headers, body: bytes }).formData();
+    // GET and HEAD cannot carry a body, not even an empty one: a native Request rejects it.
+    const bodyless = this.method === 'GET' || this.method === 'HEAD';
+    return new Request(this.url, { method: this.method, headers: this.headers, ...(bodyless ? {} : { body: bytes }) }).formData();
   }
 
   /**
@@ -292,6 +300,8 @@ export class NodeRequest implements RequestLike {
   toRequest(): Request {
     // `duplex` is required by fetch for stream bodies but missing from the DOM lib.
     const init: RequestInit & { duplex?: 'half' } = { method: this.method, headers: this.headers, signal: this.signal };
+    // Bodyless methods never carry one on the server (see `BODYLESS_METHODS`); a native Request rejects it.
+    if (BODYLESS_METHODS.has(this.method)) return new Request(this.url, init);
     if (this.#bytes !== undefined) {
       if (this.#used) throw new TypeError('Request: Body has already been consumed.');
       init.body = this.#bytes.slice();

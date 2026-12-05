@@ -1,3 +1,5 @@
+import { assertReconnectNumber, clampDelay } from './reconnect-delay.js';
+
 export type WebSocketEventType = 'open' | 'message' | 'close' | 'error';
 export type WebSocketListener = (event: unknown) => void;
 
@@ -15,9 +17,9 @@ export type WebSocketConstructor = new (url: string, protocols?: string | string
 export interface WebSocketReconnectOptions {
   /** Consecutive reconnects without an `open` before giving up. Default unlimited. */
   maxAttempts?: number;
-  /** First delay, doubled on each attempt. Default 500 ms. */
+  /** First delay, doubled on each attempt. Default 500 ms. Floor 100 ms. */
   baseDelayMs?: number;
-  /** Delay ceiling. Default 30000 ms. */
+  /** Delay ceiling. Default 30000 ms. `Infinity` is clamped to the timer maximum. */
   maxDelayMs?: number;
 }
 
@@ -30,10 +32,19 @@ export interface WebSocketOptions {
 
 const EVENT_TYPES: readonly WebSocketEventType[] = ['open', 'message', 'close', 'error'];
 
+/** Hands a listener's exception to the host without rethrowing it into the socket or the reconnect timer. */
+function reportListenerError(error: unknown): void {
+  const report = (globalThis as { reportError?: (error: unknown) => void }).reportError;
+  if (report !== undefined) report(error);
+  else console.error(error);
+}
+
 /**
  * Socket that reopens after an unexpected `close`. Listeners added here survive
  * reconnects (they see every `close`, including the ones that trigger a retry);
  * `close()` stops reconnecting for good. `send` goes to the current socket.
+ * A listener that throws is reported and the others still run, so a reconnect
+ * is never skipped.
  */
 export class ReconnectingWebSocket implements WebSocketLike {
   readonly #open: () => WebSocketLike;
@@ -43,8 +54,13 @@ export class ReconnectingWebSocket implements WebSocketLike {
   #attempts = 0;
   #closed = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  /** Incremented per opened socket: events from a replaced socket must not schedule another reconnect. */
+  #generation = 0;
 
   constructor(open: () => WebSocketLike, options: WebSocketReconnectOptions = {}) {
+    assertReconnectNumber('baseDelayMs', options.baseDelayMs);
+    assertReconnectNumber('maxDelayMs', options.maxDelayMs);
+    assertReconnectNumber('maxAttempts', options.maxAttempts);
     this.#open = open;
     this.#options = options;
     this.#socket = this.#connect();
@@ -70,24 +86,50 @@ export class ReconnectingWebSocket implements WebSocketLike {
     this.#listeners.get(type)?.delete(listener);
   }
 
+  #emit(type: WebSocketEventType, event: unknown): void {
+    for (const listener of this.#listeners.get(type) ?? []) {
+      try {
+        listener(event);
+      } catch (error) {
+        reportListenerError(error);
+      }
+    }
+  }
+
   #connect(): WebSocketLike {
+    const generation = ++this.#generation;
     const socket = this.#open();
     if (socket.addEventListener === undefined) throw new TypeError('WebSocket reconnect needs addEventListener');
     for (const type of EVENT_TYPES) {
       socket.addEventListener(type, (event) => {
-        if (type === 'open') this.#attempts = 0;
-        for (const listener of this.#listeners.get(type) ?? []) listener(event);
-        if (type === 'close') this.#schedule();
+        const current = generation === this.#generation;
+        if (type === 'open' && current) this.#attempts = 0;
+        this.#emit(type, event);
+        if (type === 'close' && current) this.#schedule();
       });
     }
     return socket;
   }
 
   #schedule(): void {
+    // One timer at most: a second scheduled reconnect must replace the first, or the first would reopen after close().
+    clearTimeout(this.#timer);
     if (this.#closed || this.#attempts >= (this.#options.maxAttempts ?? Infinity)) return;
-    const delay = Math.min((this.#options.baseDelayMs ?? 500) * 2 ** this.#attempts, this.#options.maxDelayMs ?? 30_000);
+    const backoff = (this.#options.baseDelayMs ?? 500) * 2 ** this.#attempts;
+    const delay = clampDelay(Math.min(backoff, this.#options.maxDelayMs ?? 30_000));
     this.#attempts += 1;
-    this.#timer = setTimeout(() => { this.#socket = this.#connect(); }, delay);
+    this.#timer = setTimeout(() => this.#reconnect(), delay);
+  }
+
+  #reconnect(): void {
+    if (this.#closed) return;
+    // A throwing constructor (e.g. an invalid URL) must not escape the timer: report it and keep retrying.
+    try {
+      this.#socket = this.#connect();
+    } catch (error) {
+      this.#emit('error', error);
+      this.#schedule();
+    }
   }
 }
 

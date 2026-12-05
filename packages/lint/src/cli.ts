@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { FORMATTERS, type OutputFormat } from './format.js';
 import { lintFiles, loadConfig } from './lint.js';
 import { RULES } from './rules/index.js';
@@ -64,7 +65,7 @@ export async function runLintCli(argv: readonly string[], io: CliIo = {}): Promi
   }
   const result = await lintFiles(patterns, { cwd, config });
   const report = FORMATTERS[format](result);
-  if (output) await writeFile(output, report);
+  if (output) await writeFile(resolve(cwd, output), report);
   else stdout(report);
   return result.errorCount > 0 ? 1 : 0;
 }

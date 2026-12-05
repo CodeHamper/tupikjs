@@ -1,9 +1,22 @@
 ---
 import T from './T.astro';
-import { measured } from '../data/home';
+import { measured, type Measured } from '../data/home';
+
+/** Quatro fatos principais numa linha e os demais numa linha menor: nenhuma grade fica com buraco. */
+const groups = [
+  { facts: measured.filter((fact) => fact.featured), secondary: false },
+  { facts: measured.filter((fact) => !fact.featured), secondary: true },
+];
+
+/** Comando, ambiente e data em linhas próprias, em vez de um bloco corrido. */
+const conditionParts = (fact: Measured) => {
+  const en = fact.condition.en.split(' · ');
+  const pt = fact.condition.pt.split(' · ');
+  return en.map((part, index) => ({ en: part, pt: pt[index] ?? part }));
+};
 ---
 
-<section class="metrics section--data" id="benchmarks" aria-labelledby="metrics-title">
+<section class="metrics" id="benchmarks" aria-labelledby="metrics-title">
   <header class="section-head">
     <h2 id="metrics-title"><T en="Measured, not promised" pt="Medido, não prometido" /></h2>
   </header>
@@ -13,16 +26,22 @@ import { measured } from '../data/home';
       pt="Medido no Node 24.21.0 em 2026-12-01, numa máquina sob carga. O comando fica sob cada valor: rode e compare."
     />
   </p>
-  <ul class="metrics__grid">
-    {
-      measured.map((fact) => (
-        <li class="metric" data-measured="true">
-          <span class="metric__value"><T en={fact.value.en} pt={fact.value.pt} /></span>
-          <span class="metric__label"><T en={fact.label.en} pt={fact.label.pt} /></span>
-          <span class="metric__condition">{fact.condition}</span>
-        </li>
-      ))
-    }
-  </ul>
+  {
+    groups.map((group) => (
+      <ul class:list={['metrics__grid', { 'metrics__grid--secondary': group.secondary }]}>
+        {group.facts.map((fact) => (
+          <li class="metric" data-measured="true">
+            <span class="metric__value"><T en={fact.value.en} pt={fact.value.pt} /></span>
+            <span class="metric__label"><T en={fact.label.en} pt={fact.label.pt} /></span>
+            <span class="metric__condition">
+              {conditionParts(fact).map((part) => (
+                <span class="metric__condition-part"><T en={part.en} pt={part.pt} /></span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    ))
+  }
   <p class="section__more"><a href="/docs/performance/"><T en="How we measure" pt="Como medimos" /> →</a></p>
 </section>
