@@ -1,6 +1,6 @@
 {
   "name": "@tupik/edge",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Edge adapter for Tupik: Cloudflare Workers, Deno and any fetch-handler runtime.",
   "license": "MIT",
   "keywords": [

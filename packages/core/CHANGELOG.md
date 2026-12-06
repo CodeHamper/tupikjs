@@ -1,5 +1,27 @@
 # @tupik/core
 
+## 1.5.0
+
+### Minor Changes
+
+- 26eb247: Second review, batch 1 (core, schema, middleware, Hono):
+  
+  - `@tupik/core`: data classes reach dictionaries: Zod `record`, `map`, `set`, `catchall` and `pipe`, Valibot `record`, `map`, `set`, `pipe` and `lazy`, JSON Schema `additionalProperties` and `patternProperties`. A secret under a dictionary is removed from the response (`settings.*.token`). New `app.matches(request)`: true when a route answers the method and path. A refused `register` (duplicate route) registers nothing from that call. `Partitioned` cookies also require `SameSite=None` and `Path=/`, as CHIPS asks. A relative request URL routes by its path, and a `?` after `#` is no query.
+  - `@tupik/schema`: a composite shape (array, object) omits an `undefined` property, as `JSON.stringify` does, instead of sending `null`.
+  - `@tupik/middleware`: `MemoryStore` at its `maxEntries` answers a new key 429 instead of evicting a live key. `rateLimit` rejects a non-finite `windowMs` or `limit`. Numeric options (`cors.maxAge`, `compress.threshold`, `jwt.clockToleranceSec`, `signJwt.expiresInSec`, `idempotency`, `webhookSignature`, `captcha.timeoutMs`, `MemoryStore.sweepIntervalMs`) throw at creation when `NaN` or `Infinity`. `Vary: *` absorbs other names. `logger` logs an `HttpError`'s status.
+  - `@tupik/hono`: `fallthrough` no longer replaces the app's `notFound`. Unmatched requests (no path, or a method the path does not declare) go to the next Hono handler whatever the registration order, using `app.matches`.
+- 26eb247: Export `compileResponseShaper` (with the `ResponseShaper` and `ShaperOptions` types), so packages built on the core, such as `@tupik/pages`, cut page props with the same rules as API responses: undeclared fields dropped and `secret` fields never sent.
+  
+  Fix: an object with `toJSON` (an ORM entity, a class instance) in a response is now cut by what `toJSON` returns. Before, it was kept whole, so undeclared fields its `toJSON` added were sent; a primitive result such as a Date's ISO string is unchanged.
+- 26eb247: `parseCookies` returns a record without a prototype: `cookies.constructor` and other inherited names are `undefined`, and `__proto__` is an ordinary cookie name.
+  
+  New `@tupik/lint` rule `tupik/no-dynamic-key-write` (warn): flags `obj[key] = value` with a key taken from the request (body, query, params, headers, cookies, their copies and loops over them) and `Object.assign` or deep merge helpers with request data as a source, which allow prototype pollution through `__proto__`.
+
+### Patch Changes
+
+- 26eb247: Faster request path: `ctx.query` reads the text between `?` and `#` with `URLSearchParams` instead of building a `URL` (about half the cost, same decoding, and it now also works for a relative request URL), and the method is only uppercased when it is not already `GET`, `POST`, `PUT` or `DELETE`.
+- 26eb247: Review fixes in the core. An `onSend` hook that throws now reaches `onError` and answers 500 (or the `onError` response) instead of rejecting `app.fetch`. An `onRequest` hook that answers early releases the unread body clone. A `HEAD` response cancels the streamed body it drops. Data-class walks follow schemas up to 256 levels (was 32, which silently skipped secret fields deeper down); a deeper schema is refused at registration. `pathnameOf` ignores a `/` inside the query. `isJsonContentType` matches the media type only, case-insensitively. Context `set-cookie` headers are not duplicated. `serializeCookie` refuses `partitioned` without `secure`. The schema serializer omits `undefined` under a `null` shape and does not encode arrays as objects.
+
 ## 1.4.1
 
 ### Patch Changes

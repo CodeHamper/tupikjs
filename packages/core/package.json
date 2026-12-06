@@ -1,6 +1,6 @@
 {
   "name": "@tupik/core",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Zero-dependency core of the Tupik TypeScript framework: Radix Tree router, typed modules, middleware pipeline and app engine on Web Standards.",
   "license": "MIT",
   "keywords": [

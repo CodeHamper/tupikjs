@@ -1,6 +1,6 @@
 {
   "name": "@tupik/env",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Environment validated at startup for Tupik: typed variables, secrets that never reach logs and Cloudflare bindings checked by shape. Zero dependencies.",
   "license": "MIT",
   "keywords": [

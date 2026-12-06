@@ -1,5 +1,30 @@
 # @tupik/openapi
 
+## 1.5.0
+
+### Minor Changes
+
+- 26eb247: Second review of the client and the OpenAPI helpers:
+  
+  - `@tupik/client`: a `*name` or bare `*` wildcard in a path is interpolated from `params`, encoded per segment; `.` and `..` segments and missing params throw. Inherited object members (`params.toString`) are not read as values.
+  - `@tupik/client`: a retry whose failed response body cannot be cancelled still retries.
+  - `@tupik/client`: `GET` and `HEAD` calls take no `body` in the types, matching the runtime.
+  - `@tupik/client`: WebSocket reconnect: a listener that throws no longer skips the reconnect, a duplicate `close` no longer leaves a timer that reopens the socket after `close()`, and delays are validated (NaN and negative throw `RangeError`) and floored at 100 ms, as SSE already was.
+  - `@tupik/client`: `connectSse` validates `reconnect.delayMs` and `maxAttempts` the same way.
+  - `@tupik/client`: `streamSse` accepts CR-only and CRLF line endings (a CRLF split across chunks counts once), and `id`/`retry` persist across the events that follow them, as the WHATWG spec requires. Events carry the last `id` and `retry` seen.
+  - `@tupik/openapi`: `snapshotContract` records a route that inherits the document-level security as `(inherited)` instead of `[]`, and `[]` only for no auth. The diff no longer reports a change against a snapshot taken without a resolver. Baselines taken before this change show one `security-changed` for each inherited route: regenerate them once.
+  - `@tupik/openapi`: `buildDataMap` reports config keys (`METHOD /path`) that match no route as `unmatchedConfig`, shown in the Markdown and JSON report.
+
+### Patch Changes
+
+- 26eb247: Review fixes. `@tupik/client`: `connectSse` releases the response body before it throws on an HTTP error or a non event-stream response; a `retry:` value is honoured only when it is all digits and reconnect delays are kept between 100 ms and the timer maximum (a `retry: 0` no longer busy-loops); a throwing WebSocket constructor during reconnect is reported to `error` listeners and retried instead of crashing the process; a body passed to `GET` or `HEAD` is refused instead of silently dropped. `@tupik/openapi`: named wildcards (`/files/*path`) become `{path}` path parameters; `Accept`, `Content-Type` and `Authorization` are no longer emitted as header parameters; public routes declare `security: []`, so the document-level requirement does not reach them; `defineSubjectRequests` refuses `access: { auth: 'optional' }`; `parseDataMapConfig` rejects `routes` keys that are not `METHOD /path`; CLI errors and usage go to stderr (new `stderr` option, default `console.error`) so stdout stays clean for piped output.
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+  - @tupik/core@1.5.0
+
 ## 1.4.1
 
 ### Patch Changes

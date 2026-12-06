@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HELP, parseArgs, run } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { DEFAULT_PAGES_THEME, PAGES_NOTICE, PAGES_THEMES, PREVIEW_RANGE, renderPages } from '../pages-starter/index.js';
+import { DEFAULT_PAGES_THEME, PAGES_NOTICE, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import { TUPIK_RANGE } from '../templates.js';
 
@@ -205,10 +205,10 @@ describe('pages starter sources', () => {
     };
     expect(Object.keys(pkg.scripts)).toEqual(expect.arrayContaining(['dev', 'build', 'start', 'test']));
     expect(pkg.dependencies['@tupik/core']).toBe(TUPIK_RANGE);
-    for (const name of ['pages', 'ui', 'ui-blocks']) {
+    for (const [name, range] of [['pages', PAGES_RANGE], ['ui', UI_RANGE], ['ui-blocks', UI_RANGE]] as const) {
       const workspace = JSON.parse(await readFile(new URL('../../../' + name + '/package.json', import.meta.url), 'utf8')) as { version: string };
       expect(pkg.dependencies['@tupik/' + name]).toBe('^' + workspace.version);
-      expect(pkg.dependencies['@tupik/' + name]).toBe(PREVIEW_RANGE);
+      expect(pkg.dependencies['@tupik/' + name]).toBe(range);
     }
   });
 

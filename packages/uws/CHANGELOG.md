@@ -1,5 +1,37 @@
 # @tupik/uws
 
+## 1.5.0
+
+### Patch Changes
+
+- 26eb247: Adapter fixes from the review:
+  
+  - `@tupik/uws`: a response that fails after its status line is sent closes the connection instead of appending a second response (a 500 or 413 JSON) to the body. Parity with `@tupik/node`.
+  - `@tupik/uws`: a request body the handler never reads is drained after the app answers, so `bodyLimit` still answers 413 and keep-alive stays usable.
+  - `@tupik/node`: the default `onError` logs the error name only, not its message or stack, matching `@tupik/uws` and `@tupik/edge`.
+  - `@tupik/node`: `NodeRequest.formData()` no longer throws on GET and HEAD requests.
+  - `@tupik/node`: WebSocket frames that arrive in many reads are joined once per frame instead of on every read.
+  - `@tupik/hono`: a mount without `fallthrough` no longer falls through to Hono routes when another mount of the same app enabled it.
+- 26eb247: Adapter fixes from the second review (uWS, node, Bun, edge):
+  
+  - `@tupik/uws`: `close()` also drops the idle keep-alive connections (a request on one of them after `close()` now fails) and ends in-flight responses with `Connection: close`. Calling it twice is safe.
+  - `@tupik/uws`: a request body the app stops reading before its end closes the connection once the response is out, as `@tupik/node` does. The body limit can no longer be left unenforced on a socket that stays open.
+  - `@tupik/uws`: a GET, HEAD or OPTIONS request with a body is served as bodyless (it used to answer 500 to a plain `fetch` app).
+  - `@tupik/uws`: the headers of an idle stream (SSE) go out before its first chunk, as on `@tupik/node`.
+  - `@tupik/node`: a GET, HEAD or OPTIONS `NodeRequest` converts to a native `Request` without its body, instead of throwing. The bodyless rule is exported as `requestHasBody`, shared with the uWS driver.
+  - `@tupik/node`: a crashed cluster worker is respawned after a backoff (100 ms, doubling up to 5 s), and the primary stops respawning after 10 consecutive deaths without a listening worker.
+  - `@tupik/bun`: `serveBun` forwards every other `Bun.serve` option (`tls`, `idleTimeout`, `maxRequestBodySize`...); the returned server exposes `port`.
+  - `@tupik/edge`: a throwing `onError` of a queue consumer no longer aborts the rest of the batch.
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+  - @tupik/node@1.5.0
+  - @tupik/core@1.5.0
+
 ## 1.4.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@tupik/infra",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Universal production building blocks for Tupik: pluggable storage, structured JSON logger and duck-typed OpenTelemetry tracing.",
   "license": "MIT",
   "keywords": [

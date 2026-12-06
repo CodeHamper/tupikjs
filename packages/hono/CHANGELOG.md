@@ -1,5 +1,30 @@
 # @tupik/hono
 
+## 1.5.0
+
+### Patch Changes
+
+- 26eb247: Adapter fixes from the review:
+  
+  - `@tupik/uws`: a response that fails after its status line is sent closes the connection instead of appending a second response (a 500 or 413 JSON) to the body. Parity with `@tupik/node`.
+  - `@tupik/uws`: a request body the handler never reads is drained after the app answers, so `bodyLimit` still answers 413 and keep-alive stays usable.
+  - `@tupik/node`: the default `onError` logs the error name only, not its message or stack, matching `@tupik/uws` and `@tupik/edge`.
+  - `@tupik/node`: `NodeRequest.formData()` no longer throws on GET and HEAD requests.
+  - `@tupik/node`: WebSocket frames that arrive in many reads are joined once per frame instead of on every read.
+  - `@tupik/hono`: a mount without `fallthrough` no longer falls through to Hono routes when another mount of the same app enabled it.
+- 26eb247: Second review, batch 1 (core, schema, middleware, Hono):
+  
+  - `@tupik/core`: data classes reach dictionaries: Zod `record`, `map`, `set`, `catchall` and `pipe`, Valibot `record`, `map`, `set`, `pipe` and `lazy`, JSON Schema `additionalProperties` and `patternProperties`. A secret under a dictionary is removed from the response (`settings.*.token`). New `app.matches(request)`: true when a route answers the method and path. A refused `register` (duplicate route) registers nothing from that call. `Partitioned` cookies also require `SameSite=None` and `Path=/`, as CHIPS asks. A relative request URL routes by its path, and a `?` after `#` is no query.
+  - `@tupik/schema`: a composite shape (array, object) omits an `undefined` property, as `JSON.stringify` does, instead of sending `null`.
+  - `@tupik/middleware`: `MemoryStore` at its `maxEntries` answers a new key 429 instead of evicting a live key. `rateLimit` rejects a non-finite `windowMs` or `limit`. Numeric options (`cors.maxAge`, `compress.threshold`, `jwt.clockToleranceSec`, `signJwt.expiresInSec`, `idempotency`, `webhookSignature`, `captcha.timeoutMs`, `MemoryStore.sweepIntervalMs`) throw at creation when `NaN` or `Infinity`. `Vary: *` absorbs other names. `logger` logs an `HttpError`'s status.
+  - `@tupik/hono`: `fallthrough` no longer replaces the app's `notFound`. Unmatched requests (no path, or a method the path does not declare) go to the next Hono handler whatever the registration order, using `app.matches`.
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+  - @tupik/core@1.5.0
+
 ## 1.4.1
 
 ### Patch Changes
