@@ -1,0 +1,33 @@
+# @tupik/ui
+
+## 0.1.0
+
+### Minor Changes
+
+- 26eb247: Tupik UI, first release: `@tupik/ui` (tokens, components, layout and utilities in one CSS file, with an optional script), `@tupik/ui-motion` (entrances, stagger, scroll and micro animations), `@tupik/ui-charts` (SVG charts as a web component), `@tupik/ui-icons` (stroke icon sprite) and `@tupik/ui-blocks` (ready sections and page templates). Docs at https://tupik.org/ui/.
+- 26eb247: Deduplication (redesign Task 7): motion has a single owner and marketing patterns have a single home. Hard removals at `0.0.0`, no compatibility aliases (author decision).
+  
+  `@tupik/ui` removals:
+  
+  - `marketing.css` left the package (`hero`, `hero-*`, `display`, `headline`, `lead`, `eyebrow`, `title`, `pill`, `section-header*`, `bento*`, `feature*`, `check-list`, `price-*`, `testimonial`, `stars`, `metric`, `cta-band*`, `footer*`, `logo-cloud`, `screenshot`, `browser-bar`, `text-gradient`, `text-highlight` are gone from `dist/ui.css` and `dist/classes.txt`). The `.prose .lead` rule and the `.cta-band` inverse-token overrides moved with them, rules unchanged.
+  - `.reveal` is gone (CSS and the `IntersectionObserver` block in `ui.js`): entrances belong to `@tupik/ui-motion` via `data-motion` (for example `data-motion="fade-up"`). Migration: delete the `reveal` class and add `data-motion`; content stays visible without JavaScript and under `prefers-reduced-motion`, as before.
+  - `.card-spotlight` is gone (`effects.css` and the pointermove block in `ui.js`), with no replacement: use the remaining effects (`border-beam`, `surface-glass`, `bg-*`) at most one per area.
+  
+  `@tupik/ui-blocks` is now the single home of those patterns: the moved stylesheet ships as `dist/blocks.css` (export `@tupik/ui-blocks/css`, class list in `dist/classes.txt`). Load it after `ui.css`:
+  
+  ```html
+  <link rel="stylesheet" href="https://tupik.org/ui/assets/ui.css">
+  <link rel="stylesheet" href="https://tupik.org/ui/assets/blocks.css">
+  ```
+  
+  The block/template validator now also rejects, citing file and class, any class that is not in `@tupik/ui` `dist/classes.txt`, `@tupik/ui-motion`, `@tupik/ui-charts` or this package's `src/blocks.css`.
+
+### Patch Changes
+
+- 26eb247: Dark theme: `--tk-fg-subtle` now reaches WCAG AA (4.5:1) on the canvas and on surfaces; it was 4.1:1 and 3.8:1.
+- 26eb247: Revisão dos pacotes de UI:
+  
+  - `@tupik/ui`: `data-open` não chama `showModal()` num `<dialog>` que já está aberto (lançava `InvalidStateError`).
+  - `@tupik/ui-charts`: o valor do ponto focado pelo teclado é anunciado numa região `aria-live` (o tooltip visual segue `aria-hidden`).
+  - `@tupik/ui-motion`: `destroy()` cancela os quadros dos contadores (mostrando o valor final) e remove as cópias do marquee; cópias de `<svg>` ficam `inert` como as de HTML.
+- 26eb247: A `.sidebar` on its own now shows at every width. Only `.app-shell > .sidebar` hides below 64rem and takes the full window height.

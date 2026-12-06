@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Tupik UI: a CSS framework with design tokens, components, layout primitives and utilities, written so AI agents produce polished interfaces. Zero dependencies.",
   "license": "MIT",
   "keywords": [

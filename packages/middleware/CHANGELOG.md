@@ -1,5 +1,35 @@
 # @tupik/middleware
 
+## 1.5.0
+
+### Minor Changes
+
+- 26eb247: Review fixes for the middlewares. Several defaults are now safer; the first three can change what a consumer observes:
+  
+  - `MemoryStore`: `maxEntries` defaults to 100 000 live keys (LRU eviction). Pass `maxEntries: Infinity` to keep unbounded growth.
+  - `helmet`: the default CSP adds `base-uri 'none'; form-action 'none'`, and the security headers now also apply to error responses (500, 405, and so on).
+  - `csrf`: the secret must be at least 32 bytes (UTF-8), the same floor as `jwt`; a shorter one throws at creation.
+  - `helmet`: `hsts.maxAge` must be a finite number of seconds, 0 or more, or it throws at creation.
+  - `jwt`: the 401 message is the generic `Invalid token`; the exact reason stays in `verifyJwt`'s result.
+  - `compress`: already-compressed media and archives (images other than SVG, audio, video, fonts, zip, PDF) are no longer gzipped, even with a declared `content-length`.
+  - `cors`, `helmet`, `rateLimit`: a network-error response (`Response.error()`, status 0) is returned as is instead of becoming a 500.
+  - `csrf`: a `cookieName` that names an `Object.prototype` member (for example `constructor`) no longer crashes the request.
+
+### Patch Changes
+
+- 26eb247: Second review, batch 1 (core, schema, middleware, Hono):
+  
+  - `@tupik/core`: data classes reach dictionaries: Zod `record`, `map`, `set`, `catchall` and `pipe`, Valibot `record`, `map`, `set`, `pipe` and `lazy`, JSON Schema `additionalProperties` and `patternProperties`. A secret under a dictionary is removed from the response (`settings.*.token`). New `app.matches(request)`: true when a route answers the method and path. A refused `register` (duplicate route) registers nothing from that call. `Partitioned` cookies also require `SameSite=None` and `Path=/`, as CHIPS asks. A relative request URL routes by its path, and a `?` after `#` is no query.
+  - `@tupik/schema`: a composite shape (array, object) omits an `undefined` property, as `JSON.stringify` does, instead of sending `null`.
+  - `@tupik/middleware`: `MemoryStore` at its `maxEntries` answers a new key 429 instead of evicting a live key. `rateLimit` rejects a non-finite `windowMs` or `limit`. Numeric options (`cors.maxAge`, `compress.threshold`, `jwt.clockToleranceSec`, `signJwt.expiresInSec`, `idempotency`, `webhookSignature`, `captcha.timeoutMs`, `MemoryStore.sweepIntervalMs`) throw at creation when `NaN` or `Infinity`. `Vary: *` absorbs other names. `logger` logs an `HttpError`'s status.
+  - `@tupik/hono`: `fallthrough` no longer replaces the app's `notFound`. Unmatched requests (no path, or a method the path does not declare) go to the next Hono handler whatever the registration order, using `app.matches`.
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+- Updated dependencies [26eb247]
+  - @tupik/core@1.5.0
+
 ## 1.4.1
 
 ### Patch Changes
