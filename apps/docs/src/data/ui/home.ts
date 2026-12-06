@@ -1,10 +1,11 @@
 import { l, type Localized } from '../i18n';
 import type { Benefit, CatalogItem, Fact, Heading } from '../landing';
+import { UI_VERSION } from './index';
 
 /** Conteúdo da página inicial do Tupik UI (/ui/). Textos curtos, sem travessão. */
 
 export const hero = {
-  pill: { badge: l('New', 'Novo'), label: l('Motion and charts packages', 'Pacotes de animação e gráficos'), href: '/ui/docs/motion/' },
+  pill: { badge: l('New', 'Novo'), label: l(`${UI_VERSION} on npm: five packages`, `${UI_VERSION} no npm: cinco pacotes`), href: '/ui/docs/getting-started/' },
   title: l('Interfaces that look designed.', 'Interfaces que parecem desenhadas.'),
   accent: l('From plain HTML.', 'Com HTML puro.'),
   lead: l(

@@ -125,9 +125,32 @@
   white-space: nowrap;
 }
 
-.downloads-table tbody tr:last-child th,
-.downloads-table tbody tr:last-child td {
+.downloads-table tbody:last-child tr:last-child th,
+.downloads-table tbody:last-child tr:last-child td {
   border-bottom: 0;
+}
+
+/* Cabeçalho de cada família (framework, UI): nome, versão, quantidade de pacotes e subtotal. */
+.downloads-table .downloads-table__group th,
+.downloads-table .downloads-table__group td {
+  background: color-mix(in srgb, var(--tk-primary) 7%, var(--tk-surface));
+  font-weight: 600;
+}
+.downloads-table__group a { margin-inline-end: 0.75rem; }
+.downloads-table__group code { margin-inline-end: 0.75rem; color: var(--tk-fg-muted); font-weight: 500; }
+.downloads-table__count { color: var(--tk-fg-muted); font-weight: 500; }
+.downloads-table__pending td { color: var(--tk-fg-muted); }
+.downloads-table__new {
+  display: inline-block;
+  margin-inline-end: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--tk-primary);
+  border-radius: 999px;
+  color: var(--tk-primary);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .downloads-table tbody tr:hover,
@@ -260,4 +283,10 @@
   .metrics__grid { grid-template-columns: 1fr; }
   .metric { padding-left: 0; border-top: 1px solid var(--tk-border); border-left: 0; }
   .metric:first-child { border-top: 0; }
+}
+
+/* Os totais da página de métricas viram uma coluna abaixo de 64rem: sem a borda lateral da grade de duas colunas. */
+@media (max-width: 64rem) {
+  .metrics-page__stats .metric { padding-left: 0; border-left: 0; border-top: 1px solid var(--tk-border); }
+  .metrics-page__stats .metric:first-child { border-top: 0; }
 }

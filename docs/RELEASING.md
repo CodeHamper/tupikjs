@@ -21,7 +21,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/lint` | ships the `tupik-lint` bin; depends on `oxc-parser` |
 | `@tupik/password` | ships the Argon2id `.wasm` and the `./workers` entry |
 | `create-tupik` | CLI only (`bin`), no `exports` |
-| `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); `0.0.0` in `package.json` and not yet on npm, so their first publish is manual (see "A new package") |
+| `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
 
 Never published: `@tupik/docs` (site) and `benchmarks` (both `private` and in `.changeset/config.json#ignore`).
 
@@ -99,9 +99,8 @@ Flow: **Version Packages pull request** (changesets/action).
 5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`, or "Re-run" in the Actions tab);
    it publishes only what is still missing. Tags are created on such a re-run too, so a run whose publish finished
    but whose tag push failed is recovered by the re-run. `changeset tag` creates only the missing tags.
-6. Until the five `@tupik/ui*` packages have their first publish (see "A new package"), every push to `main` that
-   finds them unpublished reports them as failed: `publish.mjs` lists them and the job exits 1. That is expected
-   until the manual first publish is done; the core packages are published in the same run.
+6. A brand-new package (see "A new package") is reported as failed by the run that first finds it unpublished:
+   `publish.mjs` lists it and the job exits 1, after publishing every other package.
 
 Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm (10.x, pinned in
 `packageManager`) does not support Trusted Publishing. Trusted Publishing needs npm CLI 11.5.1+ on Node 22.14+;
@@ -169,7 +168,6 @@ for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/u
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
   sleep 2
 done
-# The five @tupik/ui* packages must already exist on npm (first publish by hand, see "A new package").
 npm trust list @tupik/core   # check one
 ```
 
@@ -194,9 +192,6 @@ npm trust github <name> --repo CodeHamper/tupikjs --file release.yml --allow-pub
 
 From the next release on, CI publishes it like the others.
 
-**Pending now:** `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and `@tupik/ui-blocks` are
-`0.0.0` in `package.json` and return E404 on npm, so each one needs this first publish by hand, then its
-`npm trust` line. Until then the release job reports them as failed (see step 6 of "Release procedure").
 
 ### After the first successful CI release
 
