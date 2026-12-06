@@ -166,7 +166,8 @@ export default {
       'border-strong': 'oklch(1 0 0 / 0.15)',
       fg: 'var(--tk-neutral-50)',
       'fg-muted': 'var(--tk-neutral-400)',
-      'fg-subtle': 'var(--tk-neutral-500)',
+      // neutral-500 puro dava 4,1:1 no canvas e 3,8:1 nas superfícies; a mistura passa 4,5:1 nos dois e segue abaixo do fg-muted.
+      'fg-subtle': 'color-mix(in oklch, var(--tk-neutral-400) 40%, var(--tk-neutral-500))',
       primary: 'var(--tk-brand-500)',
       'primary-hover': 'var(--tk-brand-400)',
       'primary-soft': 'color-mix(in oklch, var(--tk-brand-500) 16%, transparent)',
