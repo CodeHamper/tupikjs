@@ -14,10 +14,12 @@ export type PagesTheme = (typeof PAGES_THEMES)[number];
 export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
 
 /**
- * `@tupik/pages`, `@tupik/ui` and `@tupik/ui-blocks` are not on npm yet; the range is their current workspace version
- * (a test pins it), so it moves with them once they are published.
+ * Ranges of the preview packages: each one is its current workspace version (a test pins them). `@tupik/pages`
+ * moves on its own; `@tupik/ui` and `@tupik/ui-blocks` share the UI lockstep version. The release script
+ * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
-export const PREVIEW_RANGE = '^0.0.0';
+export const PAGES_RANGE = '^0.0.0';
+export const UI_RANGE = '^0.1.0';
 
 export const PAGES_NOTICE =
   'Note: @tupik/pages is a preview and not on npm yet (neither are @tupik/ui and @tupik/ui-blocks).\n' +
@@ -70,9 +72,9 @@ function packageJson(name: string): string {
     dependencies: {
       '@tupik/core': TUPIK_RANGE,
       '@tupik/node': TUPIK_RANGE,
-      '@tupik/pages': PREVIEW_RANGE,
-      '@tupik/ui': PREVIEW_RANGE,
-      '@tupik/ui-blocks': PREVIEW_RANGE,
+      '@tupik/pages': PAGES_RANGE,
+      '@tupik/ui': UI_RANGE,
+      '@tupik/ui-blocks': UI_RANGE,
       preact: '^10.27.0',
       zod: '^4.6.7',
     },
