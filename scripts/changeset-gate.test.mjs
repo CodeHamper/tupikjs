@@ -37,6 +37,14 @@ test('every changed publishable package must be covered, not just one', () => {
   assert.equal(evaluateChangesetGate(files, { publicPackageOf, coveredPackages: ['@tupik/core', '@tupik/node'] }).ok, true);
 });
 
+test('a package of a fixed group is covered when the changeset names another package of the group', () => {
+  // The release PR of a fixed group bumps every package in it, even those no changeset names.
+  const files = ['packages/core/package.json', 'packages/node/CHANGELOG.md', '.changeset/brave-fox.md'];
+  const fixedGroups = [['@tupik/core', '@tupik/node'], ['@tupik/ui']];
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, coveredPackages: ['@tupik/node'], fixedGroups }).ok, true);
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, coveredPackages: ['@tupik/ui'], fixedGroups }).ok, false);
+});
+
 test('a changed private package needs no changeset', () => {
   assert.equal(evaluateChangesetGate(['packages/private/src/x.ts'], { publicPackageOf }).ok, true);
 });

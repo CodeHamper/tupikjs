@@ -27,14 +27,17 @@ export function changesetPackages(text) {
 
 /**
  * @param {readonly string[]} files repo-relative paths changed by the PR
- * @param {{ publicPackageOf?: (dir: string) => string | undefined, coveredPackages?: readonly string[] }} [options]
+ * @param {{ publicPackageOf?: (dir: string) => string | undefined, coveredPackages?: readonly string[], fixedGroups?: readonly (readonly string[])[] }} [options]
  *   publicPackageOf: npm name of a publishable package dir under packages/ (undefined when private or unknown).
  *   coveredPackages: names listed by the changesets the PR adds, edits or consumes.
+ *   fixedGroups: `fixed` of .changeset/config.json. A package in a group moves with the rest of it (the release PR
+ *   bumps them all), so naming one covers the whole group.
  */
-export function evaluateChangesetGate(files, { publicPackageOf = () => undefined, coveredPackages = [] } = {}) {
+export function evaluateChangesetGate(files, { publicPackageOf = () => undefined, coveredPackages = [], fixedGroups = [] } = {}) {
   const packageFiles = files.filter((f) => f.startsWith('packages/'));
   const changesets = files.filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md');
   const covered = new Set(coveredPackages);
+  for (const group of fixedGroups) if (group.some((name) => covered.has(name))) for (const name of group) covered.add(name);
   const touched = [...new Set(packageFiles.map((f) => f.split('/')[1]))];
   const uncovered = touched
     .map((dir) => publicPackageOf(dir))
@@ -48,6 +51,11 @@ function publicPackageNameOf(dir) {
   if (!existsSync(file)) return undefined;
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
   return manifest.private === true ? undefined : manifest.name;
+}
+
+/** Grupos `fixed` da config do changesets (vazio sem config). */
+function fixedGroupsOf(file) {
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).fixed ?? []) : [];
 }
 
 /** Pacotes nomeados pelos changesets que o PR toca; arquivos removidos são lidos do ref base. */
@@ -74,6 +82,7 @@ function main(argv) {
   const result = evaluateChangesetGate(files, {
     publicPackageOf: publicPackageNameOf,
     coveredPackages: coveredByChangesets(files, base),
+    fixedGroups: fixedGroupsOf('.changeset/config.json'),
   });
   if (result.ok) {
     console.log(result.packageFiles.length === 0
