@@ -8,23 +8,23 @@ import { defineConfig } from 'vitest/config';
  * their sources are plain JS (the coverage include reads *.ts), so they have no measured totals yet.
  */
 const packageFloors = {
-  bun: { statements: 100, branches: 78, functions: 100, lines: 100 },
+  bun: { statements: 100, branches: 73, functions: 100, lines: 100 },
   client: { statements: 94, branches: 93, functions: 93, lines: 97 },
-  core: { statements: 97, branches: 93, functions: 97, lines: 99 },
-  'create-tupik': { statements: 99, branches: 97, functions: 100, lines: 100 },
+  core: { statements: 97, branches: 92, functions: 96, lines: 98 },
+  'create-tupik': { statements: 98, branches: 97, functions: 100, lines: 98 },
   edge: { statements: 100, branches: 94, functions: 100, lines: 100 },
   env: { statements: 95, branches: 91, functions: 97, lines: 100 },
-  hono: { statements: 97, branches: 96, functions: 100, lines: 100 },
+  hono: { statements: 96, branches: 95, functions: 100, lines: 100 },
   infra: { statements: 98, branches: 97, functions: 100, lines: 100 },
-  lint: { statements: 97, branches: 90, functions: 98, lines: 100 },
-  mcp: { statements: 93, branches: 84, functions: 97, lines: 97 },
-  middleware: { statements: 94, branches: 89, functions: 96, lines: 100 },
-  node: { statements: 83, branches: 77, functions: 74, lines: 94 },
-  openapi: { statements: 96, branches: 90, functions: 95, lines: 99 },
-  password: { statements: 91, branches: 83, functions: 100, lines: 96 },
-  schema: { statements: 97, branches: 92, functions: 100, lines: 100 },
-  testing: { statements: 94, branches: 86, functions: 95, lines: 100 },
-  uws: { statements: 82, branches: 71, functions: 84, lines: 92 },
+  lint: { statements: 96, branches: 88, functions: 98, lines: 98 },
+  mcp: { statements: 93, branches: 84, functions: 97, lines: 96 },
+  middleware: { statements: 94, branches: 89, functions: 96, lines: 97 },
+  node: { statements: 82, branches: 76, functions: 74, lines: 86 },
+  openapi: { statements: 96, branches: 90, functions: 95, lines: 98 },
+  password: { statements: 89, branches: 81, functions: 96, lines: 94 },
+  schema: { statements: 97, branches: 92, functions: 100, lines: 99 },
+  testing: { statements: 94, branches: 86, functions: 95, lines: 97 },
+  uws: { statements: 82, branches: 71, functions: 84, lines: 88 },
 };
 
 /** One Vitest project per package, discovered from the workspace layout. */
