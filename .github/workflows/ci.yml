@@ -6,6 +6,9 @@ on:
     paths-ignore:
       - 'apps/docs/src/data/downloads.json'
   pull_request:
+  # Metrics dispatches CI on its metrics/update branch: main only accepts a commit whose required checks passed,
+  # and a push made with GITHUB_TOKEN does not start workflows by itself.
+  workflow_dispatch:
 
 permissions:
   contents: read
