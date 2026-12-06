@@ -1494,8 +1494,7 @@ npm run dev
 ```
 
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with three themes
-(`landing`, `blog`, `docs`). It is a preview: `@tupik/pages`, `@tupik/ui` and `@tupik/ui-blocks` are not on npm yet,
-and the CLI prints a notice saying so.
+(`landing`, `blog`, `docs`).
 
 Requires Node.js 22.12 or later.
 
@@ -2590,6 +2589,7 @@ definePage({
   load: (ctx) => data | Response,              // `ctx.redirect(...)` or any `Response` replaces the page
   component: (props) => VNode,                 // Preact component; `props` = schema output after the cut
   title: string | ((props) => string),         // document title (default: `createPages({ title })`)
+  head: PageHead | ((props) => PageHead),      // document head and `<html>` attributes (see below)
 });
 ```
 
@@ -2598,6 +2598,83 @@ definePage({
 - Cutting: undeclared fields are dropped; `secret` fields are removed; `classify(schema, { field: 'pii' | 'secret' })`
   marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
+
+## Page head and `<html>`
+
+```ts
+export default definePage({
+  access: 'public',
+  head: {
+    description: 'Server-rendered pages with Preact.',
+    canonical: 'https://tupik.org/pages',
+    alternates: [{ hreflang: 'pt-BR', href: 'https://tupik.org/pt/pages' }],
+    meta: [{ property: 'og:type', content: 'website' }],
+    styles: ['/pages.css'],
+    htmlAttrs: { lang: 'pt-BR', 'data-theme': 'dark' },
+  },
+  component: Page,
+});
+// or head: (props) => ({ ... })
+```
+
+- `description`, `canonical`, `alternates` and `meta` become meta and link tags in the head. `meta` accepts
+  `{ name, content }` or `{ property, content }`.
+- `styles` adds a `<link rel="stylesheet">` after the global `assets.styles`.
+- `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`.
+- `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
+  with `rel` validated `/^[a-z][a-z0-9 -]*$/`.
+- `scripts` is only allowed in the global `createPages({ head })`: `{ src, type?: 'module' }` or `{ inline }`; an
+  `inline` script has every `</` written as `<\/`. A page head that declares `scripts` is rejected.
+- Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/`; `definePage` rejects others, and a
+  function result is validated when the page renders.
+- A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs`.
+
+## Global head and `<html>` attributes
+
+```ts
+const pages = createPages({
+  pages,
+  lang: 'en',
+  htmlAttrs: { 'data-app': 'tupik' },
+  head: {
+    description: 'Shared description',
+    styles: ['/shared.css'],
+    links: [{ rel: 'icon', href: '/favicon.ico' }],
+    scripts: [{ src: '/analytics.js', type: 'module' }],
+  },
+});
+```
+
+- `createPages({ htmlAttrs })` is the global equivalent of `PageHead.htmlAttrs`; it is merged with the page one, and
+  the page wins. A `lang` in the page head wins over the global one and over `createPages({ lang })`.
+- `createPages({ head })` is a `PageHead` applied to every page. `description` and `canonical` from the page win; `alternates`,
+  `meta`, `styles`, `links` and `scripts` sum, global first.
+- `scripts` is only accepted here, because it is application code rather than page data.
+
+## CSS in an app
+
+Import the stylesheets in both the client and the server entry points so the same URLs end up in `assets.styles`:
+
+```ts
+// src/client.ts
+import './styles/global.css';
+import './styles/pages.css';
+
+// src/server.ts
+import './styles/global.css';
+import './styles/pages.css';
+import { createPages } from '@tupik/pages';
+
+export const pages = createPages({
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
+  assets: {
+    styles: ['/assets/global.css', '/assets/pages.css'],
+  },
+});
+```
+
+The Vite plugin collects the imported CSS into `virtual:tupik-pages/assets`, so `assets.styles` lists the built URLs and
+`renderPage` emits a `<link rel="stylesheet">` for each of them before the page's own `head.styles`.
 
 ## File routing
 
@@ -2652,9 +2729,16 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 // src/pages/_layout.tsx: wraps every page in pages/ and below; nested layouts wrap from the outside in
 import { defineLayout } from '@tupik/pages';
 
-export default defineLayout(({ children }) => <main>{children}</main>);
+export default defineLayout(({ children, page }) => (
+  <main data-title={page.title} data-path={page.path}>
+    {children}
+  </main>
+));
 ```
 
+- `page` is `{ title, path, params, props }`: the resolved title, the request path, the route params and the
+  loader output already cut to the props schema (`{}` for a static page). Layouts that only use `children` keep
+  working unchanged.
 - A `_layout.tsx` without a `defineLayout` default export is a plain shared component and is not applied.
 - `pages/_404.tsx` renders for `notFound()` in a loader or action and, with `app.register(pages).notFound(pages.notFound)`,
   for unknown URLs a browser asks for (`Accept: text/html`). API clients still get the JSON 404.
@@ -2707,6 +2791,58 @@ After `vite build`, the plugin imports the server bundle and writes each prerend
 pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ prerender: true })` for Workers when
 the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
 
+## Static files and `404.html`
+
+`createPages({ staticPaths })` adds paths produced by ordinary app routes to the static build:
+
+```ts
+const pages = createPages({
+  pages,
+  staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
+});
+app.get('/llms.txt', () => new Response('...'));
+```
+
+- A path with an extension is fetched from the app and written as bytes at the same path, with any content type
+  (`/llms.txt`, `/og/home.png`, `/docs/readme.md`).
+- A path without an extension must answer `200 text/html` and is written as `<path>/index.html`.
+- When the app has `_404`, the build also writes `404.html` by requesting an unknown path and accepting only a
+  404 HTML response.
+- `StaticFile` is `{ path, file, body, contentType }`; `body` is a `string` for HTML and a `Uint8Array` for other
+  files. `vite.ts` writes both.
+
+## Trailing slash
+
+```ts
+const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never'
+```
+
+- `'never'` (default): every canonical URL has no trailing slash; `/about/` answers `308` to `/about`. This is the
+  behaviour the site pilot relies on.
+- `'always'`: every canonical URL (except `/` and paths with an extension) ends with `/`; `/about` answers `308` to
+  `/about/`, preserving the query string. Applies to routes with parameters and to the catchall, whose parameter never
+  carries the trailing slash (`/docs/security/` gives `path = "security"`).
+- `LayoutPage.path` is the canonical path, and prerendered files, `404.html` and `sitemap.xml` use the canonical form
+  (`https://x.dev/about/` in the sitemap with `'always'`).
+
+## Redirects and sitemap
+
+```ts
+const pages = createPages({
+  pages,
+  redirects: { '/old': '/new', '/docs': 'https://tupik.org/guides' },
+  sitemap: { origin: 'https://tupik.org' },
+});
+```
+
+- Each redirect answers **GET** and **HEAD** with a **308** and a `Location` header.
+- The static build writes `_redirects` in `dist/client`, one `origin destination 308` line per redirect; Cloudflare
+  Pages and Netlify read it before the app.
+- `sitemap.xml` lists every prerendered page as an absolute URL, in a stable order. Files with an extension and
+  `404.html` are left out.
+- Origins and destinations are validated: a path starts with `/`, a destination may also be an absolute `https://`
+  URL, and nothing may contain spaces. `sitemap.origin` is an `https://` origin without a trailing slash or path.
+
 ## Dev panel
 
 With `dev: true` (or `overlay: true`), each page ends with a small panel: the access rule, who may post its form,
@@ -2725,6 +2861,25 @@ posts.all(); // [{ slug, data, html }]; posts.get('hello')
 Frontmatter is validated and cut to `schema` like page props (`secret` never leaves); every file is parsed once at
 startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`. `render` replaces
 the small built-in Markdown renderer.
+
+The built-in renderer covers paragraphs, headings, emphasis, inline and fenced code, links, images, flat lists,
+blockquotes and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup in
+cells). A `|` inside a cell, for example in code, is written `\|`, as in GFM. Raw HTML is always escaped, and link and
+image URLs accept only `http(s):`, `mailto:`, `#` and relative paths; anything else renders as text.
+
+Entries always carry `toc`, and headings get unique ASCII ids (accents removed, `-2`, `-3` after a repeat):
+
+```ts
+import { renderMarkdown, renderMarkdownWithToc } from '@tupik/pages/content';
+
+renderMarkdown('# Hello', { headingIds: true }); // <h1 id="hello">Hello</h1>
+const { html, toc } = renderMarkdownWithToc('# Hello\n\n## Install');
+toc; // [{ depth: 1, id: 'hello', text: 'Hello' }, { depth: 2, id: 'install', text: 'Install' }]
+```
+
+Pass `markdown: { headingIds: true }` to `defineCollection` for the same HTML; a custom `render` owns the HTML and
+leaves `toc` empty. `![A cat](/cat.png "Um gato")` becomes an image with `loading="lazy"`, `decoding="async"` and an
+optional `title`.
 
 ## Images (`@tupik/pages/image`)
 
@@ -2745,7 +2900,7 @@ the small built-in Markdown renderer.
 | `client` | `'src/client.ts'` | Client entry (island hydration). |
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
-| `prerender` | `target === 'node'` | Write the `prerender` pages to `dist/client` after the build. |
+| `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -2784,21 +2939,22 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `formLimit`, `origins`, `schemaConverter`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`). |
-| `defineLayout(C)` / `isLayout(v)` | Folder layout for `_layout.tsx`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`. |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
+| `defineLayout(C)` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
-| `prerenderPaths` / `renderStatic` / `fileOf` / `fillPattern` | Static generation pieces. |
-| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema. |
+| `prerenderPaths` / `renderStatic` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `markdown` options and a `toc` per entry. |
+| `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
-| `PageAssets`, `Page`, `PageProps`, `PageContext`, `LoaderResult`, … | Types. |
+| `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
 

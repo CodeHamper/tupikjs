@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HELP, parseArgs, run } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { DEFAULT_PAGES_THEME, PAGES_NOTICE, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages } from '../pages-starter/index.js';
+import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import { TUPIK_RANGE } from '../templates.js';
 
@@ -87,17 +87,11 @@ describe('create-tupik --template pages', () => {
     expect(c.out()).toContain('Created pages app (' + theme + ' theme)');
   });
 
-  it('prints the preview notice', async () => {
+  it('prints the next steps without a preview notice, now that the packages are on npm', async () => {
     const c = capture(cwd);
     expect(await run(['site', '-t', 'pages', '--theme', 'landing'], c.io)).toBe(0);
-    expect(c.out()).toContain('@tupik/pages is a preview and not on npm yet');
-    expect(c.out()).toContain(PAGES_NOTICE);
-  });
-
-  it('does not print the notice for the runtime templates', async () => {
-    const c = capture(cwd);
-    expect(await run(['api', '-t', 'node'], c.io)).toBe(0);
-    expect(c.out()).not.toContain('preview');
+    expect(c.out()).toContain('npm install');
+    expect(c.out()).not.toContain('not on npm');
   });
 
   it('defaults to landing when the theme answer is empty', async () => {

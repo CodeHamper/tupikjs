@@ -1,17 +1,21 @@
 import { compileResponseShaper } from '@tupik/core';
 import type { SchemaConverter, StandardSchemaV1 } from '@tupik/core';
 import { parseDocument } from './frontmatter.js';
-import { renderMarkdown } from './markdown.js';
+import { renderMarkdownWithToc } from './markdown.js';
+import type { MarkdownHeading, MarkdownOptions } from './markdown.js';
 
 export { parseDocument } from './frontmatter.js';
 export type { FrontmatterValue, ParsedDocument } from './frontmatter.js';
-export { renderMarkdown } from './markdown.js';
+export { renderMarkdown, renderMarkdownWithToc } from './markdown.js';
+export type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
 /** One content file: its slug (from the file name), the frontmatter after schema and cut, and the body as HTML. */
 export interface Entry<TData> {
   readonly slug: string;
   readonly data: TData;
   readonly html: string;
+  /** Headings of the rendered body; ids are always computed, and the HTML uses them unless `headingIds: false`. Empty when a custom `render` owns the HTML. */
+  readonly toc: readonly MarkdownHeading[];
 }
 
 export interface Collection<TData> {
@@ -31,6 +35,8 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   readonly drafts?: boolean;
   /** Body to HTML. Default: the built-in Markdown renderer, which escapes all raw HTML. */
   readonly render?: (body: string) => string;
+  /** Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here. */
+  readonly markdown?: MarkdownOptions;
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
 }
@@ -62,7 +68,7 @@ function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
  * Everything is parsed once, here, so a bad file fails at startup with its name.
  */
 export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
-  const render = options.render ?? renderMarkdown;
+  const render = options.render;
   const dev = options.dev ?? false;
   const shaper = compileResponseShaper(
     { 200: options.schema },
@@ -89,7 +95,12 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
     } catch (error) {
       throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
-    entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: render(body) });
+    if (render !== undefined) {
+      entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: render(body), toc: [] });
+    } else {
+      const document = renderMarkdownWithToc(body, options.markdown);
+      entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: document.html, toc: document.toc });
+    }
   }
   const sorted = [...entries.values()].sort(compareEntries);
   return {

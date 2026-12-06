@@ -2,6 +2,7 @@ import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { collectIslands, ISLAND_TAG } from './island.js';
+import { isSafeUrl } from './url.js';
 
 /** Files the HTML links: the client entry (only on pages with islands), always-on scripts and stylesheets. */
 export interface PageAssets {
@@ -12,6 +13,26 @@ export interface PageAssets {
   readonly styles?: readonly string[];
 }
 
+/** `<head>` tags and `<html>` attributes of one page. */
+export interface PageHead {
+  readonly description?: string;
+  readonly canonical?: string;
+  readonly alternates?: readonly { readonly hreflang: string; readonly href: string }[];
+  readonly meta?: readonly ({ readonly name: string; readonly content: string } | { readonly property: string; readonly content: string })[];
+  readonly styles?: readonly string[];
+  readonly htmlAttrs?: Readonly<Record<string, string>>;
+  readonly links?: readonly {
+    readonly rel: string;
+    readonly href: string;
+    readonly type?: string;
+    readonly as?: string;
+    readonly crossorigin?: '' | 'anonymous' | 'use-credentials';
+    readonly sizes?: string;
+    readonly media?: string;
+  }[];
+  readonly scripts?: readonly ({ readonly src: string; readonly type?: 'module' } | { readonly inline: string })[];
+}
+
 /** Pieces of one page, for a custom `document`. */
 export interface DocumentParts {
   readonly lang: string;
@@ -20,6 +41,8 @@ export interface DocumentParts {
   readonly head: string;
   /** The rendered page. */
   readonly body: string;
+  /** `<html>` attributes, already escaped, including `lang`. */
+  readonly htmlAttrs: string;
 }
 
 /** Escapes text for HTML content and attribute values. */
@@ -27,10 +50,164 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
+const HTML_ATTR_NAME = /^[a-z][a-z0-9-]*$/;
+
+export function assertHtmlAttrs(value: unknown, label: string): asserts value is Readonly<Record<string, string>> | undefined {
+  if (value === undefined) return;
+  if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`htmlAttrs\` must be an object`);
+  for (const [name, attr] of Object.entries(value)) {
+    if (!HTML_ATTR_NAME.test(name)) {
+      throw new TypeError(`${label}: invalid <html> attribute name "${name}"; use lowercase letters, digits and dashes`);
+    }
+    if (typeof attr !== 'string') throw new TypeError(`${label}: <html> attribute "${name}" must be a string`);
+  }
+}
+
+/** Validates a `head` value where it is declared or resolved. */
+export function validatePageHead(value: unknown, label = 'pages', options?: { readonly allowScripts?: boolean }): void {
+  if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`head\` must be an object or a function that returns one`);
+  const head = value as PageHead;
+  if (head.description !== undefined && typeof head.description !== 'string') throw new TypeError(`${label}: \`description\` must be a string`);
+  if (head.canonical !== undefined && (typeof head.canonical !== 'string' || !isSafeUrl(head.canonical))) {
+    throw new TypeError(`${label}: \`canonical\` must be an http(s) URL or a path on the site`);
+  }
+  if (head.styles !== undefined && (!Array.isArray(head.styles) || head.styles.some((href) => typeof href !== 'string' || !isSafeUrl(href)))) {
+    throw new TypeError(`${label}: \`styles\` must be an array, each an http(s) URL or a path on the site`);
+  }
+  if (head.alternates !== undefined) {
+    if (!Array.isArray(head.alternates)) throw new TypeError(`${label}: \`alternates\` must be an array`);
+    for (const alternate of head.alternates) {
+      if (typeof alternate?.hreflang !== 'string' || typeof alternate.href !== 'string' || !isSafeUrl(alternate.href)) {
+        throw new TypeError(`${label}: every alternate needs a string \`hreflang\` and an http(s) URL or a path on the site as \`href\``);
+      }
+    }
+  }
+  if (head.meta !== undefined) {
+    if (!Array.isArray(head.meta)) throw new TypeError(`${label}: \`meta\` must be an array`);
+    for (const meta of head.meta) {
+      const key = meta !== null && typeof meta === 'object' ? ('name' in meta ? meta.name : 'property' in meta ? meta.property : undefined) : undefined;
+      if (typeof key !== 'string' || typeof meta.content !== 'string') {
+        throw new TypeError(`${label}: every meta tag needs a string \`name\` or \`property\`, and \`content\``);
+      }
+    }
+  }
+  if (head.links !== undefined) {
+    if (!Array.isArray(head.links)) throw new TypeError(`${label}: \`links\` must be an array`);
+    for (const link of head.links) {
+      if (typeof link?.rel !== 'string' || !/^[a-z][a-z0-9 -]*$/.test(link.rel)) {
+        throw new TypeError(`${label}: invalid link \`rel\` "${String(link?.rel)}"; use lowercase letters, digits, spaces and dashes`);
+      }
+      if (typeof link?.href !== 'string') throw new TypeError(`${label}: every link needs a string \`href\``);
+      if (!isSafeUrl(link.href)) throw new TypeError(`${label}: link \`href\` must be an http(s) URL or a path on the site`);
+      if (link.type !== undefined && typeof link.type !== 'string') throw new TypeError(`${label}: link \`type\` must be a string`);
+      if (link.as !== undefined && typeof link.as !== 'string') throw new TypeError(`${label}: link \`as\` must be a string`);
+      if (link.crossorigin !== undefined && !['', 'anonymous', 'use-credentials'].includes(link.crossorigin)) {
+        throw new TypeError(`${label}: link \`crossorigin\` must be "", "anonymous" or "use-credentials"`);
+      }
+      if (link.sizes !== undefined && typeof link.sizes !== 'string') throw new TypeError(`${label}: link \`sizes\` must be a string`);
+      if (link.media !== undefined && typeof link.media !== 'string') throw new TypeError(`${label}: link \`media\` must be a string`);
+    }
+  }
+  if (head.scripts !== undefined) {
+    if (!options?.allowScripts) throw new TypeError(`${label}: \`scripts\` is only allowed in the global head of createPages`);
+    if (!Array.isArray(head.scripts)) throw new TypeError(`${label}: \`scripts\` must be an array`);
+    for (const script of head.scripts) {
+      if (typeof script !== 'object' || script === null) throw new TypeError(`${label}: every script must be an object`);
+      if ('src' in script) {
+        const src = (script as { src: unknown }).src;
+        if (typeof src !== 'string') throw new TypeError(`${label}: script \`src\` must be a string`);
+        if (!isSafeUrl(src)) throw new TypeError(`${label}: script \`src\` must be an http(s) URL or a path on the site`);
+        const type = (script as { type?: unknown }).type;
+        if (type !== undefined && type !== 'module') throw new TypeError(`${label}: script \`type\` must be "module"`);
+      } else if ('inline' in script) {
+        if (typeof (script as { inline: unknown }).inline !== 'string') throw new TypeError(`${label}: script \`inline\` must be a string`);
+      } else {
+        throw new TypeError(`${label}: every script needs \`src\` or \`inline\``);
+      }
+    }
+  }
+  assertHtmlAttrs(head.htmlAttrs, label);
+}
+
+/** The escaped `<html>` attributes of one page; a page `lang` wins over the site language. */
+export function htmlAttributes(lang: string, attrs: Readonly<Record<string, string>> | undefined): { readonly lang: string; readonly htmlAttrs: string } {
+  assertHtmlAttrs(attrs, 'pages');
+  const effective = attrs?.['lang'] ?? lang;
+  const entries: [string, string][] = [['lang', effective]];
+  for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (name !== 'lang') entries.push([name, value]);
+  }
+  return { lang: effective, htmlAttrs: entries.map(([name, value]) => ` ${name}="${escapeHtml(value)}"`).join('') };
+}
+
+/** Tags from a page `head`, already escaped. */
+function pageHeadTags(head: PageHead | undefined): string {
+  if (head === undefined) return '';
+  let tags = '';
+  if (head.description !== undefined) tags += `<meta name="description" content="${escapeHtml(head.description)}">`;
+  if (head.canonical !== undefined) tags += `<link rel="canonical" href="${escapeHtml(head.canonical)}">`;
+  for (const alternate of head.alternates ?? []) {
+    tags += `<link rel="alternate" hreflang="${escapeHtml(alternate.hreflang)}" href="${escapeHtml(alternate.href)}">`;
+  }
+  for (const meta of head.meta ?? []) {
+    const key = 'name' in meta ? `name="${escapeHtml(meta.name)}"` : `property="${escapeHtml(meta.property)}"`;
+    tags += `<meta ${key} content="${escapeHtml(meta.content)}">`;
+  }
+  for (const link of head.links ?? []) {
+    let tag = `<link rel="${escapeHtml(link.rel)}" href="${escapeHtml(link.href)}"`;
+    if (link.type !== undefined) tag += ` type="${escapeHtml(link.type)}"`;
+    if (link.as !== undefined) tag += ` as="${escapeHtml(link.as)}"`;
+    if (link.crossorigin !== undefined) tag += ` crossorigin="${escapeHtml(link.crossorigin)}"`;
+    if (link.sizes !== undefined) tag += ` sizes="${escapeHtml(link.sizes)}"`;
+    if (link.media !== undefined) tag += ` media="${escapeHtml(link.media)}"`;
+    tags += tag + '>';
+  }
+  for (const href of head.styles ?? []) tags += `<link rel="stylesheet" href="${escapeHtml(href)}">`;
+  for (const script of head.scripts ?? []) {
+    if ('inline' in script) {
+      tags += `<script>${script.inline.replace(/<\//g, '<\\/')}</script>`;
+    } else {
+      tags += `<script src="${escapeHtml(script.src)}"${script.type === 'module' ? ' type="module"' : ''}></script>`;
+    }
+  }
+  return tags;
+}
+
+/** Merges a global head into a page head: page scalars win, arrays sum global first. */
+export function mergePageHeads(global: PageHead | undefined, page: PageHead | undefined): PageHead | undefined {
+  if (global === undefined && page === undefined) return undefined;
+  const htmlAttrs = { ...(global?.htmlAttrs ?? {}), ...(page?.htmlAttrs ?? {}) };
+  const merged: {
+    description?: string;
+    canonical?: string;
+    alternates?: PageHead['alternates'];
+    meta?: PageHead['meta'];
+    styles?: PageHead['styles'];
+    htmlAttrs?: PageHead['htmlAttrs'];
+    links?: PageHead['links'];
+    scripts?: PageHead['scripts'];
+  } = {};
+  const description = page?.description ?? global?.description;
+  if (description !== undefined) merged.description = description;
+  const canonical = page?.canonical ?? global?.canonical;
+  if (canonical !== undefined) merged.canonical = canonical;
+  const alternates = [...(global?.alternates ?? []), ...(page?.alternates ?? [])];
+  if (alternates.length > 0) merged.alternates = alternates;
+  const meta = [...(global?.meta ?? []), ...(page?.meta ?? [])];
+  if (meta.length > 0) merged.meta = meta;
+  const styles = [...(global?.styles ?? []), ...(page?.styles ?? [])];
+  if (styles.length > 0) merged.styles = styles;
+  if (Object.keys(htmlAttrs).length > 0) merged.htmlAttrs = htmlAttrs;
+  const links = [...(global?.links ?? []), ...(page?.links ?? [])];
+  if (links.length > 0) merged.links = links;
+  if (global?.scripts !== undefined) merged.scripts = global.scripts;
+  return merged as PageHead;
+}
+
 /** The HTML shell around every page. */
 export function defaultDocument(parts: DocumentParts): string {
   return (
-    `<!doctype html><html lang="${escapeHtml(parts.lang)}"><head><meta charset="utf-8">` +
+    `<!doctype html><html${parts.htmlAttrs}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(parts.title)}</title>` +
     `<style>${ISLAND_TAG}{display:contents}</style>${parts.head}</head><body>${parts.body}</body></html>`
   );
@@ -41,6 +218,8 @@ export interface RenderOptions {
   readonly lang: string;
   readonly assets: PageAssets;
   readonly document: (parts: DocumentParts) => string;
+  /** Page-specific tags and `<html>` attributes. */
+  readonly pageHead?: PageHead;
   /** Extra tags for the head, already escaped (view transitions, speculation rules). */
   readonly head?: string;
   /** HTML added at the end of the body (the dev overlay). */
@@ -76,9 +255,11 @@ export function renderPage(component: ComponentType<never>, props: unknown, opti
   const { result: body, islands } = collectIslands(() => renderToString(h(component, props as never)));
   const { assets } = options;
   const scripts = [...(assets.always ?? []), ...(islands.size > 0 ? (assets.scripts ?? []) : [])];
+  const { lang, htmlAttrs } = htmlAttributes(options.lang, options.pageHead?.htmlAttrs);
   const head =
     (assets.styles ?? []).map((href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join('') +
+    pageHeadTags(options.pageHead) +
     scripts.map((src) => `<script type="module" src="${escapeHtml(src)}"></script>`).join('') +
     (options.head ?? '');
-  return options.document({ lang: options.lang, title: options.title, head, body: body + (options.after ?? '') });
+  return options.document({ lang, title: options.title, head, body: body + (options.after ?? ''), htmlAttrs });
 }

@@ -1,9 +1,9 @@
 {
   "name": "@tupik/pages",
   "version": "0.0.0",
-  "private": true,
   "description": "Pages on Tupik: file routes, Preact SSR and islands, with every loader behind access and data classes.",
   "license": "MIT",
+  "publishConfig": { "access": "public" },
   "keywords": ["tupik", "typescript", "ssr", "preact", "islands", "vite", "cloudflare-workers"],
   "homepage": "https://tupik.org/docs/pages/",
   "repository": {

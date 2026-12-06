@@ -1,8 +1,8 @@
 import { l, type Localized } from './i18n';
 
-/** Família de pacotes: o framework e a Tupik UI andam cada um numa linha de versão (`.changeset/config.json#fixed`). */
+/** Família de pacotes: o framework e a Tupik UI andam cada um numa linha de versão (`.changeset/config.json#fixed`); o Pages tem a sua. */
 export interface PackageFamily {
-  id: 'framework' | 'ui';
+  id: 'framework' | 'pages' | 'ui';
   name: Localized;
   href: string;
   /** O pacote pertence a esta família. */
@@ -10,7 +10,8 @@ export interface PackageFamily {
 }
 
 export const packageFamilies: readonly PackageFamily[] = [
-  { id: 'framework', name: l('Tupik framework', 'Tupik framework'), href: '/framework/', match: (name) => !name.startsWith('@tupik/ui') },
+  { id: 'framework', name: l('Tupik framework', 'Tupik framework'), href: '/framework/', match: (name) => !name.startsWith('@tupik/ui') && name !== '@tupik/pages' },
+  { id: 'pages', name: l('Tupik Pages', 'Tupik Pages'), href: '/pages/', match: (name) => name === '@tupik/pages' },
   { id: 'ui', name: l('Tupik UI', 'Tupik UI'), href: '/ui/', match: (name) => name.startsWith('@tupik/ui') },
 ];
 
@@ -33,3 +34,13 @@ export const publicPackages: readonly PublicPackage[] = Object.values(manifests)
   .filter((manifest) => manifest.private !== true)
   .map(({ name, version }) => ({ name, version }))
   .sort((a, b) => a.name.localeCompare(b.name));
+
+/** Versão de um pacote público do repositório (o selo "no npm" das landings). */
+export function versionOf(name: string): string {
+  const found = publicPackages.find((pkg) => pkg.name === name);
+  if (found === undefined) throw new Error(`packages: ${name} is not a public package of the repository`);
+  return found.version;
+}
+
+/** O pacote ainda não saiu da 0.0.0: as páginas dele mostram "prévia" até a primeira versão publicada. */
+export const isUnreleased = (name: string): boolean => versionOf(name) === '0.0.0';

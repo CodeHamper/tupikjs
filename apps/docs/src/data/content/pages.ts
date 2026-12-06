@@ -1,6 +1,7 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import * as snippet from './pages-snippets';
+import { isUnreleased } from '../packages';
 
 /** Página do @tupik/pages (Preact SSR + ilhas sobre rotas Tupik), espelho de packages/pages/README.md. */
 
@@ -13,10 +14,14 @@ const pages: ContentGuide = {
   sections: [
     section(
       l('What it does', 'O que faz'),
-      note(
-        'Preview: <code>@tupik/pages</code> is not on npm yet. The API below is the one in the repository and may still change before the first release.',
-        'Prévia: o <code>@tupik/pages</code> ainda não está no npm. A API abaixo é a do repositório e ainda pode mudar antes da primeira versão.',
-      ),
+      ...(isUnreleased('@tupik/pages')
+        ? [
+            note(
+              'Preview: <code>@tupik/pages</code> is not on npm yet. The API below is the one in the repository and may still change before the first release.',
+              'Prévia: o <code>@tupik/pages</code> ainda não está no npm. A API abaixo é a do repositório e ainda pode mudar antes da primeira versão.',
+            ),
+          ]
+        : []),
       list(
         l('File routes from <code>src/pages</code>, with params and wildcards.', 'Rotas por arquivo a partir de <code>src/pages</code>, com parâmetros e curingas.'),
         l(
@@ -72,11 +77,109 @@ const pages: ContentGuide = {
       ),
     ),
     section(
+      l('Page head and the html element', 'Head da página e o elemento html'),
+      p(
+        'A page can set its own head and <code>&lt;html&gt;</code> attributes, as an object or as a function of the cut props:',
+        'Uma página pode definir o próprio head e os atributos do <code>&lt;html&gt;</code>, como objeto ou como função das props cortadas:',
+      ),
+      code(
+        `head: {
+  description: 'Tupik Pages',
+  canonical: 'https://tupik.org/pages',
+  alternates: [{ hreflang: 'pt-BR', href: 'https://tupik.org/pt/pages' }],
+  meta: [{ property: 'og:type', content: 'website' }],
+  styles: ['/pages.css'],
+  htmlAttrs: { lang: 'pt-BR', 'data-theme': 'dark' },
+},`,
+        'src/pages/index.tsx',
+      ),
+      list(
+        l(
+          '<code>description</code>, <code>canonical</code>, <code>alternates</code> and <code>meta</code> become tags in the head; <code>meta</code> accepts <code>name</code> or <code>property</code>.',
+          '<code>description</code>, <code>canonical</code>, <code>alternates</code> e <code>meta</code> viram tags no head; <code>meta</code> aceita <code>name</code> ou <code>property</code>.',
+        ),
+        l('Page <code>styles</code> load after the global CSS.', 'Os <code>styles</code> da página carregam depois do CSS global.'),
+        l(
+          '<code>htmlAttrs</code> go on <code>&lt;html&gt;</code>; a <code>lang</code> there wins over <code>createPages</code>.',
+          '<code>htmlAttrs</code> vão no <code>&lt;html&gt;</code>; um <code>lang</code> ali vence o do <code>createPages</code>.',
+        ),
+        l(
+          'Every value is escaped. Attribute names use lowercase letters, digits and dashes; <code>definePage</code> refuses others.',
+          'Todo valor é escapado. Nomes de atributo usam letras minúsculas, dígitos e hífens; <code>definePage</code> recusa os demais.',
+        ),
+        l(
+          '<code>links</code> adds <code>&lt;link&gt;</code> tags (favicon, font preload, manifest); <code>rel</code> matches <code>/^[a-z][a-z0-9 -]*$/</code>.',
+          '<code>links</code> adiciona tags <code>&lt;link&gt;</code> (favicon, preload de fonte, manifest); <code>rel</code> segue <code>/^[a-z][a-z0-9 -]*$/</code>.',
+        ),
+        l(
+          '<code>scripts</code> is only allowed in the global <code>createPages({ head })</code>, as <code>{ src, type?: \'module\' }</code> or <code>{ inline }</code>; an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>. A page head that declares <code>scripts</code> is rejected.',
+          '<code>scripts</code> só é permitido no <code>createPages({ head })</code> global, como <code>{ src, type?: \'module\' }</code> ou <code>{ inline }</code>; script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>. Um head de página que declara <code>scripts</code> é recusado.',
+        ),
+      ),
+    ),
+    section(
+      l('Global head and html attributes', 'Head e atributos html globais'),
+      p(
+        'A global <code>htmlAttrs</code> and a global <code>head</code> apply to every page and merge with the page ones (the page wins for scalars; arrays sum, global first):',
+        'Um <code>htmlAttrs</code> global e um <code>head</code> global valem para toda página e se fundem com os da página (a página vence nos escalares; arrays somam, global primeiro):',
+      ),
+      code(
+        `createPages({
+  pages,
+  lang: 'en',
+  htmlAttrs: { 'data-app': 'tupik' },
+  head: {
+    description: 'Shared description',
+    styles: ['/shared.css'],
+    links: [{ rel: 'icon', href: '/favicon.ico' }],
+    scripts: [{ src: '/analytics.js', type: 'module' }],
+  },
+});`,
+        'src/server.ts',
+      ),
+      list(
+        l(
+          '<code>createPages({ trailingSlash })</code> sets the canonical URL policy: <code>\'never\'</code> (default) or <code>\'always\'</code>.',
+          '<code>createPages({ trailingSlash })</code> define a política de barra final canônica: <code>\'never\'</code> (padrão) ou <code>\'always\'</code>.',
+        ),
+        l(
+          'With <code>\'always\'</code>, <code>/about</code> answers <code>308</code> to <code>/about/</code> (query preserved); the catchall parameter never keeps the trailing slash.',
+          'Com <code>\'always\'</code>, <code>/about</code> responde <code>308</code> para <code>/about/</code> (query preservada); o parâmetro catchall nunca guarda a barra final.',
+        ),
+        l(
+          'Prerendered files, <code>404.html</code>, <code>sitemap.xml</code> and <code>LayoutPage.path</code> use the canonical form.',
+          'Arquivos prerenderizados, <code>404.html</code>, <code>sitemap.xml</code> e <code>LayoutPage.path</code> usam a forma canônica.',
+        ),
+      ),
+    ),
+    section(
+      l('CSS in an app', 'CSS em um app'),
+      p(
+        'Import the stylesheets in both the client and the server entry points; the built URLs go into <code>assets.styles</code>, and <code>renderPage</code> emits a <code>&lt;link rel="stylesheet"&gt;</code> for each before the page styles:',
+        'Importe as folhas no entry do cliente e do servidor; as URLs geradas vão em <code>assets.styles</code>, e <code>renderPage</code> emite um <code>&lt;link rel="stylesheet"&gt;</code> para cada uma antes dos estilos da página:',
+      ),
+      code(
+        `// src/client.ts and src/server.ts
+import './styles/global.css';
+import './styles/pages.css';
+
+const pages = createPages({
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
+  assets: { styles: ['/assets/global.css', '/assets/pages.css'] },
+});`,
+        'src/server.ts',
+      ),
+    ),
+    section(
       l('Layouts and error pages', 'Layouts e páginas de erro'),
       code(snippet.layoutSnippet, 'src/pages/_layout.tsx'),
       p(
         'A <code>_layout.tsx</code> that default-exports <code>defineLayout(...)</code> wraps every page in its folder and below; nested layouts wrap from the outside in. A plain shared component in <code>_layout.tsx</code> is left alone.',
         'Um <code>_layout.tsx</code> que exporta <code>defineLayout(...)</code> por padrão envolve toda página da pasta e abaixo; layouts aninhados envolvem de fora para dentro. Um componente comum em <code>_layout.tsx</code> fica como está.',
+      ),
+      p(
+        'The layout also receives <code>page</code> with the resolved <code>title</code>, the request <code>path</code>, the route <code>params</code> and the <code>props</code> already cut to the schema. A layout that only uses <code>children</code> keeps working unchanged.',
+        'O layout também recebe <code>page</code> com o <code>title</code> resolvido, o <code>path</code> da requisição, os <code>params</code> da rota e as <code>props</code> já cortadas ao schema. Um layout que só usa <code>children</code> continua funcionando sem mudança.',
       ),
       p(
         '<code>pages/_404.tsx</code> renders for <code>notFound()</code> and, with <code>app.notFound(pages.notFound)</code>, for any unknown URL a browser asks for. <code>pages/_500.tsx</code> renders when a page throws; the error is logged and its message never reaches the HTML. API clients keep the JSON answers.',
@@ -164,6 +267,78 @@ const pages: ContentGuide = {
     ),
 
     section(
+      l('Static files and 404.html', 'Arquivos estáticos e 404.html'),
+      p(
+        '<code>staticPaths</code> adds paths produced by ordinary app routes to the static build:',
+        '<code>staticPaths</code> adiciona ao build estático caminhos produzidos por rotas comuns do app:',
+      ),
+      code(
+        `createPages({
+  pages,
+  staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
+});`,
+        'src/app.ts',
+      ),
+      list(
+        l(
+          'A path with an extension is written as bytes at the same path, with any content type.',
+          'Um caminho com extensão é gravado em bytes no mesmo caminho, com qualquer tipo de conteúdo.',
+        ),
+        l(
+          'A path without an extension still needs a 200 HTML answer and becomes <code>&lt;path&gt;/index.html</code>.',
+          'Um caminho sem extensão ainda precisa de uma resposta 200 HTML e vira <code>&lt;path&gt;/index.html</code>.',
+        ),
+        l(
+          'With a <code>_404</code> page, the build also writes <code>404.html</code> by requesting an unknown path and accepting only a 404 HTML answer.',
+          'Com uma página <code>_404</code>, o build também grava <code>404.html</code> pedindo um caminho desconhecido e aceitando só uma resposta 404 HTML.',
+        ),
+        l(
+          '<code>StaticFile</code> has <code>path</code>, <code>file</code>, <code>body</code> and <code>contentType</code>; <code>body</code> is a string for HTML and bytes for other files.',
+          '<code>StaticFile</code> tem <code>path</code>, <code>file</code>, <code>body</code> e <code>contentType</code>; <code>body</code> é string para HTML e bytes para os demais arquivos.',
+        ),
+      ),
+    ),
+
+    section(
+      l('Markdown, redirects and sitemap', 'Markdown, redirecionamentos e sitemap'),
+      p(
+        'The built-in Markdown renderer handles GFM tables with per-column alignment, images with lazy loading, and unique heading ids. Raw HTML is escaped, and links or images accept only http, https, mailto, anchors and relative paths.',
+        'O renderizador Markdown embutido cobre tabelas GFM com alinhamento por coluna, imagens com carregamento preguiçoso e ids únicos de título. HTML cru é escapado, e links ou imagens aceitam apenas http, https, mailto, âncoras e caminhos relativos.',
+      ),
+      code(
+        `import { renderMarkdownWithToc } from '@tupik/pages/content';
+
+const { html, toc } = renderMarkdownWithToc('# Intro\\n\\n## Install');`,
+        'src/content.ts',
+      ),
+      p(
+        'A collection always carries <code>toc</code>, and the same options are available as <code>markdown</code>. Tables use a header row plus a separator such as <code>| --- | :---: |</code>.',
+        'Uma coleção sempre traz <code>toc</code>, e as mesmas opções ficam em <code>markdown</code>. Tabelas usam uma linha de cabeçalho mais um separador como <code>| --- | :---: |</code>.',
+      ),
+      code(
+        `createPages({
+  pages,
+  redirects: { '/old': '/new' },
+  sitemap: { origin: 'https://tupik.org' },
+});`,
+        'src/app.ts',
+      ),
+      list(
+        l(
+          'Each redirect answers GET and HEAD with a 308, and the static build writes <code>_redirects</code> for Cloudflare Pages and Netlify.',
+          'Cada redirecionamento responde GET e HEAD com 308, e o build estático grava <code>_redirects</code> para Cloudflare Pages e Netlify.',
+        ),
+        l(
+          '<code>sitemap.xml</code> lists every prerendered page as an absolute URL, without static files or <code>404.html</code>.',
+          '<code>sitemap.xml</code> lista cada página pré-renderizada como URL absoluta, sem arquivos estáticos nem <code>404.html</code>.',
+        ),
+        l(
+          'Origins are paths, destinations may also be absolute https URLs, and the sitemap origin has no trailing slash.',
+          'As origens são caminhos, os destinos também podem ser URLs https absolutas, e a origem do sitemap não tem barra final.',
+        ),
+      ),
+    ),
+    section(
       l('Vite plugin', 'Plugin do Vite'),
       table(
         l('tupikPages options', 'opções do tupikPages'),
@@ -173,7 +348,7 @@ const pages: ContentGuide = {
           ['<code>client</code>', '<code>src/client.ts</code>', l('Client entry that hydrates the islands.', 'Entrada do cliente que hidrata as ilhas.')],
           ['<code>outDir</code>', '<code>dist</code>', l('Client in <code>dist/client</code>, server in <code>dist/server/server.mjs</code>.', 'Cliente em <code>dist/client</code>, servidor em <code>dist/server/server.mjs</code>.')],
           ['<code>target</code>', '<code>node</code>', l('<code>node</code> or <code>workers</code> for the server build.', '<code>node</code> ou <code>workers</code> no build do servidor.')],
-          ['<code>prerender</code>', l('on for <code>node</code>', 'ligado no <code>node</code>'), l('Write the <code>prerender</code> pages as static HTML after the build.', 'Grava as páginas com <code>prerender</code> como HTML estático depois do build.')],
+          ['<code>prerender</code>', l('on for <code>node</code>', 'ligado no <code>node</code>'), l('Write <code>prerender</code> pages, <code>staticPaths</code> files and <code>404.html</code> after the build.', 'Grava páginas com <code>prerender</code>, arquivos de <code>staticPaths</code> e <code>404.html</code> depois do build.')],
         ],
       ),
       p(

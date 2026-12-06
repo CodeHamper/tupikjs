@@ -54,7 +54,7 @@ export const ogCards: readonly OgCard[] = [
     eyebrow: '$ npm install @tupik/pages',
     title: 'Pages that answer to the route. Secrets never reach the HTML.',
     subtitle: 'Server-rendered Preact with islands on Tupik routes: access on every page and loader data cut to the declared props.',
-    label: 'Pages · preview',
+    label: 'Pages',
   },
   {
     path: '/docs/',
