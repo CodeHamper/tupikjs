@@ -5,7 +5,8 @@ import { isRunnableDevEnvironment } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { clearPrerender, collectPrerenderPaths, renderStatic } from './prerender.js';
+import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, renderNotFound, renderStatic } from './prerender.js';
+import type { StaticFile } from './prerender.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -184,14 +185,20 @@ async function writePrerendered(out: string, log: (message: string) => void): Pr
   clearPrerender();
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
   const paths = await collectPrerenderPaths();
-  if (paths.length === 0) return;
+  const notFound = hasNotFoundPage();
+  const files: StaticFile[] = [];
   const handler = mod.default;
-  if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
-  const files = await renderStatic((request) => handler.fetch(request), paths);
+  if (paths.length > 0 || notFound) {
+    if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
+    files.push(...(await renderStatic((request) => handler.fetch(request), paths)));
+    if (notFound) files.push(await renderNotFound((request) => handler.fetch(request)));
+  }
+  files.push(...collectBuildFiles(files));
+  if (files.length === 0) return;
   for (const file of files) {
     const target = resolve(out, 'client', file.file);
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, file.html);
+    await writeFile(target, file.body);
   }
   log(`tupik-pages: prerendered ${files.length} page${files.length === 1 ? '' : 's'}`);
 }

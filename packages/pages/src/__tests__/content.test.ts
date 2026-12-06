@@ -249,3 +249,45 @@ describe('renderMarkdown', () => {
     expect(renderMarkdown('')).toBe('');
   });
 });
+
+describe('collection Markdown options', () => {
+  it('renders heading ids and exposes the table of contents of each entry', () => {
+    const posts = defineCollection({
+      schema: postSchema,
+      files: { 'guide.md': '---\ntitle: Guide\n---\n# Intro\n\n## Install\n' },
+      markdown: { headingIds: true },
+    });
+
+    const entry = posts.get('guide');
+
+    expect(entry?.html).toContain('<h1 id="intro">Intro</h1>');
+    expect(entry?.toc).toEqual([
+      { depth: 1, id: 'intro', text: 'Intro' },
+      { depth: 2, id: 'install', text: 'Install' },
+    ]);
+  });
+
+  it('honors headingIds: false while the toc keeps its ids', () => {
+    const posts = defineCollection({
+      schema: postSchema,
+      files: { 'guide.md': '---\ntitle: Guide\n---\n# Intro\n' },
+      markdown: { headingIds: false },
+    });
+
+    const entry = posts.get('guide');
+
+    expect(entry?.html).toBe('<h1>Intro</h1>');
+    expect(entry?.toc).toEqual([{ depth: 1, id: 'intro', text: 'Intro' }]);
+  });
+
+  it('still exposes a toc with a custom renderer, which owns the html', () => {
+    const posts = defineCollection({
+      schema: postSchema,
+      files: { 'guide.md': '---\ntitle: Guide\n---\n# Intro\n' },
+      render: (body) => `<article>${body}</article>`,
+    });
+
+    expect(posts.get('guide')?.html).toBe('<article># Intro\n</article>');
+    expect(posts.get('guide')?.toc).toEqual([]);
+  });
+});

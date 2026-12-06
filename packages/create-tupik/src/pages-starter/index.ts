@@ -14,16 +14,12 @@ export type PagesTheme = (typeof PAGES_THEMES)[number];
 export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
 
 /**
- * Ranges of the preview packages: each one is its current workspace version (a test pins them). `@tupik/pages`
+ * Ranges of the Pages and UI packages: each one is its current workspace version (a test pins them). `@tupik/pages`
  * moves on its own; `@tupik/ui` and `@tupik/ui-blocks` share the UI lockstep version. The release script
  * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
 export const PAGES_RANGE = '^0.0.0';
 export const UI_RANGE = '^0.1.0';
-
-export const PAGES_NOTICE =
-  'Note: @tupik/pages is a preview and not on npm yet (neither are @tupik/ui and @tupik/ui-blocks).\n' +
-  'npm install will work once they are published; until then link them from a checkout of the Tupik repository.\n';
 
 export function isPagesTheme(value: string): value is PagesTheme {
   return (PAGES_THEMES as readonly string[]).includes(value);
@@ -115,9 +111,6 @@ function readme(name: string, theme: PagesTheme): string {
 
 A [Tupik Pages](https://tupik.org/docs/pages/) site with the \`${theme}\` theme: ${THEME_SUMMARY[theme]}.
 Preact renders on the server, islands hydrate only where a page uses one, and the styles are [Tupik UI](https://tupik.org/ui/).
-
-> **Preview.** \`@tupik/pages\`, \`@tupik/ui\` and \`@tupik/ui-blocks\` are not on npm yet, so \`npm install\` works only
-> once they are published (or when they are linked from a checkout of the Tupik repository).
 
 \`\`\`sh
 npm install

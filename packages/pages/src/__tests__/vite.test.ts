@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -89,6 +89,83 @@ export default { fetch: (request) => new Response('<h1>' + new URL(request.url).
     expect(await readFile(join(root, 'pre', 'client', 'index.html'), 'utf8')).toBe('<h1>/</h1>');
     expect(await readFile(join(root, 'pre', 'client', 'about', 'index.html'), 'utf8')).toBe('<h1>/about</h1>');
     expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 2 pages');
+  });
+
+  it('writes assets as bytes and the _404 page as 404.html', async () => {
+    const plugin = resolved({ outDir: 'pre-assets' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-assets', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-assets', 'server', 'server.mjs'),
+      `const key = Symbol.for('tupik.pages.prerender');
+(globalThis[key] ??= []).push(async () => ['/llms.txt', '/og/home.png']);
+globalThis[Symbol.for('tupik.pages.notFound')] = { value: true };
+export default { fetch: (request) => {
+  const path = new URL(request.url).pathname;
+  if (path === '/llms.txt') return new Response('hello', { headers: { 'content-type': 'text/plain' } });
+  if (path === '/og/home.png') return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } });
+  return new Response('<h1>lost</h1>', { status: 404, headers: { 'content-type': 'text/html' } });
+} };`,
+    );
+    const info = vi.fn();
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info } } } };
+    await config.builder?.buildApp?.({ environments, build: vi.fn() } as never);
+
+    expect(await readFile(join(root, 'pre-assets', 'client', 'llms.txt'), 'utf8')).toBe('hello');
+    expect(await readFile(join(root, 'pre-assets', 'client', 'og', 'home.png'))).toEqual(Buffer.from([137, 80, 78, 71]));
+    expect(await readFile(join(root, 'pre-assets', 'client', '404.html'), 'utf8')).toBe('<h1>lost</h1>');
+    expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 3 pages');
+  });
+
+  it('writes the build files registered by the server entry, such as _redirects and sitemap.xml', async () => {
+    const plugin = resolved({ outDir: 'pre-site' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-site', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-site', 'server', 'server.mjs'),
+      `const prerender = Symbol.for('tupik.pages.prerender');
+(globalThis[prerender] ??= []).push(async () => ['/', '/about', '/llms.txt']);
+const build = Symbol.for('tupik.pages.buildFiles');
+(globalThis[build] ??= []).push(() => [{ path: '/_redirects', file: '_redirects', body: '/old /new 308\\n', contentType: 'text/plain' }]);
+(globalThis[build] ??= []).push((pages) => [{
+  path: '/sitemap.xml',
+  file: 'sitemap.xml',
+  body: pages.filter((page) => page.file.endsWith('index.html')).map((page) => page.path).join(','),
+  contentType: 'application/xml',
+}]);
+export default { fetch: (request) => {
+  const path = new URL(request.url).pathname;
+  return path === '/llms.txt'
+    ? new Response('hello', { headers: { 'content-type': 'text/plain' } })
+    : new Response('<h1>' + path + '</h1>', { headers: { 'content-type': 'text/html' } });
+} };`,
+    );
+    const info = vi.fn();
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info } } } };
+    await config.builder?.buildApp?.({ environments, build: vi.fn() } as never);
+
+    expect(await readFile(join(root, 'pre-site', 'client', '_redirects'), 'utf8')).toBe('/old /new 308\n');
+    expect(await readFile(join(root, 'pre-site', 'client', 'sitemap.xml'), 'utf8')).toBe('/,/about');
+    expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 5 pages');
+  });
+
+  it('writes those files even when there is no page to prerender', async () => {
+    const plugin = resolved({ outDir: 'pre-only-sitemap' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-only-sitemap', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-only-sitemap', 'server', 'server.mjs'),
+      `(globalThis[Symbol.for('tupik.pages.buildFiles')] ??= []).push(() => [
+  { path: '/sitemap.xml', file: 'sitemap.xml', body: '<urlset></urlset>', contentType: 'application/xml' },
+]);
+export default {};`,
+    );
+    const info = vi.fn();
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info } } } };
+    await config.builder?.buildApp?.({ environments, build: vi.fn() } as never);
+
+    expect(await readFile(join(root, 'pre-only-sitemap', 'client', 'sitemap.xml'), 'utf8')).toBe('<urlset></urlset>');
+    expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 1 page');
   });
 
   it('skips the write when nothing asked for it and refuses an entry without fetch', async () => {

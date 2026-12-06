@@ -34,8 +34,7 @@ npm run dev
 ```
 
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with three themes
-(`landing`, `blog`, `docs`). It is a preview: `@tupik/pages`, `@tupik/ui` and `@tupik/ui-blocks` are not on npm yet,
-and the CLI prints a notice saying so.
+(`landing`, `blog`, `docs`).
 
 Requires Node.js 22.12 or later.
 

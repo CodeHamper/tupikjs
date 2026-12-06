@@ -4,13 +4,15 @@ import { DEFAULT_FORM_LIMIT } from './action.js';
 import { layoutsFor, specialFiles } from './layouts.js';
 import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
-import { registerPrerender } from './prerender.js';
-import type { PrerenderTarget } from './prerender.js';
-import { defaultDocument, navigationHead } from './render.js';
-import type { DocumentParts, PageAssets, Prefetch } from './render.js';
+import { canonicalPath, registerBuildFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender.js';
+import type { PrerenderTarget, StaticPaths } from './prerender.js';
+import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
+import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
+import type { DocumentParts, PageAssets, PageHead, Prefetch } from './render.js';
 import { pageRoutes, relativeTo } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
 import type { PageHandlers, ServeSettings } from './serve.js';
+import { sitemapFile, validateSitemapOrigin } from './sitemap.js';
 
 export { notFound } from './serve.js';
 export { actionError, defineLayout, definePage, isActionError, isLayout, isPage } from './page.js';
@@ -19,6 +21,8 @@ export type {
   DataPage,
   FormState,
   Layout,
+  LayoutPage,
+  LayoutProps,
   LoaderResult,
   Page,
   PageAction,
@@ -31,12 +35,12 @@ export type {
 } from './page.js';
 export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
-export { defaultDocument, escapeHtml, navigationHead, renderPage } from './render.js';
-export type { DocumentParts, PageAssets, Prefetch, RenderOptions } from './render.js';
+export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
+export type { DocumentParts, PageAssets, PageHead, Prefetch, RenderOptions } from './render.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
-export { collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderStatic } from './prerender.js';
-export type { PrerenderTarget, StaticFile } from './prerender.js';
+export { canonicalPath, collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
+export type { PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */
@@ -47,6 +51,12 @@ export interface PagesOptions {
   readonly assets?: PageAssets;
   /** `<html lang>` (default `en`). */
   readonly lang?: string;
+  /** Canonical trailing slash policy for page URLs (default `never`). */
+  readonly trailingSlash?: 'always' | 'never';
+  /** Global `<html>` attributes merged into every page (page wins). */
+  readonly htmlAttrs?: Readonly<Record<string, string>>;
+  /** Global head applied to every page (page scalars win; arrays sum global first). */
+  readonly head?: PageHead;
   /** Default title for pages that declare none. */
   readonly title?: string;
   /** Custom HTML shell. */
@@ -65,6 +75,18 @@ export interface PagesOptions {
   readonly origins?: readonly string[];
   /** Standard Schema → JSON Schema, when the props schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
+  /** Extra paths served by ordinary app routes and written by the static build (`/llms.txt`, `/og/home.png`). */
+  readonly staticPaths?: StaticPaths;
+  /** Permanent redirects: each origin is a GET/HEAD route that answers 308, and the static build writes `_redirects`. */
+  readonly redirects?: Readonly<Record<string, string>>;
+  /** Write `sitemap.xml` with every prerendered page. */
+  readonly sitemap?: PagesSitemapOptions;
+}
+
+/** Sitemap generation for the static build. */
+export interface PagesSitemapOptions {
+  /** Absolute site origin, such as `https://tupik.org` (no trailing slash, path, query or fragment). */
+  readonly origin: string;
 }
 
 /** The pages module, with the handler that renders `_404` for unmatched browser requests. */
@@ -81,6 +103,17 @@ export type PagesModule = ModuleBuilder & {
  */
 export function createPages(options: PagesOptions): PagesModule {
   const root = options.root ?? '/pages/';
+  const trailingSlash = options.trailingSlash ?? 'never';
+  const globalHtmlAttrs = { ...(options.head?.htmlAttrs ?? {}), ...(options.htmlAttrs ?? {}) };
+  const globalHead: PageHead | undefined =
+    options.head !== undefined || Object.keys(globalHtmlAttrs).length > 0
+      ? {
+          ...(options.head ?? {}),
+          ...(Object.keys(globalHtmlAttrs).length > 0 ? { htmlAttrs: globalHtmlAttrs } : {}),
+        }
+      : undefined;
+  // One check covers the head and both sources of <html> attributes: validatePageHead checks htmlAttrs too.
+  if (globalHead !== undefined) validatePageHead(globalHead, 'createPages', { allowScripts: true });
   const settings: ServeSettings = {
     dev: options.dev ?? false,
     overlay: options.overlay ?? options.dev ?? false,
@@ -92,25 +125,74 @@ export function createPages(options: PagesOptions): PagesModule {
     formLimit: options.formLimit ?? DEFAULT_FORM_LIMIT,
     origins: options.origins ?? [],
     schemaConverter: options.schemaConverter,
+    trailingSlash,
+    ...(globalHead === undefined ? {} : { globalHead }),
   };
   const special = specialFiles(options.pages, root);
   const errorPage = (page: Page | undefined, file: string): PageHandlers | undefined =>
     page === undefined ? undefined : pageHandlers(page, file, layoutsFor(file, special.layouts), settings);
   const notFoundPage = errorPage(special.notFound, '_404.tsx');
   const serverErrorPage = errorPage(special.error, '_500.tsx');
+  if (notFoundPage !== undefined) registerNotFoundPage();
+  if (options.staticPaths !== undefined) registerStaticPaths(options.staticPaths);
   const module = createModule();
   const prerender: PrerenderTarget[] = [];
+  const routes = pageRoutes(Object.keys(options.pages), root);
 
-  for (const { file, pattern } of pageRoutes(Object.keys(options.pages), root)) {
+  if (options.redirects !== undefined) {
+    const entries = validateRedirects(options.redirects);
+    for (const { from } of entries) {
+      const page = routes.find((route) => route.pattern === from);
+      if (page !== undefined) throw new Error(`pages: redirect "${from}" has the same path as the page ${page.file}`);
+    }
+    for (const { from, to } of entries) {
+      const redirect = (): Response => redirectResponse(to);
+      module.get(from, { access: 'public', handler: redirect } as never);
+      module.head(from, { access: 'public', handler: redirect } as never);
+    }
+    if (entries.length > 0) registerBuildFiles(() => [redirectsFile(entries)]);
+  }
+  if (options.sitemap !== undefined) {
+    const origin = validateSitemapOrigin(options.sitemap.origin);
+    registerBuildFiles((pages) => [sitemapFile(origin, pages)]);
+  }
+
+  for (const { file, pattern } of routes) {
     const page = pageOf(options.pages[file], file);
-    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings);
-    module.get(pattern, { access: page.access, handler: (ctx: PageContext) => handlers.render(ctx) } as never);
+    const wildcard = pattern.includes('*');
+    const wildcardParam = wildcard ? pattern.slice(pattern.indexOf('*') + 1) : undefined;
+    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings, wildcardParam);
+    const canonicalPattern = wildcard ? pattern : canonicalPath(pattern, trailingSlash);
+    const otherPattern = wildcard
+      ? null
+      : trailingSlash === 'always'
+        ? (pattern === '/' ? null : pattern)
+        : (pattern === '/' ? null : pattern + '/');
+    // Both slash variants of a wildcard route match it, so send the non-canonical one to the canonical URL.
+    const render = (ctx: PageContext): Response | Promise<Response> => canonicalRedirect(ctx, trailingSlash) ?? handlers.render(ctx);
+    module.get(canonicalPattern, { access: page.access, handler: render } as never);
+    if (otherPattern !== null && otherPattern !== canonicalPattern) {
+      const location = canonicalLocation(otherPattern, trailingSlash);
+      if (location !== undefined) {
+        // 308 keeps the method and body: a form posted to the other variant reaches the canonical URL.
+        // A file path with a trailing slash is left alone (see canonicalPath): it is not a page address.
+        const redirect = (ctx: PageContext): Response => {
+          const response = canonicalRedirect(ctx, trailingSlash);
+          if (response === undefined) throw new PageNotFound();
+          return response;
+        };
+        module.get(otherPattern, { access: 'public', handler: redirect } as never);
+        module.head(otherPattern, { access: 'public', handler: redirect } as never);
+        if (handlers.post !== undefined) module.post(otherPattern, { access: 'public', handler: redirect } as never);
+      }
+    }
     if (handlers.post !== undefined) {
-      module.post(pattern, { access: page.action?.access ?? page.access, handler: handlers.post } as never);
+      const post = (ctx: PageContext): Response | Promise<Response> => canonicalRedirect(ctx, trailingSlash) ?? handlers.post!(ctx);
+      module.post(canonicalPattern, { access: page.action?.access ?? page.access, handler: post } as never);
     }
     if (page.prerender !== undefined && page.prerender !== false) prerender.push({ pattern, prerender: page.prerender });
   }
-  registerPrerender(prerender);
+  registerPrerender(prerender, trailingSlash);
 
   module.onError(async (error, ctx) => {
     const html = wantsHtml(ctx.req);
@@ -134,6 +216,23 @@ export function createPages(options: PagesOptions): PagesModule {
 /** A browser navigation asks for HTML; API clients and fetch calls do not. */
 function wantsHtml(request: { readonly method: string; readonly headers: Headers }): boolean {
   return (request.method === 'GET' || request.method === 'HEAD' || request.method === 'POST') && (request.headers.get('accept') ?? '').includes('text/html');
+}
+
+/**
+ * Canonical trailing-slash form of a path, or undefined when the path must stay as it is. A path that starts with `//`
+ * (a catch-all at the root matches `//evil.example/`) is never redirected: as a `location` it would leave the site.
+ */
+function canonicalLocation(pathname: string, trailingSlash: 'always' | 'never'): string | undefined {
+  if (pathname.startsWith('//')) return undefined;
+  const canonical = canonicalPath(pathname, trailingSlash);
+  return canonical === pathname ? undefined : canonical;
+}
+
+/** 308 to the canonical trailing-slash form of the request URL, keeping the query; undefined when it already is canonical. */
+function canonicalRedirect(ctx: PageContext, trailingSlash: 'always' | 'never'): Response | undefined {
+  const url = new URL(ctx.req.url);
+  const location = canonicalLocation(url.pathname, trailingSlash);
+  return location === undefined ? undefined : new Response(null, { status: 308, headers: { location: location + url.search } });
 }
 
 function pageOf(value: unknown, file: string): Page {

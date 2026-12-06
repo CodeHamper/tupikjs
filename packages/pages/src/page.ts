@@ -1,6 +1,8 @@
 import type { Access, StandardSchemaV1, TupikContext } from '@tupik/core';
 import { h } from 'preact';
 import type { ComponentChildren, ComponentType } from 'preact';
+import { validatePageHead } from './render.js';
+import type { PageHead } from './render.js';
 
 /** Props a page component receives: the loader output after the props schema cut it. */
 export type PageProps<TSchema extends StandardSchemaV1 | undefined> = TSchema extends StandardSchemaV1<unknown, infer TOut>
@@ -77,6 +79,8 @@ interface PageBase {
   readonly access: Access<Record<string, unknown>, never, unknown>;
   /** Document title, plain or from the props. */
   readonly title?: string | ((props: never) => string);
+  /** `<head>` tags and `<html>` attributes, plain or from the props. */
+  readonly head?: PageHead | ((props: never) => PageHead);
   /** Render to a static HTML file at build time (public pages only). */
   readonly prerender?: Prerender;
 }
@@ -89,6 +93,7 @@ export interface DataPage<TSchema extends StandardSchemaV1, TInput extends Stand
   readonly load: (ctx: PageContext) => LoaderResult<InputOf<TSchema>> | Promise<LoaderResult<InputOf<TSchema>>>;
   readonly component: ComponentType<PageProps<TSchema> & PageExtras>;
   readonly title?: string | ((props: PageProps<TSchema>) => string);
+  readonly head?: PageHead | ((props: PageProps<TSchema>) => PageHead);
 }
 
 /** A page without data: nothing to cut, so no props schema. */
@@ -99,6 +104,7 @@ export interface StaticPage<TInput extends StandardSchemaV1 = StandardSchemaV1> 
   readonly load?: undefined;
   readonly component: ComponentType<PageExtras>;
   readonly title?: string;
+  readonly head?: PageHead | (() => PageHead);
 }
 
 export type PageDefinition = DataPage<StandardSchemaV1> | StaticPage;
@@ -129,6 +135,7 @@ export function definePage(page: PageDefinition): Page {
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }
+  if (page.head !== undefined && typeof page.head !== 'function') validatePageHead(page.head, 'definePage');
   return Object.freeze({ ...page, [PAGE]: true as const });
 }
 
@@ -139,16 +146,34 @@ export function isPage(value: unknown): value is Page {
 
 const LAYOUT = Symbol.for('tupik.layout');
 
+/** What a layout knows about the page it wraps. */
+export interface LayoutPage {
+  /** Document title, after the page `title` and the site default are applied. */
+  readonly title: string;
+  /** Request path, such as `/users/7`. */
+  readonly path: string;
+  /** Route parameters of the page. */
+  readonly params: Record<string, string>;
+  /** Loader output after the props schema cut; `{}` for a page without data. */
+  readonly props: Record<string, unknown>;
+}
+
+/** Props of a layout component. */
+export interface LayoutProps {
+  readonly children?: ComponentChildren;
+  readonly page: LayoutPage;
+}
+
 /** Layout component, as `defineLayout` returns it. */
-export type Layout = ComponentType<{ readonly children?: ComponentChildren }> & { readonly [LAYOUT]: true };
+export type Layout = ComponentType<LayoutProps> & { readonly [LAYOUT]: true };
 
 /**
  * Declares the layout of a folder: default-export it from `_layout.tsx` and it wraps every page in that folder and
- * below it. Nested layouts wrap from the outside in.
+ * below it. Nested layouts wrap from the outside in. A layout that only uses `children` still fits.
  */
-export function defineLayout(component: ComponentType<{ readonly children?: ComponentChildren }>): Layout {
+export function defineLayout(component: ComponentType<LayoutProps>): Layout {
   if (typeof component !== 'function') throw new TypeError('defineLayout: pass a Preact component');
-  const layout = ((props: { readonly children?: ComponentChildren }) => h(component, props)) as Layout;
+  const layout = ((props: LayoutProps) => h(component, props)) as Layout;
   Object.defineProperty(layout, LAYOUT, { value: true });
   return layout;
 }

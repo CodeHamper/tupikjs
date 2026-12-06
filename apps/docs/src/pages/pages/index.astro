@@ -10,9 +10,12 @@ import PropsCut from '../../components/PropsCut.astro';
 import T from '../../components/T.astro';
 import { islandSnippet, userPage } from '../../data/content/pages-snippets';
 import { l } from '../../data/i18n';
+import { isUnreleased, versionOf } from '../../data/packages';
 import { deployTargets, EXAMPLE_URL, islandPoints, pageFeatures, pageStages, routeRows } from '../../data/pages-home';
 import '../../styles/landing.css';
 import '../../styles/pages-home.css';
+
+const preview = isUnreleased('@tupik/pages');
 ---
 
 <UiLayout
@@ -27,7 +30,11 @@ import '../../styles/pages-home.css';
 >
   <LandingHero
     layout="split"
-    pill={{ badge: l('Preview', 'Prévia'), label: l('@tupik/pages', '@tupik/pages'), href: '/docs/pages/' }}
+    pill={{
+      badge: preview ? l('Preview', 'Prévia') : l('New', 'Novo'),
+      label: preview ? l('@tupik/pages', '@tupik/pages') : l(`@tupik/pages ${versionOf('@tupik/pages')} is on npm`, `@tupik/pages ${versionOf('@tupik/pages')} no npm`),
+      href: '/docs/pages/',
+    }}
     title={l('Pages that answer to the route.', 'Páginas que respondem à rota.')}
     accent={l('Secrets never reach the HTML.', 'Segredo nunca chega ao HTML.')}
     lead={l(
@@ -37,10 +44,14 @@ import '../../styles/pages-home.css';
     primary={{ label: l('Read the guide', 'Ler o guia'), href: '/docs/pages/' }}
     secondary={{ label: l('See the example app', 'Ver o app de exemplo'), href: EXAMPLE_URL }}
     install="npm install @tupik/pages @tupik/core preact"
-    note={l(
-      'Preview: not on npm yet. The API is in the repository and may still change before the first release.',
-      'Prévia: ainda não está no npm. A API está no repositório e ainda pode mudar antes da primeira versão.',
-    )}
+    note={
+      preview
+        ? l(
+            'Preview: not on npm yet. The API is in the repository and may still change before the first release.',
+            'Prévia: ainda não está no npm. A API está no repositório e ainda pode mudar antes da primeira versão.',
+          )
+        : undefined
+    }
   >
     <PropsCut />
   </LandingHero>

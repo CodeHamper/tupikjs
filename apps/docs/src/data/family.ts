@@ -1,5 +1,6 @@
 import { l, type Localized } from './i18n';
 import type { Benefit, Fact, Product } from './landing';
+import { isUnreleased, versionOf } from './packages';
 import { UI_VERSION } from './ui';
 import { VERSION } from './site';
 
@@ -30,6 +31,10 @@ export const layers: readonly Layer[] = [
   { id: 'framework', name: 'Tupik framework', code: "get('/notes/:id', { access: { owner } })", guarantee: l('no route without an access rule', 'nenhuma rota sem regra de acesso') },
 ];
 
+/** Selo de versão: `v1.2.3 no npm`, ou "prévia" antes da primeira publicação. */
+const onNpm = (name: string): Localized =>
+  isUnreleased(name) ? l('preview', 'prévia') : l(`v${versionOf(name)} on npm`, `v${versionOf(name)} no npm`);
+
 export const products: readonly Product[] = [
   {
     id: 'framework',
@@ -49,7 +54,7 @@ export const products: readonly Product[] = [
     id: 'pages',
     name: 'Tupik Pages',
     icon: 'layout',
-    status: l('preview, not on npm yet', 'prévia, ainda fora do npm'),
+    status: onNpm('@tupik/pages'),
     tagline: l('Server-rendered pages and islands on Tupik routes.', 'Páginas no servidor e ilhas sobre rotas Tupik.'),
     points: [
       l('Every page declares who may see it', 'Toda página declara quem pode vê-la'),

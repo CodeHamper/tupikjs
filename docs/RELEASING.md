@@ -21,6 +21,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/lint` | ships the `tupik-lint` bin; depends on `oxc-parser` |
 | `@tupik/password` | ships the Argon2id `.wasm` and the `./workers` entry |
 | `create-tupik` | CLI only (`bin`), no `exports` |
+| `@tupik/pages` | the page framework (Preact SSR, islands, static build); its own version line, first published by hand at 0.1.0, released by CI since |
 | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
 
 Never published: `@tupik/docs` (site) and `benchmarks` (both `private` and in `.changeset/config.json#ignore`).

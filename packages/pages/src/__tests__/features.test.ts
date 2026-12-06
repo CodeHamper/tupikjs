@@ -193,6 +193,9 @@ describe('prerender', () => {
     expect(fileOf('/')).toBe('index.html');
     expect(fileOf('/about/')).toBe('about/index.html');
     expect(() => fileOf('/a/../b')).toThrow(/refusing/);
+    expect(() => fileOf('/a\\..\\b')).toThrow(/refusing/);
+    expect(() => fileOf('/og/home.png?v=1')).toThrow(/refusing/);
+    expect(() => fileOf('/docs#top')).toThrow(/refusing/);
   });
 
   it('renders HTML pages and fails on anything else', async () => {
@@ -200,7 +203,7 @@ describe('prerender', () => {
     const app = createApp().register(createPages({ pages: { '/pages/about.tsx': page } }));
     const [file] = await renderStatic((request) => app.fetch(request), ['/about']);
     expect(file?.file).toBe('about/index.html');
-    expect(file?.html).toContain('<h1>About</h1>');
+    expect(file?.body).toContain('<h1>About</h1>');
     await expect(renderStatic((request) => app.fetch(request), ['/missing'])).rejects.toThrow(/answered 404/);
   });
 

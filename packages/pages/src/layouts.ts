@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import type { ComponentType, VNode } from 'preact';
 import { isLayout, isPage } from './page.js';
-import type { Layout, Page } from './page.js';
+import type { Layout, LayoutPage, Page } from './page.js';
 import { relativeTo } from './routes.js';
 
 /** The special files next to the pages: folder layouts and the error pages of the root. */
@@ -53,10 +53,14 @@ export function layoutsFor(relative: string, layouts: ReadonlyMap<string, Layout
   return found;
 }
 
-/** The page component inside its layouts. */
-export function withLayouts<P>(component: ComponentType<P>, layouts: readonly Layout[]): ComponentType<P> {
+/** The page component inside its layouts, which receive the page they describe. */
+export function withLayouts<P>(component: ComponentType<P>, layouts: readonly Layout[], page: LayoutPage): ComponentType<P> {
   if (layouts.length === 0) return component;
-  return (props: P): VNode => layouts.reduceRight<VNode>((inner, layout) => h(layout, null, inner), h(component as ComponentType<object>, props as object));
+  return (props: P): VNode =>
+    layouts.reduceRight<VNode>(
+      (inner, layout) => h(layout, { page }, inner) as VNode,
+      h(component as ComponentType<object>, props as object) as VNode,
+    );
 }
 
 function defaultOf(mod: unknown): unknown {

@@ -3,7 +3,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLATES } from './templates.js';
 import type { ExampleName, TemplateName } from './templates.js';
-import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_NOTICE, PAGES_TEMPLATE, PAGES_THEMES, renderPages } from './pages-starter/index.js';
+import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_TEMPLATE, PAGES_THEMES, renderPages } from './pages-starter/index.js';
 import type { PagesTheme } from './pages-starter/index.js';
 
 export { EXAMPLES, TEMPLATES } from './templates.js';
@@ -248,7 +248,6 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
       'Created ' + (example !== undefined ? example + ' example' : template === PAGES_TEMPLATE ? 'pages app (' + (theme ?? DEFAULT_PAGES_THEME) + ' theme)' : template + ' app') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
         (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n',
     );
-    if (template === PAGES_TEMPLATE && example === undefined) io.stdout.write('\n' + PAGES_NOTICE);
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
