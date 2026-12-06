@@ -4,7 +4,7 @@ import type { ComponentType } from 'preact';
 import { assertSameOrigin, echoValues, readForm, validateForm } from './action.js';
 import { withLayouts } from './layouts.js';
 import type { Layout, LayoutPage, Page, PageContext, FormState } from './page.js';
-import { isActionError } from './page.js';
+import { isActionError, layoutHead } from './page.js';
 import { overlayHtml } from './overlay.js';
 import { mergePageHeads, renderPage, validatePageHead } from './render.js';
 import { canonicalPath } from './prerender.js';
@@ -83,7 +83,8 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
     const layoutPage: LayoutPage = { title, path: canonicalPath(new URL(ctx.req.url).pathname, settings.trailingSlash ?? 'never'), params: normalizedParams, props };
     const component = withLayouts(page.component as ComponentType<object>, layouts, layoutPage);
     const pageHead = headOf(props);
-    const mergedHead = mergePageHeads(settings.globalHead, pageHead);
+    const layoutHeads = layouts.map((layout) => layoutHead(layout, layoutPage));
+    const mergedHead = mergePageHeads(settings.globalHead, ...layoutHeads, pageHead);
     const html = renderPage(component as never, form === undefined ? props : { ...props, form }, {
       title,
       lang: settings.lang,

@@ -145,6 +145,7 @@ export function isPage(value: unknown): value is Page {
 }
 
 const LAYOUT = Symbol.for('tupik.layout');
+const LAYOUT_HEAD = Symbol.for('tupik.layoutHead');
 
 /** What a layout knows about the page it wraps. */
 export interface LayoutPage {
@@ -164,21 +165,49 @@ export interface LayoutProps {
   readonly page: LayoutPage;
 }
 
+/** Options of `defineLayout`. */
+export interface LayoutOptions {
+  /** Head tags contributed by the layout; a function receives the same page context as the component. */
+  readonly head?: PageHead | ((page: LayoutPage) => PageHead);
+}
+
 /** Layout component, as `defineLayout` returns it. */
-export type Layout = ComponentType<LayoutProps> & { readonly [LAYOUT]: true };
+export type Layout = ComponentType<LayoutProps> & {
+  readonly [LAYOUT]: true;
+  /** Head tags contributed by this layout; `defineLayout` sets it when options provide `head`. */
+  readonly [LAYOUT_HEAD]?: PageHead | ((page: LayoutPage) => PageHead);
+};
 
 /**
  * Declares the layout of a folder: default-export it from `_layout.tsx` and it wraps every page in that folder and
  * below it. Nested layouts wrap from the outside in. A layout that only uses `children` still fits.
  */
-export function defineLayout(component: ComponentType<LayoutProps>): Layout {
+export function defineLayout(component: ComponentType<LayoutProps>, options?: LayoutOptions): Layout {
   if (typeof component !== 'function') throw new TypeError('defineLayout: pass a Preact component');
+  if (options !== undefined && (typeof options !== 'object' || options === null)) {
+    throw new TypeError('defineLayout: options must be an object');
+  }
   const layout = ((props: LayoutProps) => h(component, props)) as Layout;
   Object.defineProperty(layout, LAYOUT, { value: true });
+  const head = options?.head;
+  if (head !== undefined) {
+    if (typeof head !== 'function') validatePageHead(head, 'defineLayout');
+    Object.defineProperty(layout, LAYOUT_HEAD, { value: head });
+  }
   return layout;
+}
+
+/** Resolve the head a layout contributes to a page, validating a head function on every render. */
+export function layoutHead(layout: Layout, page: LayoutPage): PageHead | undefined {
+  const head = layout[LAYOUT_HEAD];
+  if (head === undefined) return undefined;
+  if (typeof head !== 'function') return head;
+  const value = head(page);
+  validatePageHead(value, `layout for ${page.path}`);
+  return value;
 }
 
 /** True for a value `defineLayout` returned. */
 export function isLayout(value: unknown): value is Layout {
-  return typeof value === 'function' && (value as unknown as Record<symbol, unknown>)[LAYOUT] === true;
+  return typeof value === 'function' && (value as Layout)[LAYOUT] === true;
 }

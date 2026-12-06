@@ -183,10 +183,32 @@ describe('prerender', () => {
       { pattern: '/skip', prerender: false },
       { pattern: '/users/:id', prerender: async () => [{ id: '1' }, { id: 'a b' }] },
       { pattern: '/docs/*path', prerender: () => [{ path: 'guide/start' }] },
+      { pattern: '/docs/:slug', urlPattern: '/docs/:slug.md', prerender: () => [{ slug: 'hello' }] },
+      { pattern: '/og/:id', urlPattern: '/og-:id.png', prerender: () => [{ id: 'home' }] },
     ]);
-    expect(paths).toEqual(['/', '/users/1', '/users/a%20b', '/docs/guide/start']);
+    expect(paths).toEqual(['/', '/users/1', '/users/a%20b', '/docs/guide/start', '/docs/hello.md', '/og-home.png']);
     await expect(prerenderPaths([{ pattern: '/users/:id', prerender: true }])).rejects.toThrow(/has parameters/);
+    await expect(
+      prerenderPaths([{ pattern: '/docs/:slug', urlPattern: '/docs/:slug.md', prerender: true }]),
+    ).rejects.toThrow(/has parameters/);
     expect(() => fillPattern('/users/:id', {})).toThrow(/missing "id"/);
+  });
+
+  it('refuses dot parameters before building a path', async () => {
+    expect(() => fillPattern('/users/:id', { id: '.' })).toThrow(/refuses "id"/);
+    expect(() => fillPattern('/users/:id', { id: '..' })).toThrow(/refuses "id"/);
+    expect(() => fillPattern('/docs/:slug.md', { slug: '..' })).toThrow(/refuses "slug"/);
+    await expect(prerenderPaths([{ pattern: '/users/:id', prerender: () => [{ id: '..' }] }])).rejects.toThrow(
+      /refuses/,
+    );
+  });
+
+  it('validates a path before fetching it', async () => {
+    const fetch = vi.fn(() => new Response('<p>x</p>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+
+    await expect(renderStatic(fetch, ['/..'])).rejects.toThrow(/refusing/);
+    await expect(renderStatic(fetch, ['/a/../b'])).rejects.toThrow(/refusing/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('maps paths to files and refuses traversal', () => {

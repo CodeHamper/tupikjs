@@ -56,6 +56,9 @@ export function assertHtmlAttrs(value: unknown, label: string): asserts value is
   if (value === undefined) return;
   if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`htmlAttrs\` must be an object`);
   for (const [name, attr] of Object.entries(value)) {
+    if (/^on/i.test(name)) {
+      throw new TypeError(`${label}: <html> attribute "${name}" is an event handler, which would run as inline script`);
+    }
     if (!HTML_ATTR_NAME.test(name)) {
       throw new TypeError(`${label}: invalid <html> attribute name "${name}"; use lowercase letters, digits and dashes`);
     }
@@ -173,35 +176,67 @@ function pageHeadTags(head: PageHead | undefined): string {
   return tags;
 }
 
-/** Merges a global head into a page head: page scalars win, arrays sum global first. */
-export function mergePageHeads(global: PageHead | undefined, page: PageHead | undefined): PageHead | undefined {
-  if (global === undefined && page === undefined) return undefined;
-  const htmlAttrs = { ...(global?.htmlAttrs ?? {}), ...(page?.htmlAttrs ?? {}) };
+/** Merges heads from the outermost source in: later scalars win, arrays accumulate in order, a later link replaces one with the same `rel` and `href` in place. */
+export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): PageHead | undefined {
+  const present = heads.filter((head): head is PageHead => head !== undefined);
+  if (present.length === 0) return undefined;
   const merged: {
     description?: string;
     canonical?: string;
-    alternates?: PageHead['alternates'];
-    meta?: PageHead['meta'];
-    styles?: PageHead['styles'];
-    htmlAttrs?: PageHead['htmlAttrs'];
-    links?: PageHead['links'];
-    scripts?: PageHead['scripts'];
+    alternates?: Array<NonNullable<PageHead['alternates']>[number]>;
+    meta?: Array<NonNullable<PageHead['meta']>[number]>;
+    styles?: string[];
+    htmlAttrs?: Record<string, string>;
+    links?: Array<NonNullable<PageHead['links']>[number]>;
+    scripts?: NonNullable<PageHead['scripts']>;
   } = {};
-  const description = page?.description ?? global?.description;
-  if (description !== undefined) merged.description = description;
-  const canonical = page?.canonical ?? global?.canonical;
-  if (canonical !== undefined) merged.canonical = canonical;
-  const alternates = [...(global?.alternates ?? []), ...(page?.alternates ?? [])];
-  if (alternates.length > 0) merged.alternates = alternates;
-  const meta = [...(global?.meta ?? []), ...(page?.meta ?? [])];
-  if (meta.length > 0) merged.meta = meta;
-  const styles = [...(global?.styles ?? []), ...(page?.styles ?? [])];
-  if (styles.length > 0) merged.styles = styles;
+  const htmlAttrs: Record<string, string> = {};
+  const alternates: Array<NonNullable<PageHead['alternates']>[number]> = [];
+  const meta: Array<NonNullable<PageHead['meta']>[number]> = [];
+  const metaAt = new Map<string, number>();
+  const styles: string[] = [];
+  const seenStyles = new Set<string>();
+  const links: Array<NonNullable<PageHead['links']>[number]> = [];
+  const linkAt = new Map<string, number>();
+  for (const head of present) {
+    if (head.description !== undefined) merged.description = head.description;
+    if (head.canonical !== undefined) merged.canonical = head.canonical;
+    if (head.htmlAttrs !== undefined) Object.assign(htmlAttrs, head.htmlAttrs);
+    alternates.push(...(head.alternates ?? []));
+    for (const item of head.meta ?? []) {
+      const key = 'name' in item ? `name:${item.name}` : `property:${item.property}`;
+      const at = metaAt.get(key);
+      if (at === undefined) {
+        metaAt.set(key, meta.length);
+        meta.push(item);
+      } else {
+        meta[at] = item;
+      }
+    }
+    for (const style of head.styles ?? []) {
+      if (seenStyles.has(style)) continue;
+      seenStyles.add(style);
+      styles.push(style);
+    }
+    for (const link of head.links ?? []) {
+      const key = `${link.rel}\u0000${link.href}`;
+      const at = linkAt.get(key);
+      if (at === undefined) {
+        linkAt.set(key, links.length);
+        links.push(link);
+      } else {
+        links[at] = link;
+      }
+    }
+  }
   if (Object.keys(htmlAttrs).length > 0) merged.htmlAttrs = htmlAttrs;
-  const links = [...(global?.links ?? []), ...(page?.links ?? [])];
+  if (alternates.length > 0) merged.alternates = alternates;
+  if (meta.length > 0) merged.meta = meta;
+  if (styles.length > 0) merged.styles = styles;
   if (links.length > 0) merged.links = links;
-  if (global?.scripts !== undefined) merged.scripts = global.scripts;
-  return merged as PageHead;
+  const scripts = heads[0]?.scripts;
+  if (scripts !== undefined) merged.scripts = scripts;
+  return merged;
 }
 
 /** The HTML shell around every page. */

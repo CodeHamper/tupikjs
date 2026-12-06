@@ -3,6 +3,8 @@ import type { Prerender } from './page.js';
 /** A page to render at build time: its route and its `prerender` setting. */
 export interface PrerenderTarget {
   readonly pattern: string;
+  /** URL shape with literal affixes (defaults to `pattern`). */
+  readonly urlPattern?: string;
   readonly prerender: Prerender;
 }
 
@@ -105,15 +107,16 @@ export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 
 /** URL paths of the targets: a page without parameters is its pattern; a dynamic one, its pattern filled per set. */
 export async function prerenderPaths(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): Promise<string[]> {
   const paths: string[] = [];
-  for (const { pattern, prerender } of targets) {
+  for (const { pattern, urlPattern, prerender } of targets) {
     if (prerender === false) continue;
-    const dynamic = /[:*]/.test(pattern);
+    const url = urlPattern ?? pattern;
+    const dynamic = /[:*]/.test(url);
     if (prerender === true) {
-      if (dynamic) throw new Error(`pages: ${pattern} has parameters; set prerender to a function that returns them`);
-      paths.push(canonicalPath(pattern, trailingSlash));
+      if (dynamic) throw new Error(`pages: ${url} has parameters; set prerender to a function that returns them`);
+      paths.push(canonicalPath(url, trailingSlash));
       continue;
     }
-    for (const params of await prerender()) paths.push(canonicalPath(fillPattern(pattern, params), trailingSlash));
+    for (const params of await prerender()) paths.push(canonicalPath(fillPattern(url, params), trailingSlash));
   }
   return paths;
 }
@@ -123,6 +126,7 @@ export function fillPattern(pattern: string, params: Readonly<Record<string, str
   return pattern.replace(/([:*])([A-Za-z_$][\w$]*)/g, (_, kind: string, name: string) => {
     const value = params[name];
     if (value === undefined || value === '') throw new Error(`pages: prerender of ${pattern} is missing "${name}"`);
+    if (value === '.' || value === '..') throw new Error(`pages: prerender of ${pattern} refuses "${name}" set to "${value}"`);
     return kind === '*' ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value);
   });
 }
@@ -183,6 +187,8 @@ export async function renderStatic(
 ): Promise<StaticFile[]> {
   const files: StaticFile[] = [];
   for (const path of paths) {
+    // Validate before building the URL: `new URL('/..', origin)` would normalize to `/` and render the wrong page.
+    cleanPath(path);
     const asset = isAssetPath(path);
     const response = await fetch(new Request(new URL(path, origin), { headers: { accept: asset ? '*/*' : 'text/html' } }));
     files.push(await readStatic(response, path, asset));
