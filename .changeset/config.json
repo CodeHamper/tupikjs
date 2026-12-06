@@ -21,6 +21,13 @@
       "@tupik/mcp",
       "@tupik/password",
       "@tupik/uws"
+    ],
+    [
+      "@tupik/ui",
+      "@tupik/ui-motion",
+      "@tupik/ui-charts",
+      "@tupik/ui-icons",
+      "@tupik/ui-blocks"
     ]
   ],
   "linked": [],

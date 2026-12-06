@@ -1,0 +1,44 @@
+---
+import CodeBlock from '../CodeBlock.astro';
+import T from '../T.astro';
+import Icon from '../ui/home/Icon.astro';
+import SectionHeader from './SectionHeader.astro';
+import type { Localized } from '../../data/i18n';
+import type { Heading, LandingLink } from '../../data/landing';
+
+/** Texto e pontos de um lado, código do outro. O slot `aside` entra sob os pontos (tabela, segundo trecho). */
+interface Props {
+  heading: Heading;
+  points?: readonly Localized[];
+  code: string;
+  label: string;
+  more?: LandingLink;
+  id?: string;
+  muted?: boolean;
+}
+
+const { heading, points = [], code, label, more, id, muted = false } = Astro.props;
+---
+
+<section class:list={['section', { 'section-muted': muted }]} id={id}>
+  <div class="container container-wide landing-showcase">
+    <div class="stack stack-lg landing-showcase-copy">
+      <SectionHeader heading={heading} />
+      {points.length > 0 && (<ul class="landing-points" data-stagger="fade-up">
+        {
+          points.map((point) => (
+            <li>
+              <Icon name="check-circle" class="icon icon-sm" />
+              <span><T en={point.en} pt={point.pt} code /></span>
+            </li>
+          ))
+        }
+      </ul>)}
+      <slot name="aside" />
+      {more && <a class="btn btn-link landing-more" href={more.href}><T en={more.label.en} pt={more.label.pt} /><Icon name="arrow-right" /></a>}
+    </div>
+    <div class="landing-showcase-code" data-motion="fade-up" data-motion-delay="150">
+      <CodeBlock code={code} label={label} />
+    </div>
+  </div>
+</section>

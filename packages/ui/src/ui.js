@@ -1,0 +1,553 @@
+// @ts-check
+/*! Tupik UI: comportamentos opcionais (abas, modal, menus, tema, dispensar). Entradas e movimento vivem no @tupik/ui-motion (data-motion). Sem dependências. */
+(() => {
+  const doc = document;
+  const root = doc.documentElement;
+  root.classList.add('tk-js');
+
+  // Storage pode estar bloqueado (iframe sandbox, cookies desligados): ler e gravar nunca derruba o resto.
+  /** @param {string} key @returns {string | null} */
+  const load = (key) => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  /** @param {string} key @param {string} value */
+  const save = (key, value) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* sem storage: a escolha vale só para esta página */
+    }
+  };
+
+  // Tema: <button data-theme-toggle> alterna claro/escuro e lembra a escolha.
+  const KEY = 'tupik-theme';
+  const saved = load(KEY);
+  if (saved) root.dataset.theme = saved;
+  const isDark = () =>
+    root.dataset.theme === 'dark' ||
+    (root.dataset.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+  // Abas: [data-tabs] com [role=tab][aria-controls] e [role=tabpanel].
+  /** @param {HTMLElement} tab @param {boolean} focus */
+  const selectTab = (tab, focus) => {
+    const list = tab.closest('[role="tablist"]');
+    if (!list) return;
+    for (const t of list.querySelectorAll('[role="tab"]')) {
+      if (!(t instanceof HTMLElement)) continue;
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = doc.getElementById(t.getAttribute('aria-controls') ?? '');
+      if (panel) panel.hidden = !on;
+    }
+    if (focus) tab.focus();
+  };
+  for (const list of doc.querySelectorAll('[role="tablist"]')) {
+    const current = list.querySelector('[aria-selected="true"]') || list.querySelector('[role="tab"]');
+    if (current instanceof HTMLElement) selectTab(current, false);
+    list.addEventListener('keydown', (e) => {
+      if (!(e instanceof KeyboardEvent)) return;
+      const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="tab"]')]);
+      const i = doc.activeElement instanceof HTMLElement ? tabs.indexOf(doc.activeElement) : -1;
+      if (i < 0) return;
+      /** @type {Record<string, number>} */
+      const moves = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+      const next = moves[e.key];
+      if (next === undefined) return;
+      e.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      if (target) selectTab(target, true);
+    });
+  }
+
+  // Menu: [data-menu] com botão [data-menu-button] e painel [role="menu"].
+  // Sem JS o painel fica visível e acionável; ao carregar, o ui.js o fecha.
+  /** @param {Element} container @returns {HTMLElement | null} */
+  const menuButtonOf = (container) => {
+    const btn = container.querySelector('[data-menu-button]');
+    return btn instanceof HTMLElement ? btn : null;
+  };
+  /** @param {Element} container @returns {HTMLElement | null} */
+  const menuPanelOf = (container) => {
+    const panel = container.querySelector('[role="menu"]');
+    return panel instanceof HTMLElement ? panel : null;
+  };
+  /** @param {HTMLElement} panel @returns {HTMLElement[]} */
+  const menuItemsOf = (panel) =>
+    /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="menuitem"]')]).filter(
+      (item) => item instanceof HTMLElement && item.getAttribute('aria-disabled') !== 'true',
+    );
+  /** @param {HTMLElement} container @param {boolean} open */
+  const setMenuOpen = (container, open) => {
+    menuButtonOf(container)?.setAttribute('aria-expanded', String(open));
+    const panel = menuPanelOf(container);
+    if (panel) panel.hidden = !open;
+    if (open) {
+      for (const other of doc.querySelectorAll('[data-menu]')) {
+        if (
+          other instanceof HTMLElement &&
+          other !== container &&
+          menuButtonOf(other)?.getAttribute('aria-expanded') === 'true'
+        ) {
+          setMenuOpen(other, false);
+        }
+      }
+    }
+  };
+  /** @param {HTMLElement} container @param {number} index */
+  const focusMenuItem = (container, index) => {
+    const panel = menuPanelOf(container);
+    if (!panel) return;
+    const items = menuItemsOf(panel);
+    if (!items.length) return;
+    const i = ((index % items.length) + items.length) % items.length;
+    items.forEach((item, idx) => {
+      item.tabIndex = idx === i ? 0 : -1;
+    });
+    items[i]?.focus();
+  };
+  // Normalização preguiçosa: menu/combobox inseridos depois do carregamento são
+  // normalizados na primeira interação delegada (mesma lógica do carregamento),
+  // uma única vez por contêiner.
+  /** @type {WeakSet<HTMLElement>} */
+  const normalizedMenus = new WeakSet();
+  /** @type {WeakSet<HTMLElement>} */
+  const normalizedCombos = new WeakSet();
+  /** @param {Element} container */
+  const initMenu = (container) => {
+    if (!(container instanceof HTMLElement) || normalizedMenus.has(container)) return;
+    normalizedMenus.add(container);
+    const btn = menuButtonOf(container);
+    const panel = menuPanelOf(container);
+    if (btn && btn.getAttribute('aria-haspopup') === null) btn.setAttribute('aria-haspopup', 'menu');
+    const authoredOpen = btn?.getAttribute('aria-expanded') === 'true' && panel !== null;
+    if (panel) panel.hidden = !authoredOpen;
+    btn?.setAttribute('aria-expanded', String(authoredOpen));
+    if (panel) {
+      // Desabilitados também entram no roving: <button>/<a> são focáveis por
+      // padrão, então só o filtro de navegação os deixaria tabbable com tabindex 0.
+      /** @type {boolean} */
+      let firstEnabledPending = true;
+      for (const item of /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="menuitem"]')])) {
+        if (!(item instanceof HTMLElement)) continue;
+        const disabled = item.getAttribute('aria-disabled') === 'true';
+        /** @type {boolean} */
+        const on = !disabled && firstEnabledPending;
+        firstEnabledPending = firstEnabledPending && disabled;
+        item.tabIndex = on ? 0 : -1;
+      }
+    }
+  };
+  for (const container of doc.querySelectorAll('[data-menu]')) initMenu(container);
+
+  // Combobox: [data-combobox] com input[role="combobox"] e [role="listbox"].
+  // O foco fica no input; a opção ativa vai para aria-activedescendant.
+  // Sem JS a lista fica visível; ao carregar, o ui.js a fecha.
+  let comboboxOptionSeq = 0;
+  /** @param {Element} container @returns {HTMLElement | null} */
+  const comboInputOf = (container) => {
+    const input = container.querySelector('input[role="combobox"]');
+    return input instanceof HTMLElement ? input : null;
+  };
+  /** @param {Element} container @returns {HTMLElement | null} */
+  const comboPanelOf = (container) => {
+    const panel = container.querySelector('[role="listbox"]');
+    return panel instanceof HTMLElement ? panel : null;
+  };
+  /** @param {HTMLElement} panel @returns {HTMLElement[]} */
+  const comboOptionsOf = (panel) =>
+    /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="option"]')]).filter(
+      (option) =>
+        option instanceof HTMLElement && !option.hidden && option.getAttribute('aria-disabled') !== 'true',
+    );
+  /** @param {HTMLElement} container @param {boolean} open */
+  const setComboOpen = (container, open) => {
+    const input = comboInputOf(container);
+    input?.setAttribute('aria-expanded', String(open));
+    const panel = comboPanelOf(container);
+    if (panel) panel.hidden = !open;
+    if (!open) input?.removeAttribute('aria-activedescendant');
+    if (open) {
+      for (const other of doc.querySelectorAll('[data-combobox]')) {
+        if (
+          other instanceof HTMLElement &&
+          other !== container &&
+          comboInputOf(other)?.getAttribute('aria-expanded') === 'true'
+        ) {
+          setComboOpen(other, false);
+        }
+      }
+    }
+  };
+  /** @param {HTMLElement} container @returns {number} */
+  const comboActiveIndex = (container) => {
+    const panel = comboPanelOf(container);
+    if (!panel) return -1;
+    return comboOptionsOf(panel).findIndex((o) => o.getAttribute('aria-selected') === 'true');
+  };
+  /** @param {HTMLElement} container @param {number} index */
+  const activateComboOption = (container, index) => {
+    const panel = comboPanelOf(container);
+    const input = comboInputOf(container);
+    if (!panel || !input) return;
+    const options = comboOptionsOf(panel);
+    if (!options.length) return;
+    const i = ((index % options.length) + options.length) % options.length;
+    options.forEach((option, idx) => {
+      option.setAttribute('aria-selected', String(idx === i));
+    });
+    const active = options[i];
+    if (!active) return;
+    let id = active.getAttribute('id');
+    if (!id) {
+      comboboxOptionSeq += 1;
+      id = `tk-combobox-option-${comboboxOptionSeq}`;
+      active.setAttribute('id', id);
+    }
+    input.setAttribute('aria-activedescendant', id);
+  };
+  /** @param {HTMLElement} container @param {HTMLElement} option */
+  const selectComboOption = (container, option) => {
+    const found = comboInputOf(container);
+    const input = /** @type {HTMLInputElement | null} */ (found);
+    if (input) input.value = (option.textContent ?? '').trim();
+    const panel = comboPanelOf(container);
+    if (panel) {
+      for (const o of comboOptionsOf(panel)) {
+        o.setAttribute('aria-selected', String(o === option));
+      }
+    }
+    setComboOpen(container, false);
+  };
+  /** @param {Element} container */
+  const initCombo = (container) => {
+    if (!(container instanceof HTMLElement) || normalizedCombos.has(container)) return;
+    normalizedCombos.add(container);
+    const input = comboInputOf(container);
+    const panel = comboPanelOf(container);
+    const authoredOpen = input?.getAttribute('aria-expanded') === 'true' && panel !== null;
+    if (panel) panel.hidden = !authoredOpen;
+    input?.setAttribute('aria-expanded', String(authoredOpen));
+    if (panel) {
+      /** @type {boolean} */
+      let sawSelected = false;
+      for (const option of comboOptionsOf(panel)) {
+        /** @type {boolean} */
+        const selected = option.getAttribute('aria-selected') === 'true' && !sawSelected;
+        sawSelected = sawSelected || selected;
+        option.setAttribute('aria-selected', String(selected));
+      }
+    }
+  };
+  for (const container of doc.querySelectorAll('[data-combobox]')) initCombo(container);
+
+  // Toast: evento tk:toast no document com detail {message, tone?, timeoutMs?}.
+  // A região [data-toast-region][aria-live="polite"] é criada se faltar;
+  // timeoutMs omisso dispensa em 5000 ms e 0 não dispensa nunca.
+  /** @typedef {{message?: unknown, tone?: unknown, timeoutMs?: unknown}} ToastDetail */
+  doc.addEventListener('tk:toast', (e) => {
+    const event = /** @type {{detail?: ToastDetail}} */ (/** @type {unknown} */ (e));
+    const detail = event.detail;
+    if (!detail || typeof detail.message !== 'string' || !detail.message.trim()) return;
+    const host = doc.body ?? root;
+    if (typeof doc.createElement !== 'function' || typeof host.appendChild !== 'function') return;
+    const tones = /** @type {readonly string[]} */ (['success', 'danger', 'warning', 'info', 'neutral']);
+    const tone =
+      typeof detail.tone === 'string' && tones.includes(detail.tone) ? detail.tone : 'neutral';
+    const found = doc.querySelector('[data-toast-region]') ?? doc.querySelector('.toast-region');
+    let region = found instanceof HTMLElement ? found : null;
+    if (region) {
+      if (region.getAttribute('aria-live') === null) region.setAttribute('aria-live', 'polite');
+      region.setAttribute('data-toast-region', '');
+      region.classList.add('toast-region');
+    } else {
+      region = doc.createElement('div');
+      region.classList.add('toast-region');
+      region.setAttribute('data-toast-region', '');
+      region.setAttribute('aria-live', 'polite');
+      host.appendChild(region);
+    }
+    const toast = doc.createElement('div');
+    toast.classList.add('toast', `toast-${tone}`);
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('data-tone', tone);
+    const body = doc.createElement('p');
+    body.classList.add('toast-title');
+    body.textContent = detail.message.trim();
+    const close = doc.createElement('button');
+    close.classList.add('close');
+    close.setAttribute('type', 'button');
+    close.setAttribute('data-dismiss', '');
+    const lang = (root.getAttribute?.('lang') ?? '').toLowerCase();
+    close.setAttribute('aria-label', lang.startsWith('en') ? 'Close notification' : 'Fechar notificação');
+    close.textContent = '×';
+    toast.appendChild(body);
+    toast.appendChild(close);
+    region.appendChild(toast);
+    const timeout = detail.timeoutMs;
+    const ms = typeof timeout === 'number' && Number.isFinite(timeout) ? timeout : 5000;
+    if (ms > 0) setTimeout(() => toast.remove(), ms);
+  });
+
+  // Tabela ordenável: th[data-sortable] com <button data-sort>. O clique
+  // alterna aria-sort no th e ordena as linhas pelo texto da célula
+  // (numérico com data-sort-type="number"; texto via localeCompare pt-BR).
+  /** @param {string} text @returns {number} */
+  const sortNumber = (text) => {
+    const cleaned = text.trim().replace(/\s+/g, '');
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+      return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+    }
+    return Number(cleaned.replace(',', '.'));
+  };
+  /** @param {HTMLElement} th */
+  const sortByColumn = (th) => {
+    const table = th.closest('table');
+    if (!table) return;
+    const col = th.parentElement ? [...th.parentElement.children].indexOf(th) : -1;
+    if (col < 0) return;
+    const tbody = table.querySelector('tbody');
+    const rows = /** @type {HTMLElement[]} */ ([
+      ...(tbody ? tbody.querySelectorAll('tr') : table.querySelectorAll('tr')),
+    ]).filter((row) => row instanceof HTMLElement && (tbody !== null || !row.querySelector('th')));
+    if (!rows.length) return;
+    const descending = th.getAttribute('aria-sort') === 'ascending';
+    for (const other of table.querySelectorAll('th[data-sortable]')) {
+      other.removeAttribute('aria-sort');
+    }
+    th.setAttribute('aria-sort', descending ? 'descending' : 'ascending');
+    const numeric = th.getAttribute('data-sort-type') === 'number';
+    const dir = descending ? -1 : 1;
+    rows.sort((a, b) => {
+      const cellA = (a.children[col]?.textContent ?? '').trim();
+      const cellB = (b.children[col]?.textContent ?? '').trim();
+      if (numeric) {
+        const na = sortNumber(cellA);
+        const nb = sortNumber(cellB);
+        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return dir * (na - nb);
+        if (na === nb) return 0;
+      }
+      return dir * cellA.localeCompare(cellB, 'pt-BR');
+    });
+    const host = tbody ?? rows[0]?.parentElement;
+    if (host) {
+      for (const row of rows) host.appendChild(row);
+    }
+  };
+
+  doc.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t) return;
+
+    // Primeira interação com contêiner inserido depois do carregamento: normaliza antes de agir.
+    const lazyMenu = t.closest('[data-menu]');
+    if (lazyMenu) initMenu(lazyMenu);
+    const lazyCombo = t.closest('[data-combobox]');
+    if (lazyCombo) initCombo(lazyCombo);
+
+    const tab = t.closest('[role="tab"]');
+    if (tab instanceof HTMLElement) selectTab(tab, false);
+
+    const opener = t.closest('[data-open]');
+    const target = opener instanceof HTMLElement ? doc.getElementById(opener.dataset.open ?? '') : null;
+    // Dialog já aberto: showModal() lança InvalidStateError (e um modal aberto volta sem efeito); só abre o fechado.
+    if (target instanceof HTMLDialogElement && !target.open) target.showModal();
+
+    const closer = t.closest('[data-close]');
+    if (closer instanceof HTMLElement) closer.closest('dialog')?.close(closer.dataset.close || '');
+
+    // Clique no fundo escuro fecha o modal.
+    if (t instanceof HTMLDialogElement && t.classList.contains('modal')) {
+      const r = t.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside) t.close();
+    }
+
+    const dismiss = t.closest('[data-dismiss]');
+    if (dismiss) dismiss.closest('.alert, .toast, .banner, [data-dismissible]')?.remove();
+
+    const menuBtn = t.closest('[data-menu-button]');
+    const menuBox = menuBtn?.closest('[data-menu]');
+    if (menuBtn && menuBox instanceof HTMLElement) {
+      setMenuOpen(menuBox, menuButtonOf(menuBox)?.getAttribute('aria-expanded') !== 'true');
+    }
+    const menuItem = t.closest('[role="menuitem"]');
+    const itemBox = menuItem?.closest('[data-menu]');
+    if (menuItem && itemBox instanceof HTMLElement) {
+      setMenuOpen(itemBox, false);
+      menuButtonOf(itemBox)?.focus();
+    }
+    if (!t.closest('[data-menu]')) {
+      for (const box of doc.querySelectorAll('[data-menu]')) {
+        if (box instanceof HTMLElement && menuButtonOf(box)?.getAttribute('aria-expanded') === 'true') {
+          setMenuOpen(box, false);
+        }
+      }
+    }
+
+    const comboOption = t.closest('[role="option"]');
+    const comboInput = t.closest('input[role="combobox"]');
+    const comboBox = comboOption?.closest('[data-combobox]') ?? comboInput?.closest('[data-combobox]');
+    if (comboBox instanceof HTMLElement) {
+      if (comboOption instanceof HTMLElement && comboPanelOf(comboBox)?.contains(comboOption)) {
+        selectComboOption(comboBox, comboOption);
+        comboInputOf(comboBox)?.focus();
+      } else if (comboInput) {
+        setComboOpen(comboBox, true);
+      }
+    }
+    if (!t.closest('[data-combobox]')) {
+      for (const box of doc.querySelectorAll('[data-combobox]')) {
+        if (box instanceof HTMLElement && comboInputOf(box)?.getAttribute('aria-expanded') === 'true') {
+          setComboOpen(box, false);
+        }
+      }
+    }
+
+    const sortBtn = t.closest('[data-sort]');
+    const sortTh = sortBtn?.closest('th[data-sortable]');
+    if (sortBtn && sortTh instanceof HTMLElement) sortByColumn(sortTh);
+
+    const toggle = t.closest('[data-theme-toggle]');
+    if (toggle) {
+      const next = isDark() ? 'light' : 'dark';
+      root.dataset.theme = next;
+      save(KEY, next);
+    }
+
+    // Menus <details>: fecha os outros e os que ficaram para trás.
+    for (const d of doc.querySelectorAll('details.dropdown[open], details.navbar-mobile[open]')) {
+      if (!(d instanceof HTMLDetailsElement)) continue;
+      if (!d.contains(t) || (t.closest('.menu-item, .nav-link') && d.contains(t))) d.open = false;
+    }
+  });
+
+  doc.addEventListener('keydown', (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (t) {
+      const lazyMenu = t.closest('[data-menu]');
+      if (lazyMenu) initMenu(lazyMenu);
+      const lazyCombo = t.closest('[data-combobox]');
+      if (lazyCombo) initCombo(lazyCombo);
+      const menuBtn = t.closest('[data-menu-button]');
+      const menuItem = t.closest('[role="menuitem"]');
+      const menuBox = menuItem?.closest('[data-menu]') ?? menuBtn?.closest('[data-menu]');
+      if (menuBox instanceof HTMLElement && (menuBtn || menuItem)) {
+        const panel = menuPanelOf(menuBox);
+        const isOpen = menuButtonOf(menuBox)?.getAttribute('aria-expanded') === 'true';
+        if (menuBtn && !menuItem) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setMenuOpen(menuBox, true);
+            focusMenuItem(menuBox, 0);
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setMenuOpen(menuBox, true);
+            const items = panel ? menuItemsOf(panel) : [];
+            focusMenuItem(menuBox, items.length - 1);
+            return;
+          }
+          if (e.key === 'Enter' && !isOpen) {
+            e.preventDefault();
+            setMenuOpen(menuBox, true);
+            focusMenuItem(menuBox, 0);
+            return;
+          }
+          if (e.key === 'Escape' && isOpen) {
+            e.preventDefault();
+            setMenuOpen(menuBox, false);
+            return;
+          }
+        }
+        if (menuItem instanceof HTMLElement && panel && isOpen) {
+          // Escape/Tab valem a partir de qualquer item do menu aberto — inclusive
+          // um desabilitado que tenha recebido foco programático (índice -1 na
+          // lista filtrável), senão o Escape escaparia para o handler de <details>.
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setMenuOpen(menuBox, false);
+            menuButtonOf(menuBox)?.focus();
+            return;
+          }
+          if (e.key === 'Tab') {
+            setMenuOpen(menuBox, false);
+            return;
+          }
+          // Space ativa item que não é <button>: o nativo já dispara click no keyup,
+          // então chamar click() aqui duplicaria a ativação.
+          if (
+            (e.key === ' ' || e.key === 'Spacebar') &&
+            menuItem.tagName !== 'BUTTON' &&
+            menuItem.getAttribute('aria-disabled') !== 'true'
+          ) {
+            e.preventDefault();
+            menuItem.click();
+            return;
+          }
+          const items = menuItemsOf(panel);
+          const i = items.indexOf(menuItem);
+          if (i >= 0) {
+            /** @type {Record<string, number>} */
+            const moves = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 };
+            const next = moves[e.key];
+            if (next !== undefined) {
+              e.preventDefault();
+              focusMenuItem(menuBox, next);
+              return;
+            }
+          }
+        }
+      }
+
+      const comboInput = t.closest('input[role="combobox"]');
+      const comboOption = t.closest('[role="option"]');
+      const comboBox = comboOption?.closest('[data-combobox]') ?? comboInput?.closest('[data-combobox]');
+      if (comboBox instanceof HTMLElement && (comboInput || comboOption)) {
+        const panel = comboPanelOf(comboBox);
+        const isOpen = comboInputOf(comboBox)?.getAttribute('aria-expanded') === 'true';
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setComboOpen(comboBox, true);
+          const current = comboActiveIndex(comboBox);
+          if (e.key === 'ArrowDown') {
+            activateComboOption(comboBox, current < 0 ? 0 : current + 1);
+          } else {
+            const panelOptions = panel ? comboOptionsOf(panel) : [];
+            activateComboOption(comboBox, current < 0 ? panelOptions.length - 1 : current - 1);
+          }
+          return;
+        }
+        if (e.key === 'Enter' && isOpen) {
+          // Aberto, Enter nunca submete o formulário — nem sem opção ativa.
+          e.preventDefault();
+          const active = comboActiveIndex(comboBox);
+          const option = panel && active >= 0 ? comboOptionsOf(panel)[active] : undefined;
+          if (option) {
+            selectComboOption(comboBox, option);
+            return;
+          }
+        }
+        if (e.key === 'Escape' && isOpen) {
+          e.preventDefault();
+          setComboOpen(comboBox, false);
+          return;
+        }
+      }
+    }
+    if (e.key !== 'Escape') return;
+    for (const d of doc.querySelectorAll('details.dropdown[open], details.navbar-mobile[open]')) {
+      if (!(d instanceof HTMLDetailsElement)) continue;
+      d.open = false;
+      d.querySelector('summary')?.focus();
+    }
+  });
+
+  // Sem entrada ao rolar nem brilho de ponteiro aqui (Task 7): movimento é do
+  // @tupik/ui-motion via data-motion; sem esse script, o conteúdo fica visível.
+})();

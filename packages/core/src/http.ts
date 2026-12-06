@@ -6,9 +6,21 @@ import type { HTTPMethod } from './types.js';
  */
 export function pathnameOf(url: string): string {
   const scheme = url.indexOf('://');
-  const start = scheme === -1 ? -1 : url.indexOf('/', scheme + 3);
+  // The path begins at the first `/` after the authority; a `?` or `#` first means there is none.
+  let start = -1;
+  if (scheme !== -1) {
+    for (let index = scheme + 3; index < url.length; index += 1) {
+      const code = url.charCodeAt(index);
+      if (code === 47) {
+        start = index;
+        break;
+      }
+      if (code === 63 || code === 35) break;
+    }
+  }
   if (start === -1) {
-    try { return new URL(url).pathname; } catch { return '/'; }
+    // A relative URL (a driver's RequestLike with only a path) resolves against a dummy origin, as `parseQuery` reads it.
+    try { return new URL(url, 'http://route').pathname; } catch { return '/'; }
   }
   let end = url.length;
   const query = url.indexOf('?', start);
@@ -57,6 +69,8 @@ export function internalErrorResponse(error: unknown, exposeErrors: boolean): Re
 export function finalize(method: string, response: Response): Response {
   if (method !== 'HEAD') return response;
 
+  // The body is dropped, so cancel it: a streamed body would otherwise keep its source open.
+  response.body?.cancel().catch(() => undefined);
   return new Response(null, {
     status: response.status,
     statusText: response.statusText,

@@ -1,0 +1,2 @@
+npx tupik fuzz ./dist/app.js --principals principals.json --fixtures fixtures.json --seed 1
+# «same as tupik-fuzz from @tupik/testing|o mesmo que tupik-fuzz do @tupik/testing»

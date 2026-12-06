@@ -1,0 +1,161 @@
+// @ts-check
+// Validação dos blocos e templates: classes existentes, sem cor fixa, sem travessão no texto
+// visível e index.json batendo com os arquivos. Usada pelo build e pelos testes.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Travessão e meio-travessão: proibidos no texto público. */
+const DASHES = /[–—]/;
+/** Cor fixa: hex, rgb(), hsl() ou oklch() dentro de style e de atributos de cor. Texto visível (ex.: #1048) e links não contam. */
+const COLOR = /(^|[\s"';:(,])(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\()/;
+const ATRIBUTOS_DE_COR = /\b(style|fill|stroke|color|background|stop-color)="([^"]*)"/g;
+const CATEGORIES = ['heroes', 'features', 'bento', 'logos', 'stats', 'pricing', 'testimonials', 'faq', 'cta', 'footers', 'navbars', 'auth', 'dashboard', 'settings', 'states'];
+
+/**
+ * Classes que o pacote pode usar: as do @tupik/ui (dist/classes.txt), as dos pacotes de
+ * movimento e gráficos, e os padrões de marketing do próprio ui-blocks (src/blocks.css,
+ * Task 7). Classe fora dessas fontes é erro citando arquivo e classe (validarHtml).
+ * @param {string} root
+ * @returns {{ classes: Set<string>, problemas: string[] }}
+ */
+export function carregarClasses(root = PACKAGE_ROOT) {
+  const classes = new Set();
+  const problemas = [];
+  const core = join(root, '..', 'ui', 'dist', 'classes.txt');
+  if (!existsSync(core)) {
+    problemas.push('falta packages/ui/dist/classes.txt (rode o build do @tupik/ui)');
+  } else {
+    for (const linha of readFileSync(core, 'utf8').split('\n')) {
+      const c = linha.trim();
+      if (c && !c.startsWith('#')) classes.add(c);
+    }
+  }
+  // :not(...) é exclusão e comentário não é seletor: sem isto, exclusões como
+  // :not(.is-visible) e menções em comentários fingiriam classes (só a leitura de
+  // classes ignora exclusões e comentários; o comportamento fica intocado).
+  const semNot = (/** @type {string} */ css) =>
+    css
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/url\("data:[^"]*"\)/g, '')
+      .replace(/:not\((?:[^()]|\([^()]*\))*\)/g, '');
+  for (const css of [join(root, '..', 'ui-motion', 'dist', 'motion.css'), join(root, '..', 'ui-charts', 'dist', 'charts.css')]) {
+    if (!existsSync(css)) {
+      problemas.push(`falta ${relative(join(root, '..', '..'), css)} (rode o build do pacote)`);
+      continue;
+    }
+    for (const m of semNot(readFileSync(css, 'utf8')).matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
+  }
+  // Padrões de marketing (herói, preços, rodapé...): fonte única no src/blocks.css deste pacote.
+  const blocksCss = join(root, 'src', 'blocks.css');
+  if (!existsSync(blocksCss)) {
+    problemas.push('falta packages/ui-blocks/src/blocks.css (padrões de marketing da Task 7)');
+  } else {
+    const css = semNot(readFileSync(blocksCss, 'utf8'));
+    for (const m of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
+  }
+  return { classes, problemas };
+}
+
+/**
+ * Valida um HTML isolado. Devolve os problemas encontrados (vazio = ok).
+ * @param {string} nome nome do arquivo, para a mensagem
+ * @param {string} html
+ * @param {Set<string>} classes
+ * @returns {string[]}
+ */
+export function validarHtml(nome, html, classes) {
+  const erros = [];
+  if (DASHES.test(html)) erros.push(`${nome}: travessão (— ou –) no texto`);
+  const cores = [...html.matchAll(ATRIBUTOS_DE_COR)].some((m) => COLOR.test(m[2] ?? ''));
+  if (cores) erros.push(`${nome}: cor fixa (hex, rgb, hsl ou oklch); use tokens var(--tk-*) ou classes`);
+  for (const bruto of html.matchAll(/\bclass="([^"]*)"/g)) {
+    for (const c of (bruto[1] ?? '').split(/\s+/).filter(Boolean)) {
+      if (!classes.has(c)) erros.push(`${nome}: classe inexistente "${c}"`);
+    }
+  }
+  return erros;
+}
+
+/**
+ * Arquivos .html de uma pasta, recursivo, com caminho relativo à pasta.
+ * @param {string} dir
+ * @param {string} [base]
+ * @returns {string[]}
+ */
+function listarHtml(dir, base = dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((nome) => {
+    const caminho = join(dir, nome);
+    if (statSync(caminho).isDirectory()) return listarHtml(caminho, base);
+    return nome.endsWith('.html') ? [relative(base, caminho).split(sep).join('/')] : [];
+  });
+}
+
+/**
+ * Valida o pacote inteiro: templates (EN e pt-BR, em pares), blocos e blocks/index.json.
+ * @param {string} [root]
+ * @returns {string[]}
+ */
+export function validarPacote(root = PACKAGE_ROOT) {
+  const { classes, problemas } = carregarClasses(root);
+  const erros = [...problemas];
+  if (erros.length > 0) return erros;
+
+  // Templates: cada página em inglês precisa da versão pt-BR com o mesmo nome.
+  const templates = join(root, 'templates');
+  const enTpl = listarHtml(templates).filter((f) => !f.startsWith('pt-BR/'));
+  const ptTpl = listarHtml(join(templates, 'pt-BR'));
+  for (const f of enTpl) {
+    if (!ptTpl.includes(f)) erros.push(`templates/pt-BR/${f}: versão em português faltando`);
+    const html = readFileSync(join(templates, f), 'utf8');
+    if (!/<html lang="en"/.test(html)) erros.push(`templates/${f}: <html lang="en"> faltando`);
+    erros.push(...validarHtml(`templates/${f}`, html, classes));
+  }
+  for (const f of ptTpl) {
+    if (!enTpl.includes(f)) erros.push(`templates/pt-BR/${f}: sem versão em inglês correspondente`);
+    const html = readFileSync(join(templates, 'pt-BR', f), 'utf8');
+    if (!/<html lang="pt-BR"/.test(html)) erros.push(`templates/pt-BR/${f}: <html lang="pt-BR"> faltando`);
+    erros.push(...validarHtml(`templates/pt-BR/${f}`, html, classes));
+  }
+
+  // Blocos e índice.
+  const blocos = join(root, 'blocks');
+  const arquivos = listarHtml(blocos);
+  /** @type {Array<{ id: string, category: string, title: {en: string, pt: string}, description: {en: string, pt: string}, file: string, height: number }>} */
+  let indice = [];
+  try {
+    indice = JSON.parse(readFileSync(join(blocos, 'index.json'), 'utf8'));
+  } catch {
+    return [...erros, 'blocks/index.json: não foi possível ler o JSON'];
+  }
+  const ids = new Set();
+  for (const item of indice) {
+    const rotulo = `blocks/index.json (${item.id})`;
+    if (ids.has(item.id)) erros.push(`${rotulo}: id repetido`);
+    ids.add(item.id);
+    if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(item.id)) erros.push(`${rotulo}: id fora do kebab-case`);
+    if (!CATEGORIES.includes(item.category)) erros.push(`${rotulo}: categoria desconhecida "${item.category}"`);
+    if (!item.file.startsWith(`${item.category}/`)) erros.push(`${rotulo}: o arquivo deve estar na pasta ${item.category}/`);
+    for (const campo of ['en', 'pt']) {
+      // @ts-ignore: campos checados pelo nome
+      if (!item.title?.[campo]?.trim()) erros.push(`${rotulo}: título ${campo} vazio`);
+      // @ts-ignore
+      if (!item.description?.[campo]?.trim()) erros.push(`${rotulo}: descrição ${campo} vazia`);
+      // @ts-ignore
+      if (DASHES.test(`${item.title?.[campo] ?? ''}${item.description?.[campo] ?? ''}`)) erros.push(`${rotulo}: travessão em ${campo}`);
+    }
+    if (!Number.isInteger(item.height) || item.height <= 0) erros.push(`${rotulo}: height precisa ser inteiro positivo`);
+    if (!arquivos.includes(item.file)) {
+      erros.push(`${rotulo}: arquivo ${item.file} não existe`);
+      continue;
+    }
+    erros.push(...validarHtml(`blocks/${item.file}`, readFileSync(join(blocos, item.file), 'utf8'), classes));
+  }
+  for (const arquivo of arquivos) {
+    if (!indice.some((item) => item.file === arquivo)) erros.push(`blocks/${arquivo}: fora do index.json`);
+  }
+  return erros;
+}

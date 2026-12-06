@@ -3,6 +3,8 @@
 Environment validated at startup for **Tupik**: typed variables, secrets that never reach logs and Cloudflare bindings
 checked by shape. If something is missing or wrong, the app does not start. Zero dependencies, no `node:*` imports.
 
+Documentation: [tupik.org/docs/env](https://tupik.org/docs/env/)
+
 ## Install
 
 ```bash

@@ -66,7 +66,7 @@ app.use(helmet({
         <tr><td><code>cross-origin-opener-policy</code></td><td><code>same-origin</code></td></tr>
         <tr><td><code>cross-origin-resource-policy</code></td><td><code>same-origin</code></td></tr>
         <tr><td><code>permissions-policy</code></td><td><code>camera=(), microphone=(), geolocation=()</code></td></tr>
-        <tr><td><code>content-security-policy</code></td><td><code>default-src 'none'; frame-ancestors 'none'</code> (<code>contentSecurityPolicy</code>, <code>false</code> = off)</td></tr>
+        <tr><td><code>content-security-policy</code></td><td><code>default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'</code> (<code>contentSecurityPolicy</code>, <code>false</code> = off)</td></tr>
         <tr><td><code>strict-transport-security</code></td><td><T en="off; hsts: true = max-age=15552000; includeSubDomains" pt="desligado; hsts: true = max-age=15552000; includeSubDomains" /></td></tr>
       </tbody>
     </table>

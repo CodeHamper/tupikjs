@@ -12,7 +12,7 @@
     "web-standards",
     "standard-schema"
   ],
-  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/core#readme",
+  "homepage": "https://tupik.org/docs/router/",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeHamper/tupikjs.git",

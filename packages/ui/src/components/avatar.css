@@ -1,0 +1,53 @@
+/* Avatar: imagem ou iniciais. <span class="avatar">CS</span> */
+.avatar {
+  --size: 2.5rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  font-size: calc(var(--size) * 0.38);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--tk-primary-soft-fg);
+  background: var(--tk-primary-soft);
+  border-radius: 50%;
+  user-select: none;
+}
+.avatar > img { width: 100%; height: 100%; object-fit: cover; }
+.avatar-xs { --size: 1.5rem; }
+.avatar-sm { --size: 2rem; }
+.avatar-lg { --size: 3rem; }
+.avatar-xl { --size: 4rem; }
+.avatar-2xl { --size: 6rem; }
+.avatar-square { border-radius: var(--tk-radius-lg); }
+.avatar-neutral { color: var(--tk-fg-muted); background: var(--tk-surface-3); }
+.avatar-accent { color: var(--tk-accent-800); background: var(--tk-accent-100); }
+
+/* Bolinha de presença: <span class="avatar"><img…><span class="avatar-status"></span></span> */
+.avatar:has(.avatar-status) { overflow: visible; }
+.avatar:has(.avatar-status) > img { border-radius: inherit; }
+.avatar-status {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28%;
+  height: 28%;
+  background: var(--tk-success);
+  border: 2px solid var(--tk-surface);
+  border-radius: 50%;
+}
+
+/* Pilha de avatares sobrepostos. */
+.avatar-group { display: flex; }
+.avatar-group > .avatar { box-shadow: 0 0 0 2px var(--tk-surface); }
+.avatar-group > .avatar + .avatar { margin-left: calc(var(--size) * -0.28); }
+
+/* Avatar + nome + detalhe, para listas e cabeçalhos. */
+.person { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.person > :not(.avatar) { min-width: 0; }
+.person-name { font-size: var(--tk-fs-sm); font-weight: 600; line-height: 1.3; }
+.person-meta { font-size: var(--tk-fs-xs); color: var(--tk-fg-muted); }
+.person-name, .person-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

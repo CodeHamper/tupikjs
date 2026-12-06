@@ -30,7 +30,13 @@ const NO_RUNTIME: RuntimeBindings = Object.freeze({ env: undefined, executionCtx
 
 function parseQuery(url: string): Record<string, string | string[]> {
   const query: Record<string, string | string[]> = Object.create(null) as Record<string, string | string[]>;
-  const { searchParams } = new URL(url);
+  // Only the text between `?` and `#`: half the cost of `new URL(url).searchParams`, and the same decoding.
+  // A `?` after the `#` belongs to the fragment, so it is no query.
+  const hash = url.indexOf('#');
+  const end = hash === -1 ? url.length : hash;
+  const start = url.indexOf('?');
+  if (start === -1 || start > end) return query;
+  const searchParams = new URLSearchParams(url.slice(start + 1, end));
 
   for (const [key, value] of searchParams) {
     const current = query[key];

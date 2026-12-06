@@ -5,7 +5,7 @@ import type { RouteInfo } from './routes.js';
 export type Severity = 'off' | 'warn' | 'error';
 
 /** Ids of the built-in rules. */
-export type RuleId = 'tupik/no-unscoped-lookup' | 'tupik/no-raw-row-response' | 'tupik/no-log-request-data' | 'tupik/no-hardcoded-secret';
+export type RuleId = 'tupik/no-unscoped-lookup' | 'tupik/no-raw-row-response' | 'tupik/no-log-request-data' | 'tupik/no-dynamic-key-write' | 'tupik/no-hardcoded-secret';
 
 /** One finding. Lines and columns are 1-based (columns in UTF-16 code units). */
 export interface Diagnostic {

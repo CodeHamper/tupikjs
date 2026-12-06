@@ -129,8 +129,12 @@ function queryVariations(json: JsonSchemaObject | undefined, maxStringLength: nu
   ];
 }
 
+/** Names of the captures a route path declares: `:id` and `*rest` (an unnamed `*` is `'*'`, the key `fillPath` reads). */
 function pathParams(path: string): string[] {
-  return path.split('/').filter((segment) => segment.startsWith(':')).map((segment) => segment.slice(1));
+  return path
+    .split('/')
+    .filter((segment) => segment.startsWith(':') || segment.startsWith('*'))
+    .map((segment) => (segment.startsWith('*') ? segment.slice(1) || '*' : segment.slice(1)));
 }
 
 function paramVariations(params: readonly string[]): Variation[] {

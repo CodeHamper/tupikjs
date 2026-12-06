@@ -60,12 +60,17 @@ export interface Problem {
   readonly detail?: string;
 }
 
-/** RFC 9457 response (`application/problem+json`) with the `code` extension member. */
-export function problemResponse(problem: Problem): Response {
-  return new Response(JSON.stringify(problem), {
-    status: problem.status,
+/** Response with an RFC 9457 body: the one place that sets the `application/problem+json` media type. */
+export function problemJson(body: object, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
     headers: { 'content-type': 'application/problem+json; charset=utf-8' },
   });
+}
+
+/** RFC 9457 response (`application/problem+json`) with the `code` extension member. */
+export function problemResponse(problem: Problem): Response {
+  return problemJson(problem, problem.status);
 }
 
 /** Problem for a `ctx.fail` of a declared code. */

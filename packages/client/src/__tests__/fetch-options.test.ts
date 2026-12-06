@@ -178,3 +178,32 @@ describe('@tupik/client — typed client fetch controls', () => {
     expect(r.requests[0]?.url).toBe('http://h/items?tag=a&tag=b');
   });
 });
+
+describe('@tupik/client — body on GET and HEAD (review)', () => {
+  it('refuses a body on GET and HEAD instead of silently dropping it', async () => {
+    const r = recorder(() => new Response(null));
+    const client = createClient({ baseUrl: 'http://h', fetch: r.fetch });
+    await expect(client.get('/x', { body: { a: 1 } })).rejects.toThrow(TypeError);
+    await expect(client.head('/x', { body: { a: 1 } })).rejects.toThrow(TypeError);
+    expect(r.requests).toHaveLength(0);
+  });
+});
+
+describe('@tupik/client — retry discards the failed body safely', () => {
+  it('still retries when cancelling the failed response body rejects', async () => {
+    const failing = new ReadableStream<Uint8Array>({
+      pull(controller) { controller.enqueue(new TextEncoder().encode('busy')); },
+      cancel() { throw new Error('cancel failed'); },
+    });
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response(failing, { status: 503 })
+        : new Response('{"ok":1}', { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const result = await createClient({ baseUrl: 'http://h', fetch: fetchImpl }).get('/x', { retry: { attempts: 1, baseDelayMs: 1 } });
+    expect(result).toMatchObject({ ok: true, data: { ok: 1 } });
+    expect(calls).toBe(2);
+  });
+});

@@ -1,11 +1,20 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { isTemplate, renderTemplate, TEMPLATES } from './templates.js';
-import type { TemplateName } from './templates.js';
+import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLATES } from './templates.js';
+import type { ExampleName, TemplateName } from './templates.js';
+import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_NOTICE, PAGES_TEMPLATE, PAGES_THEMES, renderPages } from './pages-starter/index.js';
+import type { PagesTheme } from './pages-starter/index.js';
 
-export { TEMPLATES } from './templates.js';
-export type { TemplateName } from './templates.js';
+export { EXAMPLES, TEMPLATES } from './templates.js';
+export type { ExampleName, TemplateName } from './templates.js';
+export { PAGES_TEMPLATE, PAGES_THEMES } from './pages-starter/index.js';
+export type { PagesTheme } from './pages-starter/index.js';
+
+/** Every `--template` value: the three runtime templates and the Pages starter. */
+export const TEMPLATE_CHOICES = [...TEMPLATES, PAGES_TEMPLATE] as const;
+
+export type TemplateChoice = (typeof TEMPLATE_CHOICES)[number];
 
 /** Keep in sync with package.json (asserted by the test suite). */
 export const VERSION = '1.4.1';
@@ -27,6 +36,8 @@ export interface CliIO {
 export interface CliOptions {
   dir?: string;
   template?: string;
+  example?: string;
+  theme?: string;
   force: boolean;
   help: boolean;
   version: boolean;
@@ -44,16 +55,21 @@ export const HELP = `Usage: create-tupik [directory] [options]
 Scaffold a new Tupik app.
 
 Options:
-  -t, --template <name>  ${TEMPLATES.join(' | ')}
+  -t, --template <name>  ${TEMPLATE_CHOICES.join(' | ')} (pages: Preact SSR + islands on Tupik UI, a preview)
+  --theme <name>         pages theme: ${PAGES_THEMES.join(' | ')} (default ${DEFAULT_PAGES_THEME}; implies --template pages)
+  --example <name>       complete example app: ${EXAMPLES.join(' | ')} (implies the Node.js
+                         runtime; orthogonal to --template, which may only be node or omitted)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
 
-Missing directory or template are asked interactively.
+Missing directory, template (and theme, for pages) are asked interactively. With --example, only the directory is asked.
 
 Examples:
   pnpm create tupik my-api --template node
   npx create-tupik edge-api -t workers
+  npx create-tupik chat --example realtime
+  npx create-tupik site --template pages --theme blog
 `;
 
 export function parseArgs(argv: readonly string[]): CliOptions {
@@ -69,6 +85,16 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
       options.template = value;
     } else if (arg.startsWith('--template=')) options.template = arg.slice('--template='.length);
+    else if (arg === '--example') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
+      options.example = value;
+    } else if (arg.startsWith('--example=')) options.example = arg.slice('--example='.length);
+    else if (arg === '--theme') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
+      options.theme = value;
+    } else if (arg.startsWith('--theme=')) options.theme = arg.slice('--theme='.length);
     else if (arg.startsWith('-')) throw new CliError('Unknown option: ' + arg);
     else if (options.dir === undefined) options.dir = arg;
     else throw new CliError('Unexpected argument: ' + arg);
@@ -76,26 +102,78 @@ export function parseArgs(argv: readonly string[]): CliOptions {
   return options;
 }
 
-/** npm package name derived from the target directory basename. */
+/** npm's limit for a package name. */
+const NPM_NAME_MAX = 214;
+
+/** npm package name derived from the target directory basename, within npm's 214-character limit. */
 export function toPackageName(dir: string): string {
   const slug = basename(resolve(dir))
     .toLowerCase()
     .replace(/[^a-z0-9._~-]+/g, '-')
-    .replace(/^[._-]+|-+$/g, '');
+    .replace(/^[._-]+|-+$/g, '')
+    .slice(0, NPM_NAME_MAX)
+    .replace(/-+$/, '');
   return slug === '' ? DEFAULT_NAME : slug;
 }
 
-function assertTemplate(value: string): TemplateName {
-  if (!isTemplate(value)) {
-    throw new CliError('Invalid template "' + value + '". Use one of: ' + TEMPLATES.join(', '));
+function assertTemplate(value: string): TemplateChoice {
+  if (value !== PAGES_TEMPLATE && !isTemplate(value)) {
+    throw new CliError('Invalid template "' + value + '". Use one of: ' + TEMPLATE_CHOICES.join(', '));
   }
   return value;
 }
 
-/** Ask for whatever is missing. Lines are read through one buffered iterator so piped input is not lost. */
-async function prompt(options: CliOptions, io: CliIO): Promise<{ dir: string; template: TemplateName }> {
-  if (options.dir !== undefined && options.template !== undefined) {
-    return { dir: options.dir, template: assertTemplate(options.template) };
+function assertTheme(value: string): PagesTheme {
+  if (!isPagesTheme(value)) {
+    throw new CliError('Invalid theme "' + value + '". Use one of: ' + PAGES_THEMES.join(', '));
+  }
+  return value;
+}
+
+/** `--theme` belongs to the Pages starter: it implies `--template pages` and conflicts with any other template or `--example`. */
+function resolveTemplate(options: CliOptions): string | undefined {
+  if (options.theme === undefined) return options.template;
+  assertTheme(options.theme);
+  if (options.example !== undefined) throw new CliError('--theme applies to --template pages; --example conflicts');
+  if (options.template !== undefined && options.template !== PAGES_TEMPLATE) {
+    throw new CliError('--theme applies to --template pages; --template ' + options.template + ' conflicts');
+  }
+  return PAGES_TEMPLATE;
+}
+
+function assertExample(value: string): ExampleName {
+  if (!isExample(value)) {
+    throw new CliError('Invalid example "' + value + '". Use one of: ' + EXAMPLES.join(', '));
+  }
+  return value;
+}
+
+/** `--example` is orthogonal to `--template` but implies Node.js: a non-Node template conflicts. */
+function assertExampleFitsTemplate(example: ExampleName, template: string | undefined): void {
+  assertExample(example);
+  if (template !== undefined && template !== 'node') {
+    throw new CliError('--example ' + example + ' runs on Node.js; --template ' + template + ' conflicts (omit --template or use node)');
+  }
+  if (template !== undefined) assertTemplate(template);
+}
+
+interface Prompted {
+  dir: string;
+  template: TemplateChoice;
+  example?: ExampleName;
+  theme?: PagesTheme;
+}
+
+/** Ask for whatever is missing (the theme only for the pages template). Lines are read through one buffered iterator so piped input is not lost. */
+async function prompt(options: CliOptions, io: CliIO, templateFlag: string | undefined): Promise<Prompted> {
+  const example = options.example === undefined ? undefined : assertExample(options.example);
+  const theme = options.theme === undefined ? undefined : assertTheme(options.theme);
+  const pagesNeedsTheme = templateFlag === PAGES_TEMPLATE && theme === undefined;
+  if (options.dir !== undefined && !pagesNeedsTheme && (example !== undefined || templateFlag !== undefined)) {
+    if (example !== undefined) assertExampleFitsTemplate(example, templateFlag);
+    if (example !== undefined) return { dir: options.dir, template: 'node', example };
+    const template = assertTemplate(templateFlag as string);
+    return { dir: options.dir, template, ...(theme !== undefined ? { theme } : {}) };
   }
   const rl = createInterface({ input: io.input, terminal: false });
   const lines = rl[Symbol.asyncIterator]();
@@ -106,10 +184,16 @@ async function prompt(options: CliOptions, io: CliIO): Promise<{ dir: string; te
   };
   try {
     const dir = options.dir ?? ((await ask('Project name (' + DEFAULT_NAME + '): ')) || DEFAULT_NAME);
-    const template =
-      options.template ??
-      ((await ask('Template [' + TEMPLATES.join('/') + '] (' + DEFAULT_TEMPLATE + '): ')) || DEFAULT_TEMPLATE);
-    return { dir, template: assertTemplate(template) };
+    if (example !== undefined) {
+      assertExampleFitsTemplate(example, templateFlag);
+      return { dir, template: 'node', example };
+    }
+    const template = assertTemplate(
+      templateFlag ?? ((await ask('Template [' + TEMPLATE_CHOICES.join('/') + '] (' + DEFAULT_TEMPLATE + '): ')) || DEFAULT_TEMPLATE),
+    );
+    if (template !== PAGES_TEMPLATE) return { dir, template };
+    const chosen = theme ?? assertTheme((await ask('Theme [' + PAGES_THEMES.join('/') + '] (' + DEFAULT_PAGES_THEME + '): ')) || DEFAULT_PAGES_THEME);
+    return { dir, template, theme: chosen };
   } finally {
     rl.close();
   }
@@ -136,15 +220,23 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
       io.stdout.write(VERSION + '\n');
       return 0;
     }
-    if (options.template !== undefined) assertTemplate(options.template);
+    const templateFlag = resolveTemplate(options);
+    if (templateFlag !== undefined) assertTemplate(templateFlag);
+    if (options.example !== undefined) assertExampleFitsTemplate(assertExample(options.example), templateFlag);
 
-    const { dir, template } = await prompt(options, io);
+    const { dir, template, example, theme } = await prompt(options, io, templateFlag);
     const target = resolve(io.cwd, dir);
     if (!options.force && !(await isEmptyDir(target))) {
       throw new CliError('Directory "' + dir + '" is not empty. Use --force to write into it.');
     }
 
-    const files = renderTemplate(template, toPackageName(target));
+    const name = toPackageName(target);
+    const files =
+      example !== undefined
+        ? renderExample(example, name)
+        : template === PAGES_TEMPLATE
+          ? renderPages(theme ?? DEFAULT_PAGES_THEME, name)
+          : renderTemplate(template, name);
     for (const [file, contents] of Object.entries(files)) {
       const path = join(target, file);
       await mkdir(dirname(path), { recursive: true });
@@ -153,9 +245,10 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
 
     const shown = relative(io.cwd, target) || '.';
     io.stdout.write(
-      'Created ' + template + ' app in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
+      'Created ' + (example !== undefined ? example + ' example' : template === PAGES_TEMPLATE ? 'pages app (' + (theme ?? DEFAULT_PAGES_THEME) + ' theme)' : template + ' app') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
         (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n',
     );
+    if (template === PAGES_TEMPLATE && example === undefined) io.stdout.write('\n' + PAGES_NOTICE);
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

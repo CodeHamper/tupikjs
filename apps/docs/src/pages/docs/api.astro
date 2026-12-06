@@ -58,13 +58,20 @@ await t.close();`;
           </aside>
         )}
         {pkg.exports.length > 0 && (
-          <div class="api-table-wrap">
+          <div
+            class="api-table-wrap"
+            role="region"
+            tabindex="0"
+            aria-label={`${pkg.name} exports`}
+            data-aria-en={`${pkg.name} exports`}
+            data-aria-pt={`Exports do ${pkg.name}`}
+          >
             <table class="api-table">
               <thead>
                 <tr>
-                  <th>Export</th>
-                  <th><T en="Kind" pt="Tipo" /></th>
-                  <th><T en="Signature" pt="Assinatura" /></th>
+                  <th scope="col">Export</th>
+                  <th scope="col"><T en="Kind" pt="Tipo" /></th>
+                  <th scope="col"><T en="Signature" pt="Assinatura" /></th>
                 </tr>
               </thead>
               <tbody>

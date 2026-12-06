@@ -20,7 +20,7 @@ export function buildRequest(baseUrl: string, options: InjectOptions): Request {
   }
 
   const init: RequestInit = { method, headers };
-  if (method !== 'GET' && method !== 'HEAD' && options.body !== undefined && options.body !== null) {
+  if (method !== 'GET' && method !== 'HEAD' && options.body !== undefined) {
     init.body = encodeBody(options.body, headers);
   }
   return new Request(url, init);

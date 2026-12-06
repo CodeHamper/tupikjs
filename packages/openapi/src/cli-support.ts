@@ -5,6 +5,8 @@ export interface CliDeps {
   /** Loads the app module. Default: dynamic `import()` (paths resolved against `cwd`). */
   loadModule?: (specifier: string) => Promise<unknown>;
   stdout?: (line: string) => void;
+  /** Errors and usage text, so stdout stays clean for piped output (e.g. `--format json`). Default: console.error. */
+  stderr?: (line: string) => void;
   readFile?: (path: string) => Promise<string>;
   writeFile?: (path: string, data: string) => Promise<void>;
   /** Base directory for relative paths. Default: the process working directory. */
@@ -14,6 +16,7 @@ export interface CliDeps {
 export interface ResolvedCliDeps {
   readonly loadModule: (specifier: string) => Promise<unknown>;
   readonly stdout: (line: string) => void;
+  readonly stderr: (line: string) => void;
   readonly readFile: (path: string) => Promise<string>;
   readonly writeFile: (path: string, data: string) => Promise<void>;
   readonly cwd: string | undefined;
@@ -141,6 +144,7 @@ export function resolveCliDeps(deps: CliDeps): ResolvedCliDeps {
   return {
     cwd,
     stdout: deps.stdout ?? ((line: string): void => { console.log(line); }),
+    stderr: deps.stderr ?? ((line: string): void => { console.error(line); }),
     loadModule: deps.loadModule ?? ((spec: string) => defaultLoadModule(spec, cwd)),
     readFile: deps.readFile ?? defaultReadFile,
     writeFile: deps.writeFile ?? defaultWriteFile,
@@ -174,9 +178,9 @@ export async function runCommand(io: ResolvedCliDeps, usage: string, body: () =>
   try {
     return await body();
   } catch (error) {
-    io.stdout(`error: ${errorMessage(error)}`);
+    io.stderr(`error: ${errorMessage(error)}`);
     if (!(error instanceof UsageError)) return 3;
-    io.stdout(usage);
+    io.stderr(usage);
     return 2;
   }
 }

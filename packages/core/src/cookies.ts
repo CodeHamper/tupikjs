@@ -37,14 +37,15 @@ function decodeValue(value: string): string {
 }
 
 /**
- * Parses a `cookie` request header into a plain record. Percent-encoding is
+ * Parses a `cookie` request header into a record without prototype. Percent-encoding is
  * decoded per value (a malformed escape keeps the raw value), duplicate names
  * keep the last value, and pairs split on the first `=` so values may contain
- * `=`. Empty segments and segments without `=` are ignored. A `__proto__`
- * name becomes an own property and never changes the record prototype.
+ * `=`. Empty segments and segments without `=` are ignored. The record has no
+ * prototype: `__proto__` is an ordinary own name, and a lookup such as
+ * `cookies.constructor` is `undefined` instead of an inherited function.
  */
 export function parseCookies(header: string | null): Record<string, string> {
-  const parsed: Record<string, string> = {};
+  const parsed = Object.create(null) as Record<string, string>;
   if (header === null) return parsed;
 
   for (const segment of header.split(';')) {
@@ -55,12 +56,7 @@ export function parseCookies(header: string | null): Record<string, string> {
     const name = pair.slice(0, separator).trim();
     if (name === '') continue;
     const value = decodeValue(pair.slice(separator + 1).trim());
-    Object.defineProperty(parsed, name, {
-      value,
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    });
+    parsed[name] = value;
   }
   return parsed;
 }
@@ -99,8 +95,8 @@ function checkPrefixRules(name: string, options: CookieOptions, secure: boolean)
  * and `SameSite=Lax` unless turned off explicitly. The value is
  * percent-encoded with `encodeURIComponent`; the name must be an HTTP token
  * and attribute values may not contain CR, LF or `;`. Throws on
- * `SameSite=None` without `Secure` and on `__Host-`/`__Secure-` prefix
- * violations. Attributes are emitted as `Path`, `Domain`, `Max-Age`,
+ * `SameSite=None` or `Partitioned` without `Secure` (`Partitioned` also needs
+ * `SameSite=None` and `Path=/`), and on `__Host-`/`__Secure-` prefix violations. Attributes are emitted as `Path`, `Domain`, `Max-Age`,
  * `Expires`, `Secure`, `HttpOnly`, `SameSite`, `Partitioned`.
  */
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
@@ -118,6 +114,12 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
     throw new TypeError("serializeCookie: sameSite must be 'Strict', 'Lax', 'None' or false");
   }
   if (sameSite === 'None' && !secure) throw new TypeError('serializeCookie: SameSite=None requires Secure');
+  if (options.partitioned === true) {
+    // CHIPS: browsers drop a partitioned cookie that is not Secure, SameSite=None and Path=/.
+    if (!secure) throw new TypeError('serializeCookie: Partitioned requires Secure');
+    if (sameSite !== 'None') throw new TypeError("serializeCookie: Partitioned requires SameSite=None");
+    if (options.path !== '/') throw new TypeError("serializeCookie: Partitioned requires Path=/");
+  }
   checkPrefixRules(name, options, secure);
 
   let serialized = name + '=' + encodeURIComponent(value);

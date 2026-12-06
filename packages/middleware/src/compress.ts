@@ -1,5 +1,6 @@
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { mergeVary } from './headers.js';
+import { optionalNumber } from './numeric-options.js';
 
 export type CompressEncoding = 'gzip' | 'deflate';
 
@@ -15,6 +16,9 @@ export interface CompressOptions<TDeps extends Record<string, unknown> = Record<
    */
   filter?: (ctx: TupikContext<TDeps, Record<string, unknown>>, response: Response) => boolean;
 }
+
+/** Media and archives that are already compressed: gzip gains nothing and costs CPU. `image/svg+xml` is text. */
+const PRECOMPRESSED = /^(?:image\/(?!svg\+xml)|audio\/|video\/|font\/woff2?|application\/(?:zip|gzip|x-gzip|zstd|x-7z-compressed|x-rar-compressed|x-bzip2|pdf)\b)/i;
 
 const TEXTUAL = /^(?:text\/|application\/(?:[\w.+-]*\+)?(?:json|xml|javascript|ecmascript)|application\/x-www-form-urlencoded|image\/svg\+xml)/i;
 
@@ -57,7 +61,7 @@ function compressible(response: Response): boolean {
   if (headers.has('content-encoding')) return false;
   if (/\bno-transform\b/i.test(headers.get('cache-control') ?? '')) return false;
   const type = headers.get('content-type') ?? '';
-  return !/^text\/event-stream/i.test(type);
+  return !/^text\/event-stream/i.test(type) && !PRECOMPRESSED.test(type);
 }
 
 function compressedResponse(response: Response, body: BodyInit, encoding: CompressEncoding): Response {
@@ -77,13 +81,14 @@ function compressedResponse(response: Response, body: BodyInit, encoding: Compre
  * stream (nothing is buffered or awaited). Compresses when the client accepts
  * a supported encoding, `filter` allows it and either `content-length` is at
  * least `threshold` bytes or, without `content-length`, the content type is
- * textual. Anything else (small, unknown-length binary, 204/304, already
- * encoded, SSE, `cache-control: no-transform`, HEAD) is returned untouched.
+ * textual. Anything else (small, unknown-length binary, images except SVG,
+ * audio, video, fonts, archives, PDF, 204/304, already encoded, SSE,
+ * `cache-control: no-transform`, HEAD) is returned untouched.
  */
 export function compress<TDeps extends Record<string, unknown> = Record<string, unknown>>(
   options: CompressOptions<TDeps> = {},
 ): MiddlewareHandler<TDeps> {
-  const threshold = options.threshold ?? 1024;
+  const threshold = optionalNumber('compress', 'threshold', options.threshold, 1024);
   const encodings = options.encodings ?? ['gzip', 'deflate'];
   const filter = options.filter;
 

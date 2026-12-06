@@ -1,6 +1,7 @@
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { getClientIp } from './client-ip.js';
 import { problem } from './headers.js';
+import { optionalNumber } from './numeric-options.js';
 
 type CaptchaContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -67,7 +68,7 @@ export function captcha<TDeps extends Record<string, unknown> = Record<string, u
   const fetcher: FetchLike = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const readToken = options.token ?? defaultToken;
   const methods = new Set((options.methods ?? UNSAFE_METHODS).map((method) => method.toUpperCase()));
-  const timeoutMs = options.timeoutMs ?? 10_000;
+  const timeoutMs = optionalNumber('captcha', 'timeoutMs', options.timeoutMs, 10_000);
   const invalid = (): Response => problem(403, 'CAPTCHA_INVALID', 'Captcha verification failed');
 
   return async (ctx, next) => {

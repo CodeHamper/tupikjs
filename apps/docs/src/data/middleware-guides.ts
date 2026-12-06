@@ -324,7 +324,7 @@ const github = createModule('/webhooks/github')
       'For <code>POST</code> and <code>PATCH</code> with an <code>Idempotency-Key</code>, the first response (status, headers except <code>set-cookie</code>, body) is kept per key, principal and route, and replayed with <code>idempotent-replayed: true</code>. The same key with another body answers <code>422 IDEMPOTENCY_KEY_REUSED</code>; a retry while the first request still runs answers <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Thrown errors and 5xx are not kept, so the client can retry.',
       'Para <code>POST</code> e <code>PATCH</code> com <code>Idempotency-Key</code>, a primeira resposta (status, headers menos <code>set-cookie</code>, corpo) é guardada por chave, principal e rota, e repetida com <code>idempotent-replayed: true</code>. A mesma chave com outro corpo responde <code>422 IDEMPOTENCY_KEY_REUSED</code>; uma nova tentativa enquanto a primeira roda responde <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Erros lançados e 5xx não ficam guardados, então o cliente pode tentar de novo.',
     ),
-    order: l('Register it on the routes with side effects, after the session or JWT middleware that <code>authenticate</code> reads. It runs before <code>access</code>, so <code>principal</code> reads the caller with <code>await ctx.getPrincipal()</code> (the app\'s <code>authenticate</code>, run once per request and reused by <code>access</code>).', 'Registre nas rotas com efeitos, depois do middleware de sessão ou JWT que o <code>authenticate</code> lê. Ele roda antes do <code>access</code>, então o <code>principal</code> lê quem chama com <code>await ctx.getPrincipal()</code> (o <code>authenticate</code> do app, rodado uma vez por requisição e reaproveitado pelo <code>access</code>).'),
+    order: l('Register it on the routes with side effects, after the session or JWT middleware that <code>authenticate</code> reads. It runs before <code>access</code>, so <code>principal</code> reads the caller with <code>await ctx.getPrincipal()</code> (the app\'s <code>authenticate</code>, run once per request and reused by <code>access</code>).', 'Registre nas rotas com efeitos colaterais, depois do middleware de sessão ou JWT que o <code>authenticate</code> lê. Ele roda antes do <code>access</code>, então o <code>principal</code> lê quem chama com <code>await ctx.getPrincipal()</code> (o <code>authenticate</code> do app, rodado uma vez por requisição e reaproveitado pelo <code>access</code>).'),
     example: `import { createModule } from '@tupik/core';
 import { D1TtlStore, idempotency } from '@tupik/middleware';
 
@@ -341,7 +341,7 @@ const payments = createModule('/payments')
       opt('ttlMs', 'number', '24 h.', '24 h.'),
       opt('methods', 'readonly string[]', "['POST', 'PATCH'].", "['POST', 'PATCH']."),
       opt('required', 'boolean', 'false. true answers 400 IDEMPOTENCY_KEY_REQUIRED without the header.', 'false. true responde 400 IDEMPOTENCY_KEY_REQUIRED sem o header.'),
-      opt('maxBytes', 'number', '1 MiB for the request fingerprint and the stored response.', '1 MiB para a impressão do pedido e a resposta guardada.'),
+      opt('maxBytes', 'number', '1 MiB for the request fingerprint and the stored response.', '1 MiB para o fingerprint da requisição e a resposta guardada.'),
     ],
     shape: 'interface IdempotencyOptions { store; principal?; ttlMs?; methods?; required?; maxBytes? }',
     errors: [
@@ -349,7 +349,7 @@ const payments = createModule('/payments')
       l('Streams (<code>text/event-stream</code>) and responses over <code>maxBytes</code> are not stored.', 'Streams (<code>text/event-stream</code>) e respostas acima de <code>maxBytes</code> não são guardadas.'),
       l('If the process dies mid-request, the key stays pending until <code>ttlMs</code>: retries get 409 meanwhile.', 'Se o processo morrer no meio, a chave fica pendente até <code>ttlMs</code>: novas tentativas recebem 409 nesse tempo.'),
     ],
-    whenNot: l('It does not make the handler itself transactional: a crash after the charge and before the store write can still run twice; keep a unique constraint in your database too.', 'Não torna o handler transacional: uma queda depois da cobrança e antes da gravação no store ainda pode rodar duas vezes; mantenha também uma restrição única no banco.'),
+    whenNot: l('It does not make the handler itself transactional: a crash after the charge and before the store write can still run twice; keep a unique constraint in your database too.', 'Não torna o handler transacional: se o processo cair depois da cobrança e antes da gravação no store, o handler ainda pode rodar duas vezes; mantenha também uma restrição única no banco.'),
   },
   {
     name: 'captcha',
@@ -577,7 +577,7 @@ const pub = createModule('/public')
     signature: 'edgeCache(options: EdgeCacheOptions): MiddlewareHandler',
     what: l(
       'A hit answers before the handler runs; a miss runs it and stores a copy with <code>waitUntil</code>, so the response is not delayed. The route decides, not a list of paths: only <code>GET</code>s of routes whose <code>access</code> is <code>\'public\'</code> with no authentication (an optional one could answer per user), whose response schema has no <code>pii</code>, <code>health</code> or <code>secret</code> field, from requests without <code>authorization</code> or <code>cookie</code>. Only 200s without <code>set-cookie</code>, <code>private</code>, <code>no-store</code>, <code>no-cache</code> or <code>vary: *</code> are stored. The stored copy gets <code>s-maxage</code>; a hit answers with the <code>cache-control</code> the app sent.',
-      'Um acerto responde antes de o handler rodar; uma falta roda o handler e guarda uma cópia com <code>waitUntil</code>, sem atrasar a resposta. Quem decide é a rota, não uma lista de caminhos: só <code>GET</code> de rotas com <code>access</code> <code>\'public\'</code> sem autenticação (uma opcional poderia responder por usuário), cujo schema de resposta não tem campo <code>pii</code>, <code>health</code> ou <code>secret</code>, de requisições sem <code>authorization</code> nem <code>cookie</code>. Só respostas 200 sem <code>set-cookie</code>, <code>private</code>, <code>no-store</code>, <code>no-cache</code> ou <code>vary: *</code> são guardadas. A cópia guardada recebe <code>s-maxage</code>; um acerto responde com o <code>cache-control</code> que o app enviou.',
+      'Um acerto responde antes de o handler rodar; uma falta roda o handler e guarda uma cópia com <code>waitUntil</code>, sem atrasar a resposta. Quem decide é a rota, não uma lista de caminhos. Entram só <code>GET</code> de rotas com <code>access</code> <code>\'public\'</code> e sem autenticação (uma opcional poderia responder por usuário), cujo schema de resposta não tem campo <code>pii</code>, <code>health</code> ou <code>secret</code>. A requisição também não pode trazer <code>authorization</code> nem <code>cookie</code>. Só respostas 200 sem <code>set-cookie</code>, <code>private</code>, <code>no-store</code>, <code>no-cache</code> ou <code>vary: *</code> são guardadas. A cópia guardada recebe <code>s-maxage</code>; um acerto responde com o <code>cache-control</code> que o app enviou.',
     ),
     order: l('Register it after the rate limiter (hits still count) and before the routes it should cover, on the app or on a module.', 'Registre depois do limitador de requisições (os acertos continuam contando) e antes das rotas que ele deve cobrir, no app ou num módulo.'),
     example: `import { createModule } from '@tupik/core';
@@ -598,7 +598,7 @@ const catalog = createModule('/catalog')
       l('The Workers Cache API works only on a custom domain or route: on <code>*.workers.dev</code> it stores nothing.', 'A Cache API do Workers só funciona com domínio próprio ou rota: em <code>*.workers.dev</code> ela não guarda nada.'),
       l('Each Cloudflare data center keeps its own copy; there is no global purge from here.', 'Cada data center da Cloudflare guarda sua cópia; não há purga global por aqui.'),
     ],
-    whenNot: l('For data that must be fresh on every read (stock, balances), keep the route uncached; for per-user responses the middleware already bypasses, so there is nothing to configure.', 'Para dado que precisa estar fresco em toda leitura (estoque, saldo), deixe a rota sem cache; respostas por usuário o middleware já ignora, sem nada a configurar.'),
+    whenNot: l('For data that must be fresh on every read (stock, balances), keep the route uncached; for per-user responses the middleware already bypasses, so there is nothing to configure.', 'Para dado que precisa estar atualizado em toda leitura (estoque, saldo), deixe a rota sem cache; respostas por usuário o middleware já ignora, sem nada a configurar.'),
   },
   {
     name: 'locale',

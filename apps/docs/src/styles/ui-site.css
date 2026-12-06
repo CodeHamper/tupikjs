@@ -1,0 +1,248 @@
+/* Casca da documentação do showcase /ui (tupik.org/ui): layout das docs, prévias e índice.
+   O framework vem de /ui/assets/ui.css; fontes, leitor de tela, skip link, cabeçalho e rodapé
+   são o shell único em shell.css (importado por UiLayout.astro) — nada disso se redefine aqui. */
+
+/* Layout da documentação */
+.doc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  padding-block: 2rem 4rem;
+}
+@media (min-width: 64rem) { .doc-layout { grid-template-columns: 14rem minmax(0, 1fr); } }
+@media (min-width: 80rem) { .doc-layout { grid-template-columns: 14rem minmax(0, 1fr) 12rem; } }
+
+.doc-sidebar {
+  position: sticky;
+  top: 5.5rem;
+  display: none;
+  flex-direction: column;
+  gap: 1.5rem;
+  align-self: start;
+  max-height: calc(100dvh - 7rem);
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tk-border-strong) transparent;
+}
+/* Barra fina e discreta nos trilhos laterais: affordance sem laje cinzenta. */
+.doc-sidebar::-webkit-scrollbar,
+.doc-toc::-webkit-scrollbar,
+.doc-drawer-panel::-webkit-scrollbar { width: 6px; }
+.doc-sidebar::-webkit-scrollbar-track,
+.doc-toc::-webkit-scrollbar-track,
+.doc-drawer-panel::-webkit-scrollbar-track { background: transparent; }
+.doc-sidebar::-webkit-scrollbar-thumb,
+.doc-toc::-webkit-scrollbar-thumb,
+.doc-drawer-panel::-webkit-scrollbar-thumb {
+  background: var(--tk-border-strong);
+  border-radius: var(--tk-radius-full);
+}
+/* O rótulo do grupo usa o muted (AA nos dois temas), não o subtle apagado.
+   Escopado à casca de docs: demonstrações de sidebar no palco mantêm o componente. */
+.doc-sidebar .sidebar-label,
+.doc-drawer-panel .sidebar-label,
+.doc-toc .sidebar-label { color: var(--tk-fg-muted); }
+@media (min-width: 64rem) { .doc-sidebar { display: flex; } .doc-drawer { display: none; } }
+.doc-sidebar .sidebar-link, .doc-drawer-panel .sidebar-link { padding-block: 0.375rem; }
+.doc-drawer { margin-bottom: 1.5rem; }
+.doc-drawer:not([open]) > .doc-drawer-panel { display: none; }
+.doc-drawer > summary { list-style: none; }
+.doc-drawer > summary::-webkit-details-marker { display: none; }
+.doc-drawer-panel {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  max-height: 70dvh;
+  overflow-y: auto;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+}
+
+.doc-main { min-width: 0; }
+.doc-header { position: relative; isolation: isolate; display: grid; gap: 0.875rem; padding-bottom: 2rem; margin-bottom: 1rem; border-bottom: 1px solid var(--tk-border); }
+
+.doc-section { padding-top: 2.25rem; scroll-margin-top: 5rem; }
+.doc-h2 { margin-bottom: 0.875rem; font-size: var(--tk-fs-2xl); letter-spacing: -0.025em; }
+.doc-h2 a { color: inherit; text-decoration: none; }
+.doc-h2 a:hover { color: var(--tk-primary); }
+.doc-h2 a:hover::after { content: ' #'; color: var(--tk-fg-subtle); }
+.doc-table code { white-space: nowrap; }
+
+.doc-text { max-width: 46rem; color: color-mix(in oklch, var(--tk-fg) 86%, var(--tk-fg-muted)); }
+.doc-text > * + * { margin-top: 1rem; }
+.doc-text h3 { margin-top: 1.75rem; font-size: var(--tk-fs-lg); color: var(--tk-fg); }
+.doc-text h4 { margin-top: 1.25rem; font-size: var(--tk-fs-base); color: var(--tk-fg); }
+.doc-text :is(ul, ol) { padding-left: 1.25rem; list-style: disc; }
+.doc-text ol { list-style: decimal; }
+.doc-text li + li { margin-top: 0.375rem; }
+.doc-text a { color: var(--tk-primary); text-decoration: underline; text-underline-offset: 0.2em; }
+.doc-text .code-block, .doc-text .doc-table { max-width: none; }
+.doc-section > * + * { margin-top: 1.25rem; }
+.doc-code-title { margin-bottom: 0.5rem; font-size: var(--tk-fs-sm); font-weight: 600; }
+
+/* Prévia de exemplo + código */
+.demo {
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset);
+  transition: border-color 240ms var(--tk-ease-out), box-shadow 320ms var(--tk-ease-out);
+}
+.demo:hover { border-color: var(--tk-border-strong); box-shadow: var(--tk-shadow-md), var(--tk-shadow-inset); }
+.demo-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in oklch, var(--tk-border-strong) 55%, transparent) 1px, transparent 0) 0 0 / 1.25rem 1.25rem,
+    var(--tk-canvas);
+}
+.demo-preview > :only-child { flex: 1 1 100%; }
+.demo-preview > :only-child:is(.btn, .badge, .avatar, .spinner, .pill, .dropdown) { flex: 0 0 auto; }
+.demo-plain { display: block; }
+.demo-frame { background: var(--tk-canvas); }
+.demo-frame iframe { display: block; width: 100%; border: 0; }
+.demo .code-block { border-radius: 0; border: 0; border-top: 1px solid var(--tk-border); }
+.demo .code-block pre { max-height: 26rem; }
+/* O painel de código DO SITE segue o tema DA PÁGINA (claro→superfície clara,
+   escuro→escura), independente do tema do palco acima e sem o inverso do
+   componente publicado. Um .code-block renderizado como CONTEÚDO de um palco
+   (demo do próprio componente, documentado como sempre escuro) fica fora. */
+.code-block:not(.demo-stage .code-block) { background: var(--tk-canvas); color: var(--tk-fg); }
+.code-block:not(.demo-stage .code-block) pre { background: var(--tk-canvas); color: var(--tk-fg); }
+.code-block:not(.demo-stage .code-block) .code-block-header {
+  background: var(--tk-surface);
+  color: var(--tk-fg-muted);
+  border-bottom: 1px solid var(--tk-border);
+}
+
+/* Palco da demonstração (Task 8): .demo-stage recebe data-theme/data-brand locais, sem afetar a
+   página. O palco escuro funciona com as regras geradas, mas o claro com marca, dentro da página
+   escura, perderia para [data-theme="dark"] [data-brand] (especificidade 0,2,0 contra 0,1,0 do
+   palco). Por isso o palco claro reaplica aqui os tokens light gerados, também nos [data-brand]
+   aninhados (ex.: cartões de marca da página customize). Fonte dos valores: themes.light do
+   packages/ui/ui.config.mjs; o teste em test/ui.test.mjs confere contra o tokens.css gerado.
+   Sem camada, estas regras vencem as do tema gerado independente de especificidade. */
+.demo-stage[data-theme='light'],
+.demo-stage[data-theme='light'] [data-brand] {
+  color-scheme: light;
+  --tk-canvas: var(--tk-neutral-50);
+  --tk-surface: oklch(1 0 0);
+  --tk-surface-2: var(--tk-neutral-100);
+  --tk-surface-3: var(--tk-neutral-200);
+  --tk-border: var(--tk-neutral-200);
+  --tk-border-strong: var(--tk-neutral-500);
+  --tk-fg: var(--tk-neutral-950);
+  --tk-fg-muted: var(--tk-neutral-600);
+  --tk-fg-subtle: var(--tk-neutral-500);
+  --tk-primary: var(--tk-brand-700);
+  --tk-primary-hover: var(--tk-brand-800);
+  --tk-primary-soft: var(--tk-brand-50);
+  --tk-primary-soft-fg: var(--tk-brand-700);
+  --tk-on-primary: oklch(1 0 0);
+  --tk-ring: var(--tk-brand-500);
+  --tk-inverse: var(--tk-neutral-950);
+  --tk-on-inverse: var(--tk-neutral-50);
+  --tk-success: var(--tk-success-600);
+  --tk-success-soft: var(--tk-success-50);
+  --tk-success-fg: var(--tk-success-800);
+  --tk-warning: var(--tk-warning-500);
+  --tk-warning-soft: var(--tk-warning-50);
+  --tk-warning-fg: var(--tk-warning-800);
+  --tk-danger: var(--tk-danger-600);
+  --tk-danger-soft: var(--tk-danger-50);
+  --tk-danger-fg: var(--tk-danger-700);
+  --tk-info: var(--tk-info-600);
+  --tk-info-soft: var(--tk-info-50);
+  --tk-info-fg: var(--tk-info-800);
+  --tk-overlay: oklch(0.2 0.02 var(--tk-neutral-h) / 0.45);
+  --tk-shadow-color: oklch(0.25 0.03 var(--tk-neutral-h) / 0.07);
+  --tk-shadow-color-strong: oklch(0.25 0.03 var(--tk-neutral-h) / 0.13);
+  --tk-highlight: oklch(1 0 0 / 0.9);
+}
+.demo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--tk-border);
+}
+.demo-toolbar .select { width: auto; }
+/* "Ver de novo" fica na ponta direita; a prévia animada mostra que é clicável. */
+.demo-replay { margin-inline-start: auto; gap: 0.375rem; }
+.demo:has([data-stage-replay]) .demo-preview { cursor: pointer; }
+/* A barra pertence ao palco que controla: seus tokens (e o fundo) acompanham o
+   tema do palco vizinho, claro ou escuro, mesmo quando difere da página. */
+.demo:has(> .demo-stage[data-theme='light']) > .demo-toolbar {
+  --tk-surface: oklch(1 0 0);
+  --tk-surface-2: var(--tk-neutral-100);
+  --tk-border: var(--tk-neutral-200);
+  --tk-border-strong: var(--tk-neutral-500);
+  --tk-fg: var(--tk-neutral-950);
+  --tk-fg-muted: var(--tk-neutral-600);
+  background: var(--tk-neutral-50);
+  color-scheme: light;
+}
+.demo:has(> .demo-stage[data-theme='dark']) > .demo-toolbar {
+  --tk-surface: oklch(0.195 0.03 var(--tk-neutral-h));
+  --tk-surface-2: oklch(0.235 0.032 var(--tk-neutral-h));
+  --tk-border: oklch(1 0 0 / 0.08);
+  --tk-border-strong: oklch(1 0 0 / 0.15);
+  --tk-fg: var(--tk-neutral-50);
+  --tk-fg-muted: var(--tk-neutral-400);
+  background: oklch(0.15 0.028 var(--tk-neutral-h));
+  color-scheme: dark;
+}
+/* Acento da marca do palco (sincronizado pelo site.js a partir do --tk-primary
+   computado do palco): borda superior do palco, visível mesmo em demos sem
+   primitivas de marca. Fica sob a borda inferior da barra (elementos distintos,
+   sem dupla linha) e dentro do raio/clipe do .demo. */
+.demo-stage { border-top: 2px solid var(--tk-stage-primary, var(--tk-primary)); }
+.demo-toolbar .select { border-color: var(--tk-stage-primary, var(--tk-border-strong)); }
+.demo-toolbar [data-stage-theme-toggle][aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--tk-stage-primary, var(--tk-primary));
+}
+
+.doc-copy[data-copied] { color: var(--tk-success); }
+
+/* Índice "Nesta página" */
+.doc-toc {
+  position: sticky;
+  top: 5.5rem;
+  display: none;
+  align-self: start;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: var(--tk-fs-sm);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tk-border-strong) transparent;
+}
+.doc-toc a { color: var(--tk-fg-muted); padding-block: 0.125rem; text-decoration: none; }
+.doc-toc a:hover, .doc-toc a[aria-current='true'] { color: var(--tk-fg); }
+@media (min-width: 80rem) { .doc-toc { display: flex; } }
+
+.doc-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; }
+.doc-pager-link { display: grid; gap: 0.25rem; padding: 1rem 1.25rem; text-decoration: none; }
+.doc-pager-link:hover strong { color: var(--tk-primary); }
+.doc-pager-link strong { transition: color var(--tk-duration) var(--tk-ease-out); }
+@media (max-width: 40rem) { .doc-pager { grid-template-columns: 1fr; } }
+
+/* Amostras de cor e escala nas páginas de fundamentos */
+.swatches { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 0.375rem; }
+.swatch { display: grid; gap: 0.375rem; font-size: 0.7rem; color: var(--tk-fg-muted); }
+.swatch > i { display: block; aspect-ratio: 1 / 1.1; border-radius: var(--tk-radius-md); box-shadow: inset 0 0 0 1px oklch(0 0 0 / 0.06); }
+@media (max-width: 40rem) { .swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.scale-row { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: 1rem; padding-block: 0.5rem; border-bottom: 1px solid var(--tk-border); }
+.scale-row code { justify-self: start; }
+.space-bar { height: 0.75rem; background: var(--tk-brand-400); border-radius: 2px; }
+
+/* Vitrine de templates */
+.template-card .card-media { aspect-ratio: 16 / 10; overflow: hidden; }
+.template-card iframe { width: 250%; height: 250%; border: 0; scale: 0.4; transform-origin: 0 0; pointer-events: none; }
+

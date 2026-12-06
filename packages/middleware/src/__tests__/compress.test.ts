@@ -166,4 +166,24 @@ describe('compress', () => {
     const { app } = harness(compress(), () => original);
     expect(await app.fetch(accepting('gzip'))).toBe(original);
   });
+
+  it('does not gzip an already-compressed image even when content-length is above the threshold', async () => {
+    const png = new Uint8Array(4096).fill(9);
+    const { app } = harness(compress(), () =>
+      new Response(png, { headers: { 'content-type': 'image/png', 'content-length': '4096' } }),
+    );
+    const response = await app.fetch(accepting('gzip'));
+
+    expect(response.headers.has('content-encoding')).toBe(false);
+    expect(response.headers.get('content-length')).toBe('4096');
+  });
+
+  it('does not gzip video or audio with a declared content-length', async () => {
+    for (const type of ['video/mp4', 'audio/mpeg', 'font/woff2', 'application/zip']) {
+      const { app } = harness(compress(), () =>
+        new Response(new Uint8Array(4096), { headers: { 'content-type': type, 'content-length': '4096' } }),
+      );
+      expect((await app.fetch(accepting('gzip'))).headers.has('content-encoding'), type).toBe(false);
+    }
+  });
 });

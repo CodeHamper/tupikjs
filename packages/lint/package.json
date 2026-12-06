@@ -11,7 +11,7 @@
     "sarif",
     "oxc"
   ],
-  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/lint#readme",
+  "homepage": "https://tupik.org/docs/lint/",
   "repository": {
     "type": "git",
     "url": "https://github.com/CodeHamper/tupikjs.git",

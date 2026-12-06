@@ -21,15 +21,17 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/lint` | ships the `tupik-lint` bin; depends on `oxc-parser` |
 | `@tupik/password` | ships the Argon2id `.wasm` and the `./workers` entry |
 | `create-tupik` | CLI only (`bin`), no `exports` |
+| `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); `0.0.0` in `package.json` and not yet on npm, so their first publish is manual (see "A new package") |
 
 Never published: `@tupik/docs` (site) and `benchmarks` (both `private` and in `.changeset/config.json#ignore`).
 
-## Versioning: lockstep (`fixed`)
+## Versioning: two lockstep groups (`fixed`)
 
-All published packages share one version (`.changeset/config.json#fixed`). Reason: `create-tupik`
-scaffolds projects with a single caret range (`^1.0.0`) for `@tupik/core`, the runtime adapter,
-`@tupik/openapi` and `@tupik/testing`. Mixed versions would make freshly scaffolded projects resolve
-versions that do not match each other.
+The 17 core packages share one version, and the 5 `@tupik/ui*` packages share another (`.changeset/config.json#fixed`,
+two arrays). Reason for the core group: `create-tupik` scaffolds projects with a single caret range (`^1.0.0`) for
+`@tupik/core`, the runtime adapter, `@tupik/openapi` and `@tupik/testing`. Mixed versions would make freshly scaffolded
+projects resolve versions that do not match each other. The UI group moves on its own, so a UI release does not bump
+the framework and the reverse is also true.
 
 `create-tupik`'s `VERSION` (`src/cli.ts`) and `TUPIK_RANGE` (`src/templates.ts`) must equal the released
 version; both are asserted by the `create-tupik` test suite. The release pull request updates them
@@ -38,7 +40,7 @@ fails until they are updated in the same commit.
 
 ## Semver policy (1.x)
 
-Tupik is stable since `1.0.0` (2026-12-02). Caret ranges (`^1.0.0`) accept every `1.x` release, so a minor or a
+Tupik has been stable since `1.0.0` (2026-12-02). Caret ranges (`^1.0.0`) accept every `1.x` release, so a minor or a
 patch must never break a consumer:
 
 | Bump | Meaning | Examples |
@@ -64,7 +66,8 @@ Rules:
 
 ## Supported runtimes
 
-Node.js **22.12+** and **24** (CI matrix). Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
+Node.js **22.12+** and **24** (CI matrix) for the published packages. The repository toolchain and the
+Astro site (`apps/docs`, never published) need **22.23.4+** (Astro 7), which is the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
 (smoke-tested outside CI). Do not use Node 24-only APIs (the floor is 22.12).
 
 ## Release procedure (CI)
@@ -78,7 +81,8 @@ Flow: **Version Packages pull request** (changesets/action).
 1. Contributors merge pull requests with changesets (`.changeset/*.md`).
 2. On every push to `main`, `release.yml` runs `changesets/action`. With pending changesets it opens or updates
    the pull request **`chore(release): version packages`**, whose single commit runs
-   `.github/scripts/version-packages.mjs`: `changeset version` (bumps all 17 packages in lockstep, writes the
+   `.github/scripts/version-packages.mjs`: `changeset version` (bumps the 17 core packages and the 5 UI packages, each
+   group in lockstep, writes the
    `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE` and the site's `VERSION`.
    The job stops there.
 3. **Merging that pull request is the release decision** and requires explicit maintainer authorization.
@@ -90,10 +94,14 @@ Flow: **Version Packages pull request** (changesets/action).
    asks npm which package versions are missing. None missing: the job ends without doing anything (this is
    every ordinary push to `main`). Something missing: `pnpm typecheck`, `pnpm build`, `pnpm test`, then each
    missing package is packed with `pnpm pack` (rewrites `workspace:^`) and published with
-   `npm publish <tarball> --access public --provenance` (`@tupik/core` first), and the git tags
-   (`<name>@<version>`) are created by `changeset tag` and pushed.
-5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`); it publishes only what is
-   still missing.
+   `npm publish <tarball> --access public --provenance` (`@tupik/core` first). The git tags (`<name>@<version>`)
+   are created by `changeset tag` and pushed only after a complete publish.
+5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`, or "Re-run" in the Actions tab);
+   it publishes only what is still missing. Tags are created on such a re-run too, so a run whose publish finished
+   but whose tag push failed is recovered by the re-run. `changeset tag` creates only the missing tags.
+6. Until the five `@tupik/ui*` packages have their first publish (see "A new package"), every push to `main` that
+   finds them unpublished reports them as failed: `publish.mjs` lists them and the job exits 1. That is expected
+   until the manual first publish is done; the core packages are published in the same run.
 
 Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm (10.x, pinned in
 `packageManager`) does not support Trusted Publishing. Trusted Publishing needs npm CLI 11.5.1+ on Node 22.14+;
@@ -125,7 +133,8 @@ the variable it falls back to `GITHUB_TOKEN`.
 
 ## One-time setup on npmjs.com (maintainer)
 
-Each of the 17 packages needs its own trusted publisher. Values (case sensitive, exactly as written):
+Each of the 22 published packages needs its own trusted publisher (the 17 core packages and the 5 `@tupik/ui*`
+packages). Values (case sensitive, exactly as written):
 
 | Field | Value |
 | --- | --- |
@@ -138,7 +147,8 @@ Each of the 17 packages needs its own trusted publisher. Values (case sensitive,
 
 Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/uws`, `@tupik/hono`,
 `@tupik/client`, `@tupik/openapi`, `@tupik/middleware`, `@tupik/infra`, `@tupik/testing`, `@tupik/env`,
-`@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`.
+`@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`, `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`,
+`@tupik/ui-icons`, `@tupik/ui-blocks`.
 
 ### On the website
 
@@ -155,17 +165,18 @@ npm install -g npm@latest   # needs npm >= 11.15.0 for `npm trust`
 npm login
 for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/uws @tupik/hono @tupik/client \
   @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
-  @tupik/password create-tupik; do
+  @tupik/password create-tupik @tupik/ui @tupik/ui-motion @tupik/ui-charts @tupik/ui-icons @tupik/ui-blocks; do
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
   sleep 2
 done
+# The five @tupik/ui* packages must already exist on npm (first publish by hand, see "A new package").
 npm trust list @tupik/core   # check one
 ```
 
 npm allows one configuration per package through `npm trust`; to replace one, `npm trust list <pkg>` for its
 id, then `npm trust revoke <pkg> --id=<id>`. npm does not validate the configuration when saved: a mistake
-shows up only as an authentication error at publish time. A new configuration must be used for a successful
-publish within 2 days or it expires (create it shortly before merging the first version pull request).
+shows up only as an authentication error at publish time. A new configuration must be used in a successful
+publish within 2 days, or it expires (create it shortly before merging the first version pull request).
 
 ### A new package
 
@@ -182,6 +193,10 @@ npm trust github <name> --repo CodeHamper/tupikjs --file release.yml --allow-pub
 ```
 
 From the next release on, CI publishes it like the others.
+
+**Pending now:** `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and `@tupik/ui-blocks` are
+`0.0.0` in `package.json` and return E404 on npm, so each one needs this first publish by hand, then its
+`npm trust` line. Until then the release job reports them as failed (see step 6 of "Release procedure").
 
 ### After the first successful CI release
 
@@ -210,9 +225,14 @@ production groups; majors of `astro`, `@astrojs/*` and `typescript` ignored, int
 touched) and monthly GitHub Actions pull requests. Dependency bumps of published packages still need a
 changeset when they change what a package ships.
 
+GitHub Actions in `.github/workflows/` are pinned by full commit SHA, with the release in a trailing comment
+(`uses: actions/checkout@<sha> # v7.0.1`). Dependabot proposes the new SHA and keeps the comment; review the
+release notes of the new version before merging, since the release job holds `id-token: write`. Do not pin to
+a moving tag such as `@v7`.
+
 ## Artifacts
 
 Each tarball contains `package.json` (with `workspace:^` rewritten to the released `^x.y.z`), `README.md`,
-`LICENSE` and `dist/` (ESM `.mjs` + `.d.ts`/`.d.mts`, minified, no source maps). `@tupik/openapi` additionally
+`LICENSE` and `dist/` (ESM `.mjs` + `.d.ts`/`.d.mts`, readable and not minified, since the consumer's bundler minifies; the core's JS drops its comments; no source maps). `@tupik/openapi` additionally
 ships `bin/contract-cli.mjs`; `create-tupik` ships only `dist/index.mjs` (its `bin`). `CHANGELOG.md` is not
 packed (`files` is `["dist"]`); it lives in the repository next to each package.

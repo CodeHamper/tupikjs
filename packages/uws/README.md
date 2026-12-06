@@ -4,6 +4,8 @@
 uWS HTTP server instead of `node:http`. Same app, same behavior (routing, hooks, `access`, validation, 404/405,
 the 400 for an unsafe `Host`), more requests per second.
 
+Documentation: [tupik.org/docs/api](https://tupik.org/docs/api/)
+
 ## Install
 
 uWebSockets.js is not on the npm registry: it installs from its GitHub release tag, and this package takes it as a
@@ -107,7 +109,7 @@ sockets with 1001. Differences that come from uWS:
 
 | Export | Purpose |
 | --- | --- |
-| `serveUws(app, options?)` | Registers the app on `any('/*')` and `ws('/*')`, listens and returns `{ app, port, close() }` |
+| `serveUws(app, options?)` | Registers the app on `any('/*')` and `ws('/*')`, listens and returns `{ app, port, close() }`. `close()` stops listening, sends 1001 to the WebSockets, drops idle keep-alive connections and ends in-flight responses with `Connection: close` (dropping the sockets once they are out) |
 | `createUwsHandler(app, options?)` | The `(res, req) => void` handler, to mount on your own uWS routes |
 
 ## License

@@ -1,0 +1,38 @@
+---
+import UiLayout from '../../../components/ui/UiLayout.astro';
+import UiDocsShell from '../../../components/ui/UiDocsShell.astro';
+import UiBlocks from '../../../components/ui/UiBlocks.astro';
+import T from '../../../components/T.astro';
+import { uiDocHref, uiDocMdHref, uiDocs, type UiDocPage } from '../../../data/ui';
+import { l } from '../../../data/i18n';
+
+export function getStaticPaths() {
+  return uiDocs.map((page) => ({ params: { slug: page.slug }, props: { page } }));
+}
+
+interface Props {
+  page: UiDocPage;
+}
+
+const { page } = Astro.props;
+const current = page.group === 'motion' ? 'motion' : page.group === 'charts' ? 'charts' : page.slug === 'blocks' ? 'blocks' : page.group === 'components' ? 'components' : 'docs';
+---
+
+<UiLayout
+  title={l(`${page.title.en} · Tupik UI`, `${page.title.pt} · Tupik UI`)}
+  description={page.description}
+  path={uiDocHref(page.slug)}
+  current={current}
+  markdown={uiDocMdHref(page.slug)}
+>
+  <UiDocsShell page={page}>
+    {
+      page.sections.map((section) => (
+        <section class="doc-section" id={section.id}>
+          <h2 class="doc-h2"><a href={`#${section.id}`}><T en={section.title.en} pt={section.title.pt} /></a></h2>
+          <UiBlocks blocks={section.blocks} examplePath={`/ui/examples/${page.slug}/${section.id}-`} />
+        </section>
+      ))
+    }
+  </UiDocsShell>
+</UiLayout>

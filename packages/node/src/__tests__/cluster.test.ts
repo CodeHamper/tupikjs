@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { reusePortSupported } from '../server.js';
-import { workerCount } from '../cluster.js';
+import { respawnDelay, workerCount } from '../cluster.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/cluster-app.ts', import.meta.url));
 const tsx = pathToFileURL(createRequire(import.meta.url).resolve('tsx/esm')).href;
@@ -98,6 +98,14 @@ describe('cluster helpers', () => {
     expect(reusePortSupported('linux', '24.0.0')).toBe(true);
     expect(reusePortSupported('linux', '20.19.0')).toBe(false);
     expect(reusePortSupported('darwin', '24.0.0')).toBe(false);
+  });
+
+  it('backs off respawns: doubling from 100 ms and capped at 5 s', () => {
+    expect(respawnDelay(1)).toBe(100);
+    expect(respawnDelay(2)).toBe(200);
+    expect(respawnDelay(5)).toBe(1600);
+    expect(respawnDelay(20)).toBe(5000);
+    expect(respawnDelay(0)).toBe(100);
   });
 
   it('resolves worker counts', () => {

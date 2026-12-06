@@ -1,0 +1,96 @@
+---
+import T from '../T.astro';
+import { codeBlock, copyButton, dedent, esc, md, suffixIds } from '../../lib/ui-markdown';
+import DemoToolbar from './DemoToolbar.astro';
+import type { UiBlock } from '../../data/ui';
+
+/**
+ * Renderiza os blocos de uma seção. Texto Localized sai duas vezes (lang="en" e lang="pt-BR");
+ * o CSS esconde a versão que não é a do <html data-lang>.
+ */
+interface Props {
+  blocks: readonly UiBlock[];
+  /** Prefixo dos iframes de exemplo: /ui/examples/<slug>/<seção>-<n>/. */
+  examplePath: string;
+}
+
+const { blocks, examplePath } = Astro.props;
+
+/** Na prévia, h1 do exemplo vira h2 (a página já tem o seu h1); o código copiado mantém o h1. */
+const demote = (html: string): string => html.replace(/<(\/?)h1\b/g, '<$1h2');
+const preview = (html: string, lang: string | undefined): string => (lang === 'pt-BR' ? suffixIds(demote(html)) : demote(html));
+let exampleIndex = 0;
+const items = blocks.map((block) => (block.kind === 'example' && block.frame === 'iframe' ? { block, frame: ++exampleIndex } : { block, frame: 0 }));
+
+/** Entrada, stagger, contador ou texto por palavra: a demo ganha o botão "Ver de novo". */
+const ANIMATED = /\sdata-(motion|motion-text|stagger|count-to)[\s=>]/;
+---
+{
+  items.map(({ block, frame }) => {
+    if (block.kind === 'md') {
+      return (
+        <>
+          <div class="doc-text" lang="en" set:html={md(block.text.en)} />
+          <div class="doc-text" lang="pt-BR" set:html={md(block.text.pt)} />
+        </>
+      );
+    }
+    if (block.kind === 'code') {
+      return block.title ? (
+        <div>
+          <p class="doc-code-title"><T en={block.title.en} pt={block.title.pt} /></p>
+          <Fragment set:html={codeBlock(block.lang, dedent(block.code))} />
+        </div>
+      ) : (
+        <Fragment set:html={codeBlock(block.lang, dedent(block.code))} />
+      );
+    }
+    if (block.kind === 'html') {
+      return (
+        <>
+          <div lang="en" set:html={block.html.en} />
+          <div lang="pt-BR" set:html={block.html.pt} />
+        </>
+      );
+    }
+    const variants =
+      typeof block.html === 'string'
+        ? [{ lang: undefined, html: block.html }]
+        : [
+            { lang: 'en', html: block.html.en },
+            { lang: 'pt-BR', html: block.html.pt },
+          ];
+    const animated = variants.some((variant) => ANIMATED.test(variant.html));
+    const code = variants.map((variant) => (
+      <div class="code-block" lang={variant.lang}>
+        <div class="code-block-header"><span>HTML</span><Fragment set:html={copyButton('HTML')} /></div>
+        <pre><code set:html={esc(dedent(variant.html))} /></pre>
+      </div>
+    ));
+    // Iframe: uma só página por exemplo, com os dois idiomas dentro; ela segue o idioma e o tema do site.
+    // O palco envolve a moldura; o site.js reaplica tema/marca ao documento do iframe (mesma origem).
+    if (block.frame === 'iframe') {
+      return (
+        <div class="demo">
+          <DemoToolbar replay={animated} />
+          <div class="demo-stage" data-theme="dark" data-brand="signal">
+            <div class="demo-frame">
+              <iframe src={`${examplePath}${frame}/`} title="Example" loading="lazy" style={`height: ${block.height ?? 480}px`} />
+            </div>
+          </div>
+          {code}
+        </div>
+      );
+    }
+    return variants.map((variant, index) => (
+      <div class="demo" lang={variant.lang}>
+        <DemoToolbar replay={animated} />
+        <div class="demo-stage" data-theme="dark" data-brand="signal">
+          <div class:list={['demo-preview', { 'demo-plain': block.layout === 'block' }]} set:html={preview(dedent(variant.html), variant.lang)} />
+          {animated && <template data-replay-source set:html={preview(dedent(variant.html), variant.lang)} />}
+        </div>
+        {code[index]}
+      </div>
+    ));
+  })
+}

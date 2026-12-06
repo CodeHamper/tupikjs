@@ -1,0 +1,94 @@
+---
+import { UI_ASSETS, uiDocs, type UiBlock } from '../../../../data/ui';
+import { dedent, suffixIds } from '../../../../lib/ui-markdown';
+
+type IframeExample = Extract<UiBlock, { kind: 'example' }>;
+
+/** Uma página por exemplo com frame: 'iframe' (página inteira, app-shell, elementos fixos). Fora do índice de busca. */
+export function getStaticPaths() {
+  return uiDocs.flatMap((page) =>
+    page.sections.flatMap((section) => {
+      let n = 0;
+      return section.blocks.flatMap((block) =>
+        block.kind === 'example' && block.frame === 'iframe'
+          ? [{ params: { slug: page.slug, id: `${section.id}-${++n}` }, props: { block } }]
+          : [],
+      );
+    }),
+  );
+}
+
+interface Props {
+  block: IframeExample;
+}
+
+const { block } = Astro.props;
+const variants =
+  typeof block.html === 'string'
+    ? [{ lang: undefined, html: dedent(block.html) }]
+    : [
+        { lang: 'en', html: dedent(block.html.en) },
+        { lang: 'pt-BR', html: suffixIds(dedent(block.html.pt)) },
+      ];
+---
+
+<!doctype html>
+<html lang="en" data-lang="en" data-theme="dark" data-brand="signal">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Tupik UI example</title>
+    <script is:inline>
+      // Segue o idioma e o tema do site (mesma origem: localStorage e o evento storage).
+      (function () {
+        var root = document.documentElement;
+        function sync() {
+          try {
+            var lang = localStorage.getItem('tupik-lang') === 'pt-BR' ? 'pt-BR' : 'en';
+            root.lang = lang;
+            root.dataset.lang = lang;
+            var theme = localStorage.getItem('tupik-theme');
+            if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+          } catch (e) {}
+        }
+        sync();
+        window.addEventListener('storage', sync);
+      })();
+    </script>
+    <link rel="stylesheet" href={`${UI_ASSETS}/ui.css`} />
+    <link rel="stylesheet" href={`${UI_ASSETS}/blocks.css`} />
+    <link rel="stylesheet" href={`${UI_ASSETS}/motion.css`} />
+    <link rel="stylesheet" href={`${UI_ASSETS}/charts.css`} />
+    {block.styles?.map((href) => <link rel="stylesheet" href={href} />)}
+    <style is:inline>
+      html:not([data-lang='pt-BR']) [lang='pt-BR'], html[data-lang='pt-BR'] [lang='en'] { display: none !important; }
+      body > [lang] { display: contents; }
+    </style>
+  </head>
+  <body>
+    {variants.map((variant) => <div lang={variant.lang} set:html={variant.html} />)}
+    <script is:inline src={`${UI_ASSETS}/ui.js`} defer></script>
+    <script is:inline src={`${UI_ASSETS}/motion.js`} defer></script>
+    <script is:inline type="module" src={`${UI_ASSETS}/charts.js`}></script>
+    {block.scripts?.map((src) => <script is:inline type="module" src={src}></script>)}
+    {/* Exemplo que rola por dentro (scroll: true) mantém a altura fixa; os outros informam a altura do conteúdo. */}
+    {!block.scroll && (
+      <script is:inline>
+        // Informa a altura do conteúdo à página da doc, que ajusta o iframe (sem rolagem dupla no celular).
+        (function () {
+          if (window.parent === window) return;
+          var last = 0;
+          function report() {
+            var height = Math.ceil(document.documentElement.scrollHeight);
+            if (Math.abs(height - last) < 2) return;
+            last = height;
+            window.parent.postMessage({ type: 'tk-example-height', height: height }, location.origin);
+          }
+          new ResizeObserver(report).observe(document.documentElement);
+          window.addEventListener('load', report);
+        })();
+      </script>
+    )}
+  </body>
+</html>

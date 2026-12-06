@@ -1,0 +1,67 @@
+---
+import Head from '../Head.astro';
+import Header from '../Header.astro';
+import Footer from '../Footer.astro';
+import SkipLink from '../SkipLink.astro';
+import { UI_ASSETS, uiMeta } from '../../data/ui';
+import type { Localized } from '../../data/i18n';
+import type { NavKey } from '../../data/nav';
+import '../../styles/ui-site.css';
+import '../../styles/shell.css';
+
+/**
+ * Casca das páginas feitas com o próprio @tupik/ui sobre o shell único do site: mesmo cabeçalho,
+ * rodapé e skip link de Layout.astro (estilos em shell.css), mais o CSS publicado do @tupik/ui
+ * (ui/blocks/motion/charts). Serve à seção /ui (`context="showcase"`) e às landings do site
+ * (família em /, /framework/ e /pages/, com `context="docs"`).
+ */
+interface Props {
+  title?: Localized;
+  description?: Localized;
+  path: string;
+  /** Menu e rodapé: os do /ui (`showcase`) ou os do framework (`docs`). */
+  context?: 'docs' | 'showcase';
+  current?: NavKey;
+  /** Link para a versão .md da página (agentes). */
+  markdown?: string;
+}
+
+const { title = uiMeta.title, description = uiMeta.description, path, context = 'showcase', current, markdown } = Astro.props;
+const showcase = context === 'showcase';
+---
+
+<!doctype html>
+<html
+  lang="en"
+  data-lang="en"
+  data-theme="dark"
+  data-brand="signal"
+  data-title-en={title.en}
+  data-title-pt={title.pt}
+  data-description-en={description.en}
+  data-description-pt={description.pt}
+>
+  <head>
+    <Head title={title} description={description} path={path} colorScheme="light dark">
+      <link rel="stylesheet" href={`${UI_ASSETS}/ui.css`} />
+      <link rel="stylesheet" href={`${UI_ASSETS}/blocks.css`} />
+      <link rel="stylesheet" href={`${UI_ASSETS}/motion.css`} />
+      <link rel="stylesheet" href={`${UI_ASSETS}/charts.css`} />
+      {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="Markdown" />}
+      <link rel="alternate" type="text/plain" href={showcase ? '/ui/llms.txt' : '/llms.txt'} title="llms.txt" />
+    </Head>
+  </head>
+  <body class="ui-site">
+    <SkipLink />
+    <Header context={context} {...current === undefined ? {} : { current }} />
+    <slot name="before" />
+    <main id="content" tabindex="-1">
+      <slot />
+    </main>
+    <Footer context={context} />
+    <script is:inline src={`${UI_ASSETS}/ui.js`} defer></script>
+    <script is:inline src={`${UI_ASSETS}/motion.js`} defer></script>
+    <script is:inline type="module" src={`${UI_ASSETS}/charts.js`}></script>
+    <script is:inline src="/ui/site.js" defer></script>
+  </body>
+</html>

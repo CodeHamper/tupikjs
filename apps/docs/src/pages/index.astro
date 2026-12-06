@@ -1,148 +1,59 @@
 ---
-import CodeBlock from '../components/CodeBlock.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import HeroDiagram from '../components/HeroDiagram.astro';
-import HomeTable from '../components/HomeTable.astro';
-import Layout from '../components/Layout.astro';
-import MetricStrip from '../components/MetricStrip.astro';
-import T from '../components/T.astro';
-import TerminalCard from '../components/TerminalCard.astro';
-import { exampleApps } from '../data/content/examples';
-import { homeExample, packageRows, runtimes, showcasePoints } from '../data/home';
+import UiLayout from '../components/ui/UiLayout.astro';
+import BenefitBento from '../components/landing/BenefitBento.astro';
+import CtaBand from '../components/landing/CtaBand.astro';
+import FactStrip from '../components/landing/FactStrip.astro';
+import LandingHero from '../components/landing/LandingHero.astro';
+import LayerStack from '../components/landing/LayerStack.astro';
+import ProductCards from '../components/landing/ProductCards.astro';
+import { familyBenefits, familyFacts, familyHero, layers, products } from '../data/family';
 import { l } from '../data/i18n';
-import { REPO_URL, VERSION } from '../data/site';
+import { REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from '../data/site';
+import '../styles/landing.css';
 ---
 
-<Layout path="/" current="home">
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="hero__copy">
-      <p class="hero__eyebrow">
-        <span class="hero__dot" aria-hidden="true"></span>
-        Tupik <span class="hero__version">v{VERSION}</span>
-        <span class="hero__pre"><T en="on npm" pt="no npm" /></span>
-      </p>
-      <span class="hero__rule" aria-hidden="true"></span>
-      <h1 id="hero-title" class="hero__title">
-        <span lang="en"><span class="hero__line">Secure by construction.</span><span class="hero__line">Even when AI writes the code.</span></span><span lang="pt-BR"><span class="hero__line">Seguro por construção.</span><span class="hero__line">Mesmo com código escrito por IA.</span></span>
-      </h1>
-      <p class="hero__tagline" lang="en">
-        Tupik is a TypeScript web framework where the rules code generators forget are part of the route. Access is
-        required, personal data has a class, and audit, fuzz and lint run in CI. The same app runs on Node.js, Bun and
-        Cloudflare Workers.
-      </p>
-      <p class="hero__tagline" lang="pt-BR">
-        Tupik é um framework web TypeScript em que as regras que geradores de código esquecem fazem parte da rota. O
-        acesso é obrigatório, dado pessoal tem classe, e auditoria, fuzz e lint rodam no CI. O mesmo app roda em
-        Node.js, Bun e Cloudflare Workers.
-      </p>
-      <div class="hero__actions">
-        <a class="button button--primary" href="/docs/quickstart/"><T en="Get started" pt="Começar" /> <span aria-hidden="true">→</span></a>
-        <a class="button" href="/docs/security/"><T en="Security model" pt="Modelo de segurança" /></a>
-      </div>
-      <TerminalCard
-        command="pnpm add @tupik/core @tupik/node"
-        note={l(
-          `Version ${VERSION} is published on npm. With npm: npm install @tupik/core @tupik/node.`,
-          `A versão ${VERSION} está publicada no npm. Com npm: npm install @tupik/core @tupik/node.`,
-        )}
-      />
-    </div>
-    <HeroDiagram />
-  </section>
+<UiLayout context="docs" current="home" path="/" title={SITE_TITLE} description={SITE_DESCRIPTION}>
+  <LandingHero
+    pill={{ badge: l('New', 'Novo'), label: l('Tupik Pages: secure forms and static pages', 'Tupik Pages: formulários seguros e páginas estáticas'), href: '/pages/' }}
+    title={familyHero.title}
+    accent={familyHero.accent}
+    lead={familyHero.lead}
+    primary={{ label: l('Choose where to start', 'Escolha por onde começar'), href: '#products' }}
+    secondary={{ label: l('Read the docs', 'Ler a documentação'), href: '/docs/' }}
+    install="npm create tupik@latest"
+  >
+    <LayerStack layers={layers} />
+  </LandingHero>
 
-  <MetricStrip />
-  <FeatureGrid />
+  <FactStrip label={l('Facts', 'Números')} facts={familyFacts} />
 
-  <section class="showcase" aria-labelledby="showcase-title">
-    <header class="section-head">
-      <h2 id="showcase-title"><T en="The rule is in the route" pt="A regra está na rota" /></h2>
-    </header>
-    <div class="showcase__grid">
-      <div class="showcase__copy">
-        <p class="section__intro">
-          <T
-            en="No decorators and no reflection. Plain functions, TypeScript inference and a core with zero dependencies."
-            pt="Sem decorators e sem reflexão. Funções simples, inferência do TypeScript e um core sem dependências."
-          />
-        </p>
-        <ul class="showcase__points">
-          {showcasePoints.map((point) => <li><T en={point.en} pt={point.pt} /></li>)}
-        </ul>
-        <p class="section__more"><a href="/docs/security/"><T en="Security model" pt="Modelo de segurança" /> →</a></p>
-      </div>
-      <CodeBlock code={homeExample} label="notes.ts" />
-    </div>
-  </section>
+  <ProductCards
+    id="products"
+    heading={{
+      eyebrow: l('The family', 'A família'),
+      title: l('Three tools, one set of rules.', 'Três ferramentas, um conjunto de regras.'),
+      lead: l('Each one works alone. Together they cover a web app from the API to the screen.', 'Cada uma funciona sozinha. Juntas, cobrem um app web da API à tela.'),
+    }}
+    products={products}
+  />
 
+  <BenefitBento
+    muted
+    heading={{
+      eyebrow: l('Why Tupik', 'Por que Tupik'),
+      title: l('Built for code written fast, by people and by AI.', 'Feito para código escrito rápido, por pessoas e por IA.'),
+      lead: l(
+        'The parts that usually depend on someone remembering are decided by the framework.',
+        'O que normalmente depende de alguém lembrar fica decidido pelo framework.',
+      ),
+    }}
+    items={familyBenefits}
+  />
 
-  <section class="runtimes" id="runtimes" aria-labelledby="runtimes-title">
-    <header class="section-head">
-      <h2 id="runtimes-title"><T en="Runtimes" pt="Runtimes" /></h2>
-    </header>
-    <p class="section__intro" lang="en">
-      The app exposes a single <code>fetch(request)</code>. Each driver only hands over the runtime's <code>Request</code>.
-    </p>
-    <p class="section__intro" lang="pt-BR">
-      O app expõe um único <code>fetch(request)</code>. Cada driver só entrega a <code>Request</code> do runtime.
-    </p>
-    <ul class="runtimes__grid">
-      {
-        runtimes.map((runtime) => (
-          <li class="runtime" data-runtime-status={runtime.status}>
-            <h3>{runtime.name}</h3>
-            <p class="runtime__pkg">{runtime.pkg}</p>
-            <p><code>{runtime.entry}</code></p>
-            <p class="runtime__note"><T en={runtime.note.en} pt={runtime.note.pt} /></p>
-            <p class="runtime__status">
-              {runtime.status === 'verified' ? <T en="verified" pt="verificado" /> : <T en="untested" pt="não testado" />}
-            </p>
-          </li>
-        ))
-      }
-    </ul>
-    <p class="section__more">
-      <a href="/docs/node/"><T en="Node.js guide" pt="Guia Node.js" /></a> ·
-      <a href="/docs/edge-bun/"><T en="Edge & Bun guide" pt="Guia Edge e Bun" /></a>
-    </p>
-  </section>
-
-  <section class="packages" id="packages" aria-labelledby="packages-title">
-    <header class="section-head">
-      <h2 id="packages-title"><T en="Packages" pt="Pacotes" /></h2>
-    </header>
-    <p class="section__intro">
-      <T
-        en={`${packageRows.length} packages, one version line, all MIT and native ESM, published on npm as ${VERSION}.`}
-        pt={`${packageRows.length} pacotes, uma linha de versão, todos MIT e ESM nativo, publicados no npm como ${VERSION}.`}
-      />
-    </p>
-    <HomeTable
-      caption={l('Tupik packages and their role', 'Pacotes do Tupik e sua função')}
-      head={[l('Package', 'Pacote'), l('Role', 'Função')]}
-      rows={packageRows.map((row) => ({ key: row.name, cells: [row.role] }))}
-      rowAttr="package"
-    />
-    <p class="section__more"><a href="/docs/api/"><T en="API reference" pt="Referência de API" /> →</a></p>
-  </section>
-
-  <section class="runtimes" id="examples" aria-labelledby="examples-title">
-    <header class="section-head">
-      <h2 id="examples-title"><T en="Examples" pt="Exemplos" /></h2>
-    </header>
-    <ul class="runtimes__grid">
-      {
-        exampleApps.map((app) => (
-          <li class="runtime">
-            <h3>{app.name}</h3>
-            <p class="runtime__note"><span lang="en" set:html={app.summary.en} /><span lang="pt-BR" set:html={app.summary.pt} /></p>
-            <a class="runtime__link" href={app.url}><code>examples/{app.name}</code> <T en="on GitHub" pt="no GitHub" /></a>
-          </li>
-        ))
-      }
-    </ul>
-    <p class="section__more">
-      <a href="/docs/examples/"><T en="All examples" pt="Todos os exemplos" /> →</a> ·
-      <a href={REPO_URL}><T en="Source code on GitHub" pt="Código-fonte no GitHub" /></a>
-    </p>
-  </section>
-</Layout>
+  <CtaBand
+    title={l('Start with one. Add the others when you need them.', 'Comece com um. Some os outros quando precisar.')}
+    lead={l('A new project comes with the rules, the tests and the files your agent reads.', 'Um projeto novo já vem com as regras, os testes e os arquivos que o seu agente lê.')}
+    primary={{ label: l('Create a project', 'Criar um projeto'), href: '/docs/quickstart/' }}
+    secondary={{ label: l('See it on GitHub', 'Ver no GitHub'), href: REPO_URL }}
+  />
+</UiLayout>

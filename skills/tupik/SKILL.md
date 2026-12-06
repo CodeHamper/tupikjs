@@ -138,7 +138,7 @@ Run these and fix every finding before calling the change done:
    `id-without-owner` and `write-without-rate-limit` are almost always real bugs. Accept a finding only on the
    route and with a reason: `tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail')]`.
 3. `tupik fuzz <app module> --principals principals.json --fixtures fixtures.json` reports 0 failures.
-4. `tupik-lint src` is clean (`tupik/no-unscoped-lookup`, `no-raw-row-response`, `no-log-request-data`,
+4. `tupik-lint src` is clean (`tupik/no-unscoped-lookup`, `no-raw-row-response`, `no-log-request-data`, `no-dynamic-key-write`,
    `no-hardcoded-secret`).
 5. The access tests from `generateAccessTests(app, { principals, fixtures })` run in the test suite and pass,
    and every new `owner` route has a fixture.

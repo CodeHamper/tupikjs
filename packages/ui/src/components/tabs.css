@@ -1,0 +1,69 @@
+/* Abas. Markup com role="tablist"/"tab"/"tabpanel"; o ui.js cuida do clique e das setas.
+   <div data-tabs>
+     <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" aria-controls="p1">…</button></div>
+     <div id="p1" role="tabpanel">…</div>
+   </div> */
+.tabs {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--tk-border);
+  scrollbar-width: none;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.125rem;
+  font-size: var(--tk-fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--tk-fg-muted);
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--tk-duration), box-shadow var(--tk-duration);
+}
+/* Indicador deslizante: uma barra sob a aba que cresce do centro ao ser selecionada. */
+.tab { position: relative; }
+.tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--tk-primary);
+  border-radius: 2px;
+  scale: 0 1;
+  transition: scale var(--tk-duration-slow) var(--tk-ease-out);
+}
+.tab:hover { color: var(--tk-fg); }
+.tab:hover::after { scale: 0.35 1; background: var(--tk-border-strong); }
+.tab[aria-selected="true"] { color: var(--tk-fg); font-weight: 600; }
+.tab[aria-selected="true"]::after { scale: 1 1; }
+.tabs-pills .tab::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tab::after { transition: none; }
+}
+.tab:focus-visible { outline-offset: -2px; border-radius: var(--tk-radius-sm); }
+.tab .badge { height: 1.25rem; }
+[role="tabpanel"] { padding-top: 1.5rem; }
+[role="tabpanel"]:focus-visible { outline-offset: 4px; border-radius: var(--tk-radius-sm); }
+
+/* Segmentado (pílulas): troca de visão, período, mensal/anual. */
+.tabs-pills {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+}
+.tabs-pills .tab {
+  padding: 0.4rem 0.875rem;
+  border-radius: var(--tk-radius-md);
+  box-shadow: none;
+  transition: color var(--tk-duration), background-color var(--tk-duration), box-shadow var(--tk-duration-slow) var(--tk-ease-out);
+}
+.tabs-pills .tab:hover { box-shadow: none; }
+.tabs-pills .tab[aria-selected="true"] { background: var(--tk-surface); box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset), 0 0 0 1px var(--tk-border); }
+.tabs-pills + [role="tabpanel"], .tabs-pills ~ [role="tabpanel"] { padding-top: 1.25rem; }

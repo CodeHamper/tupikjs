@@ -6,13 +6,17 @@ import { docSections, docs, docsIndexMeta } from '../../data/docs';
 import { l } from '../../data/i18n';
 import { VERSION } from '../../data/site';
 
+/** A group with more pages than this spans the whole row and lays its cards out in columns. */
+const WIDE_GROUP_MIN_PAGES = 9;
+
 const sections = [...docSections]
   .sort((a, b) => a.order - b.order)
   .map((section) => ({
     ...section,
     pages: docs.filter((page) => page.section === section.id).sort((a, b) => a.order - b.order),
   }))
-  .filter((section) => section.pages.length > 0);
+  .filter((section) => section.pages.length > 0)
+  .map((section) => ({ ...section, wide: section.pages.length >= WIDE_GROUP_MIN_PAGES }));
 ---
 
 <Layout
@@ -37,7 +41,7 @@ const sections = [...docSections]
     <div class="docs-index__columns">
       {
         sections.map((section) => (
-          <section class="docs-index__group" data-docs-section={section.id} aria-labelledby={section.id}>
+          <section class="docs-index__group" data-docs-section={section.id} data-wide={section.wide ? '' : undefined} aria-labelledby={section.id}>
             <h2 class="docs-index__group-title" id={section.id}>
               <T en={section.title.en} pt={section.title.pt} />
             </h2>

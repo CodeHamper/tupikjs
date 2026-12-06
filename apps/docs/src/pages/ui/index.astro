@@ -1,0 +1,18 @@
+---
+import UiLayout from '../../components/ui/UiLayout.astro';
+import HomeHero from '../../components/ui/home/HomeHero.astro';
+import HomeFeatures from '../../components/ui/home/HomeFeatures.astro';
+import HomeBrands from '../../components/ui/home/HomeBrands.astro';
+import HomeAgents from '../../components/ui/home/HomeAgents.astro';
+import HomeTemplates from '../../components/ui/home/HomeTemplates.astro';
+import '../../styles/landing.css';
+import '../../styles/ui-home.css';
+---
+
+<UiLayout path="/ui/" current="home">
+  <HomeHero />
+  <HomeFeatures />
+  <HomeBrands />
+  <HomeAgents />
+  <HomeTemplates />
+</UiLayout>

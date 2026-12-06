@@ -25,10 +25,10 @@ const sections = [...docSections]
 ---
 
 <div class="docs-shell">
-  {/* Duas cópias da mesma lista: uma fixa no desktop e outra dentro do disclosure mobile. */}
+  {/* Sidebar única (desktop e mobile): os seis grupos nascem de data/docs.ts e cada grupo é um
+      <details> nativo; o grupo da página atual nasce open, então o link atual é alcançável sem JS. */}
   <nav
     class="docs-sidebar"
-    data-docs-sidebar="desktop"
     aria-label="Documentation guides"
     data-aria-en="Documentation guides"
     data-aria-pt="Guias de documentação"
@@ -37,11 +37,12 @@ const sections = [...docSections]
     {
       sections.map((section) => (
         section.pages.length > 0 && (
-          <div
+          <details
             class:list={['docs-nav__group', { 'is-current': section.id === page.section }]}
             data-docs-section={section.id}
+            open={section.id === page.section}
           >
-            <p class="docs-nav__title"><T en={section.title.en} pt={section.title.pt} /></p>
+            <summary class="docs-nav__summary"><T en={section.title.en} pt={section.title.pt} /></summary>
             <ul>
               {section.pages.map((doc) => (
                 <li>
@@ -55,59 +56,34 @@ const sections = [...docSections]
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )
       ))
     }
     <a class="docs-sidebar__index" href="/docs/">← <T en="All guides" pt="Todos os guias" /></a>
   </nav>
 
-  <details class="docs-drawer">
-    <summary class="docs-drawer__summary">
-      <span class="docs-drawer__label"><T en="Documentation menu" pt="Menu da documentação" /></span>
-    </summary>
-    <nav
-      class="docs-sidebar"
-      data-docs-sidebar="mobile"
-      aria-label="Documentation guides"
-      data-aria-en="Documentation guides"
-      data-aria-pt="Guias de documentação"
-    >
-      <p class="docs-sidebar__title">~/docs</p>
-      {
-        sections.map((section) => (
-          section.pages.length > 0 && (
-            <div
-              class:list={['docs-nav__group', { 'is-current': section.id === page.section }]}
-              data-docs-section={section.id}
-            >
-              <p class="docs-nav__title"><T en={section.title.en} pt={section.title.pt} /></p>
-              <ul>
-                {section.pages.map((doc) => (
-                  <li>
-                    <a
-                      href={`/docs/${doc.slug}/`}
-                      class={doc.slug === page.slug ? 'is-current' : undefined}
-                      aria-current={doc.slug === page.slug ? 'page' : undefined}
-                    >
-                      <T en={doc.title.en} pt={doc.title.pt} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )
-        ))
+  <script is:inline data-docs-sidebar-script>
+    (function () {
+      var groups = document.querySelectorAll('.docs-sidebar .docs-nav__group');
+      if (groups.length === 0) return;
+      var desktop = window.matchMedia('(min-width: 56.0625rem)');
+      function apply() {
+        groups.forEach(function (group) {
+          if (desktop.matches) group.open = true;
+          else if (!group.classList.contains('is-current')) group.open = false;
+        });
       }
-      <a class="docs-sidebar__index" href="/docs/">← <T en="All guides" pt="Todos os guias" /></a>
-    </nav>
-  </details>
+      apply();
+      if (typeof desktop.addEventListener === 'function') desktop.addEventListener('change', apply);
+    })();
+  </script>
 
   <div class="docs-article">
-    <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+    <nav class="docs-breadcrumb" aria-label="Breadcrumb" data-aria-en="Breadcrumb" data-aria-pt="Trilha">
       <ol>
-        <li><a href="/">Home</a></li>
-        <li><a href="/docs/">Docs</a></li>
+        <li><a href="/"><T en="Home" pt="Início" /></a></li>
+        <li><a href="/docs/"><T en="Docs" pt="Docs" /></a></li>
         {
           currentSection && (
             <li>

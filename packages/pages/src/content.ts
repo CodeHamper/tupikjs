@@ -1,0 +1,99 @@
+import { compileResponseShaper } from '@tupik/core';
+import type { SchemaConverter, StandardSchemaV1 } from '@tupik/core';
+import { parseDocument } from './frontmatter.js';
+import { renderMarkdown } from './markdown.js';
+
+export { parseDocument } from './frontmatter.js';
+export type { FrontmatterValue, ParsedDocument } from './frontmatter.js';
+export { renderMarkdown } from './markdown.js';
+
+/** One content file: its slug (from the file name), the frontmatter after schema and cut, and the body as HTML. */
+export interface Entry<TData> {
+  readonly slug: string;
+  readonly data: TData;
+  readonly html: string;
+}
+
+export interface Collection<TData> {
+  /** Every entry (drafts only when the collection allows them), newest first by `date`, else by slug. */
+  all(): Entry<TData>[];
+  get(slug: string): Entry<TData> | undefined;
+}
+
+export interface CollectionOptions<TSchema extends StandardSchemaV1> {
+  /** Frontmatter schema. Only the fields it declares reach `data`; `secret` fields never do. */
+  readonly schema: TSchema;
+  /** `import.meta.glob('./content/blog/*.md', { query: '?raw', import: 'default', eager: true })`. */
+  readonly files: Readonly<Record<string, string>>;
+  /** Dev mode: a `secret` field in an entry throws instead of being cut. */
+  readonly dev?: boolean;
+  /** Keep entries with `draft: true`. Default: they are left out. */
+  readonly drafts?: boolean;
+  /** Body to HTML. Default: the built-in Markdown renderer, which escapes all raw HTML. */
+  readonly render?: (body: string) => string;
+  /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
+  readonly schemaConverter?: SchemaConverter;
+}
+
+type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
+
+const FILE_NAME = /([^/\\]+?)(?:\.(?:md|markdown))?$/i;
+
+function issueText(issues: readonly StandardSchemaV1.Issue[]): string {
+  return issues
+    .map((issue) => (issue.path ?? []).map((part) => String(typeof part === 'object' ? part.key : part)).join('.') + ': ' + issue.message)
+    .join('; ');
+}
+
+function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
+  const dateOf = (entry: Entry<unknown>): string | undefined => {
+    const date = (entry.data as { date?: unknown } | null)?.date;
+    return typeof date === 'string' || typeof date === 'number' ? String(date) : undefined;
+  };
+  const left = dateOf(a);
+  const right = dateOf(b);
+  if (left !== undefined && right !== undefined && left !== right) return left < right ? 1 : -1;
+  return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
+}
+
+/**
+ * Declares a content collection from Markdown files with frontmatter. Each entry's frontmatter is validated by
+ * `schema` and cut to it exactly like page props: undeclared fields are dropped, `secret` fields never leave.
+ * Everything is parsed once, here, so a bad file fails at startup with its name.
+ */
+export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
+  const render = options.render ?? renderMarkdown;
+  const dev = options.dev ?? false;
+  const shaper = compileResponseShaper(
+    { 200: options.schema },
+    { mode: 'strip', converter: options.schemaConverter, dev, label: 'content' },
+  );
+  if (shaper === undefined) {
+    throw new Error(
+      'content: the schema has no field list, so entries could not be cut; use a schema that exposes JSON Schema, ' +
+        'pass schemaConverter or list the fields with classify(schema, classes, { fields })',
+    );
+  }
+  const entries = new Map<string, Entry<OutputOf<TSchema>>>();
+  for (const [file, source] of Object.entries(options.files)) {
+    const slug = (FILE_NAME.exec(file) as RegExpExecArray)[1] as string;
+    if (entries.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
+    const { data, body } = parseDocument(source, file);
+    if (data['draft'] === true && options.drafts !== true) continue;
+    const result = options.schema['~standard'].validate(data);
+    if (result instanceof Promise) throw new Error(`${file}: the schema validates asynchronously; use a synchronous schema`);
+    if (result.issues !== undefined) throw new Error(`${file}: frontmatter does not match the schema (${issueText(result.issues)})`);
+    let cut: unknown;
+    try {
+      cut = shaper(result.value, 200);
+    } catch (error) {
+      throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+    entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: render(body) });
+  }
+  const sorted = [...entries.values()].sort(compareEntries);
+  return {
+    all: () => [...sorted],
+    get: (slug) => entries.get(slug),
+  };
+}

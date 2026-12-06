@@ -1,13 +1,13 @@
 {
-  "updatedAt": "2026-12-04T15:08:03.551Z",
-  "through": "2026-12-03",
+  "updatedAt": "2026-12-06T13:22:04.294Z",
+  "through": "2026-12-05",
   "source": "https://api.npmjs.org/downloads",
   "historyDays": 180,
   "packages": [
     {
       "name": "@tupik/bun",
       "created": "2026-12-02",
-      "total": 1199,
+      "total": 1307,
       "daily": [
         {
           "day": "2026-12-02",
@@ -16,13 +16,21 @@
         {
           "day": "2026-12-03",
           "downloads": 363
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 41
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 67
         }
       ]
     },
     {
       "name": "@tupik/client",
       "created": "2026-12-02",
-      "total": 1200,
+      "total": 1300,
       "daily": [
         {
           "day": "2026-12-02",
@@ -31,13 +39,21 @@
         {
           "day": "2026-12-03",
           "downloads": 367
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 39
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 61
         }
       ]
     },
     {
       "name": "@tupik/core",
       "created": "2026-12-02",
-      "total": 1962,
+      "total": 2097,
       "daily": [
         {
           "day": "2026-12-02",
@@ -46,13 +62,21 @@
         {
           "day": "2026-12-03",
           "downloads": 642
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 43
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 92
         }
       ]
     },
     {
       "name": "@tupik/edge",
       "created": "2026-12-02",
-      "total": 1262,
+      "total": 1357,
       "daily": [
         {
           "day": "2026-12-02",
@@ -61,13 +85,21 @@
         {
           "day": "2026-12-03",
           "downloads": 408
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 40
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 55
         }
       ]
     },
     {
       "name": "@tupik/env",
       "created": "2026-12-02",
-      "total": 1190,
+      "total": 1288,
       "daily": [
         {
           "day": "2026-12-02",
@@ -76,13 +108,21 @@
         {
           "day": "2026-12-03",
           "downloads": 372
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 32
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 66
         }
       ]
     },
     {
       "name": "@tupik/hono",
       "created": "2026-12-02",
-      "total": 1131,
+      "total": 1245,
       "daily": [
         {
           "day": "2026-12-02",
@@ -91,13 +131,21 @@
         {
           "day": "2026-12-03",
           "downloads": 333
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 45
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 69
         }
       ]
     },
     {
       "name": "@tupik/infra",
       "created": "2026-12-02",
-      "total": 1184,
+      "total": 1290,
       "daily": [
         {
           "day": "2026-12-02",
@@ -106,13 +154,21 @@
         {
           "day": "2026-12-03",
           "downloads": 375
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 40
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 66
         }
       ]
     },
     {
       "name": "@tupik/lint",
       "created": "2026-12-02",
-      "total": 1186,
+      "total": 1295,
       "daily": [
         {
           "day": "2026-12-02",
@@ -121,13 +177,21 @@
         {
           "day": "2026-12-03",
           "downloads": 360
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 41
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 68
         }
       ]
     },
     {
       "name": "@tupik/mcp",
       "created": "2026-12-02",
-      "total": 1291,
+      "total": 1394,
       "daily": [
         {
           "day": "2026-12-02",
@@ -136,13 +200,21 @@
         {
           "day": "2026-12-03",
           "downloads": 419
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 40
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 63
         }
       ]
     },
     {
       "name": "@tupik/middleware",
       "created": "2026-12-02",
-      "total": 1196,
+      "total": 1307,
       "daily": [
         {
           "day": "2026-12-02",
@@ -151,13 +223,21 @@
         {
           "day": "2026-12-03",
           "downloads": 358
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 38
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 73
         }
       ]
     },
     {
       "name": "@tupik/node",
       "created": "2026-12-02",
-      "total": 1207,
+      "total": 1319,
       "daily": [
         {
           "day": "2026-12-02",
@@ -166,13 +246,21 @@
         {
           "day": "2026-12-03",
           "downloads": 385
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 43
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 69
         }
       ]
     },
     {
       "name": "@tupik/openapi",
       "created": "2026-12-02",
-      "total": 1366,
+      "total": 1480,
       "daily": [
         {
           "day": "2026-12-02",
@@ -181,13 +269,21 @@
         {
           "day": "2026-12-03",
           "downloads": 445
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 43
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 71
         }
       ]
     },
     {
       "name": "@tupik/password",
       "created": "2026-12-02",
-      "total": 1222,
+      "total": 1314,
       "daily": [
         {
           "day": "2026-12-02",
@@ -196,13 +292,21 @@
         {
           "day": "2026-12-03",
           "downloads": 399
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 34
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 58
         }
       ]
     },
     {
       "name": "@tupik/schema",
       "created": "2026-12-02",
-      "total": 1182,
+      "total": 1287,
       "daily": [
         {
           "day": "2026-12-02",
@@ -211,13 +315,21 @@
         {
           "day": "2026-12-03",
           "downloads": 370
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 39
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 66
         }
       ]
     },
     {
       "name": "@tupik/testing",
       "created": "2026-12-02",
-      "total": 1196,
+      "total": 1303,
       "daily": [
         {
           "day": "2026-12-02",
@@ -226,13 +338,21 @@
         {
           "day": "2026-12-03",
           "downloads": 368
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 39
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 68
         }
       ]
     },
     {
       "name": "@tupik/uws",
       "created": "2026-12-02",
-      "total": 556,
+      "total": 611,
       "daily": [
         {
           "day": "2026-12-02",
@@ -241,13 +361,21 @@
         {
           "day": "2026-12-03",
           "downloads": 432
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 29
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 26
         }
       ]
     },
     {
       "name": "create-tupik",
       "created": "2026-12-02",
-      "total": 1292,
+      "total": 1393,
       "daily": [
         {
           "day": "2026-12-02",
@@ -256,6 +384,14 @@
         {
           "day": "2026-12-03",
           "downloads": 384
+        },
+        {
+          "day": "2026-12-04",
+          "downloads": 47
+        },
+        {
+          "day": "2026-12-05",
+          "downloads": 54
         }
       ]
     }

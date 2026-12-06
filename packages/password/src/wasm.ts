@@ -18,6 +18,10 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
 export const MAX_MEMORY_COST = 1024 * 1024;
 
 let instance: Promise<Argon2Exports> | undefined;
+/** The last module that loaded: a later failed load goes back to it. */
+let working: Argon2Exports | undefined;
+/** Loads run one after another, so a failure settles before the next load can check `working`. */
+let queue: Promise<unknown> = Promise.resolve();
 
 function exportedFunction<T>(exports: WebAssembly.Exports, name: string): T {
   const value = exports[name];
@@ -60,10 +64,15 @@ async function instantiate(source: WasmSource | undefined): Promise<Argon2Export
 }
 
 function load(source: WasmSource | undefined): Promise<Argon2Exports> {
-  const next = instantiate(source);
+  const next = queue.then(() => instantiate(source)).then((loaded) => {
+    working = loaded;
+    return loaded;
+  });
+  queue = next.catch(() => undefined);
   instance = next;
   next.catch(() => {
-    if (instance === next) instance = undefined;
+    // A failed load keeps the module that worked before it: on Workers the bundled file cannot be read again.
+    if (instance === next) instance = working === undefined ? undefined : Promise.resolve(working);
   });
   return next;
 }

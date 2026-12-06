@@ -33,8 +33,11 @@ const LOOKUP_METHODS = new Set([
 const SCOPE_PATTERN =
   /owner|tenant|principal|user_?id|account_?id|workspace_?id|org(?:anization)?_?id|created_?by|author_?id|session\.user/i;
 
-/** A comparison against the principal/owner anywhere in the handler counts as a manual check. */
-const MANUAL_CHECK_PATTERN = /principal|owner|tenant/i;
+/** The caller, on one side of a manual ownership check. */
+const PRINCIPAL_PATTERN = /principal|session\.user/i;
+
+/** The record's owner or tenant column, on the other side of a manual ownership check. */
+const OWNER_PATTERN = /owner|tenant/i;
 
 const MESSAGE =
   'Lookup by a route param without an owner/tenant filter (BOLA): any signed-in user can read or change another user\'s record by changing the id. ' +
@@ -58,15 +61,59 @@ function scopeText(source: string, node: Node, route: RouteInfo): string {
   return text;
 }
 
-function hasManualCheck(source: string, route: RouteInfo): boolean {
+/** A side that reads the record's owner, not the caller's own fields (`principal.ownerId` is not one). */
+function isOwnerSide(path: string): boolean {
+  return OWNER_PATTERN.test(path) && !PRINCIPAL_PATTERN.test(path);
+}
+
+/** Functions whose `return` does not leave the handler. */
+const NESTED_FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
+
+/** Wrappers that keep a comparison a guard: `!(a === b)`, `a === b || c`, `(a === b)`. */
+const TEST_WRAPPERS = new Set(['LogicalExpression', 'UnaryExpression', 'ParenthesizedExpression']);
+
+/** A statement that leaves the handler: the branch returns or throws (nested functions do not count). */
+function leavesHandler(root: Node): boolean {
+  let found = false;
+  walk(root, (node) => {
+    if (found || NESTED_FUNCTIONS.has(node.type)) return false;
+    if (node.type === 'ReturnStatement' || node.type === 'ThrowStatement') found = true;
+    return undefined;
+  });
+  return found;
+}
+
+/** Whether `comparison` is the test of an `if` whose branch leaves the handler (directly or through `||`, `&&`, `!`). */
+function guardsExit(ancestors: readonly Node[], comparison: Node): boolean {
+  // Under a nested function the `return` belongs to that function, not to the handler.
+  if (ancestors.some((node) => NESTED_FUNCTIONS.has(node.type))) return false;
+  let child = comparison;
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const parent = ancestors[i];
+    if (parent?.type === 'IfStatement') return parent.test === child && leavesHandler(parent.consequent);
+    if (!parent || !TEST_WRAPPERS.has(parent.type)) return false;
+    child = parent;
+  }
+  return false;
+}
+
+/**
+ * A comparison that checks the record's owner against the caller and guards an exit:
+ * `if (row.ownerId !== ctx.principal.id) return ...`. Comparisons whose result is
+ * discarded, literals and comparisons that do not leave the handler do not count.
+ */
+function hasManualCheck(route: RouteInfo): boolean {
   let found = false;
   if (!route.handler.body) return false;
-  walk(route.handler.body, (node) => {
+  walk(route.handler.body, (node, ancestors) => {
     if (found) return false;
-    if (node.type === 'BinaryExpression' && ['===', '!==', '==', '!='].includes(node.operator)) {
-      found = MANUAL_CHECK_PATTERN.test(source.slice(node.start, node.end));
-    }
-    return !found;
+    if (node.type !== 'BinaryExpression' || !['===', '!==', '==', '!='].includes(node.operator)) return undefined;
+    const left = memberPath(node.left);
+    const right = memberPath(node.right);
+    if (left === undefined || right === undefined) return undefined;
+    const compared = (isOwnerSide(left) && PRINCIPAL_PATTERN.test(right)) || (isOwnerSide(right) && PRINCIPAL_PATTERN.test(left));
+    if (compared && guardsExit(ancestors, node)) found = true;
+    return undefined;
   });
   return found;
 }
@@ -77,7 +124,7 @@ export const noUnscopedLookup: RuleDefinition = {
   description: 'Database lookup by a route param without an owner/tenant filter or an `access.owner` rule (BOLA).',
   check({ routes, source, report }) {
     for (const route of routes) {
-      if (route.ownerAccess || !route.handler.body || hasManualCheck(source, route)) continue;
+      if (route.ownerAccess || !route.handler.body || hasManualCheck(route)) continue;
       walk(route.handler.body, (node) => {
         if (node.type === 'TaggedTemplateExpression') {
           const tag = memberPath(node.tag) ?? '';

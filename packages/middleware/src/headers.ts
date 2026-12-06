@@ -5,6 +5,8 @@
 /** Appends `values` to a comma-separated `vary` list, skipping duplicates (case-insensitive). */
 export function mergeVary(current: string | null, values: readonly string[]): string {
   const parts = current === null || current.trim() === '' ? [] : current.split(',').map((part) => part.trim());
+  // `Vary: *` already varies on everything: it absorbs the other names instead of sitting beside them.
+  if (parts.includes('*') || values.some((value) => value.trim() === '*')) return '*';
   const seen = new Set(parts.map((part) => part.toLowerCase()));
   for (const value of values) {
     const key = value.toLowerCase();
@@ -36,7 +38,8 @@ function writeHeaders(headers: Headers, entries: HeaderEntries, overwrite: boole
  * returned instead. `overwrite: false` keeps values the app already set.
  */
 export function applyHeaders(response: Response, entries: HeaderEntries, overwrite: boolean): Response {
-  if (entries.length === 0) return response;
+  // A network-error response (`Response.error()`, status 0) cannot be rebuilt: it is returned as is.
+  if (entries.length === 0 || response.status === 0) return response;
   try {
     writeHeaders(response.headers, entries, overwrite);
     return response;
@@ -121,7 +124,7 @@ export function writeSetCookies(
  * the response from them).
  */
 export function decorate(response: Response | void, resHeaders: Headers, entries: HeaderEntries, overwrite: boolean): Response | void {
-  if (response !== undefined) return response.status === 0 ? response : applyHeaders(response, entries, overwrite);
+  if (response !== undefined) return applyHeaders(response, entries, overwrite);
   writeHeaders(resHeaders, entries, overwrite);
   return undefined;
 }

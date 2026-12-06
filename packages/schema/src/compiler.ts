@@ -42,7 +42,7 @@ function compileShape(shape: JsonShape): Encoder {
         typeof value === 'boolean' ? (value ? 'true' : 'false') : encodeUnknown(value);
 
     case 'null':
-      return () => 'null';
+      return (value) => (isOmitted(value) ? undefined : 'null');
 
     case 'unknown':
       return encodeUnknown;
@@ -50,6 +50,7 @@ function compileShape(shape: JsonShape): Encoder {
     case 'array': {
       const encodeItem = compileShape(shape.items);
       return (value) => {
+        if (isOmitted(value)) return undefined;
         if (!Array.isArray(value)) return 'null';
         let output = '[';
         for (let index = 0; index < value.length; index += 1) {
@@ -68,7 +69,8 @@ function compileShape(shape: JsonShape): Encoder {
       }));
 
       return (value) => {
-        if (typeof value !== 'object' || value === null) return 'null';
+        if (isOmitted(value)) return undefined;
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'null';
         const record = value as Record<string, unknown>;
         let output = '{';
         let first = true;
@@ -88,6 +90,11 @@ function compileShape(shape: JsonShape): Encoder {
     default:
       throw new Error('Unsupported JSON shape');
   }
+}
+
+/** Values JSON.stringify leaves out of an object: a property with one is omitted, an array item is `null`. */
+function isOmitted(value: unknown): boolean {
+  return value === undefined || typeof value === 'function' || typeof value === 'symbol';
 }
 
 function encodeUnknown(value: unknown): string | undefined {

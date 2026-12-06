@@ -10,10 +10,11 @@
     "audit": "node --import tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./test/support/app.ts",
     "fuzz": "node --import tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./test/support/app.ts --seed 1",
     "lint": "tupik-lint .",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint"
+    "check": "pnpm run typecheck && pnpm run test && pnpm run audit && pnpm run fuzz && pnpm run lint",
+    "dev": "wrangler dev"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.12"
   },
   "dependencies": {
     "@tupik/core": "workspace:^",
@@ -30,6 +31,7 @@
     "@types/node": "^22.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0"
   }
 }

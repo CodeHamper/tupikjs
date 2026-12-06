@@ -10,11 +10,17 @@ interface User {
 
 const servers: UwsServer[] = [];
 
-function start(app: Parameters<typeof serveUws>[0], options: Parameters<typeof serveUws>[1] = {}): string {
+function serverFor(app: Parameters<typeof serveUws>[0], options: Parameters<typeof serveUws>[1] = {}): UwsServer {
   const server = serveUws(app, options);
   servers.push(server);
-  return 'http://127.0.0.1:' + server.port;
+  return server;
 }
+
+function start(app: Parameters<typeof serveUws>[0], options: Parameters<typeof serveUws>[1] = {}): string {
+  return 'http://127.0.0.1:' + serverFor(app, options).port;
+}
+
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 afterEach(() => {
   for (const server of servers.splice(0)) server.close();
@@ -48,6 +54,7 @@ function demoApp() {
         return new Response(stream, { headers: { 'content-type': 'text/plain' } });
       },
     })
+    .post('/ignore', { handler: () => ({ ok: true }) })
     .get('/big', { handler: () => new Response(new Uint8Array(4 * 1024 * 1024).fill(97)) })
     .get('/boom', {
       handler: () => {
@@ -213,5 +220,98 @@ describe('@tupik/uws', () => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
     expect(reported).toHaveLength(1);
+  });
+});
+
+/** Like `raw`, but the client stays open: a half-closed request reads as the client leaving. */
+function rawOpen(port: number, request: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1', () => socket.write(request));
+    let data = '';
+    socket.on('data', (chunk) => (data += chunk.toString('latin1')));
+    socket.on('close', () => resolve(data));
+    socket.on('error', reject);
+  });
+}
+
+/** Sends `chunks` as a chunked POST, pausing between them so the server answers mid-upload. */
+function rawChunkedPost(port: number, path: string, chunks: readonly string[]): Promise<string> {
+  return new Promise((resolve) => {
+    const socket = connect(port, '127.0.0.1');
+    let data = '';
+    socket.on('data', (chunk) => (data += chunk.toString('latin1')));
+    socket.on('close', () => resolve(data));
+    socket.on('error', () => undefined);
+    socket.write('POST ' + path + ' HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n');
+    void (async () => {
+      for (const chunk of chunks) {
+        if (socket.destroyed) return;
+        socket.write(chunk.length.toString(16) + '\r\n' + chunk + '\r\n');
+        await delay(20);
+      }
+      if (!socket.destroyed) socket.end('0\r\n\r\n');
+    })();
+  });
+}
+
+describe('@tupik/uws — failures after the response started (parity with @tupik/node)', () => {
+  it('closes the connection instead of appending a 500 to a stream that fails mid-way', async () => {
+    const reported: unknown[] = [];
+    const app = createApp().register(
+      createModule()
+        .access('public')
+        .get('/cut', {
+          handler: () => {
+            let step = 0;
+            return new Response(
+              new ReadableStream<Uint8Array>(
+                {
+                  async pull(controller) {
+                    step += 1;
+                    if (step === 1) {
+                      controller.enqueue(new TextEncoder().encode('partial'));
+                      return;
+                    }
+                    await delay(20);
+                    controller.error(new Error('stream boom'));
+                  },
+                },
+                { highWaterMark: 0 },
+              ),
+            );
+          },
+        }),
+    );
+    const server = serverFor(app, { onError: (error) => reported.push(error) });
+    const answer = await rawOpen(server.port, 'GET /cut HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n');
+    expect(answer.startsWith('HTTP/1.1 200')).toBe(true);
+    expect(answer).toContain('partial');
+    expect(answer).not.toContain('INTERNAL_ERROR');
+    expect(reported).toHaveLength(1);
+  });
+
+  it('closes the connection when the upload overflows after the response headers are out', async () => {
+    const plain = {
+      fetch: async (request: Request) => {
+        if (request.body === null) throw new Error('expected a body');
+        return new Response(request.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>()));
+      },
+    };
+    const server = serverFor(plain, { bodyLimit: 8 });
+    const answer = await rawChunkedPost(server.port, '/echo', ['1234', '5678', '9abc']);
+    expect(answer.startsWith('HTTP/1.1 200')).toBe(true);
+    expect(answer).not.toContain('PAYLOAD_TOO_LARGE');
+  });
+
+  it('answers 413 for an oversized body the handler never reads (the body is drained)', async () => {
+    const base = start(demoApp(), { bodyLimit: 1024 });
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 4; i += 1) controller.enqueue(new Uint8Array(1024).fill(120));
+        controller.close();
+      },
+    });
+    const response = await fetch(base + '/ignore', { method: 'POST', body: chunks, duplex: 'half' } as RequestInit);
+    expect(response.status).toBe(413);
   });
 });

@@ -49,8 +49,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Capture name of a path segment: `:id`, or `*path` (`*` alone is `*`), as the core router reads them. */
+function captureName(segment: string): string | undefined {
+  if (segment.startsWith(':')) return segment.slice(1);
+  if (segment.startsWith('*')) return segment.slice(1) || '*';
+  return undefined;
+}
+
 function pathParams(path: string): string[] {
-  return path.split('/').filter((segment) => segment.startsWith(':')).map((segment) => segment.slice(1));
+  return path.split('/').flatMap((segment) => {
+    const name = captureName(segment);
+    return name === undefined ? [] : [name];
+  });
 }
 
 /** JSON Schema of the tool arguments: `{ params?, query?, body? }` from the route contract. */
@@ -115,10 +125,15 @@ export function callTarget(binding: ToolBinding, args: unknown): { readonly path
   const path = binding.route.path
     .split('/')
     .map((segment) => {
-      if (!segment.startsWith(':')) return segment;
-      const value = params?.[segment.slice(1)];
-      if (typeof value !== 'string' && typeof value !== 'number') throw invalid(`${binding.tool.name}: arguments.params.${segment.slice(1)} is required (string)`);
-      return encodeURIComponent(String(value));
+      const name = captureName(segment);
+      if (name === undefined) return segment;
+      const value = params?.[name];
+      if (typeof value !== 'string' && typeof value !== 'number') throw invalid(`${binding.tool.name}: arguments.params.${name} is required (string)`);
+      // A wildcard takes the rest of the path: its slashes stay separators. A `:param` is one segment.
+      // `.` and `..` would be normalized by the URL parser and reach another route, so they are refused.
+      const parts = segment.startsWith('*') ? String(value).split('/') : [String(value)];
+      if (parts.some((part) => part === '.' || part === '..')) throw invalid(`${binding.tool.name}: arguments.params.${name} must not contain '.' or '..' segments`);
+      return parts.map((part) => encodeURIComponent(part)).join('/');
     })
     .join('/');
   const query = args?.['query'];

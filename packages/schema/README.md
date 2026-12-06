@@ -4,6 +4,8 @@
 compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json`
 responses, and compile fast JSON serializers. No validator is bundled.
 
+Documentation: [tupik.org/docs/schema](https://tupik.org/docs/schema/)
+
 ## Install
 
 ```bash

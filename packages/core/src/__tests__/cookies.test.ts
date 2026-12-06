@@ -38,11 +38,16 @@ describe('parseCookies', () => {
 
   it('never lets a __proto__ name mutate the returned prototype', () => {
     const parsed = parseCookies('__proto__=polluted; constructor=also; a=1');
-    expect(Object.getPrototypeOf(parsed)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(parsed)).toBeNull();
     expect(Object.prototype.hasOwnProperty.call(parsed, '__proto__')).toBe(true);
     expect(parsed['__proto__']).toBe('polluted');
     expect(parsed.constructor).toBe('also');
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('answers undefined for names inherited from Object.prototype', () => {
+    const parsed = parseCookies('a=1');
+    for (const name of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) expect(parsed[name]).toBeUndefined();
   });
 });
 
@@ -82,11 +87,11 @@ describe('serializeCookie', () => {
         expires: EXPIRES,
         secure: true,
         httpOnly: true,
-        sameSite: 'Lax',
+        sameSite: 'None',
         partitioned: true,
       }),
     ).toBe(
-      'sid=abc; Path=/; Domain=example.com; Max-Age=60; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Secure; HttpOnly; SameSite=Lax; Partitioned',
+      'sid=abc; Path=/; Domain=example.com; Max-Age=60; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Secure; HttpOnly; SameSite=None; Partitioned',
     );
   });
 

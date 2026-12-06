@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
@@ -67,80 +67,76 @@ function textInLang(html, lang) {
   return out.join(' ');
 }
 
-/** Entradas de topo, na ordem da sidebar: [slug, título EN, título PT, seção]. */
-const topDocs = [
-  ['quickstart', 'Quickstart', 'Quickstart', 'start'],
-  ['examples', 'Examples', 'Exemplos', 'start'],
-  ['security', 'Security model', 'Modelo de segurança', 'security'],
-  ['audit', 'OpenAPI and tupik audit', 'OpenAPI e tupik audit', 'security'],
-  ['security-testing', 'Authorization tests and fuzzing', 'Testes de autorização e fuzz', 'security'],
-  ['lint', 'Security lint', 'Lint de segurança', 'security'],
-  ['data-map', 'Personal data map', 'Mapa de dados pessoais', 'security'],
-  ['password', 'Password hashing', 'Hash de senha', 'security'],
-  ['router', 'Radix router', 'Roteador Radix', 'guides'],
-  ['schema', 'Schema &amp; validation', 'Schema e validação', 'guides'],
-  ['client', 'RPC client', 'Cliente RPC', 'guides'],
-  ['openapi', 'OpenAPI 3.1', 'OpenAPI 3.1', 'guides'],
-  ['performance', 'Performance', 'Desempenho', 'guides'],
-  ['recipes/session-csrf', 'Recipe: sessions and CSRF', 'Receita: sessão e CSRF', 'guides'],
-  ['recipes/multi-tenant', 'Recipe: multi-tenant', 'Receita: multi-tenant', 'guides'],
-  ['recipes/webhooks', 'Recipe: webhooks', 'Receita: webhooks', 'guides'],
-  ['recipes/d1-drizzle', 'Recipe: D1 and Drizzle', 'Receita: D1 e Drizzle', 'guides'],
-  ['recipes/validators', 'Recipe: Zod and Valibot', 'Receita: Zod e Valibot', 'guides'],
-  ['recipes/mcp', 'Recipe: MCP for agents', 'Receita: MCP para agentes', 'guides'],
-  ['middleware', 'Middleware', 'Middlewares', 'middleware'],
-  ['node', 'Node.js', 'Node.js', 'packages'],
-  ['edge-bun', 'Edge &amp; Bun', 'Edge e Bun', 'packages'],
-  ['hono', 'Inside Hono', 'Dentro do Hono', 'packages'],
-  ['env', 'Validated environment', 'Ambiente validado', 'packages'],
-  ['infra', 'Infra', 'Infra', 'packages'],
-  ['mcp', 'MCP server', 'Servidor MCP', 'packages'],
-  ['api', 'API reference', 'Referência de API', 'reference'],
-];
-const slugs = topDocs.map(([slug]) => slug);
-const docTitlesEn = topDocs.map(([, en]) => en);
-const docTitlesPt = topDocs.map(([, , pt]) => pt);
-/** Seções da navegação, na ordem: [id, título EN, título PT]. */
-const docSections = [
-  ['start', 'Start', 'Começar'],
-  ['security', 'Security', 'Segurança'],
-  ['guides', 'Guides', 'Guias'],
-  ['middleware', 'Middleware', 'Middlewares'],
-  ['packages', 'Packages', 'Pacotes'],
-  ['reference', 'Reference', 'Referência'],
-];
-/** As dez entradas do footer (as demais usam footer: false em docs.ts). */
-const footerSlugs = ['quickstart', 'examples', 'security', 'audit', 'schema', 'client', 'openapi', 'middleware', 'node', 'api'];
-
-/** Filhos do guia de middleware, na ordem editorial (depois do overview). */
-const baseMiddlewareSlugs = ['cors', 'rate-limit', 'jwt', 'logger', 'compress', 'helmet', 'request-id', 'cookies', 'timing', 'csrf'];
-/** Guias gerados de src/data/middleware-guides.ts, na ordem da sidebar. */
-const saasMiddlewareSlugs = ['session', 'tenant', 'client-ip', 'body-limit', 'timeout', 'webhook-signature', 'idempotency', 'captcha', 'api-key', 'audit', 'error-reporter', 'etag', 'cache-control', 'edge-cache', 'locale', 'maintenance', 'basic-auth', 'ip-allow', 'tracing'];
-const middlewareSlugs = [...baseMiddlewareSlugs, ...saasMiddlewareSlugs];
-const middlewareTitlesEn = ['CORS', 'Rate limiting', 'JWT', 'Request logger', 'Compression', 'Helmet', 'Request ID', 'Cookies', 'Server-Timing', 'CSRF',
-  'Sessions', 'Tenant', 'Client IP', 'Body limit', 'Timeout', 'Webhook signatures', 'Idempotency', 'Captcha', 'API keys', 'Audit trail', 'Error reporter', 'ETag', 'Cache-Control', 'Edge cache', 'Locale', 'Maintenance mode', 'Basic auth', 'IP allowlist', 'Tracing'];
-const middlewareTitlesPt = ['CORS', 'Limite de requisições', 'JWT', 'Logger de requisições', 'Compressão', 'Helmet', 'ID de requisição', 'Cookies', 'Server-Timing', 'CSRF',
-  'Sessões', 'Tenant (workspace)', 'IP do cliente', 'Limite de corpo', 'Timeout', 'Assinatura de webhooks', 'Idempotência', 'Captcha', 'Chaves de API', 'Trilha de auditoria', 'Relator de erros', 'ETag', 'Cache-Control', 'Cache na borda', 'Idioma (locale)', 'Modo de manutenção', 'Basic auth', 'Lista de IPs permitidos', 'Tracing'];
-/** Entradas da sidebar/índice: guias de topo + filhos de middleware. */
-const docEntryCount = slugs.length + middlewareSlugs.length;
-/** Escapa como o Astro faz em expressões de texto. */
-const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const allDocSlugs = [...slugs, ...middlewareSlugs.map((slug) => `middleware/${slug}`)];
-/** Ordem completa da sidebar e do prev/next: os filhos de middleware vêm logo depois do overview. */
-const orderedDocSlugs = slugs.flatMap((slug) => (slug === 'middleware' ? [slug, ...middlewareSlugs.map((child) => `middleware/${child}`)] : [slug]));
-/** Seção de cada guia (filhos de middleware ficam em 'middleware'). */
-const sectionOf = (slug) => (slug.startsWith('middleware/') ? 'middleware' : topDocs.find(([candidate]) => candidate === slug)?.[3]);
-
-/** Caminhos HTML relativos à raiz de dist/ para o índice, os dez guias e a referência de API. */
-function docHtmlPaths() {
-  return [
-    'docs/index.html',
-    ...slugs.map((slug) => `docs/${slug}/index.html`),
-    ...middlewareSlugs.map((slug) => `docs/middleware/${slug}/index.html`),
-  ];
+/**
+ * Entradas do índice /docs/ no build (slug, título EN/PT e seção), na ordem da página. O índice sai de
+ * src/data/docs.ts, então o teste lê dele em vez de manter listas próprias que envelhecem junto.
+ */
+function docsIndexEntries() {
+  const file = join(distDir, 'docs', 'index.html');
+  if (!existsSync(file)) return { entries: [], sections: [] };
+  const html = readFileSync(file, 'utf8');
+  const entries = [];
+  const sections = [];
+  for (const [group] of html.matchAll(/<section class="docs-index__group"[\s\S]*?<\/section>/g)) {
+    const [, section] = group.match(/data-docs-section="([a-z]+)"/) ?? [];
+    const title = group.match(/<h2 class="docs-index__group-title"[^>]*>\s*<span lang="en">([^<]*)<\/span><span lang="pt-BR">([^<]*)<\/span>/);
+    if (section && title) sections.push([section, title[1], title[2]]);
+    for (const [, slug, en, pt] of group.matchAll(/<li class="docs-index__item">\s*<a href="\/docs\/([^"]+)\/">[\s\S]*?<span lang="en">([^<]*)<\/span><span lang="pt-BR">([^<]*)<\/span>/g)) {
+      entries.push({ slug, en, pt, section });
+    }
+  }
+  return { entries, sections };
 }
 
-const allHtmlPaths = ['index.html', 'metrics/index.html', ...docHtmlPaths()];
+const indexData = docsIndexEntries();
+/** Seções da navegação, na ordem: [id, título EN, título PT]. */
+const docSections = indexData.sections;
+/** Todas as entradas da sidebar e do índice (guias de topo, receitas, referência e filhos de middleware). */
+const indexEntries = indexData.entries;
+const topEntries = indexEntries.filter((entry) => !entry.slug.startsWith('middleware/'));
+const middlewareEntries = indexEntries.filter((entry) => entry.slug.startsWith('middleware/'));
+const slugs = topEntries.map((entry) => entry.slug);
+const docTitlesEn = topEntries.map((entry) => entry.en);
+const docTitlesPt = topEntries.map((entry) => entry.pt);
+const middlewareSlugs = middlewareEntries.map((entry) => entry.slug.slice('middleware/'.length));
+const middlewareTitlesEn = middlewareEntries.map((entry) => entry.en);
+const middlewareTitlesPt = middlewareEntries.map((entry) => entry.pt);
+/** Os dez guias do footer (as demais entradas usam footer: false em docs.ts). Recorte editorial, não um espelho. */
+const footerSlugs = ['quickstart', 'examples', 'security', 'audit', 'schema', 'client', 'openapi', 'middleware', 'node', 'api'];
+/** Número de entradas de /docs/ (sidebar e índice), sem contar o próprio índice. */
+const docEntryCount = indexEntries.length;
+/** Escapa como o Astro faz em expressões de texto. */
+const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const allDocSlugs = indexEntries.map((entry) => entry.slug);
+/** Ordem da sidebar e do prev/next: a mesma em que o índice agrupa as seções. */
+const orderedDocSlugs = allDocSlugs;
+/** Seção de cada guia, como o índice a agrupa. */
+const sectionOf = (slug) => indexEntries.find((entry) => entry.slug === slug)?.section;
+
+/** Caminhos HTML relativos à raiz de dist/ para o índice e cada entrada de /docs/. */
+function docHtmlPaths() {
+  return ['docs/index.html', ...allDocSlugs.map((slug) => `docs/${slug}/index.html`)];
+}
+
+/** Páginas montadas com UiLayout (família em /, /framework/ e /pages/): ícones são SVG do Tupik UI, sem tokens.css. */
+const uiLayoutPaths = ['index.html', 'framework/index.html', 'pages/index.html'];
+const allHtmlPaths = [...uiLayoutPaths, 'metrics/index.html', ...docHtmlPaths()];
+
+/** Pastas de packages/ do framework; os pacotes do Tupik UI (ui, ui-*) são documentados em /ui. */
+function frameworkPackageDirs() {
+  return readdirSync(join(docsDir, '..', '..', 'packages'), { withFileTypes: true }).filter(
+    (entry) =>
+      entry.isDirectory() &&
+      entry.name !== 'ui' &&
+      !entry.name.startsWith('ui-') &&
+      JSON.parse(readFileSync(join(docsDir, '..', '..', 'packages', entry.name, 'package.json'), 'utf8')).private !== true,
+  );
+}
+
+/** Páginas de doc do Tupik UI (/ui/docs/<slug>/), também indexadas na busca. */
+const uiDocCount = existsSync(join(distDir, 'ui', 'docs'))
+  ? readdirSync(join(distDir, 'ui', 'docs'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length
+  : 0;
 
 /** Caminho público (com barra final) de um HTML em dist/. */
 function publicPath(htmlPath) {
@@ -148,15 +144,17 @@ function publicPath(htmlPath) {
 }
 
 // ---------------------------------------------------------------------------
-// Build: 59 páginas (home + métricas + índice + 27 guias de topo + 29 filhos de middleware)
+// Build: home, métricas, índice e uma página por entrada do índice (lida do próprio build, sem contagem fixa).
+// A seção /ui (Tupik UI) tem teste próprio em test/ui.test.mjs e fica fora desta contagem.
 // ---------------------------------------------------------------------------
 
-test('o build gera exatamente 59 páginas HTML', () => {
-  assert.equal(allHtmlPaths.length, 59);
+test('o build gera exatamente as páginas do índice e nenhuma a mais', () => {
+  assert.ok(indexEntries.length > 0, 'índice /docs/ vazio ou ausente no build');
+  assert.equal(new Set(allHtmlPaths).size, allHtmlPaths.length, 'página duplicada');
   function listHtml(dir, prefix = '') {
     return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
       const rel = prefix + entry.name;
-      if (entry.isDirectory()) return listHtml(join(dir, entry.name), rel + '/');
+      if (entry.isDirectory()) return rel === 'ui' ? [] : listHtml(join(dir, entry.name), rel + '/');
       return entry.name.endsWith('.html') ? [rel] : [];
     });
   }
@@ -416,7 +414,7 @@ test('labels ARIA traduzíveis começam em inglês e têm a versão PT-BR', () =
 });
 
 // ---------------------------------------------------------------------------
-// Layout compartilhado: header fixo, mascote, footer "by Brasil", a11y
+// Layout compartilhado: header fixo, mascote, footer "made in Brazil", a11y
 // ---------------------------------------------------------------------------
 
 test('todas as páginas compartilham header com mascote, wordmark, badge de versão e nav principal', () => {
@@ -428,16 +426,22 @@ test('todas as páginas compartilham header com mascote, wordmark, badge de vers
     assert.match(header, /class="brand__word"[^>]*>tupik/, `wordmark ausente em ${path}`);
     assert.match(header, new RegExp(`class="badge"[^>]*>v${VERSION_RE}<`), `badge de versão ausente em ${path}`);
     const nav = header.match(/<nav[^>]*class="site-nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
-    for (const [href, label] of [
-      ['/docs/', 'Docs'],
-      ['/#runtimes', 'Runtimes'],
-      ['/#benchmarks', 'Benchmarks'],
-      ['/metrics/', 'Metrics'],
-      ['/#packages', 'Packages'],
-      ['https://github.com/CodeHamper/tupikjs', 'GitHub'],
+    for (const [href, en, pt] of [
+      ['/framework/', 'Framework', 'Framework'],
+      ['/pages/', 'Pages', 'Pages'],
+      ['/ui/', 'UI', 'UI'],
+      ['/docs/', 'Docs', 'Docs'],
+      ['/metrics/', 'Metrics', 'Métricas'],
     ]) {
-      assert.match(nav, new RegExp(`href="${href}"[^>]*>${label}<`), `nav ${label} ausente em ${path}`);
+      assert.match(
+        nav,
+        new RegExp(`href="${href}"[^>]*><span lang="en">${en}</span><span lang="pt-BR">${pt}</span></a>`),
+        `nav ${en}/${pt} (via <T>) ausente em ${path}`,
+      );
     }
+    assert.match(nav, new RegExp(`href="https://github.com/CodeHamper/tupikjs"[^>]*><span lang="en">GitHub</span><span lang="pt-BR">GitHub</span><span class="visually-hidden">`), `nav GitHub ausente em ${path}`);
+    assert.match(nav, /class="site-nav__divider"/, `divisor entre produtos e site ausente em ${path}`);
+    assert.doesNotMatch(nav, /Benchmarks|#benchmarks/, `link Benchmarks ainda no menu em ${path}`);
   }
 });
 
@@ -448,26 +452,35 @@ test('o header é fixo (sticky no topo)', () => {
   assert.match(header, /top:0/);
 });
 
-test('a página /metrics/ publica o gráfico, a tabela por pacote e a nota de fonte', () => {
+// O gráfico "Downloads por dia" foi removido a pedido do autor; a página, os
+// totais, a tabela de dados (details) e a tabela por pacote permanecem.
+test('a página /metrics/ publica totais, lista diária e tabela por pacote, sem o gráfico', () => {
   const html = readDistHtml('metrics/index.html');
   assert.match(html, /<h1 id="metrics-title">/);
   assert.match(html, /Métricas/);
   assert.match(html, /href="\/metrics\/"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/metrics\/"/);
-  assert.match(html, /class="downloads-chart"/);
-  assert.match(html, /viewBox="0 0 720 260"/);
+  assert.doesNotMatch(html, /downloads-chart__(svg|line|area|label|grid|dot)/, 'gráfico de downloads ainda presente');
+  assert.doesNotMatch(html, /<div class="downloads-chart">/, 'painel do gráfico ainda presente');
+  assert.match(html, /<ol class="daily-bars">/, 'lista diária de downloads ausente');
+  assert.ok((html.match(/class="daily-bars__row"/g) ?? []).length >= 1, 'lista diária sem dias');
   assert.match(html, /class="downloads-table"/);
   assert.match(html, /https:\/\/www\.npmjs\.com\/package\/@tupik\/core/);
   assert.ok((html.match(/npmjs\.com\/package\//g) ?? []).length >= 10, 'tabela com poucos pacotes');
   assert.match(html, /Dados atualizados/);
   assert.match(html, /Histórico desde/);
+  // Numbers follow the page language: the en-US and pt-BR forms of the same value are both in the markup.
+  const cells = html.match(/<td class="downloads-table__num">[\s\S]*?<\/td>/g) ?? [];
+  assert.ok(cells.length > 0, 'tabela sem números');
+  for (const cell of cells) assert.match(cell, /<span lang="en">[\d,]+<\/span><span lang="pt-BR">[\d.]+<\/span>/);
 });
 
-test('o footer de todas as páginas diz "by Brasil" e mantém nota em EN e PT-BR', () => {
+test('o footer de todas as páginas diz "made in Brazil" e mantém nota em EN e PT-BR', () => {
   for (const path of allHtmlPaths) {
     const html = readDistHtml(path);
     const footer = html.match(/<footer[^>]*class="site-footer"[\s\S]*?<\/footer>/)?.[0] ?? '';
     assert.ok(footer, `footer ausente em ${path}`);
-    assert.match(footer, /class="site-footer__origin"[\s\S]*by Brasil/, `"by Brasil" ausente do footer em ${path}`);
+    assert.match(footer, /class="site-footer__origin"[\s\S]*made in Brazil/, `"made in Brazil" ausente do footer em ${path}`);
+    assert.doesNotMatch(footer, /by Brasil/, `"by Brasil" repetido no footer em ${path}`);
     assert.match(footer, /lang="en">[^<]*made in Brazil/);
     assert.match(footer, /lang="pt-BR">[^<]*feito no Brasil/);
     assert.match(footer, /MIT/);
@@ -499,7 +512,8 @@ test('o mascote usa /mascot-tupi.svg como imagem decorativa em todas as páginas
         continue;
       }
       assert.match(svg, /aria-hidden="true"/, `SVG inline sem aria-hidden em ${path}`);
-      assert.match(svg, /focusable="false"/, `SVG inline sem focusable em ${path}`);
+      // Páginas do UiLayout usam os ícones do Tupik UI, que não trazem focusable.
+      if (!uiLayoutPaths.includes(path)) assert.match(svg, /focusable="false"/, `SVG inline sem focusable em ${path}`);
     }
   }
 });
@@ -520,22 +534,24 @@ test('o CSS define :focus-visible e respeita prefers-reduced-motion', () => {
 test('o foco do código não é cortado pelo overflow do bloco', () => {
   const css = readDistCss();
   const ring = ruleBody(css, ':focus-visible') ?? '';
-  assert.match(ring, /outline:2px solid var\(--signal\)/);
+  assert.match(ring, /outline:2px solid var\(--tk-primary\)/);
   const pre = ruleBody(css, '.code-block pre:focus-visible') ?? '';
   assert.match(pre, /outline-offset:-2px/);
-  assert.match(css, /\.code-block:has\(pre:focus-visible\)\{[^}]*border-color:var\(--signal\)/);
+  assert.match(css, /\.code-block:has\(pre:focus-visible\)\{[^}]*border-color:var\(--tk-primary\)/);
 });
 
 test('o corpo usa Archivo e código/labels usam IBM Plex Mono', () => {
   const css = readDistCss();
-  assert.match(css, /--font-body:\s*['"]?Archivo['"]?\s*,/);
-  assert.match(css, /--font-mono:\s*['"]?IBM Plex Mono['"]?\s*,/);
+  const tokensCss = readTokensCss();
+  assert.match(tokensCss.match(/--tk-font-sans:\s*([^;]+);/)?.[1] ?? '', /['"]?Archivo['"]?\s*,/);
+  assert.match(tokensCss.match(/--tk-font-mono:\s*([^;]+);/)?.[1] ?? '', /['"]?IBM Plex Mono['"]?\s*,/);
   const body = css.match(/(?:^|\})body\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(body, /font-family:var\(--font-body\)/);
-  assert.match(body, /background-color:var\(--ink\)/);
-  assert.match(body, /color:var\(--paper\)/);
-  assert.match(css, /(?:^|\})code(?:,[^{]*)?\{[^}]*font-family:var\(--font-mono\)/);
-  assert.match(ruleBody(css, '.badge') ?? '', /font-family:var\(--font-mono\)/);
+  assert.match(body, /font-family:var\(--tk-font-sans\)/);
+  assert.match(body, /background-color:var\(--tk-canvas\)/);
+  assert.match(body, /color:var\(--tk-fg\)/);
+  assert.match(css, /(?:^|\})code(?:,[^{]*)?\{[^}]*font-family:var\(--tk-font-mono\)/);
+  // A badge do shell é escopada ao cabeçalho: .badge solta é a classe de demonstração do @tupik/ui em /ui.
+  assert.match(ruleBody(css, '.site-header .badge') ?? '', /font-family:var\(--tk-font-mono\)/);
 });
 
 test('as fontes self-hosted e a licença OFL são publicadas em dist/fonts', () => {
@@ -555,36 +571,92 @@ test('as fontes self-hosted e a licença OFL são publicadas em dist/fonts', () 
   assert.match(readDistHtml('index.html'), /<link[^>]+rel="preload"[^>]+href="\/fonts\/archivo-latin\.woff2"/);
 });
 
-test('cada página rende um único mapa de circuito decorativo, sem texto e sem captura de ponteiro', () => {
+test('shell único: @font-face, .visually-hidden e .skip-link definidos uma vez no CSS servido', () => {
   const css = readDistCss();
-  const layer = ruleBody(css, '.site-background') ?? '';
-  assert.match(layer, /position:fixed/);
-  assert.match(layer, /pointer-events:none/);
-  assert.match(layer, /opacity:0?\.18/);
+  const families = [...css.matchAll(/@font-face\{[^}]*font-family:\s*['"]?([^;}]+?)['"]?(?:;|,|\})[^}]*\}/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(families)].sort(), ['Archivo', 'IBM Plex Mono'], 'famílias de fonte servidas divergentes');
+  assert.equal(families.length, 2, `@font-face deve existir uma vez por família (veio: ${families.join(', ')})`);
+  assert.equal((css.match(/\.visually-hidden\{/g) ?? []).length, 1, '.visually-hidden definido mais de uma vez');
+  assert.equal((css.match(/\.skip-link\{/g) ?? []).length, 1, '.skip-link definido mais de uma vez ou ausente');
+});
+
+test('header único: /, /docs/, /metrics/ e /ui/ compartilham site-header, idioma e tema idênticos', () => {
+  const paths = ['index.html', 'docs/index.html', 'metrics/index.html', 'ui/index.html'];
+  const headerOf = (path) => readDistHtml(path).match(/<header[^>]*class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
+  const normalize = (markup) => markup.replace(/data-astro-cid[^=\s]*(\s*=\s*"[^"]*")?/g, '').replace(/\s+/g, ' ').trim();
+  const langOf = (header) => header.match(/<div[^>]*class="lang-switch"[\s\S]*?<\/div>/)?.[0] ?? '';
+  const themeOf = (header) => header.match(/<button[^>]+data-theme-toggle[\s\S]*?<\/button>/)?.[0] ?? '';
+  const headers = paths.map(headerOf);
+  headers.forEach((header, i) => assert.ok(header, `site-header ausente em ${paths[i]}`));
+  const lang = normalize(langOf(headers[0]));
+  const theme = normalize(themeOf(headers[0]));
+  assert.ok(lang && theme, 'idioma/tema ausentes do header da home');
+  headers.forEach((header, i) => {
+    assert.equal(normalize(langOf(header)), lang, `seletor de idioma divergente em ${paths[i]}`);
+    assert.equal(normalize(themeOf(header)), theme, `toggle de tema divergente em ${paths[i]}`);
+  });
+  // A busca é global desde a Task 4: o mesmo campo aparece nas quatro seções.
+  headers.forEach((header, i) => assert.match(header, /docs-search-input/, `busca ausente do header de ${paths[i]}`));
+});
+
+test('footer único: o site-footer do shell serve /ui com os links do showcase', () => {
+  const footer = readDistHtml('ui/index.html').match(/<footer[^>]*class="site-footer"[\s\S]*?<\/footer>/)?.[0] ?? '';
+  assert.ok(footer, 'site-footer ausente em /ui/');
+  assert.match(footer, /class="site-footer__origin"[\s\S]*made in Brazil/, 'origem ausente do footer de /ui/');
+  assert.match(footer, /href="\/ui\/llms\.txt"/, 'link para agentes ausente do footer de /ui/');
+  assert.match(footer, /href="\/ui\/docs\/getting-started\/"/, 'link de entrada do showcase ausente do footer de /ui/');
+});
+
+test('/ui carrega as regras do shell (fontes, skip link) sem o CSS das páginas principais', () => {
+  const hrefs = [...readDistHtml('ui/index.html').matchAll(/<link[^>]+href="(\/_astro\/[^"]+\.css)"/g)].map((m) => m[1]);
+  assert.ok(hrefs.length > 0, 'nenhum CSS _astro ligado em /ui/');
+  const served = hrefs.map((href) => readFileSync(join(distDir, href), 'utf8')).join('\n');
+  assert.match(served, /\.skip-link\{/, '.skip-link ausente do CSS servido em /ui/');
+  assert.equal((served.match(/@font-face/g) ?? []).length, 2, '/ui deve definir as duas fontes uma vez');
+  assert.doesNotMatch(served, /\.docs-shell\{/, 'CSS das docs principais vazou para /ui/');
+});
+
+test('alvos de toque (pointer: coarse): cada seletor pré-shell mantém a regra e docs voltam a display:flex', () => {
+  const css = readDistCss();
+  const coarse = mediaBlocks(css, 'pointer:\\s*coarse');
+  assert.ok(coarse, '@media (pointer: coarse) ausente do CSS servido');
+  assert.match(coarse, /min-height:2\.75rem/, 'alvos de 44px ausentes no coarse');
+  // Nenhum seletor do bloco coarse original pode sumir na divisão base.css/shell.css.
+  for (const sel of ['.site-nav a', '.lang-switch__btn', '.theme-switch__btn', '.terminal__copy', '.docs-nav__summary', '.docs-sidebar a', '.docs-toc__link', '.docs-search__input']) {
+    assert.ok(coarse.includes(`${sel},`) || coarse.includes(`${sel}{`), `${sel} sem regra coarse no CSS servido`);
+  }
+  // docs.css define .docs-sidebar a/.docs-toc__link como block; no coarse, o display:flex
+  // (depois do inline-flex, mesma especificidade) devolve a linha inteira como alvo de 44px.
+  const flexAt = coarse.search(/\.docs-sidebar a,\.docs-toc__link\{display:flex\}/);
+  assert.ok(flexAt >= 0, 'display:flex de .docs-sidebar a/.docs-toc__link ausente no coarse');
+  assert.ok(coarse.indexOf('display:inline-flex') < flexAt, 'display:flex precisa vir depois do inline-flex no coarse');
+});
+
+// Remoção do fundo fixo: nenhuma camada decorativa fixa/atrás do conteúdo;
+// as seções assentam no fundo normal da página e rolam com o conteúdo.
+test('nenhuma página rende o mapa de circuito fixo nem camada .site-background', () => {
+  const css = readDistCss();
+  assert.doesNotMatch(css, /\.site-background/, 'CSS não deve definir .site-background');
+  assert.doesNotMatch(css, /position:fixed[^{]*inset:0/, 'camada decorativa fixa presente no CSS');
   for (const path of allHtmlPaths) {
     const html = readDistHtml(path);
-    assert.match(html, /<div[^>]*class="site-background"[^>]*aria-hidden="true"/, `wrapper do circuito sem aria-hidden em ${path}`);
-    assert.equal((html.match(/data-circuit-map/g) ?? []).length, 1, `esperado um data-circuit-map em ${path}`);
-    const svg = html.match(/<svg[^>]*data-circuit-map[^>]*>[\s\S]*?<\/svg>/)?.[0] ?? '';
-    assert.ok(svg, `SVG do circuito ausente em ${path}`);
-    assert.match(svg, /aria-hidden="true"/);
-    assert.match(svg, /focusable="false"/);
-    assert.doesNotMatch(svg, /<text[\s>]|<title[\s>]|<desc[\s>]|<foreignObject[\s>]/i, `circuito não deve conter texto em ${path}`);
+    assert.doesNotMatch(html, /site-background|data-circuit-map/, `fundo fixo presente em ${path}`);
   }
 });
 
-test('a grade de dados fica numa camada decorativa atrás do conteúdo', () => {
+test('não há grade decorativa .section--data atrás do conteúdo das seções', () => {
   const css = readDistCss();
-  const layer = css.match(/\.section--data::?before\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(layer, /position:absolute/);
-  assert.match(layer, /inset:0/);
-  assert.match(layer, /pointer-events:none/);
-  assert.match(layer, /z-index:0/);
-  assert.match(layer, /color-mix\(in srgb,\s*var\(--signal\)\s*8%,\s*transparent\)/);
-  assert.match(layer, /mask-image:radial-gradient/);
-  const children = css.match(/\.section--data>\*\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(children, /position:relative/);
-  assert.match(children, /z-index:1/);
+  assert.doesNotMatch(css, /\.section--data/, 'CSS não deve definir .section--data');
+  assert.doesNotMatch(readDistHtml('index.html'), /section--data/, 'home não deve marcar seção com .section--data');
+});
+
+test('docs: o menu lateral assenta no fundo contínuo da página, sem superfície própria', () => {
+  const css = readDistCss();
+  const sidebar = ruleBody(css, '.docs-sidebar') ?? '';
+  assert.ok(sidebar, '.docs-sidebar ausente do CSS servido');
+  assert.doesNotMatch(sidebar, /background:/, 'menu lateral não deve ter fundo próprio (fundo contínuo)');
+  assert.match(sidebar, /scrollbar-width:thin/, 'scrollbar do menu lateral deve ser fina');
+  assert.match(css, /\.docs-sidebar::-webkit-scrollbar[^{]*\{[^}]*width:6px/, 'scrollbar webkit do menu deve ter 6px');
 });
 
 test('os grids colapsam em uma coluna em telas compactas (até 52rem)', () => {
@@ -592,10 +664,238 @@ test('os grids colapsam em uma coluna em telas compactas (até 52rem)', () => {
   const mobile = mediaBlocks(css, 'max-width:\\s*40rem');
   assert.ok(mobile, 'media query de 40rem ausente');
   assert.ok(!mobile.includes('@media'), 'blocos de mídia aninhados');
-  const compact = [mobile, mediaBlocks(css, 'max-width:\\s*52rem'), mediaBlocks(css, 'max-width:\\s*56rem')].join('\n');
-  const singleColumn = compact.match(/[^{}]+\{[^}]*grid-template-columns:\s*1fr[^}]*\}/g) ?? [];
-  for (const selector of ['.metrics__grid', '.narrative__item', '.contract-flow', '.runtimes__grid', '.docs-index__columns', '.site-footer__inner', '.docs-shell']) {
+  const compact = [mobile, mediaBlocks(css, 'max-width:\\s*52rem')].join('\n');
+  const singleColumn = compact.match(/[^{}]+\{[^}]*grid-template-columns:\s*(?:minmax\(0,\s*1fr\)|1fr)[^}]*\}/g) ?? [];
+  for (const selector of ['.metrics__grid', '.landing-stack-layer', '.docs-index__columns']) {
     assert.ok(singleColumn.some((rule) => rule.includes(selector)), `coluna única ausente para ${selector}`);
+  }
+  // Hero e vitrine de código só viram uma coluna em 64rem: abaixo disso o diagrama ao lado do texto fica ilegível.
+  const tablet = mediaBlocks(css, 'max-width:\\s*64rem');
+  for (const selector of ['.landing-hero-grid', '.landing-showcase']) {
+    assert.match(tablet, new RegExp(`\\${selector}\\{[^}]*grid-template-columns:\\s*minmax\\(0,\\s*1fr\\)`), `coluna única ausente para ${selector} em 64rem`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Sistema único de tokens --tk-* + tema claro (redesign, fatia 1)
+// Fonte única: packages/ui/ui.config.mjs -> tokens.css publicado do @tupik/ui.
+// O site principal consome esses tokens direto (sem camada de aliases); tema
+// claro/escuro via [data-theme] com toggle persistido em localStorage.
+// ---------------------------------------------------------------------------
+
+/** CSS de tokens publicado do @tupik/ui (dist/ui/assets/tokens.css), gerado de ui.config.mjs. */
+function readTokensCss() {
+  const file = join(distDir, 'ui', 'assets', 'tokens.css');
+  assert.ok(existsSync(file), 'tokens.css do @tupik/ui ausente em dist/ui/assets (build dos pacotes ui antes do site)');
+  return readFileSync(file, 'utf8');
+}
+
+/** Declarações UI de um bloco CSS sem aninhamento (chaves sem o prefixo --tk-). */
+function cssDecls(text) {
+  return Object.fromEntries([...text.matchAll(/--tk-([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+}
+
+/** Blocos do tokens.css publicado: raiz (degraus fixos), preset signal, dinâmicos, temas light/dark. */
+function tkBlocks(css) {
+  const seg = (from) => {
+    const start = css.indexOf(from);
+    assert.ok(start >= 0, `bloco "${from}" ausente do tokens.css publicado`);
+    const end = css.indexOf('}', start + from.length);
+    return css.slice(start + from.length, end);
+  };
+  return {
+    root: cssDecls(seg(':root {')),
+    presetSignal: cssDecls(seg('[data-brand="signal"] {')),
+    dynamic: cssDecls(seg(':root, [data-brand] {')),
+    light: cssDecls(seg(':root, [data-theme="light"], [data-brand] {')),
+    dark: cssDecls(seg('[data-theme="dark"], [data-theme="dark"] [data-brand] {')),
+  };
+}
+
+/**
+ * Resolve valores --tk-* de um tema a partir dos blocos publicados: segue
+ * var(--tk-*) até o valor final e avalia calc(var(--tk-x) * n) dos degraus dinâmicos.
+ */
+function tkResolver(blocks, theme) {
+  const vars = { ...blocks.root, ...blocks.dynamic, ...blocks.presetSignal, ...(theme === 'dark' ? blocks.dark : blocks.light) };
+  const numeric = (name) => {
+    assert.ok(vars[name] !== undefined, `--tk-${name} ausente no tema ${theme}`);
+    return Number(vars[name]);
+  };
+  const evalPart = (part) => {
+    const calc = part.trim().match(/^calc\((.+)\)$/);
+    if (calc) {
+      const factors = calc[1].replace(/var\(--tk-([\w-]+)\)/g, (_, name) => numeric(name)).split('*').map((f) => Number(f.trim()));
+      assert.ok(factors.every(Number.isFinite), `calc não resolvido: ${part}`);
+      return factors.reduce((a, b) => a * b, 1);
+    }
+    const ref = part.trim().match(/^var\(--tk-([\w-]+)\)$/);
+    return ref ? numeric(ref[1]) : Number(part.trim());
+  };
+  const resolve = (name) => {
+    const seen = [];
+    let current = name;
+    for (;;) {
+      assert.ok(!seen.includes(current), `var() circular em --tk-${current}`);
+      seen.push(current);
+      assert.ok(vars[current] !== undefined, `--tk-${current} ausente no tema ${theme}`);
+      const ref = vars[current].match(/^var\(--tk-([\w-]+)\)$/);
+      if (!ref) return vars[current];
+      current = ref[1];
+    }
+  };
+  const oklch = (name) => {
+    const value = resolve(name);
+    const match = value.match(/^oklch\((.*)\)$/s);
+    assert.ok(match, `--tk-${name} não é um oklch resolvível: ${value}`);
+    const [main, alpha] = match[1].split('/');
+    // Divide L/C/H respeitando parênteses (calc(var(--tk-x) * n) contém espaços).
+    const parts = [];
+    let depth = 0;
+    let current = '';
+    for (const ch of main) {
+      if (ch === '(') depth += 1;
+      if (ch === ')') depth -= 1;
+      if (depth === 0 && /\s/.test(ch)) {
+        if (current) parts.push(current);
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    if (current) parts.push(current);
+    const [l, c, h] = parts.map(evalPart);
+    return { l, c, h, a: alpha === undefined ? 1 : Number(alpha.trim()) };
+  };
+  return { resolve, oklch };
+}
+
+/** OKLCH -> canais lineares sRGB (com clip de gamut), como o navegador renderiza. */
+function oklchLinear({ l, c, h }) {
+  const rad = (h * Math.PI) / 180;
+  const a = c * Math.cos(rad);
+  const b = c * Math.sin(rad);
+  const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = l - 0.0894841775 * a - 1.2914855480 * b;
+  const [linearL, linearM, linearS] = [l_ ** 3, m_ ** 3, s_ ** 3];
+  return [
+    4.0767416621 * linearL - 3.3077115913 * linearM + 0.2309699292 * linearS,
+    -1.2684380046 * linearL + 2.6097574011 * linearM - 0.3413193965 * linearS,
+    -0.0041960863 * linearL - 0.7034186147 * linearM + 1.7076147010 * linearS,
+  ].map((v) => Math.min(1, Math.max(0, v)));
+}
+
+function linearLuminance([r, g, b]) {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function luminanceRatio(first, second) {
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+/** Contraste WCAG entre dois tokens resolvidos; o fg pode ter alpha (compõe sobre o bg). */
+function tkContrast(tk, fgName, bgName) {
+  const fg = tk.oklch(fgName);
+  const bgLinear = oklchLinear(tk.oklch(bgName));
+  const fgLinear = oklchLinear(fg).map((v, i) => fg.a * v + (1 - fg.a) * bgLinear[i]);
+  return luminanceRatio(linearLuminance(fgLinear), linearLuminance(bgLinear));
+}
+
+test('home, docs, métricas e /ui referenciam o toggle de tema [data-theme-toggle]', () => {
+  for (const path of ['index.html', 'framework/index.html', 'pages/index.html', 'docs/index.html', 'metrics/index.html']) {
+    const html = readDistHtml(path);
+    const header = html.match(/<header[^>]*class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.match(header, /<button[^>]+data-theme-toggle/, `toggle de tema ausente do header em ${path}`);
+    assert.match(html, /<html[^>]*data-theme="dark"/, `data-theme inicial (escuro) ausente em ${path}`);
+    assert.match(html, /tupik-theme/, `script de tema antes do paint ausente em ${path}`);
+    // UiLayout carrega ui.css (com os tokens --tk-*); as páginas de docs carregam tokens.css.
+    const tokensFile = uiLayoutPaths.includes(path) ? 'ui\\.css' : 'tokens\\.css';
+    assert.match(html, new RegExp(`/ui/assets/${tokensFile}`), `tokens --tk-* não carregados em ${path}`);
+    assert.match(html, /\/ui\/assets\/ui\.js/, `ui.js (comportamento do toggle) não carregado em ${path}`);
+  }
+  const ui = readDistHtml('ui/index.html');
+  assert.match(ui, /<button[^>]+data-theme-toggle/, 'toggle de tema ausente em /ui/');
+  assert.match(ui, /data-theme="dark"/);
+  assert.match(ui, /data-brand="signal"/);
+  // Os dois layouts leem a escolha salva do mesmo jeito, incluindo "auto".
+  for (const path of ['index.html', 'ui/index.html']) {
+    assert.match(readDistHtml(path), /saved === 'auto'/, `script de tema sem "auto" em ${path}`);
+  }
+});
+
+test('nenhum consumidor do site usa a camada de aliases removida (só --tk-* direto)', () => {
+  const removed = [
+    'ink-raised', 'ink', 'paper', 'muted', 'signal-deep', 'signal', 'charge',
+    'line-strong', 'line', 'code-ink', 'glow', 'shadow', 'font-body', 'font-mono',
+    'measure', 'text-xs', 'text-sm', 'text-base',
+    'radius-pill', 'radius-xs', 'radius-sm', 'radius-md', 'radius',
+    'space-1', 'space-2', 'space-3', 'space-4', 'space-5', 'space-6', 'space-7', 'space-8',
+  ];
+  const pattern = new RegExp(`var\\(--(?:${removed.join('|')})(?=[,)])`);
+  const srcDir = join(docsDir, 'src');
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(css|astro|ts|mjs)$/.test(entry.name)) files.push(full);
+    }
+  };
+  walk(srcDir);
+  assert.ok(files.length > 20, 'varredura de src/ vazia');
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), pattern, `alias removido ainda consumido em ${file.replace(docsDir, 'apps/docs')}`);
+  }
+  assert.ok(!existsSync(join(srcDir, 'styles', 'tokens.css')), 'tokens.css (camada de aliases) não deveria existir');
+});
+
+test('nenhum hex de marca fora de ui.config.mjs aparece nos CSS do site', () => {
+  // Escopo: valores de marca nos CSS do próprio site; neutros (#000 etc.) podem ficar
+  // onde são semântica (máscara de grade). A fonte dos hex de marca antigos é proibida.
+  const brandHexes = ['#060b14', '#0b1422', '#22344d', '#476b99', '#eaf2ff', '#91a6c0', '#38d9ff', '#0a6f96', '#ffc857'];
+  const stylesDir = join(docsDir, 'src', 'styles');
+  for (const name of readdirSync(stylesDir).filter((n) => n.endsWith('.css'))) {
+    const css = readFileSync(join(stylesDir, name), 'utf8').toLowerCase();
+    for (const hex of brandHexes) {
+      assert.ok(!css.includes(hex), `${hex} (marca antiga) ainda presente em src/styles/${name}`);
+    }
+    for (const [, hex] of css.matchAll(/#([0-9a-f]{3,8})\b/g)) {
+      const rgbHex = hex.length === 3 || hex.length === 4 ? [...hex.slice(0, 3)].map((c) => c + c).join('') : hex.slice(0, 6);
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(rgbHex.slice(i, i + 2), 16));
+      const spread = Math.max(r, g, b) - Math.min(r, g, b);
+      assert.ok(spread <= 8, `hex não neutro #${hex} em src/styles/${name}; cor de marca só em ui.config.mjs`);
+    }
+  }
+});
+
+test('contraste AA dos pares de texto/fg sobre canvas/surface nos dois temas (tokens resolvidos)', () => {
+  const blocks = tkBlocks(readTokensCss());
+  const css = readDistCss();
+  for (const theme of ['light', 'dark']) {
+    const tk = tkResolver(blocks, theme);
+    for (const [fg, bg] of [['fg', 'canvas'], ['fg', 'surface'], ['fg-muted', 'canvas'], ['fg-muted', 'surface']]) {
+      const ratio = tkContrast(tk, fg, bg);
+      assert.ok(ratio >= 4.5, `${theme}: --tk-${fg} sobre --tk-${bg} = ${ratio.toFixed(2)} (mínimo 4.5)`);
+    }
+    // Texto de destaque do site = --tk-primary: no claro resolve para brand-700
+    // (degrau de texto AA, nunca o vibrante); no escuro, brand-500.
+    assert.equal(tk.resolve('primary'), tk.resolve(theme === 'light' ? 'brand-700' : 'brand-500'), `${theme}: --tk-primary resolve para o degrau esperado`);
+    for (const bg of ['canvas', 'surface']) {
+      const ratio = tkContrast(tk, 'primary', bg);
+      assert.ok(ratio >= 4.5, `${theme}: --tk-primary sobre --tk-${bg} = ${ratio.toFixed(2)} (mínimo 4.5)`);
+    }
+    // Fronteira de controle (--tk-border-strong) >= 3:1 sobre o canvas nos dois temas.
+    const lineRatio = tkContrast(tk, 'border-strong', 'canvas');
+    assert.ok(lineRatio >= 3, `${theme}: --tk-border-strong sobre --tk-canvas = ${lineRatio.toFixed(2)} (mínimo 3)`);
+    // Texto claro sobre o fundo profundo brand-800 (skip-link, idioma ativo): on-primary.
+    const deepRatio = tkContrast(tk, 'on-primary', 'brand-800');
+    assert.ok(deepRatio >= 4.5, `${theme}: --tk-on-primary sobre --tk-brand-800 = ${deepRatio.toFixed(2)} (mínimo 4.5)`);
+    // CTA âmbar: texto escuro sobre warning-500 nos dois temas.
+    const primary = ruleBody(css, '.button--primary') ?? '';
+    assert.match(primary, /color:var\(--tk-neutral-950\)/, `${theme}: texto do CTA âmbar deve ser --tk-neutral-950`);
+    const chargeRatio = tkContrast(tk, 'neutral-950', 'warning-500');
+    assert.ok(chargeRatio >= 4.5, `${theme}: texto sobre --tk-warning-500 = ${chargeRatio.toFixed(2)} (mínimo 4.5)`);
   }
 });
 
@@ -635,84 +935,69 @@ function hasColor(body, variable) {
   return new RegExp(`(?:^|;)color:var\\(--${variable}\\)`).test(body);
 }
 
-function cssToken(css, name) {
-  const match = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
-  assert.ok(match, `token --${name} ausente do CSS emitido`);
-  return match[1];
-}
-
-function luminance(hex) {
-  const channels = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
-  const linear = channels.map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-}
-
-function contrastRatio(a, b) {
-  const first = luminance(a);
-  const second = luminance(b);
-  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
-}
-
-test('a paleta campo elétrico usa exatamente os oito tokens aprovados', () => {
+test('o CSS do site consome os tokens --tk-* direto, sem camada de aliases', () => {
   const css = readDistCss();
-  const palette = {
-    ink: '#060b14',
-    'ink-raised': '#0b1422',
-    paper: '#eaf2ff',
-    muted: '#91a6c0',
-    line: '#22344d',
-    signal: '#38d9ff',
-    'signal-deep': '#0a6f96',
-    charge: '#ffc857',
-  };
-  for (const [name, hex] of Object.entries(palette)) {
-    assert.equal(cssToken(css, name).toLowerCase(), hex, `token --${name}`);
-  }
-  // O tom de código é derivado do sinal, sem introduzir um hex novo de marca.
-  assert.match(css, /--code-ink:\s*color-mix\(in srgb,\s*var\(--signal\)\s*62%,\s*#fff(?:fff)?\)/);
+  // Consumidores apontam para os semânticos publicados (não para --ink/--signal/--charge…).
+  assert.match(css, /\.skip-link\{[^}]*background:var\(--tk-brand-800\)/);
+  assert.match(css, /\.button--primary\{[^}]*background:var\(--tk-warning-500\)/);
+  assert.match(css, /border:1px solid var\(--tk-border-strong\)/);
+  assert.match(css, /border-top:1px solid var\(--tk-border\)/);
+  // O tom de código deriva de primary+fg do tema, sem hex de marca.
+  assert.match(css, /\.tok-string\{[^}]*color:color-mix\(in oklch,\s*var\(--tk-primary\)\s*60%,\s*var\(--tk-fg\)\)/);
+  const removed = 'ink-raised|ink|paper|muted|signal-deep|signal|charge|line-strong|line|code-ink|glow|shadow|font-body|font-mono|measure|text-xs|text-sm|text-base|radius-pill|radius-xs|radius-sm|radius-md|radius|space-[0-9]';
+  assert.doesNotMatch(css, new RegExp(`var\\--(?:${removed})(?=[,)])`), 'alias removido ainda presente no CSS emitido');
+  assert.doesNotMatch(css, /#060b14|#0b1422|#22344d|#476b99|#eaf2ff|#91a6c0|#38d9ff|#0a6f96|#ffc857/i, 'hex de marca antigo no CSS emitido');
 });
 
-test('links e botões usam --paper; o amarelo fica restrito à métrica principal', () => {
+test('links e botões usam --tk-fg; o âmbar fica restrito à métrica principal', () => {
   const css = readDistCss();
   const link = ruleBody(css, 'a');
-  assert.ok(link && hasColor(link, 'paper'), 'a deve usar --paper');
-  assert.match(link, /text-decoration-color:var\(--signal\)/);
+  assert.ok(link && hasColor(link, 'tk-fg'), 'a deve usar --tk-fg');
+  assert.match(link, /text-decoration-color:var\(--tk-primary\)/);
 
   const primary = ruleBody(css, '.button--primary');
-  assert.ok(primary && hasColor(primary, 'ink'));
-  assert.match(primary, /background:var\(--charge\)/);
+  assert.ok(primary);
+  assert.match(primary, /color:var\(--tk-neutral-950\)/);
+  assert.match(primary, /background:var\(--tk-warning-500\)/);
   const primaryHover = ruleBody(css, '.button--primary:hover');
-  assert.ok(primaryHover && hasColor(primaryHover, 'ink'));
-  assert.match(primaryHover, /background:var\(--paper\)/);
+  assert.ok(primaryHover && hasColor(primaryHover, 'tk-canvas'));
+  assert.match(primaryHover, /background:var\(--tk-fg\)/);
 
   const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
-  for (const [, selector, body] of rules.filter(([, , body]) => hasColor(body, 'charge'))) {
-    assert.match(selector, /\.metric__value/, `--charge em texto comum: ${selector.trim()}`);
+  for (const [, selector, body] of rules.filter(([, , body]) => hasColor(body, 'tk-warning-500'))) {
+    assert.match(selector, /\.metric__value/, `âmbar em texto comum: ${selector.trim()}`);
   }
-  assert.equal(rules.filter(([, , body]) => hasColor(body, 'signal-deep')).length, 0);
+  assert.equal(rules.filter(([, , body]) => hasColor(body, 'tk-brand-800')).length, 0);
   const metric = ruleBody(css, '.metric__value');
   assert.match(metric ?? '', /font-size:1\.5rem/);
   assert.match(metric ?? '', /font-weight:700/);
+  // A exceção do âmbar é texto GRANDE (1,5rem/700 acima): AA para texto grande exige >= 3:1 sobre o canvas.
+  const blocks = tkBlocks(readTokensCss());
+  for (const theme of ['light', 'dark']) {
+    const tk = tkResolver(blocks, theme);
+    const ratio = tkContrast(tk, 'warning-500', 'canvas');
+    assert.ok(ratio >= 3, `${theme}: âmbar da métrica sobre --tk-canvas = ${ratio.toFixed(2)} (mínimo 3 para texto grande)`);
+  }
 });
 
 test('os pares de cores usados em texto atendem AA', () => {
   const css = readDistCss();
-  const tokens = Object.fromEntries(
-    ['ink', 'ink-raised', 'paper', 'muted', 'line', 'signal', 'signal-deep', 'charge'].map((name) => [name, cssToken(css, name)]),
-  );
-  assert.ok(contrastRatio(tokens.paper, tokens.ink) >= 4.5);
-  assert.ok(contrastRatio(tokens.paper, tokens['ink-raised']) >= 4.5);
-  assert.ok(contrastRatio(tokens.paper, tokens['signal-deep']) >= 4.5, '--paper sobre --signal-deep');
-  assert.ok(contrastRatio(tokens.muted, tokens.ink) >= 4.5);
-  assert.ok(contrastRatio(tokens.muted, tokens['ink-raised']) >= 4.5);
-  assert.ok(contrastRatio(tokens.ink, tokens.charge) >= 4.5, '--ink sobre --charge (CTA)');
-  assert.ok(contrastRatio(tokens.signal, tokens.ink) >= 3, '--signal só para texto grande (>= 3:1)');
-
-  const lineStrong = cssToken(css, 'line-strong');
-  assert.ok(contrastRatio(lineStrong, tokens.ink) >= 3, '--line-strong sobre --ink (>= 3:1)');
-  assert.ok(contrastRatio(lineStrong, tokens['ink-raised']) >= 3, '--line-strong sobre --ink-raised (>= 3:1)');
+  const blocks = tkBlocks(readTokensCss());
+  for (const theme of ['light', 'dark']) {
+    const tk = tkResolver(blocks, theme);
+    // --tk-fg/--tk-fg-muted sobre --tk-canvas/--tk-surface.
+    for (const [fg, bg] of [['fg', 'canvas'], ['fg', 'surface'], ['fg-muted', 'canvas'], ['fg-muted', 'surface']]) {
+      assert.ok(tkContrast(tk, fg, bg) >= 4.5, `${theme}: --tk-${fg} sobre --tk-${bg}`);
+    }
+    // Texto claro sobre o fundo profundo brand-800 (skip-link, seleção, idioma ativo).
+    assert.ok(tkContrast(tk, 'on-primary', 'brand-800') >= 4.5, `${theme}: on-primary sobre --tk-brand-800`);
+    // Texto escuro sobre o âmbar do CTA.
+    assert.ok(tkContrast(tk, 'neutral-950', 'warning-500') >= 4.5, `${theme}: texto sobre --tk-warning-500`);
+    // --tk-border-strong como fronteira de controle: >= 3:1 sobre o canvas.
+    assert.ok(tkContrast(tk, 'border-strong', 'canvas') >= 3, `${theme}: --tk-border-strong sobre --tk-canvas`);
+  }
   for (const selector of ['.button', '.terminal__copy', '.lang-switch', '.docs-pager__link', '.docs-index__item']) {
-    assert.match(ruleBody(css, selector) ?? '', /border:1px solid var\(--line-strong\)/, `${selector} deve usar --line-strong`);
+    assert.match(ruleBody(css, selector) ?? '', /border:1px solid var\(--tk-border-strong\)/, `${selector} deve usar --tk-border-strong`);
   }
 });
 
@@ -751,9 +1036,28 @@ test('nenhuma página publica métricas não verificadas nem zero-copy', () => {
 // Home
 // ---------------------------------------------------------------------------
 
-test('home: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e PT-BR', () => {
+test('home da família: um único h1, faixa de números e chamada final', () => {
   const html = readDistHtml('index.html');
-  const hero = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, 'a home deve ter um único h1');
+  assert.match(html, /<section[^>]*class="section-sm landing-facts"/, 'faixa de números ausente');
+  assert.ok((html.match(/<li class="metric"/g) ?? []).length > 0, 'faixa de números sem itens');
+  assert.match(html, /<div class="cta-band cta-band-brand[^"]*"/, 'chamada final (cta-band) ausente');
+  assert.match(html, /<a class="btn btn-inverse btn-lg" href="\/docs\/quickstart\/"/, 'botão da chamada final ausente');
+});
+
+test('home da família: cada produto é um cartão que linka /framework/, /pages/ e /ui/', () => {
+  const html = readDistHtml('index.html');
+  const cards = [...html.matchAll(/<article[^>]*data-product="([a-z]+)"[\s\S]*?<\/article>/g)].map((match) => ({ id: match[1], markup: match[0] }));
+  assert.deepEqual(cards.map((card) => card.id), ['framework', 'pages', 'ui']);
+  for (const [id, href] of [['framework', '/framework/'], ['pages', '/pages/'], ['ui', '/ui/']]) {
+    const card = cards.find((item) => item.id === id);
+    assert.match(card.markup, new RegExp(`<a class="card-link" href="${href}">`), `cartão ${id} sem link para ${href}`);
+  }
+});
+
+test('framework: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e PT-BR', () => {
+  const html = readDistHtml('framework/index.html');
+  const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(hero, 'hero ausente');
   const diagram = hero.match(/<svg[^>]*class="router-diagram"[\s\S]*?<\/svg>/)?.[0] ?? '';
   assert.ok(diagram, 'diagrama inline do roteador ausente');
@@ -764,22 +1068,23 @@ test('home: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e
   }
   assert.doesNotMatch(diagram, /#0a0f1c|#0176d3|#165a84/i, 'diagrama com cor de marca antiga');
   assert.equal((diagram.match(/class="router-diagram__trace"/g) ?? []).length, 1, 'traço único ausente');
-  assert.match(hero, /<h1[^>]*>[\s\S]*<span lang="en"><span class="hero__line">Secure by construction\.<\/span><span class="hero__line">Even when AI writes the code\.<\/span><\/span>/);
-  assert.match(hero, /<span lang="pt-BR"><span class="hero__line">Seguro por construção\.<\/span><span class="hero__line">Mesmo com código escrito por IA\.<\/span><\/span>/);
-  assert.equal((hero.match(/class="hero__line"/g) ?? []).length, 4, 'headline deve ter duas linhas por idioma');
+  assert.match(diagram, /<g class="radix-seg is-on" data-seg="\/">\s*<g class="router-diagram__input"[^>]*>[\s\S]*?router-diagram__mascot-bolt/, 'mascote ausente como nó de entrada do diagrama');
+  const title = hero.match(/<h1[^>]*>[\s\S]*?<\/h1>/)?.[0] ?? '';
+  assert.match(title, /<span lang="en">Secure by construction\.<\/span><span lang="pt-BR">Seguro por construção\.<\/span>/, 'primeira linha do título ausente');
+  assert.match(title, /<span lang="en">Even when AI writes the code\.<\/span><span lang="pt-BR">Mesmo com código escrito por IA\.<\/span>/, 'linha em destaque do título ausente');
   assert.doesNotMatch(hero, /hero__accent|hero__frame|hero__corner/, 'moldura ou destaque antigo do hero');
-  assert.match(hero, /<a[^>]+href="\/docs\/quickstart\/"[^>]*><span lang="en">Get started<\/span><span lang="pt-BR">Começar<\/span>/);
+  assert.match(hero, /<a[^>]+href="\/docs\/quickstart\/"[^>]*>\s*<span lang="en">Get started<\/span><span lang="pt-BR">Começar<\/span>/);
   assert.match(hero, /<a[^>]+href="\/docs\/security\/"[^>]*><span lang="en">Security model<\/span><span lang="pt-BR">Modelo de segurança<\/span>/);
-  assert.match(hero, /class="hero__rule"/);
+  assert.match(hero, /<h1 class="display landing-title"/, 'h1 do hero ausente');
   for (const topic of ['access', 'audit', 'fuzz', 'lint']) {
     assert.ok(textInLang(hero, 'en').toLowerCase().includes(topic), `hero não cita ${topic}`);
   }
   assert.doesNotMatch(readDistCss(), /background-clip:\s*text/i, 'nenhum texto deve ser recortado por gradiente');
 });
 
-test('home: o diagrama tem caption visível e descrição acessível completas', () => {
-  const html = readDistHtml('index.html');
-  const hero = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+test('framework: o diagrama tem caption visível e descrição acessível completas', () => {
+  const html = readDistHtml('framework/index.html');
+  const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
   const figure = hero.match(/<figure class="hero__art">[\s\S]*?<\/figure>/)?.[0] ?? '';
   assert.ok(figure, 'figura do diagrama ausente');
   assert.match(figure, /<svg[\s\S]*?<\/svg>\s*<figcaption class="hero__caption">/, 'figcaption deve seguir o SVG');
@@ -796,19 +1101,20 @@ test('home: o diagrama tem caption visível e descrição acessível completas',
   }
 });
 
-test('home: rótulos do diagrama compensam o viewBox para ficarem legíveis', () => {
-  const html = readDistHtml('index.html');
+test('framework: rótulos do diagrama compensam o viewBox para ficarem legíveis', () => {
+  const html = readDistHtml('framework/index.html');
   const svg = html.match(/<svg[^>]*class="router-diagram"[^>]*>/)?.[0] ?? '';
   assert.match(svg, /viewBox="0 0 660 380"/);
   const css = readDistCss();
   assert.match(ruleBody(css, '.router-diagram__route-text') ?? '', /font-size:26px/);
 });
 
-test('home: mascote como nó de entrada e copy antes do diagrama em telas compactas', () => {
+test('framework: mascote como nó de entrada e copy antes do diagrama em telas compactas', () => {
   const css = readDistCss();
-  const compact = mediaBlocks(css, 'max-width:\\s*52rem');
-  assert.ok(compact, 'media query de 52rem ausente');
-  assert.match(compact, /\.hero\s*\{[^}]*grid-template-columns:\s*1fr/);
+  // O hero vira uma coluna já em 64rem: abaixo disso o diagrama ao lado do texto fica com rótulos ilegíveis.
+  const compact = mediaBlocks(css, 'max-width:\\s*64rem');
+  assert.ok(compact, 'media query de 64rem ausente');
+  assert.match(compact, /\.landing-hero-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.doesNotMatch(compact, /\.hero__art\s*\{[^}]*order:\s*-1/, 'diagrama não pode vir antes do copy no mobile');
   const trace = ruleBody(css, '.router-diagram__trace') ?? '';
   assert.match(trace, /stroke-dasharray/);
@@ -819,18 +1125,18 @@ test('home: mascote como nó de entrada e copy antes do diagrama em telas compac
   assert.match(reduced, /\.router-diagram__trace\{[^}]*stroke-dashoffset:0/);
 });
 
-test('home: instalação copiável sem chrome falso de terminal', () => {
-  const html = readDistHtml('index.html');
-  assert.match(html, /<figure class="terminal"/);
-  assert.match(html, /data-copy-source[^>]*>pnpm add @tupik\/core @tupik\/node</);
-  assert.match(html, /<button[^>]+data-copy-button[^>]+aria-label="Copy command: pnpm add @tupik\/core @tupik\/node"/);
-  assert.match(html, /data-aria-pt="Copiar comando: pnpm add @tupik\/core @tupik\/node"/);
-  assert.match(html, /<span lang="en">copy<\/span><span lang="pt-BR">copiar<\/span>/);
+test('framework: instalação copiável sem chrome falso de terminal', () => {
+  const html = readDistHtml('framework/index.html');
+  const install = html.match(/<div class="code-block landing-install">[\s\S]*?<\/pre>/)?.[0] ?? '';
+  assert.ok(install, 'bloco de instalação ausente');
+  assert.match(install, /<pre><code>pnpm add @tupik\/core @tupik\/node<\/code><\/pre>/);
+  assert.match(install, /<button[^>]+data-copy[^>]+aria-label="Copy terminal code"[^>]*data-aria-pt="Copiar código terminal"/, 'botão de copiar sem rótulo bilíngue');
+  assert.match(install, /<span lang="en">Copy<\/span><span lang="pt-BR">Copiar<\/span>/);
   assert.match(html, /navigator\.clipboard/, 'script de cópia ausente');
   for (const fake of ['$ tupik --features', '$ tupik runtimes', '$ tupik --version', '~/my-api', 'terminal__dots', 'terminal__bar']) {
     assert.ok(!html.includes(fake), 'chrome falso de terminal: ' + fake);
   }
-  assert.match(html, new RegExp(`Version ${VERSION_RE} is published on npm`));
+  assert.match(html, new RegExp(`Version ${VERSION_RE} is on npm`));
   assert.match(html, /npm install @tupik\/core @tupik\/node/);
 });
 
@@ -845,17 +1151,18 @@ const measuredFacts = [
   { value: '0', command: 'pnpm --filter @tupik/core list --depth 0' },
 ];
 
-test('home: os sete fatos medidos têm valor, condição datada e comando', () => {
-  const html = readDistHtml('index.html');
+test('framework: os sete fatos medidos têm valor, condição datada e comando', () => {
+  const html = readDistHtml('framework/index.html');
   const strip = html.match(/<section[^>]*id="benchmarks"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(strip, 'seção #benchmarks ausente');
-  assert.match(strip, /class="metrics section--data"/);
+  assert.match(strip, /class="landing-facts-grid"/);
+  assert.doesNotMatch(strip, /section--data/);
   const cells = strip.match(/<li class="metric" data-measured="true">[\s\S]*?<\/li>/g) ?? [];
   assert.equal(cells.length, measuredFacts.length, 'esperado um fato medido por item de measuredFacts');
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const [index, fact] of measuredFacts.entries()) {
     const cell = cells[index];
-    assert.match(cell, new RegExp('<span class="metric__value"><span lang="en">' + escape(fact.value) + '</span>'), 'valor ' + fact.value + ' ausente');
+    assert.match(cell, new RegExp('<strong class="text-gradient"><span lang="en">' + escape(fact.value) + '</span>'), 'valor ' + fact.value + ' ausente');
     assert.match(cell, /Node 24\.21\.0/, 'condição Node 24 ausente em ' + fact.value);
     assert.ok(cell.includes(escapeHtml(fact.command)), 'comando ' + fact.command + ' ausente em ' + fact.value);
     assert.match(cell, /2026-12-01/, 'data ausente em ' + fact.value);
@@ -867,8 +1174,8 @@ test('home: os sete fatos medidos têm valor, condição datada e comando', () =
   assert.match(strip, /href="\/docs\/performance\/"/, 'link para o guia de desempenho ausente');
 });
 
-test('home: não publica metas antes da hora, só fatos medidos', () => {
-  const html = readDistHtml('index.html');
+test('framework: não publica metas antes da hora, só fatos medidos', () => {
+  const html = readDistHtml('framework/index.html');
   const strip = html.match(/<section[^>]*id="benchmarks"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.doesNotMatch(strip, /data-target="true"/, 'faixa de metas ainda presente');
   assert.doesNotMatch(strip, /metrics__targets|metric-target/, 'markup de metas ainda presente');
@@ -877,75 +1184,68 @@ test('home: não publica metas antes da hora, só fatos medidos', () => {
   }
 });
 
-test('home: narrativa de segurança em seções com régua, sem cards numerados', () => {
-  const html = readDistHtml('index.html');
+test('framework: narrativa de segurança em cartões de benefício, sem cards numerados', () => {
+  const html = readDistHtml('framework/index.html');
   assert.doesNotMatch(html, /feature-card/, 'grade antiga de oito cards ainda presente');
-  const narrative = html.match(/<section[^>]*class="narrative"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.ok(narrative, 'seção narrativa ausente');
-  assert.match(narrative, /id="security"/);
-  const items = narrative.match(/<article[^>]*class="narrative__item" data-narrative="true"/g) ?? [];
+  const section = html.match(/<section[^>]*id="security"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.ok(section, 'seção #security ausente');
+  const items = section.match(/data-benefit="[a-z-]+"/g) ?? [];
   assert.equal(items.length, 4, 'esperado quatro pilares de segurança');
   for (const heading of ['Access is mandatory', 'Data has a class', 'CI checks what review misses', 'LGPD and GDPR from the code']) {
-    assert.ok(narrative.includes(heading), 'pilar "' + heading + '" ausente');
+    assert.ok(section.includes(heading), 'pilar "' + heading + '" ausente');
   }
   for (const href of ['/docs/security/', '/docs/audit/', '/docs/security-testing/', '/docs/lint/', '/docs/data-map/']) {
-    assert.ok(narrative.includes(`href="${href}"`), `link ${href} ausente da narrativa`);
+    assert.ok(section.includes(`href="${href}"`), `link ${href} ausente da seção de segurança`);
   }
-  const css = readDistCss();
-  assert.match(ruleBody(css, '.narrative__item') ?? '', /border-top:1px solid var\(--line\)/);
+  assert.doesNotMatch(section, /landing-step-index/, 'pilares não devem ter numeração');
 });
 
-test('home: diagrama do contrato com quatro checagens na ordem do motor', () => {
-  const html = readDistHtml('index.html');
+test('framework: contrato com quatro checagens na ordem do motor', () => {
+  const html = readDistHtml('framework/index.html');
   const contract = html.match(/<section[^>]*id="contract"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(contract, 'seção #contract ausente');
-  assert.match(contract, /class="contract section--data"/);
+  assert.doesNotMatch(contract, /section--data/);
   const stages = [...contract.matchAll(/data-stage="([a-z]+)"/g)].map((match) => match[1]);
   assert.deepEqual(stages, ['schema', 'access', 'handler', 'response']);
-  assert.match(contract, /<ol class="contract-flow"/);
+  assert.match(contract, /<ol class="landing-steps"/);
   assert.equal((contract.match(/<h3/g) ?? []).length, 4, 'cada estágio precisa de um título');
   for (const [en, pt] of [['Validate', 'Validar'], ['Authorize', 'Autorizar'], ['Handle', 'Tratar'], ['Shape', 'Cortar']]) {
     assert.ok(contract.includes('<span lang="en">' + en + '</span><span lang="pt-BR">' + pt + '</span>'), 'estágio ' + en + ' sem par EN/PT');
   }
 });
 
-/** Os 17 pacotes de tupik-monorepo/packages, na ordem da tabela da home. */
+/** Os 17 pacotes de tupik-monorepo/packages, na ordem dos cartões da home do framework. */
 const homePackages = [
   '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/uws', '@tupik/hono', '@tupik/client',
   '@tupik/openapi', '@tupik/middleware', '@tupik/infra', '@tupik/env', '@tupik/password', '@tupik/lint',
   '@tupik/mcp', '@tupik/testing', 'create-tupik',
 ];
 
-/** Tabela dentro de uma seção da home, pelo id da seção. */
-function homeTable(id) {
-  const html = readDistHtml('index.html');
-  const section = html.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`))?.[0] ?? '';
-  return section.match(/<table[^>]*class="packages-table"[\s\S]*?<\/table>/)?.[0] ?? '';
+/** Seção #packages da home do framework (cartões dos pacotes). */
+function packagesSection() {
+  const html = readDistHtml('framework/index.html');
+  const section = html.match(/<section[^>]*id="packages"[\s\S]*?<\/section>/)?.[0] ?? '';
+  return section;
 }
 
-test('home: tabela editorial com os 17 pacotes publicados no npm', () => {
-  const table = homeTable('packages');
-  assert.ok(table, 'tabela de pacotes ausente');
-  assert.deepEqual([...table.matchAll(/data-package="([^"]+)"/g)].map((match) => match[1]), homePackages);
-  const dirs = readdirSync(join(docsDir, '..', '..', 'packages'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
-  assert.equal(homePackages.length, dirs.length, 'a home deve listar todos os pacotes de packages/');
-  const html = readDistHtml('index.html');
+test('framework: cartões com os 17 pacotes publicados no npm', () => {
+  const section = packagesSection();
+  assert.ok(section, 'seção #packages ausente');
+  const names = [...section.matchAll(/<a class="card-link[^"]*" href="\/docs\/api\/#[^"]+">([^<]+)<\/a>/g)].map((match) => match[1]);
+  assert.deepEqual(names, homePackages);
+  const dirs = frameworkPackageDirs();
+  assert.equal(homePackages.length, dirs.length, 'o framework deve listar todos os pacotes de packages/');
+  const html = readDistHtml('framework/index.html');
   assert.match(html, new RegExp(`published on npm as ${VERSION_RE}`));
-  assert.doesNotMatch(html, /not published on npm yet|pre-release|coming soon/i, 'texto de pré-lançamento na home');
+  assert.doesNotMatch(html, /not published on npm yet|pre-release|coming soon/i, 'texto de pré-lançamento no framework');
   assert.doesNotMatch(html, /create-tupik[\s\S]{0,120}pending/i, 'create-tupik ainda descrito como pendente');
 });
 
-test('home: a tabela de pacotes mantém papéis e cabeçalhos de coluna', () => {
-  for (const [id, headers, rows] of [['packages', ['Package', 'Role'], homePackages.length]]) {
-    const table = homeTable(id);
-    assert.match(table, /<table[^>]*role="table"/);
-    assert.equal((table.match(/role="rowgroup"/g) ?? []).length, 2);
-    assert.match(table, /<thead role="rowgroup">/);
-    assert.equal((table.match(/role="columnheader"/g) ?? []).length, headers.length);
-    for (const header of headers) assert.ok(table.includes(header), 'cabeçalho ' + header + ' ausente em #' + id);
-    assert.equal((table.match(/role="row"/g) ?? []).length, rows + 1);
-    assert.equal((table.match(/role="rowheader"/g) ?? []).length, rows);
-    assert.equal((table.match(/role="cell"/g) ?? []).length, rows * (headers.length - 1));
+test('framework: cada pacote leva à sua seção na referência da API', () => {
+  const section = packagesSection();
+  for (const name of homePackages) {
+    const anchor = name.replace('@tupik/', '');
+    assert.ok(section.includes(`href="/docs/api/#${anchor}"`), `${name} sem link para #${anchor}`);
   }
 });
 
@@ -981,14 +1281,15 @@ test('nenhuma página compara o Tupik com outros frameworks', () => {
   assert.doesNotMatch(readDistHtml('index.html'), /id="compare"|data-framework=/, 'tabela de comparação ainda na home');
 });
 
-test('home: âncoras e runtimes com status verificado ou não testado', () => {
-  const html = readDistHtml('index.html');
-  for (const id of ['runtimes', 'benchmarks', 'packages', 'contract', 'security', 'examples']) {
+test('framework: âncoras e runtimes verificados, sem status não testado', () => {
+  const html = readDistHtml('framework/index.html');
+  for (const id of ['benchmarks', 'security', 'contract', 'showcase', 'runtimes', 'packages', 'examples']) {
     assert.match(html, new RegExp('<section[^>]+id="' + id + '"'), 'seção #' + id + ' ausente');
   }
   const runtimes = html.match(/<section[^>]*id="runtimes"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 6);
-  assert.equal((runtimes.match(/data-runtime-status="untested"/g) ?? []).length, 0);
+  assert.equal((runtimes.match(/<article class="card/g) ?? []).length, 6, 'esperado seis runtimes');
+  assert.equal((runtimes.match(/Verified on /g) ?? []).length, 6, 'cada runtime precisa estar verificado');
+  assert.doesNotMatch(runtimes, /untested|não testado|not tested/i);
   assert.match(runtimes, /Deno 2\.9\.6/);
   assert.match(runtimes, /Fastly/);
   assert.match(runtimes, /Viceroy 0\.23\.0/);
@@ -998,12 +1299,13 @@ test('home: âncoras e runtimes com status verificado ou não testado', () => {
 const exampleNames = ['minimal', 'saas-workers-d1', 'webhooks', 'realtime', 'hono-mount', 'mcp-server'];
 const exampleUrl = (name) => `https://github.com/CodeHamper/tupikjs/tree/main/examples/${name}`;
 
-test('home: seção de exemplos lista os seis apps e o repositório com o código', () => {
-  const html = readDistHtml('index.html');
+test('framework: seção de exemplos lista os seis apps e o repositório com o código', () => {
+  const html = readDistHtml('framework/index.html');
   const section = html.match(/<section[^>]*id="examples"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.ok(section, 'seção #examples ausente');
   for (const name of exampleNames) {
-    assert.ok(section.includes(`<h3>${name}</h3>`), `exemplo ${name} ausente da home`);
-    assert.ok(section.includes(`href="${exampleUrl(name)}"`), `link da pasta de ${name} ausente da home`);
+    assert.ok(section.includes(`href="${exampleUrl(name)}"`), `link da pasta de ${name} ausente do framework`);
+    assert.ok(section.includes(`>${name}<span`), `exemplo ${name} sem nome no cartão`);
   }
   assert.match(section, /href="\/docs\/examples\/"/);
   assert.match(section, /href="https:\/\/github\.com\/CodeHamper\/tupikjs"/);
@@ -1053,20 +1355,9 @@ test('links internos e âncoras abrem na mesma aba', () => {
   assert.ok(internal > allHtmlPaths.length * 10, `poucos links internos conferidos: ${internal}`);
 });
 
-test('home: tabela de pacotes empilha no mobile sem perder semântica', () => {
-  const css = readDistCss();
-  const compact = mediaBlocks(css, 'max-width:\\s*40rem');
-  const thead = compact.match(/\.packages-table thead\{([^}]*)\}/)?.[1] ?? '';
-  assert.ok(thead, 'regra do thead no mobile ausente');
-  assert.doesNotMatch(thead, /display:none/, 'thead não pode sair da árvore de acessibilidade');
-  assert.match(thead, /position:absolute/);
-  assert.match(thead, /clip:rect\(0 0 0 0\)/);
-  assert.match(compact, /\.packages-table tr\{[^}]*display:block/);
-});
-
-test('home: showcase de código com access, classify e defineErrors realçado e comentários bilíngues', () => {
-  const html = readDistHtml('index.html');
-  const showcase = html.match(/<section[^>]*class="showcase"[\s\S]*?<\/section>/)?.[0] ?? '';
+test('framework: showcase de código com access, classify e defineErrors realçado e comentários bilíngues', () => {
+  const html = readDistHtml('framework/index.html');
+  const showcase = html.match(/<section[^>]*id="showcase"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.match(showcase, /<pre lang="en"[^>]*>[\s\S]*createApp[\s\S]*createModule[\s\S]*?<\/pre>/);
   assert.match(showcase, /<pre lang="pt-BR"[^>]*>[\s\S]*createApp[\s\S]*?<\/pre>/);
   for (const name of ['access', 'owner', 'classify', 'defineErrors', 'ctx.fail', 'authenticate']) {
@@ -1077,8 +1368,8 @@ test('home: showcase de código com access, classify e defineErrors realçado e 
   assert.match(showcase, /só o dono lê; qualquer outro recebe 404/);
 });
 
-test('home: sem chrome falso e sem claims obsoletos', () => {
-  const html = readDistHtml('index.html');
+test('framework: sem chrome falso e sem claims obsoletos', () => {
+  const html = readDistHtml('framework/index.html');
   for (const stale of ['Thunder-fast', '85–110%', '12.3k', 'tupik --features', 'tupik runtimes', '~/my-api']) {
     assert.ok(!html.includes(stale), 'claim ou chrome obsoleto na home: ' + stale);
   }
@@ -1093,7 +1384,7 @@ test('benchmarks: claims obsoletos só podem existir dentro de uma meta rotulada
     ['85k req/s como resultado', /85\s*k\s*req\/s/i],
     ['10,030 req/s antigo', /10[.,]030/],
   ];
-  for (const path of ['index.html', 'docs/router/index.html', 'docs/node/index.html', 'docs/performance/index.html']) {
+  for (const path of ['framework/index.html', 'docs/router/index.html', 'docs/node/index.html', 'docs/performance/index.html']) {
     const html = readDistHtml(path);
     const visible = withoutTargets(bodyMarkup(html));
     for (const [label, pattern] of stale) {
@@ -1155,8 +1446,8 @@ test('nenhum seletor morto de Task 2 permanece no CSS', () => {
   }
 });
 
-test('home: o texto em inglês não contém frases em português (e vice-versa)', () => {
-  const html = readDistHtml('index.html');
+test('framework: o texto em inglês não contém frases em português (e vice-versa)', () => {
+  const html = readDistHtml('framework/index.html');
   const en = textInLang(html, 'en');
   const pt = textInLang(html, 'pt-BR');
   for (const word of ['Começar', 'Medido', 'Pacotes', 'roteador', 'segurança']) {
@@ -1238,24 +1529,24 @@ test('docs: a sidebar agrupa as seis seções editoriais na ordem definida', () 
   }
 });
 
-test('docs: as sidebars desktop e mobile listam os mesmos links', () => {
+test('docs: a sidebar única lista todos os guias e o índice uma vez (Task 5)', () => {
   for (const slug of allDocSlugs) {
     const html = readDistHtml(`docs/${slug}/index.html`);
     const sidebars = html
       .split('<nav class="docs-sidebar"')
       .slice(1)
       .map((part) => part.split('</nav>')[0]);
-    assert.equal(sidebars.length, 2, `esperadas duas sidebars em ${slug}, encontradas ${sidebars.length}`);
-    const hrefs = sidebars.map((sidebar) => [...sidebar.matchAll(/href="([^"]+)"/g)].map((match) => match[1]));
-    assert.equal(hrefs[0].length, docEntryCount + 1, `sidebar com todos os guias + índice em ${slug}`);
-    assert.deepEqual(hrefs[0], hrefs[1], `sidebars dessincronizadas em ${slug}`);
+    assert.equal(sidebars.length, 1, `esperada uma sidebar em ${slug}, encontradas ${sidebars.length}`);
+    const hrefs = [...sidebars[0].matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(hrefs.length, docEntryCount + 1, `sidebar com todos os guias + índice em ${slug}`);
+    assert.deepEqual(hrefs, [...orderedDocSlugs.map((entry) => `/docs/${entry}/`), '/docs/'], `links da sidebar única em ${slug}`);
   }
 });
 
 test('docs: o grupo ativo recebe is-current e só o link atual usa aria-current', () => {
   for (const slug of allDocSlugs) {
     const sidebar = readDistHtml(`docs/${slug}/index.html`).match(/<nav[^>]*class="docs-sidebar"[\s\S]*?<\/nav>/)?.[0] ?? '';
-    const groups = [...sidebar.matchAll(/<div[^>]*data-docs-section="([a-z]+)"[^>]*>/g)];
+    const groups = [...sidebar.matchAll(/<details[^>]*data-docs-section="([a-z]+)"[^>]*>/g)];
     assert.equal(groups.length, docSections.length, `seis grupos em ${slug}`);
     const current = groups.filter((match) => match[0].includes('is-current'));
     assert.equal(current.length, 1, `um único grupo is-current em ${slug}`);
@@ -1324,9 +1615,9 @@ test('docs: layout de leitura usa 15,5rem de sidebar, 13,5rem de sumário e medi
   const shell = ruleBody(css, '.docs-shell') ?? '';
   const desktop = mediaBlocks(css, 'min-width:\\s*64rem');
   assert.match(shell + '\n' + desktop, /grid-template-columns:15\.5rem minmax\(0,1fr\) 13\.5rem/);
-  const measure = Number((css.match(/--measure:\s*(\d+)ch/) ?? [])[1]);
-  assert.ok(measure >= 62 && measure <= 72, `medida fora de 62–72ch: ${measure}`);
-  assert.match(ruleBody(css, '.callout') ?? '', /max-width:var\(--measure\)/);
+  const measure = Number((readTokensCss().match(/--tk-measure:\s*(\d+)ch/) ?? [])[1]);
+  assert.ok(measure >= 62 && measure <= 72, `medida (--tk-measure) fora de 62–72ch: ${measure}`);
+  assert.match(ruleBody(css, '.callout') ?? '', /max-width:var\(--tk-measure\)/);
 });
 
 test('docs: o pager não tem span vazio e empilha sem vão no mobile', () => {
@@ -1338,21 +1629,21 @@ test('docs: o pager não tem span vazio e empilha sem vão no mobile', () => {
   assert.match(mobile, /\.docs-pager\{[^}]*gap:0/);
 });
 
-test('docs: abaixo de 56rem a sidebar vira um details fechado acima do breadcrumb', () => {
+test('docs: a sidebar única vem antes do breadcrumb; grupos colapsam sem drawer (Task 5)', () => {
   const html = readDistHtml('docs/router/index.html');
-  const details = html.match(/<details[^>]*class="docs-drawer"[^>]*>/)?.[0] ?? '';
-  assert.ok(details, 'details.docs-drawer ausente');
-  assert.doesNotMatch(details, /\sopen(?:=|\s|>)/, 'disclosure deve nascer fechado');
-  assert.ok(html.indexOf(details) < html.indexOf('<nav class="docs-breadcrumb"'), 'disclosure deve vir antes do breadcrumb');
-  const block = html.match(/<details[^>]*class="docs-drawer"[\s\S]*?<\/details>/)?.[0] ?? '';
-  assert.match(block, /<nav[^>]*class="docs-sidebar"/, 'landmark da sidebar ausente do details');
+  assert.doesNotMatch(html, /docs-drawer/, 'drawer mobile duplicado deve sair do markup');
+  assert.doesNotMatch(html, /data-docs-sidebar="(?:desktop|mobile)"/, 'cópias desktop/mobile devem sair do markup');
+  const sidebar = html.match(/<nav[^>]*class="docs-sidebar"[^>]*>/)?.[0] ?? '';
+  assert.ok(sidebar, 'nav.docs-sidebar ausente');
+  assert.ok(html.indexOf(sidebar) < html.indexOf('<nav class="docs-breadcrumb"'), 'sidebar deve vir antes do breadcrumb');
   const css = readDistCss();
   const mobile = mediaBlocks(css, 'max-width:\\s*56rem');
-  assert.ok(mobile.includes('.docs-drawer:not([open])>.docs-sidebar{display:none'), 'sidebar mobile deve esconder o nav fechado');
+  assert.doesNotMatch(mobile, /docs-drawer/, 'regra de drawer restante no CSS mobile');
   assert.match(mobile, /\.docs-sidebar\{[^}]*position:static/);
-  assert.match(ruleBody(css, '.docs-drawer__summary') ?? '', /display:flex/);
-  const desktop = mediaBlocks(css, 'min-width:\\s*56\.0625rem');
-  assert.ok(desktop.includes('.docs-drawer{display:none}'), 'drawer deve sumir no desktop');
+  assert.match(ruleBody(css, '.docs-nav__summary') ?? '', /display:flex/);
+  const desktop = mediaBlocks(css, 'min-width:\\s*56\\.0625rem');
+  assert.doesNotMatch(desktop, /docs-drawer/, 'drawer deve sumir do CSS desktop');
+  assert.match(desktop, /\.docs-sidebar\{[^}]*position:sticky/, 'sidebar única deve grudar no desktop');
 });
 
 test('docs: o footer lista só as dez entradas escolhidas, sem filhos de middleware nem receitas', () => {
@@ -1504,8 +1795,8 @@ const pageExpectations = {
   },
   'docs/middleware/rate-limit/index.html': {
     shared: ['rateLimit(options: RateLimitOptions): MiddlewareHandler', 'RateLimitStore', 'MemoryStore', 'maxEntries', 'resolveClientIp', 'DurableObjectRateLimitStore', 'CloudflareRateLimitStore', 'RATE_LIMITED', 'ratelimit-remaining'],
-    en: ['What it does', 'Install and order', 'Errors and limits', 'When not to use it', 'never trusts IP headers by default', 'default unbounded', 'least-recently-used key first'],
-    pt: ['O que faz', 'Instalar e ordenar', 'Erros e limites', 'Quando não usar', 'Nunca confia em headers de IP por padrão', 'padrão ilimitado', 'chave menos usada recentemente'],
+    en: ['What it does', 'Install and order', 'Errors and limits', 'When not to use it', 'never trusts IP headers by default', 'default 100 000', 'least-recently-used key first'],
+    pt: ['O que faz', 'Instalar e ordenar', 'Erros e limites', 'Quando não usar', 'Nunca confia em headers de IP por padrão', 'padrão 100 000', 'chave menos usada recentemente'],
   },
   'docs/middleware/jwt/index.html': {
     shared: ['jwt(options: JwtOptions): MiddlewareHandler', 'signJwt', 'verifyJwt', 'jwt.claims', 'crypto.subtle', 'clockToleranceSec'],
@@ -1875,7 +2166,7 @@ test('api: a referência lista os 17 pacotes, cada um com seção própria', () 
   const html = readDistHtml('docs/api/index.html');
   const sections = html.match(/<section class="api-package"/g) ?? [];
   assert.equal(sections.length, apiPackages.length);
-  const dirs = readdirSync(join(docsDir, '..', '..', 'packages'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+  const dirs = frameworkPackageDirs();
   assert.equal(apiPackages.length, dirs.length, 'a referência deve cobrir todas as pastas de packages/');
   for (const pkg of apiPackages) {
     const id = pkg.replace('@tupik/', '');
@@ -1945,6 +2236,11 @@ test('nenhum link interno quebrado: toda página e toda âncora existem no build
       if (/^(?:https?:|mailto:)/.test(href)) continue;
       const [target, hash] = href.split('#');
       const page = target === '' ? publicPath(path) : target.split('?')[0];
+      if (page.startsWith('/ui/')) {
+        // Seção do Tupik UI: os links internos dela são conferidos em test/ui.test.mjs.
+        assert.ok(existsSync(join(distDir, page, page.endsWith('/') ? 'index.html' : '')), `página ${page} ausente (link em ${path})`);
+        continue;
+      }
       if (/\.[a-z0-9]+$/i.test(page)) {
         assert.ok(existsSync(join(distDir, page)), `arquivo ${page} ausente (link em ${path})`);
         continue;
@@ -1968,7 +2264,7 @@ test('cada página nova tem o par PT-BR completo, sem "mesmo texto do inglês"',
 
 const guideHtmlPaths = docHtmlPaths().filter((path) => path !== 'docs/index.html');
 
-test('as páginas de /docs/ trazem o campo de busca no header; a home não', () => {
+test('as páginas de /docs/ e a home trazem o campo de busca no header', () => {
   for (const path of docHtmlPaths()) {
     const html = readDistHtml(path);
     const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
@@ -1977,7 +2273,7 @@ test('as páginas de /docs/ trazem o campo de busca no header; a home não', () 
     assert.match(header, /<input id="docs-search-input"[^>]*role="combobox"[^>]*aria-controls="docs-search-results"[^>]*aria-keyshortcuts="\/"/, `combobox da busca incompleto em ${path}`);
     assert.match(header, /id="docs-search-results"[^>]*role="listbox"/, `lista de resultados ausente em ${path}`);
   }
-  assert.doesNotMatch(readDistHtml('index.html'), /docs-search-input/);
+  assert.match(readDistHtml('index.html'), /docs-search-input/, 'busca ausente do header da home');
 });
 
 test('só o artigo de cada guia entra no índice (header, sidebar, TOC e footer ficam de fora)', () => {
@@ -1999,8 +2295,8 @@ test('o build gera o índice Pagefind com um idioma por variante e todas as pág
   const entry = JSON.parse(readFileSync(join(distDir, 'pagefind', 'pagefind-entry.json'), 'utf8'));
   assert.ok(existsSync(join(distDir, 'pagefind', 'pagefind.js')), 'pagefind.js ausente');
   assert.deepEqual(Object.keys(entry.languages).sort(), ['en', 'pt-br']);
-  assert.equal(entry.languages.en.page_count, guideHtmlPaths.length);
-  assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length);
+  assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 4);
+  assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 4);
 });
 
 /** Roda o pagefind.js do build no Node, com o <html lang> pedido e fetch lendo de dist/. */
@@ -2033,4 +2329,346 @@ test('a busca encontra "classify" e "BOLA" nos dois idiomas, com links e título
       }
     }
   }
+});
+
+// ---------------------------------------------------------------------------
+// Task 5: sidebar de docs agrupada e colapsável (markup único, details nativo)
+// ---------------------------------------------------------------------------
+
+describe('Task 5: sidebar de docs agrupada e colapsável', () => {
+  /** Todas as <nav class="docs-sidebar"> da página (Task 5: exatamente uma). */
+  const sidebarsOf = (html) => [...html.matchAll(/<nav[^>]*class="docs-sidebar"[\s\S]*?<\/nav>/g)].map((match) => match[0]);
+
+  /** Grupos <details> da sidebar: [id, tag de abertura, bloco completo]. */
+  const groupsOf = (sidebar) =>
+    [...sidebar.matchAll(/<details([^>]*)data-docs-section="([a-z]+)"([^>]*)>([\s\S]*?)<\/details>/g)].map((match) => ({
+      id: match[2],
+      openTag: `<details${match[1]}data-docs-section="${match[2]}"${match[3]}>`,
+      block: match[0],
+      body: match[4],
+    }));
+
+  test('renderiza os 6 grupos nomeados pelo summary bilíngue (sem aria-label duplicado no details)', () => {
+    for (const slug of allDocSlugs) {
+      const [sidebar] = sidebarsOf(readDistHtml(`docs/${slug}/index.html`));
+      assert.ok(sidebar, `sidebar ausente em ${slug}`);
+      const groups = groupsOf(sidebar);
+      assert.deepEqual(
+        groups.map((group) => group.id),
+        docSections.map(([id]) => id),
+        `seis grupos nomeados na ordem em ${slug}`,
+      );
+      for (const [id, en, pt] of docSections) {
+        const group = groups.find((candidate) => candidate.id === id);
+        assert.doesNotMatch(group.openTag, /aria-label|data-aria-/, `grupo ${id} duplica o nome do summary no details em ${slug}`);
+        assert.match(
+          group.body,
+          new RegExp(`<summary class="docs-nav__summary"><span lang="en">${en}</span><span lang="pt-BR">${pt}</span></summary>`),
+          `summary bilíngue do grupo ${id} ausente em ${slug}`,
+        );
+      }
+    }
+  });
+
+  test('nenhum item duplicado no DOM: um único nav, cada href uma vez, sem drawer', () => {
+    for (const slug of allDocSlugs) {
+      const html = readDistHtml(`docs/${slug}/index.html`);
+      const sidebars = sidebarsOf(html);
+      assert.equal(sidebars.length, 1, `esperada uma sidebar em ${slug}, encontradas ${sidebars.length}`);
+      assert.doesNotMatch(html, /data-docs-sidebar="(?:desktop|mobile)"/, `cópia desktop/mobile restante em ${slug}`);
+      assert.doesNotMatch(html, /docs-drawer/, `drawer duplicado restante em ${slug}`);
+      const hrefs = [...sidebars[0].matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+      assert.deepEqual(
+        hrefs,
+        [...orderedDocSlugs.map((entry) => `/docs/${entry}/`), '/docs/'],
+        `sidebar de ${slug} deve listar cada guia uma vez + índice`,
+      );
+      assert.equal(new Set(hrefs).size, hrefs.length, `href duplicado na sidebar de ${slug}`);
+    }
+  });
+
+  test('aria-current="page" só no link atual, dentro do grupo atual, que nasce open', () => {
+    for (const slug of allDocSlugs) {
+      const [sidebar] = sidebarsOf(readDistHtml(`docs/${slug}/index.html`));
+      assert.equal((sidebar.match(/aria-current="page"/g) ?? []).length, 1, `um aria-current por sidebar em ${slug}`);
+      assert.match(sidebar, new RegExp(`href="/docs/${slug}/"[^>]*aria-current="page"`), `item atual sem aria-current em ${slug}`);
+      const groups = groupsOf(sidebar);
+      const current = groups.find((group) => group.id === sectionOf(slug));
+      assert.ok(current, `grupo atual ausente em ${slug}`);
+      assert.match(current.openTag, /(?:^|\s)open(?:=|\s|>)/, `grupo atual deve nascer open em ${slug}`);
+      assert.match(current.body, new RegExp(`href="/docs/${slug}/"[^>]*aria-current="page"`), `link atual fora do grupo aberto em ${slug}`);
+      for (const group of groups) {
+        if (group.id !== sectionOf(slug)) assert.doesNotMatch(group.openTag, /(?:^|\s)open(?:=|\s|>)/, `grupo ${group.id} não deveria nascer open em ${slug}`);
+      }
+    }
+  });
+
+  test('colapsável nativo sem JS: details/summary na ordem do DOM, foco visível e alvos coarse de 44px', () => {
+    const html = readDistHtml('docs/router/index.html');
+    const [sidebar] = sidebarsOf(html);
+    assert.doesNotMatch(sidebar, /aria-expanded/, 'details nativo dispensa aria-expanded');
+    // Ordem de tabulação = ordem do DOM: summary do grupo, links do grupo, próximo summary; índice por último.
+    const summaries = [...sidebar.matchAll(/<summary class="docs-nav__summary">/g)].map((match) => match.index);
+    assert.equal(summaries.length, docSections.length, 'um summary por grupo');
+    const groups = groupsOf(sidebar);
+    groups.forEach((group, index) => {
+      const firstLink = group.body.indexOf('<a ');
+      assert.ok(firstLink > 0, `links do grupo ${group.id} ausentes`);
+      if (index + 1 < groups.length) {
+        const nextSummary = sidebar.indexOf('<summary class="docs-nav__summary">', summaries[index] + 1);
+        assert.ok(summaries[index] < summaries[index + 1] && nextSummary === summaries[index + 1], 'summaries fora de ordem');
+      }
+    });
+    assert.ok(sidebar.indexOf('href="/docs/"') > summaries[summaries.length - 1], 'link do índice deve fechar a sidebar');
+    const css = readDistCss();
+    assert.match(ruleBody(css, '.docs-nav__summary') ?? '', /display:flex/, 'summary deve ser linha flexível em largura total');
+    assert.match(ruleBody(css, '.docs-nav__summary:focus-visible') ?? '', /outline:2px solid var\(--tk-primary\)/, 'foco visível do summary ausente');
+    const coarse = mediaBlocks(css, 'pointer:\\s*coarse');
+    assert.match(coarse, /\.docs-nav__summary\{[^}]*min-height:2\.75rem/, 'summary sem alvo coarse de 44px');
+    assert.match(coarse, /\.docs-sidebar a,\.docs-toc__link\{display:flex\}/, 'links da sidebar devem manter display:flex no coarse');
+  });
+
+  test('desktop abre todos os grupos por enhancement; CSS sticky sem drawer', () => {
+    const html = readDistHtml('docs/quickstart/index.html');
+    const script = html.match(/<script[^>]*data-docs-sidebar-script[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? '';
+    assert.ok(script, 'script de enhancement da sidebar ausente');
+    assert.match(script, /docs-nav__group/, 'enhancement deve mirar os grupos');
+    assert.match(script, /matchMedia\(\s*['"]\(min-width:\s*56\.0625rem\)['"]\s*\)/, 'enhancement deve respeitar o breakpoint desktop');
+    assert.match(script, /\.open\s*=\s*true/, 'enhancement deve abrir os grupos no desktop');
+    const css = readDistCss();
+    const desktop = mediaBlocks(css, 'min-width:\\s*56\\.0625rem');
+    assert.match(desktop, /\.docs-sidebar\{[^}]*position:sticky/, 'sidebar desktop deve ser sticky no markup único');
+    assert.doesNotMatch(desktop, /docs-drawer/, 'drawer não pode sobrar no CSS desktop');
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// Task 3: hero radix interativo na home (redesign)
+// `describe` vem do import do topo do arquivo (mesmo import usado pelo bloco Task 5).
+// ---------------------------------------------------------------------------
+
+describe('Task 3 — hero radix interativo', () => {
+  test('framework contém nós data-seg, input rotulado com default e texto da árvore sem script', () => {
+    const html = readDistHtml('framework/index.html');
+    const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.ok(hero, 'hero ausente');
+    // Sem script: bodyMarkup remove <script>/<style>; a árvore inteira fica no HTML.
+    const markup = bodyMarkup(hero);
+    const segs = [...markup.matchAll(/data-seg="([^"]+)"/g)].map((match) => match[1]);
+    for (const seg of ['/', 'health', 'users', ':id', 'posts', '*path']) {
+      assert.ok(segs.includes(seg), `data-seg="${seg}" ausente do hero`);
+    }
+    for (const needed of ['/health', '/users/:id', '/users/:id/posts', 'posts']) {
+      assert.ok(markup.includes(needed), `texto da árvore "${needed}" ausente sem script`);
+    }
+    // Input rotulado, default /users/:id/posts, saída ligada por aria-describedby.
+    assert.match(markup, /<label[^>]+for="radix-hero-path"[^>]*>[\s\S]*?<\/label>/, 'label do input do path ausente');
+    const input = markup.match(/<input[^>]*\bid="radix-hero-path"[^>]*>/)?.[0] ?? '';
+    assert.ok(input, 'input do path ausente');
+    assert.match(input, /value="\/users\/:id\/posts"/, 'default do input deve ser /users/:id/posts');
+    assert.match(input, /aria-describedby="radix-hero-output"/, 'input sem aria-describedby para a saída');
+    const output = markup.match(/<p[^>]*\bid="radix-hero-output"[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '';
+    assert.ok(output, 'saída do hero ausente');
+    for (const needed of ['users', ':id', 'posts', '/users/:id/posts']) {
+      assert.ok(output.includes(needed), `saída sem "${needed}"`);
+    }
+    assert.match(output, /\(3\)/, 'saída deve trazer a contagem determinística de segmentos');
+    // Sem alegação de latência inventada no hero interativo.
+    assert.doesNotMatch(hero, /\b\d+(?:[.,]\d+)?\s*ns\b/, 'hero não pode inventar custo em ns');
+  });
+
+  test('hero: highlight por classe/token, script liga input aos segmentos e reduced-motion não anima', () => {
+    const css = readDistCss();
+    const segOn = ruleBody(css, '.radix-seg.is-on .router-diagram__route') ?? '';
+    assert.match(segOn, /stroke:var\(--tk-primary\)/, 'destaque do segmento deve usar --tk-primary');
+    assert.doesNotMatch(segOn, /#[0-9a-f]{3,8}\b/i, 'destaque sem cor solta (hex)');
+    // O minificador pode fundir regras de mesmo corpo em lista de seletores.
+    assert.match(css, /\.radix-seg\.is-on \.radix-seg__label[^{]*\{[^}]*fill:var\(--tk-primary\)/, 'rótulo destacado deve usar --tk-primary');
+    const reduced = mediaBlocks(css, 'prefers-reduced-motion\\s*:\\s*reduce');
+    assert.ok(reduced, 'bloco prefers-reduced-motion ausente');
+    assert.match(reduced, /\.radix-hero[^{]*\{[^}]*transition:none/, 'transição do hero deve desligar em reduced-motion');
+    const html = readDistHtml('framework/index.html');
+    const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]).find((text) => text.includes('data-seg')) ?? '';
+    assert.ok(script, 'script do hero radix ausente');
+    assert.match(script, /addEventListener\(\s*['"`]input['"`]/, 'script deve reagir ao evento input');
+    assert.match(script, /prefers-reduced-motion/, 'script deve respeitar prefers-reduced-motion');
+  });
+
+  test('375px sem scroll horizontal (asserção estrutural de CSS/DOM)', () => {
+    const css = readDistCss();
+    // SVG fluido, wrapper sem largura mínima e input ocupando a coluna sem estourar.
+    assert.match(ruleBody(css, '.router-diagram') ?? '', /width:100%/, 'SVG deve ser fluido (width:100%)');
+    assert.match(ruleBody(css, '.radix-hero') ?? '', /min-width:0/, 'wrapper do hero deve ter min-width:0');
+    const input = ruleBody(css, '.radix-hero__input') ?? '';
+    assert.match(input, /width:100%/, 'input deve ocupar a largura da coluna');
+    assert.match(input, /box-sizing:border-box/, 'input deve usar box-sizing:border-box');
+    const output = ruleBody(css, '.radix-hero__output') ?? '';
+    assert.match(output, /overflow-wrap:anywhere/, 'saída longa deve quebrar em vez de estourar');
+    // Copy primeiro no DOM e na leitura em todos os tamanhos; o painel da demo
+    // é uma única superfície elevada (diagrama + caption + input + resultado).
+    const html = readDistHtml('framework/index.html');
+    const heroSection = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.ok(heroSection.indexOf('landing-hero-copy') >= 0 && heroSection.indexOf('landing-hero-copy') < heroSection.indexOf('data-radix-hero'), 'copy deve preceder o painel no DOM');
+    assert.doesNotMatch(ruleBody(css, '.radix-hero') ?? '', /(?:^|;)order:/, 'painel não deve trocar de lugar por order');
+    assert.doesNotMatch(ruleBody(css, '.landing-hero-copy') ?? '', /(?:^|;)order:/, 'copy não deve trocar de lugar por order');
+    const panel = ruleBody(css, '.radix-hero') ?? '';
+    assert.match(panel, /background:var\(--tk-surface\)/, 'painel da demo deve ter superfície própria');
+    assert.match(panel, /border:1px solid var\(--tk-border-strong\)/, 'painel da demo deve ter borda');
+    assert.match(panel, /border-radius:/, 'painel da demo deve ter raio');
+    assert.match(ruleBody(css, '.hero__caption') ?? '', /font-size:\.?875rem/, 'caption deve ter ao menos 13px');
+    const compact = mediaBlocks(css, 'max-width:\\s*64rem');
+    assert.match(compact, /\.landing-hero-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'hero deve virar uma coluna em telas compactas');
+  });
+
+  test('comportamento: deep paths fora de posts não atravessam o segmento posts', () => {
+    const html = readDistHtml('framework/index.html');
+    const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]).find((text) => text.includes('data-seg')) ?? '';
+    assert.ok(script, 'script do hero radix ausente');
+
+    const fakeNode = (dataset) => {
+      const classes = new Set();
+      return {
+        dataset,
+        textContent: '',
+        value: '',
+        _classes: classes,
+        _listeners: {},
+        classList: {
+          toggle: (name, on) => {
+            if (on) classes.add(name);
+            else classes.delete(name);
+          },
+          add: (name) => classes.add(name),
+          remove: (name) => classes.delete(name),
+          contains: (name) => classes.has(name),
+        },
+        addEventListener(type, fn) {
+          this._listeners[type] = fn;
+        },
+      };
+    };
+    const segs = ['/', 'health', 'users', ':id', 'posts', '*path'].map((seg) => fakeNode({ seg }));
+    const edges = ['health', 'users', '*path', ':id', 'posts'].map((edge) => fakeNode({ edge }));
+    const input = fakeNode({});
+    input.value = '/users/:id/posts';
+    const output = fakeNode({});
+    const rootEl = {
+      querySelector: (sel) => (sel.includes('input') ? input : output),
+      querySelectorAll: (sel) => (sel.includes('data-seg') ? segs : edges),
+    };
+    const document = { querySelector: () => rootEl, documentElement: { dataset: { lang: 'en' } } };
+    const window = {
+      // reduced-motion: o estado final aplica na hora, sem timers.
+      matchMedia: () => ({ matches: true }),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (id) => clearTimeout(id),
+    };
+    vm.runInNewContext(script, { window, document, setTimeout, clearTimeout });
+
+    const resolveViaUi = (path) => {
+      input.value = path;
+      input._listeners['input']();
+      return {
+        on: segs.filter((node) => node._classes.has('is-on')).map((node) => node.dataset.seg),
+        text: output.textContent,
+      };
+    };
+
+    // A regressão: terceiro segmento comments não pode destacar posts.
+    const deep = resolveViaUi('/users/7/comments/extra');
+    assert.ok(!deep.on.includes('posts'), `/users/7/comments/extra não pode atravessar posts (veio: ${deep.on.join(',')})`);
+    assert.equal(deep.text, 'Segments: users → :id → *path (3). Destination: *path (wildcard fallback).');
+
+    const cases = [
+      ['/users/7/posts', ['users', ':id', 'posts'], 'Segments: users → :id → posts (3). Destination: /users/:id/posts.'],
+      ['/users/7/posts/9', ['users', ':id', 'posts', '*path'], 'Segments: users → :id → posts → *path (4). Destination: *path (wildcard fallback).'],
+      ['/users/7/comments', ['users', ':id', '*path'], 'Segments: users → :id → *path (3). Destination: *path (wildcard fallback).'],
+      // `com` é prefixo de segmento, não o segmento: sem match parcial, cai no curinga.
+      ['/users/7/com', ['users', ':id', '*path'], 'Segments: users → :id → *path (3). Destination: *path (wildcard fallback).'],
+      ['/users', ['users', '*path'], 'Segments: users → *path (2). Destination: *path (wildcard fallback).'],
+      ['/', ['*path'], 'Segments: *path (1). Destination: *path (wildcard fallback).'],
+      ['/desconhecido', ['*path'], 'Segments: *path (1). Destination: *path (wildcard fallback).'],
+      ['/health', ['health'], 'Segments: health (1). Destination: /health.'],
+      ['/health/extra', ['*path'], 'Segments: *path (1). Destination: *path (wildcard fallback).'],
+    ];
+    for (const [path, traversed, text] of cases) {
+      const got = resolveViaUi(path);
+      assert.deepEqual(got.on.filter((seg) => seg !== '/'), traversed, `${path}: segmentos destacados`);
+      assert.equal(got.text, text, `${path}: saída`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Task 4: busca global no header e botão copiar em todo CodeBlock
+// ---------------------------------------------------------------------------
+
+describe('Task 4: busca global + copiar em todo CodeBlock', () => {
+  test('Task 4: /, /ui/ e /metrics/ trazem a busca no header, com o atalho / guardado para inputs', () => {
+    for (const path of ['index.html', 'ui/index.html', 'metrics/index.html', 'docs/quickstart/index.html']) {
+      const html = readDistHtml(path);
+      const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
+      assert.match(header, /<div class="docs-search" role="search"/, `busca ausente no header de ${path}`);
+      assert.match(header, /<input id="docs-search-input"[^>]*role="combobox"[^>]*aria-controls="docs-search-results"[^>]*aria-keyshortcuts="\//, `combobox da busca incompleto em ${path}`);
+      assert.match(html, /closest\(`input, textarea, select,/, `guarda do atalho / contra inputs ausente em ${path}`);
+    }
+    // O CSS ligado por /ui/ (shell.css via UiLayout) precisa trazer a busca estilizada, painel incluso.
+    const uiCss = [...readDistHtml('ui/index.html').matchAll(/<link[^>]+href="(\/_astro\/[^"]+\.css)"/g)]
+      .map((m) => readFileSync(join(distDir, m[1]), 'utf8'))
+      .join('\n');
+    assert.ok(uiCss.length > 0, 'nenhum CSS _astro ligado em /ui/');
+    assert.match(uiCss, /\.docs-search__panel\{/, 'CSS de /ui/ sem .docs-search__panel (regras presas ao docs.css)');
+    assert.match(uiCss, /\.docs-search__kbd\{/, 'CSS de /ui/ sem .docs-search__kbd');
+    // Abaixo de 76rem a busca vai para o painel do menu, que começa fechado (data-nav-state, não data-menu: esse é o
+    // seletor do dropdown do Tupik UI e encolhia o cabeçalho em /ui/).
+    assert.match(uiCss, /@media \(width<=76rem\)\{[\s\S]*?\.site-menu \.docs-search\{[^}]*width:100%/, 'CSS de /ui/ sem a busca no painel do menu até 76rem');
+    assert.match(uiCss, /\.site-header\[data-nav-state=closed\] \.site-menu\{display:none\}/, 'painel do menu sem o estado fechado');
+    assert.doesNotMatch(uiCss, /\.site-header\[data-menu/, 'o cabeçalho não pode usar data-menu (colide com o dropdown do Tupik UI)');
+  });
+
+  test('Task 4: todo CodeBlock tem botão de copiar com aria-label, feedback aria-live e código legível sem JS', () => {
+    const html = readDistHtml('docs/quickstart/index.html');
+    const figures = html.match(/<figure class="code-block"[^>]*>/g) ?? [];
+    assert.ok(figures.length > 0, 'quickstart sem CodeBlock');
+    const buttons = html.match(/<button[^>]*data-code-copy[^>]*>/g) ?? [];
+    assert.equal(buttons.length, figures.length, 'um botão de copiar por CodeBlock');
+    for (const button of buttons) {
+      assert.match(button, /aria-label="Copy code"[^>]*data-aria-pt="Copiar código"/, `aria-label do botão de copiar ausente: ${button}`);
+      assert.match(button, /\bhidden\b/, 'botão de copiar precisa nascer hidden (sem JS ele fica escondido, nunca inerte)');
+    }
+    assert.match(html, /class="code-block__copy-done"[^>]*><span lang="en">copied<\/span><span lang="pt-BR">copiado<\/span>/, 'estado "copiado" do botão ausente');
+    assert.match(html, /<p class="visually-hidden" role="status" aria-live="polite"[^>]*data-code-copy-status/, 'feedback aria-live do botão de copiar ausente');
+    assert.match(html, /<figure class="code-block"[^>]*>[\s\S]*?<pre[^>]*><code[^>]*>/, 'código do CodeBlock não legível sem JS');
+    assert.match(html, /navigator\.clipboard\.writeText/, 'script de cópia ausente');
+    assert.match(html, /Code copied\./, 'mensagem de sucesso do script de cópia ausente');
+    assert.match(html, /delete\s+\w+\.dataset\.state[\s\S]{0,80}?\.textContent=(?:``|''|"")/, 'reset de 2s precisa limpar o texto do status para a cópia repetida ser reanunciada');
+  });
+
+  test('Task 4: o índice Pagefind inclui / e /ui/ uma vez por idioma, sem duplicar variantes ?lang=', async () => {
+    const entry = JSON.parse(readFileSync(join(distDir, 'pagefind', 'pagefind-entry.json'), 'utf8'));
+    assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 4, 'contagem do índice en sem as landings');
+    assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 4, 'contagem do índice pt-br sem as landings');
+    for (const [lang, query, target] of [
+      ['en', 'construction', '/framework/'],
+      ['en', 'pixel', '/'],
+      ['en', 'designed', '/ui/'],
+      ['pt-BR', 'construção', '/framework/?lang=pt-BR'],
+      ['pt-BR', 'pixel', '/?lang=pt-BR'],
+      ['pt-BR', 'desenhadas', '/ui/?lang=pt-BR'],
+    ]) {
+      const results = await searchIndex(lang, query);
+      // No harness Node o Pagefind resolve as URLs contra dist/ (file:…/dist/docs/x/); normaliza para o caminho público.
+      const urls = results.map((result) => {
+        const i = result.url.indexOf('/dist/');
+        if (i < 0) return result.url;
+        const p = result.url.slice(i + 6);
+        return p === '' || p.startsWith('/') ? p || '/' : `/${p}`;
+      });
+      assert.equal(urls.filter((url) => url === target).length, 1, `"${query}" (${lang}) deveria achar ${target} exatamente uma vez: ${urls.join(', ')}`);
+      assert.equal(new Set(urls).size, urls.length, `URLs duplicadas para "${query}" em ${lang}: ${urls.join(', ')}`);
+      const hit = results[urls.indexOf(target)];
+      assert.ok(hit?.meta.title, `"${query}" (${lang}) achou ${target} sem título no índice`);
+    }
+  });
 });

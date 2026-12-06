@@ -1,17 +1,65 @@
 #!/usr/bin/env node
-// CI gate: a pull request that touches `packages/**` must add, edit or consume a changeset
-// (`.changeset/*.md`, README excluded). Consuming (deleting) changesets is how
-// `changeset version` release PRs look, so deletions count too.
+// CI gate: a pull request that changes a publishable package under `packages/**` must name that package in
+// the frontmatter of a `.changeset/*.md` the same pull request adds, edits or consumes. Every changed
+// publishable package has to be covered; private packages, READMEs of the monorepo and other paths are not
+// asked for one. Consuming (deleting) changesets is how `changeset version` release PRs look, so deletions
+// count, and their frontmatter is read from the base ref.
 //
 // Usage: node scripts/changeset-gate.mjs <base-ref>   (diffs <base-ref>...HEAD)
 import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** @param {readonly string[]} files repo-relative paths changed by the PR */
-export function evaluateChangesetGate(files) {
+/**
+ * Nomes de pacote do frontmatter de um changeset (`'@tupik/core': patch`). Sem frontmatter, nenhum.
+ * @param {string} text conteúdo do arquivo
+ * @returns {string[]}
+ */
+export function changesetPackages(text) {
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return [];
+  return match[1]
+    .split(/\r?\n/)
+    .map((line) => line.match(/^\s*["']?([^"':]+?)["']?\s*:\s*(?:major|minor|patch)\s*$/)?.[1])
+    .filter((name) => name !== undefined);
+}
+
+/**
+ * @param {readonly string[]} files repo-relative paths changed by the PR
+ * @param {{ publicPackageOf?: (dir: string) => string | undefined, coveredPackages?: readonly string[] }} [options]
+ *   publicPackageOf: npm name of a publishable package dir under packages/ (undefined when private or unknown).
+ *   coveredPackages: names listed by the changesets the PR adds, edits or consumes.
+ */
+export function evaluateChangesetGate(files, { publicPackageOf = () => undefined, coveredPackages = [] } = {}) {
   const packageFiles = files.filter((f) => f.startsWith('packages/'));
   const changesets = files.filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md');
-  return { ok: packageFiles.length === 0 || changesets.length > 0, packageFiles, changesets };
+  const covered = new Set(coveredPackages);
+  const touched = [...new Set(packageFiles.map((f) => f.split('/')[1]))];
+  const uncovered = touched
+    .map((dir) => publicPackageOf(dir))
+    .filter((name) => name !== undefined && !covered.has(name));
+  return { ok: uncovered.length === 0, packageFiles, changesets, uncovered };
+}
+
+/** Nome npm de packages/<dir> quando o pacote é publicável; undefined para privado ou sem package.json. */
+function publicPackageNameOf(dir) {
+  const file = join('packages', dir, 'package.json');
+  if (!existsSync(file)) return undefined;
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  return manifest.private === true ? undefined : manifest.name;
+}
+
+/** Pacotes nomeados pelos changesets que o PR toca; arquivos removidos são lidos do ref base. */
+function coveredByChangesets(files, base) {
+  return files
+    .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md')
+    .flatMap((file) => {
+      const text = existsSync(file)
+        ? readFileSync(file, 'utf8')
+        : execFileSync('git', ['show', `${base}:${file}`], { encoding: 'utf8' });
+      return changesetPackages(text);
+    });
 }
 
 function main(argv) {
@@ -22,14 +70,19 @@ function main(argv) {
   }
   // `--relative` keeps paths relative to the monorepo even if it is nested in a larger git repo.
   const out = execFileSync('git', ['diff', '--name-only', '--relative', `${base}...HEAD`], { encoding: 'utf8' });
-  const result = evaluateChangesetGate(out.split('\n').filter(Boolean));
+  const files = out.split('\n').filter(Boolean);
+  const result = evaluateChangesetGate(files, {
+    publicPackageOf: publicPackageNameOf,
+    coveredPackages: coveredByChangesets(files, base),
+  });
   if (result.ok) {
     console.log(result.packageFiles.length === 0
       ? 'changeset gate: no changes under packages/ — no changeset required'
-      : `changeset gate: ok (${result.changesets.join(', ')})`);
+      : `changeset gate: ok (${result.changesets.join(', ') || 'no publishable package changed'})`);
     return 0;
   }
-  console.error('changeset gate: this PR changes packages/ but has no changeset.');
+  console.error('changeset gate: this PR changes publishable packages without a changeset for them.');
+  console.error(`Missing in the frontmatter of a .changeset/*.md: ${result.uncovered.join(', ')}`);
   console.error('Run `pnpm changeset` and commit the generated .changeset/*.md (see docs/RELEASING.md).');
   for (const f of result.packageFiles.slice(0, 20)) console.error('  ' + f);
   return 1;

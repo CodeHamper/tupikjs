@@ -43,8 +43,23 @@ function isIsoDay(value) {
 }
 
 /**
+ * Soma meses a um dia YYYY-MM-DD. O dia é limitado ao último dia do mês de destino
+ * (31/08 + 6 meses = 28/02 ou 29/02), em vez de transbordar para o mês seguinte.
+ */
+export function addMonthsClamped(day, months) {
+  const [year, month, dayOfMonth] = day.split('-').map(Number);
+  const index = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(index / 12);
+  const targetMonth = index % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(targetYear, targetMonth, Math.min(dayOfMonth, lastDay))).toISOString().slice(0, 10);
+}
+
+/**
  * Divide [start, end] em janelas de no máximo `months` meses, sem sobreposição
- * e sem buraco. O npm aceita no máximo 18 meses por consulta de range.
+ * e sem buraco. O npm aceita no máximo 18 meses por consulta de range. Cada janela
+ * termina no dia anterior ao mesmo dia do mês seguinte `months` depois (com o dia
+ * limitado ao fim do mês), então nunca passa do limite de calendário.
  */
 export function chunkRange(start, end, months = RANGE_MONTHS) {
   if (!isIsoDay(start) || !isIsoDay(end)) throw new Error(`invalid date range: ${start}:${end}`);
@@ -52,10 +67,7 @@ export function chunkRange(start, end, months = RANGE_MONTHS) {
   const chunks = [];
   let cursor = start;
   while (cursor <= end) {
-    const limit = new Date(`${cursor}T00:00:00Z`);
-    limit.setUTCMonth(limit.getUTCMonth() + months);
-    limit.setUTCDate(limit.getUTCDate() - 1);
-    const candidate = limit.toISOString().slice(0, 10);
+    const candidate = addDays(addMonthsClamped(cursor, months), -1);
     const chunkEnd = candidate > end ? end : candidate;
     chunks.push({ start: cursor, end: chunkEnd });
     cursor = addDays(chunkEnd, 1);
@@ -63,22 +75,48 @@ export function chunkRange(start, end, months = RANGE_MONTHS) {
   return chunks;
 }
 
-/** GET JSON com algumas tentativas; 404 e outros 4xx falham na hora. */
-export async function fetchJson(url, { fetchImpl = fetch, attempts = 4, sleep = defaultSleep } = {}) {
+/** Espera pedida pelo `Retry-After` (segundos ou data HTTP), em ms; `undefined` se ausente ou inválido. */
+export function retryAfterMs(header, now = Date.now()) {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - now);
+}
+
+const MAX_WAIT_MS = 60_000;
+const FETCH_TIMEOUT_MS = 20_000;
+
+/**
+ * GET JSON com tentativas para 429 e 5xx; 404 e outros 4xx falham na hora.
+ * Respeita o `Retry-After` do npm e, sem ele, dobra a espera a partir de 1 s (teto de 60 s).
+ */
+export async function fetchJson(
+  url,
+  { fetchImpl = fetch, attempts = 6, sleep = defaultSleep, timeoutMs = FETCH_TIMEOUT_MS } = {},
+) {
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    let wait;
+    // Each attempt has its own deadline: a stalled connection is retried like a 5xx, not hung on. A plain
+    // setTimeout (not AbortSignal.timeout, whose timer is unref'd) keeps the process alive while it waits.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error(`GET ${url} timed out after ${timeoutMs} ms`)), timeoutMs);
     try {
-      const response = await fetchImpl(url, { headers: { accept: 'application/json' } });
+      const response = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: controller.signal });
       if (response.ok) return await response.json();
       const error = new Error(`GET ${url} returned HTTP ${response.status}`);
       error.status = response.status;
       if (response.status !== 429 && response.status < 500) throw error;
+      wait = retryAfterMs(response.headers?.get?.('retry-after'));
       lastError = error;
     } catch (error) {
       lastError = error;
       if (error && typeof error.status === 'number' && error.status !== 429 && error.status < 500) throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    if (attempt < attempts - 1) await sleep(500 * 2 ** attempt);
+    if (attempt < attempts - 1) await sleep(Math.min(wait ?? 1000 * 2 ** attempt, MAX_WAIT_MS));
   }
   throw new Error(`GET ${url} failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
@@ -116,12 +154,24 @@ export async function fetchDaily(name, start, end, options = {}) {
     .map(([day, downloads]) => ({ day, downloads }));
 }
 
-/** Busca um pacote: data de criação no registry, série completa e total. */
+/**
+ * Busca um pacote: data de criação no registry, série completa e total.
+ * Devolve `null` quando não há dado a gravar: pacote do monorepo que ainda não foi publicado
+ * (404 no registry) ou publicado hoje, antes de existir um dia completo de downloads.
+ */
 export async function fetchPackage(name, { through, ...options } = {}) {
   if (!isIsoDay(through)) throw new Error(`invalid through date: ${through}`);
-  const meta = await fetchJson(`${REGISTRY}/${encodeURIComponent(name)}`, options);
+  let meta;
+  try {
+    meta = await fetchJson(`${REGISTRY}/${encodeURIComponent(name)}`, options);
+  } catch (error) {
+    if (error?.status === 404) return null;
+    throw error;
+  }
   const created = typeof meta?.time?.created === 'string' ? meta.time.created.slice(0, 10) : null;
   if (!created || !isIsoDay(created)) throw new Error(`registry has no valid time.created for ${name}`);
+  // Published after the last complete day: no data yet. Skipped rather than shown as 0 with an empty sparkline.
+  if (created > through) return null;
   const daily = await fetchDaily(name, created, through, options);
   const total = daily.reduce((sum, entry) => sum + entry.downloads, 0);
   const keepFrom = addDays(through, -(HISTORY_DAYS - 1));
@@ -154,12 +204,14 @@ export async function buildDownloads({
   fetchImpl = fetch,
   sleep,
   attempts,
+  timeoutMs,
   concurrency = 4,
   now = () => new Date(),
 }) {
-  const packages = await mapLimit(names, concurrency, (name) =>
-    fetchPackage(name, { through, fetchImpl, sleep, attempts }),
+  const fetched = await mapLimit(names, concurrency, (name) =>
+    fetchPackage(name, { through, fetchImpl, sleep, attempts, timeoutMs }),
   );
+  const packages = fetched.filter((entry) => entry !== null);
   packages.sort((a, b) => a.name.localeCompare(b.name));
   return {
     updatedAt: now().toISOString(),
@@ -168,6 +220,18 @@ export async function buildDownloads({
     historyDays: HISTORY_DAYS,
     packages,
   };
+}
+
+/**
+ * Pacotes do monorepo (`names`) que estavam no JSON anterior e não vieram na busca nova
+ * (sumiram do registry ou falharam). Devolve os nomes, para o aviso e para manter os dados antigos.
+ */
+export function unavailablePackages(existing, next, names) {
+  const fresh = new Set(next.packages.map((pkg) => pkg.name));
+  return (existing?.packages ?? [])
+    .map((pkg) => pkg.name)
+    .filter((name) => names.includes(name) && !fresh.has(name))
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /** Mescla a série antiga com a nova; o valor novo vence no mesmo dia. */
@@ -185,7 +249,7 @@ export function mergeDaily(previous, next) {
  * all-time recém-calculado. O total não pode sair da série curta: ela só tem
  * os últimos 180 dias, enquanto `total` cobre desde a publicação.
  */
-export function mergeDownloads(existing, next) {
+export function mergeDownloads(existing, next, names = []) {
   const previous = new Map((existing?.packages ?? []).map((pkg) => [pkg.name, pkg]));
   const keepFrom = addDays(next.through, -(HISTORY_DAYS - 1));
   const packages = next.packages.map((pkg) => {
@@ -194,6 +258,11 @@ export function mergeDownloads(existing, next) {
     const daily = mergeDaily(old.daily, pkg.daily).filter((entry) => entry.day >= keepFrom);
     return { ...pkg, daily, total: pkg.total };
   });
+  // A monorepo package the registry no longer answers keeps its last known data instead of vanishing.
+  for (const name of unavailablePackages(existing, next, names)) {
+    packages.push(previous.get(name));
+  }
+  packages.sort((a, b) => a.name.localeCompare(b.name));
   return { ...next, packages };
 }
 
@@ -257,7 +326,10 @@ export async function main(argv = process.argv.slice(2)) {
   const through = addDays(options.today, -1);
   const existing = await readJson(options.out);
   const next = await buildDownloads({ names, through, concurrency: options.concurrency });
-  const data = existing ? mergeDownloads(existing, next) : next;
+  const data = existing ? mergeDownloads(existing, next, names) : next;
+  for (const name of existing ? unavailablePackages(existing, next, names) : []) {
+    process.stderr.write(`warning: ${name} is not in the npm registry answer; kept its previous data\n`);
+  }
   await writeDownloads(options.out, data);
   const total = data.packages.reduce((sum, pkg) => sum + pkg.total, 0);
   process.stdout.write(

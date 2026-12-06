@@ -1,0 +1,9 @@
+---
+import LandingHero from '../../landing/LandingHero.astro';
+import ProductShot from './ProductShot.astro';
+import { hero } from '../../../data/ui/home';
+---
+
+<LandingHero {...hero}>
+  <ProductShot />
+</LandingHero>

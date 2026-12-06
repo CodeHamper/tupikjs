@@ -1,0 +1,60 @@
+/* Menu suspenso sem JS: <details class="dropdown"><summary class="btn">…</summary><div class="dropdown-menu">…</div></details>
+   O ui.js fecha ao clicar fora e no Esc. */
+.dropdown { position: relative; display: inline-block; }
+.dropdown > summary { list-style: none; }
+.dropdown:not([open]) > .dropdown-menu { display: none; }
+.dropdown > summary::-webkit-details-marker { display: none; }
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  z-index: 50;
+  min-width: 12rem;
+  padding: 0.375rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset);
+  transform-origin: top left;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity var(--tk-duration) var(--tk-ease-out),
+    translate var(--tk-duration-slow) var(--tk-ease-spring),
+    display var(--tk-duration-slow) allow-discrete;
+}
+.dropdown:not([open]) > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; }
+@starting-style { .dropdown[open] > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; } }
+@media (prefers-reduced-motion: reduce) {
+  .dropdown-menu { transition: none; }
+}
+.dropdown-end .dropdown-menu { left: auto; right: 0; transform-origin: top right; }
+.dropdown-up .dropdown-menu { top: auto; bottom: calc(100% + 0.375rem); }
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  font-size: var(--tk-fs-sm);
+  text-align: left;
+  color: var(--tk-fg);
+  border-radius: var(--tk-radius-md);
+  cursor: pointer;
+}
+.menu-item:hover, .menu-item:focus-visible { background: var(--tk-surface-2); outline: none; }
+.menu-item > svg { width: 1rem; height: 1rem; color: var(--tk-fg-subtle); }
+.menu-item kbd { margin-left: auto; font-size: 0.7rem; color: var(--tk-fg-subtle); background: transparent; border: 0; }
+.menu-item-danger { color: var(--tk-danger); }
+.menu-item-danger > svg { color: currentColor; }
+.menu-item-danger:hover { background: var(--tk-danger-soft); }
+.menu-label { padding: 0.5rem 0.625rem 0.25rem; font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }
+.menu-divider { height: 1px; margin: 0.375rem -0.375rem; background: var(--tk-border); }
+
+/* Lista de ações vertical (sidebar de configurações, filtros). */
+.menu { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+.menu .menu-item { color: var(--tk-fg-muted); }
+.menu .menu-item:hover { color: var(--tk-fg); }
+.menu .menu-item[aria-current="page"] { font-weight: 600; color: var(--tk-fg); background: var(--tk-surface-2); }
+.menu .menu-item[aria-current="page"] > svg { color: var(--tk-primary); }

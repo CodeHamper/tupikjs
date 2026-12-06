@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { applyTypeVariant, generateFixture, TYPE_VARIANTS } from './load-fixture.mjs';
 
@@ -117,7 +118,7 @@ test("handler 'object' returns a plain object literal; default stays byte-identi
 test('instantiation guard fails the run when a size exceeds TUPIK_TYPES_MAX_INSTANTIATIONS', () => {
   const run = (max) =>
     spawnSync(process.execPath, ['benchmarks/types/run.mjs', '20'], {
-      cwd: new URL('../..', import.meta.url).pathname,
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
       encoding: 'utf8',
       env: { ...process.env, TUPIK_TYPES_MAX_INSTANTIATIONS: String(max) },
     });

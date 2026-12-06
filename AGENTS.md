@@ -1,9 +1,14 @@
 # AGENTS.md — Specification & Autonomous Execution Blueprint: @tupik/*
 
+> **Blueprint histórico (era 1.0, Steps 1 a 11).** Este texto é o plano original de execução e não acompanha as
+> versões atuais. Números de benchmark, contratos de tipo, metas e domínios abaixo podem estar desatualizados: a
+> fonte é o código (`packages/*/src`), o [`README.md`](README.md) e o [`CHANGELOG.md`](CHANGELOG.md). O site oficial
+> é tupik.org.
+
 Este documento define a especificação técnica completa, arquitetura de software, contratos de tipo e roteiro de execução atômico para o desenvolvimento do framework web **Tupik** (`@tupik/*`).
 
 ## 1. Contexto & Objetivo para o Agente
-Você atuará como Engenheiro de Software Principal de Runtimes e Metaprogramação TypeScript. Sua tarefa é scaffoldar, implementar, testar e otimizar o monorepo do framework **Tupik** (`@tupik/*`).
+Você atuará como Engenheiro de Software Principal de Runtimes e Metaprogramação TypeScript. Sua tarefa é estruturar, implementar, testar e otimizar o monorepo do framework **Tupik** (`@tupik/*`).
 
 ### Restrições Invioláveis de Arquitetura & Código
 1. **Zero Dependências Externas no Core**: O pacote `@tupik/core` DEVE ter `0` dependencies no `package.json`.
@@ -147,7 +152,7 @@ Sua tarefa é executar passo a passo, rigorosamente, a especificação técnica 
 2. NENHUMA dependência externa é permitida no pacote `@tupik/core`.
 3. PROIBIDO o uso de decorators ou reflect-metadata. Utilize metaprogramação puramente inferida via TypeScript 5.4+.
 4. Ao final de CADA STEP, execute o comando de verificação exato indicado. Se o comando falhar (código diferente de 0 ou testes quebrados), corrija o código imediatamente e rode o teste novamente até passar antes de prosseguir para o próximo Step.
-5. Mantenha os limites de tamanho de bundle do `@tupik/core` <= 18 KB min+gzip e alta latência de execução no Roteador Radix (< 150 ns).
+5. Mantenha os limites de tamanho de bundle do `@tupik/core` <= 18 KB min+gzip e baixa latência de execução no Roteador Radix (< 150 ns).
 6. No Step 11, crie a aplicação web oficial `apps/docs` (usando Astro) e a ferramenta CLI `packages/create-tupik` (`pnpm create tupik`).
 
 Inicie imediatamente executando o **Step 1** e validando o workspace.

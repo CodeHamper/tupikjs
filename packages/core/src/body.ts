@@ -5,8 +5,10 @@ function payloadTooLarge(): HttpError {
   return new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
 }
 
+/** Matches the media type only (parameters such as `note=application/json` do not count), case-insensitively. */
 export function isJsonContentType(contentType: string): boolean {
-  return contentType.includes('application/json') || contentType.includes('+json');
+  const mediaType = (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();
+  return mediaType === 'application/json' || mediaType.endsWith('+json');
 }
 
 async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
@@ -43,7 +45,7 @@ async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: numbe
 const UTF8 = new TextDecoder();
 
 /** Cancels `request.body` without awaiting (it settles with the tee). */
-function cancelBody(request: Request | RequestLike): void {
+export function cancelBody(request: Request | RequestLike): void {
   const body = request.body;
   if (body === null || body.locked) return;
   body.cancel().catch(() => undefined);
@@ -163,6 +165,8 @@ function replayBody(request: Request, bytes: Uint8Array): void {
   const take = (): Promise<Uint8Array> => {
     if (consumed()) return Promise.reject(new TypeError('Body has already been used'));
     used = true;
+    // A stream taken from `body` but not read is spent too: it must not serve the bytes a second time.
+    if (stream !== undefined && !stream.locked) stream.cancel().catch(() => undefined);
     return Promise.resolve(bytes);
   };
   const copy = (data: Uint8Array): ArrayBuffer => data.slice().buffer as ArrayBuffer;
@@ -182,6 +186,14 @@ function replayBody(request: Request, bytes: Uint8Array): void {
   Object.defineProperty(request, 'body', {
     configurable: true,
     get: () => {
+      if (used) {
+        // Read already (`text()`, `json()`...): like a native body, `body` is then a stream that fails when read.
+        return new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.error(new TypeError('Body has already been used'));
+          },
+        });
+      }
       stream ??= new ReadableStream<Uint8Array>({
         start(controller) {
           controller.enqueue(bytes.slice());

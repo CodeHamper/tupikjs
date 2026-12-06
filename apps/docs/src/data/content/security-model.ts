@@ -1,84 +1,11 @@
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import { l } from '../i18n';
+import fullExample from '../snippets/full-example.fragment.ts?raw';
+import accessExample from '../snippets/access-example.fragment.ts?raw';
+import derivedExample from '../snippets/derived-example.ts?raw';
+import principalExample from '../snippets/principal-example.ts?raw';
 
 /** Guia "Modelo de segurança". Conferido contra packages/core/src (access.ts, app.ts, context.ts, data-classes.ts, catalog.ts). */
-
-const fullExample = `import { classify, createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
-
-type User = { id: string; role: 'admin' | 'member' };
-
-// «pii: personal data, health: sensitive data, secret: never leaves the API|pii: dado pessoal, health: dado sensível, secret: nunca sai da API»
-const MedicalRecord = classify(
-  z.object({ id: z.string(), patientId: z.string(), diagnosis: z.string() }),
-  { patientId: 'pii', diagnosis: 'health' },
-);
-
-const errors = defineErrors({
-  RECORD_LOCKED: { status: 423, title: 'Record is locked' },
-});
-
-const records = createModule('/records').get('/:id', {
-  schema: { params: z.object({ id: z.string() }), response: { 200: MedicalRecord } },
-  // «only the owner reads it; anyone else gets 404|só o dono lê; qualquer outro recebe 404»
-  access: { owner: async (ctx) => (await db.record(ctx.params.id))?.ownerId },
-  errors: [errors.RECORD_LOCKED],
-  handler: async (ctx) => {
-    const record = await db.record(ctx.params.id);
-    if (record === undefined || record.locked) return ctx.fail('RECORD_LOCKED');
-    return record; // «ownerId and locked are not declared: stripped|ownerId e locked não estão declarados: cortados»
-  },
-});
-
-export const app = createApp({
-  authenticate: (ctx) => sessions.user(ctx.req.headers.get('authorization')),
-}).register(records);`;
-
-const accessExample = `import { createApp, createModule } from '@tupik/core';
-
-declare module '@tupik/core' {
-  interface TupikRegister {
-    principal: User; // «typed ctx.principal in every module|ctx.principal tipado em todos os módulos»
-  }
-}
-
-const admin = createModule('/admin')
-  .access((ctx) => ctx.principal.role === 'admin') // «module default: a policy|padrão do módulo: uma política»
-  .get('/stats', { handler: () => ({ users: 42 }) })
-  .delete('/cache', { access: 'authenticated', handler: () => ({ cleared: true }) }); // «the route's own rule wins|a regra da rota vence»
-
-const feed = createModule('/feed').get('/', {
-  access: { auth: 'optional' }, // «anonymous passes; ctx.principal is User | null|anônimo passa; ctx.principal é User | null»
-  handler: (ctx) => ({ personalized: ctx.principal !== null }),
-});
-
-const app = createApp({ authenticate: (ctx) => findUser(ctx.req.headers.get('authorization')) })
-  .register(admin)
-  .register(feed);`;
-
-const derivedExample = `import { classify, schemaDataClasses } from '@tupik/core';
-import { z } from 'zod';
-
-const User = classify(z.object({ id: z.string(), email: z.string(), passwordHash: z.string() }), {
-  email: 'pii',
-  passwordHash: 'secret',
-});
-
-// «the classes live on the field schemas, so derived schemas keep them|as classes ficam no schema do campo, então schemas derivados as mantêm»
-const PublicUser = User.omit({ passwordHash: true });
-schemaDataClasses(z.array(PublicUser)); // { pii: ['email'] }
-schemaDataClasses(User.extend({ team: z.string() }).partial()); // { pii: ['email'], secret: ['passwordHash'] }
-
-// «one field, marked directly|um campo, marcado direto»
-const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') });`;
-
-const principalExample = `import { createModule } from '@tupik/core';
-import { rateLimit } from '@tupik/middleware';
-
-const orders = createModule('/orders')
-  // «authenticate runs here, once; access reuses the result|o authenticate roda aqui, uma vez; o access reaproveita o resultado»
-  .use(rateLimit({ windowMs: 60_000, limit: 30, keyGenerator: async (ctx) => (await ctx.getPrincipal())?.id }))
-  .post('/', { access: 'authenticated', handler: (ctx) => ({ by: ctx.principal.id }) });`;
 
 export const securityModelGuide: ContentGuide = {
   slug: 'security',
@@ -91,7 +18,7 @@ export const securityModelGuide: ContentGuide = {
       l('Why', 'Por quê'),
       p(
         'Most API leaks are not clever attacks. A route forgot to check who owns the record, a handler returned the whole database row, a log line printed a token. Each of these is a rule someone had to remember. In Tupik each one has a place where forgetting it shows up:',
-        'A maioria dos vazamentos de API não vem de ataque sofisticado. Uma rota esqueceu de conferir de quem é o registro, um handler devolveu a linha inteira do banco, um log imprimiu um token. Cada caso é uma regra que alguém precisava lembrar. No Tupik cada uma tem um lugar onde o esquecimento aparece:',
+        'A maioria dos vazamentos de API não vem de ataques sofisticados. Uma rota esqueceu de conferir de quem é o registro, um handler devolveu a linha inteira do banco, um log imprimiu um token. Cada caso é uma regra que alguém precisava lembrar. No Tupik cada uma tem um lugar onde o esquecimento aparece:',
       ),
       list(
         l('<strong>Type error:</strong> a route without <code>access</code> does not compile.', '<strong>Erro de tipo:</strong> rota sem <code>access</code> não compila.'),
@@ -105,7 +32,7 @@ export const securityModelGuide: ContentGuide = {
       l('Access rules', 'Regras de acesso'),
       p(
         'Every route declares <code>access</code>, or inherits the module default from <code>createModule(prefix, { access })</code> or <code>module.access(rule)</code>. A route rule always wins over the module default. There is no implicit public route: <code>\'public\'</code> is written by hand.',
-        'Toda rota declara <code>access</code>, ou herda o padrão do módulo de <code>createModule(prefixo, { access })</code> ou <code>module.access(regra)</code>. A regra da rota sempre vence o padrão do módulo. Não existe rota pública implícita: <code>\'public\'</code> é escrito à mão.',
+        'Toda rota declara <code>access</code>, ou herda o padrão do módulo de <code>createModule(prefix, { access })</code> ou <code>module.access(rule)</code>. A regra da rota sempre vence o padrão do módulo. Não existe rota pública implícita: <code>\'public\'</code> é escrito à mão.',
       ),
       table(
         l('Access rule forms', 'Formas da regra de acesso'),
@@ -149,7 +76,7 @@ export const securityModelGuide: ContentGuide = {
       ),
       code(derivedExample, 'user.ts'),
       list(
-        l('<code>classify(fieldSchema, \'pii\')</code> marks one field directly, inside the object literal.', '<code>classify(schemaDoCampo, \'pii\')</code> marca um campo direto, dentro do objeto.'),
+        l('<code>classify(fieldSchema, \'pii\')</code> marks one field directly, inside the object literal.', '<code>classify(fieldSchema, \'pii\')</code> marca um campo direto, dentro do objeto.'),
         l('A JSON Schema node may say <code>\'x-data-class\': \'pii\'</code>, also behind a local <code>$ref</code>.', 'Um nó de JSON Schema pode dizer <code>\'x-data-class\': \'pii\'</code>, inclusive atrás de um <code>$ref</code> local.'),
         l('A field schema instance shared by two fields carries its class in both: it fails closed.', 'Uma instância de schema de campo usada por dois campos leva a classe aos dois: falha fechada.'),
         l('Limit: a path inside an opaque schema the walker cannot reach (a custom Standard Schema without Zod, Valibot or JSON Schema structure) stays on that schema object only. A schema derived from it does not see the class; classify the derived schema again or mark the field itself.', 'Limite: um caminho dentro de um schema opaco que o percurso não alcança (um Standard Schema próprio sem estrutura de Zod, Valibot ou JSON Schema) fica preso a esse objeto de schema. Um schema derivado dele não vê a classe; classifique o derivado de novo ou marque o próprio campo.'),
@@ -173,7 +100,7 @@ export const securityModelGuide: ContentGuide = {
       l('Error catalog', 'Catálogo de erros'),
       p(
         '<code>defineErrors({ CODE: { status, title, type? } })</code> declares each code once, with a 4xx or 5xx status. A route lists the codes it may raise in <code>errors: [...]</code>, and <code>ctx.fail(code, detail?)</code> only accepts those codes. The answer is RFC 9457 <code>application/problem+json</code> with a <code>code</code> member. A code missing from the route list becomes a 500 with a message that says which line to add.',
-        '<code>defineErrors({ CODIGO: { status, title, type? } })</code> declara cada código uma vez, com status 4xx ou 5xx. A rota lista os códigos que pode lançar em <code>errors: [...]</code>, e <code>ctx.fail(codigo, detalhe?)</code> só aceita esses códigos. A resposta é RFC 9457 <code>application/problem+json</code> com o membro <code>code</code>. Um código fora da lista da rota vira 500 com uma mensagem que diz qual linha acrescentar.',
+        '<code>defineErrors({ CODE: { status, title, type? } })</code> declara cada código uma vez, com status 4xx ou 5xx. A rota lista os códigos que pode lançar em <code>errors: [...]</code>, e <code>ctx.fail(code, detail?)</code> só aceita esses códigos. A resposta é RFC 9457 <code>application/problem+json</code> com o membro <code>code</code>. Um código fora da lista da rota vira 500 com uma mensagem que diz qual linha acrescentar.',
       ),
       p(
         'The access rule adds <code>UNAUTHORIZED</code>, <code>FORBIDDEN</code> and <code>NOT_FOUND</code>. The OpenAPI document gets one problem response per status with the <code>code</code> enum, and on the typed client a <code>kind: \'problem\'</code> result types <code>error.code</code> as the union of the route\'s codes.',

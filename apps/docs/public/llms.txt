@@ -1,6 +1,6 @@
 # Tupik
 
-> [![npm](https://img.shields.io/npm/v/@tupik/core?label=%40tupik%2Fcore)](https://www.npmjs.com/package/@tupik/core) [![npm org](https://img.shields.io/badge/npm-%40tupik-cb3837)](https://www.npmjs.com/org/tupik) [![license](https://img.shields.io/npm/l/@tupik/core)](LICENSE)
+> [![npm](https://img.shields.io/npm/v/@tupik/core?label=%40tupik%2Fcore)](https://www.npmjs.com/package/@tupik/core) [![npm org](https://img.shields.io/badge/npm-%40tupik-cb3837)](https://www.npmjs.com/org/tupik) [![license](https://img.shields.io/npm/l/@tupik/core)](LICENSE) [![docs](https://img.shields.io/badge/docs-tupik.org-165a84)](https://tupik.org/)
 
 Agents writing or reviewing Tupik code should load the Agent Skill first: it holds the rules, recipes and checks.
 
@@ -34,10 +34,33 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 - [@tupik/middleware](https://github.com/CodeHamper/tupikjs/blob/main/packages/middleware/README.md): Official universal middlewares for **Tupik**: `cors`, `rateLimit`, `jwt`, `logger`, `compress`, `helmet`, `requestId`, `cookies`, `timing` and `csrf`, plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `webhookSignature`, `idempotency`, `captcha`, `apiKey`, `audit`, `errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
 - [@tupik/node](https://github.com/CodeHamper/tupikjs/blob/main/packages/node/README.md): Node.js HTTP driver for **Tupik**.
 - [@tupik/openapi](https://github.com/CodeHamper/tupikjs/blob/main/packages/openapi/README.md): OpenAPI 3.1 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog), plus the `tupik` CLI: security audit, personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.
+- [@tupik/pages](https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/README.md): **Preact SSR + islands on Tupik routes.** Every page is a `GET` route with required `access`, and its loader output is cut to the declared `props` schema: undeclared fields are dropped and `secret` data-class fields never reach the HTML (`pii`/`health` are rendered but auditable).
 - [@tupik/password](https://github.com/CodeHamper/tupikjs/blob/main/packages/password/README.md): Argon2id password hashing for **Tupik**, compiled from Rust (RustCrypto `argon2`) to WebAssembly.
 - [@tupik/schema](https://github.com/CodeHamper/tupikjs/blob/main/packages/schema/README.md): [Standard Schema v1](https://standardschema.dev) integration for **Tupik**: validate route input with any compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json` responses, and compile fast JSON serializers.
 - [@tupik/testing](https://github.com/CodeHamper/tupikjs/blob/main/packages/testing/README.md): In-process TestKit for **Tupik** apps: inject requests through `app.fetch` without opening a socket, and assert route contracts (`schema.response`) and RFC 9457 problems.
+- [@tupik/ui](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui/README.md): Tupik UI is a zero-dependency CSS framework: design tokens, components, layout primitives, utilities and a few optional behaviors in plain JavaScript.
+- [@tupik/ui-blocks](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-blocks/README.md): Ready-made pages and sections for [Tupik UI](https://tupik.org/ui/), in plain HTML.
+- [@tupik/ui-charts](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-charts/README.md): Charts for Tupik UI: line, area, bar, donut, pie, gauge and sparkline as a zero-dependency custom element.
+- [@tupik/ui-icons](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-icons/README.md): 139 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins.
+- [@tupik/ui-motion](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-motion/README.md): Optional motion for [Tupik UI](https://tupik.org/ui/).
 - [@tupik/uws](https://github.com/CodeHamper/tupikjs/blob/main/packages/uws/README.md): [uWebSockets.js](https://github.com/uNetworking/uWebSockets.js) adapter for **Tupik**: serves an app on the uWS HTTP server instead of `node:http`.
+
+## Examples
+
+- [Tupik inside Hono](https://github.com/CodeHamper/tupikjs/blob/main/examples/hono-mount/README.md): Move an existing Hono API to Tupik one route at a time.
+- [examples/hono-mount/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/hono-mount/src/app.ts): import { createApp, createModule } from '@tupik/core'; import { honoAuthenticate, toHono } from '@tupik/hono'; import { Hono } from 'hono'; import type { Context } from 'hono'; import { z } from 'zod';
+- [MCP server from the route contract](https://github.com/CodeHamper/tupikjs/blob/main/examples/mcp-server/README.md): `@tupik/mcp` turns routes tagged `mcp` into tools for an AI model (MCP over Streamable HTTP).
+- [examples/mcp-server/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/mcp-server/src/app.ts): import { classify, createApp, createModule } from '@tupik/core'; import { createMcpServer } from '@tupik/mcp'; import { z } from 'zod';
+- [Minimal API](https://github.com/CodeHamper/tupikjs/blob/main/examples/minimal/README.md): The smallest useful Tupik app on Node.js: a health check, a public catalog with validated input and a typed error, and one route that needs a signed-in user.
+- [examples/minimal/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/minimal/src/app.ts): import { createApp, createModule, defineErrors } from '@tupik/core'; import { z } from 'zod';
+- [@tupik-examples/pages-preact](https://github.com/CodeHamper/tupikjs/blob/main/examples/pages-preact/README.md): Preact SSR + islands pages on Tupik routes with [`@tupik/pages`](../../packages/pages): file routing, `access`, and data-class cutting (secret fields never reach the HTML).
+- [examples/pages-preact/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/pages-preact/src/app.ts): import assets from 'virtual:tupik-pages/assets'; import { createSite } from './site.js';
+- [Realtime: SSE and WebSocket](https://github.com/CodeHamper/tupikjs/blob/main/examples/realtime/README.md): A chat feed on Node.js with both transports and the reconnecting clients from `@tupik/client`.
+- [examples/realtime/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/realtime/src/app.ts): import { createApp, createModule } from '@tupik/core'; import { rateLimit } from '@tupik/middleware'; import { upgradeWebSocket } from '@tupik/node'; import { z } from 'zod'; import { createHub } from './hub.js'; import type { ChatEvent, Hub } from './hub.js';
+- [Multi-tenant SaaS on Workers + D1](https://github.com/CodeHamper/tupikjs/blob/main/examples/saas-workers-d1/README.md): A clinic API where every doctor signs in, works inside a workspace (tenant) and only sees the patients they created.
+- [examples/saas-workers-d1/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/saas-workers-d1/src/app.ts): import { createApp, createModule } from '@tupik/core'; import type { TupikContext } from '@tupik/core'; import { clientIp, csrf, D1SessionStore, DurableObjectRateLimitStore, getClientIp, rateLimit, session, tenant } from '@tupik/middleware'; import { defineSubjectRequests, generateOpenApiDocument } from '@tupik/openapi'; import type { OpenApiDocument } from '@tupik/openapi'; import { sessionModule, signInModule } from './auth.js'; import type { SessionData, Workspace } from './context.js'; import type { AppEnv } from './env.js'; import { patientsModule } from './patients.js';
+- [Webhooks and idempotency](https://github.com/CodeHamper/tupikjs/blob/main/examples/webhooks/README.md): Inbound webhooks from GitHub and Stripe, verified before the handler runs, plus an API route that accepts retries safely with `Idempotency-Key`.
+- [examples/webhooks/src/app.ts](https://github.com/CodeHamper/tupikjs/blob/main/examples/webhooks/src/app.ts): import { createApp, createModule } from '@tupik/core'; import type { TupikContext } from '@tupik/core'; import { apiKey, idempotency, rateLimit, webhookSignature } from '@tupik/middleware'; import type { ApiKeyRecord, TtlStore } from '@tupik/middleware'; import { z } from 'zod';
 
 ## Optional
 

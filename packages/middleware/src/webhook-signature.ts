@@ -2,6 +2,7 @@ import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { readRawBody } from './body.js';
 import { fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
 import { problem } from './headers.js';
+import { optionalNumber } from './numeric-options.js';
 import type { TtlStore } from './ttl-store.js';
 
 type WebhookContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
@@ -153,8 +154,9 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
   if (typeof input !== 'object' || input === null) throw new TypeError('webhookSignature: options is required');
   const options = resolvePreset(input);
   if (typeof options.header !== 'string' || options.header === '') throw new TypeError('webhookSignature: header is required');
-  const maxBytes = options.maxBytes ?? 1_048_576;
-  const dedupeTtlMs = options.dedupeTtlMs ?? 86_400_000;
+  const maxBytes = optionalNumber('webhookSignature', 'maxBytes', options.maxBytes, 1_048_576);
+  const dedupeTtlMs = optionalNumber('webhookSignature', 'dedupeTtlMs', options.dedupeTtlMs, 86_400_000);
+  const toleranceSec = optionalNumber('webhookSignature', 'toleranceSec', 'toleranceSec' in options ? options.toleranceSec : undefined, 300);
   const now = options.now ?? Date.now;
   const { store, deliveryId } = options;
   const invalid = (): Response => problem(401, 'WEBHOOK_SIGNATURE_INVALID', 'Webhook signature is invalid');
@@ -171,7 +173,7 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
   } else {
     const keys = importKeys(secretList(options.secret, 'secret'));
     const decode = options.encoding === 'base64' ? fromBase64 : fromHex;
-    const toleranceMs = (options.toleranceSec ?? 300) * 1000;
+    const toleranceMs = toleranceSec * 1000;
     const hmacOptions = options;
     verify = async (headers, body) => {
       const presented = presentedSignature(headers, hmacOptions);

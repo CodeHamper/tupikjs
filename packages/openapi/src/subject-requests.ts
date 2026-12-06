@@ -44,6 +44,9 @@ export function defineSubjectRequests(options: SubjectRequestOptions) {
   if (access === 'public') {
     throw new TypeError("defineSubjectRequests: access 'public' would let anyone export or erase personal data; use 'authenticated' or a policy");
   }
+  if (typeof access === 'object' && access.auth === 'optional') {
+    throw new TypeError("defineSubjectRequests: access { auth: 'optional' } lets anonymous requests reach the subject routes; use 'authenticated' or a policy");
+  }
   const subjectOf = options.subjectId ?? principalSubject;
 
   return createModule(options.prefix ?? '/privacy')

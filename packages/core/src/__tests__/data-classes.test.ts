@@ -182,3 +182,21 @@ describe('routeDataClasses', () => {
     expect(route?.meta.dataClasses).toEqual(route && routeDataClasses(route));
   });
 });
+
+describe('compileResponseShaper and toJSON', () => {
+  it('cuts the result of toJSON and keeps primitive results such as a Date', async () => {
+    const { compileResponseShaper } = await import('../data-classes.js');
+    const schema: StandardSchemaV1 = {
+      '~standard': {
+        version: 1,
+        vendor: 'test',
+        validate: (value) => ({ value }),
+        jsonSchema: { output: () => ({ type: 'object', properties: { user: { type: 'object', properties: { name: { type: 'string' } } }, at: { type: 'string' } } }) },
+      } as StandardSchemaV1['~standard'],
+    };
+    const shape = compileResponseShaper({ 200: schema }, { mode: 'strip', converter: undefined, dev: false, label: 'GET /t' });
+    const at = new Date(0);
+    const result = shape?.({ user: { toJSON: () => ({ name: 'Ada', token: 'LEAK' }) }, at }, 200);
+    expect(result).toEqual({ user: { name: 'Ada' }, at });
+  });
+});

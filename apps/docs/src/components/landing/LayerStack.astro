@@ -1,0 +1,33 @@
+---
+import T from '../T.astro';
+import Icon from '../ui/home/Icon.astro';
+import type { Layer } from '../../data/family';
+
+/**
+ * Vitrine da home da família: as três camadas de um app Tupik, do que a pessoa vê até a rota,
+ * cada uma com uma linha de código e a garantia que dá. Decorativa no visual, lida como lista.
+ */
+interface Props {
+  layers: readonly Layer[];
+}
+
+const { layers } = Astro.props;
+---
+
+<div class="card landing-stack">
+  <div class="landing-stack-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+  <ol class="landing-stack-list">
+    {
+      layers.map((layer) => (
+        <li class="landing-stack-layer" data-layer={layer.id}>
+          <a class="landing-stack-name" href={`/${layer.id}/`}>{layer.name}</a>
+          <code class="landing-stack-code">{layer.code}</code>
+          <span class="landing-stack-guarantee">
+            <Icon name="shield-check" class="icon icon-sm" />
+            <T en={layer.guarantee.en} pt={layer.guarantee.pt} />
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+</div>

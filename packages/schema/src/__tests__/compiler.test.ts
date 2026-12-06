@@ -178,3 +178,30 @@ describe('compileSerializer objects', () => {
     expect(compileSerializer(documentShape)(value)).toBe(JSON.stringify(value));
   });
 });
+
+describe('compileSerializer composite shapes and omitted values', () => {
+  it('omits an undefined object property of a composite shape, as JSON.stringify does', () => {
+    const serialize = compileSerializer({
+      type: 'object',
+      properties: {
+        tags: { type: 'array', items: { type: 'string' } },
+        address: { type: 'object', properties: { city: { type: 'string' } } },
+        ok: { type: 'boolean' },
+      },
+    });
+    expect(serialize({ ok: true })).toBe('{"ok":true}');
+    expect(serialize({ tags: undefined, address: undefined, ok: false })).toBe('{"ok":false}');
+    expect(serialize({ tags: ['a'], address: { city: undefined }, ok: true })).toBe('{"tags":["a"],"address":{},"ok":true}');
+    expect(JSON.parse(serialize({ tags: undefined, address: undefined, ok: true }))).toEqual(JSON.parse(JSON.stringify({ tags: undefined, address: undefined, ok: true })));
+  });
+
+  it('still renders an undefined array item as null', () => {
+    const serialize = compileSerializer({ type: 'array', items: { type: 'object', properties: { id: { type: 'string' } } } });
+    expect(serialize([undefined, { id: 'a' }])).toBe('[null,{"id":"a"}]');
+  });
+
+  it('omits a function or symbol property of a composite shape', () => {
+    const serialize = compileSerializer({ type: 'object', properties: { list: { type: 'array', items: { type: 'string' } } } });
+    expect(serialize({ list: () => 1 })).toBe('{}');
+  });
+});

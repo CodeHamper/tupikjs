@@ -31,6 +31,13 @@ describe('agent files', () => {
     expect(llms).toContain('A Tupik API for Bun');
   });
 
+  it('withDataMap is explicit and independent of the entry point', () => {
+    const withMap = agentFiles('demo', 'Node.js', undefined, 'src/server.ts', true)['AGENTS.md'] ?? '';
+    expect(withMap).toContain('npm run data-map');
+    const withoutMap = agentFiles('demo', 'Node.js', undefined, 'src/index.ts', false)['AGENTS.md'] ?? '';
+    expect(withoutMap).not.toContain('npm run data-map');
+  });
+
   it.each(TEMPLATES)('%s template includes the agent files', (template) => {
     const files = renderTemplate(template, 'demo');
     expect(Object.keys(files)).toEqual(expect.arrayContaining(['AGENTS.md', 'llms.txt', SKILL_PATH]));

@@ -218,6 +218,8 @@ describe('expectContract', () => {
   it('matches a concrete path against a parametric route', async () => {
     const { body } = await expectContract(buildApp(), { method: 'GET', path: '/users/7' });
     expect(body).toEqual({ id: '7', name: 'Ada' });
+    const withQuery = await expectContract(buildApp(), { method: 'GET', path: '/users/:id?verbose=1' });
+    expect(withQuery.body).toEqual({ id: 'test-id', name: 'Ada' });
   });
 
   it('throws for an unknown route', async () => {
@@ -312,5 +314,15 @@ describe('contract helpers — edge cases', () => {
   it('expectContract does not match a shorter or longer concrete path', async () => {
     await expect(expectContract(buildApp(), { method: 'GET', path: '/users' })).rejects.toThrow(/No route/);
     await expect(expectContract(buildApp(), { method: 'GET', path: '/users/1/2' })).rejects.toThrow(/No route/);
+  });
+});
+
+describe('expectContract — route patterns', () => {
+  const app = createApp();
+  app.register(createModule('/echo').access('public').get('/:id/*rest', { handler: (ctx) => ({ id: ctx.params['id'], rest: ctx.params['rest'] }) }));
+
+  it('sends placeholders for the captures of a pattern path, not the literal pattern', async () => {
+    const { body } = await expectContract(app, { method: 'GET', path: '/echo/:id/*rest' });
+    expect(body).toEqual({ id: 'test-id', rest: 'test-wildcard' });
   });
 });

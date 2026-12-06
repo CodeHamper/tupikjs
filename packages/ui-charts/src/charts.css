@@ -1,0 +1,210 @@
+/* @tupik/ui-charts: gráficos em SVG (<tk-chart>, <tk-sparkline>), cartões e tooltip. Cores só por tokens. */
+
+@layer tk.components {
+  /* Séries: cinco matizes da marca e do tema, com paleta extra. Mude uma vez aqui ou por gráfico (--tk-chart-N). */
+  :root, [data-theme="light"] {
+    --tk-chart-brand: var(--tk-brand-600);
+    --tk-chart-accent: var(--tk-accent-600);
+    --tk-chart-success: var(--tk-success-600);
+    --tk-chart-danger: var(--tk-danger-600);
+    --tk-chart-warning: var(--tk-warning-600);
+    --tk-chart-info: var(--tk-info-600);
+    --tk-chart-neutral: var(--tk-neutral-500);
+    --tk-chart-1: var(--tk-chart-brand);
+    --tk-chart-2: var(--tk-chart-accent);
+    --tk-chart-3: var(--tk-chart-success);
+    --tk-chart-4: var(--tk-chart-danger);
+    --tk-chart-5: var(--tk-chart-warning);
+    --tk-chart-6: var(--tk-chart-info);
+    --tk-chart-7: var(--tk-chart-neutral);
+    --tk-chart-8: var(--tk-brand-300);
+  }
+  [data-theme="dark"] {
+    --tk-chart-brand: var(--tk-brand-400);
+    --tk-chart-accent: var(--tk-accent-400);
+    --tk-chart-success: var(--tk-success-400);
+    --tk-chart-danger: var(--tk-danger-400);
+    --tk-chart-warning: var(--tk-warning-400);
+    --tk-chart-info: var(--tk-info-400);
+    --tk-chart-neutral: var(--tk-neutral-400);
+    --tk-chart-1: var(--tk-chart-brand);
+    --tk-chart-2: var(--tk-chart-accent);
+    --tk-chart-3: var(--tk-chart-success);
+    --tk-chart-4: var(--tk-chart-danger);
+    --tk-chart-5: var(--tk-chart-warning);
+    --tk-chart-6: var(--tk-chart-info);
+    --tk-chart-7: var(--tk-chart-neutral);
+    --tk-chart-8: var(--tk-brand-200);
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-theme="auto"] {
+      --tk-chart-brand: var(--tk-brand-400);
+      --tk-chart-accent: var(--tk-accent-400);
+      --tk-chart-success: var(--tk-success-400);
+      --tk-chart-danger: var(--tk-danger-400);
+      --tk-chart-warning: var(--tk-warning-400);
+      --tk-chart-info: var(--tk-info-400);
+      --tk-chart-neutral: var(--tk-neutral-400);
+      --tk-chart-1: var(--tk-chart-brand);
+      --tk-chart-2: var(--tk-chart-accent);
+      --tk-chart-3: var(--tk-chart-success);
+      --tk-chart-4: var(--tk-chart-danger);
+      --tk-chart-5: var(--tk-chart-warning);
+      --tk-chart-6: var(--tk-chart-info);
+      --tk-chart-7: var(--tk-chart-neutral);
+      --tk-chart-8: var(--tk-brand-200);
+    }
+  }
+
+  .tk-c0 { --tk-c: var(--tk-chart-1); }
+  .tk-c1 { --tk-c: var(--tk-chart-2); }
+  .tk-c2 { --tk-c: var(--tk-chart-3); }
+  .tk-c3 { --tk-c: var(--tk-chart-4); }
+  .tk-c4 { --tk-c: var(--tk-chart-5); }
+  .tk-c5 { --tk-c: var(--tk-chart-6); }
+  .tk-c6 { --tk-c: var(--tk-chart-7); }
+  .tk-c7 { --tk-c: var(--tk-chart-8); }
+
+  /* Host e áreas: o elemento ocupa a largura da coluna; a tabela vira só leitura de tela depois de desenhar. */
+  tk-chart, tk-sparkline { display: block; position: relative; min-width: 0; width: 100%; }
+  tk-chart[data-drawn] > table,
+  tk-sparkline[data-drawn] > table {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .chart-view { position: relative; min-width: 0; }
+  .chart-view > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    touch-action: pan-y;
+    font-family: var(--tk-font-sans);
+    outline: none;
+  }
+  .chart-view > svg:focus-visible { outline: 2px solid var(--tk-ring); outline-offset: 4px; border-radius: var(--tk-radius-sm); }
+
+  /* Eixos e texto: pequenos, cinza-leve, números tabulares para não tremer. */
+  .tk-grid { stroke: var(--tk-border); stroke-width: 1; }
+  .tk-axis { stroke: var(--tk-border-strong); stroke-width: 1; }
+  .tk-tick, .tk-label {
+    font-size: var(--tk-fs-xs);
+    fill: var(--tk-fg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+  .tk-center-value, .tk-gauge-number {
+    font-size: var(--tk-fs-3xl);
+    font-weight: 650;
+    fill: var(--tk-fg);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .tk-center-label { font-size: var(--tk-fs-xs); fill: var(--tk-fg-muted); }
+  .tk-empty { font-size: var(--tk-fs-sm); fill: var(--tk-fg-subtle); }
+
+  /* Formas. */
+  .tk-line { fill: none; stroke: var(--tk-c); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .tk-area { stroke: none; }
+  .tk-stop-top { stop-color: var(--tk-c); stop-opacity: 0.32; }
+  .tk-stop-bottom { stop-color: var(--tk-c); stop-opacity: 0; }
+  .tk-dot { fill: var(--tk-c); stroke: var(--tk-surface); stroke-width: 2; }
+  .tk-bar { fill: var(--tk-c); transition: opacity var(--tk-duration) var(--tk-ease-out); }
+  .tk-slice { fill: var(--tk-c); stroke: var(--tk-surface); stroke-width: 2; transition: opacity var(--tk-duration) var(--tk-ease-out); }
+  .tk-gauge-track { stroke: var(--tk-surface-3); stroke-linecap: round; }
+  .tk-gauge-value { stroke: var(--tk-c); stroke-linecap: round; }
+
+  /* Foco e destaque: a série ou fatia sob o ponteiro fica; as outras esmaecem. */
+  .is-hovering .tk-bar:not(.is-active),
+  .is-hovering .tk-slice:not(.is-active) { opacity: 0.5; }
+  .tk-cursor { opacity: 0; pointer-events: none; transition: opacity var(--tk-duration) var(--tk-ease-out); }
+  .is-hovering > .tk-cursor { opacity: 1; }
+  .tk-cursor-line { stroke: var(--tk-border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+  .tk-cursor .tk-dot { stroke-width: 2.5; }
+
+  /* Entrada: desenho só na primeira vez, e nunca com movimento reduzido. */
+  @media (prefers-reduced-motion: no-preference) {
+    .tk-fresh .tk-line {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: tk-draw 900ms var(--tk-ease-out) forwards;
+    }
+    .tk-fresh .tk-area,
+    .tk-fresh .tk-slice,
+    .tk-fresh .tk-dot { animation: tk-fade 700ms var(--tk-ease-out) backwards; }
+    .tk-fresh .tk-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: tk-grow-y 650ms var(--tk-ease-out) backwards; }
+    .tk-fresh .tk-bar.tk-hbar { transform-origin: 0% 50%; animation-name: tk-grow-x; }
+    .tk-fresh .tk-gauge-value {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: tk-draw 900ms var(--tk-ease-out) forwards;
+    }
+  }
+  @keyframes tk-draw { to { stroke-dashoffset: 0; } }
+  @keyframes tk-fade { from { opacity: 0; } }
+  @keyframes tk-grow-y { from { transform: scaleY(0); } }
+  @keyframes tk-grow-x { from { transform: scaleX(0); } }
+
+  /* Região viva de leitor de tela: fora da tela, sem ocupar espaço. */
+  .chart-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Tooltip e legenda. */
+  .chart-tooltip {
+    position: absolute;
+    z-index: 2;
+    top: 0;
+    left: 0;
+    min-width: 8.5rem;
+    max-width: 15rem;
+    padding: 0.5rem 0.625rem;
+    font-size: var(--tk-fs-xs);
+    color: var(--tk-fg);
+    background: var(--tk-surface);
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-md);
+    box-shadow: var(--tk-shadow-md);
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 12px));
+  }
+  .chart-tooltip[hidden] { display: none; }
+  .chart-tooltip[data-side="below"] { transform: translate(-50%, 14px); }
+  .chart-tooltip-title { margin-bottom: 0.3rem; font-weight: 600; color: var(--tk-fg-muted); white-space: nowrap; }
+  .chart-tooltip-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.375rem; }
+  .chart-tooltip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tk-fg-muted); }
+  .chart-tooltip-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chart-swatch { display: inline-block; flex: none; width: 0.625rem; height: 0.625rem; border-radius: 999px; background: var(--tk-c); }
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--tk-fs-sm);
+    color: var(--tk-fg-muted);
+  }
+  .chart-legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .chart-legend .chart-swatch { margin-right: 0.1rem; }
+  .chart-legend-value { font-weight: 600; color: var(--tk-fg); font-variant-numeric: tabular-nums; }
+
+  /* Cartão de gráfico: pareia com .card e .stat do núcleo. */
+  .chart-card { display: grid; gap: 1rem; padding: 1.25rem 1.25rem 1rem; }
+  .chart-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; }
+  .chart-card-title { margin: 0; font-size: var(--tk-fs-base); font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
+  .chart-card-meta { font-size: var(--tk-fs-xs); color: var(--tk-fg-subtle); font-variant-numeric: tabular-nums; }
+  .chart-card .chart-legend { margin-top: 0; }
+  .stat tk-sparkline { margin-top: 0.25rem; }
+}

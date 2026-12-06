@@ -9,7 +9,7 @@ const DEFAULTS: Record<string, string> = {
   'cross-origin-opener-policy': 'same-origin',
   'cross-origin-resource-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
-  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 };
 
 describe('helmet', () => {
@@ -68,5 +68,29 @@ describe('helmet', () => {
     const response = await harness(helmet(), () => undefined).app.fetch(request('/'));
     expect(response.status).toBe(204);
     expect(response.headers.get('x-frame-options')).toBe('DENY');
+  });
+
+  it('applies the security headers to error responses too', async () => {
+    const { app } = harness(helmet({ hsts: true }), () => {
+      throw new Error('boom');
+    });
+    const response = await app.fetch(request('/'));
+    expect(response.status).toBe(500);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('content-security-policy')).toBe(DEFAULTS['content-security-policy']);
+    expect(response.headers.get('strict-transport-security')).toBe('max-age=15552000; includeSubDomains');
+  });
+
+  it('passes a network-error response (status 0) through without a 500', async () => {
+    const { app } = harness(helmet(), () => Response.error());
+    const response = await app.fetch(request('/'));
+    expect(response.type).toBe('error');
+  });
+
+  it('rejects an hsts.maxAge that is not a finite number of seconds at creation', () => {
+    expect(() => helmet({ hsts: { maxAge: -1 } })).toThrow(RangeError);
+    expect(() => helmet({ hsts: { maxAge: Number.NaN } })).toThrow(/hsts\.maxAge/);
+    expect(() => helmet({ hsts: { maxAge: Number.POSITIVE_INFINITY } })).toThrow(RangeError);
+    expect(() => helmet({ hsts: { maxAge: 0 } })).not.toThrow();
   });
 });

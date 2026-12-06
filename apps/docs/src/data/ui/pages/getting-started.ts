@@ -1,0 +1,287 @@
+import { l } from '../../i18n';
+import type { UiDocPage } from '../types';
+import { UI_ASSETS_URL } from '../shared';
+
+/** Pacotes opcionais, na ordem em que aparecem. */
+const OPTIONAL_PACKAGES = [
+  { name: '@tupik/ui-motion', page: 'motion', en: 'motion effects', pt: 'efeitos de movimento' },
+  { name: '@tupik/ui-charts', page: 'charts', en: 'charts', pt: 'gráficos' },
+  { name: '@tupik/ui-icons', page: 'icons', en: 'the icon set', pt: 'o conjunto de ícones' },
+  { name: '@tupik/ui-blocks', page: 'blocks', en: 'ready-made blocks', pt: 'blocos prontos' },
+] as const;
+
+const optionalListEn = OPTIONAL_PACKAGES.map(
+  (p) => `- \`${p.name}\`: ${p.en}. [Read the docs](/ui/docs/${p.page}/).`,
+).join('\n');
+const optionalListPt = OPTIONAL_PACKAGES.map(
+  (p) => `- \`${p.name}\`: ${p.pt}. [Veja a documentação](/ui/docs/${p.page}/).`,
+).join('\n');
+
+const page: UiDocPage = {
+  slug: 'getting-started',
+  group: 'start',
+  order: 1,
+  title: l('Getting started', 'Começar'),
+  description: l(
+    'Install Tupik UI in a minute and build the first page with ready-made components.',
+    'Instale o Tupik UI em um minuto e monte a primeira página com componentes prontos.',
+  ),
+  sections: [
+    {
+      id: 'install',
+      title: l('Install', 'Instalar'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            There are three ways. All of them deliver the same two files: \`ui.css\` (required) and \`ui.js\` (optional, only for tabs, modals, menus and theme switching; entrances belong to \`@tupik/ui-motion\`).
+
+            ### From the public address
+
+            \`\`\`html
+            <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
+            <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+            \`\`\`
+
+            ### From npm
+
+            \`\`\`bash
+            npm install @tupik/ui
+            \`\`\`
+
+            \`\`\`js
+            import '@tupik/ui';        // dist/ui.css
+            import '@tupik/ui/js';     // optional behavior
+            \`\`\`
+
+            ### By copying the files
+
+            Download \`ui.css\` and \`ui.js\` from \`${UI_ASSETS_URL}/\` and serve them next to your site. Use \`ui.min.css\` in production.
+            `,
+            `
+            Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; entradas são do \`@tupik/ui-motion\`).
+
+            ### Pelo endereço público
+
+            \`\`\`html
+            <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
+            <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+            \`\`\`
+
+            ### Pelo npm
+
+            \`\`\`bash
+            npm install @tupik/ui
+            \`\`\`
+
+            \`\`\`js
+            import '@tupik/ui';        // dist/ui.css
+            import '@tupik/ui/js';     // comportamento opcional
+            \`\`\`
+
+            ### Copiando os arquivos
+
+            Baixe \`ui.css\` e \`ui.js\` de \`${UI_ASSETS_URL}/\` e sirva junto do seu site. Use \`ui.min.css\` em produção.
+            `,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'first-page',
+      title: l('First page', 'Primeira página'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'This skeleton is the starting point for almost every page. Archivo is recommended for text; the CSS falls back to the system font if the web font does not load.',
+            'Este é o esqueleto que quase toda página usa. A fonte Archivo é recomendada (o CSS cai para a fonte do sistema se ela não carregar).',
+          ),
+        },
+        {
+          kind: 'code',
+          lang: 'html',
+          code: `
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My page</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
+</head>
+<body>
+  <main class="section">
+    <div class="container stack stack-lg">
+      <div class="section-header">
+        <span class="eyebrow">Scheduling</span>
+        <h1 class="headline">Your bookings in one place</h1>
+        <p class="lead">Clients book on their own and you get a message on your phone.</p>
+      </div>
+      <div class="cluster">
+        <a class="btn btn-primary btn-lg" href="#">Create my calendar</a>
+        <a class="btn btn-lg" href="#">See an example</a>
+      </div>
+    </div>
+  </main>
+  <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+</body>
+</html>`,
+          title: l('index.html', 'index.html'),
+        },
+        {
+          kind: 'md',
+          text: l('The same markup, rendered:', 'O mesmo trecho, renderizado:'),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<div class="stack stack-lg">
+  <div class="section-header mb-0">
+    <span class="eyebrow">Scheduling</span>
+    <h2 class="headline">Your bookings in one place</h2>
+    <p class="lead">Clients book on their own and you get a message on your phone.</p>
+  </div>
+  <div class="cluster">
+    <a class="btn btn-primary btn-lg" href="#">Create my calendar</a>
+    <a class="btn btn-lg" href="#">See an example</a>
+  </div>
+</div>`,
+            `
+<div class="stack stack-lg">
+  <div class="section-header mb-0">
+    <span class="eyebrow">Agenda</span>
+    <h2 class="headline">Seus horários num lugar só</h2>
+    <p class="lead">Clientes marcam sozinhos e você recebe o aviso no celular.</p>
+  </div>
+  <div class="cluster">
+    <a class="btn btn-primary btn-lg" href="#">Criar minha agenda</a>
+    <a class="btn btn-lg" href="#">Ver exemplo</a>
+  </div>
+</div>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'three-tools',
+      title: l('Three tools', 'Três ferramentas'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            Every screen is built from three things, in this order of preference:
+
+            1. **Component** when one exists: \`btn\`, \`card\`, \`table\`, \`modal\`, \`stat\`, \`hero\`. It already brings color, spacing, states and accessibility.
+            2. **Layout primitive** to place things: \`container\`, \`section\`, \`stack\`, \`cluster\`, \`grid-auto\`, \`split\`.
+            3. **Utility** for the last bit of fine tuning: \`mt-8\`, \`md:grid-cols-3\`, \`text-muted\`, \`hidden lg:block\`.
+
+            If you are stacking six utilities on one element to draw a button, look for the component.
+            `,
+            `
+            Toda tela sai da combinação de três coisas, nesta ordem de preferência:
+
+            1. **Componente** quando existe um: \`btn\`, \`card\`, \`table\`, \`modal\`, \`stat\`, \`hero\`. Ele já traz cor, espaço, estados e acessibilidade.
+            2. **Primitiva de layout** para posicionar: \`container\`, \`section\`, \`stack\`, \`cluster\`, \`grid-auto\`, \`split\`.
+            3. **Utilitário** para o ajuste fino que sobra: \`mt-8\`, \`md:grid-cols-3\`, \`text-muted\`, \`hidden lg:block\`.
+
+            Se você está empilhando seis utilitários num elemento para desenhar um botão, procure o componente.
+            `,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'optional-packages',
+      title: l('Optional packages', 'Pacotes opcionais'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            [
+              'The core package is enough for pages, forms and dashboards. Four companion packages add more, and each one is installed on its own:',
+              '',
+              optionalListEn,
+              '',
+              '```bash',
+              'npm install @tupik/ui-motion @tupik/ui-charts',
+              '```',
+            ].join('\n'),
+            [
+              'O pacote principal basta para páginas, formulários e painéis. Quatro pacotes complementares somam mais, e cada um se instala sozinho:',
+              '',
+              optionalListPt,
+              '',
+              '```bash',
+              'npm install @tupik/ui-motion @tupik/ui-charts',
+              '```',
+            ].join('\n'),
+          ),
+        },
+      ],
+    },
+    {
+      id: 'ai-quick-start',
+      title: l('AI quick start', 'Início rápido com IA'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            Working with an AI agent? Paste this at the start of the request, then describe the screen:
+
+            \`\`\`text
+            Build this interface with Tupik UI. Read https://tupik.org/ui/llms.txt and https://tupik.org/ui/AGENTS.md first.
+            Use only classes listed in https://tupik.org/ui/assets/classes.txt. Prefer components and layout primitives over utilities. No hex colors. Real Portuguese text, one primary button per area, and a check at 375px.
+            \`\`\`
+
+            The full guide for agents is in [For AI agents](/ui/docs/ai-agents/).
+            `,
+            `
+            Vai trabalhar com um agente de IA? Cole isto no início do pedido e depois descreva a tela:
+
+            \`\`\`text
+            Monte esta interface com o Tupik UI. Leia antes https://tupik.org/ui/llms.txt e https://tupik.org/ui/AGENTS.md.
+            Use só classes listadas em https://tupik.org/ui/assets/classes.txt. Prefira componentes e primitivas de layout a utilitários. Sem cores em hex. Texto real em português, um botão primário por área e conferência em 375px.
+            \`\`\`
+
+            O guia completo para agentes está em [Para agentes de IA](/ui/docs/ai-agents/).
+            `,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'next-steps',
+      title: l('Next steps', 'Próximos passos'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            - [Concepts](/ui/docs/concepts/): layers, tokens and themes, in five minutes.
+            - [Buttons](/ui/docs/buttons/) and the other components: each one with a live example and code to copy.
+            - [Design patterns](/ui/docs/design-patterns/): the rules for space, color and hierarchy.
+            - [For AI agents](/ui/docs/ai-agents/): how to have an agent produce good screens with Tupik UI.
+            `,
+            `
+            - [Conceitos](/ui/docs/concepts/): camadas, tokens e temas, em 5 minutos.
+            - [Botões](/ui/docs/buttons/) e os demais componentes: cada um com exemplo vivo e código para copiar.
+            - [Padrões de design](/ui/docs/design-patterns/): as regras de espaço, cor e hierarquia.
+            - [Para agentes de IA](/ui/docs/ai-agents/): como fazer um agente gerar telas boas com o Tupik UI.
+            `,
+          ),
+        },
+      ],
+    },
+  ],
+};
+
+export default page;

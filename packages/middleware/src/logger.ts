@@ -1,3 +1,4 @@
+import { HttpError } from '@tupik/core';
 import type { MiddlewareHandler } from '@tupik/core';
 import { DEFAULT_REDACT_KEYS, IP_LOG_KEYS, maskIp } from '@tupik/infra';
 import { getClientIp } from './client-ip.js';
@@ -58,6 +59,12 @@ function pathOf(url: string): string {
   return url.slice(start, end);
 }
 
+/** Status of a thrown error: an `HttpError` carries its own (a 404 is not a 500); anything else is a 500. */
+function failureStatus(failure: { error: unknown } | undefined): number | undefined {
+  if (failure === undefined) return undefined;
+  return failure.error instanceof HttpError ? failure.error.status : 500;
+}
+
 /**
  * Structured access log: one JSON line per request, emitted after the
  * pipeline settles. It never alters the response and never throws on its own
@@ -90,7 +97,7 @@ export function logger<TDeps extends Record<string, unknown> = Record<string, un
           level: failure === undefined ? 'info' : 'error',
           method: req.method,
           path: pathOf(req.url),
-          status: failure !== undefined ? 500 : response === undefined ? 204 : response.status,
+          status: failureStatus(failure) ?? (response === undefined ? 204 : response.status),
           durationMs: Math.round((performance.now() - start) * 1000) / 1000,
         };
         const ua = req.headers.get('user-agent');

@@ -5,11 +5,18 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every ```ts block of the Tupik skill (and of the root README) must compile against the workspace
- * sources. Blocks are marked ```ts compile; an unmarked ```ts block fails the
- * suite so nothing slips through unchecked. Each block is its own program
- * (module augmentations such as `TupikRegister` do not leak between blocks),
+ * Every complete ```ts block of the Tupik skill (and of the root README) must compile against the
+ * workspace sources. Blocks are marked ```ts compile; an unmarked ```ts block fails the
+ * suite so nothing slips through unchecked. A block that is intentionally a fragment (it needs
+ * the surrounding app, a database or a placeholder) is marked ```ts fragment instead and is
+ * excluded explicitly (see the `fragment` marker documented in skills/tupik). Each block is its
+ * own program (module augmentations such as `TupikRegister` do not leak between blocks),
  * and only the block's own diagnostics are reported.
+ *
+ * The docs guides render their code blocks from compilable sources in
+ * `apps/docs/src/data/snippets/` (imported with `?raw` by `apps/docs/src/data/content/*.ts`):
+ * a `.ts` file there is a complete snippet and must compile; a `.fragment.ts` file is an
+ * explicitly marked fragment and is excluded; `.txt` files are shell/JSON/HTTP, not TypeScript.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const monorepo = resolve(here, '../..');
@@ -33,10 +40,11 @@ function markdownFiles(): string[] {
 
 const FENCE = /^```(\S*)(.*)$/;
 
-function extract(file: string): { snippets: Snippet[]; unmarked: string[] } {
+function extract(file: string): { snippets: Snippet[]; unmarked: string[]; fragments: string[] } {
   const lines = readFileSync(file, 'utf8').split('\n');
   const snippets: Snippet[] = [];
   const unmarked: string[] = [];
+  const fragments: string[] = [];
   const label = relative(monorepo, file);
   for (let index = 0; index < lines.length; index++) {
     const open = FENCE.exec(lines[index] ?? '');
@@ -46,13 +54,18 @@ function extract(file: string): { snippets: Snippet[]; unmarked: string[] } {
     const body: string[] = [];
     for (index++; index < lines.length && !(lines[index] ?? '').startsWith('```'); index++) body.push(lines[index] ?? '');
     if (lang !== 'ts' && lang !== 'typescript') continue;
-    if (!info.trim().split(/\s+/).includes('compile')) {
+    const markers = info.trim().split(/\s+/).filter((word) => word !== '');
+    if (markers.includes('fragment')) {
+      fragments.push(`${label}:${start + 1}`);
+      continue;
+    }
+    if (!markers.includes('compile')) {
       unmarked.push(`${label}:${start + 1}`);
       continue;
     }
     snippets.push({ name: `${label}:${start + 1}`, file, line: start + 1, code: body.join('\n') + '\n' });
   }
-  return { snippets, unmarked };
+  return { snippets, unmarked, fragments };
 }
 
 const zodTypes = join(monorepo, 'packages/schema/node_modules/zod/v4/index.d.ts');
@@ -77,12 +90,34 @@ const options: ts.CompilerOptions = {
     '@tupik/*': ['packages/*/src/index.ts'],
     // Zod 4 API (the current major); the workspace ships it under zod/v4.
     zod: [zodTypes],
+    // The docs hono-mount snippet imports hono, the peer of @tupik/hono.
+    hono: ['packages/hono/node_modules/hono/dist/types/index.d.ts'],
   },
 };
 
 const all = markdownFiles().map(extract);
 const snippets = all.flatMap((entry) => entry.snippets);
+const markdownFragments = all.flatMap((entry) => entry.fragments);
 const virtualDir = join(skillDir, '.typecheck');
+
+/** Compilable sources of the docs guides (`apps/docs/src/data/snippets/`). */
+function docSnippets(): { complete: Snippet[]; fragments: string[] } {
+  const dir = join(monorepo, 'apps/docs/src/data/snippets');
+  const complete: Snippet[] = [];
+  const fragments: string[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    if (!name.endsWith('.ts')) continue;
+    const label = `apps/docs/src/data/snippets/${name}`;
+    if (name.endsWith('.fragment.ts')) {
+      fragments.push(label);
+      continue;
+    }
+    complete.push({ name: label, file: join(dir, name), line: 1, code: readFileSync(join(dir, name), 'utf8') });
+  }
+  return { complete, fragments };
+}
+
+const docs = docSnippets();
 
 let previous: ts.Program | undefined;
 
@@ -109,7 +144,7 @@ function diagnose(snippet: Snippet, index: number): string[] {
 }
 
 describe('Tupik skill and README examples', () => {
-  it('marks every ts block as compile', () => {
+  it('marks every ts block as compile or fragment', () => {
     expect(all.flatMap((entry) => entry.unmarked)).toEqual([]);
   });
 
@@ -120,5 +155,25 @@ describe('Tupik skill and README examples', () => {
 
   it.each(snippets.map((snippet, index) => [snippet.name, snippet, index] as const))('%s compiles', (_name, snippet, index) => {
     expect(diagnose(snippet, index)).toEqual([]);
+  }, 60_000);
+
+  // Negative test (Review Focus §4): a complete block with a type error must break the suite.
+  it('rejects a complete block with a type error', () => {
+    const bad: Snippet = { name: 'synthetic:1', file: 'synthetic', line: 1, code: 'const answer: string = 42;\n' };
+    expect(diagnose(bad, 999)).not.toEqual([]);
+  });
+});
+
+describe('docs guide snippets (apps/docs/src/data/snippets)', () => {
+  it('has complete snippets and explicitly marked fragments', () => {
+    expect(docs.complete.length).toBeGreaterThan(0);
+    expect(docs.fragments.length).toBeGreaterThan(0);
+    // The markdown side uses the same explicit marker (info-string `fragment`).
+    for (const fragment of markdownFragments) expect(fragment).toMatch(/:\d+$/);
+    for (const fragment of docs.fragments) expect(fragment).toContain('.fragment.ts');
+  });
+
+  it.each(docs.complete.map((snippet, index) => [snippet.name, snippet, index] as const))('%s compiles', (_name, snippet, index) => {
+    expect(diagnose(snippet, 1000 + index)).toEqual([]);
   }, 60_000);
 });

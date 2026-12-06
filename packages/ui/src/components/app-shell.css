@@ -1,0 +1,103 @@
+/* Casca de aplicação: barra lateral + área principal.
+   <div class="app-shell"><aside class="sidebar">…</aside><div class="app-main"><header class="topbar">…</header><main class="app-content">…</main></div></div> */
+.app-shell { display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--shell-h, 100dvh); }
+@media (min-width: 64rem) {
+  .app-shell { grid-template-columns: var(--sidebar-w, 16rem) minmax(0, 1fr); }
+}
+
+/* A barra lateral sozinha (prévia, painel de configurações) aparece em qualquer largura. Dentro do
+   .app-shell ela fica fixa na altura da janela e some até 64rem: no celular o .topbar mostra o menu. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1rem 0.875rem;
+  background: var(--tk-surface);
+  border-right: 1px solid var(--tk-border);
+}
+.app-shell > .sidebar {
+  position: sticky;
+  top: 0;
+  display: none;
+  height: var(--shell-h, 100dvh);
+  overflow-y: auto;
+}
+@media (min-width: 64rem) { .app-shell > .sidebar { display: flex; } }
+.sidebar-dark { color: var(--tk-on-inverse); background: var(--tk-inverse); border-color: transparent; }
+
+.sidebar-brand { display: flex; align-items: center; gap: 0.625rem; padding: 0.375rem 0.5rem; font-weight: 700; letter-spacing: -0.02em; }
+.sidebar-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
+.sidebar-label { padding: 0 0.625rem 0.375rem; font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }
+.sidebar-footer { margin-top: auto; }
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.625rem;
+  font-size: var(--tk-fs-sm);
+  font-weight: 500;
+  color: var(--tk-fg-muted);
+  border-radius: var(--tk-radius-md);
+  transition: color var(--tk-duration), background-color var(--tk-duration);
+}
+.sidebar-link > svg { width: 1.125rem; height: 1.125rem; color: var(--tk-fg-subtle); transition: color var(--tk-duration); }
+.sidebar-link:hover { color: var(--tk-fg); background: var(--tk-surface-2); }
+.sidebar-link[aria-current="page"] { color: var(--tk-fg); background: var(--tk-surface-2); font-weight: 600; }
+.sidebar-link[aria-current="page"] > svg { color: var(--tk-primary); }
+.sidebar-link .badge { margin-left: auto; }
+.sidebar-dark .sidebar-link { color: color-mix(in oklch, var(--tk-on-inverse) 65%, transparent); }
+.sidebar-dark .sidebar-link:hover, .sidebar-dark .sidebar-link[aria-current="page"] { color: var(--tk-on-inverse); background: color-mix(in oklch, var(--tk-on-inverse) 10%, transparent); }
+
+.app-main { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 3.75rem;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+  background: color-mix(in oklch, var(--tk-canvas) 85%, transparent);
+  border-bottom: 1px solid var(--tk-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.topbar-mobile-only { display: inline-flex; }
+.topbar > .cluster { flex-wrap: nowrap; }
+@media (min-width: 64rem) { .topbar-mobile-only { display: none; } }
+.app-content { flex: 1; width: 100%; max-width: var(--content-w, 90rem); margin-inline: auto; padding: clamp(1.25rem, 3vw, 2rem); }
+
+/* Cabeçalho de página dentro do app: título + descrição + ações. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: 2rem;
+}
+.page-title { font-size: var(--tk-fs-2xl); font-weight: 650; line-height: 1.25; letter-spacing: -0.025em; }
+.page-description { margin-top: 0.25rem; font-size: var(--tk-fs-sm); color: var(--tk-fg-muted); }
+.page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* Caixa de busca com atalho. */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 22rem;
+  min-width: 0;
+  height: 2.25rem;
+  padding-inline: 0.75rem;
+  font-size: var(--tk-fs-sm);
+  color: var(--tk-fg-subtle);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-control);
+}
+.search > svg { width: 1rem; height: 1rem; }
+.search > input { flex: 1; min-width: 0; height: 100%; color: var(--tk-fg); outline: none; }
+.search:focus-within { border-color: var(--tk-primary); box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-ring) 22%, transparent); }
+.search > kbd { font-size: 0.7rem; }

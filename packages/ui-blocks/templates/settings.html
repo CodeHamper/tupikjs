@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Skip to content</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="App navigation">
+      <a class="sidebar-brand" href="dashboard.html">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="sidebar-section">
+        <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Home</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Customers</a>
+      </nav>
+      <nav class="sidebar-section">
+        <p class="sidebar-label">Account</p>
+        <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+      </nav>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="dashboard.html">Home</a>
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <span aria-current="page">Settings</span>
+        </nav>
+      </header>
+
+      <main class="app-content" id="conteudo">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Settings</h1>
+            <p class="page-description">Manage your profile, company and how Fluxo reaches you.</p>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Settings sections">
+          <button class="tab" role="tab" aria-selected="true" aria-controls="tab-profile" id="tab-profile-btn">Profile</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="tab-company" id="tab-company-btn">Company</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="tab-billing" id="tab-billing-btn">Billing</button>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-3 mt-6">
+          <div class="lg:col-span-2 stack stack-lg">
+            <section class="card" aria-labelledby="profile-title">
+              <form class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="profile-title">Profile</h2>
+                  <p class="form-section-description">This is how your team sees you across Fluxo.</p>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="field">
+                    <label class="label" for="name">Full name</label>
+                    <input class="input" id="name" type="text" value="Carla Souza" autocomplete="name">
+                  </div>
+                  <div class="field">
+                    <label class="label" for="role">Role</label>
+                    <select class="select" id="role">
+                      <option selected>Owner</option>
+                      <option>Manager</option>
+                      <option>Accountant</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="label" for="bio">Short bio <span class="label-optional">Optional</span></label>
+                  <textarea class="textarea" id="bio" rows="3" aria-describedby="bio-hint">Runs the finance area of Studio Lume.</textarea>
+                  <p class="hint" id="bio-hint">Up to 160 characters, shown to the team.</p>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">Save profile</button>
+                  <button class="btn btn-ghost" type="reset">Discard</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="card" aria-labelledby="notify-title">
+              <div class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="notify-title">Notifications</h2>
+                  <p class="form-section-description">Choose what needs your attention, and where.</p>
+                </div>
+                <div class="list list-padded">
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Payment received</p><p class="text-sm text-muted">When a customer pays an invoice</p></div>
+                    <input class="switch" type="checkbox" checked aria-label="Email when a payment is received">
+                  </div>
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Overdue invoices</p><p class="text-sm text-muted">Every morning, with a summary</p></div>
+                    <input class="switch" type="checkbox" checked aria-label="Email for overdue invoices">
+                  </div>
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Product news</p><p class="text-sm text-muted">Monthly, at most</p></div>
+                    <input class="switch" type="checkbox" aria-label="Email for product news">
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="danger-title" style="border-color: var(--tk-danger)">
+              <div class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="danger-title">Delete account</h2>
+                  <p class="form-section-description">Your data stays for 30 days after you delete the account, then it is removed for good.</p>
+                </div>
+                <div>
+                  <button class="btn btn-danger" type="button">Delete account</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="stack">
+            <div class="card card-muted">
+              <div class="card-body stack stack-sm">
+                <p class="font-semibold text-sm">Plan: Growth</p>
+                <p class="text-sm text-muted">Renews on April 4. 3 of 3 team seats in use.</p>
+                <div class="progress" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Seats used" style="--value: 100%"></div>
+                <a class="btn btn-sm btn-block mt-1" href="#">Manage plan</a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

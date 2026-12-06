@@ -1,0 +1,79 @@
+/* Cartão: a superfície base de quase toda interface. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--tk-fg);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-card);
+  box-shadow: var(--tk-shadow-xs), var(--tk-shadow-inset);
+}
+.card-body { flex: 1; padding: var(--card-p, 1.5rem); }
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem var(--card-p, 1.5rem);
+  border-bottom: 1px solid var(--tk-border);
+}
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 0.875rem var(--card-p, 1.5rem);
+  background: color-mix(in oklch, var(--tk-surface-2) 55%, var(--tk-surface));
+  border-top: 1px solid var(--tk-border);
+  border-radius: 0 0 calc(var(--tk-radius-card) - 1px) calc(var(--tk-radius-card) - 1px);
+}
+.card-title { font-size: var(--tk-fs-base); font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; }
+.card-description { margin-top: 0.25rem; font-size: var(--tk-fs-sm); color: var(--tk-fg-muted); }
+.card-media {
+  overflow: hidden;
+  aspect-ratio: var(--ratio, 16 / 9);
+  border-radius: calc(var(--tk-radius-card) - 1px) calc(var(--tk-radius-card) - 1px) 0 0;
+  background: var(--tk-surface-2);
+}
+.card-media > img { width: 100%; height: 100%; object-fit: cover; }
+
+.card-compact { --card-p: 1rem; }
+.card-spacious { --card-p: 2rem; }
+.card-flat { box-shadow: none; }
+.card-muted { background: var(--tk-surface-2); border-color: transparent; box-shadow: none; }
+.card-elevated { border-color: transparent; box-shadow: var(--tk-shadow-md), 0 0 0 1px var(--tk-border); }
+.card-inverse { color: var(--tk-on-inverse); background: var(--tk-inverse); border-color: transparent; }
+.card-inverse .card-description { color: color-mix(in oklch, var(--tk-on-inverse) 70%, transparent); }
+
+/* Cartão clicável inteiro: coloque .card-link no <a> principal. */
+.card-interactive { transition: border-color 220ms var(--tk-ease-out), box-shadow 320ms var(--tk-ease-out), translate 320ms var(--tk-ease-spring); }
+.card-interactive:hover { border-color: var(--tk-border-strong); box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset); translate: 0 -3px; }
+.card-interactive:active { translate: 0 -1px; transition-duration: 120ms; }
+@media (prefers-reduced-motion: reduce) {
+  .card-interactive, .card-interactive:hover, .card-interactive:active { translate: none; }
+}
+.card:has(.card-link:focus-visible) { outline: 2px solid var(--tk-ring); outline-offset: 2px; }
+.card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.card-link:focus-visible { outline: none; }
+
+/* Destaque com borda colorida (plano recomendado, item ativo). */
+.card-highlight { border-color: var(--tk-primary); box-shadow: 0 0 0 1px var(--tk-primary), var(--tk-shadow-lg); }
+
+/* Caixa de ícone para cartões de recurso. */
+.icon-box {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--size, 2.5rem);
+  height: var(--size, 2.5rem);
+  color: var(--tk-primary-soft-fg);
+  background: var(--tk-primary-soft);
+  border-radius: var(--tk-radius-lg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tk-primary) 14%, transparent);
+}
+.icon-box > svg { width: 55%; height: 55%; }
+.icon-box-lg { --size: 3rem; border-radius: var(--tk-radius-xl); }
+.icon-box-solid { color: var(--tk-on-primary); background: var(--tk-primary); box-shadow: var(--tk-shadow-sm); }
+.icon-box-neutral { color: var(--tk-fg); background: var(--tk-surface-2); box-shadow: inset 0 0 0 1px var(--tk-border); }

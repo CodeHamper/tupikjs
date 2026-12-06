@@ -12,6 +12,7 @@ function harness(files: Record<string, string>, app = notesApp()) {
     deps: {
       cwd: '/work',
       stdout: (line: string) => { lines.push(line); },
+      stderr: (line: string) => { lines.push(line); },
       loadModule: async () => ({ default: app }),
       readFile: async (path: string) => {
         const value = files[path];

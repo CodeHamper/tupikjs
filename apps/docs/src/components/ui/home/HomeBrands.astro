@@ -1,0 +1,84 @@
+---
+import T from '../../T.astro';
+import { brands } from '../../../data/ui/home';
+import { l } from '../../../data/i18n';
+
+const text = {
+  eyebrow: l('Theming', 'Temas'),
+  title: l('Your brand in one attribute.', 'Sua marca num atributo.'),
+  lead: l(
+    'Palettes are generated in OKLCH from a hue, so contrast holds in light and dark. Try it: this whole page follows.',
+    'As paletas nascem em OKLCH a partir de um matiz, então o contraste se mantém no claro e no escuro. Experimente: a página inteira acompanha.',
+  ),
+  code: '<html data-brand="violet" data-theme="dark">',
+  invoice: l('Invoice #2041', 'Fatura #2041'),
+  paid: l('Paid', 'Paga'),
+  due: l('Due on Dec 12', 'Vence em 12 de dez.'),
+  pay: l('Send reminder', 'Enviar lembrete'),
+  view: l('View', 'Ver'),
+  progress: l('Collected this month', 'Recebido no mês'),
+};
+---
+
+<section class="section bg-dots">
+  <div class="container split">
+    <div class="stack stack-lg" data-motion="fade-up">
+      <p class="eyebrow"><T en={text.eyebrow.en} pt={text.eyebrow.pt} /></p>
+      <h2 class="headline"><T en={text.title.en} pt={text.title.pt} /></h2>
+      <p class="lead"><T en={text.lead.en} pt={text.lead.pt} /></p>
+      <div class="cluster ui-home-brand-row" role="group" aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
+        {
+          brands.map((brand) => (
+            <button
+              class="btn btn-sm ui-home-brand-chip"
+              type="button"
+              data-brand-set={brand.id}
+              aria-label={brand.label.en}
+              data-aria-en={brand.label.en}
+              data-aria-pt={brand.label.pt}
+              data-title-en={brand.label.en}
+              data-title-pt={brand.label.pt}
+              title={brand.label.en}
+              aria-pressed={brand.id === 'signal' ? 'true' : 'false'}
+            >
+              <span class="ui-home-brand-dot" data-brand={brand.id} aria-hidden="true"></span>
+            </button>
+          ))
+        }
+      </div>
+      <code class="ui-home-brand-code">{text.code}</code>
+    </div>
+    <div class="stack" data-motion="fade-up" data-motion-delay="150">
+      <div class="card card-elevated">
+        <div class="card-header">
+          <h3 class="card-title"><T en={text.invoice.en} pt={text.invoice.pt} /></h3>
+          <span class="badge badge-success badge-dot"><T en={text.paid.en} pt={text.paid.pt} /></span>
+        </div>
+        <div class="card-body stack">
+          <div class="stat">
+            <span class="stat-label"><T en={text.progress.en} pt={text.progress.pt} /></span>
+            <span class="stat-value">$18,240</span>
+          </div>
+          <div class="progress" role="progressbar" aria-valuenow="72" aria-valuemin="0" aria-valuemax="100" style="--value: 72%"></div>
+          <p class="text-sm text-muted"><T en={text.due.en} pt={text.due.pt} /></p>
+        </div>
+        <div class="card-footer cluster cluster-end">
+          <button class="btn btn-ghost btn-sm" type="button"><T en={text.view.en} pt={text.view.pt} /></button>
+          <button class="btn btn-primary btn-sm" type="button"><T en={text.pay.en} pt={text.pay.pt} /></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  // Troca a marca da página inteira (só nesta vitrine; não é salva).
+  document.addEventListener('click', function (event) {
+    var button = event.target instanceof Element ? event.target.closest('[data-brand-set]') : null;
+    if (!button) return;
+    document.documentElement.dataset.brand = button.getAttribute('data-brand-set');
+    document.querySelectorAll('[data-brand-set]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b === button ? 'true' : 'false');
+    });
+  });
+</script>

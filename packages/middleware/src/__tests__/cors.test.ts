@@ -167,4 +167,10 @@ describe('cors — hardening', () => {
     const pre = await app.fetch(preflight(ORIGIN));
     expect(pre.headers.get('vary')).toContain('origin');
   });
+
+  it('passes a network-error response (status 0) through without a 500', async () => {
+    const { app } = harness(cors({ origin: [ORIGIN] }), () => Response.error());
+    const response = await app.fetch(request('/', { headers: { origin: ORIGIN } }));
+    expect(response.type).toBe('error');
+  });
 });

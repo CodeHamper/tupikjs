@@ -370,3 +370,42 @@ describe('@tupik/node WebSocket upgrade', () => {
     ws.close();
   });
 });
+
+describe('@tupik/node — WebSocket frame parsing', () => {
+  it('parses a large frame that arrives in many small reads', async () => {
+    const size = 24 * 1024 * 1024;
+    let received = -1;
+    const app = createApp().register(
+      createModule('', { access: 'public' }).get('/ws', {
+        handler: (ctx) =>
+          upgradeWebSocket(
+            ctx,
+            {
+              message: (ws, data) => {
+                received = (data as Uint8Array).byteLength;
+                ws.send('size ' + received);
+              },
+            },
+            { maxPayload: size },
+          ),
+      }),
+    );
+    const server = serve(app, { port: 0 });
+    servers.push(server);
+    await once(server, 'listening');
+    const port = (server.address() as { port: number }).port;
+    const { socket } = await rawSocket(port);
+    const header = Buffer.alloc(10);
+    header[0] = 0x82;
+    header[1] = 0x80 | 127;
+    header.writeBigUInt64BE(BigInt(size), 2);
+    const mask = Buffer.from([1, 2, 3, 4]);
+    const body = Buffer.alloc(size, 7);
+    for (let i = 0; i < size; i++) body[i] = (body[i] ?? 0) ^ (mask[i & 3] ?? 0);
+    const frame = Buffer.concat([header, mask, body]);
+    for (let offset = 0; offset < frame.byteLength; offset += 16 * 1024) socket.write(frame.subarray(offset, offset + 16 * 1024));
+    // Só correção: um limite de tempo aqui não separa o parser quadrático do linear com a cobertura ligada.
+    await vi.waitFor(() => expect(received).toBe(size), { timeout: 20_000 });
+    socket.destroy();
+  }, 30_000);
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createApp, createModule } from '@tupik/core';
+import { classify, createApp, createModule } from '@tupik/core';
 import { formatFuzzReport, fuzz } from '../index.js';
 import { notesApp, principals } from './fixtures.js';
 
@@ -16,6 +16,18 @@ describe('fuzz', () => {
     expect(report.ok).toBe(true);
     expect(report.routes).toBe(5);
     expect(report.cases).toBeGreaterThan(40);
+  });
+
+  it('varies the captures of wildcard routes too', async () => {
+    const files = createModule('/files').get('/*path', {
+      access: 'public',
+      handler: (ctx) => {
+        if (String(ctx.params['path']).length > 1000) throw new Error('too long for the handler');
+        return { ok: true };
+      },
+    });
+    const report = await fuzz(createApp().register(files), { seed: 1, runs: 100 });
+    expect(report.failures.some((f) => f.reason === 'server-error' && f.case.includes('params.path'))).toBe(true);
   });
 
   it('is deterministic for a seed', async () => {
@@ -40,6 +52,17 @@ describe('fuzz', () => {
     expect(reasons).toContain('cross-access');
     expect(reasons).toContain('leaked-field');
     expect(report.failures.find((f) => f.reason === 'leaked-field')?.detail).toBe('diagnosis (health) sent to principals.other');
+  });
+
+  it('reports classified fields that leak in an error response', async () => {
+    const error = { '~standard': { version: 1 as const, vendor: 'test', validate: (value: unknown) => ({ value }) } };
+    const app = createApp().register(createModule('/tokens').post('/', {
+      access: 'public',
+      schema: { response: { 200: classify(error, { token: 'secret' }) } },
+      handler: (ctx) => ctx.status(400).json({ error: 'bad input', token: 'leaked' }),
+    }));
+    const report = await fuzz(app, { principals, seed: 1, runs: 1 });
+    expect(report.failures.find((f) => f.reason === 'leaked-field')?.detail).toBe('token (secret) sent to an anonymous request');
   });
 
   it('tries ids of other principals on owner routes', async () => {

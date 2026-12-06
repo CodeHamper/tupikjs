@@ -22,7 +22,7 @@ if (page === undefined) {
   title={l(`${page.title.en} · Tupik docs`, `${page.title.pt} · Documentação Tupik`)}
   description={page.description}
   path={`/docs/${page.slug}/`}
-  current="docs"
+  current={page.slug === 'pages' ? 'pages' : 'docs'}
 >
   <DocsShell page={page}>
     <DocsToc slot="toc" />

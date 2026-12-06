@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from '@tupik/core';
 import { applyHeaders, mergeVary } from './headers.js';
 import type { HeaderEntries } from './headers.js';
+import { checkNumber } from './numeric-options.js';
 
 export type CorsOrigin = string | readonly string[] | ((origin: string) => boolean);
 
@@ -78,7 +79,7 @@ export function cors<TDeps extends Record<string, unknown> = Record<string, unkn
   const exposed = options.exposedHeaders !== undefined && options.exposedHeaders.length > 0
     ? options.exposedHeaders.join(',')
     : undefined;
-  const maxAge = options.maxAge === undefined ? undefined : String(Math.floor(options.maxAge));
+  const maxAge = options.maxAge === undefined ? undefined : String(Math.floor(checkNumber('cors', 'maxAge', options.maxAge)));
 
   return async (ctx, next) => {
     const headers = ctx.req.headers;

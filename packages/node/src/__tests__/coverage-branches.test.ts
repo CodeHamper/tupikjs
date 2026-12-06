@@ -150,8 +150,23 @@ describe('@tupik/node — error handling edges', () => {
       });
       expect(result).toEqual({ status: 200, failed: true });
       await vi.waitFor(() => expect(logged).toHaveBeenCalled());
-      expect(logged.mock.calls[0]?.[0]).toBe('[@tupik/node] unhandled error');
+      expect(logged.mock.calls[0]).toEqual(['[@tupik/node] unhandled error: Error']);
     } finally { await stop(server); }
+  });
+
+  it('logs the error name only, never its message', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { server, base } = await start({
+      fetch: async () => { throw new Error('card 4111 1111 1111 1111'); },
+    });
+    try {
+      await fetch(base);
+      await vi.waitFor(() => expect(logged).toHaveBeenCalled());
+      expect(logged.mock.calls.flat().map(String).join(' ')).not.toContain('4111');
+    } finally {
+      logged.mockRestore();
+      await stop(server);
+    }
   });
 
   it('still answers 500 when the error reporter itself throws', async () => {

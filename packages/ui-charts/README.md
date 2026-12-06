@@ -1,0 +1,179 @@
+# @tupik/ui-charts
+
+Charts for Tupik UI: line, area, bar, donut, pie, gauge and sparkline as a zero-dependency custom element. Each chart is drawn from a plain HTML `<table>` placed inside it, so the data stays readable without JavaScript, and the colors come from the Tupik theme tokens.
+
+- Documentation: https://tupik.org/ui/docs/charts/
+- Part of [Tupik UI](https://tupik.org/ui/) (`@tupik/ui`); it is optional and loads on its own.
+
+## Install
+
+Via npm (bundlers, build tools):
+
+```bash
+npm install @tupik/ui-charts
+```
+
+```js
+import '@tupik/ui-charts';        // dist/charts.js, registers <tk-chart> and <tk-sparkline>
+import '@tupik/ui-charts/css';    // dist/charts.css
+```
+
+Via a plain `<link>` and `<script>` (no build step):
+
+```html
+<link rel="stylesheet" href="https://tupik.org/ui/assets/charts.css">
+<script type="module" src="https://tupik.org/ui/assets/charts.js"></script>
+```
+
+The table is the data source. The element draws an SVG next to it and hides the table visually, but keeps it for screen readers and for copying.
+
+## Chart types
+
+The first column holds the labels and each other column is one series. The `type` attribute chooses the chart.
+
+### Line
+
+```html
+<tk-chart type="line" label="Visits per month">
+  <table>
+    <thead><tr><th>Month</th><th>Visits</th></tr></thead>
+    <tbody>
+      <tr><td>Jan</td><td>1200</td></tr>
+      <tr><td>Feb</td><td>1850</td></tr>
+      <tr><td>Mar</td><td>1640</td></tr>
+    </tbody>
+  </table>
+</tk-chart>
+```
+
+Lines are smoothed by default; add `curve="linear"` for straight segments. Add `legend` to show the series names and `format="compact"` for values such as 1.2K.
+
+### Area
+
+Same markup as the line chart, with `type="area"`. Each series is filled from the line down to the baseline. Use `stacked` to stack the series.
+
+```html
+<tk-chart type="area" stacked label="Traffic by channel">
+  <table>...</table>
+</tk-chart>
+```
+
+### Bar
+
+Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `stacked` to stack the series; without `stacked` the series are grouped side by side.
+
+```html
+<tk-chart type="bar" colors="success danger" legend label="Orders">
+  <table>
+    <thead><tr><th>Week</th><th>Delivered</th><th>Returned</th></tr></thead>
+    <tbody>
+      <tr><td>W1</td><td>42</td><td>3</td></tr>
+      <tr><td>W2</td><td>51</td><td>5</td></tr>
+    </tbody>
+  </table>
+</tk-chart>
+```
+
+### Donut and pie
+
+The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center; `type="pie"` draws a full disc.
+
+```html
+<tk-chart type="donut" label="Traffic sources">
+  <table>
+    <thead><tr><th>Source</th><th>Share</th></tr></thead>
+    <tbody>
+      <tr><td>Search</td><td>48</td></tr>
+      <tr><td>Social</td><td>32</td></tr>
+      <tr><td>Direct</td><td>20</td></tr>
+    </tbody>
+  </table>
+</tk-chart>
+```
+
+### Gauge
+
+A single value on a scale. It takes the value from the `value` attribute and the scale from `min` and `max`; there is no table.
+
+```html
+<tk-chart type="gauge" value="72" min="0" max="100" label="Goal completed"></tk-chart>
+```
+
+### Sparkline
+
+A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is the same as `<tk-chart type="sparkline">`.
+
+```html
+<tk-sparkline label="Last 7 days">
+  <table>
+    <tbody>
+      <tr><td>Mon</td><td>12</td></tr>
+      <tr><td>Tue</td><td>18</td></tr>
+      <tr><td>Wed</td><td>15</td></tr>
+    </tbody>
+  </table>
+</tk-sparkline>
+```
+
+## Attributes
+
+| Attribute | Applies to | Values | Default |
+| --- | --- | --- | --- |
+| `type` | all | `line`, `area`, `bar`, `donut`, `pie`, `gauge`, `sparkline` | `line` |
+| `label` | all | Text for the accessible name and the summary | Empty |
+| `height` | all | Pixels, from 24 to 1000 | 280 (gauge 180, sparkline 48) |
+| `layout` | bar | `vertical`, `horizontal` | `vertical` |
+| `stacked` | area, bar | Boolean attribute | Grouped or separate |
+| `curve` | line, area | `smooth`, `linear` | `smooth` |
+| `format` | all | `number`, `compact`, `percent`, `currency` | `number` |
+| `currency` | format `currency` | ISO code, such as `BRL` or `USD` | `USD` |
+| `legend` | all but gauge | Boolean attribute | Off |
+| `colors` | all | Space-separated palette names: `brand`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` | Tokens `--tk-chart-1` to `--tk-chart-8` in order |
+| `area` | line | Boolean attribute, fills the series under the line | Off |
+| `min`, `max` | gauge | Numbers | 0 and 100 |
+| `value` | gauge | Number | 0 |
+| `values` | all | Comma or space-separated numbers, when there is no table | None |
+
+Numbers in the table may use `1,234.56` or `1.234,56`; the element reads both, as well as values with currency symbols and percent signs.
+
+## Data sources
+
+The element looks for data in this order:
+
+1. `values` attribute: a list of numbers for a single series.
+2. `value` attribute: only for `type="gauge"`.
+3. A `<script type="application/json">` child, for data built by a server or script.
+4. The child `<table>`, which is the normal case.
+
+Dates in the first column are shown with the page language. ISO labels such as `2026-03` or `2026-03-15` are formatted automatically.
+
+## Theming
+
+Each series uses the tokens `--tk-chart-1` to `--tk-chart-8`, defined in `charts.css` for light and dark themes. Change them in your own CSS to match a brand:
+
+```css
+:root {
+  --tk-chart-1: #165a84;
+  --tk-chart-2: #2889c6;
+}
+```
+
+The `colors` attribute picks named palette entries instead, so the same chart follows the theme when it changes. Helper classes are included: `.chart-card`, `.chart-card-head`, `.chart-card-title`, `.chart-card-meta` and `.chart-legend`.
+
+Charts redraw when their size changes (ResizeObserver) and when the table content changes (MutationObserver). Animations are drawn in only when the user has not asked for reduced motion.
+
+## Accessibility
+
+- Each chart has `role="img"` with an `aria-label` that summarizes the type, the number of points, the first and last values and the maximum.
+- The table stays in the document for screen readers and is visually hidden once the chart is drawn.
+- Points and slices take keyboard focus. Arrow keys move between points, Home and End jump to the first and last, and Escape hides the tooltip.
+- The tooltip itself is `aria-hidden`. When the keyboard moves focus, the value of the current point (title and one line per series) goes to a visually hidden `aria-live="polite"` region, so screen readers announce it. Pointer movement does not announce, to keep the queue quiet.
+- Tooltips and legends use `textContent`, so table data is never interpreted as HTML.
+
+## Browser support
+
+Modern evergreen browsers with custom elements, ResizeObserver and `Intl.NumberFormat`. Without JavaScript the table still shows the data.
+
+## License
+
+MIT

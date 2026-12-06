@@ -246,4 +246,14 @@ describe('jwt hardening', () => {
     const proto = await signJwt({ exp }, SECRET, { header: { kid: 'toString' } });
     await expect(verifyJwt(proto, keys)).resolves.toEqual({ valid: false, reason: 'Unknown key id' });
   });
+
+  it('answers a rejected token with a generic message, not the exact failure reason', async () => {
+    const expired = await signJwt({ exp: 1_000 }, SECRET);
+    const { app, calls } = harness(jwt({ secret: SECRET }));
+    const response = await app.fetch(bearer(expired));
+    await expectUnauthorized(response.clone());
+    const body = (await response.json()) as { message: string };
+    expect(body.message).toBe('Invalid token');
+    expect(calls()).toBe(0);
+  });
 });

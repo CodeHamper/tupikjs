@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fluxo: cobrança e caixa sem planilha</title>
+  <meta name="description" content="Fluxo junta cobranças, contas a pagar e caixa num painel só, para pequenas empresas.">
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+  <link rel="stylesheet" href="/ui/assets/motion.css">
+  <script src="/ui/assets/motion.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <div class="banner">
+    <span>Novo: conciliação automática com Pix já está disponível.</span>
+    <a href="#recursos">Ver como funciona</a>
+  </div>
+
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="navbar-brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="navbar-links" aria-label="Principal">
+        <a class="nav-link" href="#recursos">Recursos</a>
+        <a class="nav-link" href="#precos">Preços</a>
+        <a class="nav-link" href="#clientes">Clientes</a>
+        <a class="nav-link" href="#duvidas">Dúvidas</a>
+      </nav>
+      <div class="navbar-actions">
+        <button class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Alternar tema">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+        </button>
+        <a class="btn btn-ghost hidden sm:inline-flex" href="login.html">Entrar</a>
+        <a class="btn btn-primary" href="#precos">Testar grátis</a>
+        <details class="navbar-mobile">
+          <summary class="btn btn-ghost btn-icon" aria-label="Abrir menu">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </summary>
+          <nav class="navbar-mobile-panel" aria-label="Principal (celular)">
+            <a class="nav-link" href="#recursos">Recursos</a>
+            <a class="nav-link" href="#precos">Preços</a>
+            <a class="nav-link" href="#clientes">Clientes</a>
+            <a class="nav-link" href="#duvidas">Dúvidas</a>
+            <a class="btn btn-secondary mt-2" href="login.html">Entrar</a>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <!-- Herói -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="container grid gap-12 lg:grid-cols-2 lg:items-center">
+        <div class="hero-content" data-motion="fade-up">
+          <a class="pill" href="#recursos"><span class="badge badge-brand">Novo</span>Conciliação bancária em um clique</a>
+          <h1 class="display">Saiba o que entrou, o que vence e o que sobrou.</h1>
+          <p class="lead">O Fluxo põe cobranças, contas a pagar e o caixa do dia num painel só. A equipe para de copiar números entre planilhas e passa a decidir.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#precos">Começar grátis por 14 dias</a>
+            <a class="btn btn-lg" href="#recursos">
+              Ver uma demonstração
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+          <p class="hero-note">Sem cartão de crédito. Cancele quando quiser.</p>
+        </div>
+
+        <div class="screenshot" aria-label="Prévia do painel do Fluxo">
+          <div>
+            <div class="browser-bar"><i></i><i></i><i></i></div>
+            <div class="p-5 stack">
+              <div class="stat-group">
+                <div class="stat"><span class="stat-label">Recebido</span><span class="stat-value">R$ 48.230</span><span class="stat-footer"><span class="stat-delta" data-trend="up">12,4%</span></span></div>
+                <div class="stat"><span class="stat-label">A receber nesta semana</span><span class="stat-value">R$ 12.910</span><span class="stat-footer">38 cobranças abertas</span></div>
+              </div>
+              <div class="card card-compact">
+                <div class="card-body">
+                  <p class="text-sm font-semibold">Entradas nas últimas 8 semanas</p>
+                  <div class="bars mt-4" style="--h: 9rem" role="img" aria-label="Barras com as entradas semanais">
+                    <span style="--v: .42" data-label="S1"></span>
+                    <span style="--v: .58" data-label="S2"></span>
+                    <span style="--v: .51" data-label="S3"></span>
+                    <span style="--v: .72" data-label="S4"></span>
+                    <span style="--v: .66" data-label="S5"></span>
+                    <span style="--v: .81" data-label="S6"></span>
+                    <span style="--v: .77" data-label="S7"></span>
+                    <span style="--v: .95" data-label="S8"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clientes -->
+    <section class="section-sm" id="clientes" aria-label="Clientes">
+      <div class="container stack">
+        <p class="eyebrow section-header-center">Usado por 2.300 pequenas empresas</p>
+        <div class="logo-cloud">
+          <span>Studio Lume</span>
+          <span>Oficina Norte</span>
+          <span>Casa Brisa</span>
+          <span>Padaria Aurora</span>
+          <span>Clínica Vale</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recursos -->
+    <section class="section" id="recursos">
+      <div class="container">
+        <div class="section-header section-header-center">
+          <span class="eyebrow">Recursos</span>
+          <h2 class="headline">Um painel para o dinheiro que se movimenta</h2>
+          <p class="lead">Menos abas, menos cópias e uma visão clara do que precisa de atenção hoje.</p>
+        </div>
+        <div class="bento" data-stagger="fade-up">
+          <article class="card bento-wide">
+            <div class="card-body stack">
+              <span class="icon-box icon-box-solid"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></span>
+              <h3 class="title">Cobre com link e receba por Pix ou cartão</h3>
+              <p class="text-muted">Envie o link de pagamento pelo WhatsApp ou e-mail. Quando o cliente paga, a cobrança fecha sozinha e o valor entra no seu caixa.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-body stack">
+              <span class="icon-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+              <h3 class="title">Conciliação automática</h3>
+              <p class="text-muted">Os lançamentos do banco são ligados às cobranças que pagam. Você revisa só as exceções.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-body stack">
+              <span class="icon-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M17 7.5c-1-1.2-2.6-1.8-5-1.8-3 0-5 1.3-5 3.5 0 4.8 10 2.2 10 7 0 2.2-2 3.6-5 3.6-2.5 0-4.2-.8-5-2"/></svg></span>
+              <h3 class="title">Previsão de caixa</h3>
+              <p class="text-muted">Veja o saldo dos próximos 60 dias, com contas a pagar e a receber já no calendário.</p>
+            </div>
+          </article>
+          <article class="card bento-half">
+            <div class="card-body stack">
+              <span class="icon-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg></span>
+              <h3 class="title">Sua equipe, com os limites certos</h3>
+              <p class="text-muted">Dê ao contador acesso só para leitura e ao caixa apenas a tela de pagamentos.</p>
+            </div>
+          </article>
+          <article class="card bento-half">
+            <div class="card-body stack">
+              <span class="icon-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>
+              <h3 class="title">Exportação para o contador</h3>
+              <p class="text-muted">Um clique gera o arquivo com cobranças, tarifas e recibos, pronto para o fechamento do mês.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Números -->
+    <section class="section-inverse section-sm">
+      <div class="container">
+        <div class="stat-group">
+          <div class="metric"><strong>2.300</strong><span>pequenas empresas</span></div>
+          <div class="metric"><strong>R$ 0</strong><span>taxa de implantação</span></div>
+          <div class="metric"><strong>4 min</strong><span>tempo médio até a primeira cobrança</span></div>
+          <div class="metric"><strong>99,9%</strong><span>disponibilidade nos últimos 12 meses</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Preços -->
+    <section class="section" id="precos">
+      <div class="container">
+        <div class="section-header section-header-center">
+          <span class="eyebrow">Preços</span>
+          <h2 class="headline">Pague pelo tamanho do seu negócio</h2>
+          <p class="lead">Todos os planos incluem clientes ilimitados. Troque de plano quando quiser.</p>
+        </div>
+        <div class="grid gap-6 md:grid-cols-3" data-stagger="fade-up">
+          <article class="card price-card">
+            <div class="stack stack-sm">
+              <h3 class="price-name">Início</h3>
+              <p class="price-amount"><strong>R$ 79</strong><span>/ mês</span></p>
+              <p class="text-sm text-muted">Para autônomos e microempresas.</p>
+            </div>
+            <ul class="check-list">
+              <li>Até 50 cobranças por mês</li>
+              <li>Links de pagamento por Pix e cartão</li>
+              <li>Fluxo de caixa básico</li>
+            </ul>
+            <a class="btn btn-block" href="login.html">Começar grátis</a>
+          </article>
+          <article class="card price-card price-featured" data-label="Mais escolhido">
+            <div class="stack stack-sm">
+              <h3 class="price-name">Crescer</h3>
+              <p class="price-amount"><strong>R$ 199</strong><span>/ mês</span></p>
+              <p class="text-sm text-muted">Para equipes que fecham o mês todo mês.</p>
+            </div>
+            <ul class="check-list">
+              <li>Cobranças ilimitadas</li>
+              <li>Conciliação automática</li>
+              <li>Previsão de caixa de 60 dias</li>
+              <li>Três usuários na equipe</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="login.html">Começar grátis</a>
+          </article>
+          <article class="card price-card">
+            <div class="stack stack-sm">
+              <h3 class="price-name">Escala</h3>
+              <p class="price-amount"><strong>R$ 449</strong><span>/ mês</span></p>
+              <p class="text-sm text-muted">Para várias unidades e contas.</p>
+            </div>
+            <ul class="check-list">
+              <li>Várias empresas num único login</li>
+              <li>Permissões por pessoa da equipe</li>
+              <li>Suporte prioritário</li>
+            </ul>
+            <a class="btn btn-block" href="#duvidas">Falar com vendas</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Depoimentos -->
+    <section class="section-muted section-sm">
+      <div class="container grid gap-6 md:grid-cols-2">
+        <figure class="card testimonial">
+          <div class="stars" aria-label="5 estrelas">
+            <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
+          </div>
+          <blockquote>“Antes eu perdia uma sexta-feira inteira com os livros. Agora o painel me mostra quem deve, e eu ligo só para essas pessoas.”</blockquote>
+          <figcaption class="person">
+            <span class="avatar">CS</span>
+            <span><span class="person-name block">Carla Souza</span><span class="person-meta block">Dona do Studio Lume</span></span>
+          </figcaption>
+        </figure>
+        <figure class="card testimonial">
+          <div class="stars" aria-label="5 estrelas">
+            <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
+          </div>
+          <blockquote>“A conciliação economizou umas seis horas do contador por mês. Os números batem na primeira tentativa.”</blockquote>
+          <figcaption class="person">
+            <span class="avatar">RM</span>
+            <span><span class="person-name block">Rafael Mendes</span><span class="person-meta block">Gerente da Oficina Norte</span></span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="duvidas">
+      <div class="container grid gap-10 lg:grid-cols-3">
+        <div class="stack stack-sm">
+          <span class="eyebrow">Dúvidas</span>
+          <h2 class="headline">Perguntas antes de começar</h2>
+          <p class="text-muted">Não achou a resposta? <a href="#">Fale com a nossa equipe</a>.</p>
+        </div>
+        <div class="accordion accordion-card lg:col-span-2">
+          <details open>
+            <summary>Preciso trocar de banco?</summary>
+            <p class="accordion-body">Não. Você conecta a conta que já usa. O Fluxo lê os lançamentos e não movimenta dinheiro.</p>
+          </details>
+          <details>
+            <summary>O contador pode ver os dados?</summary>
+            <p class="accordion-body">Sim. Convide-o com acesso só para leitura e exporte o arquivo do mês sempre que precisar.</p>
+          </details>
+          <details>
+            <summary>O que acontece depois dos 14 dias grátis?</summary>
+            <p class="accordion-body">Você escolhe um plano. Se não escolher, a conta passa a ser só de leitura e nenhum dado é apagado.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chamada final -->
+    <section class="section">
+      <div class="container">
+        <div class="cta-band cta-band-brand">
+          <h2 class="headline">Feche o mês no painel, não numa planilha.</h2>
+          <p class="lead">A configuração leva cerca de 4 minutos. Traga suas últimas notas e a gente cuida do resto.</p>
+          <div class="hero-actions justify-center">
+            <a class="btn btn-inverse btn-lg" href="#precos">Começar grátis por 14 dias</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="stack stack-sm">
+        <a class="navbar-brand" href="#">
+          <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+          Fluxo
+        </a>
+        <p class="text-muted text-sm">Cobrança e caixa para pequenas empresas.</p>
+      </div>
+      <nav class="footer-links" aria-label="Produto">
+        <p class="footer-title">Produto</p>
+        <a href="#recursos">Recursos</a>
+        <a href="#precos">Preços</a>
+        <a href="#duvidas">Dúvidas</a>
+      </nav>
+      <nav class="footer-links" aria-label="Empresa">
+        <p class="footer-title">Empresa</p>
+        <a href="#">Sobre</a>
+        <a href="#">Blog</a>
+        <a href="#">Contato</a>
+      </nav>
+      <nav class="footer-links" aria-label="Legal">
+        <p class="footer-title">Legal</p>
+        <a href="#">Privacidade</a>
+        <a href="#">Termos</a>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 Fluxo. Todos os direitos reservados.</span>
+    </div>
+  </footer>
+</body>
+</html>

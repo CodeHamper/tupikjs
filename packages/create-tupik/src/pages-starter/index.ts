@@ -1,0 +1,158 @@
+import { TUPIK_RANGE } from '../templates.js';
+import type { FileMap } from '../templates.js';
+import { blogFiles } from './blog.js';
+import { docsFiles } from './docs.js';
+import { landingFiles } from './landing.js';
+import { SHARED_FILES } from './shared.js';
+
+export const PAGES_TEMPLATE = 'pages';
+
+export const PAGES_THEMES = ['landing', 'blog', 'docs'] as const;
+
+export type PagesTheme = (typeof PAGES_THEMES)[number];
+
+export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
+
+/**
+ * `@tupik/pages`, `@tupik/ui` and `@tupik/ui-blocks` are not on npm yet; the range is their current workspace version
+ * (a test pins it), so it moves with them once they are published.
+ */
+export const PREVIEW_RANGE = '^0.0.0';
+
+export const PAGES_NOTICE =
+  'Note: @tupik/pages is a preview and not on npm yet (neither are @tupik/ui and @tupik/ui-blocks).\n' +
+  'npm install will work once they are published; until then link them from a checkout of the Tupik repository.\n';
+
+export function isPagesTheme(value: string): value is PagesTheme {
+  return (PAGES_THEMES as readonly string[]).includes(value);
+}
+
+const THEME_FILES: Readonly<Record<PagesTheme, (brand: string) => FileMap>> = {
+  landing: landingFiles,
+  blog: blogFiles,
+  docs: docsFiles,
+};
+
+const THEME_SUMMARY: Readonly<Record<PagesTheme, string>> = {
+  landing: 'a SaaS landing page: hero, features, pricing with a billing toggle island, FAQ, and an authenticated account page',
+  blog: 'a blog: a post list and a post page loaded from a typed array (author email is pii, editor notes are secret)',
+  docs: 'a documentation site: sidebar, article, previous/next links and a feedback island',
+};
+
+/** "my-site" -> "My Site": the brand shown in the navbar and footer. */
+function toBrand(name: string): string {
+  return name
+    .replace(/^@[^/]+\//, '')
+    .split(/[-_.~]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+function json(value: unknown): string {
+  return JSON.stringify(value, null, 2) + '\n';
+}
+
+function packageJson(name: string): string {
+  return json({
+    name,
+    version: '0.0.0',
+    private: true,
+    type: 'module',
+    scripts: {
+      dev: 'vite',
+      build: 'vite build',
+      start: 'node --import tsx src/node.ts',
+      test: 'vitest run',
+      typecheck: 'tsc --noEmit',
+    },
+    engines: { node: '>=22.12' },
+    dependencies: {
+      '@tupik/core': TUPIK_RANGE,
+      '@tupik/node': TUPIK_RANGE,
+      '@tupik/pages': PREVIEW_RANGE,
+      '@tupik/ui': PREVIEW_RANGE,
+      '@tupik/ui-blocks': PREVIEW_RANGE,
+      preact: '^10.27.0',
+      zod: '^4.6.7',
+    },
+    devDependencies: {
+      '@types/node': '^22.0.0',
+      tsx: '^4.23.15',
+      typescript: '^5.6.0',
+      vite: '^8.4.1',
+      vitest: '^5.1.2',
+    },
+  });
+}
+
+function tsconfig(): string {
+  return json({
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'ESNext',
+      moduleResolution: 'Bundler',
+      lib: ['ES2023', 'DOM', 'DOM.Iterable'],
+      jsx: 'react-jsx',
+      jsxImportSource: 'preact',
+      types: ['@tupik/pages/virtual', 'vite/client', 'node'],
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      exactOptionalPropertyTypes: true,
+      noImplicitOverride: true,
+      isolatedModules: true,
+      noEmit: true,
+      skipLibCheck: true,
+    },
+    include: ['src', 'test'],
+  });
+}
+
+function readme(name: string, theme: PagesTheme): string {
+  return `# ${name}
+
+A [Tupik Pages](https://tupik.org/docs/pages/) site with the \`${theme}\` theme: ${THEME_SUMMARY[theme]}.
+Preact renders on the server, islands hydrate only where a page uses one, and the styles are [Tupik UI](https://tupik.org/ui/).
+
+> **Preview.** \`@tupik/pages\`, \`@tupik/ui\` and \`@tupik/ui-blocks\` are not on npm yet, so \`npm install\` works only
+> once they are published (or when they are linked from a checkout of the Tupik repository).
+
+\`\`\`sh
+npm install
+npm run dev     # Vite dev server
+npm run build   # dist/client + dist/server/server.mjs
+npm start       # serve the build on Node.js (PORT, default 3000)
+npm test
+\`\`\`
+
+## Layout
+
+- \`src/pages\`: every file is a GET route. Each page declares \`access\` (a page without it does not compile); a data page
+  also declares \`props\` and a \`load\`, and fields marked \`secret\` in \`props\` never reach the HTML.
+- \`src/islands\`: interactive components wrapped in \`island(...)\`; their props are public JSON.
+- \`src/components\`, \`src/data\`, \`src/config.ts\`: the layout, the content in typed arrays and the site settings.
+- \`src/app.ts\` (the app), \`src/server.ts\` (Vite and Workers entry), \`src/client.ts\` (hydration), \`src/node.ts\` (Node entry).
+
+\`authenticate\` in \`src/site.ts\` is a demo: a \`session=demo\` cookie is "Ana". Replace it with a real session lookup.
+`;
+}
+
+const GITIGNORE = `node_modules
+dist
+.wrangler
+.dev.vars
+.env
+*.log
+`;
+
+/** Build every file of the Pages starter in memory; writing is the CLI's job. */
+export function renderPages(theme: PagesTheme, name: string): FileMap {
+  return {
+    'package.json': packageJson(name),
+    'tsconfig.json': tsconfig(),
+    'README.md': readme(name, theme),
+    '.gitignore': GITIGNORE,
+    ...SHARED_FILES,
+    ...THEME_FILES[theme](toBrand(name)),
+  };
+}

@@ -76,7 +76,7 @@ describe('create-tupik', () => {
     const c = capture(cwd);
     expect(await run(['my-api', '--template', 'node'], c.io)).toBe(0);
     const dir = join(cwd, 'my-api');
-    expect((await readdir(dir)).sort()).toEqual(['.claude', '.gitignore', 'AGENTS.md', 'README.md', 'llms.txt', 'package.json', 'src', 'tsconfig.json']);
+    expect((await readdir(dir)).sort()).toEqual(['.claude', '.gitignore', 'AGENTS.md', 'README.md', 'contract', 'llms.txt', 'package.json', 'src', 'tsconfig.json']);
     const pkg = await readJson(join(dir, 'package.json'));
     expect(pkg).toMatchObject({ name: 'my-api', type: 'module', private: true });
     expect(pkg['dependencies']).toEqual({ '@tupik/core': '^' + VERSION, '@tupik/node': '^' + VERSION });
@@ -107,7 +107,7 @@ describe('create-tupik', () => {
     const c = capture(cwd);
     expect(await run(['w', '--template=workers'], c.io)).toBe(0);
     const dir = join(cwd, 'w');
-    expect((await readdir(dir)).sort()).toEqual(['.claude', '.gitignore', 'AGENTS.md', 'README.md', 'llms.txt', 'package.json', 'src', 'tsconfig.json', 'wrangler.jsonc']);
+    expect((await readdir(dir)).sort()).toEqual(['.claude', '.gitignore', 'AGENTS.md', 'README.md', 'contract', 'llms.txt', 'package.json', 'src', 'tsconfig.json', 'wrangler.jsonc']);
     const pkg = await readJson(join(dir, 'package.json'));
     expect(pkg['dependencies']).toEqual({ '@tupik/core': '^' + VERSION, '@tupik/edge': '^' + VERSION });
     expect(await readFile(join(dir, 'src/index.ts'), 'utf8')).toContain('createEdgeWorker(');

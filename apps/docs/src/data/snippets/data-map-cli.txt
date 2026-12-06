@@ -1,0 +1,2 @@
+npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md   # «writes .md and .json|grava .md e .json»
+npx tupik data-map ./dist/app.js --strict   # «fails while a route lacks purpose or legal basis|falha enquanto faltar finalidade ou base legal»

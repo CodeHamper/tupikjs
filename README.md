@@ -3,10 +3,13 @@
 [![npm](https://img.shields.io/npm/v/@tupik/core?label=%40tupik%2Fcore)](https://www.npmjs.com/package/@tupik/core)
 [![npm org](https://img.shields.io/badge/npm-%40tupik-cb3837)](https://www.npmjs.com/org/tupik)
 [![license](https://img.shields.io/npm/l/@tupik/core)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-tupik.org-165a84)](https://tupik.org/)
+
+**Website and documentation: [tupik.org](https://tupik.org/)** · [docs](https://tupik.org/docs/) · [Tupik UI](https://tupik.org/ui/)
 
 Tupik is a TypeScript web framework that is secure by construction: every route declares who may call it, validates its input and classifies the sensitive data it handles, so an API does not leak data by omission, even when the code is written by an AI assistant.
 
-**Version 1.0.0** is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The public API follows semver: see the [changelog](CHANGELOG.md).
+Tupik is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The public API follows semver: see the [changelog](CHANGELOG.md).
 
 ## Install
 

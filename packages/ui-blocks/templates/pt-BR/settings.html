@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurações · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação do app">
+      <a class="sidebar-brand" href="dashboard.html">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="sidebar-section">
+        <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Início</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Clientes</a>
+      </nav>
+      <nav class="sidebar-section">
+        <p class="sidebar-label">Conta</p>
+        <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Configurações</a>
+      </nav>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <nav class="breadcrumb" aria-label="Trilha">
+          <a href="dashboard.html">Início</a>
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <span aria-current="page">Configurações</span>
+        </nav>
+      </header>
+
+      <main class="app-content" id="conteudo">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Configurações</h1>
+            <p class="page-description">Gerencie seu perfil, a empresa e como o Fluxo fala com você.</p>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Seções de configurações">
+          <button class="tab" role="tab" aria-selected="true" aria-controls="aba-perfil" id="aba-perfil-btn">Perfil</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="aba-empresa" id="aba-empresa-btn">Empresa</button>
+          <button class="tab" role="tab" aria-selected="false" aria-controls="aba-cobranca" id="aba-cobranca-btn">Cobrança</button>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-3 mt-6">
+          <div class="lg:col-span-2 stack stack-lg">
+            <section class="card" aria-labelledby="titulo-perfil">
+              <form class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="titulo-perfil">Perfil</h2>
+                  <p class="form-section-description">É assim que a sua equipe vê você no Fluxo.</p>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="field">
+                    <label class="label" for="nome">Nome completo</label>
+                    <input class="input" id="nome" type="text" value="Carla Souza" autocomplete="name">
+                  </div>
+                  <div class="field">
+                    <label class="label" for="cargo">Cargo</label>
+                    <select class="select" id="cargo">
+                      <option selected>Proprietária</option>
+                      <option>Gerente</option>
+                      <option>Contador</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="label" for="bio">Apresentação <span class="label-optional">Opcional</span></label>
+                  <textarea class="textarea" id="bio" rows="3" aria-describedby="dica-bio">Cuida da área financeira do Studio Lume.</textarea>
+                  <p class="hint" id="dica-bio">Até 160 caracteres, visível para a equipe.</p>
+                </div>
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">Salvar perfil</button>
+                  <button class="btn btn-ghost" type="reset">Descartar</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="card" aria-labelledby="titulo-avisos">
+              <div class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="titulo-avisos">Avisos</h2>
+                  <p class="form-section-description">Escolha o que precisa da sua atenção e por onde receber.</p>
+                </div>
+                <div class="list list-padded">
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Pagamento recebido</p><p class="text-sm text-muted">Quando um cliente paga uma cobrança</p></div>
+                    <input class="switch" type="checkbox" checked aria-label="E-mail quando um pagamento for recebido">
+                  </div>
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Cobranças atrasadas</p><p class="text-sm text-muted">Todas as manhãs, com resumo</p></div>
+                    <input class="switch" type="checkbox" checked aria-label="E-mail para cobranças atrasadas">
+                  </div>
+                  <div class="list-item">
+                    <div class="list-item-main"><p class="font-semibold text-sm">Novidades do produto</p><p class="text-sm text-muted">No máximo uma vez por mês</p></div>
+                    <input class="switch" type="checkbox" aria-label="E-mail com novidades do produto">
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card" aria-labelledby="titulo-excluir" style="border-color: var(--tk-danger)">
+              <div class="card-body stack">
+                <div class="form-section">
+                  <h2 class="form-section-title" id="titulo-excluir">Excluir conta</h2>
+                  <p class="form-section-description">Seus dados ficam guardados por 30 dias depois da exclusão e depois são removidos de vez.</p>
+                </div>
+                <div>
+                  <button class="btn btn-danger" type="button">Excluir conta</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="stack">
+            <div class="card card-muted">
+              <div class="card-body stack stack-sm">
+                <p class="font-semibold text-sm">Plano: Crescer</p>
+                <p class="text-sm text-muted">Renova em 4 de abril. 3 de 3 vagas da equipe em uso.</p>
+                <div class="progress" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Vagas usadas" style="--value: 100%"></div>
+                <a class="btn btn-sm btn-block mt-1" href="#">Gerenciar plano</a>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

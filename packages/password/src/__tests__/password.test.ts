@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { hash as nodeRsHash, verify as nodeRsVerify } from '@node-rs/argon2';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { argon2idRaw, hashPassword, initPassword, needsRehash, parsePhc, PROFILES, verifyPassword } from '../index.js';
 
 const hex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -8,6 +8,24 @@ const filled = (length: number, value: number): Uint8Array => new Uint8Array(len
 
 /** Small costs keep the suite fast; the OWASP profile runs in the timing test only. */
 const FAST = { memoryCost: 1024, timeCost: 1, parallelism: 1 } as const;
+
+describe('concurrent initPassword', () => {
+  it('a failing load does not drop the module a concurrent good load is still loading', async () => {
+    const good = await readFile(new URL('../../wasm/argon2.wasm', import.meta.url));
+    const loading = initPassword(good);
+    const failing = initPassword(new Uint8Array([0, 1, 2]));
+    await expect(failing).rejects.toThrow();
+    await loading;
+    // The good module is the working one: hashing must not instantiate the wasm again.
+    const instantiate = vi.spyOn(WebAssembly, 'instantiate');
+    try {
+      await argon2idRaw({ password: filled(4, 1), salt: filled(16, 2), hashLength: 32, ...FAST });
+      expect(instantiate).not.toHaveBeenCalled();
+    } finally {
+      instantiate.mockRestore();
+    }
+  });
+});
 
 describe('argon2idRaw (known answers)', () => {
   it('matches the RFC 9106 section 5.3 Argon2id test vector (secret + associated data, 4 lanes)', async () => {
@@ -137,6 +155,19 @@ describe('loading the wasm module', () => {
     await expect(hashPassword('b', FAST)).resolves.toMatch(/^\$argon2id/);
     await initPassword(new Response(bytes));
     await expect(hashPassword('r', FAST)).resolves.toMatch(/^\$argon2id/);
+  });
+
+  it('keeps the module that worked when a later init fails, without reloading it', async () => {
+    const bytes = await readFile(new URL('../../wasm/argon2.wasm', import.meta.url));
+    await initPassword(new WebAssembly.Module(bytes));
+    await expect(initPassword(new Uint8Array([0, 1, 2]))).rejects.toThrow();
+    const instantiate = vi.spyOn(WebAssembly, 'instantiate');
+    try {
+      await expect(hashPassword('kept', FAST)).resolves.toMatch(/^\$argon2id/);
+      expect(instantiate).not.toHaveBeenCalled();
+    } finally {
+      instantiate.mockRestore();
+    }
   });
 
   it('surfaces an invalid module and recovers with the bundled one', async () => {

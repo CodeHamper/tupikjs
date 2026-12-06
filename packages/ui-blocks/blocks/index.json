@@ -1,0 +1,450 @@
+[
+  {
+    "id": "hero-split",
+    "category": "heroes",
+    "title": {
+      "en": "Hero, split with product card",
+      "pt": "Herói dividido com cartão do produto"
+    },
+    "description": {
+      "en": "Headline and two actions on the left, a payment card on the right.",
+      "pt": "Título e duas ações à esquerda, um cartão de pagamento à direita."
+    },
+    "file": "heroes/hero-split.html",
+    "height": 750
+  },
+  {
+    "id": "hero-center",
+    "category": "heroes",
+    "title": {
+      "en": "Hero, centered",
+      "pt": "Herói centralizado"
+    },
+    "description": {
+      "en": "Short centered hero with a primary and a ghost action.",
+      "pt": "Herói curto e centralizado com ação primária e fantasma."
+    },
+    "file": "heroes/hero-center.html",
+    "height": 505
+  },
+  {
+    "id": "hero-product",
+    "category": "heroes",
+    "title": {
+      "en": "Hero, product screenshot",
+      "pt": "Herói com print do produto"
+    },
+    "description": {
+      "en": "Centered headline above a browser window with three cards.",
+      "pt": "Título centralizado acima de uma janela de navegador com três cartões."
+    },
+    "file": "heroes/hero-product.html",
+    "height": 910
+  },
+  {
+    "id": "features-icons",
+    "category": "features",
+    "title": {
+      "en": "Features, icon grid",
+      "pt": "Recursos, grade com ícones"
+    },
+    "description": {
+      "en": "Three features with icon boxes in a row.",
+      "pt": "Três recursos com caixas de ícone em linha."
+    },
+    "file": "features/features-icons.html",
+    "height": 670
+  },
+  {
+    "id": "features-cards",
+    "category": "features",
+    "title": {
+      "en": "Features, interactive cards",
+      "pt": "Recursos, cartões interativos"
+    },
+    "description": {
+      "en": "Three hoverable cards with a short reason each.",
+      "pt": "Três cartões com efeito ao passar o mouse e um motivo cada."
+    },
+    "file": "features/features-cards.html",
+    "height": 950
+  },
+  {
+    "id": "features-list",
+    "category": "features",
+    "title": {
+      "en": "Features, checklist",
+      "pt": "Recursos, lista de verificação"
+    },
+    "description": {
+      "en": "Side heading with a list of included items.",
+      "pt": "Título lateral com lista de itens incluídos."
+    },
+    "file": "features/features-list.html",
+    "height": 600
+  },
+  {
+    "id": "bento-grid",
+    "category": "bento",
+    "title": {
+      "en": "Bento grid",
+      "pt": "Grade bento"
+    },
+    "description": {
+      "en": "Mixed card sizes that show the product's main parts.",
+      "pt": "Cartões de tamanhos variados que mostram as partes principais do produto."
+    },
+    "file": "bento/bento-grid.html",
+    "height": 1200
+  },
+  {
+    "id": "logo-cloud",
+    "category": "logos",
+    "title": {
+      "en": "Logo cloud",
+      "pt": "Nuvem de logos"
+    },
+    "description": {
+      "en": "A row of customer names as social proof.",
+      "pt": "Uma linha com nomes de clientes como prova social."
+    },
+    "file": "logos/logo-cloud.html",
+    "height": 200
+  },
+  {
+    "id": "stats-band",
+    "category": "stats",
+    "title": {
+      "en": "Stats band",
+      "pt": "Faixa de números"
+    },
+    "description": {
+      "en": "Four big numbers on a dark band.",
+      "pt": "Quatro números grandes numa faixa escura."
+    },
+    "file": "stats/stats-band.html",
+    "height": 210
+  },
+  {
+    "id": "pricing-tiers",
+    "category": "pricing",
+    "title": {
+      "en": "Pricing, three tiers",
+      "pt": "Preços, três planos"
+    },
+    "description": {
+      "en": "Three plans with the middle one highlighted.",
+      "pt": "Três planos com o do meio em destaque."
+    },
+    "file": "pricing/pricing-tiers.html",
+    "height": 1425
+  },
+  {
+    "id": "pricing-single",
+    "category": "pricing",
+    "title": {
+      "en": "Pricing, single plan",
+      "pt": "Preços, plano único"
+    },
+    "description": {
+      "en": "One plan with a short explanation beside it.",
+      "pt": "Um plano com uma explicação curta ao lado."
+    },
+    "file": "pricing/pricing-single.html",
+    "height": 710
+  },
+  {
+    "id": "testimonials-grid",
+    "category": "testimonials",
+    "title": {
+      "en": "Testimonials, grid",
+      "pt": "Depoimentos, grade"
+    },
+    "description": {
+      "en": "Three short quotes with stars and the author.",
+      "pt": "Três citações curtas com estrelas e o autor."
+    },
+    "file": "testimonials/testimonials-grid.html",
+    "height": 710
+  },
+  {
+    "id": "testimonial-featured",
+    "category": "testimonials",
+    "title": {
+      "en": "Testimonial, featured",
+      "pt": "Depoimento em destaque"
+    },
+    "description": {
+      "en": "One large centered quote.",
+      "pt": "Uma citação grande e centralizada."
+    },
+    "file": "testimonials/testimonial-featured.html",
+    "height": 330
+  },
+  {
+    "id": "faq-accordion",
+    "category": "faq",
+    "title": {
+      "en": "FAQ, accordion",
+      "pt": "Perguntas frequentes, sanfona"
+    },
+    "description": {
+      "en": "Heading on the left, expandable questions on the right.",
+      "pt": "Título à esquerda e perguntas expansíveis à direita."
+    },
+    "file": "faq/faq-accordion.html",
+    "height": 630
+  },
+  {
+    "id": "cta-band",
+    "category": "cta",
+    "title": {
+      "en": "Call to action, band",
+      "pt": "Chamada final, faixa"
+    },
+    "description": {
+      "en": "Full-width brand band with one action.",
+      "pt": "Faixa da marca em largura total com uma ação."
+    },
+    "file": "cta/cta-band.html",
+    "height": 450
+  },
+  {
+    "id": "cta-split",
+    "category": "cta",
+    "title": {
+      "en": "Call to action, split",
+      "pt": "Chamada final, dividida"
+    },
+    "description": {
+      "en": "Card with a sales call option and a trial option.",
+      "pt": "Cartão com a opção de falar com vendas e a de testar grátis."
+    },
+    "file": "cta/cta-split.html",
+    "height": 360
+  },
+  {
+    "id": "footer-columns",
+    "category": "footers",
+    "title": {
+      "en": "Footer, columns",
+      "pt": "Rodapé, colunas"
+    },
+    "description": {
+      "en": "Brand block with three link columns and a copyright line.",
+      "pt": "Bloco da marca com três colunas de links e linha de direitos."
+    },
+    "file": "footers/footer-columns.html",
+    "height": 460
+  },
+  {
+    "id": "footer-simple",
+    "category": "footers",
+    "title": {
+      "en": "Footer, simple",
+      "pt": "Rodapé, simples"
+    },
+    "description": {
+      "en": "One row with the brand, links and copyright.",
+      "pt": "Uma linha com a marca, os links e os direitos."
+    },
+    "file": "footers/footer-simple.html",
+    "height": 130
+  },
+  {
+    "id": "navbar-links",
+    "category": "navbars",
+    "title": {
+      "en": "Navbar, links",
+      "pt": "Barra de navegação, links"
+    },
+    "description": {
+      "en": "Brand, four links, theme toggle and sign-in actions.",
+      "pt": "Marca, quatro links, alternância de tema e ações de entrada."
+    },
+    "file": "navbars/navbar-links.html",
+    "height": 80
+  },
+  {
+    "id": "navbar-search",
+    "category": "navbars",
+    "title": {
+      "en": "Navbar, app with search",
+      "pt": "Barra do app com busca"
+    },
+    "description": {
+      "en": "Top bar for an app: search field, notifications and avatar.",
+      "pt": "Barra superior de um app: campo de busca, notificações e avatar."
+    },
+    "file": "navbars/navbar-search.html",
+    "height": 80
+  },
+  {
+    "id": "auth-split",
+    "category": "auth",
+    "title": {
+      "en": "Sign in, split layout",
+      "pt": "Entrar, layout dividido"
+    },
+    "description": {
+      "en": "Brand and quote panel next to a sign-in form.",
+      "pt": "Painel da marca com citação ao lado do formulário de entrada."
+    },
+    "file": "auth/auth-split.html",
+    "height": 590
+  },
+  {
+    "id": "auth-card",
+    "category": "auth",
+    "title": {
+      "en": "Sign up, card",
+      "pt": "Cadastro, cartão"
+    },
+    "description": {
+      "en": "Centered sign-up card with an inline field error.",
+      "pt": "Cartão de cadastro centralizado com erro inline num campo."
+    },
+    "file": "auth/auth-card.html",
+    "height": 720
+  },
+  {
+    "id": "dashboard-stats",
+    "category": "dashboard",
+    "title": {
+      "en": "Dashboard, stats row",
+      "pt": "Painel, linha de indicadores"
+    },
+    "description": {
+      "en": "Four key numbers with deltas.",
+      "pt": "Quatro números principais com variações."
+    },
+    "file": "dashboard/dashboard-stats.html",
+    "height": 270
+  },
+  {
+    "id": "dashboard-chart",
+    "category": "dashboard",
+    "title": {
+      "en": "Dashboard, chart card",
+      "pt": "Painel, cartão com gráfico"
+    },
+    "description": {
+      "en": "Bar chart card with a period switch.",
+      "pt": "Cartão com gráfico de barras e troca de período."
+    },
+    "file": "dashboard/dashboard-chart.html",
+    "height": 350
+  },
+  {
+    "id": "dashboard-activity",
+    "category": "dashboard",
+    "title": {
+      "en": "Dashboard, activity list",
+      "pt": "Painel, lista de atividades"
+    },
+    "description": {
+      "en": "Recent events as a timeline.",
+      "pt": "Eventos recentes em linha do tempo."
+    },
+    "file": "dashboard/dashboard-activity.html",
+    "height": 380
+  },
+  {
+    "id": "dashboard-table",
+    "category": "dashboard",
+    "title": {
+      "en": "Dashboard, table card",
+      "pt": "Painel, cartão com tabela"
+    },
+    "description": {
+      "en": "Open invoices with status badges.",
+      "pt": "Cobranças em aberto com selos de situação."
+    },
+    "file": "dashboard/dashboard-table.html",
+    "height": 290
+  },
+  {
+    "id": "settings-profile",
+    "category": "settings",
+    "title": {
+      "en": "Settings, profile",
+      "pt": "Configurações, perfil"
+    },
+    "description": {
+      "en": "Profile form with two fields and actions.",
+      "pt": "Formulário de perfil com dois campos e ações."
+    },
+    "file": "settings/settings-profile.html",
+    "height": 355
+  },
+  {
+    "id": "settings-notifications",
+    "category": "settings",
+    "title": {
+      "en": "Settings, notifications",
+      "pt": "Configurações, avisos"
+    },
+    "description": {
+      "en": "Toggle rows for each notification.",
+      "pt": "Linhas com interruptor para cada aviso."
+    },
+    "file": "settings/settings-notifications.html",
+    "height": 415
+  },
+  {
+    "id": "settings-danger",
+    "category": "settings",
+    "title": {
+      "en": "Settings, delete account",
+      "pt": "Configurações, excluir conta"
+    },
+    "description": {
+      "en": "Destructive area with a clear retention note.",
+      "pt": "Área destrutiva com aviso claro sobre a retenção dos dados."
+    },
+    "file": "settings/settings-danger.html",
+    "height": 250
+  },
+  {
+    "id": "empty-state",
+    "category": "states",
+    "title": {
+      "en": "Empty state",
+      "pt": "Estado vazio"
+    },
+    "description": {
+      "en": "Dashed empty box with the next action.",
+      "pt": "Caixa vazia tracejada com a próxima ação."
+    },
+    "file": "states/empty-state.html",
+    "height": 300
+  },
+  {
+    "id": "empty-search",
+    "category": "states",
+    "title": {
+      "en": "Empty search result",
+      "pt": "Busca sem resultado"
+    },
+    "description": {
+      "en": "No results with a way to clear the search.",
+      "pt": "Sem resultados com uma forma de limpar a busca."
+    },
+    "file": "states/empty-search.html",
+    "height": 300
+  },
+  {
+    "id": "not-found",
+    "category": "states",
+    "title": {
+      "en": "404 page",
+      "pt": "Página 404"
+    },
+    "description": {
+      "en": "Not found message with two ways forward.",
+      "pt": "Mensagem de não encontrado com dois caminhos."
+    },
+    "file": "states/not-found.html",
+    "height": 390
+  }
+]

@@ -1,0 +1,224 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isRunnableDevEnvironment } from 'vite';
+import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
+import type { PageAssets } from './render.js';
+import { toWebRequest, writeWebResponse } from './node-http.js';
+import { clearPrerender, collectPrerenderPaths, renderStatic } from './prerender.js';
+
+export interface TupikPagesOptions {
+  /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
+  readonly server?: string;
+  /** Client entry that hydrates islands (default `src/client.ts`). */
+  readonly client?: string;
+  /** Build output folder; the client goes to `<outDir>/client`, the server to `<outDir>/server` (default `dist`). */
+  readonly outDir?: string;
+  /** Runtime the server bundle targets: `node`, or `workers` for edge runtimes such as Cloudflare Workers. */
+  readonly target?: 'node' | 'workers';
+  /**
+   * After the build, render the pages that declare `prerender` into `<outDir>/client` as static HTML. On by default
+   * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
+   */
+  readonly prerender?: boolean;
+}
+
+/** The assets module the server entry imports: `virtual:tupik-pages/assets`. */
+const VIRTUAL_ID = 'virtual:tupik-pages/assets';
+const RESOLVED_ID = '\0' + VIRTUAL_ID;
+
+/** What the dev server entry must default-export. */
+interface ServerModule {
+  readonly default?: { readonly fetch: (request: Request) => Response | Promise<Response> };
+}
+
+/**
+ * Vite plugin for Tupik Pages: Preact JSX through oxc, a client build that hydrates islands, a server
+ * build (`dist/server/server.mjs`), `virtual:tupik-pages/assets` for the server entry, and a dev
+ * middleware that runs the server entry on every request the Vite internals did not answer.
+ */
+export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
+  const serverEntry = options.server ?? 'src/server.ts';
+  const clientEntry = options.client ?? 'src/client.ts';
+  const outDir = options.outDir ?? 'dist';
+  const target = options.target ?? 'node';
+  const prerender = options.prerender ?? target === 'node';
+
+  let command: 'build' | 'serve' | undefined;
+  let root = process.cwd();
+  let base = '/';
+
+  /** The dev asset URLs: the Vite client on every page, the hydrating client entry on island pages. */
+  const devAssets = (): PageAssets => ({
+    always: [withBase(base, '/@vite/client')],
+    scripts: [withBase(base, '/' + entryPath(clientEntry))],
+  });
+
+  /** The built asset URLs, read back from the client manifest the client build just wrote. */
+  const buildAssets = async (): Promise<PageAssets> => {
+    let manifest: Manifest;
+    try {
+      const raw = await readFile(resolve(root, outDir, 'client', '.vite', 'manifest.json'), 'utf8');
+      manifest = JSON.parse(raw) as Manifest;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`tupik-pages: could not read the client manifest (${reason}); build the client environment before the server`);
+    }
+    const chunk = entryChunk(manifest, clientEntry);
+    if (chunk === undefined) throw new Error(`tupik-pages: the client manifest has no chunk for ${clientEntry}`);
+    const assets: { scripts: string[]; styles?: string[] } = { scripts: [withBase(base, '/' + chunk.file)] };
+    if (chunk.css !== undefined && chunk.css.length > 0) {
+      assets.styles = chunk.css.map((file) => withBase(base, '/' + file));
+    }
+    return assets;
+  };
+
+  const ssr: EnvironmentOptions = {
+    build: {
+      outDir: `${outDir}/server`,
+      rollupOptions: { input: { server: serverEntry }, output: { entryFileNames: '[name].mjs' } },
+    },
+  };
+  if (target === 'workers') {
+    ssr.resolve = { noExternal: true, conditions: ['workerd', 'worker', 'browser', 'import', 'default'] };
+  }
+
+  const plugin: Plugin = {
+    name: 'tupik-pages',
+
+    config(_config, env) {
+      command = env.command;
+      return {
+        // Pages are served by the server entry: no SPA fallback rewriting URLs to /index.html.
+        appType: 'custom',
+        oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
+        resolve: { dedupe: ['preact'] },
+        environments: {
+          client: {
+            build: {
+              outDir: `${outDir}/client`,
+              manifest: true,
+              rollupOptions: { input: clientEntry },
+            },
+          },
+          ssr,
+        },
+        builder: {
+          buildApp: async (builder) => {
+            const client = builder.environments.client;
+            const server = builder.environments.ssr;
+            if (client === undefined || server === undefined) {
+              throw new Error('tupik-pages: the builder has no client or ssr environment');
+            }
+            await builder.build(client);
+            await builder.build(server);
+            if (prerender) await writePrerendered(resolve(root, outDir), (message) => server.config.logger.info(message));
+          },
+        },
+      };
+    },
+
+    configResolved(config: ResolvedConfig) {
+      root = config.root;
+      base = config.base;
+      command = config.command;
+    },
+
+    resolveId(source) {
+      return source === VIRTUAL_ID ? RESOLVED_ID : undefined;
+    },
+
+    async load(id) {
+      if (id !== RESOLVED_ID) return undefined;
+      const assets = command === 'serve' ? devAssets() : await buildAssets();
+      return `export default ${JSON.stringify(assets)};`;
+    },
+
+    configureServer(server) {
+      return () => {
+        server.middlewares.use(async (req, res) => {
+          try {
+            const ssrEnv = server.environments.ssr;
+            if (!isRunnableDevEnvironment(ssrEnv)) {
+              throw new Error('tupik-pages: the ssr environment is not runnable');
+            }
+            const mod = await ssrEnv.runner.import<ServerModule>(entryUrl(server.config.root, serverEntry));
+            const handler = mod.default;
+            if (handler === undefined || typeof handler.fetch !== 'function') {
+              throw new Error(`tupik-pages: ${serverEntry} must default-export { fetch }`);
+            }
+            const response = await handler.fetch(toWebRequest(req));
+            await writeWebResponse(res, response);
+          } catch (error) {
+            if (error instanceof Error) server.ssrFixStacktrace(error);
+            const message = error instanceof Error ? error.message : String(error);
+            server.config.logger.error(`[tupik-pages] ${message}`, error instanceof Error ? { error } : {});
+            if (res.headersSent || res.writableEnded) {
+              res.destroy();
+              return;
+            }
+            res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+            res.end(message);
+          }
+        });
+      };
+    },
+
+    hotUpdate(options) {
+      if (this.environment.name !== 'ssr') return;
+      const client = options.server.environments.client;
+      // A file the client also serves is handled by the normal client HMR; the server re-imports on
+      // the next request either way. Everything else only exists on the server, so reload the page.
+      if (client.moduleGraph.getModulesByFile(options.file)?.size) return;
+      client.hot.send({ type: 'full-reload' });
+    },
+  };
+  return [plugin];
+}
+
+/** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
+let imports = 0;
+
+/** Imports the built server entry, renders the pages it registered for prerender and writes them to the client folder. */
+async function writePrerendered(out: string, log: (message: string) => void): Promise<void> {
+  clearPrerender();
+  const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
+  const paths = await collectPrerenderPaths();
+  if (paths.length === 0) return;
+  const handler = mod.default;
+  if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
+  const files = await renderStatic((request) => handler.fetch(request), paths);
+  for (const file of files) {
+    const target = resolve(out, 'client', file.file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, file.html);
+  }
+  log(`tupik-pages: prerendered ${files.length} page${files.length === 1 ? '' : 's'}`);
+}
+
+/** `base` and a root-relative path joined with exactly one slash between them. */
+function withBase(base: string, path: string): string {
+  const head = base.endsWith('/') ? base : base + '/';
+  return head + path.replace(/^\//, '');
+}
+
+/** A configured entry as a root-relative path, without a leading `./` or `/`. */
+function entryPath(entry: string): string {
+  return entry.replace(/^\.\//, '').replace(/^\//, '');
+}
+
+/** The manifest chunk of the client entry: by key, then by `src`, then the entry chunk. */
+function entryChunk(manifest: Manifest, clientEntry: string) {
+  const path = entryPath(clientEntry);
+  const byKey = [path, clientEntry, './' + path].map((key) => manifest[key]).find((chunk) => chunk !== undefined);
+  if (byKey !== undefined) return byKey;
+  const chunks = Object.values(manifest);
+  return chunks.find((chunk) => chunk.isEntry ?? false) ?? chunks.find((chunk) => chunk.src === path || chunk.src === './' + path);
+}
+
+/** The runner URL of the server entry: root-relative inside the project, the absolute path outside it. */
+function entryUrl(root: string, entry: string): string {
+  const absolute = isAbsolute(entry) ? entry : resolve(root, entry);
+  const rel = relative(root, absolute).split(sep).join('/');
+  return rel.startsWith('../') || rel === '..' ? absolute : '/' + rel;
+}

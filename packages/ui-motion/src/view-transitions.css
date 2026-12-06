@@ -1,0 +1,25 @@
+/* Transições entre páginas (opt-in). Inclua este arquivo nas páginas do mesmo site:
+   <link rel="stylesheet" href="/ui/assets/view-transitions.css">
+   A regra @view-transition vale para o documento inteiro, por isso fica fora de qualquer camada.
+   Navegadores sem suporte seguem a navegação normal. */
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-vt-duration, 360ms);
+  animation-timing-function: var(--motion-ease, ease-out);
+}
+
+/* Elemento com nome compartilhado entre as duas páginas: <h1 class="motion-vt" style="--motion-vt: title">.
+   Cada nome deve aparecer uma vez por página. */
+.motion-vt { view-transition-name: var(--motion-vt, none); }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Sem deslocamento entre elementos; fica só o fade. */
+  ::view-transition-group(*) { animation: none; }
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation-duration: 160ms; }
+}

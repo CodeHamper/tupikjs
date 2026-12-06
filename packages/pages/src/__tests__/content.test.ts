@@ -1,0 +1,251 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { classify } from '@tupik/core';
+import type { StandardSchemaV1 } from '@tupik/core';
+import { defineCollection, parseDocument, renderMarkdown } from '../content.js';
+
+type Props = Record<string, unknown>;
+
+/** Object schema exposing JSON Schema, with optional per-field data classes. */
+function schemaOf(properties: Record<string, unknown>, validate?: (value: Props) => string | undefined): StandardSchemaV1<unknown, Props> {
+  return {
+    '~standard': {
+      version: 1,
+      vendor: 'content-test',
+      validate: (value) => {
+        const problem = validate?.(value as Props);
+        return problem === undefined ? { value: value as Props } : { issues: [{ message: problem, path: ['title'] }] };
+      },
+      jsonSchema: { output: () => ({ type: 'object', properties }) },
+    },
+  } as StandardSchemaV1<unknown, Props>;
+}
+
+const postSchema = classify(schemaOf(
+  { title: { type: 'string' }, date: { type: 'string' }, draft: { type: 'boolean' }, email: { type: 'string' } },
+  (value) => (typeof value['title'] === 'string' ? undefined : 'Required'),
+), { email: 'pii' });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('parseDocument', () => {
+  it('reads the supported YAML subset', () => {
+    const source = [
+      '---',
+      '# comment',
+      'title: Hello, world',
+      'quoted: "a \\"b\\" \\n c"',
+      "single: 'it''s'",
+      'n: 42',
+      'f: -1.5',
+      'yes: true',
+      'no: false',
+      'nothing: null',
+      'tilde: ~',
+      'empty:',
+      'inline: [a, "b, c", 3]',
+      'none: []',
+      'tags:',
+      '  - one',
+      '  - "two"',
+      '---',
+      'Body',
+    ].join('\r\n');
+    const { data, body } = parseDocument(`\uFEFF${source}`, 'a.md');
+
+    expect(data).toEqual({
+      title: 'Hello, world',
+      quoted: 'a "b" \n c',
+      single: "it's",
+      n: 42,
+      f: -1.5,
+      yes: true,
+      no: false,
+      nothing: null,
+      tilde: null,
+      empty: null,
+      inline: ['a', 'b, c', 3],
+      none: [],
+      tags: ['one', 'two'],
+    });
+    expect(body).toBe('Body');
+  });
+
+  it('treats a file without frontmatter as body only', () => {
+    expect(parseDocument('# Hi', 'a.md')).toEqual({ data: {}, body: '# Hi' });
+  });
+
+  it.each([
+    ['---\ntitle: x\nbody', 'a.md:1: the frontmatter block is not closed'],
+    ['---\nnested:\n  key: 1\n---', 'a.md:3: nested or indented'],
+    ['---\ntext: |\n---', 'a.md:2: unsupported YAML syntax'],
+    ['---\nm: {a: 1}\n---', 'a.md:2: unsupported YAML syntax'],
+    ['---\n&a: 1\n---', 'a.md:2: expected "key: value"'],
+    ['---\na: 1\na: 2\n---', 'a.md:3: duplicate key "a"'],
+    ['---\n__proto__: 1\n---', 'a.md:2: key "__proto__"'],
+    ['---\na: "open\n---', 'a.md:2: unterminated string'],
+    ['---\na: "x" y\n---', 'a.md:2: unexpected text after the closing quote'],
+    ['---\na: "\\q"\n---', 'a.md:2: unsupported escape'],
+    ['---\na: [1, 2\n---', 'a.md:2: unterminated array'],
+    ['---\na: [1, [2]]\n---', 'a.md:2: nested arrays'],
+    ['---\na: [1, "x]\n---', 'a.md:2: unterminated string in array'],
+    ['---\na: [1,,2]\n---', 'a.md:2: empty array item'],
+    ['---\na:\n  -\n---', 'a.md:3: empty list item'],
+  ])('rejects %j', (source, message) => {
+    expect(() => parseDocument(source, 'a.md')).toThrow(message);
+  });
+});
+
+describe('defineCollection', () => {
+  const files = {
+    './content/blog/b-second.md': '---\ntitle: Second\ndate: 2026-02-01\n---\nSecond *body*',
+    './content/blog/a-first.md': '---\ntitle: First\ndate: 2026-01-01\n---\nFirst',
+    './content/blog/c-third.md': '---\ntitle: Third\ndate: 2026-03-01\nextra: dropped\nemail: a@b.co\n---\nThird',
+    './content/blog/d-draft.markdown': '---\ntitle: Draft\ndate: 2026-04-01\ndraft: true\n---\nDraft',
+  };
+
+  it('sorts newest first, uses file names as slugs and cuts undeclared fields', () => {
+    const posts = defineCollection({ schema: postSchema, files });
+
+    expect(posts.all().map((entry) => entry.slug)).toEqual(['c-third', 'b-second', 'a-first']);
+    expect(posts.get('c-third')?.data).toEqual({ title: 'Third', date: '2026-03-01', email: 'a@b.co' });
+    expect(posts.get('b-second')?.html).toBe('<p>Second <em>body</em></p>');
+    expect(posts.get('nope')).toBeUndefined();
+  });
+
+  it('leaves drafts out unless asked', () => {
+    expect(defineCollection({ schema: postSchema, files }).get('d-draft')).toBeUndefined();
+    expect(defineCollection({ schema: postSchema, files, drafts: true }).get('d-draft')?.data['title']).toBe('Draft');
+  });
+
+  it('sorts by slug without dates and uses a custom renderer', () => {
+    const posts = defineCollection({
+      schema: schemaOf({ title: { type: 'string' } }),
+      files: { 'z.md': 'Z', 'a.md': 'A', 'm.md': 'M' },
+      render: (body) => `<x>${body}</x>`,
+    });
+
+    expect(posts.all().map((entry) => entry.slug)).toEqual(['a', 'm', 'z']);
+    expect(posts.get('a')?.html).toBe('<x>A</x>');
+  });
+
+  it('names the file when the frontmatter does not match the schema', () => {
+    expect(() => defineCollection({ schema: postSchema, files: { 'x/bad.md': '---\ndate: 1\n---\n' } })).toThrow(
+      'x/bad.md: frontmatter does not match the schema (title: Required)',
+    );
+  });
+
+  it('names the file for syntax errors and duplicate slugs', () => {
+    expect(() => defineCollection({ schema: postSchema, files: { 'x/bad.md': '---\nx: {\n---' } })).toThrow('x/bad.md:2');
+    expect(() => defineCollection({ schema: postSchema, files: { 'a/p.md': '---\ntitle: a\n---', 'b/p.md': '---\ntitle: b\n---' } })).toThrow(
+      'same slug "p"',
+    );
+  });
+
+  it('rejects an asynchronous schema', () => {
+    const asyncSchema = {
+      '~standard': { version: 1, vendor: 't', validate: () => Promise.resolve({ value: {} }), jsonSchema: { output: () => ({ type: 'object', properties: { a: {} } }) } },
+    } as unknown as StandardSchemaV1;
+
+    expect(() => defineCollection({ schema: asyncSchema, files: { 'a.md': '' } })).toThrow('a.md: the schema validates asynchronously');
+  });
+
+  it('rejects a schema without a field list', () => {
+    const bare = { '~standard': { version: 1, vendor: 't', validate: (v: unknown) => ({ value: v }) } } as StandardSchemaV1;
+
+    expect(() => defineCollection({ schema: bare, files: {} })).toThrow('no field list');
+  });
+
+  describe('secret fields', () => {
+    const secretSchema = classify(schemaOf({ title: { type: 'string' }, token: { type: 'string' } }), { token: 'secret' });
+    const secretFiles = { 'p.md': '---\ntitle: T\ntoken: abc\n---\nBody' };
+
+    it('throws in dev, naming the file', () => {
+      expect(() => defineCollection({ schema: secretSchema, files: secretFiles, dev: true })).toThrow(/p\.md: content returned the secret field "token"/);
+    });
+
+    it('removes them in production', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const posts = defineCollection({ schema: secretSchema, files: secretFiles });
+
+      expect(posts.get('p')?.data).toEqual({ title: 'T' });
+      expect(warn).toHaveBeenCalledOnce();
+    });
+  });
+});
+
+describe('renderMarkdown', () => {
+  it('renders the supported blocks and inline syntax', () => {
+    const html = renderMarkdown(
+      [
+        '# Title #',
+        '',
+        'Some **bold**, *em*, __strong__, _under_ and `a < b` with [link](https://x.dev/a?b=1&c=2).',
+        'Second line',
+        '',
+        '- one',
+        '* two',
+        '',
+        '1. first',
+        '2) second',
+        '',
+        '> quoted',
+        '> text',
+        '',
+        '```ts',
+        'const a = "<b>";',
+        '```',
+        '',
+        '[rel](./a) [anchor](#top) [mail](mailto:a@b.co)',
+      ].join('\n'),
+    );
+
+    expect(html).toBe(
+      [
+        '<h1>Title</h1>',
+        '<p>Some <strong>bold</strong>, <em>em</em>, <strong>strong</strong>, <em>under</em> and <code>a &#60; b</code> with <a href="https://x.dev/a?b=1&#38;c=2">link</a>.\nSecond line</p>',
+        '<ul><li>one</li><li>two</li></ul>',
+        '<ol><li>first</li><li>second</li></ol>',
+        '<blockquote><p>quoted\ntext</p></blockquote>',
+        '<pre><code class="language-ts">const a = &#34;&#60;b&#62;&#34;;</code></pre>',
+        '<p><a href="./a">rel</a> <a href="#top">anchor</a> <a href="mailto:a@b.co">mail</a></p>',
+      ].join('\n'),
+    );
+  });
+
+  it('escapes raw HTML everywhere', () => {
+    const html = renderMarkdown('<script>alert(1)</script>\n\n# <img src=x onerror=alert(1)>\n\n- <b>x</b>\n\n> <iframe>\n\n`<script>`');
+
+    expect(html).not.toMatch(/<(script|img|iframe|b)[ >]/);
+    expect(html).toContain('&#60;script&#62;alert(1)&#60;/script&#62;');
+  });
+
+  it.each([
+    '[x](javascript:alert(1))',
+    '[x](JaVaScRiPt:alert(1))',
+    '[x](data:text/html,<script>alert(1)</script>)',
+    '[x](vbscript:msgbox)',
+    '[x](java\tscript:alert(1))',
+    '[x](file:///etc/passwd)',
+  ])('drops the href of %s', (source) => {
+    const html = renderMarkdown(source);
+
+    expect(html).not.toContain('href');
+    expect(html).toContain('x');
+  });
+
+  it('cannot break out of the href attribute', () => {
+    const html = renderMarkdown('[x](https://a.dev/"onmouseover="alert(1))');
+
+    expect(html).toContain('href="https://a.dev/&#34;onmouseover=&#34;alert(1"');
+    expect(html).not.toContain('"onmouseover');
+  });
+
+  it('keeps the fence language to word characters', () => {
+    expect(renderMarkdown('```a"b\ncode\n```')).toBe('<p>```a&#34;b\ncode</p>\n<pre><code></code></pre>');
+  });
+
+  it('handles an unclosed fence and empty input', () => {
+    expect(renderMarkdown('```js\nlet a')).toBe('<pre><code class="language-js">let a</code></pre>');
+    expect(renderMarkdown('')).toBe('');
+  });
+});

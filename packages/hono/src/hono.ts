@@ -6,13 +6,6 @@ import type { MountableApp, ToHonoOptions, TupikHandlerOptions } from './types.j
 
 /** Hono context of each forwarded request, read by `honoAuthenticate`. */
 const honoContexts = new WeakMap<object, Context>();
-/** Forwarded requests that reached the app's `notFound` (no Tupik route). */
-const unmatched = new WeakSet<object>();
-
-function markUnmatched(ctx: { readonly req: object }): Response {
-  unmatched.add(ctx.req);
-  return Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 });
-}
 
 /** Hono throws when the runtime gave no execution context (Node.js, Bun). */
 function executionContextOf(c: Context): ExecutionContextLike | undefined {
@@ -48,16 +41,15 @@ function stripPrefix(raw: Request, prefix: string): Request {
  */
 export function tupikHandler<E extends Env = Env>(app: MountableApp, options: TupikHandlerOptions = {}): MiddlewareHandler<E> {
   const { basePath, fallthrough = false } = options;
-  if (fallthrough) app.notFound(markUnmatched);
   return async (c, next) => {
     const request = stripPrefix(c.req.raw, basePath ?? honoBasePath(c));
-    honoContexts.set(request, c);
-    const response = await app.fetch(request, c.env, executionContextOf(c));
-    if (unmatched.has(request)) {
+    // Asked of the app before serving, so the app's own 404 and 405 handlers are never replaced, and the order of the Hono routes does not matter.
+    if (fallthrough && !app.matches(request)) {
       await next();
       return;
     }
-    return response;
+    honoContexts.set(request, c);
+    return app.fetch(request, c.env, executionContextOf(c));
   };
 }
 

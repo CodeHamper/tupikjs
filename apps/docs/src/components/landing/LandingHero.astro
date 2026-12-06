@@ -1,0 +1,64 @@
+---
+import T from '../T.astro';
+import Icon from '../ui/home/Icon.astro';
+import { copyButton } from '../../lib/ui-markdown';
+import type { Localized } from '../../data/i18n';
+import type { LandingLink } from '../../data/landing';
+
+/**
+ * Herói das landings. `center`: texto centrado e a vitrine (slot) larga logo abaixo, como no /ui.
+ * `split`: texto à esquerda e a vitrine ao lado, para diagramas que pedem altura.
+ */
+interface Props {
+  pill?: LandingLink & { badge?: Localized };
+  title: Localized;
+  accent: Localized;
+  lead: Localized;
+  primary: LandingLink;
+  secondary: LandingLink;
+  install: string;
+  /** Nota sob a instalação (versão, prévia). */
+  note?: Localized;
+  layout?: 'center' | 'split';
+}
+
+const { pill, title, accent, lead, primary, secondary, install, note, layout = 'center' } = Astro.props;
+const center = layout === 'center';
+---
+
+<section class:list={['hero landing-hero', { 'hero-center': center, 'landing-hero-split': !center }]} aria-labelledby="hero-title">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-grid" aria-hidden="true"></div>
+  <div class:list={['container hero-content', { 'container-wide landing-hero-grid': !center }]}>
+    <div class="landing-hero-copy">
+      {
+        pill && (
+          <a class="pill" href={pill.href}>
+            {pill.badge && <span class="badge badge-brand"><T en={pill.badge.en} pt={pill.badge.pt} /></span>}
+            <T en={pill.label.en} pt={pill.label.pt} />
+            <Icon name="arrow-right" class="icon icon-sm" />
+          </a>
+        )
+      }
+      <h1 class="display landing-title" id="hero-title">
+        <T en={title.en} pt={title.pt} />
+        <span class="text-gradient"><T en={accent.en} pt={accent.pt} /></span>
+      </h1>
+      <p class="lead"><T en={lead.en} pt={lead.pt} code /></p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg btn-shine" href={primary.href}>
+          <T en={primary.label.en} pt={primary.label.pt} />
+          <Icon name="arrow-right" />
+        </a>
+        <a class="btn btn-lg" href={secondary.href}><T en={secondary.label.en} pt={secondary.label.pt} /></a>
+      </div>
+      <div class="code-block landing-install">
+        <div class="code-block-header"><span>terminal</span><Fragment set:html={copyButton('terminal')} /></div>
+        <pre><code>{install}</code></pre>
+      </div>
+      {note && <p class="text-sm text-muted landing-note"><T en={note.en} pt={note.pt} /></p>}
+    </div>
+    {!center && <div class="landing-hero-visual" data-motion="fade-up" data-motion-delay="200"><slot /></div>}
+  </div>
+  {center && Astro.slots.has('default') && <div class="container container-wide landing-shot" data-motion="fade-up" data-motion-delay="300"><slot /></div>}
+</section>

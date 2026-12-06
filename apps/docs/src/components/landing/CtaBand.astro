@@ -1,0 +1,28 @@
+---
+import T from '../T.astro';
+import type { Localized } from '../../data/i18n';
+import type { LandingLink } from '../../data/landing';
+
+/** Chamada final, na faixa com a cor da marca. */
+interface Props {
+  title: Localized;
+  lead: Localized;
+  primary: LandingLink;
+  secondary: LandingLink;
+}
+
+const { title, lead, primary, secondary } = Astro.props;
+---
+
+<section class="section">
+  <div class="container">
+    <div class="cta-band cta-band-brand bg-noise" data-motion="scale">
+      <h2 class="headline"><T en={title.en} pt={title.pt} /></h2>
+      <p class="lead"><T en={lead.en} pt={lead.pt} /></p>
+      <div class="hero-actions">
+        <a class="btn btn-inverse btn-lg" href={primary.href}><T en={primary.label.en} pt={primary.label.pt} /></a>
+        <a class="btn btn-lg landing-cta-ghost" href={secondary.href}><T en={secondary.label.en} pt={secondary.label.pt} /></a>
+      </div>
+    </div>
+  </div>
+</section>

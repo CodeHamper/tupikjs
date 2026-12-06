@@ -1,0 +1,147 @@
+/* Botão. Cada variante só troca variáveis; tamanho idem. */
+.btn {
+  --btn-bg: var(--tk-surface);
+  --btn-bg-hover: var(--tk-surface-2);
+  --btn-fg: var(--tk-fg);
+  --btn-border: var(--tk-border-strong);
+  --btn-shadow: var(--tk-shadow-xs), var(--tk-shadow-inset);
+  --btn-h: 2.5rem;
+  --btn-px: 1rem;
+  --btn-fs: var(--tk-fs-sm);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  height: var(--btn-h);
+  padding-inline: var(--btn-px);
+  font-family: inherit;
+  font-size: var(--btn-fs);
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--btn-fg);
+  text-decoration: none;
+  background-color: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--tk-radius-control);
+  box-shadow: var(--btn-shadow);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--tk-duration) var(--tk-ease-out),
+    border-color var(--tk-duration) var(--tk-ease-out),
+    color var(--tk-duration) var(--tk-ease-out),
+    box-shadow var(--tk-duration) var(--tk-ease-out),
+    translate 80ms var(--tk-ease-out);
+}
+.btn:hover { background-color: var(--btn-bg-hover); }
+.btn:active { translate: 0 1px; }
+.btn:focus-visible { outline: 2px solid var(--tk-ring); outline-offset: 2px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; box-shadow: none; }
+.btn > svg { width: 1.15em; height: 1.15em; }
+
+.btn-primary {
+  --btn-bg: var(--tk-primary);
+  --btn-bg-hover: var(--tk-primary-hover);
+  --btn-fg: var(--tk-on-primary);
+  --btn-border: transparent;
+  --btn-shadow: var(--tk-shadow-inset), 0 1px 2px color-mix(in oklch, var(--tk-primary) 40%, transparent), 0 6px 16px -6px color-mix(in oklch, var(--tk-primary) 60%, transparent);
+  background-image: linear-gradient(180deg, oklch(1 0 0 / 0.16), oklch(1 0 0 / 0) 60%);
+}
+.btn-primary:hover {
+  --btn-shadow: var(--tk-shadow-inset), 0 2px 4px color-mix(in oklch, var(--tk-primary) 40%, transparent), 0 10px 22px -8px color-mix(in oklch, var(--tk-primary) 70%, transparent);
+}
+.btn-secondary {
+  --btn-bg: var(--tk-surface-2);
+  --btn-bg-hover: var(--tk-surface-3);
+  --btn-border: transparent;
+  --btn-shadow: none;
+}
+.btn-soft {
+  --btn-bg: var(--tk-primary-soft);
+  --btn-bg-hover: color-mix(in oklch, var(--tk-primary) 16%, var(--tk-surface));
+  --btn-fg: var(--tk-primary-soft-fg);
+  --btn-border: transparent;
+  --btn-shadow: none;
+}
+.btn-ghost {
+  --btn-bg: transparent;
+  --btn-bg-hover: var(--tk-surface-2);
+  --btn-fg: var(--tk-fg-muted);
+  --btn-border: transparent;
+  --btn-shadow: none;
+}
+.btn-ghost:hover { color: var(--tk-fg); }
+.btn-danger {
+  --btn-bg: var(--tk-danger);
+  --btn-bg-hover: color-mix(in oklch, var(--tk-danger), black 12%);
+  --btn-fg: oklch(1 0 0);
+  --btn-border: transparent;
+}
+.btn-inverse {
+  --btn-bg: var(--tk-inverse);
+  --btn-bg-hover: color-mix(in oklch, var(--tk-inverse), var(--tk-on-inverse) 14%);
+  --btn-fg: var(--tk-on-inverse);
+  --btn-border: transparent;
+}
+.btn-link {
+  --btn-bg: transparent;
+  --btn-bg-hover: transparent;
+  --btn-fg: var(--tk-primary);
+  --btn-border: transparent;
+  --btn-shadow: none;
+  --btn-px: 0;
+  height: auto;
+}
+.btn-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+
+.btn-xs { --btn-h: 1.75rem; --btn-px: 0.5rem; --btn-fs: var(--tk-fs-xs); border-radius: var(--tk-radius-md); }
+.btn-sm { --btn-h: 2rem; --btn-px: 0.75rem; --btn-fs: var(--tk-fs-xs); }
+.btn-lg { --btn-h: 3rem; --btn-px: 1.375rem; --btn-fs: var(--tk-fs-base); }
+.btn-xl { --btn-h: 3.5rem; --btn-px: 1.75rem; --btn-fs: var(--tk-fs-lg); }
+.btn-block { display: flex; width: 100%; }
+.btn-pill { border-radius: var(--tk-radius-full); }
+.btn-icon { width: var(--btn-h); padding-inline: 0; }
+
+/* Carregando: <button class="btn" aria-busy="true"> */
+.btn[aria-busy="true"] { color: transparent; pointer-events: none; }
+.btn[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 1.1em;
+  height: 1.1em;
+  margin: auto;
+  border: 2px solid var(--btn-fg);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: tk-spin 0.6s linear infinite;
+}
+
+/* Grupo segmentado: <div class="btn-group"><button class="btn">…</button>…</div> */
+/* Brilho que passa uma vez ao passar o mouse: <button class="btn btn-primary btn-shine">. */
+.btn-shine { overflow: hidden; isolation: isolate; }
+.btn-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, oklch(1 0 0 / 0.35) 50%, transparent 65%);
+  translate: -110% 0;
+  transition: translate 720ms var(--tk-ease-out);
+}
+.btn-shine:hover::before { translate: 110% 0; }
+@media (prefers-reduced-motion: reduce) {
+  .btn-shine::before { display: none; }
+  .btn[aria-busy="true"]::after { animation-duration: 2.4s; }
+}
+
+.btn-group { display: inline-flex; isolation: isolate; }
+.btn-group > .btn { border-radius: 0; }
+.btn-group > .btn + .btn { margin-left: -1px; }
+.btn-group > .btn:first-child { border-start-start-radius: var(--tk-radius-control); border-end-start-radius: var(--tk-radius-control); }
+.btn-group > .btn:last-child { border-start-end-radius: var(--tk-radius-control); border-end-end-radius: var(--tk-radius-control); }
+.btn-group > .btn:is(:hover, :focus-visible, [aria-pressed="true"]) { z-index: 1; }
+.btn-group > .btn[aria-pressed="true"] { --btn-bg: var(--tk-surface-2); color: var(--tk-fg); }

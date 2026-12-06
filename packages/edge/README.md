@@ -5,6 +5,8 @@ Worker `env` and `ctx` are forwarded to `ctx.runtime`. Verified on Cloudflare Wo
 and on Fastly Compute (Viceroy 0.23.0 with `@fastly/js-compute` 4.3.0); other fetch-based runtimes are not
 verified yet.
 
+Documentation: [tupik.org/docs/edge-bun](https://tupik.org/docs/edge-bun/)
+
 ## Install
 
 ```bash
@@ -166,7 +168,7 @@ export default createEdgeWorker<Env>(app, {
 
 A failed queue message is logged with the error name and message id only, never its body or error message,
 since those can carry personal data or tokens. Pass `onError(error, { queue, messageId, attempts })` to report it
-elsewhere. To handle the whole batch yourself, pass a function instead: `queue: (batch, env, ctx) => { ... }`.
+elsewhere (a throwing `onError` is logged by name and does not stop the batch). To handle the whole batch yourself, pass a function instead: `queue: (batch, env, ctx) => { ... }`.
 
 ## Key API
 

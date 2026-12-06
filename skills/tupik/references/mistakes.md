@@ -3,6 +3,13 @@
 Each block shows the wrong code (marked `wrong`) next to the fix. Where Tupik rejects the wrong code at
 compile time, the block carries `@ts-expect-error`, which proves the type error exists.
 
+Every TypeScript block carries an info-string marker: `ts compile` blocks are type-checked by
+`skills/__tests__/examples.test.ts` and must compile against the workspace sources (a complete block
+with a type error fails the suite); `ts fragment` blocks are intentionally incomplete — they need the
+surrounding app, a database or a placeholder — and are excluded from compilation explicitly. The docs
+guides use the same convention for their source files in `apps/docs/src/data/snippets/`: a `.ts` file is
+a complete snippet and compiles in that test, a `.fragment.ts` file is a marked fragment.
+
 ## Missing access
 
 ```ts compile
