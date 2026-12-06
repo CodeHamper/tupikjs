@@ -87,3 +87,83 @@ describe('hydrateIslands with unreadable props', () => {
     warn.mockRestore();
   });
 });
+
+describe('hydrateIslands with deferred strategies', () => {
+  function deferred(strategy: string, media?: string): HTMLElement {
+    return { dataset: { island: 'Late', props: '{}', hydrate: strategy, ...(media === undefined ? {} : { media }) }, firstElementChild: null } as unknown as HTMLElement;
+  }
+  const modules = { './islands/Late.tsx': { default: island('Late', () => null) } };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('hydrates idle islands when the browser is idle, falling back to a timer', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    vi.useFakeTimers();
+    const element = deferred('idle');
+    await expect(hydrateIslands(modules, fakeRoot([element]))).resolves.toBe(0);
+    expect(hydrate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(250);
+    expect(hydrate).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+    const idle = vi.fn((run: () => void) => run());
+    vi.stubGlobal('requestIdleCallback', idle);
+    await hydrateIslands(modules, fakeRoot([deferred('idle')]));
+    expect(idle).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
+  it('hydrates visible islands once they intersect', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    let notify: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof notify) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    await hydrateIslands(modules, fakeRoot([deferred('visible')]));
+    notify([{ isIntersecting: false }]);
+    await flush();
+    expect(hydrate).not.toHaveBeenCalled();
+    notify([{ isIntersecting: true }]);
+    await flush();
+    expect(hydrate).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('hydrates media islands when the query matches, now or later', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    let change: (event: { matches: boolean }) => void = () => undefined;
+    const query = { matches: false, addEventListener: (_: string, listener: typeof change) => (change = listener), removeEventListener: vi.fn() };
+    vi.stubGlobal('matchMedia', () => query);
+    await hydrateIslands(modules, fakeRoot([deferred('media', '(max-width: 40rem)')]));
+    change({ matches: false });
+    await flush();
+    expect(hydrate).not.toHaveBeenCalled();
+    change({ matches: true });
+    await flush();
+    expect(hydrate).toHaveBeenCalledOnce();
+    expect(query.removeEventListener).toHaveBeenCalled();
+    query.matches = true;
+    await hydrateIslands(modules, fakeRoot([deferred('media', 'all')]));
+    await flush();
+    expect(hydrate).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('hydrates at once when the browser lacks the API', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    await hydrateIslands(modules, fakeRoot([deferred('visible'), deferred('media', 'all')]));
+    await flush();
+    expect(hydrate).toHaveBeenCalledTimes(2);
+  });
+});

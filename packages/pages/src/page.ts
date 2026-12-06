@@ -1,5 +1,6 @@
 import type { Access, StandardSchemaV1, TupikContext } from '@tupik/core';
-import type { ComponentType } from 'preact';
+import { h } from 'preact';
+import type { ComponentChildren, ComponentType } from 'preact';
 
 /** Props a page component receives: the loader output after the props schema cut it. */
 export type PageProps<TSchema extends StandardSchemaV1 | undefined> = TSchema extends StandardSchemaV1<unknown, infer TOut>
@@ -15,26 +16,88 @@ export type PageContext = TupikContext<Record<string, unknown>, { params: Record
 /** What a loader may return: the page data, or a Response (redirect, 404) that replaces the page. */
 export type LoaderResult<TData> = TData | Response;
 
+/** Output type of a Standard Schema. */
+type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
+
+/** Result of a rejected form post, as the page component receives it in `form`. */
+export interface FormState {
+  /** Messages by field name; `_form` holds the ones that belong to no field. */
+  readonly errors: Readonly<Record<string, readonly string[]>>;
+  /** The submitted text fields, to fill the form again. Fields the input schema marks `secret` are never echoed. */
+  readonly values: Readonly<Record<string, string>>;
+}
+
+/** Extra props every page component receives besides its data. */
+export interface PageExtras {
+  /** Set when the page is rendered again after a rejected form post. */
+  readonly form?: FormState;
+}
+
+const ACTION_ERROR = Symbol.for('tupik.pages.actionError');
+
+/** What `actionError` returns: renders the page again with these messages. */
+export interface ActionError {
+  readonly [ACTION_ERROR]: true;
+  readonly status: number;
+  readonly errors: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Rejects a post from inside `handle` (a taken email, a wrong code): the page renders again with the messages, status 422 by default. */
+export function actionError(errors: Readonly<Record<string, string | readonly string[]>>, status = 422): ActionError {
+  const list: Record<string, readonly string[]> = {};
+  for (const [field, value] of Object.entries(errors)) list[field] = typeof value === 'string' ? [value] : value;
+  return Object.freeze({ [ACTION_ERROR]: true as const, status, errors: Object.freeze(list) });
+}
+
+/** True for a value `actionError` returned. */
+export function isActionError(value: unknown): value is ActionError {
+  return typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[ACTION_ERROR] === true;
+}
+
+/**
+ * The form a page accepts: a POST to the page URL. The body (urlencoded or multipart) is size-limited, checked for
+ * a same-origin `Origin` and validated against `input` before `handle` runs. A rejected post renders the page again
+ * with `form`; a handled one should answer with a redirect (post, redirect, get), which is the default when `handle`
+ * returns nothing.
+ */
+export interface PageAction<TInput extends StandardSchemaV1 = StandardSchemaV1> {
+  /** Schema of the form fields. Mark fields such as passwords `secret` with `classify`: they are never echoed back. */
+  readonly input: TInput;
+  /** Who may post. Defaults to the page `access`. */
+  readonly access?: Access<Record<string, unknown>, never, unknown>;
+  // Method syntax on purpose: a page with a narrow input still fits `PageDefinition`.
+  handle(ctx: PageContext, input: OutputOf<TInput>): Response | ActionError | void | Promise<Response | ActionError | void>;
+}
+
+/** Static generation: `true` for a page without parameters, or the parameter sets of a dynamic page. */
+export type Prerender = boolean | (() => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>);
+
 interface PageBase {
   /** Who may open the page. Checked before the loader runs, like any Tupik route. */
   readonly access: Access<Record<string, unknown>, never, unknown>;
   /** Document title, plain or from the props. */
   readonly title?: string | ((props: never) => string);
+  /** Render to a static HTML file at build time (public pages only). */
+  readonly prerender?: Prerender;
 }
 
 /** A page with data: the loader output passes through `props`, which keeps only declared fields and drops `secret` ones. */
-export interface DataPage<TSchema extends StandardSchemaV1> extends PageBase {
+export interface DataPage<TSchema extends StandardSchemaV1, TInput extends StandardSchemaV1 = StandardSchemaV1> extends PageBase {
+  /** Form posted to this page; see `PageAction`. */
+  readonly action?: PageAction<TInput>;
   readonly props: TSchema;
   readonly load: (ctx: PageContext) => LoaderResult<InputOf<TSchema>> | Promise<LoaderResult<InputOf<TSchema>>>;
-  readonly component: ComponentType<PageProps<TSchema>>;
+  readonly component: ComponentType<PageProps<TSchema> & PageExtras>;
   readonly title?: string | ((props: PageProps<TSchema>) => string);
 }
 
 /** A page without data: nothing to cut, so no props schema. */
-export interface StaticPage extends PageBase {
+export interface StaticPage<TInput extends StandardSchemaV1 = StandardSchemaV1> extends PageBase {
+  /** Form posted to this page; see `PageAction`. */
+  readonly action?: PageAction<TInput>;
   readonly props?: undefined;
   readonly load?: undefined;
-  readonly component: ComponentType<Record<string, never>>;
+  readonly component: ComponentType<PageExtras>;
   readonly title?: string;
 }
 
@@ -49,12 +112,20 @@ export type Page<T extends PageDefinition = PageDefinition> = T & { readonly [PA
  * Declares a page. `access` is required; a page that loads data must declare `props`, the schema its loader output
  * is cut to before the component (and any island) sees it.
  */
-export function definePage<TSchema extends StandardSchemaV1>(page: DataPage<TSchema>): Page<DataPage<TSchema>>;
-export function definePage(page: StaticPage): Page<StaticPage>;
+export function definePage<TSchema extends StandardSchemaV1, TInput extends StandardSchemaV1 = StandardSchemaV1>(
+  page: DataPage<TSchema, TInput>,
+): Page<DataPage<TSchema, TInput>>;
+export function definePage<TInput extends StandardSchemaV1 = StandardSchemaV1>(page: StaticPage<TInput>): Page<StaticPage<TInput>>;
 export function definePage(page: PageDefinition): Page {
   if (page === null || typeof page !== 'object') throw new TypeError('definePage: pass the page definition object');
   if (page.access === undefined) throw new TypeError('definePage: `access` is required (use "public" for an open page)');
   if (typeof page.component !== 'function') throw new TypeError('definePage: `component` must be a Preact component');
+  if (page.prerender !== undefined && page.prerender !== false && page.access !== 'public') {
+    throw new TypeError('definePage: only a public page can be prerendered; a static file has no access check');
+  }
+  if (page.action !== undefined && (typeof page.action.handle !== 'function' || page.action.input === undefined)) {
+    throw new TypeError('definePage: `action` needs an `input` schema and a `handle` function');
+  }
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }
@@ -64,4 +135,25 @@ export function definePage(page: PageDefinition): Page {
 /** True for a value `definePage` returned. */
 export function isPage(value: unknown): value is Page {
   return typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[PAGE] === true;
+}
+
+const LAYOUT = Symbol.for('tupik.layout');
+
+/** Layout component, as `defineLayout` returns it. */
+export type Layout = ComponentType<{ readonly children?: ComponentChildren }> & { readonly [LAYOUT]: true };
+
+/**
+ * Declares the layout of a folder: default-export it from `_layout.tsx` and it wraps every page in that folder and
+ * below it. Nested layouts wrap from the outside in.
+ */
+export function defineLayout(component: ComponentType<{ readonly children?: ComponentChildren }>): Layout {
+  if (typeof component !== 'function') throw new TypeError('defineLayout: pass a Preact component');
+  const layout = ((props: { readonly children?: ComponentChildren }) => h(component, props)) as Layout;
+  Object.defineProperty(layout, LAYOUT, { value: true });
+  return layout;
+}
+
+/** True for a value `defineLayout` returned. */
+export function isLayout(value: unknown): value is Layout {
+  return typeof value === 'function' && (value as unknown as Record<symbol, unknown>)[LAYOUT] === true;
 }

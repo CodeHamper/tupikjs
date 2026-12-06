@@ -59,7 +59,7 @@ describe('tupikPages config', () => {
   });
 
   it('builds the client before the server and fails without both environments', async () => {
-    const [plugin] = tupikPages();
+    const [plugin] = tupikPages({ prerender: false });
     const config = call(plugin!, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
     const order: string[] = [];
     const client = { name: 'client' };
@@ -68,6 +68,41 @@ describe('tupikPages config', () => {
     await config.builder?.buildApp?.({ environments: { client, ssr }, build } as never);
     expect(order).toEqual(['client', 'ssr']);
     await expect(config.builder?.buildApp?.({ environments: { client }, build } as never)).rejects.toThrow(/no client or ssr/);
+  });
+});
+
+describe('prerender after the build', () => {
+  it('writes the pages the server bundle registered into the client folder', async () => {
+    const plugin = resolved({ outDir: 'pre' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre', 'server', 'server.mjs'),
+      `const key = Symbol.for('tupik.pages.prerender');
+(globalThis[key] ??= []).push(async () => ['/', '/about']);
+export default { fetch: (request) => new Response('<h1>' + new URL(request.url).pathname + '</h1>', { headers: { 'content-type': 'text/html' } }) };`,
+    );
+    const info = vi.fn();
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info } } } };
+    await config.builder?.buildApp?.({ environments, build: vi.fn() } as never);
+    const { readFile } = await import('node:fs/promises');
+    expect(await readFile(join(root, 'pre', 'client', 'index.html'), 'utf8')).toBe('<h1>/</h1>');
+    expect(await readFile(join(root, 'pre', 'client', 'about', 'index.html'), 'utf8')).toBe('<h1>/about</h1>');
+    expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 2 pages');
+  });
+
+  it('skips the write when nothing asked for it and refuses an entry without fetch', async () => {
+    const plugin = resolved({ outDir: 'none' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'none', 'server'), { recursive: true });
+    await writeFile(join(root, 'none', 'server', 'server.mjs'), 'export default {};');
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info: vi.fn() } } } };
+    await expect(config.builder?.buildApp?.({ environments, build: vi.fn() } as never)).resolves.toBeUndefined();
+    await writeFile(
+      join(root, 'none', 'server', 'server.mjs'),
+      `(globalThis[Symbol.for('tupik.pages.prerender')] ??= []).push(async () => ['/']);\nexport default {};`,
+    );
+    await expect(config.builder?.buildApp?.({ environments, build: vi.fn() } as never)).rejects.toThrow(/default-export \{ fetch \}/);
   });
 });
 

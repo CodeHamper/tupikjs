@@ -19,10 +19,21 @@ function authenticate(ctx: TupikContext<Record<string, unknown>, Record<string, 
 
 /**
  * App wiring shared by `src/app.ts` (Vite/Workers) and the tests: `createApp({ authenticate })` + `createPages`.
- * `pages` maps glob keys (`/pages/...`) to page modules; `assets` links the client bundle.
+ * `pages` maps glob keys (`/pages/...`) to page modules; `assets` links the client bundle; `dev` shows the overlay.
  */
-export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets) {
+export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets, dev = false) {
   const app = createApp({ authenticate });
-  app.register(createPages({ pages, assets, title: 'Tupik Pages' }));
+  const site = createPages({
+    pages,
+    assets,
+    title: 'Tupik Pages',
+    // Cross-document view transitions and hover prefetch, with no JavaScript.
+    viewTransitions: true,
+    prefetch: 'hover',
+    // While developing, a panel on each page shows its access rule and what the cut removed.
+    overlay: dev,
+  });
+  // `pages/_404.tsx` for unmatched browser requests; API clients still get the JSON 404.
+  app.register(site).notFound(site.notFound);
   return app;
 }

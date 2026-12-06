@@ -4,14 +4,18 @@ import { createSite } from '../src/site.js';
 import indexPage from '../src/pages/index.js';
 import userPage from '../src/pages/users/[id].js';
 import docsPage from '../src/pages/docs/[...path].js';
-import { Layout } from '../src/pages/_layout.js';
+import layout from '../src/pages/_layout.js';
+import notFoundPage from '../src/pages/_404.js';
+import contactPage from '../src/pages/contact.js';
 
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
   '/pages/index.tsx': indexPage,
   '/pages/users/[id].tsx': userPage,
   '/pages/docs/[...path].tsx': docsPage,
-  '/pages/_layout.tsx': Layout, // shared component, not a route
+  '/pages/contact.tsx': contactPage,
+  '/pages/_layout.tsx': layout, // wraps every page, not a route
+  '/pages/_404.tsx': notFoundPage,
 } as const;
 
 const NO_ASSETS: PageAssets = {};
@@ -46,9 +50,54 @@ describe('pages-preact example', () => {
     expect(html).not.toContain('passwordHash'); // secret key name never rendered
   });
 
-  it('GET /users/unknown with session=demo is 404', async () => {
-    const res = await makeApp().fetch(new Request('http://localhost/users/999', { headers: { cookie: DEMO_COOKIE } }));
+  it('GET /users/unknown with session=demo renders the 404 page inside the layout', async () => {
+    const res = await makeApp().fetch(
+      new Request('http://localhost/users/999', { headers: { cookie: DEMO_COOKIE, accept: 'text/html' } }),
+    );
     expect(res.status).toBe(404);
+    const html = await res.text();
+    expect(html).toContain('Page not found');
+    expect(html).toContain('<nav>');
+  });
+
+  it('an unknown URL renders the 404 page for a browser and JSON for an API client', async () => {
+    const page = await makeApp().fetch(new Request('http://localhost/nope', { headers: { accept: 'text/html' } }));
+    expect(page.status).toBe(404);
+    expect(await page.text()).toContain('Page not found');
+    const api = await makeApp().fetch(new Request('http://localhost/nope'));
+    expect(api.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('the contact form re-renders with errors and redirects after a valid post', async () => {
+    const post = (body: string) =>
+      makeApp().fetch(
+        new Request('http://localhost/contact', {
+          method: 'POST',
+          body,
+          headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost' },
+        }),
+      );
+    const invalid = await post('name=Ana&email=nope&message=hi');
+    expect(invalid.status).toBe(422);
+    const html = await invalid.text();
+    expect(html).toContain('Use a valid email');
+    expect(html).toContain('value="Ana"');
+    const valid = await post('name=Ana&email=ana%40example.com&message=Hello%20there%20Tupik');
+    expect(valid.status).toBe(303);
+    expect(valid.headers.get('location')).toBe('/contact?sent=1');
+    const sent = await makeApp().fetch(new Request('http://localhost/contact?sent=1'));
+    expect(await sent.text()).toContain('your message was sent');
+  });
+
+  it('a cross-site post is refused', async () => {
+    const res = await makeApp().fetch(
+      new Request('http://localhost/contact', {
+        method: 'POST',
+        body: 'name=a',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'https://evil.example' },
+      }),
+    );
+    expect(res.status).toBe(403);
   });
 
   it('GET /docs/a/b renders the wildcard', async () => {

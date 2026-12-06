@@ -1,9 +1,11 @@
-import { readFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { isRunnableDevEnvironment } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
+import { clearPrerender, collectPrerenderPaths, renderStatic } from './prerender.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -14,6 +16,11 @@ export interface TupikPagesOptions {
   readonly outDir?: string;
   /** Runtime the server bundle targets: `node`, or `workers` for edge runtimes such as Cloudflare Workers. */
   readonly target?: 'node' | 'workers';
+  /**
+   * After the build, render the pages that declare `prerender` into `<outDir>/client` as static HTML. On by default
+   * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
+   */
+  readonly prerender?: boolean;
 }
 
 /** The assets module the server entry imports: `virtual:tupik-pages/assets`. */
@@ -35,6 +42,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   const clientEntry = options.client ?? 'src/client.ts';
   const outDir = options.outDir ?? 'dist';
   const target = options.target ?? 'node';
+  const prerender = options.prerender ?? target === 'node';
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -104,6 +112,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             }
             await builder.build(client);
             await builder.build(server);
+            if (prerender) await writePrerendered(resolve(root, outDir), (message) => server.config.logger.info(message));
           },
         },
       };
@@ -165,6 +174,26 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     },
   };
   return [plugin];
+}
+
+/** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
+let imports = 0;
+
+/** Imports the built server entry, renders the pages it registered for prerender and writes them to the client folder. */
+async function writePrerendered(out: string, log: (message: string) => void): Promise<void> {
+  clearPrerender();
+  const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
+  const paths = await collectPrerenderPaths();
+  if (paths.length === 0) return;
+  const handler = mod.default;
+  if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
+  const files = await renderStatic((request) => handler.fetch(request), paths);
+  for (const file of files) {
+    const target = resolve(out, 'client', file.file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, file.html);
+  }
+  log(`tupik-pages: prerendered ${files.length} page${files.length === 1 ? '' : 's'}`);
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

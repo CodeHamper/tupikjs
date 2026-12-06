@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
-import { extname, resolve, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 
 /** Anything that can answer a web `Request` (a Tupik app, or a `withStatic` wrapper). */
@@ -47,7 +47,7 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 /**
  * Serves the built client files from `dir` and falls back to the app for everything else. Only GET and
  * HEAD are served; the path is decoded and must stay under `dir` (`..` segments and NUL bytes are
- * refused), and directories and missing files go to the app. Files under `/assets/` are cached forever,
+ * refused). A folder serves its `index.html` (prerendered pages); other folders and missing files go to the app. Files under `/assets/` are cached forever,
  * everything else is `no-cache`.
  */
 export function withStatic(app: FetchHandler, options: WithStaticOptions): FetchHandler {
@@ -66,23 +66,15 @@ export function withStatic(app: FetchHandler, options: WithStaticOptions): Fetch
       }
       const file = fileUnder(root, pathname, prefix);
       if (file === undefined) return app.fetch(request);
-      let size: number;
-      let real: string;
-      try {
-        realRoot ??= realpath(root);
-        const base = await realRoot;
-        real = await realpath(file.path);
-        if (real !== base && !real.startsWith(base + sep)) return app.fetch(request);
-        const info = await stat(real);
-        if (!info.isFile()) return app.fetch(request);
-        size = info.size;
-      } catch {
-        return app.fetch(request);
-      }
+      realRoot ??= realpath(root);
+      // A folder answers with its index.html: that is where prerendered pages live (`about/index.html`).
+      const found = (await servable(file.path, realRoot)) ?? (await servable(join(file.path, 'index.html'), realRoot));
+      if (found === undefined) return app.fetch(request);
+      const { real, size } = found;
       const headers = new Headers({
         'content-length': String(size),
         'x-content-type-options': 'nosniff',
-        'content-type': CONTENT_TYPES[extname(file.path).toLowerCase()] ?? 'application/octet-stream',
+        'content-type': CONTENT_TYPES[extname(real).toLowerCase()] ?? 'application/octet-stream',
         'cache-control':
           pathname.startsWith('/assets/') || file.relative.split('/')[0] === 'assets'
             ? 'public, max-age=31536000, immutable'
@@ -93,6 +85,19 @@ export function withStatic(app: FetchHandler, options: WithStaticOptions): Fetch
       return new Response(body, { headers });
     },
   };
+}
+
+/** The real path and size of a regular file that stays under the real root, or undefined. */
+async function servable(path: string, realRoot: Promise<string>): Promise<{ real: string; size: number } | undefined> {
+  try {
+    const base = await realRoot;
+    const real = await realpath(path);
+    if (real !== base && !real.startsWith(base + sep)) return undefined;
+    const info = await stat(real);
+    return info.isFile() ? { real, size: info.size } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The prefix with a leading slash and no trailing slash; `/` (or none) serves at the root. */

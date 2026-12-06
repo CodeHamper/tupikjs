@@ -45,16 +45,21 @@ function name(raw: string, file: string): string {
   return raw;
 }
 
+/** Path of a glob key relative to the pages root: an exact prefix wins, otherwise the first `root` in the key. */
+export function relativeTo(file: string, root: string): string | undefined {
+  const base = root.endsWith('/') ? root : root + '/';
+  const at = file.startsWith(base) ? 0 : file.indexOf(base);
+  return at === -1 ? undefined : file.slice(at + base.length);
+}
+
 /** Glob keys under `root` turned into routes, static before dynamic, duplicates refused. */
 export function pageRoutes(files: readonly string[], root: string): PageRoute[] {
-  const base = root.endsWith('/') ? root : root + '/';
   const seen = new Map<string, string>();
   const routes: PageRoute[] = [];
   for (const file of files) {
-    // An exact prefix wins (`/src/pages/` for `/src/pages/**`); otherwise the first `/pages/` in the key.
-    const at = file.startsWith(base) ? 0 : file.indexOf(base);
-    if (at === -1) throw new Error(`pages: "${file}" is outside the pages root "${root}"`);
-    const pattern = fileToPattern(file.slice(at + base.length));
+    const relative = relativeTo(file, root);
+    if (relative === undefined) throw new Error(`pages: "${file}" is outside the pages root "${root}"`);
+    const pattern = fileToPattern(relative);
     if (pattern === undefined) continue;
     const key = pattern.replace(/:[^/]+/g, ':').replace(/\*[^/]*$/, '*');
     const other = seen.get(key);

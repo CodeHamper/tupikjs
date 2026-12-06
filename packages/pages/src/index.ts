@@ -1,19 +1,42 @@
-import { compileResponseShaper, createModule } from '@tupik/core';
-import type { ModuleBuilder, SchemaConverter } from '@tupik/core';
+import { createModule } from '@tupik/core';
+import type { Handler, ModuleBuilder, RouteSchema, SchemaConverter } from '@tupik/core';
+import { DEFAULT_FORM_LIMIT } from './action.js';
+import { layoutsFor, specialFiles } from './layouts.js';
 import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
-import { defaultDocument, renderPage } from './render.js';
-import type { DocumentParts, PageAssets } from './render.js';
-import { pageRoutes } from './routes.js';
+import { registerPrerender } from './prerender.js';
+import type { PrerenderTarget } from './prerender.js';
+import { defaultDocument, navigationHead } from './render.js';
+import type { DocumentParts, PageAssets, Prefetch } from './render.js';
+import { pageRoutes, relativeTo } from './routes.js';
+import { PageNotFound, pageHandlers } from './serve.js';
+import type { PageHandlers, ServeSettings } from './serve.js';
 
-export { definePage, isPage } from './page.js';
-export type { DataPage, LoaderResult, Page, PageContext, PageDefinition, PageProps, StaticPage } from './page.js';
+export { notFound } from './serve.js';
+export { actionError, defineLayout, definePage, isActionError, isLayout, isPage } from './page.js';
+export type {
+  ActionError,
+  DataPage,
+  FormState,
+  Layout,
+  LoaderResult,
+  Page,
+  PageAction,
+  PageContext,
+  PageDefinition,
+  PageExtras,
+  PageProps,
+  Prerender,
+  StaticPage,
+} from './page.js';
 export { island, serializeProps, ISLAND_TAG } from './island.js';
-export type { Island } from './island.js';
-export { defaultDocument, escapeHtml, renderPage } from './render.js';
-export type { DocumentParts, PageAssets, RenderOptions } from './render.js';
+export type { Hydrate, Island, IslandOptions } from './island.js';
+export { defaultDocument, escapeHtml, navigationHead, renderPage } from './render.js';
+export type { DocumentParts, PageAssets, Prefetch, RenderOptions } from './render.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
+export { collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderStatic } from './prerender.js';
+export type { PrerenderTarget, StaticFile } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */
@@ -30,57 +53,87 @@ export interface PagesOptions {
   readonly document?: (parts: DocumentParts) => string;
   /** Dev mode: loader output is validated against `props` and a returned secret field throws instead of being cut. */
   readonly dev?: boolean;
+  /** A panel on every page with its access rule, its props and what the cut removed. Defaults to `dev`; never turn it on in production. */
+  readonly overlay?: boolean;
+  /** Cross-document view transitions between pages, with no JavaScript (default false). */
+  readonly viewTransitions?: boolean;
+  /** Prefetch same-origin links with speculation rules: `hover` (default false). */
+  readonly prefetch?: Prefetch;
+  /** Largest form body a page action reads, in bytes (default 1 MiB). */
+  readonly formLimit?: number;
+  /** Public origins the app answers on, when a proxy changes the host or scheme the server sees (form posts check `Origin`). */
+  readonly origins?: readonly string[];
   /** Standard Schema → JSON Schema, when the props schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
 }
 
+/** The pages module, with the handler that renders `_404` for unmatched browser requests. */
+export type PagesModule = ModuleBuilder & {
+  /** Pass to `app.notFound(...)`: renders `pages/_404` for an HTML request, a JSON 404 otherwise. */
+  readonly notFound: Handler<Record<string, unknown>, RouteSchema>;
+};
+
 /**
- * Turns page files into a Tupik module of GET routes. Each route runs the page `access` rule first, then the loader;
- * the loader output is cut to the `props` schema (undeclared fields dropped, `secret` fields never rendered) before
- * the component sees it. Register the result on your app: `app.register(createPages({ pages }))`.
+ * Turns page files into a Tupik module. Each page is a GET route that runs its `access` rule, then the loader, whose
+ * output is cut to the `props` schema (undeclared fields dropped, `secret` fields never rendered) before the
+ * component sees it. A page with an `action` also takes a form POST. `_layout` files wrap the pages of their folder;
+ * `_404` and `_500` render errors. Register it on your app: `app.register(pages).notFound(pages.notFound)`.
  */
-export function createPages(options: PagesOptions): ModuleBuilder {
+export function createPages(options: PagesOptions): PagesModule {
   const root = options.root ?? '/pages/';
-  const dev = options.dev ?? false;
-  const document = options.document ?? defaultDocument;
-  const assets = options.assets ?? {};
-  const lang = options.lang ?? 'en';
+  const settings: ServeSettings = {
+    dev: options.dev ?? false,
+    overlay: options.overlay ?? options.dev ?? false,
+    lang: options.lang ?? 'en',
+    title: options.title ?? '',
+    assets: options.assets ?? {},
+    document: options.document ?? defaultDocument,
+    head: navigationHead(options),
+    formLimit: options.formLimit ?? DEFAULT_FORM_LIMIT,
+    origins: options.origins ?? [],
+    schemaConverter: options.schemaConverter,
+  };
+  const special = specialFiles(options.pages, root);
+  const errorPage = (page: Page | undefined, file: string): PageHandlers | undefined =>
+    page === undefined ? undefined : pageHandlers(page, file, layoutsFor(file, special.layouts), settings);
+  const notFoundPage = errorPage(special.notFound, '_404.tsx');
+  const serverErrorPage = errorPage(special.error, '_500.tsx');
   const module = createModule();
+  const prerender: PrerenderTarget[] = [];
+
   for (const { file, pattern } of pageRoutes(Object.keys(options.pages), root)) {
     const page = pageOf(options.pages[file], file);
-    const label = `page ${file}`;
-    if ((page.load === undefined) !== (page.props === undefined)) {
-      throw new Error(`pages: "${file}" must declare both \`load\` and \`props\`, or neither`);
+    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings);
+    module.get(pattern, { access: page.access, handler: (ctx: PageContext) => handlers.render(ctx) } as never);
+    if (handlers.post !== undefined) {
+      module.post(pattern, { access: page.action?.access ?? page.access, handler: handlers.post } as never);
     }
-    const shaper =
-      page.props === undefined
-        ? undefined
-        : compileResponseShaper({ 200: page.props }, { mode: dev ? 'validate' : 'strip', converter: options.schemaConverter, dev, label });
-    if (page.props !== undefined && shaper === undefined) {
-      throw new Error(
-        `pages: "${file}" has a props schema with no field list, so its loader output could not be cut; ` +
-          'use a schema that exposes JSON Schema, pass schemaConverter or list the fields with classify(schema, classes, { fields })',
-      );
-    }
-    const titleOf = (props: unknown): string => {
-      const title = page.title;
-      if (typeof title === 'function') return (title as (value: unknown) => string)(props);
-      return title ?? options.title ?? '';
-    };
-    module.get(pattern, {
-      access: page.access,
-      handler: async (ctx: PageContext) => {
-        let props: unknown = {};
-        if (page.load !== undefined) {
-          const data: unknown = await page.load(ctx);
-          if (data instanceof Response) return data;
-          props = shaper === undefined ? {} : shaper(data, 200);
-        }
-        return ctx.html(renderPage(page.component as never, props, { title: titleOf(props), lang, assets, document }));
-      },
-    } as never);
+    if (page.prerender !== undefined && page.prerender !== false) prerender.push({ pattern, prerender: page.prerender });
   }
-  return module as unknown as ModuleBuilder;
+  registerPrerender(prerender);
+
+  module.onError(async (error, ctx) => {
+    const html = wantsHtml(ctx.req);
+    if (error instanceof PageNotFound) {
+      if (notFoundPage !== undefined && html) return notFoundPage.render(ctx as unknown as PageContext, 404);
+      return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
+    }
+    // A module hook turns off the engine's own log, so log here as it would.
+    console.error(`[tupik] ${ctx.req.method} ${new URL(ctx.req.url).pathname} failed:`, error);
+    if (serverErrorPage === undefined || !html) return undefined;
+    return serverErrorPage.render(ctx as unknown as PageContext, 500);
+  });
+
+  const notFound = (ctx: PageContext): Response | Promise<Response> =>
+    notFoundPage !== undefined && wantsHtml(ctx.req)
+      ? notFoundPage.render(ctx, 404)
+      : Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 });
+  return Object.assign(module as unknown as ModuleBuilder, { notFound: notFound as never });
+}
+
+/** A browser navigation asks for HTML; API clients and fetch calls do not. */
+function wantsHtml(request: { readonly method: string; readonly headers: Headers }): boolean {
+  return (request.method === 'GET' || request.method === 'HEAD' || request.method === 'POST') && (request.headers.get('accept') ?? '').includes('text/html');
 }
 
 function pageOf(value: unknown, file: string): Page {

@@ -14,6 +14,8 @@ beforeAll(async () => {
   await mkdir(join(dir, 'assets'), { recursive: true });
   await writeFile(join(dir, 'assets', 'app.js'), 'console.log(1)');
   await writeFile(join(dir, 'robots.txt'), 'ok');
+  await mkdir(join(dir, 'about'), { recursive: true });
+  await writeFile(join(dir, 'about', 'index.html'), '<h1>About</h1>');
   await writeFile(join(base, 'secret.txt'), 'OUTSIDE');
   await symlink(join(base, 'secret.txt'), join(dir, 'link.txt'));
 });
@@ -56,5 +58,13 @@ describe('withStatic', () => {
     const app = withStatic(fallback, { dir, prefix: '/static/' });
     expect(await (await app.fetch(new Request('http://localhost/static/robots.txt'))).text()).toBe('ok');
     expect(await (await app.fetch(new Request('http://localhost/robots.txt'))).text()).toBe('app /robots.txt');
+  });
+
+  it('serves the index.html of a folder, the prerendered page', async () => {
+    const page = await get('/about');
+    expect(page.status).toBe(200);
+    expect(page.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await page.text()).toBe('<h1>About</h1>');
+    expect(await (await get('/about/')).text()).toBe('<h1>About</h1>');
   });
 });

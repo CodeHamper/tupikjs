@@ -1,8 +1,7 @@
 import { classify } from '@tupik/core';
-import { definePage } from '@tupik/pages';
+import { definePage, notFound } from '@tupik/pages';
 import { z } from 'zod';
 import { stringParam } from '../../params.js';
-import { Layout } from '../_layout.js';
 
 // `email` is pii (rendered, but auditable); `passwordHash` is secret — cut before the component/islands see it.
 const UserProps = classify(
@@ -25,16 +24,16 @@ export default definePage({
   props: UserProps,
   load: (ctx) => {
     const id = stringParam(ctx, 'id');
-    if (id === undefined) return new Response('Not found', { status: 404 });
-    const user = USERS[id];
-    if (user === undefined) return new Response('Not found', { status: 404 });
+    const user = id === undefined ? undefined : USERS[id];
+    // Renders pages/_404.tsx with status 404.
+    if (id === undefined || user === undefined) return notFound();
     // The loader may return `passwordHash`; `props` marks it `secret`, so it is removed before rendering.
     return { id, name: user.name, email: user.email, passwordHash: user.passwordHash };
   },
   component: (user) => (
-    <Layout>
+    <>
       <h1>{user.name}</h1>
       <p>{user.email}</p>
-    </Layout>
+    </>
   ),
 });

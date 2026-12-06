@@ -12,38 +12,82 @@ export function islandNameOf(file: string): string {
 
 /**
  * Hydrates every `<tupik-island>` under `root` with the island module of the same name, loading only the islands
- * the page uses. Returns the number of islands hydrated.
+ * the page uses. Islands marked `idle`, `visible` or `media` load their module and hydrate when that moment comes.
+ * Resolves with the number of islands hydrated now (`load`); the deferred ones follow on their own.
  */
 export async function hydrateIslands(modules: IslandModules, root: ParentNode = document): Promise<number> {
   const byName = new Map(Object.entries(modules).map(([file, mod]) => [islandNameOf(file), mod]));
   const elements = [...root.querySelectorAll<HTMLElement>(`${ISLAND_TAG}[data-island]:not([data-hydrated])`)];
   const done = await Promise.all(
-    elements.map(async (element) => {
-      const name = element.dataset.island ?? '';
-      const entry = byName.get(name);
-      if (entry === undefined) {
-        console.warn(`[tupik] island "${name}" has no module in islands/; it stays static`);
-        return 0;
-      }
-      const mod = typeof entry === 'function' ? await (entry as () => Promise<unknown>)() : entry;
-      const component = componentOf(mod);
-      if (component === undefined) {
-        console.warn(`[tupik] islands/${name} must export default island("${name}", Component)`);
-        return 0;
-      }
-      let props: Record<string, unknown>;
-      try {
-        props = JSON.parse(element.dataset.props ?? '{}') as Record<string, unknown>;
-      } catch {
-        console.warn(`[tupik] island "${name}" has unreadable data-props; it stays static`);
-        return 0;
-      }
-      hydrate(h(component, props), element);
-      element.dataset.hydrated = '';
-      return 1;
+    elements.map((element) => {
+      const run = (): Promise<number> => hydrateOne(element, byName);
+      const strategy = element.dataset.hydrate ?? 'load';
+      if (strategy === 'load') return run();
+      schedule(element, strategy, () => void run());
+      return 0;
     }),
   );
   return done.reduce<number>((sum, value) => sum + value, 0);
+}
+
+/** Waits for the moment an island asked for, then calls `run` once. */
+function schedule(element: HTMLElement, strategy: string, run: () => void): void {
+  if (strategy === 'idle') {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+    else setTimeout(run, 200);
+    return;
+  }
+  if (strategy === 'visible' && typeof IntersectionObserver === 'function') {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        run();
+      },
+      { rootMargin: '200px' },
+    );
+    // `display: contents` has no box to observe: watch the first child instead.
+    observer.observe(element.firstElementChild ?? element);
+    return;
+  }
+  if (strategy === 'media' && typeof matchMedia === 'function') {
+    const query = matchMedia(element.dataset.media ?? 'all');
+    if (query.matches) return run();
+    const listener = (event: MediaQueryListEvent): void => {
+      if (!event.matches) return;
+      query.removeEventListener('change', listener);
+      run();
+    };
+    query.addEventListener('change', listener);
+    return;
+  }
+  run();
+}
+
+async function hydrateOne(element: HTMLElement, byName: ReadonlyMap<string, unknown>): Promise<number> {
+  if (element.dataset.hydrated !== undefined) return 0;
+  const name = element.dataset.island ?? '';
+  const entry = byName.get(name);
+  if (entry === undefined) {
+    console.warn(`[tupik] island "${name}" has no module in islands/; it stays static`);
+    return 0;
+  }
+  const mod = typeof entry === 'function' ? await (entry as () => Promise<unknown>)() : entry;
+  const component = componentOf(mod);
+  if (component === undefined) {
+    console.warn(`[tupik] islands/${name} must export default island("${name}", Component)`);
+    return 0;
+  }
+  let props: Record<string, unknown>;
+  try {
+    props = JSON.parse(element.dataset.props ?? '{}') as Record<string, unknown>;
+  } catch {
+    console.warn(`[tupik] island "${name}" has unreadable data-props; it stays static`);
+    return 0;
+  }
+  hydrate(h(component, props), element);
+  element.dataset.hydrated = '';
+  return 1;
 }
 
 function componentOf(mod: unknown): ComponentType<Record<string, unknown>> | undefined {
