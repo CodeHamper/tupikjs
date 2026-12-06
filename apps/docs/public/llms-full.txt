@@ -1471,18 +1471,20 @@ pnpm create tupik my-api --template node
 # or
 npm create tupik@latest my-api -- --template bun
 npx create-tupik edge-api -t workers
+npx create-tupik site --template pages --theme blog
 ```
 
 ```text
 Usage: create-tupik [directory] [options]
 
-  -t, --template <name>  node | bun | workers
+  -t, --template <name>  node | bun | workers | pages
+  --theme <name>         pages theme: landing | blog | docs (default landing; implies --template pages)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
 ```
 
-Missing directory or template are asked interactively. The CLI only writes files; it never runs
+Missing directory, template (and theme, for `pages`) are asked interactively. The CLI only writes files; it never runs
 `install`, so it works offline. Then:
 
 ```bash
@@ -1490,6 +1492,10 @@ cd my-api
 npm install
 npm run dev
 ```
+
+The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with three themes
+(`landing`, `blog`, `docs`). It is a preview: `@tupik/pages`, `@tupik/ui` and `@tupik/ui-blocks` are not on npm yet,
+and the CLI prints a notice saying so.
 
 Requires Node.js 22.12 or later.
 
@@ -2525,14 +2531,17 @@ import { createApp } from '@tupik/core';
 import { createPages } from '@tupik/pages';
 import assets from 'virtual:tupik-pages/assets';
 
+const pages = createPages({
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
+  assets,
+  title: 'My site',
+  dev: import.meta.env.DEV,
+});
+
 // `authenticate` turns the request into a principal (or null); required by pages with access 'authenticated'.
-export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('session')) }).register(
-  createPages({
-    pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
-    assets,
-    title: 'My site',
-  }),
-);
+export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('session')) })
+  .register(pages)
+  .notFound(pages.notFound);
 ```
 
 ```tsx
@@ -2603,7 +2612,9 @@ Extensions `.tsx .jsx .ts .js .mts .mjs`. Static routes sort before params befor
 | `pages/users/[id].tsx` | `/users/:id` |
 | `pages/docs/[...path].tsx` | `/docs/*path` (wildcard, last segment only) |
 | `pages/users/[id]/posts.tsx` | `/users/:id/posts` |
-| `pages/_layout.tsx`, `pages/_components/*` | **not routes** (`_`-prefixed skipped) |
+| `pages/_layout.tsx` | layout of the folder (`defineLayout`), not a route |
+| `pages/_404.tsx`, `pages/_500.tsx` | error pages, not routes |
+| `pages/_components/*` | **not routes** (`_`-prefixed skipped) |
 | `pages/(marketing)/about.tsx` | `/about` (route group `(…)` skipped in URL) |
 
 ## Islands
@@ -2617,6 +2628,7 @@ export default island('Counter', function Counter() {
   const [n, setN] = useState(0);
   return <button onClick={() => setN(n + 1)}>{n}</button>;
 });
+// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media', media? })
 ```
 
 ```tsx
@@ -2634,6 +2646,95 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 - Island props must be plain JSON; `children` cannot be passed; secrets are already cut before props reach an island.
 - `assets.scripts` (client entry) is added only to pages that rendered an island; `styles` always; `always` always.
 
+## Layouts and error pages
+
+```tsx
+// src/pages/_layout.tsx: wraps every page in pages/ and below; nested layouts wrap from the outside in
+import { defineLayout } from '@tupik/pages';
+
+export default defineLayout(({ children }) => <main>{children}</main>);
+```
+
+- A `_layout.tsx` without a `defineLayout` default export is a plain shared component and is not applied.
+- `pages/_404.tsx` renders for `notFound()` in a loader or action and, with `app.register(pages).notFound(pages.notFound)`,
+  for unknown URLs a browser asks for (`Accept: text/html`). API clients still get the JSON 404.
+- `pages/_500.tsx` renders when a page throws. The error is logged; its message never reaches the HTML.
+- Error pages are static pages (no `load`).
+
+## Forms
+
+```tsx
+const SignIn = classify(z.object({ email: z.email(), password: z.string().min(8) }), { password: 'secret' });
+
+export default definePage({
+  access: 'public',
+  action: {
+    input: SignIn,
+    // access: defaults to the page access
+    handle: async (ctx, { email, password }) => {
+      if (!(await auth.signIn(email, password))) return actionError({ _form: 'Wrong email or password' });
+      return ctx.redirect('/account', 303);
+    },
+  },
+  component: ({ form }) => <form method="post">…{form?.errors.email?.[0]}…</form>,
+});
+```
+
+- A POST to the page URL. Cross-site posts get **403** (`Sec-Fetch-Site`, then `Origin`; a request with neither
+  carries no browser cookies). Behind a proxy that changes host or scheme, pass `createPages({ origins })`.
+- Urlencoded or multipart only (**415** otherwise), at most `formLimit` bytes (default 1 MiB, **413** past it).
+  Repeated fields become arrays; files stay `File`.
+- `input` validates the fields first. On failure the page renders again with **422** and
+  `form: { errors, values }`; `values` never holds fields marked `secret` (passwords).
+- `handle` returns a `Response`, `actionError(errors, status = 422)`, or nothing for a **303** back to the page.
+- With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
+
+## Navigation
+
+`createPages({ viewTransitions: true, prefetch: 'hover' | 'eager' })` adds `@view-transition { navigation: auto }` and
+speculation rules that prefetch same-origin links (`data-no-prefetch` opts a link out). No JavaScript; unsupported
+browsers ignore them. Under a CSP, speculation rules need `script-src 'inline-speculation-rules'`.
+
+## Static generation
+
+```tsx
+export default definePage({ access: 'public', prerender: true, component: About });
+// dynamic: prerender: () => [{ slug: 'hello' }, { slug: 'world' }]
+```
+
+After `vite build`, the plugin imports the server bundle and writes each prerendered page to
+`dist/client/<path>/index.html`. `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
+pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ prerender: true })` for Workers when
+the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
+
+## Dev panel
+
+With `dev: true` (or `overlay: true`), each page ends with a small panel: the access rule, who may post its form,
+the props it received with their data class (`pii`, `health`, …) and the top-level fields the cut removed.
+
+## Content collections (`@tupik/pages/content`)
+
+```ts
+export const posts = defineCollection({
+  schema: classify(z.object({ title: z.string(), date: z.string(), reviewer: z.string() }), { reviewer: 'secret' }),
+  files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
+});
+posts.all(); // [{ slug, data, html }]; posts.get('hello')
+```
+
+Frontmatter is validated and cut to `schema` like page props (`secret` never leaves); every file is parsed once at
+startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`. `render` replaces
+the small built-in Markdown renderer.
+
+## Images (`@tupik/pages/image`)
+
+```tsx
+<Image src="/hero.jpg" alt="…" width={1200} height={600} widths={[480, 800, 1200]} loader={cloudflareImages()} priority />
+```
+
+`width` and `height` are required (no layout shift); lazy unless `priority`; `widths` + `loader` (`cloudflareImages`,
+`queryLoader` or your own) write a `srcset`.
+
 ## Vite plugin
 
 `tupikPages(options?)` → `Plugin[]`, imported from `@tupik/pages/vite`.
@@ -2644,6 +2745,7 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 | `client` | `'src/client.ts'` | Client entry (island hydration). |
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
+| `prerender` | `target === 'node'` | Write the `prerender` pages to `dist/client` after the build. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -2682,9 +2784,15 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | `ModuleBuilder` of GET routes from page files; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `schemaConverter`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`). |
-| `island(name, Component)` | Mark an island; `ISLAND_TAG`, `serializeProps`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `formLimit`, `origins`, `schemaConverter`. |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`). |
+| `defineLayout(C)` / `isLayout(v)` | Folder layout for `_layout.tsx`. |
+| `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
+| `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
+| `navigationHead(options)` | View transition and speculation rule tags. |
+| `prerenderPaths` / `renderStatic` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema. |
+| `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
@@ -2694,13 +2802,13 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 ## Limits of the MVP
 
-- **`GET` only**; no `POST`/form actions, no server actions, no API routes inside `pages`.
+- **One form per page** (its `action`); no server actions, no API routes inside `pages`.
 - **Preact** (not React); no streaming SSR/Suspense; whole-page `renderToString`.
-- **Layout is a component**, not an auto-applied `_layout`; `_layout.tsx` is skipped as a route and imported manually.
+- **No client-side router**: view transitions run between full page loads.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.
-- No `_app`/`_document` file conventions beyond `document`, no i18n routing, no image/font pipelines (use Vite).
+- No `_app`/`_document` file conventions beyond `document`, no i18n routing; `Image` builds URLs, it does not resize files.
 - Data-class **cutting** strips secrets from rendered props; `pii`/`health` are marked for auditing, not hidden.
 
 ## License
@@ -4021,7 +4129,7 @@ import assets from 'virtual:tupik-pages/assets';
 import { createSite } from './site.js';
 
 /** App used by `src/server.ts`: every `.tsx` under `src/pages` becomes a GET route. */
-export const app = createSite(import.meta.glob('./pages/**/*.tsx', { eager: true }), assets);
+export const app = createSite(import.meta.glob('./pages/**/*.tsx', { eager: true }), assets, import.meta.env.DEV);
 
 ---
 

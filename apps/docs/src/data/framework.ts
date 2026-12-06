@@ -1,44 +1,33 @@
 import { l, type Localized } from './i18n';
+import type { Benefit, CatalogItem, Fact, Step } from './landing';
+import { exampleApps } from './content/examples';
 
 /**
- * Dados da home. Medições das Fases 1, 2, 4, 6 e 7, todas em
- * 2026-12-01 no Node 24.21.0; a condição fica visível sob cada número.
+ * Dados da apresentação do framework (/framework/). Medições das Fases 1, 2, 4, 6 e 7, todas em
+ * 2026-12-01 no Node 24.21.0; a condição (comando e data) fica visível sob cada número.
  */
-
-export interface Measured {
-  value: Localized;
-  label: Localized;
-  /** Condição visível sob o número: comando e data da medição, partes separadas por " · ". */
-  condition: Localized;
-  /** Os quatro principais abrem a faixa; os demais ficam na linha menor logo abaixo. */
-  featured?: true;
-}
 
 const when = 'Node 24.21.0 · 2026-12-01';
 /** Comando ou texto igual nos dois idiomas. */
 const same = (text: string): Localized => l(text, text);
 
-export const measured: readonly Measured[] = [
+export const measured: readonly Fact[] = [
   {
-    featured: true,
     value: l('1,332', '1.332'),
     label: l('tests passing in 124 files', 'testes passando em 124 arquivos'),
     condition: same(`pnpm test · ${when}`),
   },
   {
-    featured: true,
     value: l('18.3 kB', '18,3 kB'),
     label: l('@tupik/core ESM, gzip (limit 18.5 kB)', '@tupik/core ESM, gzip (limite 18,5 kB)'),
     condition: same(`pnpm size:core → 18311 · ${when}`),
   },
   {
-    featured: true,
     value: l('~85 ns', '~85 ns'),
     label: l('worst RadixRouter.match() in the CI gate (limit 200 ns)', 'pior RadixRouter.match() no gate de CI (limite 200 ns)'),
     condition: same(`pnpm bench:ci → 85.0 ns · ${when}`),
   },
   {
-    featured: true,
     value: l('9.0k → 12.0k', '9,0k → 12,0k'),
     label: l('req/s on a POST with a validated JSON body, before and after the Phase 7 driver work (one body stream instead of three)', 'req/s num POST com corpo JSON validado, antes e depois do trabalho da Fase 7 no driver (um stream de corpo no lugar de três)'),
     condition: l(`Phase 7 before/after run, autocannon, 8 interleaved rounds · ${when}`, `rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas · ${when}`),
@@ -60,33 +49,34 @@ export const measured: readonly Measured[] = [
   },
 ];
 
-export interface Pillar {
-  title: Localized;
-  body: Localized;
-  links: readonly { href: string; label: Localized }[];
-}
-
 /** O que torna o Tupik seguro por construção. */
-export const pillars: readonly Pillar[] = [
+export const pillars: readonly Benefit[] = [
   {
+    id: 'access',
+    icon: 'lock',
+    wide: true,
     title: l('Access is mandatory', 'Acesso é obrigatório'),
-    body: l(
+    text: l(
       "Every route declares `access`: `'public'`, `'authenticated'`, a policy or an owner rule. A route without it does not compile and the app does not start. An owner check answers 404 for someone else's record, so a forgotten authorization (BOLA) is not a silent bug.",
       "Toda rota declara `access`: `'public'`, `'authenticated'`, uma política ou uma regra de dono. Rota sem regra não compila e o app não sobe. A checagem de dono responde 404 para o registro de outra pessoa, então uma autorização esquecida (BOLA) não vira bug silencioso.",
     ),
     links: [{ href: '/docs/security/', label: l('Security model', 'Modelo de segurança') }],
   },
   {
+    id: 'data-classes',
+    icon: 'shield-check',
     title: l('Data has a class', 'Dado tem classe'),
-    body: l(
+    text: l(
       '`classify` marks fields as `pii`, `health` or `secret`. Fields the response schema does not declare are cut, a `secret` field never leaves, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
       '`classify` marca campos como `pii`, `health` ou `secret`. Campos que o schema de resposta não declara são cortados, um campo `secret` nunca sai, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
     ),
     links: [{ href: '/docs/security/', label: l('Data classes', 'Classes de dado') }],
   },
   {
+    id: 'ci',
+    icon: 'check-circle',
     title: l('CI checks what review misses', 'O CI confere o que a revisão deixa passar'),
-    body: l(
+    text: l(
       '`tupik audit` flags public routes with personal data and ids without an owner rule. `tupik fuzz` sends hostile input and ids of other users. `tupik-lint` reads the handlers for unscoped lookups, raw rows and secrets in code.',
       'O `tupik audit` aponta rota pública com dado pessoal e id sem regra de dono. O `tupik fuzz` manda entrada hostil e ids de outros usuários. O `tupik-lint` procura nos handlers por consulta sem dono, linha crua e segredo no código.',
     ),
@@ -97,8 +87,11 @@ export const pillars: readonly Pillar[] = [
     ],
   },
   {
+    id: 'lgpd',
+    icon: 'file-text',
+    wide: true,
     title: l('LGPD and GDPR from the code', 'LGPD e GDPR a partir do código'),
-    body: l(
+    text: l(
       '`tupik data-map` lists which route receives and returns which personal data. `defineSubjectRequests` adds the export and erase routes for data subject requests, behind a login.',
       'O `tupik data-map` lista que rota recebe e devolve que dado pessoal. O `defineSubjectRequests` cria as rotas de exportar e apagar dos pedidos do titular, atrás de login.',
     ),
@@ -117,6 +110,7 @@ export const showcasePoints: readonly Localized[] = [
 /** Exemplo da home, conferido com tsc (strict, noUncheckedIndexedAccess) contra packages/core/src. */
 export const homeExample = `import { classify, createApp, createModule, defineErrors } from '@tupik/core';
 import { z } from 'zod';
+import { db, sessions } from './store'; // «your data layer|sua camada de dados»
 
 // «diagnosis is health data: logs, traces and MCP tools hide it|diagnosis é dado de saúde: logs, traces e MCP escondem»
 const Note = classify(
@@ -124,16 +118,20 @@ const Note = classify(
   { diagnosis: 'health' },
 );
 
-const errors = defineErrors({ NOTE_LOCKED: { status: 423, title: 'Note is locked' } });
+const errors = defineErrors({
+  NOTE_GONE: { status: 404, title: 'Note not found' },
+  NOTE_LOCKED: { status: 423, title: 'Note is locked' },
+});
 
 const notes = createModule('/notes').get('/:id', {
   // «only the owner reads it; anyone else gets 404|só o dono lê; qualquer outro recebe 404»
   access: { owner: async (ctx) => (await db.note(ctx.params.id))?.ownerId },
   schema: { params: z.object({ id: z.string() }), response: { 200: Note } },
-  errors: [errors.NOTE_LOCKED],
+  errors: [errors.NOTE_GONE, errors.NOTE_LOCKED],
   handler: async (ctx) => {
     const note = await db.note(ctx.params.id);
-    if (note === undefined || note.locked) return ctx.fail('NOTE_LOCKED');
+    if (note === undefined) return ctx.fail('NOTE_GONE'); // «deleted after the owner check|apagada depois da checagem do dono»
+    if (note.locked) return ctx.fail('NOTE_LOCKED');
     return note; // «ownerId is not declared, so it is cut|ownerId não está declarado, então é cortado»
   },
 });
@@ -143,95 +141,80 @@ export const app = createApp({
     sessions.userFor(ctx.req.headers.get('authorization')),
 }).register(notes);`;
 
-export interface Runtime {
-  name: string;
-  pkg: string;
-  entry: string;
-  status: 'verified' | 'untested';
-  note: Localized;
-}
-
-export const runtimes: readonly Runtime[] = [
+/** Runtimes verificados por smoke test real; o nome do pacote vira o selo do cartão. */
+export const runtimes: readonly CatalogItem[] = [
   {
     name: 'Node.js 22/24',
-    pkg: '@tupik/node',
-    entry: 'serve(app, { port, workers })',
-    status: 'verified',
-    note: l('Verified on Node.js 22.12+ and 24: `node:http` with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24: `node:http` com backpressure, limite de corpo e workers de cluster opcionais.'),
+    badge: l('@tupik/node', '@tupik/node'),
+    code: 'serve(app, { port, workers })',
+    href: '/docs/node/',
+    text: l('Verified on Node.js 22.12+ and 24: `node:http` with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24: `node:http` com backpressure, limite de corpo e workers de cluster opcionais.'),
   },
   {
     name: 'Bun',
-    pkg: '@tupik/bun',
-    entry: 'serveBun(app, { port })',
-    status: 'verified',
-    note: l('Verified on Bun 1.4.5: routes go to `Bun.serve({ routes })`, with `fetch` as fallback.', 'Verificado no Bun 1.4.5: as rotas vão para `Bun.serve({ routes })`, com `fetch` de reserva.'),
+    badge: l('@tupik/bun', '@tupik/bun'),
+    code: 'serveBun(app, { port })',
+    href: '/docs/edge-bun/',
+    text: l('Verified on Bun 1.4.5: routes go to `Bun.serve({ routes })`, with `fetch` as fallback.', 'Verificado no Bun 1.4.5: as rotas vão para `Bun.serve({ routes })`, com `fetch` de reserva.'),
   },
   {
     name: 'uWebSockets.js',
-    pkg: '@tupik/uws',
-    entry: 'serveUws(app, { port })',
-    status: 'verified',
-    note: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as `@tupik/node`, WebSocket included, about 35% more requests per second than `@tupik/node` on `POST /echo`.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do `@tupik/node`, WebSocket incluso, cerca de 35% mais requisições por segundo que o `@tupik/node` em `POST /echo`.'),
+    badge: l('@tupik/uws', '@tupik/uws'),
+    code: 'serveUws(app, { port })',
+    href: '/docs/node/',
+    text: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as `@tupik/node`, WebSocket included, about 35% more requests per second than `@tupik/node` on `POST /echo`.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do `@tupik/node`, WebSocket incluso, cerca de 35% mais requisições por segundo que o `@tupik/node` em `POST /echo`.'),
   },
   {
     name: 'Cloudflare Workers',
-    pkg: '@tupik/edge',
-    entry: 'createEdgeWorker(app)',
-    status: 'verified',
-    note: l('Verified on Workers: `fetch(request, env, ctx)` goes straight into the app.', 'Verificado no Workers: `fetch(request, env, ctx)` entra direto no app.'),
+    badge: l('@tupik/edge', '@tupik/edge'),
+    code: 'createEdgeWorker(app)',
+    href: '/docs/edge-bun/',
+    text: l('Verified on Workers: `fetch(request, env, ctx)` goes straight into the app.', 'Verificado no Workers: `fetch(request, env, ctx)` entra direto no app.'),
   },
   {
     name: 'Deno',
-    pkg: '@tupik/edge',
-    entry: 'Deno.serve(toEdgeHandler(app))',
-    status: 'verified',
-    note: l('Verified on Deno 2.9.6 by a real smoke test; read configuration with `Deno.env`.', 'Verificado no Deno 2.9.6 por um smoke test real; leia a configuração com `Deno.env`.'),
+    badge: l('@tupik/edge', '@tupik/edge'),
+    code: 'Deno.serve(toEdgeHandler(app))',
+    href: '/docs/edge-bun/',
+    text: l('Verified on Deno 2.9.6 by a real smoke test; read configuration with `Deno.env`.', 'Verificado no Deno 2.9.6 por um smoke test real; leia a configuração com `Deno.env`.'),
   },
   {
     name: 'Fastly',
-    pkg: '@tupik/edge',
-    entry: "addEventListener('fetch', ...)",
-    status: 'verified',
-    note: l(
+    badge: l('@tupik/edge', '@tupik/edge'),
+    code: "addEventListener('fetch', ...)",
+    href: '/docs/edge-bun/',
+    text: l(
       'Verified on Viceroy 0.23.0 (@fastly/js-compute 4.3.0) by a real smoke test; read configuration with `fastly:env`.',
       'Verificado no Viceroy 0.23.0 (@fastly/js-compute 4.3.0) por um smoke test real; leia a configuração com `fastly:env`.',
     ),
   },
 ];
 
-export interface PackageRow {
-  name: string;
-  role: Localized;
-}
+/** Pacotes publicados; cada cartão leva à referência da API. */
+const pkg = (name: string, text: Localized): CatalogItem => ({ name, text, href: `/docs/api/#${name.replace('@tupik/', '')}` });
 
-export const packageRows: readonly PackageRow[] = [
-  { name: '@tupik/core', role: l('Router, access rules, data classes, error catalog, modules and app', 'Roteador, regras de acesso, classes de dado, catálogo de erros, módulos e app') },
-  { name: '@tupik/schema', role: l('Standard Schema v1, RFC 9457 problems, Ajv/TypeBox/typia adapters', 'Standard Schema v1, problemas RFC 9457, adaptadores Ajv/TypeBox/typia') },
-  { name: '@tupik/node', role: l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo') },
-  { name: '@tupik/edge', role: l('Cloudflare Workers, Deno and Fastly Compute adapter (Fetch handler)', 'Adaptador Cloudflare Workers, Deno e Fastly Compute (handler Fetch)') },
-  { name: '@tupik/bun', role: l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas') },
-  { name: '@tupik/uws', role: l('uWebSockets.js server: about 35% more requests per second than @tupik/node on POST /echo', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o @tupik/node em POST /echo') },
-  { name: '@tupik/hono', role: l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota') },
-  { name: '@tupik/client', role: l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket') },
-  { name: '@tupik/openapi', role: l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map') },
-  { name: '@tupik/middleware', role: l('29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing and more', '29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing e outros') },
-  { name: '@tupik/infra', role: l('Storage, JSON logger with redaction, trace helpers', 'Storage, logger JSON com redação, helpers de trace') },
-  { name: '@tupik/env', role: l('Env vars, secrets and bindings validated at startup', 'Variáveis, segredos e bindings validados na subida') },
-  { name: '@tupik/password', role: l('Argon2id in WebAssembly for Workers, Node.js and Bun', 'Argon2id em WebAssembly para Workers, Node.js e Bun') },
-  { name: '@tupik/lint', role: l('tupik-lint: security lint of handlers on the Oxc parser', 'tupik-lint: lint de segurança dos handlers com o parser Oxc') },
-  { name: '@tupik/mcp', role: l('MCP server from your routes, same access rules', 'Servidor MCP a partir das rotas, mesmas regras de acesso') },
-  { name: '@tupik/testing', role: l('In-process tests, generated access tests and tupik fuzz', 'Testes sem socket, testes de acesso gerados e tupik fuzz') },
-  { name: 'create-tupik', role: l('Project scaffolder with AGENTS.md and llms.txt', 'Gerador de projeto com AGENTS.md e llms.txt') },
+export const packages: readonly CatalogItem[] = [
+  pkg('@tupik/core', l('Router, access rules, data classes, error catalog, modules and app', 'Roteador, regras de acesso, classes de dado, catálogo de erros, módulos e app')),
+  pkg('@tupik/schema', l('Standard Schema v1, RFC 9457 problems, Ajv/TypeBox/typia adapters', 'Standard Schema v1, problemas RFC 9457, adaptadores Ajv/TypeBox/typia')),
+  pkg('@tupik/node', l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo')),
+  pkg('@tupik/edge', l('Cloudflare Workers, Deno and Fastly Compute adapter (Fetch handler)', 'Adaptador Cloudflare Workers, Deno e Fastly Compute (handler Fetch)')),
+  pkg('@tupik/bun', l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas')),
+  pkg('@tupik/uws', l('uWebSockets.js server: about 35% more requests per second than @tupik/node on POST /echo', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o @tupik/node em POST /echo')),
+  pkg('@tupik/hono', l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota')),
+  pkg('@tupik/client', l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket')),
+  pkg('@tupik/openapi', l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map')),
+  pkg('@tupik/middleware', l('29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing and more', '29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing e outros')),
+  pkg('@tupik/infra', l('Storage, JSON logger with redaction, trace helpers', 'Storage, logger JSON com redação, helpers de trace')),
+  pkg('@tupik/env', l('Env vars, secrets and bindings validated at startup', 'Variáveis, segredos e bindings validados na subida')),
+  pkg('@tupik/password', l('Argon2id in WebAssembly for Workers, Node.js and Bun', 'Argon2id em WebAssembly para Workers, Node.js e Bun')),
+  pkg('@tupik/lint', l('tupik-lint: security lint of handlers on the Oxc parser', 'tupik-lint: lint de segurança dos handlers com o parser Oxc')),
+  pkg('@tupik/mcp', l('MCP server from your routes, same access rules', 'Servidor MCP a partir das rotas, mesmas regras de acesso')),
+  pkg('@tupik/testing', l('In-process tests, generated access tests and tupik fuzz', 'Testes sem socket, testes de acesso gerados e tupik fuzz')),
+  pkg('create-tupik', l('Project scaffolder with AGENTS.md and llms.txt', 'Gerador de projeto com AGENTS.md e llms.txt')),
 ];
 
-export interface ContractStage {
-  id: string;
-  name: Localized;
-  body: Localized;
-}
-
 /** Caminho de uma requisição; a ordem segue o motor em packages/core/src/app.ts. */
-export const stages: readonly ContractStage[] = [
+export const stages: readonly Step[] = [
   {
     id: 'schema',
     name: l('Validate', 'Validar'),
@@ -265,3 +248,11 @@ export const stages: readonly ContractStage[] = [
     ),
   },
 ];
+
+/** Apps de exemplo do repositório, como cartões. */
+const toBackticks = (text: string) => text.replace(/<\/?code>/g, '`');
+export const examples: readonly CatalogItem[] = exampleApps.map((app) => ({
+  name: app.name,
+  text: l(toBackticks(app.summary.en), toBackticks(app.summary.pt)),
+  href: app.url,
+}));

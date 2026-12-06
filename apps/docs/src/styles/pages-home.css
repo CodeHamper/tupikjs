@@ -1,0 +1,105 @@
+/* Apresentação do @tupik/pages (/pages/). O resto da página usa as classes da home (home.css). */
+
+.props-cut__panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.props-cut__panel {
+  padding: 1rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+}
+
+.props-cut__panel[data-panel='html'] {
+  border-color: color-mix(in oklch, var(--tk-primary) 45%, var(--tk-border));
+}
+
+.props-cut__title {
+  margin: 0 0 0.75rem;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.props-cut__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.props-cut__field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--tk-canvas);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-sm);
+  font-family: var(--tk-font-mono);
+  font-size: 0.78rem;
+}
+
+.props-cut__name {
+  color: var(--tk-fg);
+}
+
+.props-cut__value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--tk-fg-muted);
+}
+
+.props-cut__badge {
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  text-transform: uppercase;
+}
+
+.props-cut__field[data-class='pii'] .props-cut__badge {
+  color: var(--tk-warning);
+}
+
+/* O segredo sai: riscado no loader, ausente no HTML. */
+.props-cut__field[data-class='secret'] {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+.props-cut__field[data-class='secret'] .props-cut__name,
+.props-cut__field[data-class='secret'] .props-cut__value {
+  text-decoration: line-through;
+}
+
+.props-cut__field[data-class='secret'] .props-cut__badge {
+  color: var(--tk-danger);
+}
+
+.props-cut__arrow {
+  align-self: center;
+  color: var(--tk-primary);
+  font-size: 1.25rem;
+}
+
+@media (max-width: 40rem) {
+  .props-cut__panels {
+    grid-template-columns: 1fr;
+  }
+
+  .props-cut__arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}

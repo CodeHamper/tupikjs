@@ -4,11 +4,27 @@
   // Rótulo original guardado uma vez: cliques seguidos não gravam "Copiado" como original.
   const originals = new WeakMap();
   const timers = new WeakMap();
+  // O botão tem nome acessível próprio ("Copy HTML code"), então a troca do texto não é lida: o resultado
+  // vai para uma região de status única, anunciada pelo leitor de tela.
+  let status;
+  const announce = (text) => {
+    if (!status) {
+      status = document.createElement('span');
+      status.className = 'visually-hidden';
+      status.setAttribute('role', 'status');
+      document.body.append(status);
+    }
+    status.textContent = '';
+    requestAnimationFrame(() => {
+      status.textContent = text;
+    });
+  };
   const flash = (btn, en, ptText) => {
     if (!originals.has(btn)) originals.set(btn, btn.innerHTML);
     clearTimeout(timers.get(btn));
     btn.dataset.copied = '';
     btn.textContent = pt() ? ptText : en;
+    announce(btn.textContent);
     timers.set(
       btn,
       setTimeout(() => {
@@ -98,6 +114,33 @@
     syncFrame(stage);
     syncStageAccent(stage);
   });
+  // "Ver de novo": as entradas rodam uma vez só, muitas vezes antes de a pessoa olhar. A prévia
+  // inline volta ao HTML original (<template data-replay-source>) e o motion.js a prepara de novo;
+  // o exemplo em iframe recarrega. Clicar na área da prévia também repete, menos em controles.
+  const motionHandles = new WeakMap();
+  const replay = (stage) => {
+    const frame = stage.querySelector('iframe');
+    if (frame) {
+      frame.contentWindow?.location.reload();
+      return;
+    }
+    const target = stage.querySelector('.demo-preview');
+    const source = stage.querySelector('template[data-replay-source]');
+    const motion = globalThis.TupikMotion;
+    if (!target || !(source instanceof HTMLTemplateElement) || !motion) return;
+    motionHandles.get(target)?.destroy();
+    target.replaceChildren(source.content.cloneNode(true));
+    motionHandles.set(target, motion.init(target));
+  };
+  document.addEventListener('click', (e) => {
+    if (!(e.target instanceof Element)) return;
+    const btn = e.target.closest('[data-stage-replay]');
+    const stage = btn ? stageOf(btn) : e.target.closest('.demo-stage');
+    if (!stage?.closest('.demo')?.querySelector('[data-stage-replay]')) return;
+    if (!btn && e.target.closest('a, button, input, select, textarea, label, summary, [tabindex]')) return;
+    replay(stage);
+  });
+
   // O script do iframe de exemplo segue o tema global via `storage` e restauraria o tema da
   // página inteira, apagando o tema local do palco. Ao reaplicar o palco em todos os stages,
   // o tema do palco volta a valer dentro do frame.

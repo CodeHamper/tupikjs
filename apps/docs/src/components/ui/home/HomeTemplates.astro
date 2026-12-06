@@ -1,6 +1,7 @@
 ---
 import T from '../../T.astro';
 import Icon from './Icon.astro';
+import CtaBand from '../../landing/CtaBand.astro';
 import { closing, templates } from '../../../data/ui/home';
 import { l } from '../../../data/i18n';
 
@@ -39,15 +40,4 @@ const text = {
   </div>
 </section>
 
-<section class="section">
-  <div class="container">
-    <div class="cta-band cta-band-brand bg-noise" data-motion="scale">
-      <h2 class="headline"><T en={closing.title.en} pt={closing.title.pt} /></h2>
-      <p class="lead"><T en={closing.lead.en} pt={closing.lead.pt} /></p>
-      <div class="hero-actions">
-        <a class="btn btn-inverse btn-lg" href="/ui/docs/getting-started/"><T en={closing.primary.en} pt={closing.primary.pt} /></a>
-        <a class="btn btn-lg ui-home-cta-ghost" href="/ui/llms.txt"><T en={closing.secondary.en} pt={closing.secondary.pt} /></a>
-      </div>
-    </div>
-  </div>
-</section>
+<CtaBand {...closing} />

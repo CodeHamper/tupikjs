@@ -15,6 +15,8 @@
 .docs-index__columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Short groups fill the columns a full-width group would leave empty. */
+  grid-auto-flow: row dense;
   gap: calc(var(--tk-spacing) * 5);
   align-items: start;
   margin-top: 2.5rem;
@@ -22,6 +24,16 @@
 
 .docs-index__group {
   min-width: 0;
+}
+
+/* A long group takes the whole row, so the short groups beside it leave no empty column. */
+.docs-index__group[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.docs-index__group[data-wide] .docs-index__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
 
 .docs-index__group-title {
@@ -607,4 +619,13 @@
   .docs-index__columns {
     grid-template-columns: 1fr;
   }
+}
+
+/* Rótulo do terminal de instalação (TerminalCard). */
+.terminal__label {
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid var(--tk-border);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
 }

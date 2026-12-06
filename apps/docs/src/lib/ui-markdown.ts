@@ -26,12 +26,15 @@ function inline(text: string): string {
   return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => `<code>${codes[Number(i)] ?? ''}</code>`);
 }
 
-/** Botão de copiar dos blocos de código, com rótulo nos dois idiomas. */
-export const copyButton =
-  '<button class="btn btn-ghost btn-xs doc-copy" type="button" data-copy><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span lang="en">Copy</span><span lang="pt-BR">Copiar</span></button>';
+/**
+ * Botão de copiar dos blocos de código, com rótulo nos dois idiomas. O nome acessível diz o que ele copia
+ * (são vários por página): "Copy HTML code" / "Copiar código HTML".
+ */
+export const copyButton = (lang: string): string =>
+  `<button class="btn btn-ghost btn-xs doc-copy" type="button" data-copy aria-label="Copy ${esc(lang)} code" data-aria-en="Copy ${esc(lang)} code" data-aria-pt="Copiar código ${esc(lang)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span lang="en">Copy</span><span lang="pt-BR">Copiar</span></button>`;
 
 export function codeBlock(lang: string, code: string): string {
-  return `<div class="code-block"><div class="code-block-header"><span>${esc(lang)}</span>${copyButton}</div><pre><code>${esc(code)}</code></pre></div>`;
+  return `<div class="code-block"><div class="code-block-header"><span>${esc(lang)}</span>${copyButton(lang)}</div><pre><code>${esc(code)}</code></pre></div>`;
 }
 
 const WARNING = /^\*\*(Warning|Careful|Don't|Do not|Atenção|Cuidado|Não)/;
@@ -115,10 +118,12 @@ export function md(src: string): string {
  * ids e referências ganham o sufixo -pt para não repetir (abas, modais, labels, âncoras).
  */
 export function suffixIds(html: string): string {
+  // Só links para ids do próprio exemplo ganham o sufixo; um link para uma seção da página continua apontando para ela.
+  const local = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   return html
     .replace(/\b(id|for|aria-controls|aria-labelledby|aria-describedby|aria-owns|aria-activedescendant|aria-details|aria-errormessage|popovertarget|commandfor|headers|form|data-open|list)="([^"]+)"/g, (_m, attr: string, value: string) =>
       `${attr}="${value.split(/\s+/).map((v) => `${v}-pt`).join(' ')}"`)
     // href cobre também xlink:href (SVG <use>); url(#id) cobre fill, clip-path, mask, filter e marker na própria marcação.
-    .replace(/href="#([^"]+)"/g, 'href="#$1-pt"')
+    .replace(/href="#([^"]+)"/g, (match, id: string) => (local.has(id) ? `href="#${id}-pt"` : match))
     .replace(/url\((['"]?)#([^'")\s]+)\1\)/g, 'url($1#$2-pt$1)');
 }

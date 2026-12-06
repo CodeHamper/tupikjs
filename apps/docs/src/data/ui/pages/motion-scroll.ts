@@ -41,6 +41,7 @@ const page: UiDocPage = {
           kind: 'example',
           frame: 'iframe',
           height: 360,
+          scroll: true,
           html: l(
             `
 <div class="motion-progress" aria-hidden="true"></div>
@@ -84,6 +85,7 @@ ${rowsPt(6)}
           kind: 'example',
           frame: 'iframe',
           height: 420,
+          scroll: true,
           html: l(
             `
 <main class="container section">
@@ -112,6 +114,7 @@ ${rowsPt(5, ' motion-scroll-reveal')}
           kind: 'example',
           frame: 'iframe',
           height: 420,
+          scroll: true,
           html: l(
             `
 <main class="container section">
@@ -156,6 +159,7 @@ ${rowsPt(5, ' motion-scroll-reveal')}
           kind: 'example',
           frame: 'iframe',
           height: 420,
+          scroll: true,
           html: l(
             `
 <main class="container section">

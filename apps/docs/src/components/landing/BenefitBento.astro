@@ -1,0 +1,63 @@
+---
+import T from '../T.astro';
+import Icon from '../ui/home/Icon.astro';
+import SectionHeader from './SectionHeader.astro';
+import type { Benefit, Heading, PreviewPiece } from '../../data/landing';
+
+/** Grade de benefícios em bento: cada cartão com ícone, título, texto e links para a doc. */
+interface Props {
+  heading: Heading;
+  items: readonly Benefit[];
+  id?: string;
+  muted?: boolean;
+}
+
+const { heading, items, id, muted = false } = Astro.props;
+/** Classe do @tupik/ui de cada peça da amostra. */
+const previewClass: Record<PreviewPiece['kind'], string> = {
+  'button-primary': 'btn btn-primary btn-sm',
+  button: 'btn btn-sm',
+  'badge-success': 'badge badge-success',
+  'badge-warning': 'badge badge-warning',
+  input: 'input input-sm',
+};
+---
+
+<section class:list={['section', { 'section-muted': muted }]} id={id}>
+  <div class="container stack stack-xl">
+    <SectionHeader heading={heading} center />
+    <div class="bento" data-stagger="fade-up">
+      {
+        items.map((item) => (
+          <article class:list={['card card-interactive landing-benefit', { 'bento-wide': item.wide }]} data-benefit={item.id}>
+            <div class="card-body stack stack-sm">
+              <span class="icon-box"><Icon name={item.icon} /></span>
+              <h3 class="card-title">
+                {item.href ? (
+                  <a class="card-link" href={item.href}><T en={item.title.en} pt={item.title.pt} /></a>
+                ) : (
+                  <T en={item.title.en} pt={item.title.pt} />
+                )}
+              </h3>
+              <p class="card-description"><T en={item.text.en} pt={item.text.pt} code /></p>
+              {item.preview && (
+                <div class="landing-preview" aria-hidden="true" inert>
+                  {item.preview.map((piece) => (
+                    <span class={previewClass[piece.kind]}><T en={piece.label.en} pt={piece.label.pt} /></span>
+                  ))}
+                </div>
+              )}
+              {item.links && (
+                <p class="landing-links">
+                  {item.links.map((link) => (
+                    <a class="btn btn-link btn-sm" href={link.href}><T en={link.label.en} pt={link.label.pt} /><Icon name="arrow-right" class="icon icon-sm" /></a>
+                  ))}
+                </p>
+              )}
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

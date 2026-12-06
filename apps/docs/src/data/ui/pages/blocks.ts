@@ -47,7 +47,7 @@ const blockSection = (category: string, title: Localized): UiSection => ({
     .flatMap<UiBlock>((item) => [
       {
         kind: 'md',
-        text: l(`#### ${item.title.en}\n\n${item.description.en}`, `#### ${item.title.pt}\n\n${item.description.pt}`),
+        text: l(`### ${item.title.en}\n\n${item.description.en}`, `### ${item.title.pt}\n\n${item.description.pt}`),
       },
       {
         kind: 'example',

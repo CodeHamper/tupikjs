@@ -139,13 +139,18 @@ html[data-lang='pt-BR'] [lang='en'] {
 
 .site-nav {
   display: flex;
-  flex-wrap: wrap;
+  /* Numa linha só: quem encolhe é a busca (até 10rem), não o menu (os rótulos em pt-BR são mais longos). */
+  flex-shrink: 0;
   gap: 0.15rem;
   margin-left: auto;
 }
 
 .site-nav a {
-  padding: 0.35rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  white-space: nowrap;
   border-radius: var(--tk-radius-md);
   color: var(--tk-fg-muted);
   font-size: 0.88rem;
@@ -161,6 +166,15 @@ html[data-lang='pt-BR'] [lang='en'] {
 .site-nav a[aria-current='page'] {
   color: var(--tk-fg);
   box-shadow: inset 0 -2px 0 var(--tk-primary);
+}
+
+/* Separa os produtos (Docs, Pages, UI) do resto do site. */
+.site-nav__divider {
+  align-self: center;
+  width: 1px;
+  height: 1.1rem;
+  margin: 0 0.45rem;
+  background: var(--tk-border-strong);
 }
 
 .lang-switch {
@@ -694,6 +708,14 @@ html[data-lang='pt-BR'] [lang='en'] {
     font-size: 1rem;
   }
 
+  /* No painel, o divisor vira um respiro entre os grupos. */
+  .site-nav__divider {
+    width: 100%;
+    height: 0;
+    margin: 0.5rem 0 0;
+    background: none;
+  }
+
   .lang-switch {
     margin-left: auto;
   }
@@ -730,7 +752,9 @@ html[data-lang='pt-BR'] [lang='en'] {
   }
 
   .lang-switch__btn,
-  .theme-switch__btn {
+  .theme-switch__btn,
+  .menu-toggle {
+    min-width: 2.75rem;
     justify-content: center;
   }
 }

@@ -33,7 +33,7 @@ const page: UiDocPage = {
     <h1 data-motion-text>Ship interfaces that feel alive, without writing animation code</h1>
     <p class="lead" data-motion="fade-up" data-motion-delay="250">Entrances, counters and scroll effects as attributes. Reduced motion is respected by default.</p>
     <div class="hero-actions" data-motion="fade-up" data-motion-delay="400">
-      <a class="btn btn-primary btn-lg" href="#entrances">Start with entrances</a>
+      <a class="btn btn-primary btn-lg" href="/ui/docs/motion-entrances/">Start with entrances</a>
       <a class="btn btn-lg" href="#marquee">See the logo rail</a>
     </div>
   </div>
@@ -45,7 +45,7 @@ const page: UiDocPage = {
     <h1 data-motion-text>Interfaces vivas, sem escrever código de animação</h1>
     <p class="lead" data-motion="fade-up" data-motion-delay="250">Entradas, contadores e efeitos de scroll como atributos. O movimento reduzido é respeitado por padrão.</p>
     <div class="hero-actions" data-motion="fade-up" data-motion-delay="400">
-      <a class="btn btn-primary btn-lg" href="#entrances">Começar com as entradas</a>
+      <a class="btn btn-primary btn-lg" href="/ui/docs/motion-entrances/">Começar com as entradas</a>
       <a class="btn btn-lg" href="#marquee">Ver a faixa de logos</a>
     </div>
   </div>

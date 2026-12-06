@@ -282,6 +282,10 @@ export const docs: readonly DocPage[] = [
     'Routes become tools for AI agents, with the same access rules and no personal data by default.',
     'As rotas viram ferramentas para agentes de IA, com as mesmas regras de acesso e sem dado pessoal por padrão.',
   ), false),
+  page('packages', 7, 'pages', l('Pages', 'Pages'), l(
+    'Preact pages and islands on Tupik routes: access on every page and loader data cut to the declared props. Preview.',
+    'Páginas Preact e ilhas sobre rotas Tupik: acesso em toda página e dados do loader cortados às props declaradas. Prévia.',
+  ), false),
   page('reference', 1, 'api', l('API reference', 'Referência de API'), l(
     'Public exports of every @tupik/* package, read from each src/index.ts.',
     'Exports públicos de todos os pacotes @tupik/*, lidos de cada src/index.ts.',

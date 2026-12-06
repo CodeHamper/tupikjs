@@ -1,0 +1,43 @@
+---
+import T from '../T.astro';
+import type { Localized } from '../../data/i18n';
+import type { Fact } from '../../data/landing';
+
+/** Faixa de números sob o herói. Com `condition`, cada número leva o comando, o ambiente e a data em que foi medido. */
+interface Props {
+  facts: readonly Fact[];
+  label: Localized;
+  id?: string;
+  /** Texto e link abaixo da faixa (como medimos). */
+  more?: { text: Localized; href: string };
+}
+
+const { facts, label, id, more } = Astro.props;
+const parts = (condition: Localized) => {
+  const pt = condition.pt.split(' · ');
+  return condition.en.split(' · ').map((en, index) => ({ en, pt: pt[index] ?? en }));
+};
+---
+
+<section class="section-sm landing-facts" id={id} aria-label={label.en} data-aria-en={label.en} data-aria-pt={label.pt}>
+  <div class="container container-wide">
+    <ul class="landing-facts-grid" data-stagger="fade-up">
+      {
+        facts.map((fact) => (
+          <li class="metric" data-measured={fact.condition ? 'true' : undefined}>
+            <strong class="text-gradient"><T en={fact.value.en} pt={fact.value.pt} /></strong>
+            <span><T en={fact.label.en} pt={fact.label.pt} /></span>
+            {fact.condition && (
+              <span class="landing-fact-condition">
+                {parts(fact.condition).map((part) => (
+                  <span><T en={part.en} pt={part.pt} /></span>
+                ))}
+              </span>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+    {more && <p class="landing-facts-more"><a class="btn btn-link" href={more.href}><T en={more.text.en} pt={more.text.pt} /></a></p>}
+  </div>
+</section>

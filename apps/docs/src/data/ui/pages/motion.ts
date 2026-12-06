@@ -35,7 +35,7 @@ const page: UiDocPage = {
           layout: 'block',
           html: l(
             `
-<div class="grid-auto" data-stagger="fade-up">
+<div class="grid-auto" style="--min: 12rem" data-stagger="fade-up">
   <div class="card card-body">
     <p class="card-title">Faster to ship</p>
     <p class="card-description">One attribute per effect. No animation code to maintain.</p>

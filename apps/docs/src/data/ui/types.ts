@@ -33,6 +33,8 @@ export type UiBlock =
       frame?: 'inline' | 'iframe';
       /** Altura do iframe em px (só com frame: 'iframe'). */
       height?: number;
+      /** O exemplo rola dentro do iframe (efeitos de scroll): a altura fica fixa em `height`. */
+      scroll?: boolean;
       /** Scripts extras que o exemplo precisa no iframe (ex.: '/ui/assets/charts.js'). */
       scripts?: readonly string[];
       /** Folhas de estilo extras no iframe (ex.: '/ui/assets/motion.css'). */

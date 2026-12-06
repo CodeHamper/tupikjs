@@ -118,7 +118,9 @@ function docHtmlPaths() {
   return ['docs/index.html', ...allDocSlugs.map((slug) => `docs/${slug}/index.html`)];
 }
 
-const allHtmlPaths = ['index.html', 'metrics/index.html', ...docHtmlPaths()];
+/** Páginas montadas com UiLayout (família em /, /framework/ e /pages/): ícones são SVG do Tupik UI, sem tokens.css. */
+const uiLayoutPaths = ['index.html', 'framework/index.html', 'pages/index.html'];
+const allHtmlPaths = [...uiLayoutPaths, 'metrics/index.html', ...docHtmlPaths()];
 
 /** Pastas de packages/ do framework; os pacotes do Tupik UI (ui, ui-*) são documentados em /ui. */
 function frameworkPackageDirs() {
@@ -425,11 +427,11 @@ test('todas as páginas compartilham header com mascote, wordmark, badge de vers
     assert.match(header, new RegExp(`class="badge"[^>]*>v${VERSION_RE}<`), `badge de versão ausente em ${path}`);
     const nav = header.match(/<nav[^>]*class="site-nav"[\s\S]*?<\/nav>/)?.[0] ?? '';
     for (const [href, en, pt] of [
+      ['/framework/', 'Framework', 'Framework'],
+      ['/pages/', 'Pages', 'Pages'],
+      ['/ui/', 'UI', 'UI'],
       ['/docs/', 'Docs', 'Docs'],
-      ['/#runtimes', 'Runtimes', 'Runtimes'],
-      ['/#benchmarks', 'Benchmarks', 'Benchmarks'],
       ['/metrics/', 'Metrics', 'Métricas'],
-      ['/#packages', 'Packages', 'Pacotes'],
     ]) {
       assert.match(
         nav,
@@ -437,7 +439,9 @@ test('todas as páginas compartilham header com mascote, wordmark, badge de vers
         `nav ${en}/${pt} (via <T>) ausente em ${path}`,
       );
     }
-    assert.match(nav, new RegExp(`href="https://github.com/CodeHamper/tupikjs"[^>]*>GitHub<span class="visually-hidden">`), `nav GitHub ausente em ${path}`);
+    assert.match(nav, new RegExp(`href="https://github.com/CodeHamper/tupikjs"[^>]*><span lang="en">GitHub</span><span lang="pt-BR">GitHub</span><span class="visually-hidden">`), `nav GitHub ausente em ${path}`);
+    assert.match(nav, /class="site-nav__divider"/, `divisor entre produtos e site ausente em ${path}`);
+    assert.doesNotMatch(nav, /Benchmarks|#benchmarks/, `link Benchmarks ainda no menu em ${path}`);
   }
 });
 
@@ -508,7 +512,8 @@ test('o mascote usa /mascot-tupi.svg como imagem decorativa em todas as páginas
         continue;
       }
       assert.match(svg, /aria-hidden="true"/, `SVG inline sem aria-hidden em ${path}`);
-      assert.match(svg, /focusable="false"/, `SVG inline sem focusable em ${path}`);
+      // Páginas do UiLayout usam os ícones do Tupik UI, que não trazem focusable.
+      if (!uiLayoutPaths.includes(path)) assert.match(svg, /focusable="false"/, `SVG inline sem focusable em ${path}`);
     }
   }
 });
@@ -659,10 +664,15 @@ test('os grids colapsam em uma coluna em telas compactas (até 52rem)', () => {
   const mobile = mediaBlocks(css, 'max-width:\\s*40rem');
   assert.ok(mobile, 'media query de 40rem ausente');
   assert.ok(!mobile.includes('@media'), 'blocos de mídia aninhados');
-  const compact = [mobile, mediaBlocks(css, 'max-width:\\s*52rem'), mediaBlocks(css, 'max-width:\\s*56rem')].join('\n');
-  const singleColumn = compact.match(/[^{}]+\{[^}]*grid-template-columns:\s*1fr[^}]*\}/g) ?? [];
-  for (const selector of ['.metrics__grid', '.narrative__item', '.contract-flow', '.runtimes__grid', '.docs-index__columns', '.site-footer__inner', '.docs-shell']) {
+  const compact = [mobile, mediaBlocks(css, 'max-width:\\s*52rem')].join('\n');
+  const singleColumn = compact.match(/[^{}]+\{[^}]*grid-template-columns:\s*(?:minmax\(0,\s*1fr\)|1fr)[^}]*\}/g) ?? [];
+  for (const selector of ['.metrics__grid', '.landing-stack-layer', '.docs-index__columns']) {
     assert.ok(singleColumn.some((rule) => rule.includes(selector)), `coluna única ausente para ${selector}`);
+  }
+  // Hero e vitrine de código só viram uma coluna em 64rem: abaixo disso o diagrama ao lado do texto fica ilegível.
+  const tablet = mediaBlocks(css, 'max-width:\\s*64rem');
+  for (const selector of ['.landing-hero-grid', '.landing-showcase']) {
+    assert.match(tablet, new RegExp(`\\${selector}\\{[^}]*grid-template-columns:\\s*minmax\\(0,\\s*1fr\\)`), `coluna única ausente para ${selector} em 64rem`);
   }
 });
 
@@ -793,13 +803,15 @@ function tkContrast(tk, fgName, bgName) {
 }
 
 test('home, docs, métricas e /ui referenciam o toggle de tema [data-theme-toggle]', () => {
-  for (const path of ['index.html', 'docs/index.html', 'metrics/index.html']) {
+  for (const path of ['index.html', 'framework/index.html', 'pages/index.html', 'docs/index.html', 'metrics/index.html']) {
     const html = readDistHtml(path);
     const header = html.match(/<header[^>]*class="site-header"[\s\S]*?<\/header>/)?.[0] ?? '';
     assert.match(header, /<button[^>]+data-theme-toggle/, `toggle de tema ausente do header em ${path}`);
     assert.match(html, /<html[^>]*data-theme="dark"/, `data-theme inicial (escuro) ausente em ${path}`);
     assert.match(html, /tupik-theme/, `script de tema antes do paint ausente em ${path}`);
-    assert.match(html, /\/ui\/assets\/tokens\.css/, `tokens --tk-* não carregados em ${path}`);
+    // UiLayout carrega ui.css (com os tokens --tk-*); as páginas de docs carregam tokens.css.
+    const tokensFile = uiLayoutPaths.includes(path) ? 'ui\\.css' : 'tokens\\.css';
+    assert.match(html, new RegExp(`/ui/assets/${tokensFile}`), `tokens --tk-* não carregados em ${path}`);
     assert.match(html, /\/ui\/assets\/ui\.js/, `ui.js (comportamento do toggle) não carregado em ${path}`);
   }
   const ui = readDistHtml('ui/index.html');
@@ -1024,9 +1036,28 @@ test('nenhuma página publica métricas não verificadas nem zero-copy', () => {
 // Home
 // ---------------------------------------------------------------------------
 
-test('home: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e PT-BR', () => {
+test('home da família: um único h1, faixa de números e chamada final', () => {
   const html = readDistHtml('index.html');
-  const hero = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, 'a home deve ter um único h1');
+  assert.match(html, /<section[^>]*class="section-sm landing-facts"/, 'faixa de números ausente');
+  assert.ok((html.match(/<li class="metric"/g) ?? []).length > 0, 'faixa de números sem itens');
+  assert.match(html, /<div class="cta-band cta-band-brand[^"]*"/, 'chamada final (cta-band) ausente');
+  assert.match(html, /<a class="btn btn-inverse btn-lg" href="\/docs\/quickstart\/"/, 'botão da chamada final ausente');
+});
+
+test('home da família: cada produto é um cartão que linka /framework/, /pages/ e /ui/', () => {
+  const html = readDistHtml('index.html');
+  const cards = [...html.matchAll(/<article[^>]*data-product="([a-z]+)"[\s\S]*?<\/article>/g)].map((match) => ({ id: match[1], markup: match[0] }));
+  assert.deepEqual(cards.map((card) => card.id), ['framework', 'pages', 'ui']);
+  for (const [id, href] of [['framework', '/framework/'], ['pages', '/pages/'], ['ui', '/ui/']]) {
+    const card = cards.find((item) => item.id === id);
+    assert.match(card.markup, new RegExp(`<a class="card-link" href="${href}">`), `cartão ${id} sem link para ${href}`);
+  }
+});
+
+test('framework: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e PT-BR', () => {
+  const html = readDistHtml('framework/index.html');
+  const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(hero, 'hero ausente');
   const diagram = hero.match(/<svg[^>]*class="router-diagram"[\s\S]*?<\/svg>/)?.[0] ?? '';
   assert.ok(diagram, 'diagrama inline do roteador ausente');
@@ -1038,22 +1069,22 @@ test('home: hero com diagrama do mascote, headline em duas linhas e CTAs em EN e
   assert.doesNotMatch(diagram, /#0a0f1c|#0176d3|#165a84/i, 'diagrama com cor de marca antiga');
   assert.equal((diagram.match(/class="router-diagram__trace"/g) ?? []).length, 1, 'traço único ausente');
   assert.match(diagram, /<g class="radix-seg is-on" data-seg="\/">\s*<g class="router-diagram__input"[^>]*>[\s\S]*?router-diagram__mascot-bolt/, 'mascote ausente como nó de entrada do diagrama');
-  assert.match(hero, /<h1[^>]*>[\s\S]*<span lang="en"><span class="hero__line">Secure by construction\.<\/span><span class="hero__line">Even when AI writes the code\.<\/span><\/span>/);
-  assert.match(hero, /<span lang="pt-BR"><span class="hero__line">Seguro por construção\.<\/span><span class="hero__line">Mesmo com código escrito por IA\.<\/span><\/span>/);
-  assert.equal((hero.match(/class="hero__line"/g) ?? []).length, 4, 'headline deve ter duas linhas por idioma');
+  const title = hero.match(/<h1[^>]*>[\s\S]*?<\/h1>/)?.[0] ?? '';
+  assert.match(title, /<span lang="en">Secure by construction\.<\/span><span lang="pt-BR">Seguro por construção\.<\/span>/, 'primeira linha do título ausente');
+  assert.match(title, /<span lang="en">Even when AI writes the code\.<\/span><span lang="pt-BR">Mesmo com código escrito por IA\.<\/span>/, 'linha em destaque do título ausente');
   assert.doesNotMatch(hero, /hero__accent|hero__frame|hero__corner/, 'moldura ou destaque antigo do hero');
-  assert.match(hero, /<a[^>]+href="\/docs\/quickstart\/"[^>]*><span lang="en">Get started<\/span><span lang="pt-BR">Começar<\/span>/);
+  assert.match(hero, /<a[^>]+href="\/docs\/quickstart\/"[^>]*>\s*<span lang="en">Get started<\/span><span lang="pt-BR">Começar<\/span>/);
   assert.match(hero, /<a[^>]+href="\/docs\/security\/"[^>]*><span lang="en">Security model<\/span><span lang="pt-BR">Modelo de segurança<\/span>/);
-  assert.match(hero, /class="hero__rule"/);
+  assert.match(hero, /<h1 class="display landing-title"/, 'h1 do hero ausente');
   for (const topic of ['access', 'audit', 'fuzz', 'lint']) {
     assert.ok(textInLang(hero, 'en').toLowerCase().includes(topic), `hero não cita ${topic}`);
   }
   assert.doesNotMatch(readDistCss(), /background-clip:\s*text/i, 'nenhum texto deve ser recortado por gradiente');
 });
 
-test('home: o diagrama tem caption visível e descrição acessível completas', () => {
-  const html = readDistHtml('index.html');
-  const hero = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+test('framework: o diagrama tem caption visível e descrição acessível completas', () => {
+  const html = readDistHtml('framework/index.html');
+  const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
   const figure = hero.match(/<figure class="hero__art">[\s\S]*?<\/figure>/)?.[0] ?? '';
   assert.ok(figure, 'figura do diagrama ausente');
   assert.match(figure, /<svg[\s\S]*?<\/svg>\s*<figcaption class="hero__caption">/, 'figcaption deve seguir o SVG');
@@ -1070,20 +1101,20 @@ test('home: o diagrama tem caption visível e descrição acessível completas',
   }
 });
 
-test('home: rótulos do diagrama compensam o viewBox para ficarem legíveis', () => {
-  const html = readDistHtml('index.html');
+test('framework: rótulos do diagrama compensam o viewBox para ficarem legíveis', () => {
+  const html = readDistHtml('framework/index.html');
   const svg = html.match(/<svg[^>]*class="router-diagram"[^>]*>/)?.[0] ?? '';
   assert.match(svg, /viewBox="0 0 660 380"/);
   const css = readDistCss();
   assert.match(ruleBody(css, '.router-diagram__route-text') ?? '', /font-size:26px/);
 });
 
-test('home: mascote como nó de entrada e copy antes do diagrama em telas compactas', () => {
+test('framework: mascote como nó de entrada e copy antes do diagrama em telas compactas', () => {
   const css = readDistCss();
   // O hero vira uma coluna já em 64rem: abaixo disso o diagrama ao lado do texto fica com rótulos ilegíveis.
   const compact = mediaBlocks(css, 'max-width:\\s*64rem');
   assert.ok(compact, 'media query de 64rem ausente');
-  assert.match(compact, /\.hero\s*\{[^}]*grid-template-columns:\s*1fr/);
+  assert.match(compact, /\.landing-hero-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   assert.doesNotMatch(compact, /\.hero__art\s*\{[^}]*order:\s*-1/, 'diagrama não pode vir antes do copy no mobile');
   const trace = ruleBody(css, '.router-diagram__trace') ?? '';
   assert.match(trace, /stroke-dasharray/);
@@ -1094,18 +1125,18 @@ test('home: mascote como nó de entrada e copy antes do diagrama em telas compac
   assert.match(reduced, /\.router-diagram__trace\{[^}]*stroke-dashoffset:0/);
 });
 
-test('home: instalação copiável sem chrome falso de terminal', () => {
-  const html = readDistHtml('index.html');
-  assert.match(html, /<figure class="terminal"/);
-  assert.match(html, /data-copy-source[^>]*>pnpm add @tupik\/core @tupik\/node</);
-  assert.match(html, /<button[^>]+data-copy-button[^>]+aria-label="Copy command: pnpm add @tupik\/core @tupik\/node"/);
-  assert.match(html, /data-aria-pt="Copiar comando: pnpm add @tupik\/core @tupik\/node"/);
-  assert.match(html, /<span lang="en">copy<\/span><span lang="pt-BR">copiar<\/span>/);
+test('framework: instalação copiável sem chrome falso de terminal', () => {
+  const html = readDistHtml('framework/index.html');
+  const install = html.match(/<div class="code-block landing-install">[\s\S]*?<\/pre>/)?.[0] ?? '';
+  assert.ok(install, 'bloco de instalação ausente');
+  assert.match(install, /<pre><code>pnpm add @tupik\/core @tupik\/node<\/code><\/pre>/);
+  assert.match(install, /<button[^>]+data-copy[^>]+aria-label="Copy terminal code"[^>]*data-aria-pt="Copiar código terminal"/, 'botão de copiar sem rótulo bilíngue');
+  assert.match(install, /<span lang="en">Copy<\/span><span lang="pt-BR">Copiar<\/span>/);
   assert.match(html, /navigator\.clipboard/, 'script de cópia ausente');
   for (const fake of ['$ tupik --features', '$ tupik runtimes', '$ tupik --version', '~/my-api', 'terminal__dots', 'terminal__bar']) {
     assert.ok(!html.includes(fake), 'chrome falso de terminal: ' + fake);
   }
-  assert.match(html, new RegExp(`Version ${VERSION_RE} is published on npm`));
+  assert.match(html, new RegExp(`Version ${VERSION_RE} is on npm`));
   assert.match(html, /npm install @tupik\/core @tupik\/node/);
 });
 
@@ -1120,18 +1151,18 @@ const measuredFacts = [
   { value: '0', command: 'pnpm --filter @tupik/core list --depth 0' },
 ];
 
-test('home: os sete fatos medidos têm valor, condição datada e comando', () => {
-  const html = readDistHtml('index.html');
+test('framework: os sete fatos medidos têm valor, condição datada e comando', () => {
+  const html = readDistHtml('framework/index.html');
   const strip = html.match(/<section[^>]*id="benchmarks"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(strip, 'seção #benchmarks ausente');
-  assert.match(strip, /class="metrics"/);
+  assert.match(strip, /class="landing-facts-grid"/);
   assert.doesNotMatch(strip, /section--data/);
   const cells = strip.match(/<li class="metric" data-measured="true">[\s\S]*?<\/li>/g) ?? [];
   assert.equal(cells.length, measuredFacts.length, 'esperado um fato medido por item de measuredFacts');
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const [index, fact] of measuredFacts.entries()) {
     const cell = cells[index];
-    assert.match(cell, new RegExp('<span class="metric__value"><span lang="en">' + escape(fact.value) + '</span>'), 'valor ' + fact.value + ' ausente');
+    assert.match(cell, new RegExp('<strong class="text-gradient"><span lang="en">' + escape(fact.value) + '</span>'), 'valor ' + fact.value + ' ausente');
     assert.match(cell, /Node 24\.21\.0/, 'condição Node 24 ausente em ' + fact.value);
     assert.ok(cell.includes(escapeHtml(fact.command)), 'comando ' + fact.command + ' ausente em ' + fact.value);
     assert.match(cell, /2026-12-01/, 'data ausente em ' + fact.value);
@@ -1143,8 +1174,8 @@ test('home: os sete fatos medidos têm valor, condição datada e comando', () =
   assert.match(strip, /href="\/docs\/performance\/"/, 'link para o guia de desempenho ausente');
 });
 
-test('home: não publica metas antes da hora, só fatos medidos', () => {
-  const html = readDistHtml('index.html');
+test('framework: não publica metas antes da hora, só fatos medidos', () => {
+  const html = readDistHtml('framework/index.html');
   const strip = html.match(/<section[^>]*id="benchmarks"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.doesNotMatch(strip, /data-target="true"/, 'faixa de metas ainda presente');
   assert.doesNotMatch(strip, /metrics__targets|metric-target/, 'markup de metas ainda presente');
@@ -1153,76 +1184,68 @@ test('home: não publica metas antes da hora, só fatos medidos', () => {
   }
 });
 
-test('home: narrativa de segurança em seções com régua, sem cards numerados', () => {
-  const html = readDistHtml('index.html');
+test('framework: narrativa de segurança em cartões de benefício, sem cards numerados', () => {
+  const html = readDistHtml('framework/index.html');
   assert.doesNotMatch(html, /feature-card/, 'grade antiga de oito cards ainda presente');
-  const narrative = html.match(/<section[^>]*class="narrative"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.ok(narrative, 'seção narrativa ausente');
-  assert.match(narrative, /id="security"/);
-  const items = narrative.match(/<article[^>]*class="narrative__item" data-narrative="true"/g) ?? [];
+  const section = html.match(/<section[^>]*id="security"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.ok(section, 'seção #security ausente');
+  const items = section.match(/data-benefit="[a-z-]+"/g) ?? [];
   assert.equal(items.length, 4, 'esperado quatro pilares de segurança');
   for (const heading of ['Access is mandatory', 'Data has a class', 'CI checks what review misses', 'LGPD and GDPR from the code']) {
-    assert.ok(narrative.includes(heading), 'pilar "' + heading + '" ausente');
+    assert.ok(section.includes(heading), 'pilar "' + heading + '" ausente');
   }
   for (const href of ['/docs/security/', '/docs/audit/', '/docs/security-testing/', '/docs/lint/', '/docs/data-map/']) {
-    assert.ok(narrative.includes(`href="${href}"`), `link ${href} ausente da narrativa`);
+    assert.ok(section.includes(`href="${href}"`), `link ${href} ausente da seção de segurança`);
   }
-  const css = readDistCss();
-  assert.match(ruleBody(css, '.narrative__item') ?? '', /border-top:1px solid var\(--tk-border\)/);
+  assert.doesNotMatch(section, /landing-step-index/, 'pilares não devem ter numeração');
 });
 
-test('home: diagrama do contrato com quatro checagens na ordem do motor', () => {
-  const html = readDistHtml('index.html');
+test('framework: contrato com quatro checagens na ordem do motor', () => {
+  const html = readDistHtml('framework/index.html');
   const contract = html.match(/<section[^>]*id="contract"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.ok(contract, 'seção #contract ausente');
-  assert.match(contract, /class="contract"/);
   assert.doesNotMatch(contract, /section--data/);
   const stages = [...contract.matchAll(/data-stage="([a-z]+)"/g)].map((match) => match[1]);
   assert.deepEqual(stages, ['schema', 'access', 'handler', 'response']);
-  assert.match(contract, /<ol class="contract-flow"/);
+  assert.match(contract, /<ol class="landing-steps"/);
   assert.equal((contract.match(/<h3/g) ?? []).length, 4, 'cada estágio precisa de um título');
   for (const [en, pt] of [['Validate', 'Validar'], ['Authorize', 'Autorizar'], ['Handle', 'Tratar'], ['Shape', 'Cortar']]) {
     assert.ok(contract.includes('<span lang="en">' + en + '</span><span lang="pt-BR">' + pt + '</span>'), 'estágio ' + en + ' sem par EN/PT');
   }
 });
 
-/** Os 17 pacotes de tupik-monorepo/packages, na ordem da tabela da home. */
+/** Os 17 pacotes de tupik-monorepo/packages, na ordem dos cartões da home do framework. */
 const homePackages = [
   '@tupik/core', '@tupik/schema', '@tupik/node', '@tupik/edge', '@tupik/bun', '@tupik/uws', '@tupik/hono', '@tupik/client',
   '@tupik/openapi', '@tupik/middleware', '@tupik/infra', '@tupik/env', '@tupik/password', '@tupik/lint',
   '@tupik/mcp', '@tupik/testing', 'create-tupik',
 ];
 
-/** Tabela dentro de uma seção da home, pelo id da seção. */
-function homeTable(id) {
-  const html = readDistHtml('index.html');
-  const section = html.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`))?.[0] ?? '';
-  return section.match(/<table[^>]*class="packages-table"[\s\S]*?<\/table>/)?.[0] ?? '';
+/** Seção #packages da home do framework (cartões dos pacotes). */
+function packagesSection() {
+  const html = readDistHtml('framework/index.html');
+  const section = html.match(/<section[^>]*id="packages"[\s\S]*?<\/section>/)?.[0] ?? '';
+  return section;
 }
 
-test('home: tabela editorial com os 17 pacotes publicados no npm', () => {
-  const table = homeTable('packages');
-  assert.ok(table, 'tabela de pacotes ausente');
-  assert.deepEqual([...table.matchAll(/data-package="([^"]+)"/g)].map((match) => match[1]), homePackages);
+test('framework: cartões com os 17 pacotes publicados no npm', () => {
+  const section = packagesSection();
+  assert.ok(section, 'seção #packages ausente');
+  const names = [...section.matchAll(/<a class="card-link[^"]*" href="\/docs\/api\/#[^"]+">([^<]+)<\/a>/g)].map((match) => match[1]);
+  assert.deepEqual(names, homePackages);
   const dirs = frameworkPackageDirs();
-  assert.equal(homePackages.length, dirs.length, 'a home deve listar todos os pacotes de packages/');
-  const html = readDistHtml('index.html');
+  assert.equal(homePackages.length, dirs.length, 'o framework deve listar todos os pacotes de packages/');
+  const html = readDistHtml('framework/index.html');
   assert.match(html, new RegExp(`published on npm as ${VERSION_RE}`));
-  assert.doesNotMatch(html, /not published on npm yet|pre-release|coming soon/i, 'texto de pré-lançamento na home');
+  assert.doesNotMatch(html, /not published on npm yet|pre-release|coming soon/i, 'texto de pré-lançamento no framework');
   assert.doesNotMatch(html, /create-tupik[\s\S]{0,120}pending/i, 'create-tupik ainda descrito como pendente');
 });
 
-test('home: a tabela de pacotes mantém papéis e cabeçalhos de coluna', () => {
-  for (const [id, headers, rows] of [['packages', ['Package', 'Role'], homePackages.length]]) {
-    const table = homeTable(id);
-    assert.match(table, /<table[^>]*role="table"/);
-    assert.equal((table.match(/role="rowgroup"/g) ?? []).length, 2);
-    assert.match(table, /<thead role="rowgroup">/);
-    assert.equal((table.match(/role="columnheader"/g) ?? []).length, headers.length);
-    for (const header of headers) assert.ok(table.includes(header), 'cabeçalho ' + header + ' ausente em #' + id);
-    assert.equal((table.match(/role="row"/g) ?? []).length, rows + 1);
-    assert.equal((table.match(/role="rowheader"/g) ?? []).length, rows);
-    assert.equal((table.match(/role="cell"/g) ?? []).length, rows * (headers.length - 1));
+test('framework: cada pacote leva à sua seção na referência da API', () => {
+  const section = packagesSection();
+  for (const name of homePackages) {
+    const anchor = name.replace('@tupik/', '');
+    assert.ok(section.includes(`href="/docs/api/#${anchor}"`), `${name} sem link para #${anchor}`);
   }
 });
 
@@ -1258,14 +1281,15 @@ test('nenhuma página compara o Tupik com outros frameworks', () => {
   assert.doesNotMatch(readDistHtml('index.html'), /id="compare"|data-framework=/, 'tabela de comparação ainda na home');
 });
 
-test('home: âncoras e runtimes com status verificado ou não testado', () => {
-  const html = readDistHtml('index.html');
-  for (const id of ['runtimes', 'benchmarks', 'packages', 'contract', 'security', 'examples']) {
+test('framework: âncoras e runtimes verificados, sem status não testado', () => {
+  const html = readDistHtml('framework/index.html');
+  for (const id of ['benchmarks', 'security', 'contract', 'showcase', 'runtimes', 'packages', 'examples']) {
     assert.match(html, new RegExp('<section[^>]+id="' + id + '"'), 'seção #' + id + ' ausente');
   }
   const runtimes = html.match(/<section[^>]*id="runtimes"[\s\S]*?<\/section>/)?.[0] ?? '';
-  assert.equal((runtimes.match(/data-runtime-status="verified"/g) ?? []).length, 6);
-  assert.equal((runtimes.match(/data-runtime-status="untested"/g) ?? []).length, 0);
+  assert.equal((runtimes.match(/<article class="card/g) ?? []).length, 6, 'esperado seis runtimes');
+  assert.equal((runtimes.match(/Verified on /g) ?? []).length, 6, 'cada runtime precisa estar verificado');
+  assert.doesNotMatch(runtimes, /untested|não testado|not tested/i);
   assert.match(runtimes, /Deno 2\.9\.6/);
   assert.match(runtimes, /Fastly/);
   assert.match(runtimes, /Viceroy 0\.23\.0/);
@@ -1275,12 +1299,13 @@ test('home: âncoras e runtimes com status verificado ou não testado', () => {
 const exampleNames = ['minimal', 'saas-workers-d1', 'webhooks', 'realtime', 'hono-mount', 'mcp-server'];
 const exampleUrl = (name) => `https://github.com/CodeHamper/tupikjs/tree/main/examples/${name}`;
 
-test('home: seção de exemplos lista os seis apps e o repositório com o código', () => {
-  const html = readDistHtml('index.html');
+test('framework: seção de exemplos lista os seis apps e o repositório com o código', () => {
+  const html = readDistHtml('framework/index.html');
   const section = html.match(/<section[^>]*id="examples"[\s\S]*?<\/section>/)?.[0] ?? '';
+  assert.ok(section, 'seção #examples ausente');
   for (const name of exampleNames) {
-    assert.ok(section.includes(`<h3>${name}</h3>`), `exemplo ${name} ausente da home`);
-    assert.ok(section.includes(`href="${exampleUrl(name)}"`), `link da pasta de ${name} ausente da home`);
+    assert.ok(section.includes(`href="${exampleUrl(name)}"`), `link da pasta de ${name} ausente do framework`);
+    assert.ok(section.includes(`>${name}<span`), `exemplo ${name} sem nome no cartão`);
   }
   assert.match(section, /href="\/docs\/examples\/"/);
   assert.match(section, /href="https:\/\/github\.com\/CodeHamper\/tupikjs"/);
@@ -1330,20 +1355,9 @@ test('links internos e âncoras abrem na mesma aba', () => {
   assert.ok(internal > allHtmlPaths.length * 10, `poucos links internos conferidos: ${internal}`);
 });
 
-test('home: tabela de pacotes empilha no mobile sem perder semântica', () => {
-  const css = readDistCss();
-  const compact = mediaBlocks(css, 'max-width:\\s*40rem');
-  const thead = compact.match(/\.packages-table thead\{([^}]*)\}/)?.[1] ?? '';
-  assert.ok(thead, 'regra do thead no mobile ausente');
-  assert.doesNotMatch(thead, /display:none/, 'thead não pode sair da árvore de acessibilidade');
-  assert.match(thead, /position:absolute/);
-  assert.match(thead, /clip:rect\(0 0 0 0\)/);
-  assert.match(compact, /\.packages-table tr\{[^}]*display:block/);
-});
-
-test('home: showcase de código com access, classify e defineErrors realçado e comentários bilíngues', () => {
-  const html = readDistHtml('index.html');
-  const showcase = html.match(/<section[^>]*class="showcase"[\s\S]*?<\/section>/)?.[0] ?? '';
+test('framework: showcase de código com access, classify e defineErrors realçado e comentários bilíngues', () => {
+  const html = readDistHtml('framework/index.html');
+  const showcase = html.match(/<section[^>]*id="showcase"[\s\S]*?<\/section>/)?.[0] ?? '';
   assert.match(showcase, /<pre lang="en"[^>]*>[\s\S]*createApp[\s\S]*createModule[\s\S]*?<\/pre>/);
   assert.match(showcase, /<pre lang="pt-BR"[^>]*>[\s\S]*createApp[\s\S]*?<\/pre>/);
   for (const name of ['access', 'owner', 'classify', 'defineErrors', 'ctx.fail', 'authenticate']) {
@@ -1354,8 +1368,8 @@ test('home: showcase de código com access, classify e defineErrors realçado e 
   assert.match(showcase, /só o dono lê; qualquer outro recebe 404/);
 });
 
-test('home: sem chrome falso e sem claims obsoletos', () => {
-  const html = readDistHtml('index.html');
+test('framework: sem chrome falso e sem claims obsoletos', () => {
+  const html = readDistHtml('framework/index.html');
   for (const stale of ['Thunder-fast', '85–110%', '12.3k', 'tupik --features', 'tupik runtimes', '~/my-api']) {
     assert.ok(!html.includes(stale), 'claim ou chrome obsoleto na home: ' + stale);
   }
@@ -1370,7 +1384,7 @@ test('benchmarks: claims obsoletos só podem existir dentro de uma meta rotulada
     ['85k req/s como resultado', /85\s*k\s*req\/s/i],
     ['10,030 req/s antigo', /10[.,]030/],
   ];
-  for (const path of ['index.html', 'docs/router/index.html', 'docs/node/index.html', 'docs/performance/index.html']) {
+  for (const path of ['framework/index.html', 'docs/router/index.html', 'docs/node/index.html', 'docs/performance/index.html']) {
     const html = readDistHtml(path);
     const visible = withoutTargets(bodyMarkup(html));
     for (const [label, pattern] of stale) {
@@ -1432,8 +1446,8 @@ test('nenhum seletor morto de Task 2 permanece no CSS', () => {
   }
 });
 
-test('home: o texto em inglês não contém frases em português (e vice-versa)', () => {
-  const html = readDistHtml('index.html');
+test('framework: o texto em inglês não contém frases em português (e vice-versa)', () => {
+  const html = readDistHtml('framework/index.html');
   const en = textInLang(html, 'en');
   const pt = textInLang(html, 'pt-BR');
   for (const word of ['Começar', 'Medido', 'Pacotes', 'roteador', 'segurança']) {
@@ -2281,8 +2295,8 @@ test('o build gera o índice Pagefind com um idioma por variante e todas as pág
   const entry = JSON.parse(readFileSync(join(distDir, 'pagefind', 'pagefind-entry.json'), 'utf8'));
   assert.ok(existsSync(join(distDir, 'pagefind', 'pagefind.js')), 'pagefind.js ausente');
   assert.deepEqual(Object.keys(entry.languages).sort(), ['en', 'pt-br']);
-  assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 2);
-  assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 2);
+  assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 4);
+  assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 4);
 });
 
 /** Roda o pagefind.js do build no Node, com o <html lang> pedido e fetch lendo de dist/. */
@@ -2435,9 +2449,9 @@ describe('Task 5: sidebar de docs agrupada e colapsável', () => {
 // ---------------------------------------------------------------------------
 
 describe('Task 3 — hero radix interativo', () => {
-  test('home contém nós data-seg, input rotulado com default e texto da árvore sem script', () => {
-    const html = readDistHtml('index.html');
-    const hero = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
+  test('framework contém nós data-seg, input rotulado com default e texto da árvore sem script', () => {
+    const html = readDistHtml('framework/index.html');
+    const hero = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
     assert.ok(hero, 'hero ausente');
     // Sem script: bodyMarkup remove <script>/<style>; a árvore inteira fica no HTML.
     const markup = bodyMarkup(hero);
@@ -2474,7 +2488,7 @@ describe('Task 3 — hero radix interativo', () => {
     const reduced = mediaBlocks(css, 'prefers-reduced-motion\\s*:\\s*reduce');
     assert.ok(reduced, 'bloco prefers-reduced-motion ausente');
     assert.match(reduced, /\.radix-hero[^{]*\{[^}]*transition:none/, 'transição do hero deve desligar em reduced-motion');
-    const html = readDistHtml('index.html');
+    const html = readDistHtml('framework/index.html');
     const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]).find((text) => text.includes('data-seg')) ?? '';
     assert.ok(script, 'script do hero radix ausente');
     assert.match(script, /addEventListener\(\s*['"`]input['"`]/, 'script deve reagir ao evento input');
@@ -2493,22 +2507,22 @@ describe('Task 3 — hero radix interativo', () => {
     assert.match(output, /overflow-wrap:anywhere/, 'saída longa deve quebrar em vez de estourar');
     // Copy primeiro no DOM e na leitura em todos os tamanhos; o painel da demo
     // é uma única superfície elevada (diagrama + caption + input + resultado).
-    const html = readDistHtml('index.html');
-    const heroSection = html.match(/<section[^>]*class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
-    assert.ok(heroSection.indexOf('hero__copy') >= 0 && heroSection.indexOf('hero__copy') < heroSection.indexOf('data-radix-hero'), 'copy deve preceder o painel no DOM');
+    const html = readDistHtml('framework/index.html');
+    const heroSection = html.match(/<section[^>]*class="hero landing-hero[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.ok(heroSection.indexOf('landing-hero-copy') >= 0 && heroSection.indexOf('landing-hero-copy') < heroSection.indexOf('data-radix-hero'), 'copy deve preceder o painel no DOM');
     assert.doesNotMatch(ruleBody(css, '.radix-hero') ?? '', /(?:^|;)order:/, 'painel não deve trocar de lugar por order');
-    assert.doesNotMatch(ruleBody(css, '.hero__copy') ?? '', /(?:^|;)order:/, 'copy não deve trocar de lugar por order');
+    assert.doesNotMatch(ruleBody(css, '.landing-hero-copy') ?? '', /(?:^|;)order:/, 'copy não deve trocar de lugar por order');
     const panel = ruleBody(css, '.radix-hero') ?? '';
     assert.match(panel, /background:var\(--tk-surface\)/, 'painel da demo deve ter superfície própria');
     assert.match(panel, /border:1px solid var\(--tk-border-strong\)/, 'painel da demo deve ter borda');
     assert.match(panel, /border-radius:/, 'painel da demo deve ter raio');
     assert.match(ruleBody(css, '.hero__caption') ?? '', /font-size:\.?875rem/, 'caption deve ter ao menos 13px');
     const compact = mediaBlocks(css, 'max-width:\\s*64rem');
-    assert.match(compact, /\.hero\s*\{[^}]*grid-template-columns:\s*1fr/, 'hero deve virar uma coluna em telas compactas');
+    assert.match(compact, /\.landing-hero-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'hero deve virar uma coluna em telas compactas');
   });
 
   test('comportamento: deep paths fora de posts não atravessam o segmento posts', () => {
-    const html = readDistHtml('index.html');
+    const html = readDistHtml('framework/index.html');
     const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((match) => match[1]).find((text) => text.includes('data-seg')) ?? '';
     assert.ok(script, 'script do hero radix ausente');
 
@@ -2633,12 +2647,14 @@ describe('Task 4: busca global + copiar em todo CodeBlock', () => {
 
   test('Task 4: o índice Pagefind inclui / e /ui/ uma vez por idioma, sem duplicar variantes ?lang=', async () => {
     const entry = JSON.parse(readFileSync(join(distDir, 'pagefind', 'pagefind-entry.json'), 'utf8'));
-    assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 2, 'contagem do índice en sem / e /ui/');
-    assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 2, 'contagem do índice pt-br sem / e /ui/');
+    assert.equal(entry.languages.en.page_count, guideHtmlPaths.length + uiDocCount + 4, 'contagem do índice en sem as landings');
+    assert.equal(entry.languages['pt-br'].page_count, guideHtmlPaths.length + uiDocCount + 4, 'contagem do índice pt-br sem as landings');
     for (const [lang, query, target] of [
-      ['en', 'construction', '/'],
+      ['en', 'construction', '/framework/'],
+      ['en', 'pixel', '/'],
       ['en', 'designed', '/ui/'],
-      ['pt-BR', 'construção', '/?lang=pt-BR'],
+      ['pt-BR', 'construção', '/framework/?lang=pt-BR'],
+      ['pt-BR', 'pixel', '/?lang=pt-BR'],
       ['pt-BR', 'desenhadas', '/ui/?lang=pt-BR'],
     ]) {
       const results = await searchIndex(lang, query);

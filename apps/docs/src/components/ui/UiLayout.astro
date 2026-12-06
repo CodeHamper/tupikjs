@@ -5,25 +5,29 @@ import Footer from '../Footer.astro';
 import SkipLink from '../SkipLink.astro';
 import { UI_ASSETS, uiMeta } from '../../data/ui';
 import type { Localized } from '../../data/i18n';
+import type { NavKey } from '../../data/nav';
 import '../../styles/ui-site.css';
 import '../../styles/shell.css';
 
 /**
- * Casca da seção /ui sobre o shell único do site: mesmo cabeçalho, rodapé e skip link de
- * Layout.astro (variante `showcase` de Header/Footer, estilos em shell.css). O que é só do
- * showcase fica aqui: o CSS publicado do @tupik/ui (ui/motion/charts) e a casca da
- * documentação em ui-site.css.
+ * Casca das páginas feitas com o próprio @tupik/ui sobre o shell único do site: mesmo cabeçalho,
+ * rodapé e skip link de Layout.astro (estilos em shell.css), mais o CSS publicado do @tupik/ui
+ * (ui/blocks/motion/charts). Serve à seção /ui (`context="showcase"`) e às landings do site
+ * (família em /, /framework/ e /pages/, com `context="docs"`).
  */
 interface Props {
   title?: Localized;
   description?: Localized;
   path: string;
-  current?: 'home' | 'docs' | 'components' | 'motion' | 'charts' | 'blocks';
+  /** Menu e rodapé: os do /ui (`showcase`) ou os do framework (`docs`). */
+  context?: 'docs' | 'showcase';
+  current?: NavKey;
   /** Link para a versão .md da página (agentes). */
   markdown?: string;
 }
 
-const { title = uiMeta.title, description = uiMeta.description, path, current, markdown } = Astro.props;
+const { title = uiMeta.title, description = uiMeta.description, path, context = 'showcase', current, markdown } = Astro.props;
+const showcase = context === 'showcase';
 ---
 
 <!doctype html>
@@ -44,17 +48,17 @@ const { title = uiMeta.title, description = uiMeta.description, path, current, m
       <link rel="stylesheet" href={`${UI_ASSETS}/motion.css`} />
       <link rel="stylesheet" href={`${UI_ASSETS}/charts.css`} />
       {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="Markdown" />}
-      <link rel="alternate" type="text/plain" href="/ui/llms.txt" title="llms.txt" />
+      <link rel="alternate" type="text/plain" href={showcase ? '/ui/llms.txt' : '/llms.txt'} title="llms.txt" />
     </Head>
   </head>
   <body class="ui-site">
     <SkipLink />
-    <Header context="showcase" {...current === undefined ? {} : { current }} />
+    <Header context={context} {...current === undefined ? {} : { current }} />
     <slot name="before" />
     <main id="content" tabindex="-1">
       <slot />
     </main>
-    <Footer context="showcase" />
+    <Footer context={context} />
     <script is:inline src={`${UI_ASSETS}/ui.js`} defer></script>
     <script is:inline src={`${UI_ASSETS}/motion.js`} defer></script>
     <script is:inline type="module" src={`${UI_ASSETS}/charts.js`}></script>

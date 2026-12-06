@@ -6,6 +6,7 @@ import Head from './Head.astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../data/site';
 import { UI_ASSETS } from '../data/ui';
 import type { Localized } from '../data/i18n';
+import type { NavKey } from '../data/nav';
 import '../styles/global.css';
 import '../styles/shell.css';
 
@@ -14,7 +15,7 @@ interface Props {
   description?: Localized;
   /** Caminho da página, usado no canonical e no og:url (ex.: '/docs/router/'). */
   path?: string;
-  current?: 'home' | 'docs' | 'metrics';
+  current?: NavKey;
 }
 
 const {

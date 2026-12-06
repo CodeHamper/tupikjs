@@ -250,66 +250,6 @@ main:focus {
   font-size: 0.8rem;
 }
 
-/* ---------- blocos de código ---------- */
-
-.code-block {
-  margin: 1.5rem 0 0;
-  overflow: hidden;
-  background: var(--tk-canvas);
-  border: 1px solid var(--tk-border);
-  border-radius: var(--tk-radius-md);
-}
-
-.code-block__label {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--tk-spacing) * 3);
-  padding: 0.5rem 1rem;
-  background: var(--tk-surface);
-  border-bottom: 1px solid var(--tk-border);
-  color: var(--tk-fg-muted);
-  font-family: var(--tk-font-mono);
-  font-size: var(--tk-fs-xs);
-}
-
-.code-block pre {
-  margin: 0;
-  padding: 1.25rem;
-  overflow-x: auto;
-  color: var(--tk-fg);
-  font-size: 0.84rem;
-  line-height: 1.7;
-  tab-size: 2;
-}
-
-/* O overflow do bloco corta o outline externo: o anel de 2px fica para dentro. */
-.code-block pre:focus-visible {
-  outline-offset: -2px;
-}
-
-.code-block:has(pre:focus-visible) {
-  border-color: var(--tk-primary);
-}
-
-.tok-keyword {
-  color: var(--tk-primary);
-  font-weight: 400;
-}
-
-.tok-string {
-  color: color-mix(in oklch, var(--tk-primary) 60%, var(--tk-fg));
-}
-
-.tok-number {
-  color: var(--tk-fg);
-  font-weight: 400;
-}
-
-.tok-comment {
-  color: var(--tk-fg-muted);
-  font-style: italic;
-}
-
 @media (max-width: 40rem) {
   .terminal__body {
     flex-direction: column;

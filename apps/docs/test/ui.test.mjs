@@ -322,14 +322,14 @@ test('palco claro: tema local do palco reproduz os tokens light do tokens.css ge
   assert.deepEqual(vars.filter((v) => !block.includes(v)), [], 'tokens light do palco divergem do ui.config.mjs');
 });
 
-// suffixIds (versão PT dos exemplos): ids, referências e url(#id) ganham -pt; o resto fica igual.
+// suffixIds (versão PT dos exemplos): ids, referências e url(#id) ganham -pt; links para fora do exemplo ficam iguais.
 test('suffixIds cobre id, href, xlink:href e url(#id) sem tocar em texto ou links externos', async () => {
   const { suffixIds } = await import('../src/lib/ui-markdown.ts');
   const out = suffixIds(
     '<svg><defs><linearGradient id="g"></linearGradient></defs>' +
       '<rect fill="url(#g)" style="clip-path: url(\'#g\')"></rect>' +
-      '<use xlink:href="#icon"></use><a href="#top">t</a><a href="https://x.test/#a">x</a>' +
-      '<label for="campo">Campo</label></svg>',
+      '<symbol id="icon"></symbol><use xlink:href="#icon"></use><a href="#top">t</a><a href="#section">s</a><a href="https://x.test/#a">x</a>' +
+      '<label for="campo">Campo</label><p id="top"></p></svg>',
   );
   assert.ok(out.includes('<linearGradient id="g-pt">'));
   assert.ok(out.includes('fill="url(#g-pt)"'));
@@ -337,5 +337,6 @@ test('suffixIds cobre id, href, xlink:href e url(#id) sem tocar em texto ou link
   assert.ok(out.includes('xlink:href="#icon-pt"'));
   assert.ok(out.includes('href="#top-pt"'));
   assert.ok(out.includes('href="https://x.test/#a"'), 'link externo não muda');
+  assert.ok(out.includes('href="#section"'), 'âncora para uma seção da página, fora do exemplo, não muda');
   assert.ok(out.includes('for="campo-pt"'));
 });

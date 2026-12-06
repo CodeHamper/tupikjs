@@ -1,7 +1,7 @@
 ---
 import T from '../T.astro';
 import { codeBlock, copyButton, dedent, esc, md, suffixIds } from '../../lib/ui-markdown';
-import { brands } from '../../data/ui/home';
+import DemoToolbar from './DemoToolbar.astro';
 import type { UiBlock } from '../../data/ui';
 
 /**
@@ -22,15 +22,8 @@ const preview = (html: string, lang: string | undefined): string => (lang === 'p
 let exampleIndex = 0;
 const items = blocks.map((block) => (block.kind === 'example' && block.frame === 'iframe' ? { block, frame: ++exampleIndex } : { block, frame: 0 }));
 
-/**
- * Controles do palco da demonstração (Task 8): tema e marca locais, só no `.demo-stage` vizinho.
- * Não reaproveita `data-theme-toggle` de propósito: o handler global do ui.js troca o tema da
- * página inteira e salva a escolha. Quem cuida destes é o site.js, sem persistir nada. O palco
- * começa escuro/signal, como o <html> padrão do showcase (UiLayout). A barra aparece nos dois
- * ramos abaixo (iframe e inline) porque .astro não define componente no frontmatter. O <option>
- * de marca não usa <T>: dentro dele os dois idiomas concatenariam; o rótulo vem de data-en/data-pt
- * pelo site.js (idioma corrente, re-sincronizado quando data-lang troca).
- */
+/** Entrada, stagger, contador ou texto por palavra: a demo ganha o botão "Ver de novo". */
+const ANIMATED = /\sdata-(motion|motion-text|stagger|count-to)[\s=>]/;
 ---
 {
   items.map(({ block, frame }) => {
@@ -67,9 +60,10 @@ const items = blocks.map((block) => (block.kind === 'example' && block.frame ===
             { lang: 'en', html: block.html.en },
             { lang: 'pt-BR', html: block.html.pt },
           ];
+    const animated = variants.some((variant) => ANIMATED.test(variant.html));
     const code = variants.map((variant) => (
       <div class="code-block" lang={variant.lang}>
-        <div class="code-block-header"><span>HTML</span><Fragment set:html={copyButton} /></div>
+        <div class="code-block-header"><span>HTML</span><Fragment set:html={copyButton('HTML')} /></div>
         <pre><code set:html={esc(dedent(variant.html))} /></pre>
       </div>
     ));
@@ -78,18 +72,7 @@ const items = blocks.map((block) => (block.kind === 'example' && block.frame ===
     if (block.frame === 'iframe') {
       return (
         <div class="demo">
-          <div class="demo-toolbar" role="group" aria-label="Stage" data-aria-en="Stage" data-aria-pt="Palco" data-pagefind-ignore>
-            <button class="btn btn-ghost btn-sm" type="button" data-stage-theme-toggle aria-pressed="true" data-dark-en="Dark" data-dark-pt="Escuro" data-light-en="Light" data-light-pt="Claro">
-              <T en="Dark" pt="Escuro" />
-            </button>
-            <select class="select" data-stage-brand aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
-              {brands.map((brand) => (
-                <option value={brand.id} selected={brand.id === 'signal'} data-en={brand.label.en} data-pt={brand.label.pt}>
-                  {brand.label.en}
-                </option>
-              ))}
-            </select>
-          </div>
+          <DemoToolbar replay={animated} />
           <div class="demo-stage" data-theme="dark" data-brand="signal">
             <div class="demo-frame">
               <iframe src={`${examplePath}${frame}/`} title="Example" loading="lazy" style={`height: ${block.height ?? 480}px`} />
@@ -101,20 +84,10 @@ const items = blocks.map((block) => (block.kind === 'example' && block.frame ===
     }
     return variants.map((variant, index) => (
       <div class="demo" lang={variant.lang}>
-        <div class="demo-toolbar" role="group" aria-label="Stage" data-aria-en="Stage" data-aria-pt="Palco" data-pagefind-ignore>
-          <button class="btn btn-ghost btn-sm" type="button" data-stage-theme-toggle aria-pressed="true" data-dark-en="Dark" data-dark-pt="Escuro" data-light-en="Light" data-light-pt="Claro">
-            <T en="Dark" pt="Escuro" />
-          </button>
-          <select class="select" data-stage-brand aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
-            {brands.map((brand) => (
-              <option value={brand.id} selected={brand.id === 'signal'} data-en={brand.label.en} data-pt={brand.label.pt}>
-                {brand.label.en}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DemoToolbar replay={animated} />
         <div class="demo-stage" data-theme="dark" data-brand="signal">
           <div class:list={['demo-preview', { 'demo-plain': block.layout === 'block' }]} set:html={preview(dedent(variant.html), variant.lang)} />
+          {animated && <template data-replay-source set:html={preview(dedent(variant.html), variant.lang)} />}
         </div>
         {code[index]}
       </div>

@@ -26,10 +26,17 @@ export function ogImagePath(path: string): string {
 const sectionTitle = new Map(docSections.map((section) => [section.id, section.title.en]));
 const uiGroupTitle = new Map(uiGroups.map((group) => [group.id, group.title.en]));
 
-/** Um card por página do site: home, índice de docs e cada guia de data/docs.ts. Imagem em inglês (idioma padrão). */
+/** Um card por página do site: home da família, framework, índice de docs e cada guia de data/docs.ts. Imagem em inglês (idioma padrão). */
 export const ogCards: readonly OgCard[] = [
   {
     path: '/',
+    eyebrow: '$ npm create tupik@latest',
+    title: 'From the route to the pixel. Secure by default.',
+    subtitle: 'A TypeScript family for web apps: the Tupik framework, Tupik Pages and Tupik UI. Use one, or all three.',
+    label: 'Tupik family',
+  },
+  {
+    path: '/framework/',
     eyebrow: '$ npm install @tupik/core',
     title: 'Secure by construction. Even when AI writes the code.',
     subtitle: SITE_DESCRIPTION.en,
@@ -41,6 +48,13 @@ export const ogCards: readonly OgCard[] = [
     title: 'Downloads, measured by npm.',
     subtitle: 'Daily download counts for every public Tupik package, collected once a day and rebuilt into this page.',
     label: 'Metrics',
+  },
+  {
+    path: '/pages/',
+    eyebrow: '$ npm install @tupik/pages',
+    title: 'Pages that answer to the route. Secrets never reach the HTML.',
+    subtitle: 'Server-rendered Preact with islands on Tupik routes: access on every page and loader data cut to the declared props.',
+    label: 'Pages · preview',
   },
   {
     path: '/docs/',

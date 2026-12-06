@@ -1,0 +1,62 @@
+---
+import T from './T.astro';
+import { l, type Localized } from '../data/i18n';
+
+/**
+ * Arte do hero do /pages/: o que o loader devolve à esquerda e o que chega ao HTML à direita.
+ * O campo `secret` aparece riscado de um lado e some do outro; `pii` passa, marcado para auditoria.
+ */
+interface Field {
+  name: string;
+  value: string;
+  dataClass?: 'pii' | 'secret';
+}
+
+const fields: readonly Field[] = [
+  { name: 'id', value: '"7"' },
+  { name: 'name', value: '"Ana"' },
+  { name: 'email', value: '"ana@example.com"', dataClass: 'pii' },
+  { name: 'passwordHash', value: '"$argon2id$…"', dataClass: 'secret' },
+];
+
+const panels: readonly { id: 'loader' | 'html'; title: Localized; fields: readonly Field[] }[] = [
+  { id: 'loader', title: l('load() returns', 'load() devolve'), fields },
+  { id: 'html', title: l('the HTML receives', 'o HTML recebe'), fields: fields.filter((field) => field.dataClass !== 'secret') },
+];
+---
+
+<figure class="hero__art props-cut" aria-labelledby="props-cut-caption">
+  <div class="props-cut__panels">
+    {
+      panels.map((panel, index) => (
+        <>
+          {index > 0 && (
+            <span class="props-cut__arrow" aria-hidden="true">
+              →
+            </span>
+          )}
+          <div class="props-cut__panel" data-panel={panel.id}>
+            <p class="props-cut__title">
+              <T en={panel.title.en} pt={panel.title.pt} />
+            </p>
+            <ul class="props-cut__fields">
+              {panel.fields.map((field) => (
+                <li class="props-cut__field" data-class={panel.id === 'loader' ? field.dataClass : field.dataClass === 'pii' ? 'pii' : undefined}>
+                  <span class="props-cut__name">{field.name}</span>
+                  <span class="props-cut__value">{field.value}</span>
+                  {field.dataClass && panel.id === 'loader' && <span class="props-cut__badge">{field.dataClass}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      ))
+    }
+  </div>
+  <figcaption id="props-cut-caption" class="hero__caption">
+    <T
+      en="The props schema marks passwordHash as secret, so it is removed before the component or any island sees it. email is pii: rendered, and marked for audit."
+      pt="O schema das props marca passwordHash como secret, então ele sai antes de o componente ou qualquer ilha vê-lo. email é pii: renderizado e marcado para auditoria."
+    />
+  </figcaption>
+</figure>

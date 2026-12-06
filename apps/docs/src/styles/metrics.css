@@ -198,3 +198,66 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Grade de números (antes no home.css). */
+.metrics__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--tk-border-strong);
+  border-bottom: 1px solid var(--tk-border);
+  list-style: none;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.1rem 1.1rem 1.3rem;
+  border-left: 1px solid var(--tk-border);
+}
+
+.metric:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+/* Texto grande: o amarelo marca só a métrica principal. */
+.metric__value {
+  color: var(--tk-fg);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.metric__label {
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.metric__condition {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.metric__condition-part {
+  display: block;
+}
+
+@media (max-width: 64rem) {
+  .metrics__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .metric:nth-child(n + 3) { border-top: 1px solid var(--tk-border); }
+}
+
+@media (max-width: 40rem) {
+  .metrics__grid { grid-template-columns: 1fr; }
+  .metric { padding-left: 0; border-top: 1px solid var(--tk-border); border-left: 0; }
+  .metric:first-child { border-top: 0; }
+}

@@ -1,0 +1,37 @@
+---
+import T from '../T.astro';
+import { brands } from '../../data/ui/home';
+
+/**
+ * Controles do palco da demonstração: tema e marca locais, só no `.demo-stage` vizinho, e, nas
+ * demos com animação, o botão que roda a animação de novo. Não reaproveita `data-theme-toggle` de
+ * propósito: o handler global do ui.js troca o tema da página inteira e salva a escolha. Quem cuida
+ * destes é o site.js, sem persistir nada. O palco começa escuro/signal, como o <html> padrão do
+ * showcase (UiLayout). O <option> de marca não usa <T>: dentro dele os dois idiomas concatenariam;
+ * o rótulo vem de data-en/data-pt pelo site.js (idioma corrente, re-sincronizado quando data-lang troca).
+ */
+interface Props {
+  /** A demo tem entrada, contador ou texto animado: mostra o botão "Ver de novo". */
+  replay?: boolean;
+}
+
+const { replay = false } = Astro.props;
+---
+<div class="demo-toolbar" role="group" aria-label="Stage" data-aria-en="Stage" data-aria-pt="Palco" data-pagefind-ignore>
+  <button class="btn btn-ghost btn-sm" type="button" data-stage-theme-toggle aria-pressed="true" data-dark-en="Dark" data-dark-pt="Escuro" data-light-en="Light" data-light-pt="Claro">
+    <T en="Dark" pt="Escuro" />
+  </button>
+  <select class="select" data-stage-brand aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
+    {brands.map((brand) => (
+      <option value={brand.id} selected={brand.id === 'signal'} data-en={brand.label.en} data-pt={brand.label.pt}>
+        {brand.label.en}
+      </option>
+    ))}
+  </select>
+  {replay && (
+    <button class="btn btn-ghost btn-sm demo-replay" type="button" data-stage-replay>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+      <T en="Replay" pt="Ver de novo" />
+    </button>
+  )}
+</div>
