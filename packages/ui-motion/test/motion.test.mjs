@@ -334,6 +334,9 @@ class FakeElement {
   closest() {
     return null;
   }
+  getBoundingClientRect() {
+    return this.rect ?? { bottom: 100 };
+  }
   *descendants() {
     for (const child of this.children) {
       yield child;
@@ -434,5 +437,129 @@ describe('destroy() do ui-motion (DOM mínimo, quadros manuais)', () => {
     page.track.children = [new FakeElement({ class: 'item' }, [], 'svg')];
     page.api.init(page.body);
     expect(page.track.children[1].hasAttribute('inert')).toBe(true);
+  });
+});
+
+// Revelação em salto de scroll: IntersectionObserver falso (registra observados e entrega entradas
+// na mão) mais um window falso que guarda os ouvintes. O script inteiro roda em um vm.
+describe('revelação em salto de scroll (IntersectionObserver falso)', () => {
+  function setup() {
+    const frames = new Map();
+    const listeners = new Map();
+    const observers = [];
+    let nextId = 1;
+    let now = 0;
+
+    class FakeIO {
+      constructor(callback) {
+        this.callback = callback;
+        this.observed = new Set();
+        observers.push(this);
+      }
+      observe(el) {
+        this.observed.add(el);
+      }
+      unobserve(el) {
+        this.observed.delete(el);
+      }
+      disconnect() {
+        this.observed.clear();
+      }
+      /** @param {Array<Record<string, unknown>>} entries */
+      fire(entries) {
+        this.callback(entries, this);
+      }
+    }
+
+    const el = new FakeElement({ 'data-motion': 'fade-up' });
+    const body = new FakeElement({}, [el]);
+    const sandbox = {
+      document: {
+        documentElement: { classList: { add() {} } },
+        readyState: 'loading',
+        addEventListener() {},
+        querySelectorAll: (selector) => body.querySelectorAll(selector),
+      },
+      window: {
+        addEventListener: (type, fn) => listeners.set(type, fn),
+        removeEventListener: (type, fn) => {
+          if (listeners.get(type) === fn) listeners.delete(type);
+        },
+      },
+      IntersectionObserver: FakeIO,
+      HTMLElement: HTMLElementStub,
+      Element: ElementStub,
+      performance: { now: () => now },
+      matchMedia: () => ({ matches: false }),
+      requestAnimationFrame: (cb) => {
+        const id = nextId++;
+        frames.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame: (id) => frames.delete(id),
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(js, sandbox);
+    const handle = sandbox.TupikMotion.init(body);
+    return {
+      handle,
+      el,
+      observers,
+      listeners,
+      run: () => {
+        for (const [id, cb] of [...frames]) {
+          frames.delete(id);
+          cb(now);
+        }
+      },
+      scroll: () => listeners.get('scroll')?.(),
+    };
+  }
+
+  it('revela o elemento que o salto de scroll deixou acima do viewport', () => {
+    const page = setup();
+    expect(page.el.classList.contains('is-visible')).toBe(false);
+    page.el.rect = { bottom: -40 };
+    page.scroll();
+    page.run();
+    expect(page.el.classList.contains('is-visible')).toBe(true);
+  });
+
+  it('a varredura não revela o que ainda está abaixo da tela', () => {
+    const page = setup();
+    page.el.rect = { bottom: 900 };
+    page.scroll();
+    page.run();
+    expect(page.el.classList.contains('is-visible')).toBe(false);
+  });
+
+  it('a varredura inicial já revela o elemento acima da tela na abertura da página', () => {
+    const page = setup();
+    page.el.rect = { bottom: -12 };
+    page.run(); // único quadro agendado pelo init
+    expect(page.el.classList.contains('is-visible')).toBe(true);
+  });
+
+  it('revela na primeira entrada quando a página abre com o elemento acima da tela (link com âncora)', () => {
+    const page = setup();
+    page.observers[0].fire([{ target: page.el, isIntersecting: false, boundingClientRect: { bottom: -30 } }]);
+    expect(page.el.classList.contains('is-visible')).toBe(true);
+    expect(page.observers[0].observed.has(page.el)).toBe(false);
+  });
+
+  it('mantém escondido o elemento que a primeira entrada mostra abaixo da tela', () => {
+    const page = setup();
+    page.observers[0].fire([{ target: page.el, isIntersecting: false, boundingClientRect: { bottom: 400 } }]);
+    expect(page.el.classList.contains('is-visible')).toBe(false);
+    expect(page.observers[0].observed.has(page.el)).toBe(true);
+  });
+
+  it('destroy() remove os ouvintes de scroll e resize', () => {
+    const page = setup();
+    expect(page.listeners.has('scroll')).toBe(true);
+    expect(page.listeners.has('resize')).toBe(true);
+    page.handle.destroy();
+    expect(page.listeners.has('scroll')).toBe(false);
+    expect(page.listeners.has('resize')).toBe(false);
   });
 });

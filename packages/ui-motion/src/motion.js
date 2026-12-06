@@ -190,18 +190,30 @@
 
     /** @type {Map<Element, () => void>} */
     const onVisible = new Map();
+
+    /**
+     * Revela um elemento observado: marca, roda o efeito e para de observar.
+     * @param {Element} el
+     */
+    const reveal = (el) => {
+      el.classList.add('is-visible');
+      onVisible.get(el)?.();
+      onVisible.delete(el);
+      io?.unobserve(el);
+    };
+
     const io =
       typeof IntersectionObserver === 'undefined'
         ? null
         : new IntersectionObserver(
-            (entries, observer) => {
+            (entries) => {
               for (const entry of entries) {
-                if (!entry.isIntersecting) continue;
-                const el = entry.target;
-                el.classList.add('is-visible');
-                onVisible.get(el)?.();
-                onVisible.delete(el);
-                observer.unobserve(el);
+                // Elemento que passou do viewport sem nunca intersectar (página aberta por link
+                // com âncora ou com a posição de scroll restaurada): a primeira entrada chega
+                // com o retângulo inteiro acima da tela.
+                const passed = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+                if (!entry.isIntersecting && !passed) continue;
+                reveal(entry.target);
               }
             },
             { rootMargin: '0px 0px -8% 0px' },
@@ -218,6 +230,32 @@
       onVisible.set(el, run);
       io.observe(el);
     };
+
+    // Um salto de scroll (link com âncora, tecla End, toque rápido, gesto) pode levar um elemento
+    // de baixo da tela para cima dela sem nunca intersectar: nesse salto o IntersectionObserver
+    // não entrega entrada nenhuma e o elemento ficaria invisível para sempre. Uma varredura
+    // passiva, no máximo uma por quadro, revela o que já passou.
+    let sweeping = false;
+    const sweep = () => {
+      sweeping = false;
+      for (const el of onVisible.keys()) {
+        if (el.getBoundingClientRect().bottom < 0) reveal(el);
+      }
+    };
+    if (typeof window !== 'undefined') {
+      const requestSweep = () => {
+        if (sweeping) return;
+        sweeping = true;
+        schedule(() => sweep());
+      };
+      window.addEventListener('scroll', requestSweep, { passive: true });
+      window.addEventListener('resize', requestSweep, { passive: true });
+      cleanups.push(() => {
+        window.removeEventListener('scroll', requestSweep);
+        window.removeEventListener('resize', requestSweep);
+      });
+      requestSweep(); // a página pode abrir já rolada (link com âncora ou posição restaurada)
+    }
 
     // Ocioso fora da tela: a faixa para quando sai da vista.
     const idle =
