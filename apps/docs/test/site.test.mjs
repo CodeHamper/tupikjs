@@ -2602,7 +2602,11 @@ describe('Task 4: busca global + copiar em todo CodeBlock', () => {
     assert.ok(uiCss.length > 0, 'nenhum CSS _astro ligado em /ui/');
     assert.match(uiCss, /\.docs-search__panel\{/, 'CSS de /ui/ sem .docs-search__panel (regras presas ao docs.css)');
     assert.match(uiCss, /\.docs-search__kbd\{/, 'CSS de /ui/ sem .docs-search__kbd');
-    assert.match(uiCss, /@media \(width<=56rem\)\{[\s\S]*?\.docs-search\{[^}]*order:4/, 'CSS de /ui/ sem a linha própria da busca no @media de 56rem');
+    // Abaixo de 76rem a busca vai para o painel do menu, que começa fechado (data-nav-state, não data-menu: esse é o
+    // seletor do dropdown do Tupik UI e encolhia o cabeçalho em /ui/).
+    assert.match(uiCss, /@media \(width<=76rem\)\{[\s\S]*?\.site-menu \.docs-search\{[^}]*width:100%/, 'CSS de /ui/ sem a busca no painel do menu até 76rem');
+    assert.match(uiCss, /\.site-header\[data-nav-state=closed\] \.site-menu\{display:none\}/, 'painel do menu sem o estado fechado');
+    assert.doesNotMatch(uiCss, /\.site-header\[data-menu/, 'o cabeçalho não pode usar data-menu (colide com o dropdown do Tupik UI)');
   });
 
   test('Task 4: todo CodeBlock tem botão de copiar com aria-label, feedback aria-live e código legível sem JS', () => {

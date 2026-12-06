@@ -181,6 +181,7 @@ html[data-lang='pt-BR'] [lang='en'] {
   font-size: var(--tk-fs-xs);
   font-weight: 400;
   letter-spacing: 0.04em;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -622,29 +623,14 @@ html[data-lang='pt-BR'] [lang='en'] {
   }
 }
 
-/* Telefone: o cabeçalho quebra em 3-4 linhas e cobria as âncoras; sai do fluxo de rolagem. */
-@media (max-width: 48rem) {
-  html {
-    scroll-padding-top: calc(var(--tk-spacing) * 4);
-  }
-
-  /* relative (não static) para o filete ::after continuar ancorado ao cabeçalho */
-  .site-header {
-    position: relative;
-  }
-}
-
-@media (max-width: 40rem) {
-  :root {
-    --space: calc(var(--tk-spacing) * 4);
-  }
-
+/* Abaixo da largura máxima a linha não comporta marca, 7 links, busca, idioma e tema: navegação e busca vão para
+   um painel aberto pelo botão de menu, e o cabeçalho fica numa linha só (e fixo) em qualquer tela. */
+@media (max-width: 76rem) {
   .site-header__inner {
     flex-wrap: wrap;
     row-gap: 0.35rem;
   }
 
-  /* Celular: navegação e busca num painel aberto pelo botão de menu (uma linha de cabeçalho). */
   .menu-toggle {
     display: inline-flex;
     align-items: center;
@@ -682,18 +668,13 @@ html[data-lang='pt-BR'] [lang='en'] {
     padding: 0.4rem 0 0.75rem;
   }
 
-  .site-header[data-menu='closed'] .site-menu {
+  .site-header[data-nav-state='closed'] .site-menu {
     display: none;
   }
 
   .site-menu .docs-search {
     flex: none;
     width: 100%;
-  }
-
-  /* Cabeçalho volta a uma linha: pode ficar fixo de novo, e as âncoras descontam a altura dele. */
-  .site-header {
-    position: sticky;
   }
 
   html {
@@ -713,12 +694,18 @@ html[data-lang='pt-BR'] [lang='en'] {
     font-size: 1rem;
   }
 
-  .site-header .badge {
-    display: none;
-  }
-
   .lang-switch {
     margin-left: auto;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --space: calc(var(--tk-spacing) * 4);
+  }
+
+  .site-header .badge {
+    display: none;
   }
 
   .site-footer__inner {
@@ -867,18 +854,8 @@ html[data-lang='pt-BR'] [lang='en'] {
   font-size: var(--tk-fs-sm);
 }
 
-/* Telas médias e pequenas: a busca ganha uma linha própria abaixo da marca e do menu. */
-@media (max-width: 56rem) {
-  .site-header__inner:has(.docs-search) {
-    flex-wrap: wrap;
-    row-gap: 0.4rem;
-  }
-
-  .docs-search {
-    order: 4;
-    flex: 1 1 100%;
-  }
-
+/* Com a busca no painel do menu (até 76rem), os resultados ocupam a largura do painel e a dica de atalho some. */
+@media (max-width: 76rem) {
   .docs-search__panel {
     left: 0;
     width: auto;

@@ -20,7 +20,7 @@ const text = {
 
 <section class="section section-muted">
   <div class="container split">
-    <div class="stack-lg" data-motion="fade-up">
+    <div class="stack stack-lg" data-motion="fade-up">
       <p class="eyebrow"><T en={text.eyebrow.en} pt={text.eyebrow.pt} /></p>
       <h2 class="headline"><T en={text.title.en} pt={text.title.pt} /></h2>
       <p class="lead"><T en={text.lead.en} pt={text.lead.pt} /></p>
@@ -33,7 +33,7 @@ const text = {
           <li class="card card-interactive">
             <div class="card-body cluster">
               <span class="icon-box icon-box-neutral"><Icon name="file-text" /></span>
-              <div class="stack-xs">
+              <div class="stack stack-xs">
                 <a class="card-link font-mono font-semibold" href={file.href}>{file.name}</a>
                 <span class="text-sm text-muted"><T en={file.text.en} pt={file.text.pt} /></span>
               </div>
@@ -46,7 +46,7 @@ const text = {
 </section>
 
 <section class="section">
-  <div class="container stack-xl">
+  <div class="container stack stack-xl">
     <header class="section-header" data-motion="fade-up">
       <p class="eyebrow"><T en={text.pkgEyebrow.en} pt={text.pkgEyebrow.pt} /></p>
       <h2 class="headline"><T en={text.pkgTitle.en} pt={text.pkgTitle.pt} /></h2>
@@ -55,7 +55,7 @@ const text = {
       {
         packages.map((pkg) => (
           <article class="card card-interactive">
-            <div class="card-body stack-sm">
+            <div class="card-body stack stack-sm">
               <div class="cluster cluster-between">
                 <a class="card-link font-mono font-semibold" href={pkg.href}>{pkg.name}</a>
                 <span class="badge badge-outline"><T en={pkg.size.en} pt={pkg.size.pt} /></span>

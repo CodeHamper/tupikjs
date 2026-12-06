@@ -47,7 +47,7 @@ const heading = {
 </section>
 
 <section class="section">
-  <div class="container stack-xl">
+  <div class="container stack stack-xl">
     <header class="section-header section-header-center" data-motion="fade-up">
       <p class="eyebrow"><T en={heading.eyebrow.en} pt={heading.eyebrow.pt} /></p>
       <h2 class="headline"><T en={heading.title.en} pt={heading.title.pt} /></h2>
@@ -57,7 +57,7 @@ const heading = {
       {
         bento.map((item) => (
           <article class:list={['card card-interactive ui-home-bento', { 'bento-wide': item.wide }]}>
-            <div class="card-body stack-sm">
+            <div class="card-body stack stack-sm">
               <span class="icon-box"><Icon name={icons[item.id]} /></span>
               <h3 class="card-title">
                 <a class="card-link" href={item.href}><T en={item.title.en} pt={item.title.pt} /></a>

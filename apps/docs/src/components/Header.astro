@@ -107,17 +107,18 @@ const links = showcase
 
 <script>
   // Celular: o menu (navegação + busca) começa fechado só quando há JS; sem JS ele fica aberto.
+  // O estado fica em data-nav-state: data-menu é o seletor do dropdown do Tupik UI e encolheria o header.
   const header = document.querySelector<HTMLElement>('.site-header');
   const toggle = header?.querySelector<HTMLButtonElement>('[data-menu-toggle]');
   if (header && toggle) {
     const setOpen = (open: boolean) => {
-      header.dataset['menu'] = open ? 'open' : 'closed';
+      header.dataset['navState'] = open ? 'open' : 'closed';
       toggle.setAttribute('aria-expanded', String(open));
     };
     setOpen(false);
-    toggle.addEventListener('click', () => setOpen(header.dataset['menu'] !== 'open'));
+    toggle.addEventListener('click', () => setOpen(header.dataset['navState'] !== 'open'));
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && header.dataset['menu'] === 'open') {
+      if (event.key === 'Escape' && header.dataset['navState'] === 'open') {
         setOpen(false);
         toggle.focus();
       }

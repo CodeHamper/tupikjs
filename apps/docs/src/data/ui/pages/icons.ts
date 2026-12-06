@@ -28,7 +28,7 @@ function galeria(lang: 'en' | 'pt'): string {
     <input class="input" type="search" placeholder="${busca}" aria-label="${rotulo}" data-icon-filter>
   </label>
   <p class="text-sm text-muted" data-icon-count>${total}</p>
-  <div class="grid-auto-sm" data-icon-grid>
+  <div class="grid-auto" style="--min: 6.5rem" data-icon-grid>
 ${tiles}
   </div>
   <p class="text-sm" data-icon-status aria-live="polite"></p>

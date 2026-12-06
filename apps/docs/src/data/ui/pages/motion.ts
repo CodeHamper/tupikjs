@@ -32,6 +32,7 @@ const page: UiDocPage = {
         },
         {
           kind: 'example',
+          layout: 'block',
           html: l(
             `
 <div class="grid-auto" data-stagger="fade-up">

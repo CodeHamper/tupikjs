@@ -179,7 +179,7 @@ const page: UiDocPage = {
           html: l(
             `
 <main class="stack p-5">
-  <div class="cluster-between">
+  <div class="cluster cluster-between">
     <div>
       <h2 class="card-title">Store overview</h2>
       <p class="card-description">Last six months, all channels</p>
@@ -276,7 +276,7 @@ const page: UiDocPage = {
 </main>`,
             `
 <main class="stack p-5">
-  <div class="cluster-between">
+  <div class="cluster cluster-between">
     <div>
       <h2 class="card-title">Visão geral da loja</h2>
       <p class="card-description">Últimos seis meses, todos os canais</p>
