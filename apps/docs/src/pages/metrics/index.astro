@@ -1,8 +1,11 @@
 ---
 import Layout from '../../components/Layout.astro';
 import T from '../../components/T.astro';
+import DownloadsTable, { type DownloadsGroup } from '../../components/metrics/DownloadsTable.astro';
 import downloads from '../../data/downloads.json';
 import { l, type Localized } from '../../data/i18n';
+import { packageFamilies, publicPackages } from '../../data/packages';
+import { bilingual } from '../../lib/numbers';
 
 interface DayPoint {
   day: string;
@@ -26,10 +29,6 @@ interface DownloadsData {
 
 const data = downloads as DownloadsData;
 const packages = data.packages;
-
-// Numbers follow the page language: <T> renders both versions and CSS shows the active one.
-const numberFormat = { en: new Intl.NumberFormat('en-US'), pt: new Intl.NumberFormat('pt-BR') };
-const bilingual = (value: number) => ({ en: numberFormat.en.format(value), pt: numberFormat.pt.format(value) });
 
 const shift = (day: string, delta: number) => {
   const date = new Date(`${day}T00:00:00Z`);
@@ -113,6 +112,18 @@ const windows = [
   { key: 'month', days: 30, label: l('30 days', '30 dias') },
 ] as const;
 const visibleWindows = windows.filter((window) => coveredDays >= window.days);
+
+// Tabela por família: os pacotes com dados e os públicos do repositório que o coletor ainda não gravou
+// (publicados depois do último dia completo).
+const withData = new Set(rows.map((row) => row.name));
+const groups: DownloadsGroup[] = packageFamilies
+  .map((family) => ({
+    family,
+    version: publicPackages.find((pkg) => family.match(pkg.name))?.version ?? '',
+    rows: rows.filter((row) => family.match(row.name)),
+    pending: publicPackages.filter((pkg) => family.match(pkg.name) && !withData.has(pkg.name)),
+  }))
+  .filter((group) => group.rows.length + group.pending.length > 0);
 // Com menos de 7 pontos a linha engana (3 pontos já parecem tendência).
 const showSpark = coveredDays >= 7;
 
@@ -201,38 +212,7 @@ const dailyMax = Math.max(1, ...dailyList.map((point) => point.downloads));
         }
       </p>
 
-      <div class="downloads-table-wrap" role="region" aria-labelledby="downloads-table-title" tabindex="0">
-        <table class="downloads-table" aria-labelledby="downloads-table-title">
-          <thead>
-            <tr>
-              <th scope="col"><T en="Package" pt="Pacote" /></th>
-              {visibleWindows.map((window) => <th scope="col" class="downloads-table__num"><T en={window.label.en} pt={window.label.pt} /></th>)}
-              <th scope="col" class="downloads-table__num"><T en="Total" pt="Total" /></th>
-              {showSpark && <th scope="col"><T en="Last 30 days" pt="Últimos 30 dias" /></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {
-              rows.map((row) => (
-                <tr>
-                  <th scope="row">
-                    <a href={`https://www.npmjs.com/package/${row.name}`}><code>{row.name}</code></a>
-                  </th>
-                  {visibleWindows.map((window) => <td class="downloads-table__num"><T {...bilingual(row[window.key])} /></td>)}
-                  <td class="downloads-table__num"><T {...bilingual(row.total)} /></td>
-                  {showSpark && (
-                    <td class="downloads-table__spark">
-                      <svg viewBox="0 0 88 22" width="88" height="22" aria-hidden="true" focusable="false" preserveAspectRatio="none">
-                        <polyline class="downloads-spark__line" points={row.sparkPoints}></polyline>
-                      </svg>
-                    </td>
-                  )}
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
+      <DownloadsTable groups={groups} windows={visibleWindows} showSpark={showSpark} />
     </section>
 
     <p class="metrics-page__source">

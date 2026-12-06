@@ -6,6 +6,8 @@ import { VERSION } from './site';
 /** Home da família Tupik (/): os três produtos e o que eles têm em comum. Textos curtos, sem travessão. */
 
 export const familyHero = {
+  /** Aviso acima do título: a novidade mais recente da família. */
+  pill: { badge: l('New', 'Novo'), label: l(`Tupik UI ${UI_VERSION} is on npm`, `Tupik UI ${UI_VERSION} está no npm`), href: '/ui/' },
   title: l('From the route to the pixel.', 'Da rota ao pixel.'),
   accent: l('Secure by default.', 'Seguro por padrão.'),
   lead: l(
@@ -47,7 +49,7 @@ export const products: readonly Product[] = [
     id: 'pages',
     name: 'Tupik Pages',
     icon: 'layout',
-    status: l('preview', 'prévia'),
+    status: l('preview, not on npm yet', 'prévia, ainda fora do npm'),
     tagline: l('Server-rendered pages and islands on Tupik routes.', 'Páginas no servidor e ilhas sobre rotas Tupik.'),
     points: [
       l('Every page declares who may see it', 'Toda página declara quem pode vê-la'),
@@ -61,7 +63,7 @@ export const products: readonly Product[] = [
     id: 'ui',
     name: 'Tupik UI',
     icon: 'layers',
-    status: l(`${UI_VERSION}`, `${UI_VERSION}`),
+    status: l(`${UI_VERSION} on npm`, `${UI_VERSION} no npm`),
     tagline: l('Interfaces that look designed, from plain HTML.', 'Interfaces que parecem desenhadas, com HTML puro.'),
     points: [
       l('Tokens, components, motion and charts in one CSS file', 'Tokens, componentes, animação e gráficos num arquivo CSS'),
