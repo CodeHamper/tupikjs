@@ -98,12 +98,12 @@ export async function fetchJson(
   let lastError;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     let wait;
+    // Each attempt has its own deadline: a stalled connection is retried like a 5xx, not hung on. A plain
+    // setTimeout (not AbortSignal.timeout, whose timer is unref'd) keeps the process alive while it waits.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error(`GET ${url} timed out after ${timeoutMs} ms`)), timeoutMs);
     try {
-      // Each attempt has its own deadline: a stalled connection is retried like a 5xx, not hung on.
-      const response = await fetchImpl(url, {
-        headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      const response = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: controller.signal });
       if (response.ok) return await response.json();
       const error = new Error(`GET ${url} returned HTTP ${response.status}`);
       error.status = response.status;
@@ -113,6 +113,8 @@ export async function fetchJson(
     } catch (error) {
       lastError = error;
       if (error && typeof error.status === 'number' && error.status !== 429 && error.status < 500) throw error;
+    } finally {
+      clearTimeout(timer);
     }
     if (attempt < attempts - 1) await sleep(Math.min(wait ?? 1000 * 2 ** attempt, MAX_WAIT_MS));
   }
