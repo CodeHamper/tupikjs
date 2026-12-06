@@ -47,6 +47,8 @@
   "dependencies": {},
   "devDependencies": {
     "@tupik/ui": "workspace:^",
+    "@tupik/ui-charts": "workspace:^",
+    "@tupik/ui-motion": "workspace:^",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"
   }
