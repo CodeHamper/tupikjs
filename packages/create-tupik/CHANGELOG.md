@@ -1,5 +1,11 @@
 # create-tupik
 
+## 1.5.1
+
+### Patch Changes
+
+- 7a080d5: The Pages starter no longer prints the preview notice: `@tupik/pages` and the Tupik UI packages are on npm, so `npm install` works right after scaffolding.
+
 ## 1.5.0
 
 ### Minor Changes
