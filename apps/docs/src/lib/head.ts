@@ -72,15 +72,15 @@ const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
   '/ui/': [...LANDING_STYLES, `${SITE_CSS_BASE}/ui-home.css`],
 };
 
-/** Stylesheets for a page: package CSS first, then the site base, then the page extras. */
-function stylesOf(path: string): readonly string[] {
-  const base = layoutOf(path) === 'ui' ? UI_STYLES : DOCS_STYLES;
-  return [...base, ...(PAGE_STYLES[normalizePath(path)] ?? [])];
+/** Base stylesheets the root layout contributes for the layout that renders `path`. */
+export function layoutStyles(path: string): readonly string[] {
+  return layoutOf(path) === 'ui' ? UI_STYLES : DOCS_STYLES;
 }
 
 /** Per-page head: canonical, hreflang, Open Graph, Twitter and the bilingual data attributes. */
 export function pageHead({ title, description, path }: PageHeadInput): PageHead {
   const canonical = canonicalUrl(path);
+  const pageStyles = PAGE_STYLES[normalizePath(path)] ?? [];
   const image = absoluteUrl(ogImagePath(path));
   return {
     description: description.en,
@@ -116,6 +116,6 @@ export function pageHead({ title, description, path }: PageHeadInput): PageHead 
       'data-description-en': description.en,
       'data-description-pt': description.pt,
     },
-    styles: stylesOf(path),
+    ...(pageStyles.length > 0 ? { styles: pageStyles } : {}),
   };
 }

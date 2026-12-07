@@ -6,12 +6,16 @@ import { allIframeExamples } from '../src/components/ui-docs/examples.js';
 import { paths as uiPaths } from '../src/static/ui.js';
 import { paths as uiAssetPaths } from '../src/static/ui-assets.js';
 import layout from '../src/pages/_layout.js';
-import uiDocPage from '../src/pages/ui/docs/[...file].js';
+import uiDocPage from '../src/pages/ui/docs/[slug].js';
+import uiDocMarkdown from '../src/pages/ui/docs/[slug].md.js';
+import uiDocMarkdownPt from '../src/pages/ui/docs/[slug].pt-BR.md.js';
 import examplePage from '../src/pages/ui/examples/[slug]/[id].js';
 import assetPage from '../src/pages/ui/assets/[...file].js';
 
 const PAGES = {
-  '/pages/ui/docs/[...file].tsx': uiDocPage,
+  '/pages/ui/docs/[slug].tsx': uiDocPage,
+  '/pages/ui/docs/[slug].md.tsx': uiDocMarkdown,
+  '/pages/ui/docs/[slug].pt-BR.md.tsx': uiDocMarkdownPt,
   '/pages/ui/examples/[slug]/[id].tsx': examplePage,
   '/pages/ui/assets/[...file].tsx': assetPage,
   '/pages/_layout.tsx': layout,
@@ -113,11 +117,11 @@ describe('ui docs', () => {
     expect(res.status).toBe(404);
   });
 
-  it('lists every UI route for the static build', () => {
+  it('lists every UI route owned by the static phase', () => {
     const routes = uiPaths();
     expect(new Set(routes).size).toBe(routes.length);
     expect(routes).toContain('/ui/');
-    for (const doc of uiDocs) expect(routes).toContain(`/ui/docs/${doc.slug}/`);
+    for (const doc of uiDocs) expect(routes).not.toContain(`/ui/docs/${doc.slug}/`);
     for (const { slug, id } of allIframeExamples(uiDocs)) expect(routes).toContain(`/ui/examples/${slug}/${id}/`);
 
     const assets = uiAssetPaths();

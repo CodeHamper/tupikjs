@@ -4,6 +4,7 @@ import { Footer } from '../components/shell/Footer.js';
 import { Header } from '../components/shell/Header.js';
 import { SkipLink } from '../components/shell/SkipLink.js';
 import { layoutOf } from '../lib/layout.js';
+import { layoutStyles } from '../lib/head.js';
 import { ASSET_BASE } from '../lib/ui-assets.js';
 import { CODE_COPY_SCRIPT } from '../lib/scripts.js';
 
@@ -36,4 +37,4 @@ function Layout({ children, page }: LayoutProps) {
   );
 }
 
-export default defineLayout(Layout);
+export default defineLayout(Layout, { head: (page) => ({ styles: layoutStyles(page.path) }) });
