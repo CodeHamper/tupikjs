@@ -1,5 +1,0 @@
----
-'@tupik/ui-motion': patch
----
-
-New effects, all opt-in and off under reduced motion: pointer spotlight (`.motion-spotlight`), a border that lights up near the pointer (`.motion-glow`), focus cards (`.motion-focus`), a magnetic wrapper (`.motion-magnetic`), an odometer (`data-odometer`), a sliding indicator for tabs, pill tabs and the segmented control (`.motion-indicator`), word reveal with blur (`data-motion-text="blur"`), parallax columns driven by the scroll (`.motion-columns`) and animated icons (`.motion-icon-ring`, `-spin`, `-bounce`, `-nudge`, `-draw`). Pointer effects only run with a mouse or pen, through one delegated listener. The script gains `TupikMotion.use(plugin)` and `TupikMotion.auto` (the handle of the automatic `init()`), and the first `init()` now runs after the whole file has loaded. `destroy()` now leaves the page readable: entrances that never came into view are shown, word-split text goes back to plain text, and a later `init()` sets the elements up again. `.motion-tilt` now runs through the same delegated pointer listener, `data-magnetic-strength` is clamped between 0 and 1, and `readMs` is also exposed as `readNonNegative`.
