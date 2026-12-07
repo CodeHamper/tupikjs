@@ -1,5 +1,11 @@
 # @tupik/ui
 
+## 0.1.1
+
+### Patch Changes
+
+- 357f388: Export `dist/tokens.css` as `@tupik/ui/tokens` so the design tokens can be imported without the component CSS.
+
 ## 0.1.0
 
 ### Minor Changes
