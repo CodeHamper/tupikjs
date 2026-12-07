@@ -1,0 +1,30 @@
+{
+  "slug": "site-docs",
+  "title": {
+    "en": "Documentation site",
+    "pt": "Site de documentação"
+  },
+  "summary": {
+    "en": "A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island.",
+    "pt": "Um site de documentação com SSR em Preact, navegação lateral, links anterior e próximo e uma island de feedback."
+  },
+  "kind": "site",
+  "runtime": "workers",
+  "tags": [
+    "site",
+    "preact",
+    "ssr",
+    "docs"
+  ],
+  "create": "npm create tupik@latest my-site -- --template pages --theme docs",
+  "deploy": [
+    "cloudflare",
+    "docker",
+    "railway",
+    "render",
+    "fly"
+  ],
+  "source": "templates/site-docs",
+  "image": "scripts/templates/previews/site-docs.png",
+  "env": []
+}

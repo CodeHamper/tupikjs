@@ -57,6 +57,13 @@ export const ogCards: readonly OgCard[] = [
     label: 'Pages',
   },
   {
+    path: '/examples/',
+    eyebrow: '$ npm create tupik@latest',
+    title: 'Start from a working app. Deploy it in minutes.',
+    subtitle: 'Ready templates for APIs, realtime, AI and sites, with the create command and the deploy targets each one supports.',
+    label: 'Templates',
+  },
+  {
     path: '/docs/',
     eyebrow: '$ ls docs/',
     title: docsIndexMeta.title.en,

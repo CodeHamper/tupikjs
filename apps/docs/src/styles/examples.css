@@ -1,0 +1,157 @@
+/* Vitrine de templates (/examples/): filtros, cards e guias de deploy. Tokens do @tupik/ui. */
+
+#templates,
+.template-guide {
+  scroll-margin-top: 6rem;
+}
+
+/* Herói: contagem por tipo, lida dos manifestos. */
+.template-spotlight {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.template-spotlight__head,
+.template-spotlight__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.template-spotlight__kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-spotlight__kind {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  background: var(--tk-canvas);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-sm);
+}
+
+.template-spotlight__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: var(--tk-primary);
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-sm);
+}
+
+.template-spotlight__label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--tk-fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-spotlight__count {
+  margin-left: auto;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-sm);
+}
+
+.template-spotlight__footer {
+  padding-top: 0.85rem;
+  color: var(--tk-fg-muted);
+  border-top: 1px solid var(--tk-border);
+  font-family: var(--tk-font-mono);
+  font-size: 0.72rem;
+}
+
+/* Filtros: dois fieldset de radios, sem JS todos os cards ficam visíveis. */
+.template-filters {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.25rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+}
+
+.template-filters__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.template-filters__legend {
+  padding: 0;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.template-filters__segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.template-filters__segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.template-filters__segmented > label > span {
+  white-space: nowrap;
+}
+
+.template-filters__count,
+.template-filters__empty {
+  margin: 0;
+}
+
+.template-filters__empty {
+  padding: 0.75rem 1rem;
+  background: var(--tk-canvas);
+  border: 1px dashed var(--tk-border);
+  border-radius: var(--tk-radius-sm);
+}
+
+@media (max-width: 40rem) {
+  .template-filters {
+    padding: 0.9rem;
+  }
+
+  .template-filters__group {
+    align-items: flex-start;
+  }
+
+  .template-filters__segmented > label > span {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .template-spotlight__kinds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .template-spotlight__footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

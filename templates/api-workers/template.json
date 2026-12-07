@@ -1,0 +1,26 @@
+{
+  "slug": "api-workers",
+  "title": {
+    "en": "Cloudflare Workers API",
+    "pt": "API no Cloudflare Workers"
+  },
+  "summary": {
+    "en": "A typed API on Cloudflare Workers with Wrangler configured for the deploy button.",
+    "pt": "Uma API tipada no Cloudflare Workers com Wrangler configurado para o botão de deploy."
+  },
+  "kind": "api",
+  "runtime": "workers",
+  "tags": [
+    "api",
+    "cloudflare",
+    "workers",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --template workers",
+  "deploy": [
+    "cloudflare"
+  ],
+  "source": "templates/api-workers",
+  "image": null,
+  "env": []
+}

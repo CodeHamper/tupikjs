@@ -114,7 +114,7 @@ describe('landing icons and code blocks', () => {
 
 describe('landing static routes', () => {
   it('lists every landing route with a trailing slash', () => {
-    expect(paths()).toEqual(['/', '/framework/', '/pages/', '/ui/']);
+    expect(paths()).toEqual(['/', '/framework/', '/pages/', '/examples/', '/ui/']);
     expect(paths().every((route) => route === '/' || route.endsWith('/'))).toBe(true);
   });
 });

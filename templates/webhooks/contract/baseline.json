@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "generatedWith": "@tupik/openapi",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/refunds",
+      "request": {
+        "body": true,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "authenticated",
+      "auth": "required",
+      "dataClasses": [],
+      "requiredBody": [
+        "amountCents",
+        "orderId"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/github",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": true
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "POST",
+      "path": "/webhooks/stripe",
+      "request": {
+        "body": true,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": [],
+      "requiredBody": [
+        "id",
+        "type"
+      ]
+    }
+  ]
+}

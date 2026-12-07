@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Rules for coding agents (and people) working on this Tupik API. They come from the Tupik skill in
+`.claude/skills/tupik/SKILL.md`, which also has recipes, the middleware list and common mistakes with their fixes.
+
+## Non-negotiable rules
+
+1. **Every route declares `access`.** Use `'authenticated'`, a policy `(ctx) => boolean`, or
+   `{ auth, check, owner }`. A route without it does not compile and `register` throws.
+2. **Never `access: 'public'` for convenience.** Public is a decision for routes anyone may call
+   (health, sign-in, sign-up, signed webhooks, public catalog). If the route touches user data, it is not public.
+3. **Records of a user check their owner.** A route that reads or changes a record by id uses
+   `access: { owner: (ctx) => ownerIdOf(ctx.params.id) }` (anyone else gets 404) or scopes the query by
+   `ctx.principal.id` / the tenant. Never trust an id from the request alone.
+4. **Validate every input.** Give `schema.body`, `schema.query` and `schema.params` a Standard Schema
+   (Zod, Valibot, ArkType, `@tupik/schema` adapters). Never read `ctx.req.json()` by hand.
+5. **Declare the response and classify sensitive fields.** `schema.response[status]` plus
+   `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })`. Undeclared fields
+   are cut; `secret` fields never leave the API. The classes live on the fields: `z.array(schema)`,
+   `.extend()`, `.pick()` and nesting keep them.
+6. **Errors come from the catalog.** Declare codes once with `defineErrors`, list them in the route
+   `errors` and raise them with `return ctx.fail('CODE')`. Do not build error JSON by hand.
+7. **Rate limit writes and sign-in.** `rateLimit({ windowMs, limit, trust })` with `trust: 'cloudflare'` or
+   `'proxy'` only when that proxy is really in front of the app; otherwise pass `keyGenerator`.
+8. **Secrets come from the environment.** Read them through `@tupik/env` (`defineEnv`, `secret()`), never
+   as literals in the code.
+9. **Never log request bodies, headers, tokens or classified fields.** Log an allow-list of fields or use the
+   redacting loggers (`logger()` from `@tupik/middleware`, `createLogger` from `@tupik/infra`).
+10. **Passwords use `@tupik/password`** (Argon2id). Never SHA-256, never a homemade hash.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | Type-checks the app (a route without `access` does not compile) |
+| `npm run audit` | `tupik audit`: security report of the routes; fails on errors |
+| `npm run data-map` | Personal data map (LGPD/GDPR) in `docs/data-map.md` |
+## Before you finish
+
+Run these and fix every finding before calling the change done:
+
+1. Typecheck passes (a route without `access` is a type error).
+2. `tupik audit <app module>` has no `error` (in a create-tupik project: `npm run audit`). Read each `warning`:
+   `id-without-owner` and `write-without-rate-limit` are almost always real bugs. Accept a finding only on the
+   route and with a reason: `tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail')]`.
+3. `tupik fuzz <app module> --principals principals.json --fixtures fixtures.json` reports 0 failures.
+4. `tupik-lint src` is clean (`tupik/no-unscoped-lookup`, `no-raw-row-response`, `no-log-request-data`, `no-dynamic-key-write`,
+   `no-hardcoded-secret`).
+5. The access tests from `generateAccessTests(app, { principals, fixtures })` run in the test suite and pass,
+   and every new `owner` route has a fixture.
+6. Every new route has `access`, input schemas, a response schema, and classified `pii`/`health`/`secret` fields.

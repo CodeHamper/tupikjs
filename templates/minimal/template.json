@@ -1,0 +1,30 @@
+{
+  "slug": "minimal",
+  "title": {
+    "en": "Minimal API",
+    "pt": "API mínima"
+  },
+  "summary": {
+    "en": "The smallest useful Tupik app: a book catalog, typed errors and one authenticated route.",
+    "pt": "O app Tupik útil mínimo: catálogo de livros, erros tipados e uma rota autenticada."
+  },
+  "kind": "api",
+  "runtime": "node",
+  "tags": [
+    "api",
+    "minimal",
+    "node",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --example minimal",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly",
+    "vercel"
+  ],
+  "source": "templates/minimal",
+  "image": "examples/minimal/docs/terminal.svg",
+  "env": []
+}

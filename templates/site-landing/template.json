@@ -1,0 +1,30 @@
+{
+  "slug": "site-landing",
+  "title": {
+    "en": "Landing page",
+    "pt": "Landing page"
+  },
+  "summary": {
+    "en": "A Preact SSR landing page with islands, pricing and an authenticated account page.",
+    "pt": "Uma landing page com SSR em Preact, islands, preços e uma página de conta autenticada."
+  },
+  "kind": "site",
+  "runtime": "workers",
+  "tags": [
+    "site",
+    "preact",
+    "ssr",
+    "landing"
+  ],
+  "create": "npm create tupik@latest my-site -- --template pages --theme landing",
+  "deploy": [
+    "cloudflare",
+    "docker",
+    "railway",
+    "render",
+    "fly"
+  ],
+  "source": "templates/site-landing",
+  "image": "scripts/templates/previews/site-landing.png",
+  "env": []
+}

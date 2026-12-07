@@ -25,7 +25,7 @@ const variants = [
 ];
 
 /** Landing pages without their own data-pagefind-body, indexed by <main> (paths relative to dist/client/). */
-const landingPages = new Set(['index.html', 'framework/index.html', 'pages/index.html', 'ui/index.html']);
+const landingPages = new Set(['index.html', 'framework/index.html', 'pages/index.html', 'examples/index.html', 'ui/index.html']);
 
 /**
  * Marks the <main> as the index body of a landing and copies the data-title-* of the <html> into it

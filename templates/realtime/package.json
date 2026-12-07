@@ -1,0 +1,37 @@
+{
+  "name": "realtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-Sent Events with Last-Event-ID resume and native WebSocket on Node.js, consumed by the reconnecting Tupik client.",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "audit": "tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts",
+    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking",
+    "fuzz": "tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./src/app.ts --seed 1",
+    "lint": "tupik-lint .",
+    "check": "tsc --noEmit && vitest run && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "^1.5.2",
+    "@tupik/middleware": "^1.5.2",
+    "@tupik/node": "^1.5.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@tupik/lint": "^1.5.2",
+    "@tupik/openapi": "^1.5.2",
+    "@tupik/testing": "^1.5.2",
+    "@tupik/client": "^1.5.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vitest": "^5.1.2"
+  }
+}

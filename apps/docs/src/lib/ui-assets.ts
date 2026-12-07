@@ -7,7 +7,8 @@ export const ASSET_BASE = '/ui/assets';
 
 /** One file served to the browser. */
 export interface AssetBody {
-  readonly body: string;
+  /** Text files as strings; images such as PNG as bytes. */
+  readonly body: string | Uint8Array<ArrayBuffer>;
   readonly type: string;
 }
 

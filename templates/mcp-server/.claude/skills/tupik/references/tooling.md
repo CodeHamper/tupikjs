@@ -1,0 +1,117 @@
+# Tooling: prove the rules hold
+
+Types catch a missing `access`. These tools catch the rest. Run all of them before finishing a change.
+
+| Tool | Package | Catches |
+| --- | --- | --- |
+| `tupik audit <module>` | `@tupik/openapi` | public routes, `pii`/`health` on public routes (error; accept per route with a reason), writes without rate limit, `:id` routes without owner or policy, breaking contract changes with `--baseline` |
+| `tupik fuzz <module>` | `@tupik/testing` (also `tupik-fuzz`) | 5xx on hostile input, leaked `secret`/`health` fields, cross-principal access, prototype pollution |
+| `tupik-lint <paths>` | `@tupik/lint` | unscoped lookups by id (BOLA), raw rows returned, request data in logs, hard-coded secrets |
+| `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
+| `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
+| `tupik contract check` | `@tupik/openapi` | removed routes, new required inputs, access changes against a baseline |
+
+`<module>` is a file that exports the app as `default` or `app` (built JS, or `src/app.ts` through `tsx`/`bun`).
+
+## Commands
+
+```bash
+npx tupik audit src/app.ts --fail-on error           # --format sarif --out audit.sarif for code scanning
+npx tupik fuzz src/app.ts --principals test/principals.json --fixtures test/fixtures.json --seed 7
+npx tupik-lint src                                     # --format sarif for GitHub code scanning
+npx tupik data-map src/app.ts --out docs/data-map.md
+npx tupik contract check src/app.ts --baseline contract.json --fail-on-breaking
+```
+
+Exit codes: `0` clean, `1` findings (or failures), `2` bad usage, `3` error (audit, fuzz, contract).
+`tupik-lint` exits `1` only on `error` findings; treat its warnings as review items, not noise.
+
+`principals.json` holds two signed-in callers and, optionally, `anonymous`: what a request without a principal
+still sends (for example an anonymous CSRF cookie and header, so it passes `csrf()` and gets its 401 from
+`access`). `fixtures.json` holds one valid request per route, keyed by `'METHOD /path'`, whose params name a
+record owned by `owner`:
+
+```json
+{ "owner": { "headers": { "authorization": "Bearer ana" } }, "other": { "headers": { "authorization": "Bearer bia" } } }
+```
+
+```json
+{ "GET /notes/:id": { "params": { "id": "note-of-ana" } }, "POST /notes": { "body": { "title": "t", "text": "x" } } }
+```
+
+## In the test suite
+
+```ts compile
+import { createApp, createModule } from '@tupik/core';
+import { fuzz, generateAccessTests } from '@tupik/testing';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+interface User { id: string }
+declare module '@tupik/core' {
+  interface TupikRegister { principal: User }
+}
+
+const notes = new Map([['note-of-ana', { id: 'note-of-ana', ownerId: 'ana', title: 'hi' }]]);
+const app = createApp({
+  authenticate: (ctx) => {
+    const id = ctx.req.headers.get('authorization')?.replace(/^Bearer /, '');
+    return id === 'ana' || id === 'bia' ? { id } : null;
+  },
+}).register(
+  createModule('/notes').get('/:id', {
+    access: { owner: (ctx) => notes.get(ctx.params.id)?.ownerId },
+    schema: { params: z.object({ id: z.string().max(64) }) },
+    handler: (ctx) => notes.get(ctx.params.id),
+  }),
+);
+
+const principals = { owner: { headers: { authorization: 'Bearer ana' } }, other: { headers: { authorization: 'Bearer bia' } } };
+const fixtures = { 'GET /notes/:id': { params: { id: 'note-of-ana' } } };
+
+describe('access rules', () => {
+  for (const test of generateAccessTests(app, { principals, fixtures })) (test.skip ? it.skip : it)(test.name, test.run);
+});
+
+it('survives hostile input', async () => {
+  const report = await fuzz(app, { principals, fixtures, foreignIds: ['note-of-bia'], seed: 1 });
+  expect(report.failures).toEqual([]);
+});
+```
+
+A skipped access case means a fixture is missing: add it instead of leaving the skip. When middleware such as
+`csrf()` answers a request without a principal before `access` (403 instead of 401), give
+`principals.anonymous` the credentials of a guest (`{ headers: { cookie, 'x-csrf-token' } }`), not the fixtures.
+
+## Accepting an audit finding
+
+Some findings are true and intended: sign-up and sign-in must be public and receive the e-mail. Accept them on
+the route, with the reason; the report keeps them as `note` with `accepted: <reason>` (SARIF: suppressed in
+source). There is no global switch.
+
+```ts compile
+import { classify, createModule } from '@tupik/core';
+import { acceptAudit } from '@tupik/openapi';
+import { z } from 'zod';
+
+const Credentials = classify(z.object({ email: z.email().max(254), password: z.string().min(12).max(1024) }), { email: 'pii', password: 'secret' });
+
+export const auth = createModule('/auth', { access: 'public' }).post('/login', {
+  tags: [acceptAudit('public-sensitive-data', 'sign-in must be public and receive the e-mail; rate limited per IP')],
+  schema: { body: Credentials },
+  handler: () => ({ ok: true }),
+});
+```
+
+## Other helpers from `@tupik/testing`
+
+- `createTestApp(app)`: `get`/`post`/`put`/`patch`/`delete`/`inject` through `app.fetch`, no socket.
+- `expectContract(app, { method, path, request, expect })`: the response matches `schema.response[status]`.
+- `expectProblem(response, { status, type })`: an RFC 9457 problem; takes a `Response` or the result of `createTestApp`.
+
+## MCP
+
+`createMcpServer(app, { name, version })` from `@tupik/mcp` exposes routes tagged `tags: ['mcp']` as MCP tools.
+Calls go through `app.fetch` with the caller's `authorization`/`cookie`, so access rules apply unchanged, and
+`pii`/`health` fields are removed unless `allowDataClasses` releases them. Do not tag a route for MCP to bypass
+its access rule; there is no bypass.

@@ -2,7 +2,7 @@
 export type SiteLayout = 'ui' | 'docs';
 
 /** Pages rendered with the UI shell outside the `/ui/**` tree. */
-const UI_ROOTS = new Set(['/', '/framework/', '/pages/']);
+const UI_ROOTS = new Set(['/', '/framework/', '/pages/', '/examples/']);
 
 /** Normalize a request path to its trailing-slash form, ignoring query and hash. */
 export function normalizePath(path: string): string {
@@ -10,7 +10,7 @@ export function normalizePath(path: string): string {
   return pathname.endsWith('/') ? pathname : `${pathname}/`;
 }
 
-/** `/`, `/framework/`, `/pages/` and every `/ui/**` page use the UI layout; the rest use the docs layout. */
+/** `/`, `/framework/`, `/pages/`, `/examples/` and every `/ui/**` page use the UI layout; the rest use the docs layout. */
 export function layoutOf(path: string): SiteLayout {
   const pathname = normalizePath(path);
   return UI_ROOTS.has(pathname) || pathname.startsWith('/ui/') ? 'ui' : 'docs';

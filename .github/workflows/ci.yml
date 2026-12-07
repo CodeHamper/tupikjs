@@ -73,6 +73,9 @@ jobs:
       # Before the build: the docs build regenerates llms.txt, so checking after it would always pass.
       - name: llms.txt is up to date
         run: pnpm llms:check && pnpm test:llms
+      # The generator builds create-tupik, so this check compares against the CLI source in this commit.
+      - name: Templates are up to date
+        run: pnpm templates:check
       - run: pnpm typecheck
       - run: pnpm build
       # One run, with the coverage thresholds of vitest.config.ts (the suite is not run twice).
@@ -204,3 +207,44 @@ jobs:
       # Each example: typecheck, tests, tupik audit (0 errors), tupik fuzz --seed 1, tupik-lint.
       - name: Examples check
         run: pnpm --filter "./examples/*" check
+
+  templates:
+    # Each template is a standalone npm project: this job proves it installs and builds without the workspace.
+    # Not a required check on branch protection.
+    name: templates
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        slug:
+          - api-node
+          - api-bun
+          - api-workers
+          - minimal
+          - webhooks
+          - realtime
+          - mcp-server
+          - site-landing
+          - site-blog
+          - site-docs
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter="./packages/*"
+      - name: Install and check ${{ matrix.slug }}
+        working-directory: templates/${{ matrix.slug }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck --if-present
+          npm run build --if-present

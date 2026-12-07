@@ -1,0 +1,159 @@
+/* Vitrine de templates (/examples/): cards e guias de deploy. Tokens do @tupik/ui. */
+
+/* Grade e card. */
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.template-card[hidden] {
+  display: none;
+}
+
+.template-card__media {
+  border-bottom: 1px solid var(--tk-border);
+}
+
+.template-card__media > img {
+  object-position: top center;
+}
+
+.template-card__placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--tk-surface-2);
+}
+
+.template-card__placeholder .icon {
+  width: 3rem;
+  height: 3rem;
+  color: var(--tk-primary);
+  opacity: 0.85;
+}
+
+.template-card__badges {
+  gap: 0.4rem;
+}
+
+.template-card .badge .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+.template-card .card-body {
+  flex: 1;
+}
+
+.template-card__env {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.4rem;
+  margin: 0;
+  color: var(--tk-fg-muted);
+}
+
+.template-card__env code {
+  color: var(--tk-warning);
+  overflow-wrap: anywhere;
+}
+
+.template-card__command pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.template-card__footer {
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+
+.template-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.template-card__guides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--tk-fg-muted);
+}
+
+.template-card__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.template-card__actions .btn {
+  min-width: 0;
+  white-space: normal;
+}
+
+/* Guias de deploy: uma grade de cartões com passos numerados. */
+.template-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.template-guide__steps {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.template-guide__step {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.9rem;
+  counter-increment: step;
+}
+
+.template-guide__step::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--tk-fg-muted);
+  background: var(--tk-canvas);
+  border: 1px solid var(--tk-border);
+  border-radius: 999px;
+  font-family: var(--tk-font-mono);
+  font-size: 0.7rem;
+}
+
+.template-guide__step-title {
+  margin: 0;
+}
+
+.template-guide .code-block {
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 40rem) {
+  .template-card__actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

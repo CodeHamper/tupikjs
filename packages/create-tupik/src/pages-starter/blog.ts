@@ -152,7 +152,7 @@ export default definePage({
   component: () => (
     <Layout current="/">
       <section class="section">
-        <div class="container-narrow stack stack-lg">
+        <div class="container container-narrow stack stack-lg">
           <div class="stack stack-sm">
             <span class="eyebrow">Blog</span>
             <h1 class="display">Latest posts</h1>
@@ -200,7 +200,7 @@ export default definePage({
   component: (post) => (
     <Layout current="/">
       <article class="section">
-        <div class="container-narrow stack stack-lg">
+        <div class="container container-narrow stack stack-lg">
           <PostHeader title={post.title} date={post.date} authorName={post.authorName} authorEmail={post.authorEmail} />
           <div class="prose prose-lg">
             {post.paragraphs.map((paragraph) => (

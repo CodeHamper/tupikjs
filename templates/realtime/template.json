@@ -1,0 +1,29 @@
+{
+  "slug": "realtime",
+  "title": {
+    "en": "Realtime SSE and WebSocket",
+    "pt": "Tempo real com SSE e WebSocket"
+  },
+  "summary": {
+    "en": "Server-Sent Events with resume and a native WebSocket, consumed by a reconnecting client.",
+    "pt": "Server-Sent Events com retomada e um WebSocket nativo, consumidos por um cliente que reconecta."
+  },
+  "kind": "realtime",
+  "runtime": "node",
+  "tags": [
+    "realtime",
+    "sse",
+    "websocket",
+    "node"
+  ],
+  "create": "npm create tupik@latest my-app -- --example realtime",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly"
+  ],
+  "source": "templates/realtime",
+  "image": "examples/realtime/docs/terminal.svg",
+  "env": []
+}

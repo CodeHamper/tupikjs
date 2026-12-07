@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: tupik-site-landing
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile

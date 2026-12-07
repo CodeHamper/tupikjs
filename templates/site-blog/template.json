@@ -1,0 +1,30 @@
+{
+  "slug": "site-blog",
+  "title": {
+    "en": "Blog",
+    "pt": "Blog"
+  },
+  "summary": {
+    "en": "A Preact SSR blog with a post list, post pages and secret fields cut before render.",
+    "pt": "Um blog com SSR em Preact, lista de posts, páginas de post e campos secretos cortados antes da renderização."
+  },
+  "kind": "site",
+  "runtime": "workers",
+  "tags": [
+    "site",
+    "preact",
+    "ssr",
+    "blog"
+  ],
+  "create": "npm create tupik@latest my-site -- --template pages --theme blog",
+  "deploy": [
+    "cloudflare",
+    "docker",
+    "railway",
+    "render",
+    "fly"
+  ],
+  "source": "templates/site-blog",
+  "image": "scripts/templates/previews/site-blog.png",
+  "env": []
+}
