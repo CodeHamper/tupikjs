@@ -1,0 +1,166 @@
+/* Campos especiais: código de uso único, número com botões, faixa dupla, senha, estrelas e anel de progresso.
+   Todos funcionam sem JS (campo nativo); o ui.js só acrescenta o conforto. */
+
+/* Código de uso único: <div class="otp" data-otp><input class="input otp-input" maxlength="6" autocomplete="one-time-code"></div>
+   Sem JS é um campo mono espaçado. Com JS o ui.js desenha as casas e deixa o input, invisível, por cima delas:
+   colar, preencher pelo SMS e ler na tela continuam sendo de um campo só. */
+.otp { --otp-size: 3rem; position: relative; display: inline-block; max-width: 100%; }
+.otp-input {
+  max-width: 16rem;
+  height: var(--otp-size);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-lg);
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.otp-slots { display: flex; align-items: center; gap: 0.5rem; pointer-events: none; }
+.otp.is-ready .otp-input {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  opacity: 0;
+}
+.otp-slot {
+  display: grid;
+  place-items: center;
+  width: calc(var(--otp-size) * 0.86);
+  height: var(--otp-size);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xl);
+  font-weight: 600;
+  color: var(--tk-fg);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-control);
+  box-shadow: var(--tk-shadow-xs);
+  transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out);
+}
+.otp-slot.is-active {
+  border-color: var(--tk-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 20%, transparent), var(--tk-shadow-xs);
+}
+.otp-slot.is-active:empty::after {
+  content: "";
+  width: 1.5px;
+  height: 1.2em;
+  background: var(--tk-fg);
+  animation: tk-otp-caret 1s steps(1) infinite;
+}
+.otp-separator { width: 0.625rem; height: 2px; background: var(--tk-border-strong); border-radius: 1px; }
+.otp:has(.otp-input[aria-invalid="true"]) .otp-slot { border-color: var(--tk-danger); }
+.otp:has(.otp-input:disabled) .otp-slot { opacity: 0.6; background: var(--tk-surface-2); }
+.otp-sm { --otp-size: 2.5rem; }
+@keyframes tk-otp-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .otp-slot.is-active:empty::after { animation: none; } }
+
+/* Número com botões: <div class="stepper" data-stepper><button class="stepper-button" data-step="-1">…<input class="input" type="number">…</div>
+   Sem JS os botões somem e sobra o campo numérico nativo. */
+.stepper { display: inline-flex; align-items: stretch; }
+.stepper > .input {
+  width: var(--stepper-width, 4.5rem);
+  margin-inline: -1px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-radius: 0;
+  appearance: textfield;
+}
+.stepper > .input::-webkit-inner-spin-button, .stepper > .input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.stepper > .input:focus { position: relative; z-index: 1; }
+.stepper-button {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  font-size: var(--tk-fs-lg);
+  line-height: 1;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border-strong);
+  cursor: pointer;
+  transition: background-color var(--tk-duration), color var(--tk-duration);
+}
+.stepper-button:first-child { border-radius: var(--tk-radius-control) 0 0 var(--tk-radius-control); }
+.stepper-button:last-child { border-radius: 0 var(--tk-radius-control) var(--tk-radius-control) 0; }
+.stepper-button:hover:not(:disabled) { color: var(--tk-fg); background: var(--tk-surface-3); }
+.stepper-button:disabled { opacity: 0.45; cursor: not-allowed; }
+:root:not(.tk-js) .stepper-button { display: none; }
+:root:not(.tk-js) .stepper > .input { margin: 0; border-radius: var(--tk-radius-control); }
+
+/* Faixa dupla: <div class="range-dual" data-range-dual style="--from: 20%; --to: 70%"><input type="range" class="range">×2</div>
+   Os dois inputs são nativos (teclado e leitor de tela de graça); o ui.js mantém mínimo ≤ máximo e pinta o trecho. */
+.range-dual { --thumb: 1.25rem; position: relative; height: var(--thumb); }
+.range-dual::before {
+  content: "";
+  position: absolute;
+  inset-inline: calc(var(--thumb) / 2);
+  top: 50%;
+  height: 0.375rem;
+  translate: 0 -50%;
+  border-radius: var(--tk-radius-full);
+  background: linear-gradient(90deg,
+    var(--tk-surface-3) var(--from, 0%), var(--tk-primary) var(--from, 0%),
+    var(--tk-primary) var(--to, 100%), var(--tk-surface-3) var(--to, 100%));
+}
+:root:not(.tk-js) .range-dual::before { background: var(--tk-surface-3); }
+.range-dual > .range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  appearance: none;
+  pointer-events: none;
+}
+.range-dual > .range::-webkit-slider-runnable-track { height: 100%; background: none; }
+.range-dual > .range::-moz-range-track { background: none; }
+.range-dual > .range::-webkit-slider-thumb {
+  width: var(--thumb); height: var(--thumb); appearance: none; pointer-events: auto; cursor: grab;
+  background: var(--tk-surface); border: 2px solid var(--tk-primary); border-radius: 50%; box-shadow: var(--tk-shadow-sm);
+}
+.range-dual > .range::-moz-range-thumb {
+  width: var(--thumb); height: var(--thumb); box-sizing: border-box; pointer-events: auto; cursor: grab;
+  background: var(--tk-surface); border: 2px solid var(--tk-primary); border-radius: 50%; box-shadow: var(--tk-shadow-sm);
+}
+.range-dual > .range:focus-visible { outline: none; }
+.range-dual > .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 30%, transparent); }
+.range-dual > .range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 30%, transparent); }
+
+/* Senha com mostrar/ocultar: <div class="password"><input class="input" type="password"><button class="password-toggle" data-password-toggle aria-pressed="false"></div> */
+.password { position: relative; }
+.password > .input { padding-right: 2.75rem; }
+.password-toggle {
+  --tk-mask-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --tk-mask-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18'/%3E%3C/svg%3E");
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  translate: 0 -50%;
+  color: var(--tk-fg-subtle);
+  border-radius: var(--tk-radius-md);
+  cursor: pointer;
+  transition: color var(--tk-duration), background-color var(--tk-duration);
+}
+.password-toggle:hover { color: var(--tk-fg); background: var(--tk-surface-2); }
+.password-toggle::before {
+  content: "";
+  width: 1.125rem;
+  height: 1.125rem;
+  background: currentColor;
+  -webkit-mask: var(--tk-mask-eye) center / contain no-repeat;
+  mask: var(--tk-mask-eye) center / contain no-repeat;
+}
+.password-toggle[aria-pressed="true"]::before { -webkit-mask-image: var(--tk-mask-eye-off); mask-image: var(--tk-mask-eye-off); }
+:root:not(.tk-js) .password-toggle { display: none; }
+:root:not(.tk-js) .password > .input { padding-right: 0.75rem; }

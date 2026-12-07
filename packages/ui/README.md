@@ -80,6 +80,21 @@ Components only use semantic tokens such as `--tk-canvas`, `--tk-surface`, `--tk
 
 With `ui.js` loaded, `<button data-theme-toggle>` switches the theme and remembers the choice.
 
+## Form fields
+
+Beyond `.input`, `.select` and `.textarea`, the framework ships the fields apps keep rebuilding. Each one is a native control first, so it works without JS; `ui.js` adds the comfort.
+
+| Class | What it is | `ui.js` adds |
+| --- | --- | --- |
+| `.otp` + `data-otp` | One-time code, one real input (paste and SMS autofill work) | Drawn slots, `data-otp-group`, `tk:otp-complete` event |
+| `.stepper` + `data-stepper` | Number field with − and + buttons | Buttons that respect `min`, `max` and `step` |
+| `.range-dual` + `data-range-dual` | Two-handle range | Handles never cross; `<output for>` shows the values |
+| `.password` | Password with show/hide | The toggle button (`aria-pressed`) |
+| `.rating`, `.rating-display` | Star rating with radios; read-only score with fractions | Nothing: pure CSS |
+| `.progress-ring` | Circular progress with `--value` | Nothing: pure CSS |
+| `.chip`, `.tag-input` + `data-tag-input` | Filter and removable chips; tag field | Enter or comma adds a tag with a hidden input |
+| `.dropzone` + `data-dropzone`, `.file-list` | File upload area and file list | Drag and drop, file list with remove |
+
 ## Brands
 
 Brand presets change only the hue and chroma of the brand palette:

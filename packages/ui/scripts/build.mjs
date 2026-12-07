@@ -7,7 +7,7 @@
 //
 // Também exporta buildUi() para os testes lerem o resultado sem depender do dist/.
 
-import { readFile, writeFile, mkdir, copyFile, watch } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, watch } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,9 +18,12 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 // Ordem importa: o que vem depois ganha no empate dentro da mesma camada.
 // Sem 'marketing' (Task 7): os padrões de herói/preços/rodapé vivem só no @tupik/ui-blocks (blocks.css).
 const COMPONENTS = [
-  'button', 'forms', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
+  'button', 'forms', 'fields', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
   'menu', 'modal', 'table', 'data', 'feedback', 'content', 'app-shell', 'effects',
 ];
+
+// Scripts juntados em dist/ui.js, na ordem: o ui.js marca .tk-js e cuida do básico; fields.js e files.js, dos campos especiais.
+const SCRIPTS = ['ui.js', 'fields.js', 'files.js'];
 
 const esc = (s) => s.replace(/([.:/%])/g, '\\$1');
 
@@ -424,6 +427,12 @@ export async function buildUi() {
   return { css, min, tokens, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, utilityCount: utilities.count };
 }
 
+/** Um só script para quem usa: os comportamentos dos campos vão junto do ui.js. */
+export async function buildScript() {
+  const parts = await Promise.all(SCRIPTS.map((f) => readFile(path.join(root, 'src', f), 'utf8')));
+  return parts.join('\n');
+}
+
 async function build() {
   const t0 = performance.now();
   const { css, min, tokens, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
@@ -432,7 +441,7 @@ async function build() {
   await writeFile(path.join(dist, 'tokens.css'), tokens);
   await writeFile(path.join(dist, 'ui.css'), css);
   await writeFile(path.join(dist, 'ui.min.css'), min);
-  await copyFile(path.join(root, 'src', 'ui.js'), path.join(dist, 'ui.js'));
+  await writeFile(path.join(dist, 'ui.js'), await buildScript());
   await writeFile(path.join(dist, 'classes.txt'), classesTxt);
 
   const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
