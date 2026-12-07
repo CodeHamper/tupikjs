@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-charts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Charts for Tupik UI: line, area, bar, donut, sparkline and gauge as a dependency-free web component that reads the theme tokens.",
   "license": "MIT",
   "keywords": [
