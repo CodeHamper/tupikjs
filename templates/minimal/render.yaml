@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: tupik-minimal
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile

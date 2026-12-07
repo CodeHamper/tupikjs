@@ -1,0 +1,30 @@
+{
+  "slug": "mcp-server",
+  "title": {
+    "en": "MCP server",
+    "pt": "Servidor MCP"
+  },
+  "summary": {
+    "en": "Turns the route contract into MCP tools while access rules keep health data away from the model.",
+    "pt": "Transforma o contrato de rotas em ferramentas MCP enquanto as regras de acesso mantêm dados de saúde longe do modelo."
+  },
+  "kind": "ai",
+  "runtime": "node",
+  "tags": [
+    "ai",
+    "mcp",
+    "node",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --example mcp-server",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly",
+    "vercel"
+  ],
+  "source": "templates/mcp-server",
+  "image": "examples/mcp-server/docs/terminal.svg",
+  "env": []
+}

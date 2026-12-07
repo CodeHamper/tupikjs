@@ -1,0 +1,40 @@
+# minimal
+
+Smallest useful Tupik API on Node.js: public routes, one authenticated route, typed errors.
+
+A complete Tupik app on Node.js, scaffolded from the `create-tupik --example minimal` example
+(the `examples/minimal` folder of the Tupik repository).
+
+```sh
+npm install
+npm run dev
+```
+
+Routes live in `src/app.ts`; `src/server.ts` serves the app on Node.js and `test/` exercises it
+through `@tupik/testing` (no socket). Every route declares `access`.
+
+`npm run check` runs the typecheck, the tests, `tupik audit` and the contract check against
+`contract/baseline.json`. Rules for coding agents: `AGENTS.md`.
+
+## Deploy
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/CodeHamper/tupikjs/tree/main/templates/minimal)
+
+### Docker
+
+```sh
+docker build -t minimal .
+docker run --rm -p 3000:3000 minimal
+```
+
+### Railway
+
+Create a project from this repository and set the Root Directory to `templates/minimal`. Railway uses the Dockerfile; no extra file is needed.
+
+### Render
+
+Create a Web Service from this repository, set the Root Directory to `templates/minimal` and the runtime to Docker. `render.yaml` carries the service definition.
+
+### Fly
+
+Run `fly launch` inside `templates/minimal`, then `fly deploy`. The generated `fly.toml` uses port 3000.

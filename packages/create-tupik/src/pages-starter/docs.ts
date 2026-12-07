@@ -191,7 +191,7 @@ export default definePage({
   component: () => (
     <Layout current="/docs">
       <section class="section">
-        <div class="container-narrow stack stack-lg">
+        <div class="container container-narrow stack stack-lg">
           <span class="eyebrow">Documentation</span>
           <h1 class="display">Everything you need, in order.</h1>
           <div class="grid-auto grid-auto-sm">

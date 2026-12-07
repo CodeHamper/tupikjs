@@ -1,0 +1,34 @@
+{
+  "slug": "webhooks",
+  "title": {
+    "en": "Signed webhooks",
+    "pt": "Webhooks assinados"
+  },
+  "summary": {
+    "en": "GitHub and Stripe webhook endpoints with signature checks, replay windows and delivery dedup.",
+    "pt": "Endpoints de webhook do GitHub e do Stripe com verificação de assinatura, janela de replay e deduplicação de entregas."
+  },
+  "kind": "api",
+  "runtime": "node",
+  "tags": [
+    "webhooks",
+    "security",
+    "node",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --example webhooks",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly",
+    "vercel"
+  ],
+  "source": "templates/webhooks",
+  "image": "examples/webhooks/docs/terminal.svg",
+  "env": [
+    "GITHUB_WEBHOOK_SECRET",
+    "STRIPE_WEBHOOK_SECRET",
+    "MERCHANT_KEY_HASH"
+  ]
+}

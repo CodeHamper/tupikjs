@@ -1,0 +1,27 @@
+{
+  "name": "api-node",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "audit": "tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts",
+    "data-map": "tsx node_modules/@tupik/openapi/bin/tupik.mjs data-map src/app.ts --out docs/data-map.md",
+    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking",
+    "check": "tsc --noEmit && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts"
+  },
+  "dependencies": {
+    "@tupik/core": "^1.5.2",
+    "@tupik/node": "^1.5.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "@tupik/openapi": "^1.5.2",
+    "@tupik/testing": "^1.5.2"
+  }
+}

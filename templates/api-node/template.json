@@ -1,0 +1,30 @@
+{
+  "slug": "api-node",
+  "title": {
+    "en": "Node.js API",
+    "pt": "API em Node.js"
+  },
+  "summary": {
+    "en": "A typed REST API on Node.js with a public route, an authenticated route and a route contract.",
+    "pt": "Uma API REST tipada em Node.js com rota pública, rota autenticada e contrato de rotas."
+  },
+  "kind": "api",
+  "runtime": "node",
+  "tags": [
+    "api",
+    "node",
+    "rest",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --template node",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly",
+    "vercel"
+  ],
+  "source": "templates/api-node",
+  "image": null,
+  "env": []
+}

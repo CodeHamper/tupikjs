@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "generatedWith": "@tupik/openapi",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/hello/:name",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "public",
+      "auth": "none",
+      "dataClasses": []
+    },
+    {
+      "method": "GET",
+      "path": "/me",
+      "request": {
+        "body": false,
+        "query": false,
+        "params": false,
+        "headers": false
+      },
+      "responses": [],
+      "access": "authenticated",
+      "auth": "required",
+      "dataClasses": []
+    }
+  ]
+}

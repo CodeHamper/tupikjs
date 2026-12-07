@@ -7,6 +7,7 @@ interface FooterLink {
 }
 
 export const LEARN_LINKS: readonly FooterLink[] = [
+  { href: '/examples/', label: { en: 'Examples', pt: 'Exemplos' } },
   { href: '/ui/docs/getting-started/', label: { en: 'Getting started', pt: 'Começar' } },
   { href: '/ui/docs/concepts/', label: { en: 'Concepts', pt: 'Conceitos' } },
   { href: '/ui/docs/design-patterns/', label: { en: 'Design patterns', pt: 'Padrões de design' } },

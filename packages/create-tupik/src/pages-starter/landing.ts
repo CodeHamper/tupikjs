@@ -285,7 +285,7 @@ export default definePage({
   component: (account) => (
     <Layout current="/account">
       <section class="section">
-        <div class="container-narrow stack stack-lg">
+        <div class="container container-narrow stack stack-lg">
           <h1 class="display">Hello, {account.name}</h1>
           <p class="text-muted">
             {account.email} · plan {account.plan}

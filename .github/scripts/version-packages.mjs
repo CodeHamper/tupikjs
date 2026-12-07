@@ -30,3 +30,7 @@ const starter = 'packages/create-tupik/src/pages-starter/index.ts';
 replace(starter, /export const PAGES_RANGE = '[^']*';/, `export const PAGES_RANGE = '^${versionOf('pages')}';`);
 replace(starter, /export const UI_RANGE = '[^']*';/, `export const UI_RANGE = '^${versionOf('ui')}';`);
 console.log(`create-tupik VERSION, TUPIK_RANGE and the site VERSION set to ${version}`);
+// Templates use the published ranges, so regenerate them after the version rewrite. The script builds
+// create-tupik first, which is why it sees the new VERSION.
+execFileSync('node', ['scripts/templates/sync.mjs'], { cwd: root, stdio: 'inherit' });
+console.log('templates regenerated');

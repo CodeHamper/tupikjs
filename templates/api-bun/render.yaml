@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: tupik-api-bun
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile

@@ -74,7 +74,7 @@ console.log('Tupik listening on http://localhost:' + port);
   workers: {
     adapter: '@tupik/edge',
     scripts: { dev: 'wrangler dev', deploy: 'wrangler deploy', typecheck: 'tsc --noEmit' },
-    devDependencies: { '@cloudflare/workers-types': '^4.0.0', tsx: '^4.19.0', typescript: '^5.6.0', wrangler: '^4.0.0' },
+    devDependencies: { '@cloudflare/workers-types': '^5.0.0', tsx: '^4.19.0', typescript: '^5.6.0', wrangler: '^4.0.0' },
     types: ['@cloudflare/workers-types'],
     tsRunner: 'tsx',
     runtime: 'Cloudflare Workers',

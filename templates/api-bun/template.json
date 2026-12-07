@@ -1,0 +1,29 @@
+{
+  "slug": "api-bun",
+  "title": {
+    "en": "Bun API",
+    "pt": "API em Bun"
+  },
+  "summary": {
+    "en": "The typed Tupik API served by Bun, with the same routes and route contract.",
+    "pt": "A API tipada do Tupik servida pelo Bun, com as mesmas rotas e contrato de rotas."
+  },
+  "kind": "api",
+  "runtime": "bun",
+  "tags": [
+    "api",
+    "bun",
+    "rest",
+    "typescript"
+  ],
+  "create": "npm create tupik@latest my-app -- --template bun",
+  "deploy": [
+    "docker",
+    "railway",
+    "render",
+    "fly"
+  ],
+  "source": "templates/api-bun",
+  "image": null,
+  "env": []
+}

@@ -1,0 +1,26 @@
+# realtime
+
+> A Tupik API for Node.js. Routes declare who may call them (`access`), validate their input and
+> classify personal data; `tupik audit` checks them.
+
+Read `AGENTS.md` first: it lists the rules every change must follow.
+
+## Code
+
+- [src/app.ts](src/app.ts): routes (`createModule`) and the app (`createApp`, `authenticate`)
+- [src/server.ts](src/server.ts): runtime entry point
+- [AGENTS.md](AGENTS.md): rules and commands
+
+## Tupik skill
+
+- [SKILL.md](.claude/skills/tupik/SKILL.md): how to write Tupik routes correctly
+- [access](.claude/skills/tupik/references/access.md)
+- [data-and-errors](.claude/skills/tupik/references/data-and-errors.md)
+- [middleware](.claude/skills/tupik/references/middleware.md)
+- [mistakes](.claude/skills/tupik/references/mistakes.md)
+- [recipes](.claude/skills/tupik/references/recipes.md)
+- [tooling](.claude/skills/tupik/references/tooling.md)
+
+## Tupik docs
+
+- [Tupik](https://tupik.org/llms.txt): framework documentation for language models

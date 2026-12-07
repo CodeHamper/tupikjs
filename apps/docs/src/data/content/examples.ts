@@ -71,6 +71,10 @@ export const examplesGuides: readonly ContentGuide[] = [
     sections: [
       section(
         l('The examples', 'Os exemplos'),
+        p(
+          'For the ready-to-deploy versions, the templates marketplace at <a href="/examples/">tupik.org/examples/</a> has one card per template, with the create command, the deploy buttons and the guides for each platform.',
+          'Para as versões prontas para deploy, a vitrine de templates em <a href="/examples/">tupik.org/examples/</a> tem um card por template, com o comando de criação, os botões de deploy e os guias de cada plataforma.',
+        ),
         table(
           l('Example apps', 'Apps de exemplo'),
           [l('Folder', 'Pasta'), l('What it shows', 'O que mostra'), l('Related guides', 'Guias relacionados')],

@@ -69,6 +69,7 @@ const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
   '/': LANDING_STYLES,
   '/framework/': LANDING_STYLES,
   '/pages/': [...LANDING_STYLES, `${SITE_CSS_BASE}/pages-home.css`],
+  '/examples/': [...LANDING_STYLES, `${SITE_CSS_BASE}/examples.css`, `${SITE_CSS_BASE}/examples-cards.css`],
   '/ui/': [...LANDING_STYLES, `${SITE_CSS_BASE}/ui-home.css`],
 };
 
