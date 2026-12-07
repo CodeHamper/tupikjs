@@ -3634,7 +3634,7 @@ MIT
 
 # @tupik/ui-icons
 
-139 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins. The icons are plain SVG shapes: no font, no JavaScript, no runtime dependency.
+277 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins. The icons are plain SVG shapes: no font, no JavaScript, no runtime dependency.
 
 Icons take their stroke and color from the `icon` class of `@tupik/ui`, so they follow the surrounding text and both themes.
 

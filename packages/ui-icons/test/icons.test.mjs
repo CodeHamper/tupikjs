@@ -6,7 +6,7 @@ import { icons } from '../src/icons.mjs';
 import { indice, sprite, svgAvulso, validarIcone } from '../scripts/build.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CATEGORIAS = new Set(['arrows', 'interface', 'security', 'files', 'communication', 'commerce', 'data', 'devices', 'media', 'people', 'status', 'places', 'tools', 'nature']);
+const CATEGORIAS = new Set(['arrows', 'interface', 'security', 'files', 'communication', 'commerce', 'data', 'devices', 'media', 'people', 'status', 'places', 'tools', 'nature', 'development']);
 
 describe('ícones', () => {
   it('têm nome único em kebab-case', () => {

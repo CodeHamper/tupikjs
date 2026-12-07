@@ -1,5 +1,6 @@
 import { docSections, docs, docsIndexMeta } from './docs';
 import { uiDocs, uiGroups, uiMeta } from './ui';
+import { packageLandings, packagePath, PACKAGES_PATH } from './package-pages';
 import { SITE_DESCRIPTION } from './site';
 
 /** Tamanho da imagem de compartilhamento (Open Graph e Twitter summary_large_image). */
@@ -63,6 +64,20 @@ export const ogCards: readonly OgCard[] = [
     subtitle: 'Ready templates for APIs, realtime, AI and sites, with the create command and the deploy targets each one supports.',
     label: 'Templates',
   },
+  {
+    path: PACKAGES_PATH,
+    eyebrow: '$ npm create tupik@latest',
+    title: 'Pick the piece you need.',
+    subtitle: 'Every Tupik package with its own page: what it does, what sets it apart and how to start.',
+    label: 'Packages',
+  },
+  ...packageLandings.map((landing) => ({
+    path: packagePath(landing.slug),
+    eyebrow: `$ ${landing.install}`,
+    title: `${landing.title.en}${landing.accent.en}`,
+    subtitle: landing.tagline.en,
+    label: landing.name,
+  })),
   {
     path: '/docs/',
     eyebrow: '$ ls docs/',

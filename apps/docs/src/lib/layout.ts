@@ -10,8 +10,8 @@ export function normalizePath(path: string): string {
   return pathname.endsWith('/') ? pathname : `${pathname}/`;
 }
 
-/** `/`, `/framework/`, `/pages/`, `/examples/` and every `/ui/**` page use the UI layout; the rest use the docs layout. */
+/** `/`, `/framework/`, `/pages/`, `/examples/`, every `/ui/**` and `/packages/**` page use the UI layout; the rest use the docs layout. */
 export function layoutOf(path: string): SiteLayout {
   const pathname = normalizePath(path);
-  return UI_ROOTS.has(pathname) || pathname.startsWith('/ui/') ? 'ui' : 'docs';
+  return UI_ROOTS.has(pathname) || pathname.startsWith('/ui/') || pathname.startsWith('/packages/') ? 'ui' : 'docs';
 }

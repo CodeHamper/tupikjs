@@ -73,6 +73,15 @@ const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
   '/ui/': [...LANDING_STYLES, `${SITE_CSS_BASE}/ui-home.css`],
 };
 
+/** Page CSS for every page under a prefix (the package landings and their index). */
+const PREFIX_STYLES: readonly (readonly [string, readonly string[]])[] = [
+  ['/packages/', [...LANDING_STYLES, `${SITE_CSS_BASE}/packages.css`]],
+];
+
+function pageStylesOf(path: string): readonly string[] {
+  return PAGE_STYLES[path] ?? PREFIX_STYLES.find(([prefix]) => path.startsWith(prefix))?.[1] ?? [];
+}
+
 /** Base stylesheets the root layout contributes for the layout that renders `path`. */
 export function layoutStyles(path: string): readonly string[] {
   return layoutOf(path) === 'ui' ? UI_STYLES : DOCS_STYLES;
@@ -81,7 +90,7 @@ export function layoutStyles(path: string): readonly string[] {
 /** Per-page head: canonical, hreflang, Open Graph, Twitter and the bilingual data attributes. */
 export function pageHead({ title, description, path }: PageHeadInput): PageHead {
   const canonical = canonicalUrl(path);
-  const pageStyles = PAGE_STYLES[normalizePath(path)] ?? [];
+  const pageStyles = pageStylesOf(normalizePath(path));
   const image = absoluteUrl(ogImagePath(path));
   return {
     description: description.en,
