@@ -1,14 +1,21 @@
 import { definePage } from '@tupik/pages';
 import type { FormState } from '@tupik/pages';
 import { z } from 'zod';
+import { PageHeading } from '../components/PageHeading.js';
 
 const SentProps = z.object({ sent: z.boolean() });
 
 /** The fields of the form, rendered with `.map`. */
-const FIELDS: readonly { readonly name: 'name' | 'email' | 'message'; readonly label: string; readonly type: string }[] = [
-  { name: 'name', label: 'Name', type: 'text' },
-  { name: 'email', label: 'Email', type: 'email' },
-  { name: 'message', label: 'Message', type: 'textarea' },
+const FIELDS: readonly {
+  readonly name: 'name' | 'email' | 'message';
+  readonly label: string;
+  readonly type: 'text' | 'email' | 'textarea';
+  readonly hint: string;
+  readonly autocomplete?: string;
+}[] = [
+  { name: 'name', label: 'Name', type: 'text', hint: 'How we should address you.', autocomplete: 'name' },
+  { name: 'email', label: 'Email', type: 'email', hint: 'We reply to this address.', autocomplete: 'email' },
+  { name: 'message', label: 'Message', type: 'textarea', hint: 'At least 10 characters.' },
 ];
 
 const ContactInput = z.object({
@@ -17,21 +24,37 @@ const ContactInput = z.object({
   message: z.string().min(10, 'Write at least 10 characters'),
 });
 
-function Field({ field, form }: { field: (typeof FIELDS)[number]; form: FormState | undefined }) {
+function Field({ field, form }: { readonly field: (typeof FIELDS)[number]; readonly form: FormState | undefined }) {
   const value = form?.values[field.name] ?? '';
   const error = form?.errors[field.name]?.[0];
+  const hintId = `${field.name}-hint`;
+  const errorId = `${field.name}-error`;
+  const describedBy = error ? `${hintId} ${errorId}` : hintId;
+  const shared = {
+    id: field.name,
+    name: field.name,
+    'aria-invalid': error ? 'true' : undefined,
+    'aria-describedby': describedBy,
+  } as const;
   return (
-    <p>
-      <label for={field.name}>{field.label}</label>
+    <div class="field">
+      <label class="label" for={field.name}>
+        {field.label}
+      </label>
       {field.type === 'textarea' ? (
-        <textarea id={field.name} name={field.name} aria-invalid={error ? 'true' : undefined}>
-          {value}
-        </textarea>
+        <textarea class="textarea" value={value} {...shared} />
       ) : (
-        <input id={field.name} name={field.name} type={field.type} value={value} aria-invalid={error ? 'true' : undefined} />
+        <input class="input" type={field.type} value={value} autocomplete={field.autocomplete} {...shared} />
       )}
-      {error && <small role="alert">{error}</small>}
-    </p>
+      <p class="hint" id={hintId}>
+        {field.hint}
+      </p>
+      {error && (
+        <p class="field-error" id={errorId} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -47,15 +70,34 @@ export default definePage({
     handle: (ctx) => ctx.redirect('/contact?sent=1', 303),
   },
   component: ({ sent, form }) => (
-    <>
-      <h1>Contact</h1>
-      {sent && <p role="status">Thanks, your message was sent.</p>}
-      <form method="post">
-        {FIELDS.map((field) => (
-          <Field key={field.name} field={field} form={form} />
-        ))}
-        <button type="submit">Send</button>
-      </form>
-    </>
+    <section class="section">
+      <div class="container container-narrow stack stack-lg">
+        <PageHeading
+          eyebrow="Form action"
+          title="Contact"
+          lead="A POST to this page runs same-origin checks, a size limit and validation before the action handles it."
+        />
+        {sent && (
+          <div class="alert alert-success" role="status">
+            <div class="alert-body">
+              <p class="alert-title">Message sent</p>
+              <p>Thanks, your message was sent.</p>
+            </div>
+          </div>
+        )}
+        <form class="card" method="post">
+          <div class="card-body stack">
+            {FIELDS.map((field) => (
+              <Field key={field.name} field={field} form={form} />
+            ))}
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">
+                Send message
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
   ),
 });

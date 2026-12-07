@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="764" viewBox="0 0 880 764" role="img">
+  <title>examples/hono-mount</title>
+  <desc>Terminal transcript of examples/hono-mount</desc>
+  <defs><clipPath id="window"><rect width="880" height="764" rx="10"/></clipPath></defs>
+  <g clip-path="url(#window)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13">
+    <rect width="880" height="764" fill="#0d1117"/>
+    <rect width="880" height="40" fill="#161b22"/>
+    <circle cx="20" cy="20" r="6" fill="#ff5f56"/>
+    <circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+    <circle cx="60" cy="20" r="6" fill="#27c93f"/>
+    <text x="440" y="25" text-anchor="middle" fill="#8b949e">examples/hono-mount</text>
+  <text x="20" y="73" fill="#8b949e" xml:space="preserve"># Migrated route on Tupik: Ana&apos;s own invoice, Hono middleware still runs</text>
+  <text x="20" y="92" fill="#79c0ff" xml:space="preserve">$ curl -s localhost:3000/api/invoices/inv-1 -H &apos;authorization: Bearer demo-ana&apos;</text>
+  <text x="20" y="111" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="130" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="149" fill="#8b949e" xml:space="preserve">x-served-by: hono</text>
+  <text x="20" y="168" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="187" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="206" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: &quot;inv-1&quot;,</text>
+  <text x="20" y="225" fill="#c9d1d9" xml:space="preserve">  &quot;totalCents&quot;: 12000</text>
+  <text x="20" y="244" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="263" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="282" fill="#8b949e" xml:space="preserve"># Bia asks for Ana&apos;s invoice: 404 from access: { owner }</text>
+  <text x="20" y="301" fill="#79c0ff" xml:space="preserve">$ curl -s localhost:3000/api/invoices/inv-1 -H &apos;authorization: Bearer demo-bia&apos;</text>
+  <text x="20" y="320" fill="#ff7b72" xml:space="preserve">HTTP 404</text>
+  <text x="20" y="339" fill="#8b949e" xml:space="preserve">content-type: application/problem+json; charset=utf-8</text>
+  <text x="20" y="358" fill="#8b949e" xml:space="preserve">x-served-by: hono</text>
+  <text x="20" y="377" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="396" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="415" fill="#c9d1d9" xml:space="preserve">  &quot;status&quot;: 404,</text>
+  <text x="20" y="434" fill="#c9d1d9" xml:space="preserve">  &quot;title&quot;: &quot;Not Found&quot;,</text>
+  <text x="20" y="453" fill="#c9d1d9" xml:space="preserve">  &quot;code&quot;: &quot;NOT_FOUND&quot;</text>
+  <text x="20" y="472" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="491" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="510" fill="#8b949e" xml:space="preserve"># A path Tupik does not have falls through to the legacy Hono route</text>
+  <text x="20" y="529" fill="#79c0ff" xml:space="preserve">$ curl -s localhost:3000/api/reports -H &apos;authorization: Bearer demo-bia&apos;</text>
+  <text x="20" y="548" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="567" fill="#8b949e" xml:space="preserve">content-type: application/json</text>
+  <text x="20" y="586" fill="#8b949e" xml:space="preserve">x-served-by: hono</text>
+  <text x="20" y="605" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="624" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="643" fill="#c9d1d9" xml:space="preserve">  &quot;legacy&quot;: true,</text>
+  <text x="20" y="662" fill="#c9d1d9" xml:space="preserve">  &quot;user&quot;: &quot;bia&quot;</text>
+  <text x="20" y="681" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="719" fill="#79c0ff" xml:space="preserve">$ tupik audit ./src/app.ts</text>
+  <text x="20" y="738" fill="#d2a8ff" xml:space="preserve">1 route: no findings</text>
+  </g>
+  <rect width="880" height="764" rx="10" fill="none" stroke="#30363d"/>
+</svg>

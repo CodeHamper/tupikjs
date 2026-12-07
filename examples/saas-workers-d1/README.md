@@ -3,6 +3,8 @@
 A clinic API where every doctor signs in, works inside a workspace (tenant) and only sees the patients they
 created. It runs on Cloudflare Workers with D1; the tests run the same app on Node.js with SQLite.
 
+![Sign-up, login, a tenant scoped patient and a BOLA 404](./docs/terminal.svg)
+
 | Concern | Where | How |
 | --- | --- | --- |
 | Environment | `src/env.ts`, `src/worker.ts` | `@tupik/env`: `SESSION_SECRET`, `APP_ORIGIN`, the `DB` (D1) and `RATE_LIMITER` (Durable Object) bindings, checked on the first request |
@@ -32,7 +34,7 @@ created. It runs on Cloudflare Workers with D1; the tests run the same app on No
 
 ## Local development
 
-`pnpm dev` starts the Worker locally with `wrangler dev` (the `dev` script in `package.json`) — use it to
+`pnpm dev` starts the Worker locally with `wrangler dev` (the `dev` script in `package.json`): use it to
 try the API against local bindings before deploying. The test suite above needs neither Wrangler nor network.
 
 ## Deploy

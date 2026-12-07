@@ -2,6 +2,8 @@
 
 A chat feed on Node.js with both transports and the reconnecting clients from `@tupik/client`.
 
+![Publishing a message and the first SSE frames](./docs/terminal.svg)
+
 - `GET /events` (Server-Sent Events): replays the events after `Last-Event-ID` from a small backlog, then streams
   live ones. `connectSse(url, { reconnect: true })` reopens a dropped stream and sends the last id it saw.
 - `GET /ws` (WebSocket): the route calls `upgradeWebSocket` from `@tupik/node`, which upgrades natively (no `ws`

@@ -3,6 +3,8 @@
 Move an existing Hono API to Tupik one route at a time. `src/app.ts` keeps the legacy Hono app, mounts a Tupik
 module with `@tupik/hono`, and leaves the routes not migrated yet on Hono.
 
+![A Tupik invoice inside Hono, a 404 for another owner and a legacy route](./docs/terminal.svg)
+
 - `hono.route('/api', toHono(app, { fallthrough: true }))`: Tupik answers the paths it has; any other path falls
   through to the next Hono handler (`GET /api/reports` here).
 - The legacy Hono auth middleware sets `c.var.user`; `honoAuthenticate` turns it into the Tupik principal, so

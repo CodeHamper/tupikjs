@@ -3,6 +3,8 @@
 Inbound webhooks from GitHub and Stripe, verified before the handler runs, plus an API route that accepts
 retries safely with `Idempotency-Key`.
 
+![Signed GitHub delivery, replay, bad signature and an idempotent refund](./docs/terminal.svg)
+
 - `POST /webhooks/github`: `webhookSignature({ preset: 'github' })` checks `x-hub-signature-256` (HMAC-SHA256,
   constant time). GitHub sends no timestamp, so a replay is caught by its delivery id (`x-github-delivery`).
 - `POST /webhooks/stripe`: `webhookSignature({ preset: 'stripe' })` checks `t=...,v1=...`; a signature older than

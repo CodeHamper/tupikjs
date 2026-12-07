@@ -3,6 +3,8 @@
 The smallest useful Tupik app on Node.js: a health check, a public catalog with validated input and a typed
 error, and one route that needs a signed-in user.
 
+![Public catalog, a typed 400 and bearer auth on /me](./docs/terminal.svg)
+
 - `src/app.ts`: the app (exported for the tests and the CLIs).
 - `src/server.ts`: starts it with `@tupik/node`.
 - `test/app.test.ts`: requests through `createTestApp`, no socket.
