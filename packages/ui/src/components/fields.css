@@ -38,7 +38,7 @@
   font-weight: 600;
   color: var(--tk-fg);
   background: var(--tk-surface);
-  border: 1px solid var(--tk-border-strong);
+  border: 1px solid color-mix(in oklch, var(--tk-border-strong), var(--tk-fg-subtle) 35%);
   border-radius: var(--tk-radius-control);
   box-shadow: var(--tk-shadow-xs);
   transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out);
