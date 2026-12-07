@@ -3976,6 +3976,8 @@ MIT. uWebSockets.js is Apache-2.0.
 Move an existing Hono API to Tupik one route at a time. `src/app.ts` keeps the legacy Hono app, mounts a Tupik
 module with `@tupik/hono`, and leaves the routes not migrated yet on Hono.
 
+![A Tupik invoice inside Hono, a 404 for another owner and a legacy route](./docs/terminal.svg)
+
 - `hono.route('/api', toHono(app, { fallthrough: true }))`: Tupik answers the paths it has; any other path falls
   through to the next Hono handler (`GET /api/reports` here).
 - The legacy Hono auth middleware sets `c.var.user`; `honoAuthenticate` turns it into the Tupik principal, so
@@ -4062,6 +4064,8 @@ hono.get('/api/reports', (c) => c.json({ legacy: true, user: c.get('user')?.id ?
 `@tupik/mcp` turns routes tagged `mcp` into tools for an AI model (MCP over Streamable HTTP). A tool call is a
 request to `app.fetch` with the caller's `authorization` header, so the route's `access`, validation and response
 shaping all apply.
+
+![MCP tools list and a call that drops pii and health fields](./docs/terminal.svg)
 
 - `GET /patients` and `GET /patients/:id` are tagged `mcp`; `GET /patients/:id/chart` is not, so the model never
   sees it.
@@ -4163,6 +4167,8 @@ export const mcp = createMcpServer(app, {
 The smallest useful Tupik app on Node.js: a health check, a public catalog with validated input and a typed
 error, and one route that needs a signed-in user.
 
+![Public catalog, a typed 400 and bearer auth on /me](./docs/terminal.svg)
+
 - `src/app.ts`: the app (exported for the tests and the CLIs).
 - `src/server.ts`: starts it with `@tupik/node`.
 - `test/app.test.ts`: requests through `createTestApp`, no socket.
@@ -4254,18 +4260,26 @@ export default app;
 # @tupik-examples/pages-preact
 
 Preact SSR + islands pages on Tupik routes with [`@tupik/pages`](../../packages/pages): file routing, `access`, and
-data-class cutting (secret fields never reach the HTML).
+data-class cutting (secret fields never reach the HTML). The layout, cards, forms and alerts use the classes from
+[`@tupik/ui`](../../packages/ui) and [`@tupik/ui-blocks`](../../packages/ui-blocks), with no custom CSS.
 
-- `src/pages/index.tsx` — public page, link list, uses the `Counter` island
-- `src/pages/users/[id].tsx` — `access: 'authenticated'`, props schema with `classify` (`email` `pii`, `passwordHash` `secret`), 404 for unknown ids
-- `src/pages/docs/[...path].tsx` — public wildcard
-- `src/pages/_layout.tsx` — shared `Layout` component (not a route)
-- `src/islands/Counter.tsx` — `island('Counter', Counter)` with `preact/hooks` `useState`
-- `src/site.ts` — `createSite(pages, assets)` factory: `createApp({ authenticate })` + `createPages`
-- `src/app.ts` — `import.meta.glob('./pages/**/*.tsx', { eager: true })` + `virtual:tupik-pages/assets`
-- `src/server.ts` — Vite server entry / Workers module: `export default { fetch }`
-- `src/client.ts` — `hydrateIslands(import.meta.glob('./islands/*.tsx'))`
-- `src/node.ts` — Node production entry on port 3000
+![Home page: a hero, one card per route with its access rule, and the Counter island](./docs/home.png)
+
+| Signed-in profile | Server-side validation |
+| --- | --- |
+| ![Profile of Ana: the email carries a pii badge and a note says the password hash never reaches the HTML](./docs/user.png) | ![Contact form after a POST with invalid fields: each field shows its error](./docs/contact-errors.png) |
+
+- `src/pages/index.tsx`: public page, route cards and the `Counter` island
+- `src/pages/users/[id].tsx`: `access: 'authenticated'`, props schema with `classify` (`email` `pii`, `passwordHash` `secret`), 404 for unknown ids
+- `src/pages/docs/[...path].tsx`: public wildcard
+- `src/pages/_layout.tsx`: shared `Layout` component (not a route)
+- `src/islands/Counter.tsx`: `island('Counter', Counter)` with `preact/hooks` `useState`
+- `src/site.ts`: `createSite(pages, assets)` factory: `createApp({ authenticate })` + `createPages`
+- `src/app.ts`: `import.meta.glob('./pages/**/*.tsx', { eager: true })` + `virtual:tupik-pages/assets`
+- `src/styles.ts`: imports `@tupik/ui/css` and `@tupik/ui-blocks/css`
+- `src/server.ts`: Vite server entry / Workers module: `export default { fetch }`
+- `src/client.ts`: `hydrateIslands(import.meta.glob('./islands/*.tsx'))` after the stylesheets
+- `src/node.ts`: Node production entry on port 3000
 
 > **Demo only:** `authenticate` reads a `session=demo` cookie and returns `{ id: 'u1', name: 'Ana' }`. The user table
 > is hardcoded. Replace both with a real session/user store before shipping.
@@ -4311,8 +4325,11 @@ pnpm typecheck    # tsc --noEmit
 import assets from 'virtual:tupik-pages/assets';
 import { createSite } from './site.js';
 
+// In dev the stylesheet is linked by the client entry, which pages without islands never load: link it on every page.
+const pageAssets = import.meta.env.DEV ? { ...assets, always: [...(assets.always ?? []), '/src/styles.ts'] } : assets;
+
 /** App used by `src/server.ts`: every `.tsx` under `src/pages` becomes a GET route. */
-export const app = createSite(import.meta.glob('./pages/**/*.tsx', { eager: true }), assets, import.meta.env.DEV);
+export const app = createSite(import.meta.glob('./pages/**/*.tsx', { eager: true }), pageAssets, import.meta.env.DEV);
 
 ---
 
@@ -4321,6 +4338,8 @@ export const app = createSite(import.meta.glob('./pages/**/*.tsx', { eager: true
 # Realtime: SSE and WebSocket
 
 A chat feed on Node.js with both transports and the reconnecting clients from `@tupik/client`.
+
+![Publishing a message and the first SSE frames](./docs/terminal.svg)
 
 - `GET /events` (Server-Sent Events): replays the events after `Last-Event-ID` from a small backlog, then streams
   live ones. `connectSse(url, { reconnect: true })` reopens a dropped stream and sends the last id it saw.
@@ -4449,6 +4468,8 @@ export default app;
 A clinic API where every doctor signs in, works inside a workspace (tenant) and only sees the patients they
 created. It runs on Cloudflare Workers with D1; the tests run the same app on Node.js with SQLite.
 
+![Sign-up, login, a tenant scoped patient and a BOLA 404](./docs/terminal.svg)
+
 | Concern | Where | How |
 | --- | --- | --- |
 | Environment | `src/env.ts`, `src/worker.ts` | `@tupik/env`: `SESSION_SECRET`, `APP_ORIGIN`, the `DB` (D1) and `RATE_LIMITER` (Durable Object) bindings, checked on the first request |
@@ -4478,7 +4499,7 @@ created. It runs on Cloudflare Workers with D1; the tests run the same app on No
 
 ## Local development
 
-`pnpm dev` starts the Worker locally with `wrangler dev` (the `dev` script in `package.json`) — use it to
+`pnpm dev` starts the Worker locally with `wrangler dev` (the `dev` script in `package.json`): use it to
 try the API against local bindings before deploying. The test suite above needs neither Wrangler nor network.
 
 ## Deploy
@@ -4603,6 +4624,8 @@ export type SaasApp = ReturnType<typeof createSaasApp>;
 
 Inbound webhooks from GitHub and Stripe, verified before the handler runs, plus an API route that accepts
 retries safely with `Idempotency-Key`.
+
+![Signed GitHub delivery, replay, bad signature and an idempotent refund](./docs/terminal.svg)
 
 - `POST /webhooks/github`: `webhookSignature({ preset: 'github' })` checks `x-hub-signature-256` (HMAC-SHA256,
   constant time). GitHub sends no timestamp, so a replay is caught by its delivery id (`x-github-delivery`).
