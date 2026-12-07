@@ -217,7 +217,22 @@ test('fetchJson espera o Retry-After do 429 e, sem ele, dobra a espera', async (
     sleep: async (ms) => waits.push(ms),
   });
   assert.deepEqual(body, { ok: true });
-  assert.deepEqual(waits, [7000, 2000]);
+  assert.deepEqual(waits, [7000, 4000]);
+});
+
+test('fetchJson nunca espera menos que o backoff, mesmo com Retry-After 0', async () => {
+  const waits = [];
+  const responses = [
+    new Response('', { status: 429, headers: { 'retry-after': '0' } }),
+    new Response('', { status: 429, headers: { 'retry-after': '0' } }),
+    json({ ok: true }),
+  ];
+  const body = await fetchJson('https://example.test', {
+    fetchImpl: async () => responses.shift(),
+    sleep: async (ms) => waits.push(ms),
+  });
+  assert.deepEqual(body, { ok: true });
+  assert.deepEqual(waits, [2000, 4000]);
 });
 
 test('fetchJson não repete um 404', async () => {
