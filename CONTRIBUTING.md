@@ -7,9 +7,8 @@ Security issues do not go here: follow [SECURITY.md](SECURITY.md).
 
 ## Setup
 
-- Node.js **22.23.4 or later** to work on the repository and build the site (Astro 7 needs it; the root `engines`
-  says so). The published packages still support **22.12 or later**. CI runs 22 and 24; do not use APIs that exist
-  only in 24.
+- Node.js **22.12 or later** for the repository, the packages and the site (the root `engines` says so). CI runs
+  22 and 24; do not use APIs that exist only in 24.
 - pnpm **10.34.9** (pinned in `packageManager`; `corepack enable` picks it up).
 
 ```bash

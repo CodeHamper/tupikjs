@@ -1,0 +1,35 @@
+import baseCss from '../styles/base.css?raw';
+import docsCss from '../styles/docs.css?raw';
+import metricsCss from '../styles/metrics.css?raw';
+import landingCss from '../styles/landing.css?raw';
+import pagesHomeCss from '../styles/pages-home.css?raw';
+import uiHomeCss from '../styles/ui-home.css?raw';
+import uiSiteCss from '../styles/ui-site.css?raw';
+import landingFixesCss from '../styles/landing-fixes.css?raw';
+import type { AssetBody } from './ui-assets.js';
+
+/** Where the site stylesheets are served from, next to the packages' `/ui/assets/*`. */
+export const SITE_CSS_BASE = '/assets/site';
+
+const CSS_TYPE = 'text/css; charset=utf-8';
+
+function css(body: string): AssetBody {
+  return { body, type: CSS_TYPE };
+}
+
+/** Site stylesheets served as files: the docs CSS and the per-page extras. */
+export const SITE_CSS: Readonly<Record<string, AssetBody>> = {
+  'base.css': css(baseCss),
+  'docs.css': css(docsCss),
+  'metrics.css': css(metricsCss),
+  'landing.css': css(landingCss),
+  'pages-home.css': css(pagesHomeCss),
+  'ui-home.css': css(uiHomeCss),
+  'ui-site.css': css(uiSiteCss),
+  'landing-fixes.css': css(landingFixesCss),
+};
+
+/** Every served site stylesheet path. */
+export function siteCssPaths(): readonly string[] {
+  return Object.keys(SITE_CSS).map((file) => `${SITE_CSS_BASE}/${file}`);
+}

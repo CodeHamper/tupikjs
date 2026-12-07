@@ -1,5 +1,19 @@
 {
-  "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist"]
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["@tupik/pages/virtual", "vite/client"],
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@site-data/*": ["./src/data/*"],
+      "@site-lib/*": ["./src/lib/*"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts"],
+  "exclude": ["src/data/snippets/**", "src/data/ui/pages/**"]
 }

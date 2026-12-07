@@ -67,8 +67,8 @@ Rules:
 
 ## Supported runtimes
 
-Node.js **22.12+** and **24** (CI matrix) for the published packages. The repository toolchain and the
-Astro site (`apps/docs`, never published) need **22.23.4+** (Astro 7), which is the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
+Node.js **22.12+** and **24** (CI matrix) for the published packages and for the site (`apps/docs`, never
+published), which is also the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
 (smoke-tested outside CI). Do not use Node 24-only APIs (the floor is 22.12).
 
 ## Release procedure (CI)
@@ -217,9 +217,8 @@ Renaming a job removes it from the protection silently; the comment at the top o
 ## Dependencies
 
 `.github/dependabot.yml` opens weekly npm pull requests (minor and patch grouped into development and
-production groups; majors of `astro`, `@astrojs/*` and `typescript` ignored, internal `@tupik/*` never
-touched) and monthly GitHub Actions pull requests. Dependency bumps of published packages still need a
-changeset when they change what a package ships.
+production groups; majors of `typescript` ignored, internal `@tupik/*` never touched) and monthly GitHub Actions
+pull requests. Dependency bumps of published packages still need a changeset when they change what a package ships.
 
 GitHub Actions in `.github/workflows/` are pinned by full commit SHA, with the release in a trailing comment
 (`uses: actions/checkout@<sha> # v7.0.1`). Dependabot proposes the new SHA and keeps the comment; review the

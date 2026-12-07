@@ -1,6 +1,8 @@
-import { icons, type IconDef } from '@tupik/ui-icons/source';
+import icons from '@tupik/ui-icons/json';
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
+
+type IconDef = (typeof icons)[number];
 
 /** Galeria pesquisável: um botão por ícone; clique copia o trecho de uso (sprite). Monta-se no build. */
 const SPRITE = '/ui/assets/icons.svg';

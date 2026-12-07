@@ -1,0 +1,179 @@
+import { l } from '@site-data/i18n';
+import { CodeBlock } from '../../components/shell/CodeBlock.js';
+import { T } from '../../components/shell/T.js';
+import { P, Points } from '../../components/framework-docs/prose.js';
+import { defineFrameworkDocPage } from '../../components/framework-docs/page.js';
+import { ThroughputTable } from '../../components/framework-docs/node-sections.js';
+import { NodeWebSocketSection } from '../../components/framework-docs/node-websocket.js';
+
+const serveCode = `import { createApp, createModule } from '@tupik/core';
+import { serve } from '@tupik/node';
+
+const routes = createModule('/api').get('/ping', {
+  access: 'public',
+  handler: (ctx) => ctx.text('pong'),
+});
+
+const server = serve(createApp().register(routes), {
+  port: 3000, // «0 picks a free port (default)|0 escolhe uma porta livre (padrão)»
+  hostname: '127.0.0.1', // «default|padrão»
+  bodyLimit: 1024 * 1024, // «1 MiB (default); above it, 413|1 MiB (padrão); acima disso, 413»
+  webSocket: true, // «false turns off upgradeWebSocket (default true)|false desliga o upgradeWebSocket (padrão true)»
+  onError: (error) => console.error(error), // «the client only gets a generic 500|o cliente só recebe 500 genérico»
+  requestTimeout: 30_000, // «also headersTimeout and keepAliveTimeout|também headersTimeout e keepAliveTimeout»
+});`;
+
+const workersCode = `// «each worker runs this file again; the same call only listens|cada worker roda este arquivo de novo; a mesma chamada só escuta»
+serve(app, { port: 3000, workers: 'auto' }); // «or a number|ou um número»`;
+
+const dispatchCode = `import { createServer } from 'node:http';
+import { dispatch } from '@tupik/node';
+
+// «Bring your own server (HTTPS, HTTP/2 compat, tests):|Use o seu próprio servidor (HTTPS, HTTP/2 compat, testes):»
+createServer((req, res) => void dispatch(app, req, res)).listen(3000);`;
+
+
+export default defineFrameworkDocPage({
+  slug: 'node',
+  lead: l(
+    'The Node.js driver serves any object with fetch(request) over node:http, on Node.js 22 and 24 (22.12 or newer).',
+    'O driver Node.js serve qualquer objeto com fetch(request) sobre node:http, em Node.js 22 e 24 (22.12 ou mais novo).',
+  ),
+  children: (
+    <>
+      <h2>serve()</h2>
+      <CodeBlock code={serveCode} label="server.ts" />
+
+      <h2>
+        <T en="Request path" pt="Caminho da requisição" />
+      </h2>
+      <Points
+        en={
+          <>
+            <li>
+              <code>toWebRequest</code> turns the <code>IncomingMessage</code> into a <code>Request</code>, honoring{' '}
+              <code>bodyLimit</code>.
+            </li>
+            <li>
+              <code>sendResponse</code> streams the <code>Response</code> with backpressure through{' '}
+              <code>drain</code> (SSE included).
+            </li>
+            <li>
+              If the client disconnects, the request <code>AbortSignal</code> fires and the response stream is
+              cancelled.
+            </li>
+            <li>
+              Multiple <code>Set-Cookie</code> headers are sent separately, without corrupting attributes such as{' '}
+              <code>Expires</code>.
+            </li>
+          </>
+        }
+        pt={
+          <>
+            <li>
+              <code>toWebRequest</code> converte o <code>IncomingMessage</code> em <code>Request</code>, respeitando{' '}
+              <code>bodyLimit</code>.
+            </li>
+            <li>
+              <code>sendResponse</code> escreve a <code>Response</code> em streaming, com backpressure via{' '}
+              <code>drain</code> (SSE incluso).
+            </li>
+            <li>
+              Se o cliente desconecta, o <code>AbortSignal</code> da requisição dispara e o stream de resposta é
+              cancelado.
+            </li>
+            <li>
+              Múltiplos <code>Set-Cookie</code> são enviados separados, sem corromper atributos como{' '}
+              <code>Expires</code>.
+            </li>
+          </>
+        }
+      />
+      <CodeBlock code={dispatchCode} label="custom-server.ts" />
+
+      <h2>
+        <T en="Several cores" pt="Vários núcleos" />
+      </h2>
+      <P
+        en={
+          <>
+            <code>workers</code> forks <code>node:cluster</code> workers. On Linux each one binds its own socket with{' '}
+            <code>SO_REUSEPORT</code> (<code>reusePort: false</code> turns it off). A crashed worker is replaced, and{' '}
+            <code>SIGTERM</code> drains in-flight requests for up to <code>shutdownTimeout</code> (10 s). In-memory
+            state (rate limits, caches, sessions) is per worker. Details in{' '}
+            <a href="/docs/performance/">performance</a>.
+          </>
+        }
+        pt={
+          <>
+            <code>workers</code> cria workers do <code>node:cluster</code>. No Linux cada um abre o próprio socket com{' '}
+            <code>SO_REUSEPORT</code> (<code>reusePort: false</code> desliga). Worker que cai é substituído, e o{' '}
+            <code>SIGTERM</code> espera as requisições em andamento por até <code>shutdownTimeout</code> (10 s). Estado
+            em memória (rate limit, cache, sessão) é por worker. Detalhes em{' '}
+            <a href="/docs/performance/">desempenho</a>.
+          </>
+        }
+      />
+      <CodeBlock code={workersCode} label="server.ts" />
+
+      <NodeWebSocketSection />
+
+      <h2>Fast-path</h2>
+      <P
+        en={
+          <>
+            A body-less <code>GET</code>/<code>HEAD</code> request is answered through a lightweight request object
+            built directly from <code>IncomingMessage</code>, without allocating a native undici <code>Request</code>.
+            Combined with light responses for <code>ctx.json()</code>/<code>text()</code>/<code>html()</code> that carry
+            no custom headers, this is the cheapest path through the driver. The gain is structural; the numbers below
+            are the measured result, not a promise.
+          </>
+        }
+        pt={
+          <>
+            Uma requisição <code>GET</code>/<code>HEAD</code> sem corpo é respondida por um objeto de requisição leve,
+            montado direto do <code>IncomingMessage</code>, sem alocar um <code>Request</code> nativo do undici. Somado
+            às respostas leves para <code>ctx.json()</code>/<code>text()</code>/<code>html()</code> sem headers
+            customizados, esse é o caminho mais barato pelo driver. O ganho é estrutural; os números abaixo são o
+            resultado medido, não uma promessa.
+          </>
+        }
+      />
+
+      <h2>
+        <T en="Measured throughput" pt="Throughput medido" />
+      </h2>
+      <P
+        en={
+          <>
+            Measured on Node 24.21.0 on 2026-12-01 with autocannon on the same machine, which was under load. Each row
+            carries the command, the connections and the duration.
+          </>
+        }
+        pt={
+          <>
+            Medido no Node 24.21.0 em 2026-12-01 com autocannon na mesma máquina, que estava com carga. Cada linha traz
+            o comando, as conexões e a duração.
+          </>
+        }
+      />
+      <ThroughputTable />
+
+      <aside
+        class="callout"
+        aria-label="Measurement note"
+        data-aria-en="Measurement note"
+        data-aria-pt="Nota de medição"
+      >
+        <p lang="en">
+          <strong>Honest limit:</strong> Custom headers, streams or a handler that returns a native{' '}
+          <code>Response</code> take the standard path (correct, without the fast-path gain).
+        </p>
+        <p lang="pt-BR">
+          <strong>Limite honesto:</strong> headers customizados, streams ou handler que devolve um{' '}
+          <code>Response</code> nativo seguem o caminho padrão (correto, sem o ganho do fast-path).
+        </p>
+      </aside>
+    </>
+  ),
+});

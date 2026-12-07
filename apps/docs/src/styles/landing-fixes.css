@@ -1,0 +1,9 @@
+/* Split hero: keep the diagram from collapsing when the partner column holds an inline visual. */
+.landing-hero-visual {
+  width: 100%;
+  min-width: 0;
+}
+
+.landing-hero-visual > * {
+  max-width: 100%;
+}

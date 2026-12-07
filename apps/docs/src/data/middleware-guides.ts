@@ -8,7 +8,7 @@ export interface GuideOption {
 }
 
 /**
- * A middleware guide rendered by `pages/docs/middleware/[slug].astro`. Text
+ * A middleware guide rendered by the middleware docs routes. Text
  * fields may hold inline HTML (`<code>`); `example` accepts «en|pt» comments.
  */
 export interface MiddlewareGuide {

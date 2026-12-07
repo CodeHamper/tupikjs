@@ -4,14 +4,15 @@
 // (examples/*/README.md and examples/*/src/app.ts). Nothing is written by
 // hand in the outputs, so they never drift from the sources.
 //
-//   node scripts/build-llms.mjs           write both files
-//   node scripts/build-llms.mjs --check   exit 1 when a file is missing or out of date
+//   node scripts/build-llms.mjs                 write both files to apps/docs/public
+//   node scripts/build-llms.mjs <out-dir>       write both files to <out-dir>, relative to the cwd
+//   node scripts/build-llms.mjs --check         exit 1 when a file is missing or out of date
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT_DIR = join(ROOT, 'apps/docs/public');
+const DEFAULT_OUT_DIR = join(ROOT, 'apps/docs/public');
 const SITE = 'https://tupik.org';
 const REPO = 'https://github.com/CodeHamper/tupikjs/blob/main';
 
@@ -130,13 +131,15 @@ export function buildFull(groups = sources()) {
 
 function main(argv) {
   const check = argv.includes('--check');
+  const outDir = argv.find((arg) => !arg.startsWith('--'));
+  const OUT_DIR = outDir === undefined ? DEFAULT_OUT_DIR : resolve(process.cwd(), outDir);
   const outputs = { 'llms.txt': buildIndex(), 'llms-full.txt': buildFull() };
   let stale = 0;
   for (const [name, contents] of Object.entries(outputs)) {
     const path = join(OUT_DIR, name);
     if (check) {
       if (!existsSync(path) || readFileSync(path, 'utf8') !== contents) {
-        console.error(`${relative(ROOT, path)} is out of date: run node scripts/build-llms.mjs`);
+        console.error(`${relative(ROOT, path)} is out of date: run node scripts/build-llms.mjs${outDir === undefined ? '' : ` ${outDir}`}`);
         stale++;
       }
       continue;
