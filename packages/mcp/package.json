@@ -1,6 +1,6 @@
 {
   "name": "@tupik/mcp",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "MCP server (Streamable HTTP, JSON-RPC 2.0) generated from a Tupik app: opt-in routes become tools that run through the app's own access rules, with pii/health fields removed before they reach the model.",
   "license": "MIT",
   "keywords": [
