@@ -19,7 +19,7 @@ export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
  * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
 export const PAGES_RANGE = '^0.2.0';
-export const UI_RANGE = '^0.1.2';
+export const UI_RANGE = '^0.1.3';
 
 export function isPagesTheme(value: string): value is PagesTheme {
   return (PAGES_THEMES as readonly string[]).includes(value);

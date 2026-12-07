@@ -1,5 +1,11 @@
 # @tupik/ui-blocks
 
+## 0.1.3
+
+### Patch Changes
+
+- ec62dab: App blocks and templates. New blocks: verify code, forgot password, check your email and two-step verification (auth); account menu, active sessions and organization switcher (account); activity feed, message thread and notification center (activity); kanban board and table with filters (data); hold to confirm, undo after delete and file upload (interactions). The sign-up card now has a show/hide password. New templates in English and Portuguese: `account.html` (profile, security with sessions and password, notifications), `verify.html` (code screen next to the login) and `inbox.html` (messages and notifications). New app patterns in `dist/blocks.css` (`src/app.css`): `kanban`, `chat`, `notification-list`, `feed`, `hold-confirm` and `undo-timer`, all with tokens only and reduced-motion support. The settings template now has real Company and Billing panels behind its tabs, and the inbox shows the conversation list above the thread on small screens (`inbox-list`). `hold-confirm` also fills while `data-holding` is set, so the app can wire Enter. The validator now also rejects a repeated `id`, any `for`, `aria-controls`, `aria-labelledby`, `aria-describedby` or `href="#id"` that points at no element, `aria-label` on a `div` or `span` without a role, `<style>` elements and named colors, and it reads single-quoted attributes.
+
 ## 0.1.2
 
 ### Patch Changes
