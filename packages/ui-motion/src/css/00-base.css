@@ -24,10 +24,12 @@
   filter: var(--motion-from-filter, none);
 }
 
-/* Texto por palavra: data-motion-text divide em .motion-word (motion.js). */
+/* Texto por palavra: data-motion-text divide em .motion-word (motion.js).
+   data-motion-text="blur" acrescenta o desfoque: cada palavra entra nítida a partir de um borrão. */
+[data-motion-text="blur"] { --motion-word-filter: blur(var(--motion-word-blur, 8px)); }
 [data-motion-text] .motion-word {
   display: inline-block;
-  transition-property: opacity, translate;
+  transition-property: opacity, translate, filter;
   transition-duration: var(--motion-duration);
   transition-timing-function: var(--motion-ease);
   transition-delay: calc(var(--i, 0) * var(--motion-word-step, 60ms));
@@ -36,4 +38,5 @@
 .tk-motion [data-motion-text]:not(.is-visible) .motion-word {
   opacity: 0;
   translate: var(--motion-word-from, 0 0.5em);
+  filter: var(--motion-word-filter, none);
 }

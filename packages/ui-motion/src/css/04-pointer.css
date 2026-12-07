@@ -1,0 +1,95 @@
+/* Ponteiro: holofote, borda que brilha, cartões em foco e botão magnético.
+   O motion.js só grava --motion-x/--motion-y (ou --motion-magnetic-x/-y) e marca data-pointer enquanto o
+   ponteiro está em cima. Só em aparelhos com mouse ou caneta; sem JS, nada aparece e nada se move. */
+
+/* Holofote: brilho radial que segue o ponteiro, por baixo do conteúdo. Ocupa o ::before do elemento.
+   <div class="card motion-spotlight">. Cor: --motion-spotlight-color; tamanho: --motion-spotlight-size. */
+.motion-spotlight,
+.motion-glow { position: relative; isolation: isolate; }
+.motion-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    var(--motion-spotlight-size, 22rem) circle at var(--motion-x, 50%) var(--motion-y, 50%),
+    color-mix(in oklch, var(--motion-spotlight-color, var(--tk-primary)) var(--motion-spotlight-strength, 14%), transparent),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 400ms var(--motion-ease);
+}
+
+/* Borda que brilha: um arco de luz na borda, do lado do ponteiro. Ocupa o ::after do elemento.
+   <div class="card motion-glow">. Cor: --motion-glow-color; espessura: --motion-glow-width. */
+.motion-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px; /* cobre a borda de 1px dos cartões */
+  border-radius: inherit;
+  padding: var(--motion-glow-width, 1.5px);
+  pointer-events: none;
+  background: radial-gradient(
+    var(--motion-glow-size, 12rem) circle at var(--motion-x, 50%) var(--motion-y, 50%),
+    var(--motion-glow-color, var(--tk-primary)),
+    color-mix(in oklch, var(--motion-glow-color, var(--tk-primary)) 35%, transparent) 40%,
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 400ms var(--motion-ease);
+}
+.motion-spotlight[data-pointer]::before,
+.motion-glow[data-pointer]::after { opacity: 1; }
+
+/* Cartões em foco: <div class="grid motion-focus"> com um cartão por filho. Com o ponteiro (ou o foco do
+   teclado) num cartão, os irmãos ficam apagados e desfocados. CSS puro (:has). */
+.motion-focus > * {
+  transition:
+    opacity 300ms var(--motion-ease),
+    filter 300ms var(--motion-ease),
+    scale 300ms var(--motion-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .motion-focus:has(> :hover) > :not(:hover) {
+    opacity: var(--motion-focus-opacity, 0.5);
+    filter: blur(var(--motion-focus-blur, 2px)) saturate(0.7);
+    scale: 0.98;
+  }
+}
+.motion-focus:has(:focus-visible) > :not(:focus-visible, :has(:focus-visible)) {
+  opacity: var(--motion-focus-opacity, 0.5);
+  filter: blur(var(--motion-focus-blur, 2px)) saturate(0.7);
+  scale: 0.98;
+}
+
+/* Magnético: o elemento puxa um pouco na direção do ponteiro e volta com mola ao sair.
+   Use num invólucro em volta do botão (<span class="motion-magnetic"><a class="btn">), assim o botão
+   mantém as transições dele. Força: data-magnetic-strength (padrão 0.3, até 16px). */
+.motion-magnetic {
+  display: inline-block;
+  translate: var(--motion-magnetic-x, 0px) var(--motion-magnetic-y, 0px);
+  transition: translate 600ms var(--tk-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+.motion-magnetic[data-pointer] { transition: translate 120ms var(--motion-ease); }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-spotlight::before,
+  .motion-glow::after { display: none; }
+  .motion-focus > * { transition: none; }
+  .motion-focus:has(> :hover) > :not(:hover),
+  .motion-focus:has(:focus-visible) > :not(:focus-visible, :has(:focus-visible)) {
+    opacity: 1;
+    filter: none;
+    scale: none;
+  }
+  .motion-magnetic,
+  .motion-magnetic[data-pointer] {
+    translate: none;
+    transition: none;
+  }
+}

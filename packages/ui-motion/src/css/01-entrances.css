@@ -40,5 +40,5 @@
     --motion-from-filter: none;
   }
   [data-stagger] > [data-motion] { transition-delay: 0ms; }
-  [data-motion-text] .motion-word { --motion-word-from: 0 0; transition-delay: 0ms; }
+  [data-motion-text] .motion-word { --motion-word-from: 0 0; --motion-word-filter: none; transition-delay: 0ms; }
 }

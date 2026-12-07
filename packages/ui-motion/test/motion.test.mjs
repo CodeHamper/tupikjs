@@ -173,7 +173,9 @@ describe('funções puras do script', () => {
   const api = loadHelpers(js);
 
   it('expõe a API pública no globalThis sem tocar o DOM', () => {
-    expect(Object.keys(api).sort()).toEqual(['countAt', 'formatCount', 'init', 'prepareStagger', 'readMs', 'splitWords']);
+    expect(Object.keys(api).sort()).toEqual([
+      'auto', 'countAt', 'formatCount', 'init', 'magnetOffset', 'odometerCells', 'prepareStagger', 'readMs', 'readNonNegative', 'splitWords', 'use',
+    ]);
   });
 
   it('formatCount respeita o idioma e as casas decimais', () => {
