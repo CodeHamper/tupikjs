@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirme seu e-mail · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <div class="grid gap-0 min-h-screen lg:grid-cols-2">
+    <aside class="hidden lg:flex flex-col justify-between gap-12 p-12 section-inverse overflow-hidden" aria-label="Produto">
+      <a class="navbar-brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+
+      <figure class="glow stack stack-lg max-w-md">
+        <span class="eyebrow">Fechamento semanal</span>
+        <div class="stars" aria-label="5 estrelas">
+          <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
+        </div>
+        <blockquote class="text-3xl font-semibold text-balance">“O fechamento levava uma semana. Agora leva uma tarde, e eu sei para onde foi cada real.”</blockquote>
+        <figcaption class="person">
+          <span class="avatar">RM</span>
+          <span><span class="person-name block">Rafael Mendes</span><span class="person-meta block">Gerente da Oficina Norte</span></span>
+        </figcaption>
+      </figure>
+
+      <div class="grid grid-cols-3 gap-8 border-t pt-8">
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">2.300</span>
+            <span class="text-sm text-muted">empresas usando</span>
+          </div>
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">4,8</span>
+            <span class="text-sm text-muted">nota média</span>
+          </div>
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">3 h</span>
+            <span class="text-sm text-muted">economizadas por semana</span>
+          </div>
+      </div>
+    </aside>
+
+    <main class="flex items-center justify-center p-6 sm:p-10" id="conteudo">
+      <div class="w-full max-w-sm stack stack-lg">
+        <a class="navbar-brand lg:hidden" href="#">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+          Fluxo
+        </a>
+        <ol class="steps" aria-label="Progresso do cadastro">
+          <li class="step" data-state="done"><strong>Conta</strong></li>
+          <li class="step" data-state="current" aria-current="step"><strong>Confirmar e-mail</strong></li>
+          <li class="step"><strong>Empresa</strong></li>
+        </ol>
+        <div class="stack stack-sm">
+          <h1 class="title text-3xl">Confira seu e-mail</h1>
+          <p class="text-muted">Digite o código de 6 dígitos que enviamos para <strong class="text-fg">carla@studiolume.com.br</strong>.</p>
+        </div>
+
+        <form class="stack" novalidate>
+          <div class="field">
+            <label class="label" for="codigo">Código de confirmação</label>
+            <div class="otp" data-otp data-otp-group="3">
+              <input class="input otp-input" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="codigo-dica">
+            </div>
+            <p class="hint" id="codigo-dica">O código vale por 10 minutos. Dá para colar inteiro.</p>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Confirmar e continuar</button>
+        </form>
+
+        <div class="card card-muted card-compact">
+          <div class="card-body stack stack-xs text-sm">
+            <p class="font-semibold">Não recebeu o e-mail?</p>
+            <p class="text-muted">Veja no spam e em promoções. Você pode <button class="btn btn-link px-0 text-sm" style="--btn-h: auto" type="button" disabled>reenviar em 0:42</button> ou <a href="login.html">usar outro e-mail</a>.</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-subtle">Criou a conta por engano? <a href="#">Cancelar e apagar esta conta</a>.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

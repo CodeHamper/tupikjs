@@ -12,7 +12,12 @@ const DASHES = /[–—]/;
 /** Cor fixa: hex, rgb(), hsl() ou oklch() dentro de style e de atributos de cor. Texto visível (ex.: #1048) e links não contam. */
 const COLOR = /(^|[\s"';:(,])(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\()/;
 const ATRIBUTOS_DE_COR = /\b(style|fill|stroke|color|background|stop-color)="([^"]*)"/g;
-const CATEGORIES = ['heroes', 'features', 'bento', 'logos', 'stats', 'pricing', 'testimonials', 'faq', 'cta', 'footers', 'navbars', 'auth', 'dashboard', 'settings', 'states'];
+const CATEGORIES = [
+  'heroes', 'features', 'bento', 'logos', 'stats', 'pricing', 'testimonials', 'faq', 'cta', 'footers', 'navbars',
+  'auth', 'account', 'dashboard', 'settings', 'activity', 'data', 'interactions', 'states',
+];
+/** CSS próprio do pacote, na ordem em que sai em dist/blocks.css: marketing e peças de aplicativo. */
+export const CSS_FILES = ['blocks.css', 'app.css'];
 
 /**
  * Classes que o pacote pode usar: as do @tupik/ui (dist/classes.txt), as dos pacotes de
@@ -48,13 +53,14 @@ export function carregarClasses(root = PACKAGE_ROOT) {
     }
     for (const m of semNot(readFileSync(css, 'utf8')).matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
   }
-  // Padrões de marketing (herói, preços, rodapé...): fonte única no src/blocks.css deste pacote.
-  const blocksCss = join(root, 'src', 'blocks.css');
-  if (!existsSync(blocksCss)) {
-    problemas.push('falta packages/ui-blocks/src/blocks.css (padrões de marketing da Task 7)');
-  } else {
-    const css = semNot(readFileSync(blocksCss, 'utf8'));
-    for (const m of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
+  // Padrões de marketing (herói, preços, rodapé...) e peças de aplicativo (kanban, conversa...): src/*.css deste pacote.
+  for (const arquivo of CSS_FILES) {
+    const caminho = join(root, 'src', arquivo);
+    if (!existsSync(caminho)) {
+      problemas.push(`falta packages/ui-blocks/src/${arquivo}`);
+      continue;
+    }
+    for (const m of semNot(readFileSync(caminho, 'utf8')).matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
   }
   return { classes, problemas };
 }
@@ -71,6 +77,11 @@ export function validarHtml(nome, html, classes) {
   if (DASHES.test(html)) erros.push(`${nome}: travessão (— ou –) no texto`);
   const cores = [...html.matchAll(ATRIBUTOS_DE_COR)].some((m) => COLOR.test(m[2] ?? ''));
   if (cores) erros.push(`${nome}: cor fixa (hex, rgb, hsl ou oklch); use tokens var(--tk-*) ou classes`);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? '');
+  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) erros.push(`${nome}: id repetido "${id}"`);
+  for (const m of html.matchAll(/<label\b[^>]*\sfor="([^"]+)"/g)) {
+    if (!ids.includes(m[1] ?? '')) erros.push(`${nome}: <label for="${m[1]}"> sem campo com esse id`);
+  }
   for (const bruto of html.matchAll(/\bclass="([^"]*)"/g)) {
     for (const c of (bruto[1] ?? '').split(/\s+/).filter(Boolean)) {
       if (!classes.has(c)) erros.push(`${nome}: classe inexistente "${c}"`);

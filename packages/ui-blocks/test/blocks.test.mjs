@@ -57,6 +57,51 @@ describe('pacote de blocos e templates', () => {
   });
 });
 
+describe('peças de aplicativo (src/app.css)', () => {
+  const appCss = readFileSync(join(PACKAGE_ROOT, 'src', 'app.css'), 'utf8');
+
+  it('blocos novos estão no índice, na categoria certa', () => {
+    const indice = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'blocks', 'index.json'), 'utf8'));
+    const categoria = Object.fromEntries(indice.map((b) => [b.id, b.category]));
+    const esperado = {
+      'auth-verify-code': 'auth', 'auth-forgot-password': 'auth', 'auth-check-email': 'auth', 'auth-two-factor': 'auth',
+      'account-menu': 'account', 'account-sessions': 'account', 'org-switcher': 'account',
+      'activity-feed': 'activity', 'chat-thread': 'activity', 'notification-center': 'activity',
+      'kanban-board': 'data', 'table-filters': 'data',
+      'hold-to-confirm': 'interactions', 'undo-toast': 'interactions', 'file-upload': 'interactions',
+    };
+    for (const [id, cat] of Object.entries(esperado)) expect(categoria[id], id).toBe(cat);
+  });
+
+  it('templates de conta, confirmação e caixa de entrada existem nas duas línguas', () => {
+    for (const nome of ['account.html', 'verify.html', 'inbox.html']) {
+      for (const pasta of ['templates', 'templates/pt-BR']) {
+        expect(readFileSync(join(PACKAGE_ROOT, pasta, nome), 'utf8'), `${pasta}/${nome}`).toContain('<main');
+      }
+    }
+  });
+
+  it('classes do app.css saem no dist e valem na validação', () => {
+    const { classes } = carregarClasses(PACKAGE_ROOT);
+    const dist = readFileSync(join(PACKAGE_ROOT, 'dist', 'classes.txt'), 'utf8').split('\n');
+    for (const cls of ['kanban', 'kanban-card', 'chat-bubble', 'chat-message-own', 'chat-composer', 'notification-list', 'feed', 'hold-confirm', 'undo-timer']) {
+      expect(classes.has(cls), cls).toBe(true);
+      expect(dist, cls).toContain(cls);
+    }
+    expect(readFileSync(join(PACKAGE_ROOT, 'dist', 'blocks.css'), 'utf8')).toContain('.hold-confirm');
+  });
+
+  it('só tokens: nenhuma cor fixa no app.css', () => {
+    const semComentario = appCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(semComentario).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(/);
+  });
+
+  it('toda animação tem o seu bloco de menos movimento', () => {
+    const reduzido = [...appCss.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+    for (const cls of ['.hold-confirm', '.undo-timer']) expect(reduzido, cls).toContain(cls);
+  });
+});
+
 describe('validarHtml', () => {
   const classes = new Set(['btn', 'btn-primary']);
 
@@ -72,6 +117,12 @@ describe('validarHtml', () => {
     expect(validarHtml('x.html', '<p style="color: #ff0000">a</p>', classes).length).toBe(1);
     expect(validarHtml('x.html', '<p style="color: rgb(1 2 3)">a</p>', classes).length).toBe(1);
     expect(validarHtml('x.html', '<p style="color: oklch(0.5 0 0)">a</p>', classes).length).toBe(1);
+  });
+
+  it('barra id repetido e label sem campo', () => {
+    expect(validarHtml('x.html', '<input id="a"><input id="a">', classes)).toEqual(['x.html: id repetido "a"']);
+    expect(validarHtml('x.html', '<label for="b">B</label><input id="c">', classes)).toEqual(['x.html: <label for="b"> sem campo com esse id']);
+    expect(validarHtml('x.html', '<label for="c">C</label><input id="c">', classes)).toEqual([]);
   });
 
   it('barra travessão e meio-travessão', () => {

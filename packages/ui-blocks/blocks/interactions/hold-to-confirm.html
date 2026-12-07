@@ -1,0 +1,18 @@
+<!-- Hold to confirm: the fill runs only while the button is pressed (mouse, touch or the Space key) and resets on release.
+     The app runs the action on animationend: button.addEventListener('animationend', (e) => { if (e.pseudoElement === '::before') deleteWorkspace(); });
+     Change the time with --hold. With reduced motion the fill appears at once when the time is up. -->
+<section class="card" aria-labelledby="hold-confirm-title" style="border-color: var(--tk-danger)">
+  <div class="card-body stack">
+    <div class="stack stack-xs">
+      <h2 class="card-title" id="hold-confirm-title">Delete workspace</h2>
+      <p class="text-sm text-muted max-w-prose">Removes Studio Lume, its 1,284 customers and every invoice for all 8 members. Exports you already downloaded are not affected.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <button class="btn btn-danger hold-confirm" type="button" style="--hold: 1.5s" aria-describedby="hold-confirm-hint">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        Hold to delete
+      </button>
+      <p class="hint" id="hold-confirm-hint">Press and hold for 1.5 seconds. Let go to cancel.</p>
+    </div>
+  </div>
+</section>

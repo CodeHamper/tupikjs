@@ -1,0 +1,64 @@
+<section class="card" aria-labelledby="table-filters-title">
+  <div class="card-header flex-wrap">
+    <div>
+      <h2 class="card-title" id="table-filters-title">Customers</h2>
+      <p class="card-description">1,284 customers · 38 with open invoices</p>
+    </div>
+    <a class="btn btn-sm" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export CSV</a>
+  </div>
+  <form class="toolbar" role="search" aria-label="Filter customers">
+    <div class="input-icon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input class="input input-sm" type="search" name="q" placeholder="Search by name, email or tax ID" aria-label="Search customers">
+    </div>
+    <div class="cluster" role="group" aria-label="Status" style="--gap: .5rem">
+      <button class="chip" type="button" aria-pressed="true">All</button>
+      <button class="chip" type="button" aria-pressed="false">Active</button>
+      <button class="chip" type="button" aria-pressed="false">Overdue</button>
+      <button class="chip" type="button" aria-pressed="false">New this month</button>
+    </div>
+  </form>
+  <div class="cluster px-6 py-3 border-b text-sm" style="--gap: .5rem">
+    <span class="text-muted">Applied:</span>
+    <span class="chip" data-dismissible>City: Austin <button class="chip-remove" type="button" data-dismiss aria-label="Remove filter City: Austin"></button></span>
+    <span class="chip" data-dismissible>Spent over $1,000 <button class="chip-remove" type="button" data-dismiss aria-label="Remove filter Spent over $1,000"></button></span>
+    <button class="btn btn-link btn-xs" type="button">Clear all</button>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover">
+      <thead>
+        <tr><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Last order</th><th scope="col" class="text-right">Total spent</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="person"><span class="avatar avatar-sm">SL</span><span class="min-w-0"><span class="person-name block">Studio Lume</span><span class="person-meta block">hello@studiolume.com</span></span></div></td>
+          <td><span class="badge badge-success badge-dot">Active</span></td><td>Mar 12</td><td class="text-right num">$8,420.00</td>
+        </tr>
+        <tr>
+          <td><div class="person"><span class="avatar avatar-sm avatar-accent">ON</span><span class="min-w-0"><span class="person-name block">Oficina Norte</span><span class="person-meta block">contact@oficinanorte.com</span></span></div></td>
+          <td><span class="badge badge-danger badge-dot">Overdue</span></td><td>Feb 27</td><td class="text-right num">$3,115.50</td>
+        </tr>
+        <tr>
+          <td><div class="person"><span class="avatar avatar-sm avatar-neutral">CB</span><span class="min-w-0"><span class="person-name block">Casa Brisa Bakery</span><span class="person-meta block">orders@casabrisa.com</span></span></div></td>
+          <td><span class="badge badge-success badge-dot">Active</span></td><td>Mar 10</td><td class="text-right num">$2,760.00</td>
+        </tr>
+        <tr>
+          <td><div class="person"><span class="avatar avatar-sm">PA</span><span class="min-w-0"><span class="person-name block">Padaria Aurora</span><span class="person-meta block">finance@padariaaurora.com</span></span></div></td>
+          <td><span class="badge badge-info badge-dot">New</span></td><td>Mar 9</td><td class="text-right num">$1,190.00</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer justify-between flex-wrap">
+    <p class="text-sm text-muted">Showing 1 to 4 of 26</p>
+    <nav aria-label="Customer pages">
+      <div class="pagination">
+        <a class="page-link" href="#" aria-label="Previous page" aria-disabled="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+        <a class="page-link" href="#" aria-current="page" aria-label="Page 1">1</a>
+        <a class="page-link" href="#" aria-label="Page 2">2</a>
+        <a class="page-link" href="#" aria-label="Page 3">3</a>
+        <a class="page-link" href="#" aria-label="Next page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+      </div>
+    </nav>
+  </div>
+</section>

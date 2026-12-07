@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inbox · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Skip to content</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="App navigation">
+      <a class="sidebar-brand" href="dashboard.html">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="sidebar-section">
+        <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Home</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Customers</a>
+        <a class="sidebar-link" href="inbox.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5 5.5 5h13l2.5 8.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5.5Z"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/></svg>Inbox<span class="badge badge-brand">3</span></a>
+      </nav>
+      <nav class="sidebar-section">
+        <p class="sidebar-label">Account</p>
+        <a class="sidebar-link" href="account.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>My account</a>
+        <a class="sidebar-link" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+      </nav>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" aria-label="Open menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="dashboard.html">Home</a>
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <span aria-current="page">Inbox</span>
+        </nav>
+        <div class="cluster ml-auto" style="--gap: .25rem">
+          <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle aria-label="Toggle theme">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+          </button>
+          <details class="dropdown dropdown-end">
+            <summary class="btn btn-ghost btn-icon" aria-label="Account menu"><span class="avatar avatar-sm">CS</span></summary>
+            <div class="dropdown-menu" style="width: 16rem">
+              <div class="person p-2">
+                <span class="avatar">CS</span>
+                <span class="min-w-0"><span class="person-name block">Carla Souza</span><span class="person-meta block">carla@studiolume.com</span></span>
+              </div>
+              <div class="menu-divider"></div>
+              <a class="menu-item" href="account.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>My account</a>
+              <a class="menu-item" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+              <div class="menu-divider"></div>
+              <form method="post" action="login.html">
+                <button class="menu-item menu-item-danger" type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sign out</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main class="app-content" id="conteudo">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Inbox</h1>
+            <p class="page-description">2 new messages and 3 unread notifications.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4"/></svg>New message</button>
+          </div>
+        </div>
+
+        <div data-tabs>
+          <div class="tabs" role="tablist" aria-label="Inbox sections">
+            <button class="tab" role="tab" aria-selected="true" aria-controls="painel-mensagens" id="painel-mensagens-aba">Messages <span class="badge badge-brand">2</span></button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="painel-avisos" id="painel-avisos-aba">Notifications <span class="badge badge-brand">3</span></button>
+          </div>
+
+          <div role="tabpanel" id="painel-mensagens" aria-labelledby="painel-mensagens-aba">
+          <section class="card overflow-hidden" aria-labelledby="painel-mensagens-aba">
+            <div class="grid md:grid-cols-5">
+              <div class="hidden md:block md:col-span-2 border-r">
+                <div class="p-3 border-b">
+                  <div class="input-icon">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input class="input input-sm" type="search" placeholder="Search messages" aria-label="Search messages">
+                  </div>
+                </div>
+                <nav class="list list-interactive" aria-label="Conversations">
+                <a class="list-item px-4 bg-surface-2" href="#" aria-current="true">
+                  <span class="avatar avatar-sm">MA</span>
+                  <span class="list-item-main">
+                    <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Marina Alves</span><span class="text-xs text-subtle whitespace-nowrap">09:58</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate">Done. They already paid the first part.</span></span>
+                  </span>
+                </a>
+                <a class="list-item px-4" href="#">
+                  <span class="avatar avatar-sm avatar-accent">RM</span>
+                  <span class="list-item-main">
+                    <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Rafael Mendes</span><span class="text-xs text-subtle whitespace-nowrap">08:31</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate font-semibold text-fg">Can you check the March budget before Friday?</span><span class="badge badge-brand" aria-label="2 unread">2</span></span>
+                  </span>
+                </a>
+                <a class="list-item px-4" href="#">
+                  <span class="avatar avatar-sm avatar-neutral">JP</span>
+                  <span class="list-item-main">
+                    <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Júlia Prado</span><span class="text-xs text-subtle whitespace-nowrap">Yesterday</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate">Thanks! I already have access to the reports.</span></span>
+                  </span>
+                </a>
+                <a class="list-item px-4" href="#">
+                  <span class="avatar avatar-sm avatar-square">ON</span>
+                  <span class="list-item-main">
+                    <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Oficina Norte</span><span class="text-xs text-subtle whitespace-nowrap">Mar 12</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate">Could you resend the invoice with our new address?</span></span>
+                  </span>
+                </a>
+                </nav>
+              </div>
+
+              <div class="md:col-span-3 flex flex-col min-w-0">
+                <div class="card-header">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <a class="btn btn-ghost btn-icon md:hidden" href="#" aria-label="Back to conversations"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+                    <div class="person">
+                      <span class="avatar">MA<span class="avatar-status"></span></span>
+                      <span class="min-w-0"><span class="person-name block">Marina Alves</span><span class="person-meta block">Online · Studio Lume</span></span>
+                    </div>
+                  </div>
+                  <button class="btn btn-ghost btn-icon" type="button" aria-label="Conversation details"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+                </div>
+                <ol class="chat card-body flex-1" role="log" aria-label="Messages with Marina Alves">
+                  <li class="divider my-0">Today</li>
+                <li class="chat-message">
+                  <span class="avatar avatar-sm">MA</span>
+                  <div>
+                    <p class="chat-bubble">Hi Carla! The customer from invoice #1052 asked if they can pay in two parts.</p>
+                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                  </div>
+                </li>
+                <li class="chat-message">
+                  <span class="avatar avatar-sm">MA</span>
+                  <div>
+                    <p class="chat-bubble">Half now and half on April 10. Is that okay with you?</p>
+                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                  </div>
+                </li>
+                <li class="chat-message chat-message-own">
+                  <div>
+                    <p class="chat-bubble">Sure, that works. Send them the new link and keep the late fee off for this one.</p>
+                    <p class="chat-meta"><time datetime="09:44">09:44</time> · Read</p>
+                  </div>
+                </li>
+                <li class="chat-message">
+                  <span class="avatar avatar-sm">MA</span>
+                  <div>
+                    <p class="chat-bubble">Done. They already paid the first part.</p>
+                    <p class="chat-meta"><time datetime="09:58">09:58</time></p>
+                  </div>
+                </li>
+                </ol>
+                <form class="chat-composer">
+                  <button class="btn btn-ghost btn-icon" type="button" aria-label="Attach a file"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg></button>
+                  <label class="sr-only" for="mensagem">Message</label>
+                  <textarea class="textarea" id="mensagem" rows="1" placeholder="Write a message"></textarea>
+                  <button class="btn btn-primary btn-icon" type="submit" aria-label="Send message"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/></svg></button>
+                </form>
+              </div>
+            </div>
+          </section>
+          </div>
+
+          <div role="tabpanel" id="painel-avisos" aria-labelledby="painel-avisos-aba" hidden>
+          <section class="card max-w-3xl" aria-labelledby="titulo-avisos" data-tabs>
+            <div class="card-header">
+              <h2 class="card-title" id="titulo-avisos">Notifications</h2>
+              <button class="btn btn-ghost btn-sm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 5 5L18 6M12 16l1 1L23 6"/></svg>Mark all as read</button>
+            </div>
+            <div class="tabs px-6" role="tablist" aria-label="Filter notifications">
+              <button class="tab" role="tab" aria-selected="true" aria-controls="avisos-todos" id="avisos-todos-aba">All</button>
+              <button class="tab" role="tab" aria-selected="false" aria-controls="avisos-nao-lidos" id="avisos-nao-lidos-aba">Unread <span class="badge badge-brand">3</span></button>
+            </div>
+            <div class="pt-0" role="tabpanel" id="avisos-todos" aria-labelledby="avisos-todos-aba">
+              <ul class="list notification-list">
+                <li class="list-item" data-unread>
+                  <span class="avatar avatar-sm">MA</span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span><strong>Marina Alves</strong> mentioned you in <a href="#">Invoice #1052</a></p>
+                    <p class="text-xs text-subtle mt-1">12 min ago · Invoices</p>
+                    <p class="text-sm text-muted mt-2">"Carla, can you approve the split payment before noon?"</p>
+                  </div>
+                </li>
+                <li class="list-item" data-unread>
+                  <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span>3 invoices are due today, totaling <strong>$4,410.00</strong></p>
+                    <p class="text-xs text-subtle mt-1">1 hour ago · Reminders</p>
+                    <div class="cluster mt-3" style="--gap: .5rem"><button class="btn btn-primary btn-sm" type="button">Send reminders</button><a class="btn btn-sm" href="#">Review</a></div>
+                  </div>
+                </li>
+                <li class="list-item" data-unread>
+                  <span class="avatar avatar-accent avatar-sm">JP</span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span><strong>Júlia Prado</strong> accepted your invite to <strong>Studio Lume</strong></p>
+                    <p class="text-xs text-subtle mt-1">3 hours ago · Team</p>
+                  </div>
+                </li>
+                <li class="list-item">
+                  <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+                  <div class="list-item-main">
+                    <p class="text-sm">Bank statement reconciled: 27 entries matched</p>
+                    <p class="text-xs text-subtle mt-1">Yesterday · Cash</p>
+                  </div>
+                </li>
+                <li class="list-item">
+                  <span class="avatar avatar-sm">RM</span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><strong>Rafael Mendes</strong> replied to your comment on <a href="#">Q1 budget</a></p>
+                    <p class="text-xs text-subtle mt-1">Mar 12 · Reports</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div class="pt-0" role="tabpanel" id="avisos-nao-lidos" aria-labelledby="avisos-nao-lidos-aba" hidden>
+              <ul class="list notification-list">
+                <li class="list-item" data-unread>
+                  <span class="avatar avatar-sm">MA</span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span><strong>Marina Alves</strong> mentioned you in <a href="#">Invoice #1052</a></p>
+                    <p class="text-xs text-subtle mt-1">12 min ago · Invoices</p>
+                    <p class="text-sm text-muted mt-2">"Carla, can you approve the split payment before noon?"</p>
+                  </div>
+                </li>
+                <li class="list-item" data-unread>
+                  <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span>3 invoices are due today, totaling <strong>$4,410.00</strong></p>
+                    <p class="text-xs text-subtle mt-1">1 hour ago · Reminders</p>
+                    <div class="cluster mt-3" style="--gap: .5rem"><button class="btn btn-primary btn-sm" type="button">Send reminders</button><a class="btn btn-sm" href="#">Review</a></div>
+                  </div>
+                </li>
+                <li class="list-item" data-unread>
+                  <span class="avatar avatar-accent avatar-sm">JP</span>
+                  <div class="list-item-main">
+                    <p class="text-sm"><span class="sr-only">Unread: </span><strong>Júlia Prado</strong> accepted your invite to <strong>Studio Lume</strong></p>
+                    <p class="text-xs text-subtle mt-1">3 hours ago · Team</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div class="card-footer justify-between">
+              <p class="text-xs text-subtle">Older notifications are cleared after 90 days.</p>
+              <a class="btn btn-ghost btn-sm" href="account.html">Settings</a>
+            </div>
+          </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

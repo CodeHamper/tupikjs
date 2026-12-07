@@ -1,0 +1,93 @@
+<section class="section" aria-labelledby="kanban-board-title">
+  <div class="container">
+    <div class="page-header mb-6">
+      <div>
+        <h2 class="page-title" id="kanban-board-title">Spring launch</h2>
+        <p class="page-description">10 tasks · 4 people · Due March 31</p>
+      </div>
+      <div class="page-actions">
+        <div class="avatar-group" aria-label="4 people on this board"><span class="avatar avatar-sm">CS</span><span class="avatar avatar-sm avatar-accent">RM</span><span class="avatar avatar-sm avatar-neutral">JP</span><span class="avatar avatar-sm">MA</span></div>
+        <button class="btn btn-primary btn-sm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New task</button>
+      </div>
+    </div>
+    <div class="kanban">
+      <section class="kanban-column" aria-label="To do, 3 tasks">
+        <header class="kanban-header"><span class="badge badge-dot">To do</span><span class="text-xs text-subtle font-medium">3</span></header>
+        <ul class="kanban-cards">
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Content</span></div>
+            <a class="kanban-card-title" href="#">Write the March newsletter</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 18</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>2<span class="sr-only"> comments</span></span></span><span class="avatar avatar-xs" title="Carla Souza" role="img" aria-label="Assigned to Carla Souza">CS</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Design</span></div>
+            <a class="kanban-card-title" href="#">Collect photos of the new menu</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 20</span></span><span class="avatar avatar-accent avatar-xs" title="Rafael Mendes" role="img" aria-label="Assigned to Rafael Mendes">RM</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Finance</span><span class="chip">Legal</span></div>
+            <a class="kanban-card-title" href="#">Review supplier contract with Casa Brisa</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 22</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>4<span class="sr-only"> comments</span></span></span><span class="avatar avatar-neutral avatar-xs" title="Júlia Prado" role="img" aria-label="Assigned to Júlia Prado">JP</span></div>
+          </li>
+        </ul>
+        <button class="btn btn-ghost btn-sm btn-block" type="button" aria-label="Add task to To do"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add task</button>
+      </section>
+      <section class="kanban-column" aria-label="In progress, 2 tasks">
+        <header class="kanban-header"><span class="badge badge-info badge-dot">In progress</span><span class="text-xs text-subtle font-medium">2</span></header>
+        <ul class="kanban-cards">
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Design</span><span class="chip">Web</span></div>
+            <a class="kanban-card-title" href="#">Website refresh: home and pricing pages</a>
+            <div class="progress" role="progressbar" aria-valuenow="60" aria-valuemin="0" aria-valuemax="100" aria-label="Website refresh: home and pricing pages: 60% done" style="--value: 60%; --h: .25rem"></div>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 15</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>7<span class="sr-only"> comments</span></span></span><span class="avatar avatar-accent avatar-xs" title="Rafael Mendes" role="img" aria-label="Assigned to Rafael Mendes">RM</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Finance</span></div>
+            <a class="kanban-card-title" href="#">Set up automatic payment reminders</a>
+            <div class="progress" role="progressbar" aria-valuenow="30" aria-valuemin="0" aria-valuemax="100" aria-label="Set up automatic payment reminders: 30% done" style="--value: 30%; --h: .25rem"></div>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 16</span></span><span class="avatar avatar-xs" title="Carla Souza" role="img" aria-label="Assigned to Carla Souza">CS</span></div>
+          </li>
+        </ul>
+        <button class="btn btn-ghost btn-sm btn-block" type="button" aria-label="Add task to In progress"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add task</button>
+      </section>
+      <section class="kanban-column" aria-label="Review, 2 tasks">
+        <header class="kanban-header"><span class="badge badge-warning badge-dot">Review</span><span class="text-xs text-subtle font-medium">2</span></header>
+        <ul class="kanban-cards">
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Sales</span></div>
+            <a class="kanban-card-title" href="#">Price list for the autumn season</a>
+            <div class="progress" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" aria-label="Price list for the autumn season: 90% done" style="--value: 90%; --h: .25rem"></div>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-danger"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Today</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>3<span class="sr-only"> comments</span></span></span><span class="avatar avatar-xs" title="Marina Alves" role="img" aria-label="Assigned to Marina Alves">MA</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Team</span></div>
+            <a class="kanban-card-title" href="#">Onboarding guide for new staff</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 17</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>1<span class="sr-only"> comments</span></span></span><span class="avatar avatar-neutral avatar-xs" title="Júlia Prado" role="img" aria-label="Assigned to Júlia Prado">JP</span></div>
+          </li>
+        </ul>
+        <button class="btn btn-ghost btn-sm btn-block" type="button" aria-label="Add task to Review"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add task</button>
+      </section>
+      <section class="kanban-column" aria-label="Done, 3 tasks">
+        <header class="kanban-header"><span class="badge badge-success badge-dot">Done</span><span class="text-xs text-subtle font-medium">3</span></header>
+        <ul class="kanban-cards">
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Finance</span></div>
+            <a class="kanban-card-title" href="#">Close February books</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 3</span></span><span class="avatar avatar-xs" title="Carla Souza" role="img" aria-label="Assigned to Carla Souza">CS</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Finance</span></div>
+            <a class="kanban-card-title" href="#">Fix tax ID on 12 old invoices</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 5</span><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z"/></svg>2<span class="sr-only"> comments</span></span></span><span class="avatar avatar-xs" title="Marina Alves" role="img" aria-label="Assigned to Marina Alves">MA</span></div>
+          </li>
+          <li class="kanban-card">
+            <div class="cluster" style="--gap: .375rem"><span class="chip">Admin</span></div>
+            <a class="kanban-card-title" href="#">Order business cards</a>
+            <div class="cluster cluster-between"><span class="cluster" style="--gap: .75rem"><span class="flex items-center gap-1 text-xs text-muted"><svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="sr-only">Due </span>Mar 6</span></span><span class="avatar avatar-accent avatar-xs" title="Rafael Mendes" role="img" aria-label="Assigned to Rafael Mendes">RM</span></div>
+          </li>
+        </ul>
+        <button class="btn btn-ghost btn-sm btn-block" type="button" aria-label="Add task to Done"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add task</button>
+      </section>
+    </div>
+  </div>
+</section>

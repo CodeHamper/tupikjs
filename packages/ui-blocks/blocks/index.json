@@ -308,6 +308,62 @@
     "height": 720
   },
   {
+    "id": "auth-verify-code",
+    "category": "auth",
+    "title": {
+      "en": "Verify code",
+      "pt": "Confirmar código"
+    },
+    "description": {
+      "en": "Six-digit code in two groups of three, with a resend timer.",
+      "pt": "Código de seis dígitos em dois grupos de três, com prazo para reenviar."
+    },
+    "file": "auth/auth-verify-code.html",
+    "height": 700
+  },
+  {
+    "id": "auth-forgot-password",
+    "category": "auth",
+    "title": {
+      "en": "Forgot password",
+      "pt": "Esqueci a senha"
+    },
+    "description": {
+      "en": "Email field that sends a reset link, with a way back to sign in.",
+      "pt": "Campo de e-mail que envia o link para trocar a senha, com volta para a entrada."
+    },
+    "file": "auth/auth-forgot-password.html",
+    "height": 560
+  },
+  {
+    "id": "auth-check-email",
+    "category": "auth",
+    "title": {
+      "en": "Check your email",
+      "pt": "Confira seu e-mail"
+    },
+    "description": {
+      "en": "Confirmation after sending a link, with resend and a button for the email app.",
+      "pt": "Confirmação depois de enviar um link, com reenvio e botão para o app de e-mail."
+    },
+    "file": "auth/auth-check-email.html",
+    "height": 560
+  },
+  {
+    "id": "auth-two-factor",
+    "category": "auth",
+    "title": {
+      "en": "Two-step verification",
+      "pt": "Verificação em duas etapas"
+    },
+    "description": {
+      "en": "Authenticator code, trust this browser and backup options.",
+      "pt": "Código do app autenticador, confiar neste navegador e opções de reserva."
+    },
+    "file": "auth/auth-two-factor.html",
+    "height": 720
+  },
+  {
     "id": "dashboard-stats",
     "category": "dashboard",
     "title": {
@@ -404,6 +460,160 @@
     },
     "file": "settings/settings-danger.html",
     "height": 250
+  },
+  {
+    "id": "account-menu",
+    "category": "account",
+    "title": {
+      "en": "Account menu",
+      "pt": "Menu da conta"
+    },
+    "description": {
+      "en": "Avatar button that opens name, email, account links and sign out.",
+      "pt": "Botão com avatar que abre nome, e-mail, links da conta e sair."
+    },
+    "file": "account/account-menu.html",
+    "height": 460
+  },
+  {
+    "id": "account-sessions",
+    "category": "account",
+    "title": {
+      "en": "Active sessions",
+      "pt": "Sessões ativas"
+    },
+    "description": {
+      "en": "Devices signed in, with place, last activity, this device and sign out.",
+      "pt": "Aparelhos conectados, com local, última atividade, este aparelho e sair."
+    },
+    "file": "account/account-sessions.html",
+    "height": 470
+  },
+  {
+    "id": "org-switcher",
+    "category": "account",
+    "title": {
+      "en": "Organization switcher",
+      "pt": "Troca de organização"
+    },
+    "description": {
+      "en": "Menu with your organizations, the current one checked and a create action.",
+      "pt": "Menu com suas organizações, a atual marcada e a ação de criar."
+    },
+    "file": "account/org-switcher.html",
+    "height": 430
+  },
+  {
+    "id": "activity-feed",
+    "category": "activity",
+    "title": {
+      "en": "Activity feed",
+      "pt": "Feed de atividade"
+    },
+    "description": {
+      "en": "Who did what, with avatars, a connecting line, a comment and attachments.",
+      "pt": "Quem fez o quê, com avatares, linha entre os itens, comentário e anexos."
+    },
+    "file": "activity/activity-feed.html",
+    "height": 640
+  },
+  {
+    "id": "chat-thread",
+    "category": "activity",
+    "title": {
+      "en": "Message thread",
+      "pt": "Conversa"
+    },
+    "description": {
+      "en": "Chat bubbles for both sides, a day divider and a message composer.",
+      "pt": "Balões dos dois lados, divisor do dia e campo para escrever."
+    },
+    "file": "activity/chat-thread.html",
+    "height": 620
+  },
+  {
+    "id": "notification-center",
+    "category": "activity",
+    "title": {
+      "en": "Notification center",
+      "pt": "Central de avisos"
+    },
+    "description": {
+      "en": "All and Unread tabs, unread marks, inline actions and mark all as read.",
+      "pt": "Abas Todos e Não lidos, marca de não lido, ações no item e marcar tudo como lido."
+    },
+    "file": "activity/notification-center.html",
+    "height": 720
+  },
+  {
+    "id": "kanban-board",
+    "category": "data",
+    "title": {
+      "en": "Kanban board",
+      "pt": "Quadro kanban"
+    },
+    "description": {
+      "en": "Four columns with counts, labeled cards, progress and assignees; scrolls sideways on phones.",
+      "pt": "Quatro colunas com contagem, cartões com etiquetas, progresso e responsáveis; rola de lado no celular."
+    },
+    "file": "data/kanban-board.html",
+    "height": 820
+  },
+  {
+    "id": "table-filters",
+    "category": "data",
+    "title": {
+      "en": "Table with filters",
+      "pt": "Tabela com filtros"
+    },
+    "description": {
+      "en": "Search, status chips, removable applied filters, table and pagination.",
+      "pt": "Busca, chips de status, filtros aplicados removíveis, tabela e paginação."
+    },
+    "file": "data/table-filters.html",
+    "height": 640
+  },
+  {
+    "id": "hold-to-confirm",
+    "category": "interactions",
+    "title": {
+      "en": "Hold to confirm",
+      "pt": "Segurar para confirmar"
+    },
+    "description": {
+      "en": "Danger button that fills while held, so a click alone never deletes.",
+      "pt": "Botão de perigo que se preenche enquanto é segurado: um clique só não apaga nada."
+    },
+    "file": "interactions/hold-to-confirm.html",
+    "height": 260
+  },
+  {
+    "id": "undo-toast",
+    "category": "interactions",
+    "title": {
+      "en": "Undo after delete",
+      "pt": "Desfazer depois de apagar"
+    },
+    "description": {
+      "en": "Toast with an Undo button and a countdown bar instead of a confirm dialog.",
+      "pt": "Aviso com botão Desfazer e barra de contagem no lugar da caixa de confirmação."
+    },
+    "file": "interactions/undo-toast.html",
+    "height": 360
+  },
+  {
+    "id": "file-upload",
+    "category": "interactions",
+    "title": {
+      "en": "File upload",
+      "pt": "Envio de arquivos"
+    },
+    "description": {
+      "en": "Dropzone with files uploading, finished and rejected.",
+      "pt": "Área de soltar com arquivos enviando, concluídos e recusados."
+    },
+    "file": "interactions/file-upload.html",
+    "height": 640
   },
   {
     "id": "empty-state",

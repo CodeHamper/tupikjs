@@ -17,7 +17,10 @@
         </div>
         <div class="field">
           <label class="label" for="auth-card-password">Password <span class="label-optional">8+ characters</span></label>
-          <input class="input" id="auth-card-password" type="password" autocomplete="new-password" required>
+          <div class="password">
+            <input class="input" id="auth-card-password" type="password" autocomplete="new-password" minlength="8" required>
+            <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Show password"></button>
+          </div>
         </div>
         <label class="choice">
           <input class="checkbox" type="checkbox" required>

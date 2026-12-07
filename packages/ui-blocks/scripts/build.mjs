@@ -1,11 +1,11 @@
 // @ts-check
 // Valida o pacote (templates, blocos e index.json) e gera o CSS dos padrões de
-// marketing: copia src/blocks.css para dist/blocks.css e lista as classes em
+// marketing e das peças de aplicativo: junta src/blocks.css e src/app.css em dist/blocks.css e lista as classes em
 // dist/classes.txt. Os blocos/templates HTML são o conteúdo, sem geração.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PACKAGE_ROOT, validarPacote } from '../src/validate.mjs';
+import { CSS_FILES, PACKAGE_ROOT, validarPacote } from '../src/validate.mjs';
 
 /** Classes definidas no blocks.css (sem comentários nem os falsos positivos de data URI SVG). @param {string} css @returns {string[]} */
 export function classesDoBlocksCss(css) {
@@ -22,14 +22,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`ui-blocks: ${erros.length} problema(s):\n  ${erros.join('\n  ')}`);
     process.exit(1);
   }
-  const css = readFileSync(join(PACKAGE_ROOT, 'src', 'blocks.css'), 'utf8');
+  const css = CSS_FILES.map((arquivo) => readFileSync(join(PACKAGE_ROOT, 'src', arquivo), 'utf8')).join('\n');
   const classes = classesDoBlocksCss(css);
   const dist = join(PACKAGE_ROOT, 'dist');
   mkdirSync(dist, { recursive: true });
   writeFileSync(join(dist, 'blocks.css'), `@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;\n\n@layer tk.components {\n${css}\n}\n`);
   writeFileSync(
     join(dist, 'classes.txt'),
-    `# @tupik/ui-blocks: classes dos padrões de marketing (gerado pelo build a partir de src/blocks.css).\n${classes.join('\n')}\n`,
+    `# @tupik/ui-blocks: classes dos padrões de marketing (gerado pelo build a partir de src/blocks.css e src/app.css).\n${classes.join('\n')}\n`,
   );
   console.log(`ui-blocks: templates e blocos validados; dist/blocks.css (${classes.length} classes)`);
 }
