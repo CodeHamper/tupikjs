@@ -3,7 +3,6 @@ import { definePage, notFound } from '@tupik/pages';
 import { z } from 'zod';
 import { l } from '@site-data/i18n';
 import { uiDocMdHref, uiDocs, uiGroups, type UiDocPage, type UiGroup } from '@site-data/ui';
-import { uiPageMarkdown } from '@site-lib/ui-page-markdown';
 import { T } from '../../../components/shell/T.js';
 import { UiBlocks } from '../../../components/ui-docs/UiBlocks.js';
 import { UiDocShell } from '../../../components/ui-docs/UiDocShell.js';
@@ -20,28 +19,6 @@ const UiDocProps = classify(
 );
 
 type UiDocData = z.infer<typeof UiDocProps>;
-
-const DOCS_PREFIX = '/ui/docs/';
-const MARKDOWN_SUFFIX = '.md';
-const PT_MARKDOWN_SUFFIX = '.pt-BR.md';
-
-type DocsRequest =
-  | { readonly kind: 'page'; readonly slug: string }
-  | { readonly kind: 'markdown'; readonly slug: string; readonly lang: 'en' | 'pt-BR' };
-
-/** Read a single-segment docs request: a page slug or its Markdown twin. */
-function readRequest(pathname: string): DocsRequest | undefined {
-  if (!pathname.startsWith(DOCS_PREFIX)) return undefined;
-  const file = pathname.slice(DOCS_PREFIX.length);
-  if (file.endsWith(MARKDOWN_SUFFIX)) {
-    const lang = file.endsWith(PT_MARKDOWN_SUFFIX) ? 'pt-BR' : 'en';
-    const suffix = lang === 'pt-BR' ? PT_MARKDOWN_SUFFIX : MARKDOWN_SUFFIX;
-    const slug = file.slice(0, -suffix.length);
-    return slug.length > 0 && !slug.includes('/') ? { kind: 'markdown', slug, lang } : undefined;
-  }
-  const slug = file.replace(/\/+$/, '');
-  return slug.length > 0 && !slug.includes('/') ? { kind: 'page', slug } : undefined;
-}
 
 function resolveDoc(slug: string): { slug: string; doc: UiDocPage; group?: UiGroup } | undefined {
   const doc = uiDocs.find((entry) => entry.slug === slug);
@@ -70,23 +47,8 @@ function UiDoc({ doc }: UiDocData) {
 export default definePage({
   access: 'public',
   props: UiDocProps,
-  prerender: () => uiDocs.map(({ slug }) => ({ file: slug })),
-  load: (ctx) => {
-    const url = new URL(ctx.req.url);
-    const request = readRequest(url.pathname);
-    if (request === undefined) return notFound();
-    if (request.kind === 'markdown') {
-      const doc = uiDocs.find((entry) => entry.slug === request.slug);
-      if (doc === undefined) return notFound();
-      return new Response(uiPageMarkdown(doc, request.lang), {
-        headers: { 'content-type': 'text/markdown; charset=utf-8' },
-      });
-    }
-    if (!url.pathname.endsWith('/')) {
-      return new Response(null, { status: 308, headers: { location: `${url.pathname}/${url.search}` } });
-    }
-    return resolveDoc(request.slug) ?? notFound();
-  },
+  prerender: () => uiDocs.map(({ slug }) => ({ slug })),
+  load: (ctx) => resolveDoc(ctx.params['slug'] ?? '') ?? notFound(),
   title: (props) => `${props.doc.title.en} · Tupik UI`,
   head: (props) => ({
     ...pageHead({

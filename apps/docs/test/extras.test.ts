@@ -70,12 +70,12 @@ describe('generated files', () => {
     }
   });
 
-  it('lists every Markdown and llms file in the extras paths', () => {
+  it('keeps the Markdown twins out of the extras paths and lists the llms files', () => {
     const paths = extrasPaths();
     expect(new Set(paths).size).toBe(paths.length);
     for (const doc of uiDocs) {
-      expect(paths).toContain(uiDocMdHref(doc.slug));
-      expect(paths).toContain(uiDocMdHref(doc.slug, 'pt-BR'));
+      expect(paths).not.toContain(uiDocMdHref(doc.slug));
+      expect(paths).not.toContain(uiDocMdHref(doc.slug, 'pt-BR'));
     }
     expect(paths).toEqual(expect.arrayContaining(['/metrics/', '/ui/llms.txt', '/ui/llms-full.txt', '/ui/AGENTS.md']));
   });

@@ -6,7 +6,9 @@ import type { PageAssets } from '@tupik/pages';
 import { createSite } from '../src/site.js';
 import indexPage from '../src/pages/index.js';
 import docsPage from '../src/pages/docs/[...path].js';
-import uiDocPage from '../src/pages/ui/docs/[...file].js';
+import uiDocPage from '../src/pages/ui/docs/[slug].js';
+import uiDocMarkdown from '../src/pages/ui/docs/[slug].md.js';
+import uiDocMarkdownPt from '../src/pages/ui/docs/[slug].pt-BR.md.js';
 import metricsPage from '../src/pages/metrics.js';
 import { buildMetrics } from '../src/lib/metrics.js';
 import downloads from '../src/data/downloads.json';
@@ -19,7 +21,9 @@ const PAGES = {
   '/pages/index.tsx': indexPage,
   '/pages/docs/[...path].tsx': docsPage,
   '/pages/docs/_layout.tsx': docsLayout,
-  '/pages/ui/docs/[...file].tsx': uiDocPage,
+  '/pages/ui/docs/[slug].tsx': uiDocPage,
+  '/pages/ui/docs/[slug].md.tsx': uiDocMarkdown,
+  '/pages/ui/docs/[slug].pt-BR.md.tsx': uiDocMarkdownPt,
   '/pages/metrics.tsx': metricsPage,
   '/pages/_layout.tsx': layout,
   '/pages/_404.tsx': notFoundPage,

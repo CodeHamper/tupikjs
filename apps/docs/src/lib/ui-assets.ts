@@ -72,12 +72,9 @@ const UI_FILES: readonly (readonly [string, string])[] = [
   ['@tupik/ui-blocks/css', 'blocks.css'],
 ];
 
-/** `tokens.css` has no subpath export; it lives next to the package manifest. */
-const TOKENS_FILE = join(packageRoot('@tupik/ui'), 'dist', 'tokens.css');
-
 /** Package files by public name under `/ui/assets/`. */
 export const ASSET_BODIES: Readonly<Record<string, AssetBody>> = Object.fromEntries([
-  ['tokens.css', { body: read(TOKENS_FILE), type: contentType('tokens.css') }],
+  ['tokens.css', { body: read(require.resolve('@tupik/ui/tokens')), type: contentType('tokens.css') }],
   ...UI_FILES.map(([specifier, publicName]) => [
     publicName,
     { body: read(require.resolve(specifier)), type: contentType(publicName) },
