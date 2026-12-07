@@ -10,7 +10,12 @@ import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', '..');
 if (!process.argv.includes('--sync-only')) {
+  // The site installs the published @tupik/* from npm: `changeset version` would point it at versions this
+  // release has not published yet, which no lockfile can resolve. It moves to them in its own pull request.
+  const docsManifest = join(root, 'apps', 'docs', 'package.json');
+  const docsBefore = readFileSync(docsManifest, 'utf8');
   execFileSync('pnpm', ['exec', 'changeset', 'version'], { cwd: root, stdio: 'inherit' });
+  writeFileSync(docsManifest, docsBefore);
 }
 
 const versionOf = (dir) => JSON.parse(readFileSync(join(root, 'packages', dir, 'package.json'), 'utf8')).version;
