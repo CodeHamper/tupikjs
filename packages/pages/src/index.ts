@@ -1,6 +1,8 @@
 import { createModule } from '@tupik/core';
 import type { Handler, ModuleBuilder, RouteSchema, SchemaConverter } from '@tupik/core';
 import { DEFAULT_FORM_LIMIT } from './action.js';
+import { registerAffixGroup } from './dispatch.js';
+import type { RouteEntry } from './dispatch.js';
 import { layoutsFor, specialFiles } from './layouts.js';
 import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
@@ -9,7 +11,8 @@ import type { PrerenderTarget, StaticPaths } from './prerender.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
 import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
 import type { DocumentParts, PageAssets, PageHead, Prefetch } from './render.js';
-import { pageRoutes, relativeTo } from './routes.js';
+import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
+import type { PageRoute } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
 import type { PageHandlers, ServeSettings } from './serve.js';
 import { sitemapFile, validateSitemapOrigin } from './sitemap.js';
@@ -21,6 +24,7 @@ export type {
   DataPage,
   FormState,
   Layout,
+  LayoutOptions,
   LayoutPage,
   LayoutProps,
   LoaderResult,
@@ -157,11 +161,17 @@ export function createPages(options: PagesOptions): PagesModule {
     registerBuildFiles((pages) => [sitemapFile(origin, pages)]);
   }
 
-  for (const { file, pattern } of routes) {
+  const entryOf = (route: PageRoute): RouteEntry => {
+    const file = route.file;
     const page = pageOf(options.pages[file], file);
-    const wildcard = pattern.includes('*');
-    const wildcardParam = wildcard ? pattern.slice(pattern.indexOf('*') + 1) : undefined;
+    const wildcard = route.pattern.includes('*');
+    const wildcardParam = wildcard ? route.pattern.slice(route.pattern.indexOf('*') + 1) : undefined;
     const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings, wildcardParam);
+    return { route, page, handlers };
+  };
+  const registerPage = ({ route, page, handlers }: RouteEntry): void => {
+    const { pattern } = route;
+    const wildcard = pattern.includes('*');
     const canonicalPattern = wildcard ? pattern : canonicalPath(pattern, trailingSlash);
     const otherPattern = wildcard
       ? null
@@ -190,7 +200,24 @@ export function createPages(options: PagesOptions): PagesModule {
       const post = (ctx: PageContext): Response | Promise<Response> => canonicalRedirect(ctx, trailingSlash) ?? handlers.post!(ctx);
       module.post(canonicalPattern, { access: page.action?.access ?? page.access, handler: post } as never);
     }
-    if (page.prerender !== undefined && page.prerender !== false) prerender.push({ pattern, prerender: page.prerender });
+  };
+  const groups = new Map<string, RouteEntry[]>();
+  for (const route of routes) {
+    const entry = entryOf(route);
+    const group = groups.get(route.pattern);
+    if (group === undefined) groups.set(route.pattern, [entry]);
+    else group.push(entry);
+  }
+  for (const group of groups.values()) {
+    const first = group[0];
+    if (first === undefined) continue;
+    if (group.length === 1 && isPureRoute(first.route)) registerPage(first);
+    else registerAffixGroup({ module, entries: group, trailingSlash, canonicalRedirect: (ctx) => canonicalRedirect(ctx, trailingSlash) });
+    for (const { route, page } of group) {
+      if (page.prerender !== undefined && page.prerender !== false) {
+        prerender.push({ pattern: route.pattern, urlPattern: route.urlPattern, prerender: page.prerender });
+      }
+    }
   }
   registerPrerender(prerender, trailingSlash);
 

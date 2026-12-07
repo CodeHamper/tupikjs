@@ -16,6 +16,7 @@ npm install @tupik/ui
 
 ```js
 import '@tupik/ui/css';   // dist/ui.css
+import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
 import '@tupik/ui/js';    // dist/ui.js (optional behaviors)
 ```
 
@@ -45,7 +46,7 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
 
 ## Cascade layers
 

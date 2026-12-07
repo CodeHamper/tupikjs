@@ -2622,11 +2622,13 @@ export default definePage({
 - `styles` adds a `<link rel="stylesheet">` after the global `assets.styles`.
 - `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`.
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
-  with `rel` validated `/^[a-z][a-z0-9 -]*$/`.
+  with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
+  `preload` and a `stylesheet` for one URL are different links.
 - `scripts` is only allowed in the global `createPages({ head })`: `{ src, type?: 'module' }` or `{ inline }`; an
   `inline` script has every `</` written as `<\/`. A page head that declares `scripts` is rejected.
-- Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/`; `definePage` rejects others, and a
-  function result is validated when the page renders.
+- Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
+  event handler would run as script); `definePage` rejects others, and a function result is validated when the page
+  renders.
 - A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs`.
 
 ## Global head and `<html>` attributes
@@ -2646,9 +2648,13 @@ const pages = createPages({
 ```
 
 - `createPages({ htmlAttrs })` is the global equivalent of `PageHead.htmlAttrs`; it is merged with the page one, and
-  the page wins. A `lang` in the page head wins over the global one and over `createPages({ lang })`.
-- `createPages({ head })` is a `PageHead` applied to every page. `description` and `canonical` from the page win; `alternates`,
-  `meta`, `styles`, `links` and `scripts` sum, global first.
+  the page wins. A `lang` in the page head wins over the global one and over `createPages({ lang })`. The same name
+  rules apply: names starting with `on` are refused.
+- `createPages({ head })` is a `PageHead` applied to every page. `description` and `canonical` from the page win;
+  layout heads (`defineLayout(Component, { head })`) sit between the global head and the page head. `alternates`,
+  `meta`, `styles` and `links` accumulate in order (global, outer layouts, inner layouts, page); a repeated meta key
+  keeps the later value in place, a repeated style URL is dropped, and a link with the same `rel` and `href` is
+  replaced by the later one in place. `scripts` remains global-only.
 - `scripts` is only accepted here, because it is application code rather than page data.
 
 ## CSS in an app
@@ -2688,11 +2694,19 @@ Extensions `.tsx .jsx .ts .js .mts .mjs`. Static routes sort before params befor
 | `pages/users/index.tsx` | `/users` |
 | `pages/users/[id].tsx` | `/users/:id` |
 | `pages/docs/[...path].tsx` | `/docs/*path` (wildcard, last segment only) |
+| `pages/docs/[slug].md.tsx` | `/docs/:slug.md` (literal suffix in the same segment) |
+| `pages/docs/[slug].pt-BR.md.tsx` | `/docs/:slug.pt-BR.md` (longest suffix wins) |
+| `pages/og-[id].png.tsx` | `/og-:id.png` (literal prefix and suffix) |
 | `pages/users/[id]/posts.tsx` | `/users/:id/posts` |
 | `pages/_layout.tsx` | layout of the folder (`defineLayout`), not a route |
 | `pages/_404.tsx`, `pages/_500.tsx` | error pages, not routes |
 | `pages/_components/*` | **not routes** (`_`-prefixed skipped) |
 | `pages/(marketing)/about.tsx` | `/about` (route group `(…)` skipped in URL) |
+
+A segment can mix literal text with **one** `[param]`, never a wildcard (`[slug].md`, `og-[id].png`). Files that share
+the router pattern (`[slug]`, `[slug].md`, `[slug].pt-BR.md`) are dispatched to the most specific suffix, then prefix,
+and the bare parameter last; a value that matches none answers 404. The parameter the page receives has the literal
+affixes removed. An extension path keeps its shape and never gains a trailing slash.
 
 ## Islands
 
@@ -2734,11 +2748,20 @@ export default defineLayout(({ children, page }) => (
     {children}
   </main>
 ));
+// or a layout that also contributes head tags:
+export default defineLayout(Main, {
+  head: (page) => ({ styles: [`/layout${page.path}.css`] }),
+});
 ```
 
 - `page` is `{ title, path, params, props }`: the resolved title, the request path, the route params and the
   loader output already cut to the props schema (`{}` for a static page). Layouts that only use `children` keep
   working unchanged.
+- `defineLayout(Component, { head })` accepts a fixed `PageHead` or `(page) => PageHead`, with the same `page` the
+  component receives. Heads merge global → outer layout → inner layout → page: `styles` and `links` accumulate in
+  that order; a repeated style URL is dropped, and a link with the same `rel` and `href` is replaced by the later one
+  in place. The page wins `description`, `canonical`, a repeated `meta` key and `htmlAttrs`. The same validation
+  applies, and `scripts` is rejected in a layout head.
 - A `_layout.tsx` without a `defineLayout` default export is a plain shared component and is not applied.
 - `pages/_404.tsx` renders for `notFound()` in a loader or action and, with `app.register(pages).notFound(pages.notFound)`,
   for unknown URLs a browser asks for (`Accept: text/html`). API clients still get the JSON 404.
@@ -2784,12 +2807,15 @@ browsers ignore them. Under a CSP, speculation rules need `script-src 'inline-sp
 ```tsx
 export default definePage({ access: 'public', prerender: true, component: About });
 // dynamic: prerender: () => [{ slug: 'hello' }, { slug: 'world' }]
+// with a suffix: pages/docs/[slug].md.tsx writes /docs/hello.md for { slug: 'hello' }
 ```
 
 After `vite build`, the plugin imports the server bundle and writes each prerendered page to
 `dist/client/<path>/index.html`. `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
 pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ prerender: true })` for Workers when
 the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
+A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
+every path before it fetches, so a path with a `..` segment never reaches the app.
 
 ## Static files and `404.html`
 
@@ -2941,7 +2967,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`. |
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
-| `defineLayout(C)` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`. |
+| `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
@@ -3237,6 +3263,7 @@ npm install @tupik/ui
 
 ```js
 import '@tupik/ui/css';   // dist/ui.css
+import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
 import '@tupik/ui/js';    // dist/ui.js (optional behaviors)
 ```
 
@@ -3266,7 +3293,7 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
 
 ## Cascade layers
 

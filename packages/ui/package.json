@@ -37,6 +37,7 @@
   "exports": {
     ".": "./dist/ui.css",
     "./css": "./dist/ui.css",
+    "./tokens": "./dist/tokens.css",
     "./min": "./dist/ui.min.css",
     "./js": "./dist/ui.js",
     "./classes": "./dist/classes.txt",
