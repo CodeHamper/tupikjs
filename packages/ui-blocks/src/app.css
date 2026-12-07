@@ -1,0 +1,145 @@
+/* Peças de aplicativo: quadro kanban, conversa, central de avisos, feed de atividade,
+   botão de segurar para confirmar e contagem do desfazer. Saem junto com os padrões de
+   marketing em dist/blocks.css; as cores são só tokens --tk-*. */
+
+/* Quadro kanban: colunas lado a lado; em tela estreita a faixa rola na horizontal.
+   <div class="kanban"><section class="kanban-column"><header class="kanban-header">…</header><ul class="kanban-cards"><li class="kanban-card">…</li></ul></section></div> */
+.kanban {
+  position: relative; /* prende os sr-only dos cartões dentro da área que rola */
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(min(15rem, 80vw), 1fr);
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+.kanban-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+  scroll-snap-align: start;
+}
+.kanban-header { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.25rem 0; font-size: var(--tk-fs-sm); font-weight: 600; }
+.kanban-header > :last-child { margin-left: auto; }
+.kanban-cards { display: grid; gap: 0.5rem; }
+.kanban-card {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  font-size: var(--tk-fs-sm);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  box-shadow: var(--tk-shadow-xs);
+  transition: border-color var(--tk-duration), box-shadow var(--tk-duration);
+}
+.kanban-card:hover { border-color: var(--tk-border-strong); box-shadow: var(--tk-shadow-sm); }
+.kanban-card-title { font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* Conversa: <div role="log" aria-label="…"><ol class="chat"><li class="chat-message">avatar + <div><p class="chat-bubble">…</p>
+   <p class="chat-meta">…</p></div></li></ol></div>. O role="log" fica no invólucro para a lista continuar lista.
+   A mensagem de quem está usando o app leva também chat-message-own. */
+.chat { display: flex; flex-direction: column; gap: 1rem; }
+.chat-message { display: flex; align-items: flex-start; gap: 0.5rem; max-width: min(34rem, 88%); }
+.chat-message > div { display: grid; gap: 0.25rem; min-width: 0; }
+.chat-message-own { flex-direction: row-reverse; margin-left: auto; }
+.chat-message-own > div { justify-items: end; }
+.chat-bubble {
+  padding: 0.625rem 0.875rem;
+  font-size: var(--tk-fs-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: 1.125rem 1.125rem 1.125rem 0.375rem;
+}
+.chat-message-own .chat-bubble {
+  color: var(--tk-on-primary);
+  background: var(--tk-primary);
+  border-color: transparent;
+  border-radius: 1.125rem 1.125rem 0.375rem 1.125rem;
+}
+.chat-meta { font-size: var(--tk-fs-xs); color: var(--tk-fg-subtle); }
+.chat-composer { display: flex; align-items: flex-end; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid var(--tk-border); }
+.chat-composer > .textarea { flex: 1; min-height: 2.5rem; max-height: 8rem; resize: none; field-sizing: content; }
+
+/* Central de avisos: <div class="list notification-list"><div class="list-item" data-unread>…</div></div>.
+   O ponto de não lido é visual; escreva também "Não lido" num sr-only dentro do item. */
+.notification-list > .list-item { position: relative; align-items: flex-start; padding-inline: 1.5rem 1.25rem; }
+.notification-list > [data-unread] { background: color-mix(in oklch, var(--tk-primary-soft) 45%, transparent); }
+.notification-list > [data-unread]::before {
+  content: "";
+  position: absolute;
+  top: 1.625rem;
+  left: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--tk-primary);
+  border-radius: 50%;
+}
+
+/* Feed de atividade com linha ligando os itens: <ol class="feed"><li><span class="avatar avatar-sm">…</span><div>…</div></li></ol> */
+.feed { display: grid; }
+.feed > li { position: relative; display: flex; gap: 0.875rem; padding-bottom: 1.5rem; font-size: var(--tk-fs-sm); }
+.feed > li:last-child { padding-bottom: 0; }
+.feed > li > div { flex: 1; min-width: 0; }
+.feed > li > :first-child { --size: 2rem; }
+.feed > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 2.5rem;
+  bottom: 0.5rem;
+  left: calc(1rem - 1px);
+  width: 2px;
+  background: var(--tk-border);
+  border-radius: 1px;
+}
+
+/* Segurar para confirmar: o preenchimento corre enquanto o botão está pressionado (mouse, toque ou Espaço, via :active)
+   ou enquanto tem data-holding, que o app liga no keydown de Enter (o :active ignora Enter) e tira no keyup e no blur.
+   O app escuta animationend no botão (event.pseudoElement === '::before') e só então executa a ação.
+   Com menos movimento não há preenchimento gradual: ele aparece inteiro quando o tempo acaba. */
+.hold-confirm { --hold: 1.5s; position: relative; isolation: isolate; overflow: hidden; user-select: none; }
+.hold-confirm::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklch, var(--tk-danger-900) 45%, transparent);
+  transform-origin: left center;
+  scale: 0 1;
+}
+.hold-confirm:active::before, .hold-confirm[data-holding]::before { animation: tk-hold var(--hold) linear forwards; }
+@keyframes tk-hold { to { scale: 1 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hold-confirm:active::before, .hold-confirm[data-holding]::before { animation-delay: var(--hold); }
+}
+
+/* Contagem do desfazer: barra que esvazia no rodapé do toast. <span class="undo-timer" style="--undo: 8s"></span> */
+.undo-timer {
+  grid-column: 1 / -1;
+  height: 2px;
+  margin: 0.25rem -0.25rem -0.25rem;
+  background: currentColor;
+  border-radius: 1px;
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: tk-undo var(--undo, 8s) linear forwards;
+}
+@keyframes tk-undo { to { scale: 0 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .undo-timer { display: none; }
+}
+
+/* Caixa de entrada: lista de conversas em cima da conversa no celular e ao lado dela a partir do md (48rem). */
+.inbox-list { border-bottom: 1px solid var(--tk-border); }
+@media (min-width: 48rem) {
+  .inbox-list { border-bottom: 0; border-right: 1px solid var(--tk-border); }
+}

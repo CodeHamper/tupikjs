@@ -1,0 +1,86 @@
+<!-- Tabs, panels and the "Mark all as read" button are wired by the app; ui.js only switches the tabs. -->
+<section class="card" aria-labelledby="notification-center-title" data-tabs>
+  <div class="card-header">
+    <h2 class="card-title" id="notification-center-title">Notifications</h2>
+    <button class="btn btn-ghost btn-sm" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 5 5L18 6M12 16l1 1L23 6"/></svg>
+      Mark all as read
+    </button>
+  </div>
+  <div class="tabs px-6" role="tablist" aria-label="Filter notifications">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="notification-center-all" id="notification-center-all-tab">All</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="notification-center-unread" id="notification-center-unread-tab">Unread <span class="badge badge-brand">3</span></button>
+  </div>
+  <div class="pt-0" role="tabpanel" id="notification-center-all" aria-labelledby="notification-center-all-tab">
+    <ul class="list notification-list">
+      <li class="list-item" data-unread>
+        <span class="avatar avatar-sm">MA</span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span><strong>Marina Alves</strong> mentioned you in <a href="#">Invoice #1052</a></p>
+          <p class="text-xs text-subtle mt-1">12 min ago · Invoices</p>
+          <p class="text-sm text-muted mt-2">"Carla, can you approve the split payment before noon?"</p>
+        </div>
+      </li>
+      <li class="list-item" data-unread>
+        <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span>3 invoices are due today, totaling <strong>$4,410.00</strong></p>
+          <p class="text-xs text-subtle mt-1">1 hour ago · Reminders</p>
+          <div class="cluster mt-3" style="--gap: .5rem"><button class="btn btn-primary btn-sm" type="button">Send reminders</button><a class="btn btn-sm" href="#">Review</a></div>
+        </div>
+      </li>
+      <li class="list-item" data-unread>
+        <span class="avatar avatar-sm avatar-accent">JP</span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span><strong>Júlia Prado</strong> accepted your invite to <strong>Studio Lume</strong></p>
+          <p class="text-xs text-subtle mt-1">3 hours ago · Team</p>
+        </div>
+      </li>
+      <li class="list-item">
+        <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>
+        <div class="list-item-main">
+          <p class="text-sm">Bank statement reconciled: 27 entries matched</p>
+          <p class="text-xs text-subtle mt-1">Yesterday · Cash</p>
+        </div>
+      </li>
+      <li class="list-item">
+        <span class="avatar avatar-sm">RM</span>
+        <div class="list-item-main">
+          <p class="text-sm"><strong>Rafael Mendes</strong> replied to your comment on <a href="#">Q1 budget</a></p>
+          <p class="text-xs text-subtle mt-1">Mar 12 · Reports</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <div class="pt-0" role="tabpanel" id="notification-center-unread" aria-labelledby="notification-center-unread-tab" hidden>
+    <ul class="list notification-list">
+      <li class="list-item" data-unread>
+        <span class="avatar avatar-sm">MA</span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span><strong>Marina Alves</strong> mentioned you in <a href="#">Invoice #1052</a></p>
+          <p class="text-xs text-subtle mt-1">12 min ago · Invoices</p>
+          <p class="text-sm text-muted mt-2">"Carla, can you approve the split payment before noon?"</p>
+        </div>
+      </li>
+      <li class="list-item" data-unread>
+        <span class="icon-box icon-box-neutral" style="--size: 2rem"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span>3 invoices are due today, totaling <strong>$4,410.00</strong></p>
+          <p class="text-xs text-subtle mt-1">1 hour ago · Reminders</p>
+          <div class="cluster mt-3" style="--gap: .5rem"><button class="btn btn-primary btn-sm" type="button">Send reminders</button><a class="btn btn-sm" href="#">Review</a></div>
+        </div>
+      </li>
+      <li class="list-item" data-unread>
+        <span class="avatar avatar-sm avatar-accent">JP</span>
+        <div class="list-item-main">
+          <p class="text-sm"><span class="sr-only">Unread: </span><strong>Júlia Prado</strong> accepted your invite to <strong>Studio Lume</strong></p>
+          <p class="text-xs text-subtle mt-1">3 hours ago · Team</p>
+        </div>
+      </li>
+    </ul>
+  </div>
+  <div class="card-footer justify-between">
+    <p class="text-xs text-subtle">Older notifications are cleared after 90 days.</p>
+    <a class="btn btn-ghost btn-sm" href="#">Settings</a>
+  </div>
+</section>

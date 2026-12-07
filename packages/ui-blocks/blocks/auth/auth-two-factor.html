@@ -1,0 +1,31 @@
+<section class="section">
+  <div class="container container-narrow">
+    <div class="card card-elevated mx-auto max-w-md">
+      <form class="card-body stack stack-lg">
+        <div class="stack stack-sm text-center">
+          <span class="icon-box icon-box-lg mx-auto">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <h2 class="title text-2xl">Two-step verification</h2>
+          <p class="text-muted">Open your authenticator app and enter the 6-digit code for Fluxo.</p>
+        </div>
+        <div class="field text-center">
+          <label class="label" for="auth-2fa-code">Authentication code</label>
+          <div class="otp mx-auto" data-otp data-otp-group="3">
+            <input class="input otp-input" id="auth-2fa-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+          </div>
+        </div>
+        <label class="choice">
+          <input class="checkbox" type="checkbox" name="trust">
+          <span>Don't ask again on this browser for 30 days</span>
+        </label>
+        <button class="btn btn-primary btn-lg btn-block" type="submit">Continue</button>
+        <div class="divider my-0">Having trouble?</div>
+        <div class="grid gap-2 sm:grid-cols-2">
+          <a class="btn btn-sm" href="#">Use a recovery code</a>
+          <a class="btn btn-sm" href="#">Text me a code</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>

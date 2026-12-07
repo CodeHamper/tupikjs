@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minha conta · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação do app">
+      <a class="sidebar-brand" href="dashboard.html">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="sidebar-section">
+        <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Início</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Clientes</a>
+        <a class="sidebar-link" href="inbox.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13.5 5.5 5h13l2.5 8.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5.5Z"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5"/></svg>Caixa de entrada<span class="badge badge-brand">3</span></a>
+      </nav>
+      <nav class="sidebar-section">
+        <p class="sidebar-label">Conta</p>
+        <a class="sidebar-link" href="account.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Minha conta</a>
+        <a class="sidebar-link" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Configurações</a>
+      </nav>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" aria-label="Abrir menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <nav class="breadcrumb" aria-label="Trilha">
+          <a href="dashboard.html">Início</a>
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <span aria-current="page">Minha conta</span>
+        </nav>
+        <div class="cluster ml-auto" style="--gap: .25rem">
+          <button class="btn btn-ghost btn-icon" type="button" data-theme-toggle aria-label="Alternar tema">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+          </button>
+          <details class="dropdown dropdown-end">
+            <summary class="btn btn-ghost btn-icon" aria-label="Menu da conta"><span class="avatar avatar-sm">CS</span></summary>
+            <div class="dropdown-menu" style="width: 16rem">
+              <div class="person p-2">
+                <span class="avatar">CS</span>
+                <span class="min-w-0"><span class="person-name block">Carla Souza</span><span class="person-meta block">carla@studiolume.com.br</span></span>
+              </div>
+              <div class="menu-divider"></div>
+              <a class="menu-item" href="account.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Minha conta</a>
+              <a class="menu-item" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Configurações</a>
+              <div class="menu-divider"></div>
+              <form method="post" action="login.html">
+                <button class="menu-item menu-item-danger" type="submit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sair</button>
+              </form>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <main class="app-content" id="conteudo">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Minha conta</h1>
+            <p class="page-description">Seu perfil, como você entra e sobre o que o Fluxo te avisa.</p>
+          </div>
+        </div>
+
+        <div data-tabs>
+          <div class="tabs" role="tablist" aria-label="Seções da conta">
+            <button class="tab" role="tab" aria-selected="true" aria-controls="aba-perfil" id="aba-perfil-botao">Perfil</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="aba-seguranca" id="aba-seguranca-botao">Segurança</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="aba-avisos" id="aba-avisos-botao">Avisos</button>
+          </div>
+
+          <div role="tabpanel" id="aba-perfil" aria-labelledby="aba-perfil-botao">
+            <div class="grid gap-6 lg:grid-cols-3">
+              <div class="lg:col-span-2 stack stack-lg">
+                <section class="card" aria-labelledby="titulo-perfil">
+                  <form class="card-body stack">
+                    <div>
+                      <h2 class="card-title" id="titulo-perfil">Perfil</h2>
+                      <p class="card-description">É assim que a sua equipe vê você no Fluxo.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4">
+                      <span class="avatar avatar-xl">CS</span>
+                      <div class="stack stack-xs">
+                        <div class="cluster" style="--gap: .5rem">
+                          <button class="btn btn-sm" type="button">Trocar foto</button>
+                          <button class="btn btn-ghost btn-sm" type="button">Remover</button>
+                        </div>
+                        <p class="hint">JPG ou PNG, com pelo menos 256 por 256 pixels.</p>
+                      </div>
+                    </div>
+                    <div class="grid gap-4 items-start sm:grid-cols-2">
+                      <div class="field">
+                        <label class="label" for="nome">Nome completo</label>
+                        <input class="input" id="nome" type="text" value="Carla Souza" autocomplete="name">
+                      </div>
+                      <div class="field">
+                        <label class="label" for="apelido">Nome de exibição</label>
+                        <input class="input" id="apelido" type="text" value="Carla" aria-describedby="apelido-dica">
+                        <p class="hint" id="apelido-dica">Aparece em comentários e menções.</p>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="email">E-mail</label>
+                        <input class="input" id="email" type="email" value="carla@studiolume.com.br" autocomplete="email" aria-describedby="email-dica">
+                        <p class="hint" id="email-dica">Confirmado em 2 de março. Para trocar, enviamos um novo código.</p>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="celular">Celular <span class="label-optional">Opcional</span></label>
+                        <input class="input" id="celular" type="tel" autocomplete="tel" placeholder="(11) 91234-5678">
+                      </div>
+                      <div class="field">
+                        <label class="label" for="idioma">Idioma</label>
+                        <select class="select" id="idioma"><option selected>Português (Brasil)</option><option lang="en">English</option><option lang="es">Español</option></select>
+                      </div>
+                      <div class="field">
+                        <label class="label" for="fuso">Fuso horário</label>
+                        <select class="select" id="fuso"><option selected>Brasília (GMT-3)</option><option>Manaus (GMT-4)</option><option>Fernando de Noronha (GMT-2)</option></select>
+                      </div>
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn btn-primary" type="submit">Salvar perfil</button>
+                      <button class="btn btn-ghost" type="reset">Descartar</button>
+                    </div>
+                  </form>
+                </section>
+
+                <section class="card" aria-labelledby="titulo-excluir" style="border-color: var(--tk-danger)">
+                  <div class="card-body stack">
+                    <div class="stack stack-xs">
+                      <h2 class="card-title" id="titulo-excluir">Excluir conta</h2>
+                      <p class="text-sm text-muted max-w-prose">Suas cobranças continuam com o Studio Lume. Seu perfil, mensagens e formas de entrar são apagados depois de 30 dias.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                      <button class="btn btn-danger hold-confirm" type="button" aria-describedby="excluir-dica"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Segure para excluir</button>
+                      <p class="hint" id="excluir-dica">Pressione e segure por 1,5 segundo, ou segure Espaço ou Enter. Solte para cancelar.</p>
+                      <p class="sr-only" role="status" id="excluir-status"></p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              <aside>
+                <div class="card card-muted">
+                  <div class="card-body stack">
+                    <div class="flex items-center gap-4">
+                      <div class="progress-ring progress-ring-lg" role="progressbar" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100" aria-label="Perfil completo" style="--value: 80%">80%</div>
+                      <p class="font-semibold">Perfil 80% completo</p>
+                    </div>
+                    <p class="text-sm text-muted">Cadastre um celular para receber o código por SMS se perder o app autenticador.</p>
+                    <a class="btn btn-sm btn-block" href="#celular">Adicionar celular</a>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="aba-seguranca" aria-labelledby="aba-seguranca-botao" hidden>
+            <div class="grid gap-6 lg:grid-cols-3">
+              <div class="lg:col-span-2 stack stack-lg">
+                <section class="card" aria-labelledby="titulo-senha">
+                  <form class="card-body stack">
+                    <div>
+                      <h2 class="card-title" id="titulo-senha">Senha</h2>
+                      <p class="card-description">Trocada há 4 meses.</p>
+                    </div>
+                    <div class="field">
+                      <div class="cluster cluster-between"><label class="label" for="senha-atual">Senha atual</label><a class="text-sm" href="#">Esqueceu?</a></div>
+                      <div class="password">
+                        <input class="input" id="senha-atual" type="password" autocomplete="current-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Mostrar senha"></button>
+                      </div>
+                    </div>
+                    <div class="grid gap-4 items-start sm:grid-cols-2">
+                    <div class="field">
+                      <label class="label" for="senha-nova">Nova senha</label>
+                      <div class="password">
+                        <input class="input" id="senha-nova" type="password" autocomplete="new-password" aria-describedby="senha-nova-dica" required>
+                        <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Mostrar senha"></button>
+                      </div>
+                      <p class="hint" id="senha-nova-dica">Pelo menos 12 caracteres. Evite uma que você usa em outros sites.</p>
+                    </div>
+                    <div class="field">
+                      <label class="label" for="senha-confirma">Confirme a nova senha</label>
+                      <div class="password">
+                        <input class="input" id="senha-confirma" type="password" autocomplete="new-password" required>
+                        <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Mostrar senha"></button>
+                      </div>
+                    </div>
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn btn-primary" type="submit">Trocar senha</button>
+                    </div>
+                  </form>
+                </section>
+
+                <section class="card" aria-labelledby="titulo-duas-etapas">
+                  <div class="card-header">
+                    <div>
+                      <h2 class="card-title flex items-center gap-2" id="titulo-duas-etapas">Verificação em duas etapas <span class="badge badge-success badge-dot">Ativada</span></h2>
+                      <p class="card-description">Pedimos um código do seu celular quando você entra num aparelho novo.</p>
+                    </div>
+                  </div>
+                  <ul class="list list-padded">
+                    <li class="list-item">
+                      <span class="icon-box"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+                      <div class="list-item-main"><p class="text-sm font-semibold">App autenticador</p><p class="text-sm text-muted">Adicionado em 12 de janeiro</p></div>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Remover app autenticador">Remover</button>
+                    </li>
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg></span>
+                      <div class="list-item-main"><p class="text-sm font-semibold">SMS</p><p class="text-sm text-muted num">(11) •••••-4321</p></div>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Trocar celular do SMS">Trocar</button>
+                    </li>
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M14.5 8.5l2 2"/></svg></span>
+                      <div class="list-item-main"><p class="text-sm font-semibold">Códigos de recuperação</p><p class="text-sm text-muted">Restam 8 de 10</p></div>
+                      <button class="btn btn-sm" type="button">Ver códigos</button>
+                    </li>
+                  </ul>
+                </section>
+
+                <section class="card" aria-labelledby="titulo-sessoes">
+                  <div class="card-header flex-wrap">
+                    <div>
+                      <h2 class="card-title" id="titulo-sessoes">Onde você está conectado</h2>
+                      <p class="card-description">Se não reconhecer um aparelho, desconecte e troque a senha.</p>
+                    </div>
+                    <button class="btn btn-sm" type="button">Sair dos outros aparelhos</button>
+                  </div>
+                  <ul class="list list-padded">
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
+                      <div class="list-item-main">
+                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">Chrome no macOS <span class="badge badge-success badge-dot">Este aparelho</span></p>
+                        <p class="text-sm text-muted"><span class="whitespace-nowrap">São Paulo, SP</span> · <span class="whitespace-nowrap">Ativo agora</span></p>
+                      </div>
+                    </li>
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg></span>
+                      <div class="list-item-main">
+                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">App Fluxo no iPhone</p>
+                        <p class="text-sm text-muted"><span class="whitespace-nowrap">São Paulo, SP</span> · <span class="whitespace-nowrap">há 2 horas</span></p>
+                      </div>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Desconectar App Fluxo no iPhone">Desconectar</button>
+                    </li>
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
+                      <div class="list-item-main">
+                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">Firefox no Windows</p>
+                        <p class="text-sm text-muted"><span class="whitespace-nowrap">Campinas, SP</span> · <span class="whitespace-nowrap">há 3 dias</span></p>
+                      </div>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Desconectar Firefox no Windows">Desconectar</button>
+                    </li>
+                    <li class="list-item">
+                      <span class="icon-box icon-box-neutral"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/></svg></span>
+                      <div class="list-item-main">
+                        <p class="flex flex-wrap items-center gap-2 text-sm font-semibold">Safari no iPad <span class="badge badge-warning">Local novo</span></p>
+                        <p class="text-sm text-muted"><span class="whitespace-nowrap">Lisboa, Portugal</span> · <span class="whitespace-nowrap">há 12 dias</span></p>
+                      </div>
+                      <button class="btn btn-ghost btn-sm" type="button" aria-label="Desconectar Safari no iPad">Desconectar</button>
+                    </li>
+                  </ul>
+                </section>
+              </div>
+
+              <aside>
+                <div class="card card-muted">
+                  <div class="card-body stack">
+                    <div class="flex items-center gap-4">
+                      <div class="progress-ring progress-ring-lg progress-success" role="progressbar" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do checklist de segurança" style="--value: 75%">3/4</div>
+                      <div>
+                        <p class="font-semibold">Checklist de segurança</p>
+                        <p class="text-sm text-muted">3 de 4 passos feitos.</p>
+                      </div>
+                    </div>
+                    <ul class="check-list">
+                    <li>Senha forte</li>
+                    <li>Verificação em duas etapas</li>
+                    <li>Códigos de recuperação guardados</li>
+                    <li class="is-off">Revisar aparelhos conectados</li>
+                    </ul>
+                    <a class="btn btn-sm btn-block" href="#titulo-sessoes">Revisar aparelhos</a>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <div role="tabpanel" id="aba-avisos" aria-labelledby="aba-avisos-botao" hidden>
+            <section class="card" aria-labelledby="titulo-avisos">
+              <form>
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title" id="titulo-avisos">Avisos</h2>
+                    <p class="card-description">Escolha o que precisa da sua atenção, e onde. Alertas de segurança sempre chegam.</p>
+                  </div>
+                </div>
+                <ul class="list list-padded">
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Pagamentos recebidos</p><p class="text-sm text-muted">Quando um cliente paga uma cobrança</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-0" checked aria-label="E-mail para pagamentos recebidos"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-0" checked aria-label="Push para pagamentos recebidos"><span>Push</span></label></div>
+                </li>
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Cobranças vencidas</p><p class="text-sm text-muted">Toda manhã, às 8h, com um resumo</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-1" checked aria-label="E-mail para cobranças vencidas"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-1" aria-label="Push para cobranças vencidas"><span>Push</span></label></div>
+                </li>
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Menções e respostas</p><p class="text-sm text-muted">Quando alguém menciona ou responde você</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-2" checked aria-label="E-mail para menções e respostas"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-2" checked aria-label="Push para menções e respostas"><span>Push</span></label></div>
+                </li>
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Novas pessoas na equipe</p><p class="text-sm text-muted">Quando alguém entra no Studio Lume</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-3" aria-label="E-mail para novas pessoas na equipe"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-3" checked aria-label="Push para novas pessoas na equipe"><span>Push</span></label></div>
+                </li>
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Relatório da semana</p><p class="text-sm text-muted">Às segundas, com entradas e saídas</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-4" checked aria-label="E-mail para relatório da semana"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-4" aria-label="Push para relatório da semana"><span>Push</span></label></div>
+                </li>
+                <li class="list-item flex-col items-start sm:flex-row sm:items-center">
+                  <div class="list-item-main"><p class="text-sm font-semibold">Novidades do produto</p><p class="text-sm text-muted">Uma vez por mês, no máximo</p></div>
+                  <div class="cluster" style="--gap: 1.25rem"><label class="choice"><input class="switch" type="checkbox" name="email-5" aria-label="E-mail para novidades do produto"><span>E-mail</span></label><label class="choice"><input class="switch" type="checkbox" name="push-5" aria-label="Push para novidades do produto"><span>Push</span></label></div>
+                </li>
+                </ul>
+                <div class="card-footer">
+                  <button class="btn btn-primary" type="submit">Salvar preferências</button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

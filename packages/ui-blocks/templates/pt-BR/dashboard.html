@@ -108,15 +108,15 @@
 
         <div class="grid gap-6 lg:grid-cols-3 mb-6">
           <section class="card lg:col-span-2" aria-labelledby="titulo-grafico">
-            <div class="card-header">
+            <div class="card-header flex-wrap">
               <div>
                 <h2 class="card-title" id="titulo-grafico">Entradas por semana</h2>
                 <p class="card-description">Valores recebidos, já descontadas as tarifas</p>
               </div>
-              <div class="tabs tabs-pills" role="tablist" aria-label="Período">
-                <button class="tab" role="tab" aria-selected="false">3M</button>
-                <button class="tab" role="tab" aria-selected="true">Mês</button>
-                <button class="tab" role="tab" aria-selected="false">Ano</button>
+              <div class="segmented" role="radiogroup" aria-label="Período">
+                <label><input type="radio" name="chart-period"><span>3M</span></label>
+                <label><input type="radio" name="chart-period" checked><span>Mês</span></label>
+                <label><input type="radio" name="chart-period"><span>Ano</span></label>
               </div>
             </div>
             <div class="card-body">

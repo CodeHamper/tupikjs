@@ -1,0 +1,26 @@
+<!-- Undo after delete: show the toast right after the action instead of asking first. The app removes it when the
+     timer ends (animationend on .undo-timer) and restores the item if Undo is pressed. In a page, put it inside
+     <div class="toast-region">; the toast's role="status" already announces it, so the region needs no aria-live. -->
+<section class="section-sm">
+  <div class="container container-narrow stack">
+    <ul class="card list list-padded" aria-label="Invoices">
+      <li class="list-item">
+        <div class="list-item-main"><p class="text-sm font-semibold">Invoice #1047 · Oficina Norte</p><p class="text-sm text-muted">Due Mar 7</p></div>
+        <span class="text-sm num">$860.50</span>
+      </li>
+      <li class="list-item">
+        <div class="list-item-main"><p class="text-sm font-semibold">Invoice #1049 · Padaria Aurora</p><p class="text-sm text-muted">Due Mar 12</p></div>
+        <span class="text-sm num">$415.00</span>
+      </li>
+    </ul>
+    <div class="toast toast-inverse toast-neutral mx-auto w-full max-w-sm" role="status">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+      <div>
+        <p class="toast-title">Invoice #1048 deleted</p>
+        <p class="toast-text">It stays in the trash for 30 days.</p>
+      </div>
+      <button class="btn btn-sm" type="button">Undo</button>
+      <span class="undo-timer" style="--undo: 8s" aria-hidden="true"></span>
+    </div>
+  </div>
+</section>

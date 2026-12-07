@@ -1,6 +1,6 @@
 // @ts-check
-// Validação dos blocos e templates: classes existentes, sem cor fixa, sem travessão no texto
-// visível e index.json batendo com os arquivos. Usada pelo build e pelos testes.
+// Validação dos blocos e templates: classes existentes, sem cor fixa nem <style>, sem travessão no texto
+// visível, referências a id (aria-*, for, href="#") resolvidas e index.json batendo com os arquivos. Usada pelo build e pelos testes.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +11,18 @@ export const PACKAGE_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DASHES = /[–—]/;
 /** Cor fixa: hex, rgb(), hsl() ou oklch() dentro de style e de atributos de cor. Texto visível (ex.: #1048) e links não contam. */
 const COLOR = /(^|[\s"';:(,])(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\()/;
-const ATRIBUTOS_DE_COR = /\b(style|fill|stroke|color|background|stop-color)="([^"]*)"/g;
-const CATEGORIES = ['heroes', 'features', 'bento', 'logos', 'stats', 'pricing', 'testimonials', 'faq', 'cta', 'footers', 'navbars', 'auth', 'dashboard', 'settings', 'states'];
+/** Cores por nome (white, red...): também são cor fixa. Testado depois de tirar var(...) e url(...). */
+const NAMED_COLOR = /\b(white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|navy|teal|maroon|olive|lime|aqua|fuchsia|cyan|magenta|brown|gold|indigo|violet)\b/i;
+/** Atributos que levam cor; aspas duplas ou simples. */
+const ATRIBUTOS_DE_COR = /\s(style|fill|stroke|color|background|stop-color)=(["'])(.*?)\2/gs;
+/** Atributos que apontam para ids da mesma página (lista separada por espaço). */
+const REFERENCIAS = /\s(aria-controls|aria-labelledby|aria-describedby|aria-owns|for)=(["'])(.*?)\2/gs;
+const CATEGORIES = [
+  'heroes', 'features', 'bento', 'logos', 'stats', 'pricing', 'testimonials', 'faq', 'cta', 'footers', 'navbars',
+  'auth', 'account', 'dashboard', 'settings', 'activity', 'data', 'interactions', 'states',
+];
+/** CSS próprio do pacote, na ordem em que sai em dist/blocks.css: marketing e peças de aplicativo. */
+export const CSS_FILES = ['blocks.css', 'app.css'];
 
 /**
  * Classes que o pacote pode usar: as do @tupik/ui (dist/classes.txt), as dos pacotes de
@@ -48,13 +58,14 @@ export function carregarClasses(root = PACKAGE_ROOT) {
     }
     for (const m of semNot(readFileSync(css, 'utf8')).matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
   }
-  // Padrões de marketing (herói, preços, rodapé...): fonte única no src/blocks.css deste pacote.
-  const blocksCss = join(root, 'src', 'blocks.css');
-  if (!existsSync(blocksCss)) {
-    problemas.push('falta packages/ui-blocks/src/blocks.css (padrões de marketing da Task 7)');
-  } else {
-    const css = semNot(readFileSync(blocksCss, 'utf8'));
-    for (const m of css.matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
+  // Padrões de marketing (herói, preços, rodapé...) e peças de aplicativo (kanban, conversa...): src/*.css deste pacote.
+  for (const arquivo of CSS_FILES) {
+    const caminho = join(root, 'src', arquivo);
+    if (!existsSync(caminho)) {
+      problemas.push(`falta packages/ui-blocks/src/${arquivo}`);
+      continue;
+    }
+    for (const m of semNot(readFileSync(caminho, 'utf8')).matchAll(/\.([a-zA-Z][\w-]*)/g)) classes.add(m[1] ?? '');
   }
   return { classes, problemas };
 }
@@ -69,10 +80,29 @@ export function carregarClasses(root = PACKAGE_ROOT) {
 export function validarHtml(nome, html, classes) {
   const erros = [];
   if (DASHES.test(html)) erros.push(`${nome}: travessão (— ou –) no texto`);
-  const cores = [...html.matchAll(ATRIBUTOS_DE_COR)].some((m) => COLOR.test(m[2] ?? ''));
-  if (cores) erros.push(`${nome}: cor fixa (hex, rgb, hsl ou oklch); use tokens var(--tk-*) ou classes`);
-  for (const bruto of html.matchAll(/\bclass="([^"]*)"/g)) {
-    for (const c of (bruto[1] ?? '').split(/\s+/).filter(Boolean)) {
+  if (/<style\b/i.test(html)) erros.push(`${nome}: <style> no HTML; o CSS vive no pacote (src/*.css)`);
+  const cores = [...html.matchAll(ATRIBUTOS_DE_COR)].some((m) => {
+    const valor = m[3] ?? '';
+    return COLOR.test(valor) || NAMED_COLOR.test(valor.replace(/(var|url)\([^)]*\)/g, ''));
+  });
+  if (cores) erros.push(`${nome}: cor fixa (hex, rgb, hsl, oklch ou nome de cor); use tokens var(--tk-*) ou classes`);
+  const ids = [...html.matchAll(/\sid=(["'])(.*?)\1/g)].map((m) => m[2] ?? '');
+  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) erros.push(`${nome}: id repetido "${id}"`);
+  const existe = new Set(ids);
+  for (const m of html.matchAll(REFERENCIAS)) {
+    for (const alvo of (m[3] ?? '').split(/\s+/).filter(Boolean)) {
+      if (!existe.has(alvo)) erros.push(`${nome}: ${m[1]}="${alvo}" sem elemento com esse id`);
+    }
+  }
+  for (const m of html.matchAll(/\shref=(["'])#([^"']+)\1/g)) {
+    if (!existe.has(m[2] ?? '')) erros.push(`${nome}: href="#${m[2]}" sem elemento com esse id`);
+  }
+  // aria-label em div/span sem role não é lido (ARIA 1.2 não nomeia genéricos): dê um role ou use texto .sr-only.
+  for (const m of html.matchAll(/<(div|span)\b([^>]*\saria-label=[^>]*)>/g)) {
+    if (!/\srole=/.test(m[2] ?? '')) erros.push(`${nome}: aria-label em <${m[1]}> sem role; use role (img, group...) ou texto .sr-only`);
+  }
+  for (const bruto of html.matchAll(/\sclass=(["'])(.*?)\1/gs)) {
+    for (const c of (bruto[2] ?? '').split(/\s+/).filter(Boolean)) {
       if (!classes.has(c)) erros.push(`${nome}: classe inexistente "${c}"`);
     }
   }

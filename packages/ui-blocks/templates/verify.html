@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify your email · Fluxo</title>
+  <link rel="stylesheet" href="/ui/assets/ui.css">
+  <link rel="stylesheet" href="/ui/assets/blocks.css">
+  <script src="/ui/assets/ui.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <div class="grid gap-0 min-h-screen lg:grid-cols-2">
+    <aside class="hidden lg:flex flex-col justify-between gap-12 p-12 section-inverse overflow-hidden" aria-label="Product">
+      <a class="navbar-brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+
+      <figure class="glow stack stack-lg max-w-md">
+        <span class="eyebrow">Weekly close</span>
+        <div class="stars" role="img" aria-label="5 stars">
+          <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
+        </div>
+        <blockquote class="text-3xl font-semibold text-balance">“The close used to take a week. Now it takes an afternoon, and I know where every real dollar went.”</blockquote>
+        <figcaption class="person">
+          <span class="avatar">RM</span>
+          <span><span class="person-name block">Rafael Mendes</span><span class="person-meta block">Manager, Oficina Norte</span></span>
+        </figcaption>
+      </figure>
+
+      <div class="grid grid-cols-3 gap-8 border-t pt-8">
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">2,300</span>
+            <span class="text-sm text-muted">businesses on it</span>
+          </div>
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">4.8</span>
+            <span class="text-sm text-muted">average rating</span>
+          </div>
+          <div class="stack stack-xs">
+            <span class="text-2xl font-semibold">3 h</span>
+            <span class="text-sm text-muted">saved every week</span>
+          </div>
+      </div>
+    </aside>
+
+    <main class="flex items-center justify-center p-6 sm:p-10" id="content">
+      <div class="w-full max-w-sm stack stack-lg">
+        <a class="navbar-brand lg:hidden" href="#">
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+          Fluxo
+        </a>
+        <ol class="steps" aria-label="Sign-up progress">
+          <li class="step" data-state="done"><strong><span class="sr-only">Completed: </span>Account</strong></li>
+          <li class="step" data-state="current" aria-current="step"><strong>Verify email</strong></li>
+          <li class="step"><strong>Workspace</strong></li>
+        </ol>
+        <div class="stack stack-sm">
+          <h1 class="title text-3xl">Check your email</h1>
+          <p class="text-muted">Enter the 6-digit code we sent to <strong class="text-fg">carla@studiolume.com</strong>.</p>
+        </div>
+
+        <form class="stack" novalidate>
+          <div class="field">
+            <label class="label" for="code">Verification code</label>
+            <div class="otp" data-otp data-otp-group="3">
+              <input class="input otp-input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="code-hint">
+            </div>
+            <p class="hint" id="code-hint">The code expires in 10 minutes. You can paste it whole.</p>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Verify and continue</button>
+        </form>
+
+        <div class="card card-muted card-compact">
+          <div class="card-body stack stack-xs text-sm">
+            <p class="font-semibold">Didn't get the email?</p>
+            <p class="text-muted">Look in spam and promotions. You can <button class="btn btn-link px-0 text-sm" style="--btn-h: auto" type="button" disabled>resend in 0:42</button> or <a href="login.html">use a different email</a>.</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-subtle">Signed up by mistake? <a href="#">Cancel and delete this account</a>.</p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

@@ -9,7 +9,7 @@
   <script src="/ui/assets/ui.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Skip to content</a>
+  <a class="skip-link" href="#content">Skip to content</a>
 
   <div class="grid gap-0 min-h-screen lg:grid-cols-2">
     <aside class="hidden lg:flex flex-col justify-between gap-12 p-12 section-inverse overflow-hidden" aria-label="Product">
@@ -20,7 +20,7 @@
 
       <figure class="glow stack stack-lg max-w-md">
         <span class="eyebrow">Weekly close</span>
-        <div class="stars" aria-label="5 stars">
+        <div class="stars" role="img" aria-label="5 stars">
           <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
         </div>
         <blockquote class="text-3xl font-semibold text-balance">“The close used to take a week. Now it takes an afternoon, and I know where every real dollar went.”</blockquote>
@@ -46,7 +46,7 @@
       </div>
     </aside>
 
-    <main class="flex items-center justify-center p-6 sm:p-10" id="conteudo">
+    <main class="flex items-center justify-center p-6 sm:p-10" id="content">
       <div class="w-full max-w-sm stack stack-lg">
         <a class="navbar-brand lg:hidden" href="#">
           <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
@@ -77,14 +77,14 @@
           </div>
           <div class="field">
             <div class="cluster cluster-between">
-              <label class="label" for="senha">Password</label>
+              <label class="label" for="password">Password</label>
               <a class="text-sm" href="#">Forgot password</a>
             </div>
-            <input class="input" id="senha" name="senha" type="password" autocomplete="current-password" required aria-describedby="dica-senha">
-            <p class="hint" id="dica-senha">At least 8 characters.</p>
+            <input class="input" id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-hint">
+            <p class="hint" id="password-hint">At least 8 characters.</p>
           </div>
           <label class="choice">
-            <input class="checkbox" type="checkbox" name="lembrar">
+            <input class="checkbox" type="checkbox" name="remember">
             <span>Keep me signed in on this device</span>
           </label>
           <button class="btn btn-primary btn-lg btn-block" type="submit">Sign in</button>

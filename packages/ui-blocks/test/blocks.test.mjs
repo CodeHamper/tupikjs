@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classesDoBlocksCss } from '../scripts/build.mjs';
@@ -57,11 +57,56 @@ describe('pacote de blocos e templates', () => {
   });
 });
 
+describe('peças de aplicativo (src/app.css)', () => {
+  const appCss = readFileSync(join(PACKAGE_ROOT, 'src', 'app.css'), 'utf8');
+
+  it('blocos novos estão no índice, na categoria certa', () => {
+    const indice = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'blocks', 'index.json'), 'utf8'));
+    const categoria = Object.fromEntries(indice.map((b) => [b.id, b.category]));
+    const esperado = {
+      'auth-verify-code': 'auth', 'auth-forgot-password': 'auth', 'auth-check-email': 'auth', 'auth-two-factor': 'auth',
+      'account-menu': 'account', 'account-sessions': 'account', 'org-switcher': 'account',
+      'activity-feed': 'activity', 'chat-thread': 'activity', 'notification-center': 'activity',
+      'kanban-board': 'data', 'table-filters': 'data',
+      'hold-to-confirm': 'interactions', 'undo-toast': 'interactions', 'file-upload': 'interactions',
+    };
+    for (const [id, cat] of Object.entries(esperado)) expect(categoria[id], id).toBe(cat);
+  });
+
+  it('templates de conta, confirmação e caixa de entrada existem nas duas línguas', () => {
+    for (const nome of ['account.html', 'verify.html', 'inbox.html']) {
+      for (const pasta of ['templates', 'templates/pt-BR']) {
+        expect(readFileSync(join(PACKAGE_ROOT, pasta, nome), 'utf8'), `${pasta}/${nome}`).toContain('<main');
+      }
+    }
+  });
+
+  it('classes do app.css saem no dist e valem na validação', () => {
+    const { classes } = carregarClasses(PACKAGE_ROOT);
+    const dist = readFileSync(join(PACKAGE_ROOT, 'dist', 'classes.txt'), 'utf8').split('\n');
+    for (const cls of ['kanban', 'kanban-card', 'chat-bubble', 'chat-message-own', 'chat-composer', 'notification-list', 'feed', 'hold-confirm', 'undo-timer']) {
+      expect(classes.has(cls), cls).toBe(true);
+      expect(dist, cls).toContain(cls);
+    }
+    expect(readFileSync(join(PACKAGE_ROOT, 'dist', 'blocks.css'), 'utf8')).toContain('.hold-confirm');
+  });
+
+  it('só tokens: nenhuma cor fixa no app.css', () => {
+    const semComentario = appCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(semComentario).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(/);
+  });
+
+  it('toda animação tem o seu bloco de menos movimento', () => {
+    const reduzido = [...appCss.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+    for (const cls of ['.hold-confirm', '.undo-timer']) expect(reduzido, cls).toContain(cls);
+  });
+});
+
 describe('validarHtml', () => {
   const classes = new Set(['btn', 'btn-primary']);
 
   it('aceita classes existentes e links internos com #', () => {
-    expect(validarHtml('ok.html', '<a class="btn btn-primary" href="#faq">Ver</a>', classes)).toEqual([]);
+    expect(validarHtml('ok.html', '<a class="btn btn-primary" href="#faq">Ver</a><section id="faq"></section>', classes)).toEqual([]);
   });
 
   it('barra classe inventada', () => {
@@ -74,8 +119,58 @@ describe('validarHtml', () => {
     expect(validarHtml('x.html', '<p style="color: oklch(0.5 0 0)">a</p>', classes).length).toBe(1);
   });
 
+  it('barra id repetido e label sem campo', () => {
+    expect(validarHtml('x.html', '<input id="a"><input id="a">', classes)).toEqual(['x.html: id repetido "a"']);
+    expect(validarHtml('x.html', '<label for="b">B</label><input id="c">', classes)).toEqual(['x.html: for="b" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<label for="c">C</label><input id="c">', classes)).toEqual([]);
+  });
+
+  it('barra referência a id que não existe (aria-controls, aria-labelledby, aria-describedby, href="#")', () => {
+    expect(validarHtml('x.html', '<button aria-controls="p">A</button>', classes)).toEqual(['x.html: aria-controls="p" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<div role="tabpanel" aria-labelledby="t u" id="p"></div><b id="t"></b>', classes)).toEqual([
+      'x.html: aria-labelledby="u" sem elemento com esse id',
+    ]);
+    expect(validarHtml('x.html', "<input aria-describedby='h'>", classes)).toEqual(['x.html: aria-describedby="h" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<a href="#fim">Ir</a><a href="#">Topo</a>', classes)).toEqual(['x.html: href="#fim" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<a href="#fim">Ir</a><p id="fim">Fim</p>', classes)).toEqual([]);
+  });
+
+  it('lê atributos com aspas simples', () => {
+    expect(validarHtml('x.html', "<a class='btn-magico'>Ver</a>", classes)).toEqual(['x.html: classe inexistente "btn-magico"']);
+    expect(validarHtml('x.html', "<p style='color: #f00'>a</p>", classes).length).toBe(1);
+  });
+
+  it('barra <style> e cores por nome, mas aceita tokens e currentColor', () => {
+    expect(validarHtml('x.html', '<style>p { color: var(--tk-fg) }</style>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<rect fill="white"/>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<p style="border-color: Red">a</p>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<rect fill="var(--tk-primary)" stroke="currentColor"/>', classes)).toEqual([]);
+  });
+
+  it('barra aria-label em div ou span sem role', () => {
+    expect(validarHtml('x.html', '<div aria-label="5 estrelas"></div>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<div role="img" aria-label="5 estrelas"></div>', classes)).toEqual([]);
+  });
+
   it('barra travessão e meio-travessão', () => {
     expect(validarHtml('x.html', '<p>Um — dois</p>', classes)).toEqual(['x.html: travessão (— ou –) no texto']);
     expect(validarHtml('x.html', '<p>1–2</p>', classes)).toEqual(['x.html: travessão (— ou –) no texto']);
+  });
+});
+
+describe('templates em inglês e em português', () => {
+  /** Sequência de tags com role, type e class: ignora texto, ids e rótulos, que mudam com a língua. */
+  const estrutura = (/** @type {string} */ html) =>
+    [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)].map(([, tag, attrs]) => {
+      const valor = (/** @type {string} */ nome) => (attrs?.match(new RegExp(`\\s${nome}=(["'])(.*?)\\1`, 's')) ?? [])[2] ?? '';
+      return [tag?.toLowerCase(), valor('role'), valor('type'), valor('class')].join('|');
+    });
+  const pasta = join(PACKAGE_ROOT, 'templates');
+  const nomes = readdirSync(pasta).filter((f) => f.endsWith('.html'));
+
+  it.each(nomes)('%s tem a mesma estrutura nas duas línguas', (nome) => {
+    const en = estrutura(readFileSync(join(pasta, nome), 'utf8'));
+    expect(en.length).toBeGreaterThan(20);
+    expect(estrutura(readFileSync(join(pasta, 'pt-BR', nome), 'utf8'))).toEqual(en);
   });
 });
