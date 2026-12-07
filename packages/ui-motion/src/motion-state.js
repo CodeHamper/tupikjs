@@ -1,8 +1,8 @@
 // @ts-check
-/*! Tupik UI Motion: odômetro, indicador deslizante (abas e segmentado) e traço dos ícones.
+/*! Tupik UI Motion: odômetro e indicador deslizante (abas e segmentado).
     Mesmo esquema do resto: só prepara o que existe em `root` e o destroy() desfaz. */
-/** @typedef {import('./motion.js').MotionApi} MotionApi */
-/** @typedef {import('./motion.js').MotionContext} MotionContext */
+/** @typedef {import('./motion-types.js').MotionApi} MotionApi */
+/** @typedef {import('./motion-types.js').MotionContext} MotionContext */
 
 (() => {
   const motion = /** @type {MotionApi | undefined} */ (/** @type {any} */ (globalThis).TupikMotion);
@@ -88,7 +88,7 @@
     /** @param {HTMLElement} el */
     const textOf = (el) => {
       const value = Number.parseFloat(el.getAttribute('data-odometer') ?? '');
-      return Number.isFinite(value) ? ctx.countFormatter(el)(value) : null;
+      return Number.isFinite(value) ? ctx.countFormatter(el, true)(value) : null;
     };
     const mo = new MutationObserver((records) => {
       for (const { target } of records) {
@@ -116,7 +116,8 @@
 
   /** @param {MotionContext} ctx */
   const indicators = (ctx) => {
-    const boxes = [...ctx.root.querySelectorAll('.motion-indicator:not([data-indicator])')];
+    // Marcador próprio: data-indicator some quando nada está selecionado e não serve para isso.
+    const boxes = [...ctx.root.querySelectorAll('.motion-indicator:not([data-indicator-ready])')];
     // Com movimento reduzido fica o estilo de seleção do próprio componente, sem deslizar.
     if (ctx.reduced || boxes.length === 0) return;
     /** @type {Set<HTMLElement>} */
@@ -142,19 +143,27 @@
       if (dirty.size === 0) ctx.schedule(flush);
       dirty.add(box);
     };
-    const mo = new MutationObserver((records) => records.forEach((r) => queue(r.target)));
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        queue(r.target);
+        // Opção nova: passa a ser medida quando muda de tamanho, como as que já estavam lá.
+        for (const node of r.addedNodes) if (node instanceof Element && node.parentElement === r.target) ro?.observe(node);
+      }
+    });
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((entries) => entries.forEach((e) => queue(e.target)));
     /** @param {Event} e */
     const change = (e) => e.target instanceof Node && queue(e.target);
     for (const box of boxes) {
       if (!(box instanceof HTMLElement)) continue;
+      box.setAttribute('data-indicator-ready', '');
       measure(box);
-      mo.observe(box, { subtree: true, attributeFilter: ['aria-selected', 'aria-pressed'] });
+      mo.observe(box, { subtree: true, childList: true, attributeFilter: ['aria-selected', 'aria-pressed'] });
       box.addEventListener('change', change, { passive: true });
       for (const el of [box, ...box.children]) ro?.observe(el);
       ctx.cleanups.push(() => {
         box.removeEventListener('change', change);
         box.removeAttribute('data-indicator');
+        box.removeAttribute('data-indicator-ready');
       });
     }
     ctx.cleanups.push(() => {
@@ -163,25 +172,9 @@
     });
   };
 
-  /** Traço exato nos ícones com formas no documento: pathLength="1" em cada forma. @param {MotionContext} ctx */
-  const drawIcons = (ctx) => {
-    if (ctx.reduced) return;
-    for (const svg of ctx.root.querySelectorAll('svg.motion-icon-draw:not([data-motion-draw])')) {
-      const shapes = [...svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')];
-      if (shapes.length === 0) continue; // <use>: as formas estão no sprite, fica o comprimento aproximado do CSS
-      for (const shape of shapes) shape.setAttribute('pathLength', '1');
-      svg.setAttribute('data-motion-draw', '');
-      ctx.cleanups.push(() => {
-        for (const shape of shapes) shape.removeAttribute('pathLength');
-        svg.removeAttribute('data-motion-draw');
-      });
-    }
-  };
-
   motion.use((ctx) => {
     odometers(ctx);
     indicators(ctx);
-    drawIcons(ctx);
   });
 
   Object.assign(motion, { odometerCells });

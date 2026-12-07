@@ -174,7 +174,7 @@ describe('funções puras do script', () => {
 
   it('expõe a API pública no globalThis sem tocar o DOM', () => {
     expect(Object.keys(api).sort()).toEqual([
-      'countAt', 'formatCount', 'init', 'magnetOffset', 'odometerCells', 'prepareStagger', 'readMs', 'splitWords', 'use',
+      'auto', 'countAt', 'formatCount', 'init', 'magnetOffset', 'odometerCells', 'prepareStagger', 'readMs', 'readNonNegative', 'splitWords', 'use',
     ]);
   });
 

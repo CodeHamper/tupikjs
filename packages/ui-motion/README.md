@@ -101,7 +101,7 @@ Only on devices with a mouse or pen (`(hover: hover) and (pointer: fine)`). The 
 | `.motion-spotlight` | A soft radial light that follows the pointer, under the content (uses `::before`). `--motion-spotlight-color` (default `--tk-primary`), `--motion-spotlight-size` (default `22rem`), `--motion-spotlight-strength` (default `14%`). |
 | `.motion-glow` | The border lights up on the side nearest the pointer (uses `::after`). `--motion-glow-color`, `--motion-glow-width` (default `1.5px`), `--motion-glow-size` (default `12rem`). Combine with `.motion-spotlight` on the same card. |
 | `.motion-focus` | Focus cards: on a group, hovering one direct child (or focusing something inside it with the keyboard) dims and blurs its siblings. CSS only, with `:has()`. `--motion-focus-opacity` (default `0.5`), `--motion-focus-blur` (default `2px`). |
-| `.motion-magnetic` | Drifts toward the pointer and springs back on leave. Put it on a wrapper around the button (`<span class="motion-magnetic"><a class="btn">`) so the button keeps its own transitions. `data-magnetic-strength` (default `0.3`, capped at 16px). |
+| `.motion-magnetic` | Drifts toward the pointer and springs back on leave. Put it on a wrapper around the button (`<span class="motion-magnetic"><a class="btn">`) so the button keeps its own transitions. `data-magnetic-strength` from `0` to `1` (default `0.3`; values outside are clamped), with the drift capped at 16px. |
 
 The pointer writes `--motion-x` and `--motion-y` (in pixels, from the top left corner of the element). `.motion-spotlight` and `.motion-glow` set `position: relative` and `isolation: isolate`, and take the element's `::before` and `::after`: do not combine them with other effects that use those pseudo-elements (`glow`, `border-beam`).
 
@@ -109,8 +109,8 @@ The pointer writes `--motion-x` and `--motion-y` (in pixels, from the top left c
 
 | Class or attribute | Effect |
 | --- | --- |
-| `data-odometer="1234"` | Odometer: each digit is a wheel that rolls to its value when the element enters the view, from right to left. Change the attribute later and the wheels roll to the new value. Reads `data-count-prefix`, `data-count-suffix`, `data-count-decimals` and the `lang`, like `data-count-to`. Write the final value as the text, so it shows without the script. The real number stays readable by screen readers (`.motion-odometer-text`); the wheels are `aria-hidden`. `--motion-odometer-duration` (default `1200ms`), `--motion-odometer-step` (default `60ms`). |
-| `.motion-indicator` | Sliding indicator: one mark that slides to the selected option. Add it to `.tabs` (underline), `.tabs.tabs-pills` (pill) or `.segmented` (pill). Follows `[aria-selected="true"]`, `[aria-pressed="true"]` or the checked radio, through clicks, keys and resizes. The script writes `--motion-indicator-x`, `-y`, `-w`, `-h` and sets `data-indicator`. `--motion-indicator-duration` (default `380ms`). |
+| `data-odometer="1234"` | Odometer: each digit is a wheel that rolls to its value when the element enters the view, from right to left. Change the attribute later and the wheels roll to the new value. Reads `data-count-prefix`, `data-count-suffix`, `data-count-decimals` and the `lang`, like `data-count-to`. Write the final value as the text, so it shows without the script. The wheels always use the digits 0 to 9, also in languages with their own digits. The real number stays readable by screen readers (`.motion-odometer-text`); the wheels are `aria-hidden`. `--motion-odometer-duration` (default `1200ms`), `--motion-odometer-step` (default `60ms`). |
+| `.motion-indicator` | Sliding indicator: one mark that slides to the selected option. Add it to `.tabs` (underline), `.tabs.tabs-pills` (pill) or `.segmented` (pill). Follows `[aria-selected="true"]`, `[aria-pressed="true"]` or the checked radio, through clicks, keys, resizes and options added later. A radio checked from code fires no event: dispatch `change` on it (`input.dispatchEvent(new Event('change', { bubbles: true }))`) so the mark follows. The script writes `--motion-indicator-x`, `-y`, `-w`, `-h` and sets `data-indicator`. `--motion-indicator-duration` (default `380ms`). |
 
 ### Animated icons
 
@@ -144,7 +144,9 @@ const handle = window.TupikMotion.init(document.querySelector('#new-section'));
 handle.destroy(); // disconnects the observers, cancels pending counter frames (they show their final value), removes marquee copies and clears the listeners
 ```
 
-`TupikMotion` also exposes `formatCount(value, locale, decimals)`, `countAt`, `readMs`, `splitWords`, `prepareStagger`, `magnetOffset`, and `odometerCells`, plus `use(plugin)`: the pointer and state effects are plugins that `init()` runs with its context (root, reduced motion, fine pointer, frame scheduler, viewport watcher).
+`destroy()` leaves the content readable: entrances that never came into view are shown at once, word-split text goes back to plain text, and the elements are released, so a later `init()` on the same root sets them up again. The handle of the automatic `init()` is `TupikMotion.auto` (`null` until it runs), so a single page app can call `TupikMotion.auto.destroy()` on a route change.
+
+`TupikMotion` also exposes `formatCount(value, locale, decimals, latin)` (`latin: true` forces the digits 0 to 9), `countAt`, `readNonNegative` (also as `readMs`), `splitWords`, `prepareStagger`, `magnetOffset`, and `odometerCells`, plus `use(plugin)`: the pointer and state effects are plugins that `init()` runs with its context (root, reduced motion, fine pointer, frame scheduler, viewport watcher).
 
 ## Layers
 
@@ -156,7 +158,7 @@ The CSS sits in `@layer tk.motion`, declared after `tk.components` and before `t
 - The reading progress bar stays, because it shows position rather than decorating the page.
 - Marquee copies are `aria-hidden` and have their `id` removed. Under reduced motion they are hidden, and the row scrolls by hand.
 - Counters show their final value from the HTML. The script only animates them when motion is allowed.
-- Text reveal splits words into spans, so the text stays readable by screen readers as normal text.
+- Text reveal wraps each word in a span. Most screen readers read the sentence as usual, but some (VoiceOver in Safari) may announce it one word at a time. Keep it for short headlines.
 - Movement is never the only signal: labels, colors, and text carry the meaning.
 - The core reduced-motion rule in `@tupik/ui` also shortens transitions to almost zero, so entrances may appear without a visible fade in those browsers.
 
