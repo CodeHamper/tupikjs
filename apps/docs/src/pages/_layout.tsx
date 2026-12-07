@@ -1,0 +1,39 @@
+import { defineLayout } from '@tupik/pages';
+import type { LayoutProps } from '@tupik/pages';
+import { Footer } from '../components/shell/Footer.js';
+import { Header } from '../components/shell/Header.js';
+import { SkipLink } from '../components/shell/SkipLink.js';
+import { layoutOf } from '../lib/layout.js';
+import { ASSET_BASE } from '../lib/ui-assets.js';
+import { CODE_COPY_SCRIPT } from '../lib/scripts.js';
+
+/** `/ui/**` uses the showcase shell; every other route uses the docs shell. */
+function contextOf(path: string): 'docs' | 'showcase' {
+  return path === '/ui' || path.startsWith('/ui/') ? 'showcase' : 'docs';
+}
+
+function Layout({ children, page }: LayoutProps) {
+  const context = contextOf(page.path);
+  const layout = layoutOf(page.path);
+  return (
+    <>
+      <SkipLink />
+      <Header context={context} path={page.path} />
+      <main id="content" tabIndex={-1}>
+        {children}
+      </main>
+      <Footer context={context} />
+      <script src={`${ASSET_BASE}/ui.js`} defer />
+      {layout === 'ui' && (
+        <>
+          <script src={`${ASSET_BASE}/motion.js`} defer />
+          <script type="module" src={`${ASSET_BASE}/charts.js`} />
+          <script src="/ui/site.js" defer />
+        </>
+      )}
+      <script dangerouslySetInnerHTML={{ __html: CODE_COPY_SCRIPT }} />
+    </>
+  );
+}
+
+export default defineLayout(Layout);

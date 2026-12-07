@@ -1,5 +1,0 @@
-/* Ponto de entrada: base compartilhada, documentação e métricas.
-   Os tokens --tk-* são carregados de /ui/assets/tokens.css (ver Layout.astro). */
-@import './base.css';
-@import './docs.css';
-@import './metrics.css';

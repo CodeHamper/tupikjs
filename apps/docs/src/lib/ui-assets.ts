@@ -1,0 +1,118 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, extname, join } from 'node:path';
+
+/** Public base of the UI package files served by the site. */
+export const ASSET_BASE = '/ui/assets';
+
+/** One file served to the browser. */
+export interface AssetBody {
+  readonly body: string;
+  readonly type: string;
+}
+
+const require = createRequire(import.meta.url);
+
+const TYPES: Readonly<Record<string, string>> = {
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+};
+
+function contentType(file: string): string {
+  return TYPES[extname(file)] ?? 'application/octet-stream';
+}
+
+function packageRoot(name: string): string {
+  return dirname(require.resolve(`${name}/package.json`));
+}
+
+function read(file: string): string {
+  return readFileSync(file, 'utf8');
+}
+
+/** Every file under `dir`, keyed by its forward-slash relative path. */
+function walk(dir: string): Readonly<Record<string, string>> {
+  const entries: Array<readonly [string, string]> = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      for (const [name, body] of Object.entries(walk(path))) {
+        entries.push([`${entry.name}/${name}`, body]);
+      }
+    } else {
+      entries.push([entry.name, read(path)]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
+function withTypes(files: Readonly<Record<string, string>>): Readonly<Record<string, AssetBody>> {
+  return Object.fromEntries(Object.entries(files).map(([file, body]) => [file, { body, type: contentType(file) }]));
+}
+
+/** The `@tupik/ui` files that `apps/docs/scripts/copy-ui.mjs` copied to `/ui/assets`. */
+const UI_FILES: readonly (readonly [string, string])[] = [
+  ['@tupik/ui/min', 'ui.min.css'],
+  ['@tupik/ui', 'ui.css'],
+  ['@tupik/ui/js', 'ui.js'],
+  ['@tupik/ui/classes', 'classes.txt'],
+  ['@tupik/ui-motion', 'motion.css'],
+  ['@tupik/ui-motion/js', 'motion.js'],
+  ['@tupik/ui-motion/view-transitions', 'view-transitions.css'],
+  ['@tupik/ui-charts/css', 'charts.css'],
+  ['@tupik/ui-charts/js', 'charts.js'],
+  ['@tupik/ui-icons/sprite', 'icons.svg'],
+  ['@tupik/ui-icons/json', 'icons.json'],
+  ['@tupik/ui-blocks/css', 'blocks.css'],
+];
+
+/** `tokens.css` has no subpath export; it lives next to the package manifest. */
+const TOKENS_FILE = join(packageRoot('@tupik/ui'), 'dist', 'tokens.css');
+
+/** Package files by public name under `/ui/assets/`. */
+export const ASSET_BODIES: Readonly<Record<string, AssetBody>> = Object.fromEntries([
+  ['tokens.css', { body: read(TOKENS_FILE), type: contentType('tokens.css') }],
+  ...UI_FILES.map(([specifier, publicName]) => [
+    publicName,
+    { body: read(require.resolve(specifier)), type: contentType(publicName) },
+  ]),
+]);
+
+const BLOCKS_ROOT = packageRoot('@tupik/ui-blocks');
+
+/** Template documents under `/ui/templates/`, keyed by their relative path. */
+export const TEMPLATES: Readonly<Record<string, AssetBody>> = withTypes(walk(join(BLOCKS_ROOT, 'templates')));
+
+/** Block documents under `/ui/blocks/`, keyed by their relative path. */
+export const BLOCKS: Readonly<Record<string, AssetBody>> = withTypes(walk(join(BLOCKS_ROOT, 'blocks')));
+
+/** Static file response for one entry of an asset map, or `undefined` when it is missing. */
+export function fileResponse(
+  files: Readonly<Record<string, AssetBody>>,
+  name: string,
+): Response | undefined {
+  if (!Object.hasOwn(files, name)) return undefined;
+  const file = files[name];
+  if (!file) return undefined;
+  return new Response(file.body, {
+    headers: {
+      'content-type': file.type,
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  });
+}
+
+/** Every static path the build writes for the UI package files. */
+export function uiAssetPaths(): readonly string[] {
+  return [
+    ...Object.keys(ASSET_BODIES).map((file) => `${ASSET_BASE}/${file}`),
+    ...Object.keys(TEMPLATES).map((file) => `/ui/templates/${file}`),
+    ...Object.keys(BLOCKS).map((file) => `/ui/blocks/${file}`),
+  ];
+}

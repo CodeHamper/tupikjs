@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import type { PageAssets } from '@tupik/pages';
+import { contentGuides } from '@site-data/content';
+import { docs, docsIndexMeta } from '@site-data/docs';
+import { createSite } from '../src/site.js';
+import docsIndexPage from '../src/pages/docs/index.js';
+import docsPage from '../src/pages/docs/[...path].js';
+import docsLayout from '../src/pages/docs/_layout.js';
+import layout from '../src/pages/_layout.js';
+import notFoundPage from '../src/pages/_404.js';
+import { paths } from '../src/static/guides.js';
+
+// The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
+const PAGES = {
+  '/pages/docs/index.tsx': docsIndexPage,
+  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/_layout.tsx': docsLayout,
+  '/pages/_layout.tsx': layout,
+  '/pages/_404.tsx': notFoundPage,
+} as const;
+
+const NO_ASSETS: PageAssets = {};
+
+function makeApp() {
+  return createSite(PAGES, NO_ASSETS);
+}
+
+async function get(path: string) {
+  return makeApp().fetch(new Request(`http://localhost${path}`, { headers: { accept: 'text/html' } }));
+}
+
+describe('docs index', () => {
+  it('renders the documentation index in both languages', async () => {
+    const res = await get('/docs/');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(`<title>${docsIndexMeta.title.en} · Tupik</title>`);
+    expect(html).toContain('Start with the quickstart and the security model.');
+    expect(html).toContain('Comece pelo quickstart e pelo modelo de segurança.');
+    expect(html).toContain('href="/docs/quickstart/"');
+    expect(html).toContain('href="/docs/security/"');
+    expect(html).toContain('data-island="DocsSearch"');
+    expect(html).toContain('rel="canonical" href="https://tupik.org/docs/"');
+  });
+});
+
+describe('content guides', () => {
+  for (const guide of contentGuides) {
+    it(`renders /docs/${guide.slug}/ with title, lead and metadata`, async () => {
+      const doc = docs.find((entry) => entry.slug === guide.slug);
+      if (!doc) throw new Error(`Missing docs entry for ${guide.slug}`);
+      const firstSection = guide.sections[0];
+      if (!firstSection) throw new Error(`Empty guide: ${guide.slug}`);
+
+      const res = await get(`/docs/${guide.slug}/`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+
+      expect(html).toContain(`<title>${doc.title.en} · Tupik docs</title>`);
+      expect(html).toContain(guide.lead.en);
+      expect(html).toContain(guide.lead.pt);
+      expect(html).toContain(doc.title.en);
+      expect(html).toContain(doc.title.pt);
+      expect(html).toContain(firstSection.title.en.replace(/<[^>]+>/g, ''));
+      expect(html).toContain(firstSection.title.pt.replace(/<[^>]+>/g, ''));
+      expect(html).toContain(`rel="canonical" href="https://tupik.org/docs/${guide.slug}/"`);
+      expect(html).toContain('data-island="DocsSearch"');
+    });
+  }
+});
+
+describe('guides static routes', () => {
+  it('lists the docs index and every content guide with a trailing slash', () => {
+    const routes = paths();
+    expect(routes).toContain('/docs/');
+    for (const guide of contentGuides) {
+      expect(routes).toContain(`/docs/${guide.slug}/`);
+    }
+    expect(routes.every((route) => route === '/docs/' || route.endsWith('/'))).toBe(true);
+  });
+});

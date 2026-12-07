@@ -4,25 +4,34 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/copy-ui.mjs && astro dev",
-    "build": "node ../../scripts/build-llms.mjs && node scripts/copy-ui.mjs && astro build && node scripts/build-search.mjs",
-    "preview": "astro preview",
-    "test": "node --test test/*.test.mjs"
+    "dev": "vite",
+    "build": "vite build && node ../../scripts/build-llms.mjs dist/client && node scripts/build-search.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && node --test test/fetch-downloads.test.mjs"
   },
-  "engines": {
-    "node": ">=22.23.4"
+  "dependencies": {
+    "@tupik/core": "^1.5.1",
+    "@tupik/pages": "^0.1.0",
+    "@tupik/ui": "^0.1.0",
+    "@tupik/ui-blocks": "^0.1.0",
+    "@tupik/ui-charts": "^0.1.0",
+    "@tupik/ui-icons": "^0.1.0",
+    "@tupik/ui-motion": "^0.1.0",
+    "preact": "^10.27.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource/archivo": "5.3.0",
     "@fontsource/ibm-plex-mono": "5.3.0",
     "@resvg/resvg-js": "2.6.2",
-    "@tupik/ui": "workspace:^",
-    "@tupik/ui-blocks": "workspace:^",
-    "@tupik/ui-charts": "workspace:^",
-    "@tupik/ui-icons": "workspace:^",
-    "@tupik/ui-motion": "workspace:^",
-    "astro": "^7.4.14",
+    "@types/node": "^22.0.0",
     "pagefind": "1.6.0",
-    "satori": "0.63.2"
+    "satori": "0.63.2",
+    "typescript": "^5.6.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

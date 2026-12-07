@@ -129,7 +129,7 @@ export interface CompiledRoute {
 8. **Step 8**: Cliente RPC Tipo-Seguro Imutável com SSE & WebSockets (`@tupik/client`) -> `pnpm --filter @tupik/client test`
 9. **Step 9**: Gerador Automático de Especificação OpenAPI 3.1 (`@tupik/openapi`) -> `pnpm --filter @tupik/openapi test`
 10. **Step 10**: Suíte de Benchmarks, Validação de Tamanho & CI Pipeline -> `pnpm typecheck && pnpm test:coverage && pnpm bench`
-11. **Step 11**: Projeto Web Oficial (`apps/docs` com Astro em estética terminal monospace `#0a0f1c`/`#121316` e acentos `#0176d3`/`#165a84`) e CLI `packages/create-tupik` (`pnpm create tupik`).
+11. **Step 11**: Projeto Web Oficial (`apps/docs` com Tupik Pages + Preact em estética terminal monospace `#0a0f1c`/`#121316` e acentos `#0176d3`/`#165a84`) e CLI `packages/create-tupik` (`pnpm create tupik`).
 
 ---
 
@@ -153,7 +153,7 @@ Sua tarefa é executar passo a passo, rigorosamente, a especificação técnica 
 3. PROIBIDO o uso de decorators ou reflect-metadata. Utilize metaprogramação puramente inferida via TypeScript 5.4+.
 4. Ao final de CADA STEP, execute o comando de verificação exato indicado. Se o comando falhar (código diferente de 0 ou testes quebrados), corrija o código imediatamente e rode o teste novamente até passar antes de prosseguir para o próximo Step.
 5. Mantenha os limites de tamanho de bundle do `@tupik/core` <= 18 KB min+gzip e baixa latência de execução no Roteador Radix (< 150 ns).
-6. No Step 11, crie a aplicação web oficial `apps/docs` (usando Astro) e a ferramenta CLI `packages/create-tupik` (`pnpm create tupik`).
+6. No Step 11, crie a aplicação web oficial `apps/docs` (usando Tupik Pages + Preact) e a ferramenta CLI `packages/create-tupik` (`pnpm create tupik`).
 
 Inicie imediatamente executando o **Step 1** e validando o workspace.
 ```

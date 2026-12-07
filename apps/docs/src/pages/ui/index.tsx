@@ -1,0 +1,43 @@
+import { definePage } from '@tupik/pages';
+import { l } from '@site-data/i18n';
+import { uiMeta } from '@site-data/ui';
+import { bento, bentoHeading, facts, hero } from '@site-data/ui/home';
+import { pageHead } from '../../lib/head.js';
+import { BenefitBento } from '../../components/landing/BenefitBento.js';
+import { FactStrip } from '../../components/landing/FactStrip.js';
+import { LandingHero } from '../../components/landing/LandingHero.js';
+import { HomeAgents } from '../../components/landing/ui/HomeAgents.js';
+import { HomeBrands } from '../../components/landing/ui/HomeBrands.js';
+import { HomeTemplates } from '../../components/landing/ui/HomeTemplates.js';
+import { ProductShot } from '../../components/landing/ui/ProductShot.js';
+
+function UiHome() {
+  return (
+    <div class="ui-site">
+      <LandingHero
+        pill={hero.pill}
+        title={hero.title}
+        accent={hero.accent}
+        lead={hero.lead}
+        primary={hero.primary}
+        secondary={hero.secondary}
+        install={hero.install}
+      >
+        <ProductShot />
+      </LandingHero>
+      <FactStrip facts={facts} label={l('Facts', 'Números')} />
+      <BenefitBento heading={bentoHeading} items={bento} />
+      <HomeBrands />
+      <HomeAgents />
+      <HomeTemplates />
+    </div>
+  );
+}
+
+export default definePage({
+  access: 'public',
+  prerender: true,
+  title: uiMeta.title.en,
+  head: pageHead({ title: uiMeta.title, description: uiMeta.description, path: '/ui/' }),
+  component: UiHome,
+});

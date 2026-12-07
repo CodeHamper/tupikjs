@@ -46,8 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Node 20 left support in April 2026. engines.node is >=22.12 for the packages; the site (Astro 7)
-        # needs >=22.23.4, and setup-node resolves "22" to the newest 22.x, so the Node 22 leg covers it.
+        # Node 20 left support in April 2026. engines.node is >=22.12 for the packages and the site, and
+        # setup-node resolves "22" to the newest 22.x.
         node-version: [22, 24]
     env:
       TURBO_TELEMETRY_DISABLED: 1
@@ -80,7 +80,7 @@ jobs:
         run: pnpm test:coverage
       - name: Skill examples type-check
         run: pnpm test:skill
-      # The site tests read the built site (apps/docs/dist), so they run after the build.
+      # The site tests read the built site (apps/docs/dist/client), so they run after the build.
       - name: Site tests
         run: pnpm --filter @tupik/docs test
 

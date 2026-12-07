@@ -21,12 +21,8 @@ updates:
         dependency-type: production
         update-types: [minor, patch]
     ignore:
-      # Majors of these change the site build or the type-level guarantees (TS2684-class breaks) and
-      # need a deliberate migration, not an automated bump.
-      - dependency-name: astro
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@astrojs/*'
-        update-types: ['version-update:semver-major']
+      # Majors of these change the type-level guarantees (TS2684-class breaks) and need a deliberate
+      # migration, not an automated bump.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
       # Types follow the oldest supported runtime (Node 22), not the newest Node.

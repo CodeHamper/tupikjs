@@ -10,7 +10,7 @@ import { changesetPackages, evaluateChangesetGate } from './changeset-gate.mjs';
 const publicPackageOf = (dir) => ({ core: '@tupik/core', node: '@tupik/node', ui: '@tupik/ui', private: undefined })[dir];
 
 test('no package change: passes without a changeset', () => {
-  assert.equal(evaluateChangesetGate(['apps/docs/src/x.astro', '.github/workflows/ci.yml', 'docs/RELEASING.md'], { publicPackageOf }).ok, true);
+  assert.equal(evaluateChangesetGate(['apps/docs/src/x.tsx', '.github/workflows/ci.yml', 'docs/RELEASING.md'], { publicPackageOf }).ok, true);
 });
 
 test('package change without changeset: fails', () => {

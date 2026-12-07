@@ -5,5 +5,5 @@ import { pagesGuides } from './pages';
 import { recipesGuides } from './recipes';
 import { securityGuides } from './security';
 
-/** Todos os guias escritos como dados, servidos por pages/docs/[...slug].astro. */
+/** Todos os guias escritos como dados, servidos pelas rotas de /docs. */
 export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...recipesGuides];

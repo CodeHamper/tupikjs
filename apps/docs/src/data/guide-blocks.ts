@@ -2,7 +2,7 @@ import { l, type Localized } from './i18n';
 
 /**
  * Blocos tipados dos guias escritos como dados (segurança, pacotes, receitas,
- * exemplos). `GuideSections.astro` os renderiza. Textos `Localized` aceitam
+ * exemplos). `GuideSections` os renderiza. Textos `Localized` aceitam
  * HTML inline (`<code>`, `<a>`, `<strong>`); `code` aceita comentários «en|pt».
  */
 
@@ -27,7 +27,7 @@ export interface GuideSection {
   readonly blocks: readonly Block[];
 }
 
-/** Página de guia gerada por `pages/docs/[...slug].astro`; o slug precisa existir em `docs.ts`. */
+/** Página de guia gerada pelas rotas de /docs; o slug precisa existir em `docs.ts`. */
 export interface ContentGuide {
   readonly slug: string;
   readonly lead: Localized;
