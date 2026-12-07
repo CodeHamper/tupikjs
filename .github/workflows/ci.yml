@@ -242,6 +242,10 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter="./packages/*"
+      # The template ranges point at the next version, which reaches npm only after this commit releases:
+      # install the packages built here instead.
+      - run: pnpm -r --filter "./packages/*" pack --pack-destination "$RUNNER_TEMP/tupik-packs"
+      - run: node scripts/templates/use-local-packs.mjs "templates/${{ matrix.slug }}" "$RUNNER_TEMP/tupik-packs"
       - name: Install and check ${{ matrix.slug }}
         working-directory: templates/${{ matrix.slug }}
         run: |
