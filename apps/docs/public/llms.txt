@@ -41,7 +41,7 @@ Agents writing or reviewing Tupik code should load the Agent Skill first: it hol
 - [@tupik/ui](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui/README.md): Tupik UI is a zero-dependency CSS framework: design tokens, components, layout primitives, utilities and a few optional behaviors in plain JavaScript.
 - [@tupik/ui-blocks](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-blocks/README.md): Ready-made pages and sections for [Tupik UI](https://tupik.org/ui/), in plain HTML.
 - [@tupik/ui-charts](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-charts/README.md): Charts for Tupik UI: line, area, bar, donut, pie, gauge and sparkline as a zero-dependency custom element.
-- [@tupik/ui-icons](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-icons/README.md): 139 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins.
+- [@tupik/ui-icons](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-icons/README.md): 277 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins.
 - [@tupik/ui-motion](https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-motion/README.md): Optional motion for [Tupik UI](https://tupik.org/ui/).
 - [@tupik/uws](https://github.com/CodeHamper/tupikjs/blob/main/packages/uws/README.md): [uWebSockets.js](https://github.com/uNetworking/uWebSockets.js) adapter for **Tupik**: serves an app on the uWS HTTP server instead of `node:http`.
 

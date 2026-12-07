@@ -78,7 +78,7 @@ let records = 0;
 for (const file of htmlFiles(distDir)) {
   const html = readFileSync(file, 'utf8');
   const rel = relative(distDir, file).split(sep).join('/');
-  const landing = landingPages.has(rel) && !html.includes('data-pagefind-body');
+  const landing = (landingPages.has(rel) || rel.startsWith('packages/')) && !html.includes('data-pagefind-body');
   if (!html.includes('data-pagefind-body') && !landing) continue;
   const source = landing ? landingHtml(html) : html;
   for (const variant of variants) {

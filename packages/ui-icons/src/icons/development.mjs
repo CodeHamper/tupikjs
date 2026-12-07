@@ -1,0 +1,36 @@
+// @ts-check
+/** Desenvolvimento: código, terminal, versionamento, infraestrutura. */
+
+/** @type {readonly import('../icons.mjs').IconDef[]} */
+export const developmentIcons = [
+  { name: 'git-branch', category: 'development', tags: ['git', 'version', 'fork'], path: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="6" r="2"/><path d="M6 7v10M18 8a6 6 0 0 1-6 6H6"/>' },
+  { name: 'git-commit', category: 'development', tags: ['git', 'version', 'change'], path: '<circle cx="12" cy="12" r="4"/><path d="M3 12h5M16 12h5"/>' },
+  { name: 'git-merge', category: 'development', tags: ['git', 'merge', 'combine'], path: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v4a8 8 0 0 0 8 8h2"/>' },
+  { name: 'git-pull-request', category: 'development', tags: ['git', 'review', 'contribute'], path: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10M13 5h3a2 2 0 0 1 2 2v10M15 3l-2 2 2 2"/>' },
+  { name: 'git-fork', category: 'development', tags: ['git', 'fork', 'split'], path: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M12 7v3a3 3 0 0 1-3 3 3 3 0 0 1-3 3v1M12 7v3a3 3 0 0 0 3 3 3 3 0 0 0 3 3v1"/>' },
+  { name: 'bug', category: 'development', tags: ['issue', 'error', 'debug'], path: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M4 12h3M17 12h3M4 17h3M17 17h3M9 6 7 4M15 6l2-2M9 19l-2 2M15 19l2 2"/>' },
+  { name: 'braces', category: 'development', tags: ['code', 'syntax', 'block'], path: '<path d="M9 3c-2 0-3 1-3 3v3c0 2-1 3-3 3 2 0 3 1 3 3v3c0 2 1 3 3 3M15 3c2 0 3 1 3 3v3c0 2 1 3 3 3-2 0-3 1-3 3v3c0 2-1 3-3 3"/>' },
+  { name: 'function', category: 'development', tags: ['code', 'math', 'call'], path: '<path d="M8 3H7a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h1M16 3h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-1"/><path d="M14 5h-1a3 3 0 0 0-3 3v13M9 12h5"/>' },
+  { name: 'variable', category: 'development', tags: ['code', 'value', 'symbol'], path: '<path d="M8 4H5v16h3M16 4h3v16h-3"/><path d="m9 9 6 6M15 9l-6 6"/>' },
+  { name: 'command', category: 'development', tags: ['keyboard', 'shortcut', 'meta'], path: '<path d="M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3"/>' },
+  { name: 'webhook', category: 'development', tags: ['integration', 'event', 'callback'], path: '<circle cx="5.5" cy="18.5" r="2.5"/><circle cx="17" cy="5" r="2.5"/><path d="M8 18.5h5a4 4 0 0 0 4-4V10"/><path d="m14 13 3-3 3 3"/>' },
+  { name: 'plug', category: 'development', tags: ['connect', 'power', 'socket'], path: '<path d="M9 3v4M15 3v4M6 7h12v4a6 6 0 0 1-12 0V7ZM12 17v4"/>' },
+  { name: 'container', category: 'development', tags: ['box', 'image', 'ship'], path: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14"/>' },
+  { name: 'cube', category: 'development', tags: ['3d', 'box', 'package'], path: '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>' },
+  { name: 'puzzle', category: 'development', tags: ['piece', 'plugin', 'solve'], path: '<path d="M4 6h6a2.5 2.5 0 0 1 5 0h5v4a2.5 2.5 0 0 0 0 5v5H4V6Z"/>' },
+  { name: 'workflow', category: 'development', tags: ['automation', 'flow', 'steps'], path: '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v3h12V9M12 12v3"/>' },
+  { name: 'rocket', category: 'development', tags: ['launch', 'ship', 'start'], path: '<path d="M12 3c3 2 4.5 5 4.5 8.5L12 16l-4.5-4.5C7.5 8 9 5 12 3Z"/><circle cx="12" cy="8.5" r="1.5"/><path d="M7.5 11 5 15l3 1M16.5 11 19 15l-3 1M10.5 16.5 12 21l1.5-4.5"/>' },
+  { name: 'cloud-upload', category: 'development', tags: ['backup', 'sync', 'send'], path: '<path d="M6 18h10a3.5 3.5 0 0 0 0-7 5.5 5.5 0 0 0-10.4-1C3.5 11 3.5 16 6 18Z"/><path d="M12 21v-8M9 16l3-3 3 3"/>' },
+  { name: 'cloud-download', category: 'development', tags: ['restore', 'sync', 'receive'], path: '<path d="M6 18h10a3.5 3.5 0 0 0 0-7 5.5 5.5 0 0 0-10.4-1C3.5 11 3.5 16 6 18Z"/><path d="M12 13v8M9 18l3 3 3-3"/>' },
+  { name: 'network', category: 'development', tags: ['nodes', 'connect', 'topology'], path: '<circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m6.5 6.5 3.7 3.7M17.5 6.5l-3.7 3.7M6.5 17.5l3.7-3.7M17.5 17.5l-3.7-3.7"/>' },
+  { name: 'test-tube', category: 'development', tags: ['test', 'lab', 'sample'], path: '<path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 13h4"/>' },
+  { name: 'gauge', category: 'development', tags: ['meter', 'performance', 'level'], path: '<path d="M4 17a8 8 0 0 1 16 0"/><path d="m12 17 4-5"/><circle cx="12" cy="17" r="1.5"/>' },
+  { name: 'file-code', category: 'development', tags: ['source', 'script', 'file'], path: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M11 13l-2 2 2 2M14 13l2 2-2 2"/>' },
+  { name: 'terminal-window', category: 'development', tags: ['console', 'shell', 'window'], path: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01M13 6.5h.01M7 13h10M7 17h6"/>' },
+  { name: 'api', category: 'development', tags: ['interface', 'endpoint', 'connect'], path: '<path d="M8 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="12" r="2"/><path d="M11 12h2"/>' },
+  { name: 'cache', category: 'development', tags: ['memory', 'storage', 'fast'], path: '<ellipse cx="10" cy="6" rx="6" ry="2.5"/><path d="M4 6v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6M4 11v5c0 1.4 2.7 2.5 6 2.5 1 0 1.9-.1 2.7-.3"/><path d="m19 12-2 4h3l-1 3 3-5h-2l1-2Z"/>' },
+  { name: 'queue', category: 'development', tags: ['jobs', 'pending', 'wait'], path: '<path d="M4 6h10M4 12h10M4 18h10M17 12h4M18 9l3 3-3 3"/>' },
+  { name: 'deploy', category: 'development', tags: ['release', 'publish', 'ship'], path: '<rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M12 3v8M8 7l4-4 4 4"/>' },
+  { name: 'branch-check', category: 'development', tags: ['git', 'verified', 'merged'], path: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M6 13h6a4 4 0 0 0 4-4V7"/><path d="m14 17 2 2 4-4"/>' },
+  { name: 'code-review', category: 'development', tags: ['review', 'comment', 'code'], path: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="m9 11-2 2 2 2M15 11l2 2-2 2M13 10l-2 6"/>' },
+];
