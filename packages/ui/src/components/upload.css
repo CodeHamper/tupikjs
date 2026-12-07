@@ -1,0 +1,53 @@
+/* Envio de arquivos. A área é um <label> com o input de arquivo dentro: clicar abre o seletor sem JS.
+   <label class="dropzone" data-dropzone data-file-list="lista"><input type="file" class="sr-only" multiple>…</label>
+   <ul class="file-list" id="lista"></ul>
+   Com JS dá para soltar arquivos na área e a lista mostra nome, tamanho e um botão de remover. */
+.dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2rem 1.5rem;
+  font-size: var(--tk-fs-sm);
+  text-align: center;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface);
+  border: 1.5px dashed var(--tk-border-strong);
+  border-radius: var(--tk-radius-card);
+  cursor: pointer;
+  transition: border-color var(--tk-duration) var(--tk-ease-out), background-color var(--tk-duration) var(--tk-ease-out);
+}
+.dropzone:hover, .dropzone.is-dragging {
+  border-color: var(--tk-primary);
+  background: color-mix(in oklch, var(--tk-primary-soft) 45%, var(--tk-surface));
+}
+.dropzone:has(input:focus-visible) { outline: 2px solid var(--tk-ring); outline-offset: 2px; }
+.dropzone:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.dropzone-title { font-weight: 600; color: var(--tk-fg); }
+.dropzone-action { font-weight: 600; color: var(--tk-primary); }
+.dropzone-compact { grid-auto-flow: column; justify-content: center; align-items: center; gap: 0.75rem; padding: 1rem; }
+
+.file-list { display: grid; gap: 0.5rem; list-style: none; }
+.file-list:empty { display: none; }
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-card);
+}
+.file-item-main { display: grid; flex: 1; gap: 0.25rem; min-width: 0; }
+.file-item-name {
+  overflow: hidden;
+  font-size: var(--tk-fs-sm);
+  font-weight: 550;
+  color: var(--tk-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-item-meta { font-size: var(--tk-fs-xs); color: var(--tk-fg-muted); font-variant-numeric: tabular-nums; }
+.file-item .progress { --h: 0.25rem; }
+.file-item[data-state="error"] { border-color: color-mix(in oklch, var(--tk-danger) 45%, transparent); }
+.file-item[data-state="error"] .file-item-meta { color: var(--tk-danger); }
+.file-item[data-state="done"] .file-item-meta { color: var(--tk-success); }

@@ -99,7 +99,7 @@
   border-radius: var(--tk-radius-full);
   box-shadow: var(--tk-shadow-inset);
 }
-.segmented > label { position: relative; display: inline-flex; cursor: pointer; }
+.segmented > label { position: relative; display: inline-flex; border-radius: var(--tk-radius-full); cursor: pointer; }
 .segmented > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segmented > label > span {
   position: relative;

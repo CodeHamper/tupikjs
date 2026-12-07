@@ -1,0 +1,156 @@
+/* Escolhas e indicadores: estrelas, nota só leitura, anel de progresso, chips e campo de tags. */
+
+/* Estrelas para votar: rádios nativos, sem JS.
+   <div class="rating"><input type="radio" id="n1" name="nota" value="1"><label for="n1"><span class="sr-only">1 estrela</span></label>…</div>
+   A estrela é desenhada no ::before do label, então o anel de foco do teclado não é cortado. */
+.rating {
+  --star-size: 1.5rem;
+  --star-on: var(--tk-warning);
+  --star-off: color-mix(in oklch, var(--tk-fg-subtle) 40%, transparent);
+  display: inline-flex;
+  gap: 0.125rem;
+}
+.rating > input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.rating > label {
+  --star: var(--star-off);
+  display: grid;
+  place-items: center;
+  width: calc(var(--star-size) + 0.25rem);
+  height: calc(var(--star-size) + 0.25rem);
+  border-radius: var(--tk-radius-sm);
+  cursor: pointer;
+}
+.rating > label::before {
+  content: "";
+  width: var(--star-size);
+  height: var(--star-size);
+  background: var(--star);
+  -webkit-mask: var(--tk-mask-star) center / contain no-repeat;
+  mask: var(--tk-mask-star) center / contain no-repeat;
+  transition: background-color var(--tk-duration) var(--tk-ease-out), scale var(--tk-duration) var(--tk-ease-out);
+}
+.rating > input:checked + label, .rating > label:has(~ input:checked) { --star: var(--star-on); }
+.rating:hover > label { --star: var(--star-on); }
+.rating > label:hover ~ label { --star: var(--star-off); }
+.rating > label:hover::before { scale: 1.12; }
+.rating > input:focus-visible + label { outline: 2px solid var(--tk-ring); outline-offset: 1px; }
+.rating > input:disabled + label { cursor: not-allowed; opacity: 0.6; }
+.rating-sm { --star-size: 1.125rem; }
+.rating-lg { --star-size: 2rem; }
+
+/* Nota só leitura, com fração: <span class="rating-display" role="img" aria-label="4,5 de 5" style="--value: 4.5"></span> */
+.rating-display {
+  --star-size: 1rem;
+  display: inline-block;
+  flex-shrink: 0;
+  width: calc(var(--star-size) * 5);
+  height: var(--star-size);
+  background: linear-gradient(90deg, var(--tk-warning) calc(var(--value, 0) / 5 * 100%), color-mix(in oklch, var(--tk-fg-subtle) 40%, transparent) 0);
+  -webkit-mask: var(--tk-mask-star) left center / var(--star-size) var(--star-size) repeat-x;
+  mask: var(--tk-mask-star) left center / var(--star-size) var(--star-size) repeat-x;
+}
+.rating, .rating-display {
+  --tk-mask-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.8 6 6.6.7-4.9 4.5 1.4 6.5L12 17l-5.9 3.3 1.4-6.5-4.9-4.5 6.6-.7z' fill='black'/%3E%3C/svg%3E");
+}
+
+/* Anel de progresso: <div class="progress-ring" role="progressbar" aria-valuenow="62" style="--value: 62%">62%</div>
+   Aceita as mesmas cores da barra: progress-success, progress-warning, progress-danger. */
+.progress-ring {
+  --size: 3rem;
+  --thickness: 0.3125rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  font-size: var(--tk-fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tk-fg);
+}
+.progress-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--bar, var(--tk-primary)) var(--value, 0%), var(--tk-surface-3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--thickness)), black calc(100% - var(--thickness) + 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--thickness)), black calc(100% - var(--thickness) + 0.5px));
+}
+.progress-ring-lg { --size: 5rem; --thickness: 0.5rem; font-size: var(--tk-fs-base); }
+
+/* Chip: filtro que liga e desliga (<button class="chip" aria-pressed="false">) ou valor removível
+   (<span class="chip" data-dismissible>Texto <button class="chip-remove" data-dismiss aria-label="Remover Texto"></button></span>). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.75rem;
+  padding-inline: 0.625rem;
+  font-size: var(--tk-fs-xs);
+  font-weight: 500;
+  color: var(--tk-fg);
+  white-space: nowrap;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-full);
+  transition: background-color var(--tk-duration), border-color var(--tk-duration), color var(--tk-duration);
+}
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--tk-border-strong); background: var(--tk-surface-3); }
+.chip[aria-pressed="true"] {
+  color: var(--tk-primary);
+  background: var(--tk-primary-soft);
+  border-color: color-mix(in oklch, var(--tk-primary) 45%, transparent);
+}
+.chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-right: -0.3rem;
+  color: var(--tk-fg-subtle);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.chip-remove::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  background: currentColor;
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+}
+.chip-remove:hover { color: var(--tk-fg); background: color-mix(in oklch, var(--tk-fg) 10%, transparent); }
+
+/* Campo de tags: <div class="tag-input" data-tag-input data-name="tags"><input aria-label="…"></div>
+   Enter ou vírgula vira chip (com input hidden de mesmo name); Backspace no campo vazio tira o último. */
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.3125rem 0.5rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-control);
+  box-shadow: var(--tk-shadow-xs);
+  cursor: text;
+  transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out);
+}
+.tag-input:focus-within {
+  border-color: var(--tk-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 20%, transparent), var(--tk-shadow-xs);
+}
+.tag-input > input {
+  flex: 1;
+  min-width: 6rem;
+  height: 1.75rem;
+  padding-inline: 0.25rem;
+  font-size: var(--tk-fs-sm);
+  color: var(--tk-fg);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
