@@ -147,6 +147,12 @@ class FakeEl extends HTMLElement {
   set id(v) {
     this.setAttribute('id', v);
   }
+  // Como HTMLTableElement.rows / HTMLTableSectionElement.rows: só as linhas da própria tabela.
+  get rows() {
+    const isRow = (c) => c.tagName === 'TR';
+    if (this.tagName !== 'TABLE') return this.children.filter(isRow);
+    return this.children.flatMap((c) => (isRow(c) ? [c] : c.children.filter(isRow)));
+  }
   get hidden() {
     return this._hidden;
   }
@@ -366,6 +372,12 @@ function behaviorPage(build) {
     HTMLDialogElement,
     HTMLDetailsElement,
     KeyboardEvent: FakeKeyboardEvent,
+    Event: class FakeEvent {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.bubbles = Boolean(init.bubbles);
+      }
+    },
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     matchMedia: () => ({ matches: false }),
@@ -804,6 +816,9 @@ describe('ui.js: toast (evento tk:toast)', () => {
   it('cria a região aria-live ausente, aplica o tom e dispensa no timeout padrão', () => {
     const page = behaviorPage(() => ({}));
     fireToast(page.document, { message: 'Alterações salvas', tone: 'success' });
+    // Região recém-criada: o toast entra depois, para o leitor de tela anunciar.
+    expect(page.document.querySelector('[data-toast-region]').children).toHaveLength(0);
+    page.clock.tick(100);
 
     const region = page.document.querySelector('[data-toast-region]');
     expect(region).not.toBeNull();
@@ -855,6 +870,7 @@ describe('ui.js: toast (evento tk:toast)', () => {
     const regionOf = () => page.document.querySelector('[data-toast-region]');
 
     fireToast(page.document, { message: 'Sem pressa', timeoutMs: 0 });
+    page.clock.tick(100);
     expect(regionOf().children).toHaveLength(1);
     expect(regionOf().children[0].classList.contains('toast-neutral')).toBe(true);
 
@@ -970,5 +986,114 @@ describe('ui.js: tabela ordenável (th[data-sortable])', () => {
     fireClick(plainTh);
     expect(plainTh.getAttribute('aria-sort')).toBeNull();
     expect(names(tbody)).toEqual(['banana', 'casa', 'Árvore']);
+  });
+});
+
+describe('ui.js: ajustes da revisão', () => {
+  function comboPage() {
+    return behaviorPage((document) => {
+      const wrap = el(document, 'div', { 'data-combobox': '' });
+      const input = el(document, 'input', { role: 'combobox', 'aria-expanded': 'false', type: 'text' });
+      const panel = el(document, 'ul', { role: 'listbox' });
+      const options = ['Recife', 'Natal'].map((label) =>
+        el(document, 'li', { role: 'option', 'aria-selected': 'false' }, label),
+      );
+      for (const option of options) panel.appendChild(option);
+      wrap.appendChild(input);
+      wrap.appendChild(panel);
+      document.body.appendChild(wrap);
+      const events = [];
+      input.dispatchEvent = (e) => events.push(`${e.type}:${e.bubbles}`);
+      return { input, options, events };
+    });
+  }
+
+  it('escolher no combobox dispara input e change, e repetir o valor não dispara de novo', () => {
+    const { input, options, events, fireKey, fireClick } = comboPage();
+    fireKey(input, 'ArrowDown');
+    fireKey(input, 'Enter');
+    expect(input.value).toBe('Recife');
+    expect(events).toEqual(['input:true', 'change:true']);
+    fireClick(input);
+    fireClick(options[0]);
+    expect(events).toHaveLength(2);
+  });
+
+  it('Escape depois das setas devolve a marca para o valor atual', () => {
+    const { input, options, fireKey } = comboPage();
+    fireKey(input, 'ArrowDown');
+    fireKey(input, 'ArrowDown');
+    fireKey(input, 'Escape');
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'false']);
+  });
+
+  it('item de menu com aria-disabled não age nem fecha o menu', () => {
+    const page = behaviorPage((document) => {
+      const wrap = el(document, 'div', { 'data-menu': '' });
+      const btn = el(document, 'button', { 'data-menu-button': '', 'aria-expanded': 'false', type: 'button' }, 'Ações');
+      const list = el(document, 'div', { role: 'menu' });
+      const item = el(document, 'a', { role: 'menuitem', href: '/apagar', 'aria-disabled': 'true' }, 'Apagar');
+      list.appendChild(item);
+      wrap.appendChild(btn);
+      wrap.appendChild(list);
+      document.body.appendChild(wrap);
+      return { btn, item };
+    });
+    page.fireClick(page.btn);
+    expect(page.btn.getAttribute('aria-expanded')).toBe('true');
+    const click = page.fireClick(page.item);
+    expect(click.defaultPrevented).toBe(true);
+    expect(page.btn.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('o botão de tema mostra o estado em aria-pressed', () => {
+    const page = behaviorPage((document) => {
+      const toggle = el(document, 'button', { 'data-theme-toggle': '', type: 'button' }, 'Tema');
+      document.body.appendChild(toggle);
+      return { toggle };
+    });
+    expect(page.toggle.getAttribute('aria-pressed')).toBe('false');
+    page.fireClick(page.toggle);
+    expect(page.toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('toast com timeoutMs gigante não some na hora', () => {
+    const page = behaviorPage(() => ({}));
+    page.document.dispatch('tk:toast', { detail: { message: 'Longo', timeoutMs: 1e12 } });
+    page.clock.tick(100);
+    const region = page.document.querySelector('[data-toast-region]');
+    expect(region.children).toHaveLength(1);
+    expect(region.children[0].getAttribute('role')).toBeNull();
+    page.clock.tick(60000);
+    expect(region.children).toHaveLength(1);
+  });
+
+  it('em inglês a ordenação lê 1,234.5 e células sem número ficam no fim', () => {
+    const page = behaviorPage((document) => {
+      document.documentElement.setAttribute('lang', 'en');
+      const table = el(document, 'table');
+      const head = el(document, 'tr');
+      const th = el(document, 'th', { 'data-sortable': '', 'data-sort-type': 'number' });
+      const btn = el(document, 'button', { 'data-sort': '', type: 'button' }, 'Total');
+      th.appendChild(btn);
+      head.appendChild(th);
+      const thead = el(document, 'thead');
+      thead.appendChild(head);
+      table.appendChild(thead);
+      const tbody = el(document, 'tbody');
+      for (const value of ['1,234.5', 'n/a', '99']) {
+        const row = el(document, 'tr');
+        row.appendChild(el(document, 'td', {}, value));
+        tbody.appendChild(row);
+      }
+      table.appendChild(tbody);
+      document.body.appendChild(table);
+      return { btn, tbody };
+    });
+    const values = () => page.tbody.children.map((row) => row.children[0].textContent);
+    page.fireClick(page.btn);
+    expect(values()).toEqual(['99', '1,234.5', 'n/a']);
+    page.fireClick(page.btn);
+    expect(values()).toEqual(['1,234.5', '99', 'n/a']);
   });
 });

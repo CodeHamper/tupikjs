@@ -30,6 +30,11 @@
   const isDark = () =>
     root.dataset.theme === 'dark' ||
     (root.dataset.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  // O botão de tema diz se o escuro está ligado.
+  const syncThemeToggles = () => {
+    for (const btn of doc.querySelectorAll('[data-theme-toggle]')) btn.setAttribute('aria-pressed', String(isDark()));
+  };
+  syncThemeToggles();
 
   // Abas: [data-tabs] com [role=tab][aria-controls] e [role=tabpanel].
   /** @param {HTMLElement} tab @param {boolean} focus */
@@ -214,7 +219,14 @@
   const selectComboOption = (container, option) => {
     const found = comboInputOf(container);
     const input = /** @type {HTMLInputElement | null} */ (found);
-    if (input) input.value = (option.textContent ?? '').trim();
+    const value = (option.textContent ?? '').trim();
+    if (input && input.value !== value) {
+      input.value = value;
+      // Avisa formulários e frameworks, como faria a digitação.
+      if (typeof Event === 'function') {
+        for (const type of ['input', 'change']) input.dispatchEvent?.(new Event(type, { bubbles: true }));
+      }
+    }
     const panel = comboPanelOf(container);
     if (panel) {
       for (const o of comboOptionsOf(panel)) {
@@ -244,11 +256,43 @@
     }
   };
   for (const container of doc.querySelectorAll('[data-combobox]')) initCombo(container);
+  // Tab para outro campo: o foco saiu do combobox, a lista fecha.
+  doc.addEventListener('focusout', (e) => {
+    const box = e.target instanceof Element ? e.target.closest('[data-combobox]') : null;
+    const next = /** @type {FocusEvent} */ (e).relatedTarget;
+    // Sem relatedTarget (clique numa opção sem foco) a lista fica: o clique ainda escolhe.
+    if (box instanceof HTMLElement && next instanceof Element && !box.contains(next)) setComboOpen(box, false);
+  });
 
   // Toast: evento tk:toast no document com detail {message, tone?, timeoutMs?}.
   // A região [data-toast-region][aria-live="polite"] é criada se faltar;
   // timeoutMs omisso dispensa em 5000 ms e 0 não dispensa nunca.
   /** @typedef {{message?: unknown, tone?: unknown, timeoutMs?: unknown}} ToastDetail */
+  const TOAST_DELAY = 100;
+  // Dispensa sozinho depois de ms; para enquanto o ponteiro ou o foco estão no toast (WCAG 2.2.1).
+  /** @param {HTMLElement} toast @param {number} ms */
+  const dismissAfter = (toast, ms) => {
+    if (!(ms > 0)) return;
+    let left = Math.min(ms, 2147483647); // acima disso o setTimeout dispara na hora
+    let started = Date.now();
+    /** @type {ReturnType<typeof setTimeout> | 0} */
+    let timer = setTimeout(() => toast.remove(), left);
+    const pause = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = 0;
+      left -= Date.now() - started;
+    };
+    const resume = () => {
+      if (timer) return;
+      started = Date.now();
+      timer = setTimeout(() => toast.remove(), Math.max(left, 1000));
+    };
+    toast.addEventListener?.('pointerenter', pause);
+    toast.addEventListener?.('focusin', pause);
+    toast.addEventListener?.('pointerleave', resume);
+    toast.addEventListener?.('focusout', resume);
+  };
   doc.addEventListener('tk:toast', (e) => {
     const event = /** @type {{detail?: ToastDetail}} */ (/** @type {unknown} */ (e));
     const detail = event.detail;
@@ -260,6 +304,7 @@
       typeof detail.tone === 'string' && tones.includes(detail.tone) ? detail.tone : 'neutral';
     const found = doc.querySelector('[data-toast-region]') ?? doc.querySelector('.toast-region');
     let region = found instanceof HTMLElement ? found : null;
+    let fresh = false;
     if (region) {
       if (region.getAttribute('aria-live') === null) region.setAttribute('aria-live', 'polite');
       region.setAttribute('data-toast-region', '');
@@ -270,10 +315,11 @@
       region.setAttribute('data-toast-region', '');
       region.setAttribute('aria-live', 'polite');
       host.appendChild(region);
+      fresh = true;
     }
     const toast = doc.createElement('div');
+    // Sem role="status": a região já é aria-live e os dois juntos repetem o anúncio.
     toast.classList.add('toast', `toast-${tone}`);
-    toast.setAttribute('role', 'status');
     toast.setAttribute('data-tone', tone);
     const body = doc.createElement('p');
     body.classList.add('toast-title');
@@ -287,18 +333,26 @@
     close.textContent = '×';
     toast.appendChild(body);
     toast.appendChild(close);
-    region.appendChild(toast);
     const timeout = detail.timeoutMs;
     const ms = typeof timeout === 'number' && Number.isFinite(timeout) ? timeout : 5000;
-    if (ms > 0) setTimeout(() => toast.remove(), ms);
+    const show = () => {
+      region?.appendChild(toast);
+      dismissAfter(toast, ms);
+    };
+    // Região recém-criada: o leitor de tela só anuncia mudanças numa região que já existia.
+    if (fresh) setTimeout(show, TOAST_DELAY);
+    else show();
   });
 
   // Tabela ordenável: th[data-sortable] com <button data-sort>. O clique
   // alterna aria-sort no th e ordena as linhas pelo texto da célula
   // (numérico com data-sort-type="number"; texto via localeCompare pt-BR).
+  const sortLocale = () => root.getAttribute?.('lang') || 'pt-BR';
   /** @param {string} text @returns {number} */
   const sortNumber = (text) => {
     const cleaned = text.trim().replace(/\s+/g, '');
+    // Em inglês a vírgula separa milhar e o ponto, decimal.
+    if (sortLocale().toLowerCase().startsWith('en')) return Number(cleaned.replace(/,/g, ''));
     if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
       return Number(cleaned.replace(/\./g, '').replace(',', '.'));
     }
@@ -312,7 +366,7 @@
     if (col < 0) return;
     const tbody = table.querySelector('tbody');
     const rows = /** @type {HTMLElement[]} */ ([
-      ...(tbody ? tbody.querySelectorAll('tr') : table.querySelectorAll('tr')),
+      ...(tbody ? tbody.rows : table.rows),
     ]).filter((row) => row instanceof HTMLElement && (tbody !== null || !row.querySelector('th')));
     if (!rows.length) return;
     const descending = th.getAttribute('aria-sort') === 'ascending';
@@ -328,10 +382,12 @@
       if (numeric) {
         const na = sortNumber(cellA);
         const nb = sortNumber(cellB);
-        if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return dir * (na - nb);
+        // Célula sem número vai sempre para o fim, nos dois sentidos.
+        if (Number.isFinite(na) !== Number.isFinite(nb)) return Number.isFinite(na) ? -1 : 1;
+        if (Number.isFinite(na) && na !== nb) return dir * (na - nb);
         if (na === nb) return 0;
       }
-      return dir * cellA.localeCompare(cellB, 'pt-BR');
+      return dir * cellA.localeCompare(cellB, sortLocale());
     });
     const host = tbody ?? rows[0]?.parentElement;
     if (host) {
@@ -377,6 +433,11 @@
     }
     const menuItem = t.closest('[role="menuitem"]');
     const itemBox = menuItem?.closest('[data-menu]');
+    if (menuItem?.getAttribute('aria-disabled') === 'true') {
+      // Item desabilitado não navega nem fecha o menu.
+      e.preventDefault();
+      return;
+    }
     if (menuItem && itemBox instanceof HTMLElement) {
       setMenuOpen(itemBox, false);
       menuButtonOf(itemBox)?.focus();
@@ -417,6 +478,7 @@
       const next = isDark() ? 'light' : 'dark';
       root.dataset.theme = next;
       save(KEY, next);
+      syncThemeToggles();
     }
 
     // Menus <details>: fecha os outros e os que ficaram para trás.
@@ -535,6 +597,11 @@
         }
         if (e.key === 'Escape' && isOpen) {
           e.preventDefault();
+          // A navegação com setas não escolheu nada: a marca volta para o valor atual.
+          const current = (/** @type {HTMLInputElement | null} */ (comboInputOf(comboBox))?.value ?? '').trim();
+          for (const o of panel ? comboOptionsOf(panel) : []) {
+            o.setAttribute('aria-selected', String((o.textContent ?? '').trim() === current));
+          }
           setComboOpen(comboBox, false);
           return;
         }
