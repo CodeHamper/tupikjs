@@ -35,6 +35,24 @@
   }
 }
 
+/* Colunas em velocidades diferentes: <div class="motion-columns"> com uma coluna por filho.
+   Filhos ímpares sobem e pares descem enquanto o bloco cruza a tela. --motion-columns-range (padrão 4rem)
+   é o curso; --motion-column-speed (padrão 1) multiplica o curso de uma coluna. Sem suporte, ficam paradas. */
+.motion-columns > :nth-child(even) { --motion-column-dir: -1; }
+@supports (animation-timeline: view()) {
+  .motion-columns { view-timeline: --tk-motion-columns block; }
+  .motion-columns > * {
+    --motion-column-shift: calc(var(--motion-columns-range, 4rem) * var(--motion-column-speed, 1) * var(--motion-column-dir, 1));
+    animation: tk-motion-columns linear both;
+    animation-timeline: --tk-motion-columns;
+    animation-range: cover;
+  }
+}
+
+@keyframes tk-motion-columns {
+  from { translate: 0 var(--motion-column-shift); }
+  to { translate: 0 calc(var(--motion-column-shift) * -1); }
+}
 @keyframes tk-motion-progress { from { scale: 0 1; } to { scale: 1 1; } }
 @keyframes tk-motion-scroll-reveal {
   from { opacity: 0; translate: 0 var(--motion-distance); }
@@ -55,4 +73,5 @@
   .motion-scroll-reveal,
   .motion-scroll-scale { animation-name: tk-motion-fade; }
   .motion-parallax { animation: none; }
+  .motion-columns > * { animation: none; }
 }

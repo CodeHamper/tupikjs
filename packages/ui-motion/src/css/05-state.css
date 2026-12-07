@@ -1,0 +1,82 @@
+/* Estado que muda: odômetro e indicador deslizante. O motion.js monta a estrutura; sem ele, nada muda. */
+
+/* Odômetro: <span data-odometer="1234">1.234</span>. Cada dígito é uma roda de 0 a 9 que gira até o valor,
+   da direita para a esquerda. Trocar o atributo gira até o novo valor. Lê data-count-prefix, -suffix e -decimals. */
+[data-odometer] { font-variant-numeric: tabular-nums; }
+.motion-odometer-view {
+  display: inline-flex;
+  vertical-align: top;
+}
+.motion-odometer-char,
+.motion-odometer-digit {
+  display: inline-block;
+  height: 1lh;
+}
+.motion-odometer-char { white-space: pre; }
+.motion-odometer-digit { overflow: hidden; }
+.motion-odometer-reel {
+  display: flex;
+  flex-direction: column;
+  translate: 0 calc(var(--d, 0) * -10%);
+  transition: translate var(--motion-odometer-duration, 1200ms) var(--motion-ease);
+  transition-delay: calc(var(--p, 0) * var(--motion-odometer-step, 60ms));
+}
+.motion-odometer-reel > span { height: 1lh; }
+/* O número real, só para leitores de tela (as rodas ficam com aria-hidden). */
+.motion-odometer-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Indicador deslizante: uma só marca que desliza até a opção escolhida.
+   <div class="tabs motion-indicator" role="tablist">, <div class="tabs tabs-pills motion-indicator"> ou
+   <div class="segmented motion-indicator">. O motion.js mede a opção ([aria-selected="true"], [aria-pressed="true"]
+   ou o rádio marcado) e grava --motion-indicator-x/-y/-w/-h; data-indicator liga a marca. */
+.motion-indicator { position: relative; }
+.motion-indicator[data-indicator]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--motion-indicator-w, 0px);
+  height: var(--motion-indicator-h, 0px);
+  translate: var(--motion-indicator-x, 0px) var(--motion-indicator-y, 0px);
+  pointer-events: none;
+}
+.motion-indicator[data-indicator="live"]::before {
+  transition:
+    translate var(--motion-indicator-duration, 380ms) var(--tk-ease-spring, var(--motion-ease)),
+    width var(--motion-indicator-duration, 380ms) var(--tk-ease-spring, var(--motion-ease));
+}
+
+/* Abas com sublinhado: a marca é a barra de baixo; a barra própria da aba escolhida some. */
+.tabs.motion-indicator:not(.tabs-pills)[data-indicator]::before {
+  top: calc(var(--motion-indicator-h, 0px) - 2px);
+  height: 2px;
+  background: var(--tk-primary);
+  border-radius: 2px;
+}
+.tabs.motion-indicator:not(.tabs-pills)[data-indicator] > [aria-selected="true"]::after { opacity: 0; }
+
+/* Pílulas e segmentado: a marca é a pílula clara por trás do texto. */
+.tabs-pills.motion-indicator[data-indicator]::before,
+.segmented.motion-indicator[data-indicator]::before {
+  background: var(--tk-surface);
+  border-radius: var(--tk-radius-md);
+  box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset), 0 0 0 1px var(--tk-border);
+}
+.segmented.motion-indicator[data-indicator]::before { border-radius: var(--tk-radius-full); }
+.tabs-pills.motion-indicator[data-indicator] > [aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.segmented.motion-indicator[data-indicator] > label::before { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-odometer-reel { transition: none; }
+  .motion-indicator[data-indicator="live"]::before { transition: none; }
+}

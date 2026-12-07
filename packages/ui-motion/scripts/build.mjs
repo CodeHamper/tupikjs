@@ -2,11 +2,12 @@
 // Junta as partes de src/css/ numa camada (tk.motion) e grava dist/:
 //   motion.css / motion.min.css      entradas, scroll, micro-movimentos (camada tk.motion)
 //   view-transitions.css (+ .min)    transições entre páginas (opt-in, fora de camada)
-//   motion.js                        comportamento (IntersectionObserver, marquee, contadores)
+//   motion.js                        comportamento: src/motion.js (núcleo) seguido das extensões
+//                                    (ponteiro, estado), num arquivo só
 //
 //   node scripts/build.mjs
 
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +20,17 @@ const dist = path.join(root, 'dist');
 export const LAYER_ORDER = '@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;';
 
 // Ordem importa: o que vem depois ganha no empate.
-const CSS_PARTS = ['00-base.css', '01-entrances.css', '02-scroll.css', '03-micro.css'];
+const CSS_PARTS = [
+  '00-base.css',
+  '01-entrances.css',
+  '02-scroll.css',
+  '03-micro.css',
+  '04-pointer.css',
+  '05-state.css',
+  '06-icons.css',
+];
+// O núcleo vem primeiro: as extensões se registram nele com TupikMotion.use().
+const JS_PARTS = ['motion.js', 'motion-pointer.js', 'motion-state.js'];
 
 /** @param {string} css */
 export function minify(css) {
@@ -37,7 +48,8 @@ export async function buildMotion() {
   const parts = await Promise.all(CSS_PARTS.map((f) => readFile(path.join(src, 'css', f), 'utf8')));
   const css = `/*! @tupik/ui-motion */\n${LAYER_ORDER}\n\n@layer tk.motion {\n${parts.join('\n')}\n}\n`;
   const view = await readFile(path.join(src, 'view-transitions.css'), 'utf8');
-  const js = await readFile(path.join(src, 'motion.js'), 'utf8');
+  const scripts = await Promise.all(JS_PARTS.map((f) => readFile(path.join(src, f), 'utf8')));
+  const js = scripts.join('\n');
   return {
     css,
     minCss: minify(css),
@@ -54,7 +66,7 @@ export async function build() {
   await writeFile(path.join(dist, 'motion.min.css'), out.minCss);
   await writeFile(path.join(dist, 'view-transitions.css'), out.view);
   await writeFile(path.join(dist, 'view-transitions.min.css'), out.minView);
-  await copyFile(path.join(src, 'motion.js'), path.join(dist, 'motion.js'));
+  await writeFile(path.join(dist, 'motion.js'), out.js);
   return out;
 }
 

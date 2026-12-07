@@ -1,6 +1,21 @@
 // @ts-check
 /*! Tupik UI Motion: entradas, stagger, contadores, texto por palavra, marquee e hover. Sem dependências.
-    Idempotente: cada elemento é preparado uma vez (data-motion-ready). Funciona com defer ou no fim do body. */
+    Idempotente: cada elemento é preparado uma vez (data-motion-ready). Funciona com defer ou no fim do body.
+    Os outros arquivos de src/ (ponteiro, estado) entram no mesmo dist/motion.js e se registram com use(). */
+
+/**
+ * O que o init() entrega a cada extensão registrada com TupikMotion.use().
+ * @typedef {object} MotionContext
+ * @property {ParentNode} root raiz passada ao init()
+ * @property {boolean} reduced prefers-reduced-motion: reduce
+ * @property {boolean} finePointer (hover: hover) and (pointer: fine)
+ * @property {(cb: (now: number) => void) => void} schedule quadro que o destroy() cancela
+ * @property {(el: Element, run: () => void) => void} watch roda `run` quando o elemento aparece (marca .is-visible)
+ * @property {(el: Element) => (value: number) => string} countFormatter texto com data-count-prefix/-suffix/-decimals e o idioma
+ * @property {Array<() => void>} cleanups o destroy() roda cada uma
+ */
+/** @typedef {{ use: (plugin: (ctx: MotionContext) => void) => void }} MotionApi */
+
 (() => {
   /** @typedef {{ destroy: () => void }} MotionHandle */
 
@@ -109,6 +124,19 @@
   };
 
   /**
+   * Formatador do contador: prefixo, número no idioma do elemento e sufixo (data-count-*).
+   * @param {Element} el
+   * @returns {(value: number) => string}
+   */
+  const countFormatter = (el) => {
+    const decimals = Math.min(6, Math.trunc(readMs(el.getAttribute('data-count-decimals'), 0)));
+    const prefix = el.getAttribute('data-count-prefix') ?? '';
+    const suffix = el.getAttribute('data-count-suffix') ?? '';
+    const locale = localeOf(el);
+    return (value) => prefix + formatCount(value, locale, decimals) + suffix;
+  };
+
+  /**
    * Prepara um contador: começa em 0 e, quando visível, conta até data-count-to.
    * `schedule` agenda cada quadro (para o destroy() poder cancelar) e `finish` mostra o valor final
    * sem animar, caso o contador seja desligado no meio da contagem.
@@ -121,14 +149,11 @@
     const noop = () => {};
     const target = Number.parseFloat(el.getAttribute('data-count-to') ?? '');
     if (!Number.isFinite(target)) return { run: noop, finish: noop };
-    const decimals = Math.min(6, Math.trunc(readMs(el.getAttribute('data-count-decimals'), 0)));
     const duration = readMs(el.getAttribute('data-count-duration'), 1600);
-    const prefix = el.getAttribute('data-count-prefix') ?? '';
-    const suffix = el.getAttribute('data-count-suffix') ?? '';
-    const locale = localeOf(el);
+    const text = countFormatter(el);
     /** @param {number} value */
     const show = (value) => {
-      el.textContent = prefix + formatCount(value, locale, decimals) + suffix;
+      el.textContent = text(value);
     };
     if (reduced) {
       show(target);
@@ -166,6 +191,7 @@
   const init = (root = document) => {
     document.documentElement.classList.add('tk-motion');
     const reduced = reducedMotion();
+    const finePointer = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
     /** @type {Array<() => void>} */
     const cleanups = [];
     // Quadros de contador agendados: o destroy() cancela os que ainda estão no ar.
@@ -304,7 +330,7 @@
       idle?.observe(m);
     }
 
-    if (!reduced && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    if (!reduced && finePointer) {
       for (const el of root.querySelectorAll('.motion-tilt')) {
         if (!(el instanceof HTMLElement) || el.hasAttribute('data-motion-ready')) continue;
         el.setAttribute('data-motion-ready', '');
@@ -340,6 +366,10 @@
       onVisible.clear();
     });
 
+    /** @type {MotionContext} */
+    const ctx = { root, reduced, finePointer, schedule, watch, countFormatter, cleanups };
+    for (const plugin of plugins) plugin(ctx);
+
     return {
       destroy: () => {
         for (const cleanup of cleanups) cleanup();
@@ -347,11 +377,20 @@
     };
   };
 
-  const api = { init, formatCount, countAt, readMs, splitWords, prepareStagger };
+  /** Extensões registradas pelos outros arquivos do dist/motion.js (ponteiro, estado). */
+  /** @type {Array<(ctx: MotionContext) => void>} */
+  const plugins = [];
+  /** @type {MotionApi['use']} */
+  const use = (plugin) => {
+    plugins.push(plugin);
+  };
+
+  const api = { init, use, formatCount, countAt, readMs, splitWords, prepareStagger };
   /** @type {any} */ (globalThis).TupikMotion = api;
 
+  // A primeira inicialização espera o resto do arquivo: as extensões se registram logo depois deste bloco.
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => init(), { once: true });
-    else init();
+    else Promise.resolve().then(() => init());
   }
 })();

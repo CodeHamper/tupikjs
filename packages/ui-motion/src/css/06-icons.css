@@ -1,0 +1,56 @@
+/* Ícones animados (@tupik/ui-icons): a classe vai no <svg class="icon">. O movimento roda uma vez quando o
+   próprio ícone ou o pai interativo (link, botão, rótulo, summary, [role="button"] ou .motion-icon-host)
+   recebe o ponteiro ou o foco do teclado. Cada classe só escolhe a animação e a duração. */
+.motion-icon-ring {
+  --motion-icon-animation: tk-motion-icon-ring;
+  --motion-icon-duration: 800ms;
+  transform-origin: 50% 12%;
+}
+.motion-icon-spin { --motion-icon-animation: tk-motion-icon-spin; }
+.motion-icon-bounce { --motion-icon-animation: tk-motion-icon-bounce; }
+.motion-icon-nudge { --motion-icon-animation: tk-motion-icon-nudge; }
+/* Traço: desenha o contorno. Com as formas no HTML, o motion.js põe pathLength="1" em cada uma e o traço
+   é exato (data-motion-draw). Com <use>, o CSS não alcança as formas do sprite: o traço herdado usa um
+   comprimento aproximado (--motion-icon-dash, padrão 48) e linhas longas ou curtas andam em ritmos diferentes. */
+.motion-icon-draw {
+  --motion-icon-animation: tk-motion-icon-draw;
+  --motion-icon-duration: 900ms;
+  --motion-icon-dash: 48;
+}
+.motion-icon-draw[data-motion-draw] { --motion-icon-dash: 1; }
+
+@media (hover: hover) {
+  :is(a, button, label, summary, [role="button"], .motion-icon-host):hover
+    :is(.motion-icon-ring, .motion-icon-spin, .motion-icon-bounce, .motion-icon-nudge, .motion-icon-draw),
+  :is(.motion-icon-ring, .motion-icon-spin, .motion-icon-bounce, .motion-icon-nudge, .motion-icon-draw):hover {
+    animation: var(--motion-icon-animation) var(--motion-icon-duration, 600ms) var(--motion-ease);
+  }
+}
+:is(a, button, label, summary, [role="button"], .motion-icon-host):focus-visible
+  :is(.motion-icon-ring, .motion-icon-spin, .motion-icon-bounce, .motion-icon-nudge, .motion-icon-draw) {
+  animation: var(--motion-icon-animation) var(--motion-icon-duration, 600ms) var(--motion-ease);
+}
+
+@keyframes tk-motion-icon-ring {
+  15% { rotate: 16deg; }
+  35% { rotate: -13deg; }
+  55% { rotate: 8deg; }
+  75% { rotate: -4deg; }
+}
+@keyframes tk-motion-icon-spin { from { rotate: 0deg; } to { rotate: 1turn; } }
+@keyframes tk-motion-icon-bounce {
+  30% { translate: 0 -28%; }
+  55% { translate: 0 0; }
+  75% { translate: 0 -10%; }
+}
+@keyframes tk-motion-icon-nudge { 45% { translate: 25% 0; } }
+@keyframes tk-motion-icon-draw {
+  from { stroke-dasharray: var(--motion-icon-dash); stroke-dashoffset: var(--motion-icon-dash); }
+  to { stroke-dasharray: var(--motion-icon-dash); stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.motion-icon-ring, .motion-icon-spin, .motion-icon-bounce, .motion-icon-nudge, .motion-icon-draw) {
+    --motion-icon-animation: none;
+  }
+}
