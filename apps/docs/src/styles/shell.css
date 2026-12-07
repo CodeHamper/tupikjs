@@ -548,6 +548,23 @@ html[data-lang='pt-BR'] [lang='en'] {
   font-weight: 700;
 }
 
+.site-footer__built {
+  color: var(--tk-fg-muted);
+}
+
+.site-footer__built a {
+  color: var(--tk-fg);
+  font-weight: 600;
+}
+
+.site-footer__built a:hover {
+  color: var(--tk-primary);
+}
+
+.site-footer__heart {
+  color: var(--tk-danger);
+}
+
 .site-footer__legal {
   color: var(--tk-fg-muted);
   font-family: var(--tk-font-mono);
