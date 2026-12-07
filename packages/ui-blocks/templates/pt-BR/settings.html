@@ -51,73 +51,144 @@
         </div>
 
         <div class="grid gap-6 lg:grid-cols-3 mt-6">
-          <div class="lg:col-span-2 stack stack-lg">
-            <section class="card" aria-labelledby="titulo-perfil">
-              <form class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="titulo-perfil">Perfil</h2>
-                  <p class="form-section-description">É assim que a sua equipe vê você no Fluxo.</p>
-                </div>
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <div class="field">
-                    <label class="label" for="nome">Nome completo</label>
-                    <input class="input" id="nome" type="text" value="Carla Souza" autocomplete="name">
+          <div class="lg:col-span-2">
+            <div class="stack stack-lg" role="tabpanel" id="aba-perfil" aria-labelledby="aba-perfil-btn">
+              <section class="card" aria-labelledby="titulo-perfil">
+                <form class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-perfil">Perfil</h2>
+                    <p class="form-section-description">É assim que a sua equipe vê você no Fluxo.</p>
+                  </div>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="field">
+                      <label class="label" for="nome">Nome completo</label>
+                      <input class="input" id="nome" type="text" value="Carla Souza" autocomplete="name">
+                    </div>
+                    <div class="field">
+                      <label class="label" for="cargo">Cargo</label>
+                      <select class="select" id="cargo">
+                        <option selected>Proprietária</option>
+                        <option>Gerente</option>
+                        <option>Contador</option>
+                      </select>
+                    </div>
                   </div>
                   <div class="field">
-                    <label class="label" for="cargo">Cargo</label>
-                    <select class="select" id="cargo">
-                      <option selected>Proprietária</option>
-                      <option>Gerente</option>
-                      <option>Contador</option>
+                    <label class="label" for="bio">Apresentação <span class="label-optional">Opcional</span></label>
+                    <textarea class="textarea" id="bio" rows="3" aria-describedby="dica-bio">Cuida da área financeira do Studio Lume.</textarea>
+                    <p class="hint" id="dica-bio">Até 160 caracteres, visível para a equipe.</p>
+                  </div>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Salvar perfil</button>
+                    <button class="btn btn-ghost" type="reset">Descartar</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="titulo-avisos">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-avisos">Avisos</h2>
+                    <p class="form-section-description">Escolha o que precisa da sua atenção e por onde receber.</p>
+                  </div>
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Pagamento recebido</p><p class="text-sm text-muted">Quando um cliente paga uma cobrança</p></div>
+                      <input class="switch" type="checkbox" checked aria-label="E-mail quando um pagamento for recebido">
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Cobranças atrasadas</p><p class="text-sm text-muted">Todas as manhãs, com resumo</p></div>
+                      <input class="switch" type="checkbox" checked aria-label="E-mail para cobranças atrasadas">
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Novidades do produto</p><p class="text-sm text-muted">No máximo uma vez por mês</p></div>
+                      <input class="switch" type="checkbox" aria-label="E-mail com novidades do produto">
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="titulo-excluir" style="border-color: var(--tk-danger)">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-excluir">Excluir conta</h2>
+                    <p class="form-section-description">Seus dados ficam guardados por 30 dias depois da exclusão e depois são removidos de vez.</p>
+                  </div>
+                  <div>
+                    <button class="btn btn-danger" type="button">Excluir conta</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div class="stack stack-lg" role="tabpanel" id="aba-empresa" aria-labelledby="aba-empresa-btn" hidden>
+              <section class="card" aria-labelledby="titulo-empresa">
+                <form class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-empresa">Empresa</h2>
+                    <p class="form-section-description">Aparece em todas as cobranças e recibos que você envia.</p>
+                  </div>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="field">
+                      <label class="label" for="empresa-nome">Nome da empresa</label>
+                      <input class="input" id="empresa-nome" type="text" value="Studio Lume" autocomplete="organization">
+                    </div>
+                    <div class="field">
+                      <label class="label" for="empresa-email">E-mail de cobrança</label>
+                      <input class="input" id="empresa-email" type="email" value="financeiro@studiolume.com" autocomplete="email">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="empresa-moeda">Moeda</label>
+                    <select class="select" id="empresa-moeda">
+                      <option selected>Real (BRL)</option>
+                      <option>Dólar americano (USD)</option>
+                      <option>Euro (EUR)</option>
                     </select>
                   </div>
-                </div>
-                <div class="field">
-                  <label class="label" for="bio">Apresentação <span class="label-optional">Opcional</span></label>
-                  <textarea class="textarea" id="bio" rows="3" aria-describedby="dica-bio">Cuida da área financeira do Studio Lume.</textarea>
-                  <p class="hint" id="dica-bio">Até 160 caracteres, visível para a equipe.</p>
-                </div>
-                <div class="form-actions">
-                  <button class="btn btn-primary" type="submit">Salvar perfil</button>
-                  <button class="btn btn-ghost" type="reset">Descartar</button>
-                </div>
-              </form>
-            </section>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Salvar empresa</button>
+                    <button class="btn btn-ghost" type="reset">Descartar</button>
+                  </div>
+                </form>
+              </section>
+            </div>
 
-            <section class="card" aria-labelledby="titulo-avisos">
-              <div class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="titulo-avisos">Avisos</h2>
-                  <p class="form-section-description">Escolha o que precisa da sua atenção e por onde receber.</p>
-                </div>
-                <div class="list list-padded">
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Pagamento recebido</p><p class="text-sm text-muted">Quando um cliente paga uma cobrança</p></div>
-                    <input class="switch" type="checkbox" checked aria-label="E-mail quando um pagamento for recebido">
+            <div class="stack stack-lg" role="tabpanel" id="aba-cobranca" aria-labelledby="aba-cobranca-btn" hidden>
+              <section class="card" aria-labelledby="titulo-pagamento">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-pagamento">Forma de pagamento</h2>
+                    <p class="form-section-description">Cobrada todo dia 4.</p>
                   </div>
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Cobranças atrasadas</p><p class="text-sm text-muted">Todas as manhãs, com resumo</p></div>
-                    <input class="switch" type="checkbox" checked aria-label="E-mail para cobranças atrasadas">
-                  </div>
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Novidades do produto</p><p class="text-sm text-muted">No máximo uma vez por mês</p></div>
-                    <input class="switch" type="checkbox" aria-label="E-mail com novidades do produto">
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Cartão final 4242</p><p class="text-sm text-muted">Validade 08/2028</p></div>
+                      <button class="btn btn-sm" type="button">Trocar</button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section class="card" aria-labelledby="titulo-excluir" style="border-color: var(--tk-danger)">
-              <div class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="titulo-excluir">Excluir conta</h2>
-                  <p class="form-section-description">Seus dados ficam guardados por 30 dias depois da exclusão e depois são removidos de vez.</p>
+              <section class="card" aria-labelledby="titulo-faturas">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="titulo-faturas">Faturas anteriores</h2>
+                    <p class="form-section-description">Cada cobrança do plano Crescer, em PDF.</p>
+                  </div>
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Março de 2026</p><p class="text-sm text-muted num">R$ 249,00 · Paga</p></div>
+                      <a class="btn btn-ghost btn-sm" href="#">Baixar</a>
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Fevereiro de 2026</p><p class="text-sm text-muted num">R$ 249,00 · Paga</p></div>
+                      <a class="btn btn-ghost btn-sm" href="#">Baixar</a>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <button class="btn btn-danger" type="button">Excluir conta</button>
-                </div>
-              </div>
-            </section>
+              </section>
+            </div>
           </div>
 
           <aside class="stack">

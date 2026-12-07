@@ -10,7 +10,7 @@
   <script src="/ui/assets/charts.js" type="module"></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Skip to content</a>
+  <a class="skip-link" href="#content">Skip to content</a>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="App navigation">
@@ -78,7 +78,7 @@
         </div>
       </header>
 
-      <main class="app-content" id="conteudo">
+      <main class="app-content" id="content">
         <div class="page-header">
           <div>
             <h1 class="page-title">Good morning, Carla</h1>
@@ -108,15 +108,15 @@
 
         <div class="grid gap-6 lg:grid-cols-3 mb-6">
           <section class="card lg:col-span-2" aria-labelledby="chart-title">
-            <div class="card-header">
+            <div class="card-header flex-wrap">
               <div>
                 <h2 class="card-title" id="chart-title">Cash in, by week</h2>
                 <p class="card-description">Amounts received, after fees</p>
               </div>
-              <div class="tabs tabs-pills" role="tablist" aria-label="Period">
-                <button class="tab" role="tab" aria-selected="false">3M</button>
-                <button class="tab" role="tab" aria-selected="true">Month</button>
-                <button class="tab" role="tab" aria-selected="false">Year</button>
+              <div class="segmented" role="radiogroup" aria-label="Period">
+                <label><input type="radio" name="chart-period"><span>3M</span></label>
+                <label><input type="radio" name="chart-period" checked><span>Month</span></label>
+                <label><input type="radio" name="chart-period"><span>Year</span></label>
               </div>
             </div>
             <div class="card-body">

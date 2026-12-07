@@ -2,7 +2,7 @@
 
 Ready-made pages and sections for [Tupik UI](https://tupik.org/ui/), in plain HTML. There are eight complete templates, in English and Portuguese, and 47 blocks (heroes, pricing, footers, sign-in and verification screens, account menus, inboxes, boards, dashboard widgets and more) that you copy into your own page.
 
-Everything here uses only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts` and this package's own patterns: marketing (`src/blocks.css`: hero, pricing, footer and friends) and app pieces (`src/app.css`: kanban board, chat, notification list, activity feed, hold to confirm, undo timer), both generated into `dist/blocks.css`. Load `blocks.css` after `ui.css`. Colors come from design tokens, so each page follows the light and dark themes with no changes.
+Everything here uses only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts` and this package's own patterns: marketing (`src/blocks.css`: hero, pricing, footer and friends) and app pieces (`src/app.css`: kanban board, chat, notification list, activity feed, inbox list, hold to confirm, undo timer), both generated into `dist/blocks.css`. Load `blocks.css` after `ui.css`. Colors come from design tokens, so each page follows the light and dark themes with no changes.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Everything here uses only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/
 | `interactions` | `hold-to-confirm`, `undo-toast`, `file-upload` |
 | `states` | `empty-state`, `empty-search`, `not-found` |
 
-The verification, sign-up and account blocks use the form fields of `@tupik/ui` (`.otp`, `.password`, `.chip`, `.dropzone`); `ui.js` draws the code slots and the password toggle. Blocks that need app logic say so in a comment at the top: `hold-to-confirm` runs its action on `animationend`, `undo-toast` restores the item when Undo is pressed, and `file-upload` fills the list with each upload's progress.
+The verification, sign-up and account blocks use the form fields of `@tupik/ui` (`.otp`, `.password`, `.chip`, `.dropzone`); `ui.js` draws the code slots and the password toggle. Blocks that need app logic say so in a comment at the top: `hold-to-confirm` runs its action on `animationend` and sets `data-holding` while Enter is held (`:active` only covers mouse, touch and Space), `undo-toast` restores the item when Undo is pressed, and `file-upload` fills the list with each upload's progress.
 
 ## Use a template
 

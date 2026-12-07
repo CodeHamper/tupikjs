@@ -9,7 +9,7 @@
   <script src="/ui/assets/ui.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Skip to content</a>
+  <a class="skip-link" href="#content">Skip to content</a>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="App navigation">
@@ -63,7 +63,7 @@
         </div>
       </header>
 
-      <main class="app-content" id="conteudo">
+      <main class="app-content" id="content">
         <div class="page-header">
           <div>
             <h1 class="page-title">My account</h1>
@@ -73,18 +73,18 @@
 
         <div data-tabs>
           <div class="tabs" role="tablist" aria-label="Account sections">
-            <button class="tab" role="tab" aria-selected="true" aria-controls="aba-perfil" id="aba-perfil-botao">Profile</button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="aba-seguranca" id="aba-seguranca-botao">Security</button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="aba-avisos" id="aba-avisos-botao">Notifications</button>
+            <button class="tab" role="tab" aria-selected="true" aria-controls="tab-profile" id="tab-profile-btn">Profile</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="tab-security" id="tab-security-btn">Security</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="tab-notifications" id="tab-notifications-btn">Notifications</button>
           </div>
 
-          <div role="tabpanel" id="aba-perfil" aria-labelledby="aba-perfil-botao">
+          <div role="tabpanel" id="tab-profile" aria-labelledby="tab-profile-btn">
             <div class="grid gap-6 lg:grid-cols-3">
               <div class="lg:col-span-2 stack stack-lg">
-                <section class="card" aria-labelledby="titulo-perfil">
+                <section class="card" aria-labelledby="profile-title">
                   <form class="card-body stack">
                     <div>
-                      <h2 class="card-title" id="titulo-perfil">Profile</h2>
+                      <h2 class="card-title" id="profile-title">Profile</h2>
                       <p class="card-description">This is how your team sees you across Fluxo.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-4">
@@ -99,48 +99,49 @@
                     </div>
                     <div class="grid gap-4 items-start sm:grid-cols-2">
                       <div class="field">
-                        <label class="label" for="nome">Full name</label>
-                        <input class="input" id="nome" type="text" value="Carla Souza" autocomplete="name">
+                        <label class="label" for="name">Full name</label>
+                        <input class="input" id="name" type="text" value="Carla Souza" autocomplete="name">
                       </div>
                       <div class="field">
-                        <label class="label" for="apelido">Display name</label>
-                        <input class="input" id="apelido" type="text" value="Carla" aria-describedby="apelido-dica">
-                        <p class="hint" id="apelido-dica">Shown in comments and mentions.</p>
+                        <label class="label" for="display-name">Display name</label>
+                        <input class="input" id="display-name" type="text" value="Carla" aria-describedby="display-name-hint">
+                        <p class="hint" id="display-name-hint">Shown in comments and mentions.</p>
                       </div>
                       <div class="field">
                         <label class="label" for="email">Email</label>
-                        <input class="input" id="email" type="email" value="carla@studiolume.com" autocomplete="email" aria-describedby="email-dica">
-                        <p class="hint" id="email-dica">Verified on March 2. Changing it asks for a new code.</p>
+                        <input class="input" id="email" type="email" value="carla@studiolume.com" autocomplete="email" aria-describedby="email-hint">
+                        <p class="hint" id="email-hint">Verified on March 2. Changing it asks for a new code.</p>
                       </div>
                       <div class="field">
                         <label class="label" for="celular">Phone <span class="label-optional">Optional</span></label>
                         <input class="input" id="celular" type="tel" autocomplete="tel" placeholder="+1 512 555 0142">
                       </div>
                       <div class="field">
-                        <label class="label" for="idioma">Language</label>
-                        <select class="select" id="idioma"><option selected>English</option><option>Português (Brasil)</option><option>Español</option></select>
+                        <label class="label" for="language">Language</label>
+                        <select class="select" id="language"><option selected>English</option><option lang="pt-BR">Português (Brasil)</option><option lang="es">Español</option></select>
                       </div>
                       <div class="field">
-                        <label class="label" for="fuso">Time zone</label>
-                        <select class="select" id="fuso"><option selected>Central Time (Chicago)</option><option>Eastern Time (New York)</option><option>Pacific Time (Los Angeles)</option></select>
+                        <label class="label" for="timezone">Time zone</label>
+                        <select class="select" id="timezone"><option selected>Central Time (Chicago)</option><option>Eastern Time (New York)</option><option>Pacific Time (Los Angeles)</option></select>
                       </div>
                     </div>
                     <div class="form-actions">
-                      <button class="btn btn-ghost" type="reset">Discard</button>
                       <button class="btn btn-primary" type="submit">Save profile</button>
+                      <button class="btn btn-ghost" type="reset">Discard</button>
                     </div>
                   </form>
                 </section>
 
-                <section class="card" aria-labelledby="titulo-excluir" style="border-color: var(--tk-danger)">
+                <section class="card" aria-labelledby="delete-title" style="border-color: var(--tk-danger)">
                   <div class="card-body stack">
                     <div class="stack stack-xs">
-                      <h2 class="card-title" id="titulo-excluir">Delete account</h2>
+                      <h2 class="card-title" id="delete-title">Delete account</h2>
                       <p class="text-sm text-muted max-w-prose">Your invoices stay with Studio Lume. Your profile, messages and sign-in methods are removed after 30 days.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                      <button class="btn btn-danger hold-confirm" type="button" aria-describedby="excluir-dica"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Hold to delete</button>
-                      <p class="hint" id="excluir-dica">Press and hold for 1.5 seconds. Let go to cancel.</p>
+                      <button class="btn btn-danger hold-confirm" type="button" aria-describedby="delete-hint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Hold to delete</button>
+                      <p class="hint" id="delete-hint">Press and hold for 1.5 seconds, or hold Space or Enter. Let go to cancel.</p>
+                      <p class="sr-only" role="status" id="delete-status"></p>
                     </div>
                   </div>
                 </section>
@@ -161,35 +162,35 @@
             </div>
           </div>
 
-          <div role="tabpanel" id="aba-seguranca" aria-labelledby="aba-seguranca-botao" hidden>
+          <div role="tabpanel" id="tab-security" aria-labelledby="tab-security-btn" hidden>
             <div class="grid gap-6 lg:grid-cols-3">
               <div class="lg:col-span-2 stack stack-lg">
-                <section class="card" aria-labelledby="titulo-senha">
+                <section class="card" aria-labelledby="password-title">
                   <form class="card-body stack">
                     <div>
-                      <h2 class="card-title" id="titulo-senha">Password</h2>
+                      <h2 class="card-title" id="password-title">Password</h2>
                       <p class="card-description">Last changed 4 months ago.</p>
                     </div>
                     <div class="field">
-                      <div class="cluster cluster-between"><label class="label" for="senha-atual">Current password</label><a class="text-sm" href="#">Forgot it?</a></div>
+                      <div class="cluster cluster-between"><label class="label" for="current-password">Current password</label><a class="text-sm" href="#">Forgot it?</a></div>
                       <div class="password">
-                        <input class="input" id="senha-atual" type="password" autocomplete="current-password" required>
+                        <input class="input" id="current-password" type="password" autocomplete="current-password" required>
                         <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Show password"></button>
                       </div>
                     </div>
                     <div class="grid gap-4 items-start sm:grid-cols-2">
                     <div class="field">
-                      <label class="label" for="senha-nova">New password</label>
+                      <label class="label" for="new-password">New password</label>
                       <div class="password">
-                        <input class="input" id="senha-nova" type="password" autocomplete="new-password" aria-describedby="senha-nova-dica" required>
+                        <input class="input" id="new-password" type="password" autocomplete="new-password" aria-describedby="new-password-hint" required>
                         <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Show password"></button>
                       </div>
-                      <p class="hint" id="senha-nova-dica">At least 12 characters. Avoid one you use on other sites.</p>
+                      <p class="hint" id="new-password-hint">At least 12 characters. Avoid one you use on other sites.</p>
                     </div>
                     <div class="field">
-                      <label class="label" for="senha-confirma">Confirm new password</label>
+                      <label class="label" for="confirm-password">Confirm new password</label>
                       <div class="password">
-                        <input class="input" id="senha-confirma" type="password" autocomplete="new-password" required>
+                        <input class="input" id="confirm-password" type="password" autocomplete="new-password" required>
                         <button class="password-toggle" type="button" data-password-toggle aria-pressed="false" aria-label="Show password"></button>
                       </div>
                     </div>
@@ -200,10 +201,10 @@
                   </form>
                 </section>
 
-                <section class="card" aria-labelledby="titulo-duas-etapas">
+                <section class="card" aria-labelledby="two-factor-title">
                   <div class="card-header">
                     <div>
-                      <h2 class="card-title flex items-center gap-2" id="titulo-duas-etapas">Two-step verification <span class="badge badge-success badge-dot">On</span></h2>
+                      <h2 class="card-title flex items-center gap-2" id="two-factor-title">Two-step verification <span class="badge badge-success badge-dot">On</span></h2>
                       <p class="card-description">A code from your phone is asked for when you sign in on a new device.</p>
                     </div>
                   </div>
@@ -226,10 +227,10 @@
                   </ul>
                 </section>
 
-                <section class="card" aria-labelledby="titulo-sessoes">
+                <section class="card" aria-labelledby="sessions-title">
                   <div class="card-header flex-wrap">
                     <div>
-                      <h2 class="card-title" id="titulo-sessoes">Where you're signed in</h2>
+                      <h2 class="card-title" id="sessions-title">Where you're signed in</h2>
                       <p class="card-description">If you don't recognize a device, sign it out and change your password.</p>
                     </div>
                     <button class="btn btn-sm" type="button">Sign out of other devices</button>
@@ -286,19 +287,19 @@
                     <li>Recovery codes saved</li>
                     <li class="is-off">Review signed-in devices</li>
                     </ul>
-                    <a class="btn btn-sm btn-block" href="#titulo-sessoes">Review devices</a>
+                    <a class="btn btn-sm btn-block" href="#sessions-title">Review devices</a>
                   </div>
                 </div>
               </aside>
             </div>
           </div>
 
-          <div role="tabpanel" id="aba-avisos" aria-labelledby="aba-avisos-botao" hidden>
-            <section class="card" aria-labelledby="titulo-avisos">
+          <div role="tabpanel" id="tab-notifications" aria-labelledby="tab-notifications-btn" hidden>
+            <section class="card" aria-labelledby="notifications-title">
               <form>
                 <div class="card-header">
                   <div>
-                    <h2 class="card-title" id="titulo-avisos">Notifications</h2>
+                    <h2 class="card-title" id="notifications-title">Notifications</h2>
                     <p class="card-description">Choose what needs your attention, and where. Security alerts are always sent.</p>
                   </div>
                 </div>

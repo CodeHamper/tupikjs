@@ -20,7 +20,7 @@
 
       <figure class="glow stack stack-lg max-w-md">
         <span class="eyebrow">Fechamento semanal</span>
-        <div class="stars" aria-label="5 estrelas">
+        <div class="stars" role="img" aria-label="5 estrelas">
           <svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg><svg class="icon icon-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9L12 2.5Z"/></svg>
         </div>
         <blockquote class="text-3xl font-semibold text-balance">“O fechamento levava uma semana. Agora leva uma tarde, e eu sei para onde foi cada real.”</blockquote>
@@ -53,7 +53,7 @@
           Fluxo
         </a>
         <ol class="steps" aria-label="Progresso do cadastro">
-          <li class="step" data-state="done"><strong>Conta</strong></li>
+          <li class="step" data-state="done"><strong><span class="sr-only">Concluída: </span>Conta</strong></li>
           <li class="step" data-state="current" aria-current="step"><strong>Confirmar e-mail</strong></li>
           <li class="step"><strong>Empresa</strong></li>
         </ol>
@@ -66,7 +66,7 @@
           <div class="field">
             <label class="label" for="codigo">Código de confirmação</label>
             <div class="otp" data-otp data-otp-group="3">
-              <input class="input otp-input" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="codigo-dica">
+              <input class="input otp-input" id="codigo" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="codigo-dica">
             </div>
             <p class="hint" id="codigo-dica">O código vale por 10 minutos. Dá para colar inteiro.</p>
           </div>

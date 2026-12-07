@@ -118,7 +118,7 @@
                       </div>
                       <div class="field">
                         <label class="label" for="idioma">Idioma</label>
-                        <select class="select" id="idioma"><option selected>Português (Brasil)</option><option>English</option><option>Español</option></select>
+                        <select class="select" id="idioma"><option selected>Português (Brasil)</option><option lang="en">English</option><option lang="es">Español</option></select>
                       </div>
                       <div class="field">
                         <label class="label" for="fuso">Fuso horário</label>
@@ -126,8 +126,8 @@
                       </div>
                     </div>
                     <div class="form-actions">
-                      <button class="btn btn-ghost" type="reset">Descartar</button>
                       <button class="btn btn-primary" type="submit">Salvar perfil</button>
+                      <button class="btn btn-ghost" type="reset">Descartar</button>
                     </div>
                   </form>
                 </section>
@@ -140,7 +140,8 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                       <button class="btn btn-danger hold-confirm" type="button" aria-describedby="excluir-dica"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Segure para excluir</button>
-                      <p class="hint" id="excluir-dica">Pressione e segure por 1,5 segundo. Solte para cancelar.</p>
+                      <p class="hint" id="excluir-dica">Pressione e segure por 1,5 segundo, ou segure Espaço ou Enter. Solte para cancelar.</p>
+                      <p class="sr-only" role="status" id="excluir-status"></p>
                     </div>
                   </div>
                 </section>

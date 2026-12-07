@@ -8,7 +8,7 @@
   <script src="/ui/assets/ui.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Skip to content</a>
+  <a class="skip-link" href="#content">Skip to content</a>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="App navigation">
@@ -36,7 +36,7 @@
         </nav>
       </header>
 
-      <main class="app-content" id="conteudo">
+      <main class="app-content" id="content">
         <div class="page-header">
           <div>
             <h1 class="page-title">Settings</h1>
@@ -51,73 +51,144 @@
         </div>
 
         <div class="grid gap-6 lg:grid-cols-3 mt-6">
-          <div class="lg:col-span-2 stack stack-lg">
-            <section class="card" aria-labelledby="profile-title">
-              <form class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="profile-title">Profile</h2>
-                  <p class="form-section-description">This is how your team sees you across Fluxo.</p>
-                </div>
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <div class="field">
-                    <label class="label" for="name">Full name</label>
-                    <input class="input" id="name" type="text" value="Carla Souza" autocomplete="name">
+          <div class="lg:col-span-2">
+            <div class="stack stack-lg" role="tabpanel" id="tab-profile" aria-labelledby="tab-profile-btn">
+              <section class="card" aria-labelledby="profile-title">
+                <form class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="profile-title">Profile</h2>
+                    <p class="form-section-description">This is how your team sees you across Fluxo.</p>
+                  </div>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="field">
+                      <label class="label" for="name">Full name</label>
+                      <input class="input" id="name" type="text" value="Carla Souza" autocomplete="name">
+                    </div>
+                    <div class="field">
+                      <label class="label" for="role">Role</label>
+                      <select class="select" id="role">
+                        <option selected>Owner</option>
+                        <option>Manager</option>
+                        <option>Accountant</option>
+                      </select>
+                    </div>
                   </div>
                   <div class="field">
-                    <label class="label" for="role">Role</label>
-                    <select class="select" id="role">
-                      <option selected>Owner</option>
-                      <option>Manager</option>
-                      <option>Accountant</option>
+                    <label class="label" for="bio">Short bio <span class="label-optional">Optional</span></label>
+                    <textarea class="textarea" id="bio" rows="3" aria-describedby="bio-hint">Runs the finance area of Studio Lume.</textarea>
+                    <p class="hint" id="bio-hint">Up to 160 characters, shown to the team.</p>
+                  </div>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Save profile</button>
+                    <button class="btn btn-ghost" type="reset">Discard</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="notify-title">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="notify-title">Notifications</h2>
+                    <p class="form-section-description">Choose what needs your attention, and where.</p>
+                  </div>
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Payment received</p><p class="text-sm text-muted">When a customer pays an invoice</p></div>
+                      <input class="switch" type="checkbox" checked aria-label="Email when a payment is received">
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Overdue invoices</p><p class="text-sm text-muted">Every morning, with a summary</p></div>
+                      <input class="switch" type="checkbox" checked aria-label="Email for overdue invoices">
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Product news</p><p class="text-sm text-muted">Monthly, at most</p></div>
+                      <input class="switch" type="checkbox" aria-label="Email for product news">
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="danger-title" style="border-color: var(--tk-danger)">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="danger-title">Delete account</h2>
+                    <p class="form-section-description">Your data stays for 30 days after you delete the account, then it is removed for good.</p>
+                  </div>
+                  <div>
+                    <button class="btn btn-danger" type="button">Delete account</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div class="stack stack-lg" role="tabpanel" id="tab-company" aria-labelledby="tab-company-btn" hidden>
+              <section class="card" aria-labelledby="company-title">
+                <form class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="company-title">Company</h2>
+                    <p class="form-section-description">Printed on every invoice and receipt you send.</p>
+                  </div>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="field">
+                      <label class="label" for="company-name">Company name</label>
+                      <input class="input" id="company-name" type="text" value="Studio Lume" autocomplete="organization">
+                    </div>
+                    <div class="field">
+                      <label class="label" for="company-email">Billing email</label>
+                      <input class="input" id="company-email" type="email" value="finance@studiolume.com" autocomplete="email">
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="company-currency">Currency</label>
+                    <select class="select" id="company-currency">
+                      <option selected>US dollar (USD)</option>
+                      <option>Euro (EUR)</option>
+                      <option>Brazilian real (BRL)</option>
                     </select>
                   </div>
-                </div>
-                <div class="field">
-                  <label class="label" for="bio">Short bio <span class="label-optional">Optional</span></label>
-                  <textarea class="textarea" id="bio" rows="3" aria-describedby="bio-hint">Runs the finance area of Studio Lume.</textarea>
-                  <p class="hint" id="bio-hint">Up to 160 characters, shown to the team.</p>
-                </div>
-                <div class="form-actions">
-                  <button class="btn btn-primary" type="submit">Save profile</button>
-                  <button class="btn btn-ghost" type="reset">Discard</button>
-                </div>
-              </form>
-            </section>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Save company</button>
+                    <button class="btn btn-ghost" type="reset">Discard</button>
+                  </div>
+                </form>
+              </section>
+            </div>
 
-            <section class="card" aria-labelledby="notify-title">
-              <div class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="notify-title">Notifications</h2>
-                  <p class="form-section-description">Choose what needs your attention, and where.</p>
-                </div>
-                <div class="list list-padded">
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Payment received</p><p class="text-sm text-muted">When a customer pays an invoice</p></div>
-                    <input class="switch" type="checkbox" checked aria-label="Email when a payment is received">
+            <div class="stack stack-lg" role="tabpanel" id="tab-billing" aria-labelledby="tab-billing-btn" hidden>
+              <section class="card" aria-labelledby="payment-title">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="payment-title">Payment method</h2>
+                    <p class="form-section-description">Charged on the 4th of each month.</p>
                   </div>
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Overdue invoices</p><p class="text-sm text-muted">Every morning, with a summary</p></div>
-                    <input class="switch" type="checkbox" checked aria-label="Email for overdue invoices">
-                  </div>
-                  <div class="list-item">
-                    <div class="list-item-main"><p class="font-semibold text-sm">Product news</p><p class="text-sm text-muted">Monthly, at most</p></div>
-                    <input class="switch" type="checkbox" aria-label="Email for product news">
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">Card ending in 4242</p><p class="text-sm text-muted">Expires 08/2028</p></div>
+                      <button class="btn btn-sm" type="button">Replace</button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section class="card" aria-labelledby="danger-title" style="border-color: var(--tk-danger)">
-              <div class="card-body stack">
-                <div class="form-section">
-                  <h2 class="form-section-title" id="danger-title">Delete account</h2>
-                  <p class="form-section-description">Your data stays for 30 days after you delete the account, then it is removed for good.</p>
+              <section class="card" aria-labelledby="invoices-title">
+                <div class="card-body stack">
+                  <div class="form-section">
+                    <h2 class="form-section-title" id="invoices-title">Past invoices</h2>
+                    <p class="form-section-description">Every charge for the Growth plan, as PDF.</p>
+                  </div>
+                  <div class="list list-padded">
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">March 2026</p><p class="text-sm text-muted num">$49.00 · Paid</p></div>
+                      <a class="btn btn-ghost btn-sm" href="#">Download</a>
+                    </div>
+                    <div class="list-item">
+                      <div class="list-item-main"><p class="font-semibold text-sm">February 2026</p><p class="text-sm text-muted num">$49.00 · Paid</p></div>
+                      <a class="btn btn-ghost btn-sm" href="#">Download</a>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <button class="btn btn-danger" type="button">Delete account</button>
-                </div>
-              </div>
-            </section>
+              </section>
+            </div>
           </div>
 
           <aside class="stack">

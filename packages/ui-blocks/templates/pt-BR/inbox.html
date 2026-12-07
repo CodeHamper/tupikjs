@@ -83,7 +83,7 @@
           <div role="tabpanel" id="painel-mensagens" aria-labelledby="painel-mensagens-aba">
           <section class="card overflow-hidden" aria-labelledby="painel-mensagens-aba">
             <div class="grid md:grid-cols-5">
-              <div class="hidden md:block md:col-span-2 border-r">
+              <div class="inbox-list md:col-span-2" id="conversas">
                 <div class="p-3 border-b">
                   <div class="input-icon">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -102,7 +102,7 @@
                   <span class="avatar avatar-sm avatar-accent">RM</span>
                   <span class="list-item-main">
                     <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Rafael Mendes</span><span class="text-xs text-subtle whitespace-nowrap">08:31</span></span>
-                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate font-semibold text-fg">Consegue revisar o orçamento de março até sexta?</span><span class="badge badge-brand" aria-label="2 não lidas">2</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate font-semibold text-fg">Consegue revisar o orçamento de março até sexta?</span><span class="badge badge-brand">2<span class="sr-only"> não lidas</span></span></span>
                   </span>
                 </a>
                 <a class="list-item px-4" href="#">
@@ -125,7 +125,7 @@
               <div class="md:col-span-3 flex flex-col min-w-0">
                 <div class="card-header">
                   <div class="flex items-center gap-2 min-w-0">
-                    <a class="btn btn-ghost btn-icon md:hidden" href="#" aria-label="Voltar para as conversas"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+                    <a class="btn btn-ghost btn-icon md:hidden" href="#conversas" aria-label="Voltar para as conversas"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></a>
                     <div class="person">
                       <span class="avatar">MA<span class="avatar-status"></span></span>
                       <span class="min-w-0"><span class="person-name block">Marina Alves</span><span class="person-meta block">Online · Studio Lume</span></span>
@@ -133,36 +133,38 @@
                   </div>
                   <button class="btn btn-ghost btn-icon" type="button" aria-label="Detalhes da conversa"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
                 </div>
-                <ol class="chat card-body flex-1" role="log" aria-label="Mensagens com Marina Alves">
-                  <li class="divider my-0">Hoje</li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Oi, Carla! O cliente da cobrança #1052 perguntou se pode pagar em duas vezes.</p>
-                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
-                  </div>
-                </li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Metade agora e metade em 10 de abril. Tudo bem para você?</p>
-                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
-                  </div>
-                </li>
-                <li class="chat-message chat-message-own">
-                  <div>
-                    <p class="chat-bubble">Pode sim. Manda o link novo para ele e tira a multa por atraso dessa vez.</p>
-                    <p class="chat-meta"><time datetime="09:44">09:44</time> · Lida</p>
-                  </div>
-                </li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Pronto. Eles já pagaram a primeira parte.</p>
-                    <p class="chat-meta"><time datetime="09:58">09:58</time></p>
-                  </div>
-                </li>
-                </ol>
+                <div class="card-body flex-1" role="log" aria-label="Mensagens com Marina Alves">
+                  <ol class="chat">
+                    <li class="divider my-0">Hoje</li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Oi, Carla! O cliente da cobrança #1052 perguntou se pode pagar em duas vezes.</p>
+                        <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                      </div>
+                    </li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Metade agora e metade em 10 de abril. Tudo bem para você?</p>
+                        <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                      </div>
+                    </li>
+                    <li class="chat-message chat-message-own">
+                      <div>
+                        <p class="chat-bubble">Pode sim. Manda o link novo para ele e tira a multa por atraso dessa vez.</p>
+                        <p class="chat-meta"><time datetime="09:44">09:44</time> · Lida</p>
+                      </div>
+                    </li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Pronto. Eles já pagaram a primeira parte.</p>
+                        <p class="chat-meta"><time datetime="09:58">09:58</time></p>
+                      </div>
+                    </li>
+                  </ol>
+                </div>
                 <form class="chat-composer">
                   <button class="btn btn-ghost btn-icon" type="button" aria-label="Anexar arquivo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg></button>
                   <label class="sr-only" for="mensagem">Mensagem</label>

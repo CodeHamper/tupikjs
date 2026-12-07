@@ -1,6 +1,6 @@
 <!-- Undo after delete: show the toast right after the action instead of asking first. The app removes it when the
      timer ends (animationend on .undo-timer) and restores the item if Undo is pressed. In a page, put it inside
-     <div class="toast-region" aria-live="polite">. -->
+     <div class="toast-region">; the toast's role="status" already announces it, so the region needs no aria-live. -->
 <section class="section-sm">
   <div class="container container-narrow stack">
     <ul class="card list list-padded" aria-label="Invoices">

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classesDoBlocksCss } from '../scripts/build.mjs';
@@ -106,7 +106,7 @@ describe('validarHtml', () => {
   const classes = new Set(['btn', 'btn-primary']);
 
   it('aceita classes existentes e links internos com #', () => {
-    expect(validarHtml('ok.html', '<a class="btn btn-primary" href="#faq">Ver</a>', classes)).toEqual([]);
+    expect(validarHtml('ok.html', '<a class="btn btn-primary" href="#faq">Ver</a><section id="faq"></section>', classes)).toEqual([]);
   });
 
   it('barra classe inventada', () => {
@@ -121,12 +121,56 @@ describe('validarHtml', () => {
 
   it('barra id repetido e label sem campo', () => {
     expect(validarHtml('x.html', '<input id="a"><input id="a">', classes)).toEqual(['x.html: id repetido "a"']);
-    expect(validarHtml('x.html', '<label for="b">B</label><input id="c">', classes)).toEqual(['x.html: <label for="b"> sem campo com esse id']);
+    expect(validarHtml('x.html', '<label for="b">B</label><input id="c">', classes)).toEqual(['x.html: for="b" sem elemento com esse id']);
     expect(validarHtml('x.html', '<label for="c">C</label><input id="c">', classes)).toEqual([]);
+  });
+
+  it('barra referência a id que não existe (aria-controls, aria-labelledby, aria-describedby, href="#")', () => {
+    expect(validarHtml('x.html', '<button aria-controls="p">A</button>', classes)).toEqual(['x.html: aria-controls="p" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<div role="tabpanel" aria-labelledby="t u" id="p"></div><b id="t"></b>', classes)).toEqual([
+      'x.html: aria-labelledby="u" sem elemento com esse id',
+    ]);
+    expect(validarHtml('x.html', "<input aria-describedby='h'>", classes)).toEqual(['x.html: aria-describedby="h" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<a href="#fim">Ir</a><a href="#">Topo</a>', classes)).toEqual(['x.html: href="#fim" sem elemento com esse id']);
+    expect(validarHtml('x.html', '<a href="#fim">Ir</a><p id="fim">Fim</p>', classes)).toEqual([]);
+  });
+
+  it('lê atributos com aspas simples', () => {
+    expect(validarHtml('x.html', "<a class='btn-magico'>Ver</a>", classes)).toEqual(['x.html: classe inexistente "btn-magico"']);
+    expect(validarHtml('x.html', "<p style='color: #f00'>a</p>", classes).length).toBe(1);
+  });
+
+  it('barra <style> e cores por nome, mas aceita tokens e currentColor', () => {
+    expect(validarHtml('x.html', '<style>p { color: var(--tk-fg) }</style>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<rect fill="white"/>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<p style="border-color: Red">a</p>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<rect fill="var(--tk-primary)" stroke="currentColor"/>', classes)).toEqual([]);
+  });
+
+  it('barra aria-label em div ou span sem role', () => {
+    expect(validarHtml('x.html', '<div aria-label="5 estrelas"></div>', classes).length).toBe(1);
+    expect(validarHtml('x.html', '<div role="img" aria-label="5 estrelas"></div>', classes)).toEqual([]);
   });
 
   it('barra travessão e meio-travessão', () => {
     expect(validarHtml('x.html', '<p>Um — dois</p>', classes)).toEqual(['x.html: travessão (— ou –) no texto']);
     expect(validarHtml('x.html', '<p>1–2</p>', classes)).toEqual(['x.html: travessão (— ou –) no texto']);
+  });
+});
+
+describe('templates em inglês e em português', () => {
+  /** Sequência de tags com role, type e class: ignora texto, ids e rótulos, que mudam com a língua. */
+  const estrutura = (/** @type {string} */ html) =>
+    [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)].map(([, tag, attrs]) => {
+      const valor = (/** @type {string} */ nome) => (attrs?.match(new RegExp(`\\s${nome}=(["'])(.*?)\\1`, 's')) ?? [])[2] ?? '';
+      return [tag?.toLowerCase(), valor('role'), valor('type'), valor('class')].join('|');
+    });
+  const pasta = join(PACKAGE_ROOT, 'templates');
+  const nomes = readdirSync(pasta).filter((f) => f.endsWith('.html'));
+
+  it.each(nomes)('%s tem a mesma estrutura nas duas línguas', (nome) => {
+    const en = estrutura(readFileSync(join(pasta, nome), 'utf8'));
+    expect(en.length).toBeGreaterThan(20);
+    expect(estrutura(readFileSync(join(pasta, 'pt-BR', nome), 'utf8'))).toEqual(en);
   });
 });

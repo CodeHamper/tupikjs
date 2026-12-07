@@ -9,7 +9,7 @@
   <script src="/ui/assets/ui.js" defer></script>
 </head>
 <body>
-  <a class="skip-link" href="#conteudo">Skip to content</a>
+  <a class="skip-link" href="#content">Skip to content</a>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="App navigation">
@@ -63,7 +63,7 @@
         </div>
       </header>
 
-      <main class="app-content" id="conteudo">
+      <main class="app-content" id="content">
         <div class="page-header">
           <div>
             <h1 class="page-title">Inbox</h1>
@@ -76,14 +76,14 @@
 
         <div data-tabs>
           <div class="tabs" role="tablist" aria-label="Inbox sections">
-            <button class="tab" role="tab" aria-selected="true" aria-controls="painel-mensagens" id="painel-mensagens-aba">Messages <span class="badge badge-brand">2</span></button>
-            <button class="tab" role="tab" aria-selected="false" aria-controls="painel-avisos" id="painel-avisos-aba">Notifications <span class="badge badge-brand">3</span></button>
+            <button class="tab" role="tab" aria-selected="true" aria-controls="panel-messages" id="panel-messages-tab">Messages <span class="badge badge-brand">2</span></button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="panel-notifications" id="panel-notifications-tab">Notifications <span class="badge badge-brand">3</span></button>
           </div>
 
-          <div role="tabpanel" id="painel-mensagens" aria-labelledby="painel-mensagens-aba">
-          <section class="card overflow-hidden" aria-labelledby="painel-mensagens-aba">
+          <div role="tabpanel" id="panel-messages" aria-labelledby="panel-messages-tab">
+          <section class="card overflow-hidden" aria-labelledby="panel-messages-tab">
             <div class="grid md:grid-cols-5">
-              <div class="hidden md:block md:col-span-2 border-r">
+              <div class="inbox-list md:col-span-2" id="conversations">
                 <div class="p-3 border-b">
                   <div class="input-icon">
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -102,7 +102,7 @@
                   <span class="avatar avatar-sm avatar-accent">RM</span>
                   <span class="list-item-main">
                     <span class="flex items-center justify-between gap-2"><span class="text-sm font-semibold truncate">Rafael Mendes</span><span class="text-xs text-subtle whitespace-nowrap">08:31</span></span>
-                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate font-semibold text-fg">Can you check the March budget before Friday?</span><span class="badge badge-brand" aria-label="2 unread">2</span></span>
+                    <span class="flex items-center justify-between gap-2"><span class="block text-sm text-muted truncate font-semibold text-fg">Can you check the March budget before Friday?</span><span class="badge badge-brand">2<span class="sr-only"> unread</span></span></span>
                   </span>
                 </a>
                 <a class="list-item px-4" href="#">
@@ -125,7 +125,7 @@
               <div class="md:col-span-3 flex flex-col min-w-0">
                 <div class="card-header">
                   <div class="flex items-center gap-2 min-w-0">
-                    <a class="btn btn-ghost btn-icon md:hidden" href="#" aria-label="Back to conversations"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+                    <a class="btn btn-ghost btn-icon md:hidden" href="#conversations" aria-label="Back to conversations"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></a>
                     <div class="person">
                       <span class="avatar">MA<span class="avatar-status"></span></span>
                       <span class="min-w-0"><span class="person-name block">Marina Alves</span><span class="person-meta block">Online · Studio Lume</span></span>
@@ -133,40 +133,42 @@
                   </div>
                   <button class="btn btn-ghost btn-icon" type="button" aria-label="Conversation details"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
                 </div>
-                <ol class="chat card-body flex-1" role="log" aria-label="Messages with Marina Alves">
-                  <li class="divider my-0">Today</li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Hi Carla! The customer from invoice #1052 asked if they can pay in two parts.</p>
-                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
-                  </div>
-                </li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Half now and half on April 10. Is that okay with you?</p>
-                    <p class="chat-meta"><time datetime="09:41">09:41</time></p>
-                  </div>
-                </li>
-                <li class="chat-message chat-message-own">
-                  <div>
-                    <p class="chat-bubble">Sure, that works. Send them the new link and keep the late fee off for this one.</p>
-                    <p class="chat-meta"><time datetime="09:44">09:44</time> · Read</p>
-                  </div>
-                </li>
-                <li class="chat-message">
-                  <span class="avatar avatar-sm">MA</span>
-                  <div>
-                    <p class="chat-bubble">Done. They already paid the first part.</p>
-                    <p class="chat-meta"><time datetime="09:58">09:58</time></p>
-                  </div>
-                </li>
-                </ol>
+                <div class="card-body flex-1" role="log" aria-label="Messages with Marina Alves">
+                  <ol class="chat">
+                    <li class="divider my-0">Today</li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Hi Carla! The customer from invoice #1052 asked if they can pay in two parts.</p>
+                        <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                      </div>
+                    </li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Half now and half on April 10. Is that okay with you?</p>
+                        <p class="chat-meta"><time datetime="09:41">09:41</time></p>
+                      </div>
+                    </li>
+                    <li class="chat-message chat-message-own">
+                      <div>
+                        <p class="chat-bubble">Sure, that works. Send them the new link and keep the late fee off for this one.</p>
+                        <p class="chat-meta"><time datetime="09:44">09:44</time> · Read</p>
+                      </div>
+                    </li>
+                    <li class="chat-message">
+                      <span class="avatar avatar-sm">MA</span>
+                      <div>
+                        <p class="chat-bubble">Done. They already paid the first part.</p>
+                        <p class="chat-meta"><time datetime="09:58">09:58</time></p>
+                      </div>
+                    </li>
+                  </ol>
+                </div>
                 <form class="chat-composer">
                   <button class="btn btn-ghost btn-icon" type="button" aria-label="Attach a file"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg></button>
-                  <label class="sr-only" for="mensagem">Message</label>
-                  <textarea class="textarea" id="mensagem" rows="1" placeholder="Write a message"></textarea>
+                  <label class="sr-only" for="message">Message</label>
+                  <textarea class="textarea" id="message" rows="1" placeholder="Write a message"></textarea>
                   <button class="btn btn-primary btn-icon" type="submit" aria-label="Send message"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/></svg></button>
                 </form>
               </div>
@@ -174,17 +176,17 @@
           </section>
           </div>
 
-          <div role="tabpanel" id="painel-avisos" aria-labelledby="painel-avisos-aba" hidden>
-          <section class="card max-w-3xl" aria-labelledby="titulo-avisos" data-tabs>
+          <div role="tabpanel" id="panel-notifications" aria-labelledby="panel-notifications-tab" hidden>
+          <section class="card max-w-3xl" aria-labelledby="notifications-title" data-tabs>
             <div class="card-header">
-              <h2 class="card-title" id="titulo-avisos">Notifications</h2>
+              <h2 class="card-title" id="notifications-title">Notifications</h2>
               <button class="btn btn-ghost btn-sm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 12 5 5L18 6M12 16l1 1L23 6"/></svg>Mark all as read</button>
             </div>
             <div class="tabs px-6" role="tablist" aria-label="Filter notifications">
-              <button class="tab" role="tab" aria-selected="true" aria-controls="avisos-todos" id="avisos-todos-aba">All</button>
-              <button class="tab" role="tab" aria-selected="false" aria-controls="avisos-nao-lidos" id="avisos-nao-lidos-aba">Unread <span class="badge badge-brand">3</span></button>
+              <button class="tab" role="tab" aria-selected="true" aria-controls="notifications-all" id="notifications-all-tab">All</button>
+              <button class="tab" role="tab" aria-selected="false" aria-controls="notifications-unread" id="notifications-unread-tab">Unread <span class="badge badge-brand">3</span></button>
             </div>
-            <div class="pt-0" role="tabpanel" id="avisos-todos" aria-labelledby="avisos-todos-aba">
+            <div class="pt-0" role="tabpanel" id="notifications-all" aria-labelledby="notifications-all-tab">
               <ul class="list notification-list">
                 <li class="list-item" data-unread>
                   <span class="avatar avatar-sm">MA</span>
@@ -225,7 +227,7 @@
                 </li>
               </ul>
             </div>
-            <div class="pt-0" role="tabpanel" id="avisos-nao-lidos" aria-labelledby="avisos-nao-lidos-aba" hidden>
+            <div class="pt-0" role="tabpanel" id="notifications-unread" aria-labelledby="notifications-unread-tab" hidden>
               <ul class="list notification-list">
                 <li class="list-item" data-unread>
                   <span class="avatar avatar-sm">MA</span>
