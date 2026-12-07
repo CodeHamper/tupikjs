@@ -8,6 +8,8 @@ import indexPage from '../src/pages/index.js';
 import docsPage from '../src/pages/docs/[...path].js';
 import uiDocPage from '../src/pages/ui/docs/[...file].js';
 import metricsPage from '../src/pages/metrics.js';
+import { buildMetrics } from '../src/lib/metrics.js';
+import downloads from '../src/data/downloads.json';
 import layout from '../src/pages/_layout.js';
 import docsLayout from '../src/pages/docs/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -87,8 +89,6 @@ describe('pilot site', () => {
       expect(html).toContain(`data-family="${family}"`);
     }
     expect(html).toContain('downloads-table__group');
-    expect(html).toContain('downloads-table__pending');
-    expect(html).toContain('Numbers appear after its first full day on npm.');
     expect(html).toMatch(/data-count="\d+"/);
     expect(html).toMatch(/class="metric__condition"><code>\d{4}-\d{2}-\d{2}<\/code>/);
   });
@@ -128,5 +128,17 @@ describe('pilot site', () => {
     ]) {
       expect(xml).toContain(`<loc>${url}</loc>`);
     }
+  });
+});
+
+// The page test above runs on the live downloads.json, so it cannot rely on a package missing from it.
+describe('metrics groups', () => {
+  it('lists a public package without collected data as pending in its family', () => {
+    const [missing, ...rest] = downloads.packages;
+    if (!missing) throw new Error('downloads.json has no packages');
+    const { groups } = buildMetrics({ ...downloads, packages: rest });
+    const pending = groups.flatMap((group) => group.pending.map((pkg) => pkg.name));
+    expect(pending).toContain(missing.name);
+    expect(groups.flatMap((group) => group.rows.map((row) => row.name))).not.toContain(missing.name);
   });
 });
