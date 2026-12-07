@@ -1,5 +1,6 @@
 import { REPO_URL } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
+import { FooterBuiltWith } from './FooterBuiltWith.js';
 import { FooterBrand, FooterGuides, FooterProject } from './FooterColumns.js';
 import { T } from './T.js';
 
@@ -35,6 +36,7 @@ export function Footer({ context = 'docs' }: FooterProps) {
             <T en="· Tupã (thunder, in Tupi-Guarani) + quick." pt="· Tupã (trovão, em Tupi-Guarani) + quick." />
           </span>
         </p>
+        <FooterBuiltWith />
         {showcase ? (
           <p class="site-footer__legal">
             Tupik UI {UI_VERSION} · <T en="MIT license" pt="Licença MIT" /> · <a href="/">tupik.org</a> ·{' '}
