@@ -18,6 +18,8 @@
     "@tupik/core": "workspace:^",
     "@tupik/node": "workspace:^",
     "@tupik/pages": "workspace:^",
+    "@tupik/ui": "workspace:^",
+    "@tupik/ui-blocks": "workspace:^",
     "preact": "^10.27.0",
     "zod": "^4.6.7"
   },

@@ -238,6 +238,12 @@ importers:
       '@tupik/pages':
         specifier: workspace:^
         version: link:../../packages/pages
+      '@tupik/ui':
+        specifier: workspace:^
+        version: link:../../packages/ui
+      '@tupik/ui-blocks':
+        specifier: workspace:^
+        version: link:../../packages/ui-blocks
       preact:
         specifier: ^10.27.0
         version: 10.29.8(preact-render-to-string@6.8.3)

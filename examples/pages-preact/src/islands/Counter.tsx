@@ -5,9 +5,14 @@ import { island } from '@tupik/pages';
 function Counter() {
   const [count, setCount] = useState(0);
   return (
-    <button type="button" onClick={() => setCount(count + 1)}>
-      Count: {count}
-    </button>
+    <div class="cluster">
+      <button class="btn btn-primary" type="button" onClick={() => setCount(count + 1)}>
+        Count: {count}
+      </button>
+      <button class="btn" type="button" onClick={() => setCount(0)}>
+        Reset
+      </button>
+    </div>
   );
 }
 

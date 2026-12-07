@@ -4,6 +4,8 @@
 request to `app.fetch` with the caller's `authorization` header, so the route's `access`, validation and response
 shaping all apply.
 
+![MCP tools list and a call that drops pii and health fields](./docs/terminal.svg)
+
 - `GET /patients` and `GET /patients/:id` are tagged `mcp`; `GET /patients/:id/chart` is not, so the model never
   sees it.
 - The `Patient` schema classifies `email` as `pii` and `diagnosis` as `health`. The REST API serves them to the

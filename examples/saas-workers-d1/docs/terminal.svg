@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1809" viewBox="0 0 880 1809" role="img">
+  <title>examples/saas-workers-d1</title>
+  <desc>Terminal transcript of examples/saas-workers-d1</desc>
+  <defs><clipPath id="window"><rect width="880" height="1809" rx="10"/></clipPath></defs>
+  <g clip-path="url(#window)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13">
+    <rect width="880" height="1809" fill="#0d1117"/>
+    <rect width="880" height="40" fill="#161b22"/>
+    <circle cx="20" cy="20" r="6" fill="#ff5f56"/>
+    <circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+    <circle cx="60" cy="20" r="6" fill="#27c93f"/>
+    <text x="440" y="25" text-anchor="middle" fill="#8b949e">examples/saas-workers-d1</text>
+  <text x="20" y="73" fill="#8b949e" xml:space="preserve"># cookies and the CSRF token are kept across requests</text>
+  <text x="20" y="92" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="111" fill="#8b949e" xml:space="preserve"># Ana signs up: Argon2id hash, session cookie and her own workspace</text>
+  <text x="20" y="130" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/auth/signup -H &apos;content-type: application/json&apos; -H &apos;x-csrf-token: …&apos; \</text>
+  <text x="20" y="149" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;email&quot;:&quot;ana@clinic.example&quot;,&quot;password&quot;:&quot;…&quot;,&quot;name&quot;:&quot;Ana&quot;,&quot;workspace&quot;:&quot;Acme Clinic&quot;}&apos;</text>
+  <text x="20" y="168" fill="#7ee787" xml:space="preserve">HTTP 201</text>
+  <text x="20" y="187" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="206" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="225" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="244" fill="#c9d1d9" xml:space="preserve">  &quot;userId&quot;: &quot;…&quot;,</text>
+  <text x="20" y="263" fill="#c9d1d9" xml:space="preserve">  &quot;workspaceId&quot;: &quot;…&quot;</text>
+  <text x="20" y="282" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="301" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="320" fill="#8b949e" xml:space="preserve"># Signing out ends the session</text>
+  <text x="20" y="339" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/auth/logout -H &apos;x-csrf-token: …&apos;</text>
+  <text x="20" y="358" fill="#7ee787" xml:space="preserve">HTTP 204</text>
+  <text x="20" y="377" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="396" fill="#8b949e" xml:space="preserve"># Ana signs in again</text>
+  <text x="20" y="415" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/auth/login -H &apos;content-type: application/json&apos; -H &apos;x-csrf-token: …&apos; \</text>
+  <text x="20" y="434" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;email&quot;:&quot;ana@clinic.example&quot;,&quot;password&quot;:&quot;…&quot;}&apos;</text>
+  <text x="20" y="453" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="472" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="491" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="510" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="529" fill="#c9d1d9" xml:space="preserve">  &quot;userId&quot;: &quot;…&quot;</text>
+  <text x="20" y="548" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="567" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="586" fill="#8b949e" xml:space="preserve"># Bia signs up and is then added to Ana&apos;s workspace as a member</text>
+  <text x="20" y="605" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/auth/signup -H &apos;content-type: application/json&apos; -H &apos;x-csrf-token: …&apos; \</text>
+  <text x="20" y="624" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;email&quot;:&quot;bia@clinic.example&quot;,&quot;password&quot;:&quot;…&quot;,&quot;name&quot;:&quot;Bia&quot;,&quot;workspace&quot;:&quot;Bia Practice&quot;}&apos;</text>
+  <text x="20" y="643" fill="#7ee787" xml:space="preserve">HTTP 201</text>
+  <text x="20" y="662" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="681" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="719" fill="#c9d1d9" xml:space="preserve">  &quot;userId&quot;: &quot;…&quot;,</text>
+  <text x="20" y="738" fill="#c9d1d9" xml:space="preserve">  &quot;workspaceId&quot;: &quot;…&quot;</text>
+  <text x="20" y="757" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="776" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="795" fill="#8b949e" xml:space="preserve"># Ana creates a patient: email is pii, diagnosis is health</text>
+  <text x="20" y="814" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/patients -H &apos;content-type: application/json&apos; \</text>
+  <text x="20" y="833" fill="#79c0ff" xml:space="preserve">    -H &apos;x-workspace-id: …&apos; -H &apos;x-csrf-token: …&apos; \</text>
+  <text x="20" y="852" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;name&quot;:&quot;Rui&quot;,&quot;email&quot;:&quot;rui@example.com&quot;,&quot;diagnosis&quot;:&quot;hypertension&quot;}&apos;</text>
+  <text x="20" y="871" fill="#7ee787" xml:space="preserve">HTTP 201</text>
+  <text x="20" y="890" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="909" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="928" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="947" fill="#c9d1d9" xml:space="preserve">  &quot;name&quot;: &quot;Rui&quot;,</text>
+  <text x="20" y="966" fill="#c9d1d9" xml:space="preserve">  &quot;email&quot;: &quot;rui@example.com&quot;,</text>
+  <text x="20" y="985" fill="#c9d1d9" xml:space="preserve">  &quot;diagnosis&quot;: &quot;hypertension&quot;,</text>
+  <text x="20" y="1004" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: &quot;…&quot;</text>
+  <text x="20" y="1023" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="1042" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1061" fill="#8b949e" xml:space="preserve"># Ana reads her own patient</text>
+  <text x="20" y="1080" fill="#79c0ff" xml:space="preserve">$ curl -s app.example.com/patients/… \</text>
+  <text x="20" y="1099" fill="#79c0ff" xml:space="preserve">    -H &apos;x-workspace-id: …&apos;</text>
+  <text x="20" y="1118" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="1137" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="1156" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1175" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="1194" fill="#c9d1d9" xml:space="preserve">  &quot;name&quot;: &quot;Rui&quot;,</text>
+  <text x="20" y="1213" fill="#c9d1d9" xml:space="preserve">  &quot;email&quot;: &quot;rui@example.com&quot;,</text>
+  <text x="20" y="1232" fill="#c9d1d9" xml:space="preserve">  &quot;diagnosis&quot;: &quot;hypertension&quot;,</text>
+  <text x="20" y="1251" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: &quot;…&quot;</text>
+  <text x="20" y="1270" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="1289" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1308" fill="#8b949e" xml:space="preserve"># Bia, in the same workspace, asks for Ana&apos;s patient: 404, not 403 (BOLA)</text>
+  <text x="20" y="1327" fill="#79c0ff" xml:space="preserve">$ curl -s app.example.com/patients/… \</text>
+  <text x="20" y="1346" fill="#79c0ff" xml:space="preserve">    -H &apos;x-workspace-id: …&apos;</text>
+  <text x="20" y="1365" fill="#ff7b72" xml:space="preserve">HTTP 404</text>
+  <text x="20" y="1384" fill="#8b949e" xml:space="preserve">content-type: application/problem+json; charset=utf-8</text>
+  <text x="20" y="1403" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1422" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="1441" fill="#c9d1d9" xml:space="preserve">  &quot;status&quot;: 404,</text>
+  <text x="20" y="1460" fill="#c9d1d9" xml:space="preserve">  &quot;title&quot;: &quot;Not Found&quot;,</text>
+  <text x="20" y="1479" fill="#c9d1d9" xml:space="preserve">  &quot;code&quot;: &quot;NOT_FOUND&quot;</text>
+  <text x="20" y="1498" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="1517" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1536" fill="#8b949e" xml:space="preserve"># A write without the CSRF header is refused</text>
+  <text x="20" y="1555" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST app.example.com/patients -H &apos;content-type: application/json&apos; \</text>
+  <text x="20" y="1574" fill="#79c0ff" xml:space="preserve">    -H &apos;x-workspace-id: …&apos; \</text>
+  <text x="20" y="1593" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;name&quot;:&quot;Rui&quot;,&quot;email&quot;:&quot;rui@example.com&quot;,&quot;diagnosis&quot;:&quot;hypertension&quot;}&apos;</text>
+  <text x="20" y="1612" fill="#ff7b72" xml:space="preserve">HTTP 403</text>
+  <text x="20" y="1631" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="1650" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1669" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="1688" fill="#c9d1d9" xml:space="preserve">  &quot;code&quot;: &quot;CSRF_INVALID&quot;,</text>
+  <text x="20" y="1707" fill="#c9d1d9" xml:space="preserve">  &quot;message&quot;: &quot;Invalid CSRF token&quot;</text>
+  <text x="20" y="1726" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="1745" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1764" fill="#79c0ff" xml:space="preserve">$ tupik audit ./test/support/app.ts</text>
+  <text x="20" y="1783" fill="#d2a8ff" xml:space="preserve">11 routes: 0 errors, 3 warnings, 6 notes</text>
+  </g>
+  <rect width="880" height="1809" rx="10" fill="none" stroke="#30363d"/>
+</svg>

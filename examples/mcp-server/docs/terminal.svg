@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1144" viewBox="0 0 880 1144" role="img">
+  <title>examples/mcp-server</title>
+  <desc>Terminal transcript of examples/mcp-server</desc>
+  <defs><clipPath id="window"><rect width="880" height="1144" rx="10"/></clipPath></defs>
+  <g clip-path="url(#window)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13">
+    <rect width="880" height="1144" fill="#0d1117"/>
+    <rect width="880" height="40" fill="#161b22"/>
+    <circle cx="20" cy="20" r="6" fill="#ff5f56"/>
+    <circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+    <circle cx="60" cy="20" r="6" fill="#27c93f"/>
+    <text x="440" y="25" text-anchor="middle" fill="#8b949e">examples/mcp-server</text>
+  <text x="20" y="73" fill="#8b949e" xml:space="preserve"># The model only sees routes tagged mcp: the chart route is not listed</text>
+  <text x="20" y="92" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST clinic.local/mcp -H &apos;content-type: application/json&apos; -H &apos;authorization: Bearer dr-costa&apos; \</text>
+  <text x="20" y="111" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;method&quot;:&quot;tools/list&quot;,&quot;params&quot;:{},&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1}&apos;</text>
+  <text x="20" y="130" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="149" fill="#8b949e" xml:space="preserve">content-type: application/json</text>
+  <text x="20" y="168" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="187" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="206" fill="#c9d1d9" xml:space="preserve">  &quot;jsonrpc&quot;: &quot;2.0&quot;,</text>
+  <text x="20" y="225" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: 1,</text>
+  <text x="20" y="244" fill="#c9d1d9" xml:space="preserve">  &quot;result&quot;: {</text>
+  <text x="20" y="263" fill="#c9d1d9" xml:space="preserve">    &quot;tools&quot;: [</text>
+  <text x="20" y="282" fill="#c9d1d9" xml:space="preserve">      {</text>
+  <text x="20" y="301" fill="#c9d1d9" xml:space="preserve">        &quot;name&quot;: &quot;getPatients&quot;,</text>
+  <text x="20" y="320" fill="#c9d1d9" xml:space="preserve">        &quot;description&quot;: &quot;GET /patients (access: authenticated). Arguments: params (path), query and body as …</text>
+  <text x="20" y="339" fill="#c9d1d9" xml:space="preserve">        &quot;inputSchema&quot;: {</text>
+  <text x="20" y="358" fill="#c9d1d9" xml:space="preserve">          &quot;type&quot;: &quot;object&quot;,</text>
+  <text x="20" y="377" fill="#c9d1d9" xml:space="preserve">          &quot;properties&quot;: {},</text>
+  <text x="20" y="396" fill="#c9d1d9" xml:space="preserve">          &quot;required&quot;: [],</text>
+  <text x="20" y="415" fill="#c9d1d9" xml:space="preserve">          &quot;additionalProperties&quot;: false</text>
+  <text x="20" y="434" fill="#c9d1d9" xml:space="preserve">        },</text>
+  <text x="20" y="453" fill="#c9d1d9" xml:space="preserve">        &quot;annotations&quot;: {</text>
+  <text x="20" y="472" fill="#c9d1d9" xml:space="preserve">          &quot;title&quot;: &quot;GET /patients&quot;,</text>
+  <text x="20" y="491" fill="#6e7681" xml:space="preserve">…</text>
+  <text x="20" y="510" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="529" fill="#8b949e" xml:space="preserve"># A tool call runs the route with the caller&apos;s token; pii and health fields are removed and listed</text>
+  <text x="20" y="548" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST clinic.local/mcp -H &apos;content-type: application/json&apos; -H &apos;authorization: Bearer dr-costa&apos; \</text>
+  <text x="20" y="567" fill="#79c0ff" xml:space="preserve">    -d &apos;{&quot;method&quot;:&quot;tools/call&quot;,&quot;params&quot;:{&quot;name&quot;:&quot;getPatientsById&quot;,&quot;arguments&quot;:{&quot;params&quot;:{&quot;id&quot;:&quot;p1&quot;}}},&quot;json…</text>
+  <text x="20" y="586" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="605" fill="#8b949e" xml:space="preserve">content-type: application/json</text>
+  <text x="20" y="624" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="643" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="662" fill="#c9d1d9" xml:space="preserve">  &quot;jsonrpc&quot;: &quot;2.0&quot;,</text>
+  <text x="20" y="681" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: 1,</text>
+  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve">  &quot;result&quot;: {</text>
+  <text x="20" y="719" fill="#c9d1d9" xml:space="preserve">    &quot;content&quot;: [</text>
+  <text x="20" y="738" fill="#c9d1d9" xml:space="preserve">      {</text>
+  <text x="20" y="757" fill="#c9d1d9" xml:space="preserve">        &quot;type&quot;: &quot;text&quot;,</text>
+  <text x="20" y="776" fill="#c9d1d9" xml:space="preserve">        &quot;text&quot;: &quot;{\&quot;id\&quot;:\&quot;p1\&quot;,\&quot;name\&quot;:\&quot;Ana\&quot;}&quot;</text>
+  <text x="20" y="795" fill="#c9d1d9" xml:space="preserve">      }</text>
+  <text x="20" y="814" fill="#c9d1d9" xml:space="preserve">    ],</text>
+  <text x="20" y="833" fill="#c9d1d9" xml:space="preserve">    &quot;isError&quot;: false,</text>
+  <text x="20" y="852" fill="#c9d1d9" xml:space="preserve">    &quot;structuredContent&quot;: {</text>
+  <text x="20" y="871" fill="#c9d1d9" xml:space="preserve">      &quot;id&quot;: &quot;p1&quot;,</text>
+  <text x="20" y="890" fill="#c9d1d9" xml:space="preserve">      &quot;name&quot;: &quot;Ana&quot;</text>
+  <text x="20" y="909" fill="#c9d1d9" xml:space="preserve">    },</text>
+  <text x="20" y="928" fill="#c9d1d9" xml:space="preserve">    &quot;_meta&quot;: {</text>
+  <text x="20" y="947" fill="#c9d1d9" xml:space="preserve">      &quot;tupik/removed&quot;: [</text>
+  <text x="20" y="966" fill="#c9d1d9" xml:space="preserve">        &quot;diagnosis (health)&quot;,</text>
+  <text x="20" y="985" fill="#c9d1d9" xml:space="preserve">        &quot;email (pii)&quot;</text>
+  <text x="20" y="1004" fill="#c9d1d9" xml:space="preserve">      ]</text>
+  <text x="20" y="1023" fill="#c9d1d9" xml:space="preserve">    }</text>
+  <text x="20" y="1042" fill="#c9d1d9" xml:space="preserve">  }</text>
+  <text x="20" y="1061" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="1080" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="1099" fill="#79c0ff" xml:space="preserve">$ tupik audit ./src/app.ts</text>
+  <text x="20" y="1118" fill="#d2a8ff" xml:space="preserve">3 routes: 0 errors, 3 warnings, 0 notes</text>
+  </g>
+  <rect width="880" height="1144" rx="10" fill="none" stroke="#30363d"/>
+</svg>

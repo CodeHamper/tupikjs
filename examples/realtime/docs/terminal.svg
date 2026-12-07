@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="783" viewBox="0 0 880 783" role="img">
+  <title>examples/realtime</title>
+  <desc>Terminal transcript of examples/realtime</desc>
+  <defs><clipPath id="window"><rect width="880" height="783" rx="10"/></clipPath></defs>
+  <g clip-path="url(#window)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="13">
+    <rect width="880" height="783" fill="#0d1117"/>
+    <rect width="880" height="40" fill="#161b22"/>
+    <circle cx="20" cy="20" r="6" fill="#ff5f56"/>
+    <circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+    <circle cx="60" cy="20" r="6" fill="#27c93f"/>
+    <text x="440" y="25" text-anchor="middle" fill="#8b949e">examples/realtime</text>
+  <text x="20" y="73" fill="#8b949e" xml:space="preserve"># Ana publishes a message</text>
+  <text x="20" y="92" fill="#79c0ff" xml:space="preserve">$ curl -s -X POST localhost:3000/messages -H &apos;content-type: application/json&apos; \</text>
+  <text x="20" y="111" fill="#79c0ff" xml:space="preserve">    -H &apos;authorization: Bearer demo-ana&apos; -d &apos;{&quot;text&quot;:&quot;hello from the terminal&quot;}&apos;</text>
+  <text x="20" y="130" fill="#7ee787" xml:space="preserve">HTTP 201</text>
+  <text x="20" y="149" fill="#8b949e" xml:space="preserve">content-type: application/json; charset=utf-8</text>
+  <text x="20" y="168" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="187" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="206" fill="#c9d1d9" xml:space="preserve">  &quot;id&quot;: 1,</text>
+  <text x="20" y="225" fill="#c9d1d9" xml:space="preserve">  &quot;from&quot;: &quot;ana&quot;,</text>
+  <text x="20" y="244" fill="#c9d1d9" xml:space="preserve">  &quot;text&quot;: &quot;hello from the terminal&quot;</text>
+  <text x="20" y="263" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="282" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="301" fill="#8b949e" xml:space="preserve"># Bia&apos;s SSE stream replays it and stays open for live events</text>
+  <text x="20" y="320" fill="#79c0ff" xml:space="preserve">$ curl -s localhost:3000/events -H &apos;authorization: Bearer demo-bia&apos;</text>
+  <text x="20" y="339" fill="#7ee787" xml:space="preserve">HTTP 200</text>
+  <text x="20" y="358" fill="#8b949e" xml:space="preserve">content-type: text/event-stream</text>
+  <text x="20" y="377" fill="#8b949e" xml:space="preserve">cache-control: no-store</text>
+  <text x="20" y="396" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="415" fill="#c9d1d9" xml:space="preserve">retry: 3000</text>
+  <text x="20" y="434" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="453" fill="#c9d1d9" xml:space="preserve">id: 1</text>
+  <text x="20" y="472" fill="#c9d1d9" xml:space="preserve">event: message</text>
+  <text x="20" y="491" fill="#c9d1d9" xml:space="preserve">data: {&quot;id&quot;:1,&quot;from&quot;:&quot;ana&quot;,&quot;text&quot;:&quot;hello from the terminal&quot;}</text>
+  <text x="20" y="510" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="529" fill="#8b949e" xml:space="preserve"># No token: 401 before any stream opens</text>
+  <text x="20" y="548" fill="#79c0ff" xml:space="preserve">$ curl -s localhost:3000/events</text>
+  <text x="20" y="567" fill="#ff7b72" xml:space="preserve">HTTP 401</text>
+  <text x="20" y="586" fill="#8b949e" xml:space="preserve">content-type: application/problem+json; charset=utf-8</text>
+  <text x="20" y="605" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="624" fill="#c9d1d9" xml:space="preserve">{</text>
+  <text x="20" y="643" fill="#c9d1d9" xml:space="preserve">  &quot;status&quot;: 401,</text>
+  <text x="20" y="662" fill="#c9d1d9" xml:space="preserve">  &quot;title&quot;: &quot;Unauthorized&quot;,</text>
+  <text x="20" y="681" fill="#c9d1d9" xml:space="preserve">  &quot;code&quot;: &quot;UNAUTHORIZED&quot;</text>
+  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve">}</text>
+  <text x="20" y="719" fill="#c9d1d9" xml:space="preserve"></text>
+  <text x="20" y="738" fill="#79c0ff" xml:space="preserve">$ tupik audit ./src/app.ts</text>
+  <text x="20" y="757" fill="#d2a8ff" xml:space="preserve">3 routes: no findings</text>
+  </g>
+  <rect width="880" height="783" rx="10" fill="none" stroke="#30363d"/>
+</svg>

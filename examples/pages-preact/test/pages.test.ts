@@ -57,7 +57,7 @@ describe('pages-preact example', () => {
     expect(res.status).toBe(404);
     const html = await res.text();
     expect(html).toContain('Page not found');
-    expect(html).toContain('<nav>');
+    expect(html).toContain('navbar-links');
   });
 
   it('an unknown URL renders the 404 page for a browser and JSON for an API client', async () => {

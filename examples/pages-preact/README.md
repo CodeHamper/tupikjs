@@ -1,18 +1,26 @@
 # @tupik-examples/pages-preact
 
 Preact SSR + islands pages on Tupik routes with [`@tupik/pages`](../../packages/pages): file routing, `access`, and
-data-class cutting (secret fields never reach the HTML).
+data-class cutting (secret fields never reach the HTML). The layout, cards, forms and alerts use the classes from
+[`@tupik/ui`](../../packages/ui) and [`@tupik/ui-blocks`](../../packages/ui-blocks), with no custom CSS.
 
-- `src/pages/index.tsx` — public page, link list, uses the `Counter` island
-- `src/pages/users/[id].tsx` — `access: 'authenticated'`, props schema with `classify` (`email` `pii`, `passwordHash` `secret`), 404 for unknown ids
-- `src/pages/docs/[...path].tsx` — public wildcard
-- `src/pages/_layout.tsx` — shared `Layout` component (not a route)
-- `src/islands/Counter.tsx` — `island('Counter', Counter)` with `preact/hooks` `useState`
-- `src/site.ts` — `createSite(pages, assets)` factory: `createApp({ authenticate })` + `createPages`
-- `src/app.ts` — `import.meta.glob('./pages/**/*.tsx', { eager: true })` + `virtual:tupik-pages/assets`
-- `src/server.ts` — Vite server entry / Workers module: `export default { fetch }`
-- `src/client.ts` — `hydrateIslands(import.meta.glob('./islands/*.tsx'))`
-- `src/node.ts` — Node production entry on port 3000
+![Home page: a hero, one card per route with its access rule, and the Counter island](./docs/home.png)
+
+| Signed-in profile | Server-side validation |
+| --- | --- |
+| ![Profile of Ana: the email carries a pii badge and a note says the password hash never reaches the HTML](./docs/user.png) | ![Contact form after a POST with invalid fields: each field shows its error](./docs/contact-errors.png) |
+
+- `src/pages/index.tsx`: public page, route cards and the `Counter` island
+- `src/pages/users/[id].tsx`: `access: 'authenticated'`, props schema with `classify` (`email` `pii`, `passwordHash` `secret`), 404 for unknown ids
+- `src/pages/docs/[...path].tsx`: public wildcard
+- `src/pages/_layout.tsx`: shared `Layout` component (not a route)
+- `src/islands/Counter.tsx`: `island('Counter', Counter)` with `preact/hooks` `useState`
+- `src/site.ts`: `createSite(pages, assets)` factory: `createApp({ authenticate })` + `createPages`
+- `src/app.ts`: `import.meta.glob('./pages/**/*.tsx', { eager: true })` + `virtual:tupik-pages/assets`
+- `src/styles.ts`: imports `@tupik/ui/css` and `@tupik/ui-blocks/css`
+- `src/server.ts`: Vite server entry / Workers module: `export default { fetch }`
+- `src/client.ts`: `hydrateIslands(import.meta.glob('./islands/*.tsx'))` after the stylesheets
+- `src/node.ts`: Node production entry on port 3000
 
 > **Demo only:** `authenticate` reads a `session=demo` cookie and returns `{ id: 'u1', name: 'Ana' }`. The user table
 > is hardcoded. Replace both with a real session/user store before shipping.
