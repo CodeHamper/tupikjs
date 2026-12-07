@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
+import { withPreviewBar } from './template-preview-bar.js';
 
 /** Public base of the UI package files served by the site. */
 export const ASSET_BASE = '/ui/assets';
@@ -84,8 +85,12 @@ export const ASSET_BODIES: Readonly<Record<string, AssetBody>> = Object.fromEntr
 
 const BLOCKS_ROOT = packageRoot('@tupik/ui-blocks');
 
-/** Template documents under `/ui/templates/`, keyed by their relative path. */
-export const TEMPLATES: Readonly<Record<string, AssetBody>> = withTypes(walk(join(BLOCKS_ROOT, 'templates')));
+/** Template documents under `/ui/templates/`, keyed by their relative path, with the site's preview bar. */
+export const TEMPLATES: Readonly<Record<string, AssetBody>> = withTypes(
+  Object.fromEntries(
+    Object.entries(walk(join(BLOCKS_ROOT, 'templates'))).map(([file, body]) => [file, withPreviewBar(file, body)]),
+  ),
+);
 
 /** Block documents under `/ui/blocks/`, keyed by their relative path. */
 export const BLOCKS: Readonly<Record<string, AssetBody>> = withTypes(walk(join(BLOCKS_ROOT, 'blocks')));

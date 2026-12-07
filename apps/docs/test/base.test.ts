@@ -169,6 +169,19 @@ describe('base shell', () => {
     const block = await get('/ui/blocks/heroes/hero-split.html');
     expect(block.status).toBe(200);
     expect(block.headers.get('content-type')).toContain('text/html');
+    expect(await block.text()).not.toContain('tupik-preview-bar');
+  });
+
+  it('opens templates with a bar back to the templates page, in the template language', async () => {
+    const en = await (await get('/ui/templates/login.html')).text();
+    expect(en).toMatch(/<body[^>]*>\s*<style>/);
+    expect(en).toContain('href="/ui/docs/templates/"');
+    expect(en).toContain('packages/ui-blocks/templates/login.html');
+    expect(en).toContain('window.self === window.top');
+
+    const pt = await (await get('/ui/templates/pt-BR/blog-post.html')).text();
+    expect(pt).toContain('href="/ui/docs/templates/?lang=pt-BR"');
+    expect(pt).toContain('Todos os templates');
   });
 
   it('serves the docs redirect', async () => {
