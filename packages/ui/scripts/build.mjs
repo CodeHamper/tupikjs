@@ -22,8 +22,9 @@ const COMPONENTS = [
   'menu', 'modal', 'table', 'data', 'feedback', 'content', 'app-shell', 'effects',
 ];
 
-// Scripts juntados em dist/ui.js, na ordem: o ui.js marca .tk-js e cuida do básico; fields.js e files.js, dos campos especiais.
-const SCRIPTS = ['ui.js', 'fields.js', 'files.js'];
+// dist/ui.js: o ui.js (marca .tk-js e cuida do básico) e, dentro de uma só função, os scripts dos campos
+// especiais, que dividem as constantes do field-helpers.js (import/export saem no bundle). A ordem importa: fields-init.js liga tudo no fim.
+const FIELD_SCRIPTS = ['field-helpers.js', 'fields.js', 'files.js', 'fields-init.js'];
 
 const esc = (s) => s.replace(/([.:/%])/g, '\\$1');
 
@@ -429,8 +430,11 @@ export async function buildUi() {
 
 /** Um só script para quem usa: os comportamentos dos campos vão junto do ui.js. */
 export async function buildScript() {
-  const parts = await Promise.all(SCRIPTS.map((f) => readFile(path.join(root, 'src', f), 'utf8')));
-  return parts.join('\n');
+  const read = (/** @type {string} */ f) => readFile(path.join(root, 'src', f), 'utf8');
+  // Na fonte são módulos (o tsc confere os nomes entre arquivos); no bundle viram um script só.
+  const asScript = (src) => src.replace(/^import \{[^}]*\} from '\.\/field-helpers\.js';\n/m, '').replace(/^export /gm, '');
+  const fields = (await Promise.all(FIELD_SCRIPTS.map(read))).map(asScript);
+  return `${await read('ui.js')}\n(() => {\n${fields.join('\n')}\n})();\n`;
 }
 
 async function build() {

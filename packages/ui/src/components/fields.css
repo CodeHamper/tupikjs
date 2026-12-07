@@ -1,7 +1,8 @@
 /* Campos especiais: código de uso único, número com botões, faixa dupla, senha, estrelas e anel de progresso.
    Todos funcionam sem JS (campo nativo); o ui.js só acrescenta o conforto. */
 
-/* Código de uso único: <div class="otp" data-otp><input class="input otp-input" maxlength="6" autocomplete="one-time-code"></div>
+/* Código de uso único: <div class="otp" data-otp><input class="input otp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="Código"></div>
+   Use type="text" com inputmode, não type="number".
    Sem JS é um campo mono espaçado. Com JS o ui.js desenha as casas e deixa o input, invisível, por cima delas:
    colar, preencher pelo SMS e ler na tela continuam sendo de um campo só. */
 .otp { --otp-size: 3rem; position: relative; display: inline-block; max-width: 100%; }
@@ -61,7 +62,8 @@
 @keyframes tk-otp-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .otp-slot.is-active:empty::after { animation: none; } }
 
-/* Número com botões: <div class="stepper" data-stepper><button class="stepper-button" data-step="-1">…<input class="input" type="number">…</div>
+/* Número com botões: <div class="stepper" data-stepper><button type="button" class="stepper-button" data-step="-1" aria-label="Menos">…<input class="input" type="number" aria-label="Quantidade">…</div>
+   No limite o botão ganha aria-disabled="true" (não disabled, para o foco não sumir).
    Sem JS os botões somem e sobra o campo numérico nativo. */
 .stepper { display: inline-flex; align-items: stretch; }
 .stepper > .input {
@@ -88,8 +90,8 @@
 }
 .stepper-button:first-child { border-radius: var(--tk-radius-control) 0 0 var(--tk-radius-control); }
 .stepper-button:last-child { border-radius: 0 var(--tk-radius-control) var(--tk-radius-control) 0; }
-.stepper-button:hover:not(:disabled) { color: var(--tk-fg); background: var(--tk-surface-3); }
-.stepper-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.stepper-button:hover:not(:disabled, [aria-disabled="true"]) { color: var(--tk-fg); background: var(--tk-surface-3); }
+.stepper-button:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 :root:not(.tk-js) .stepper-button { display: none; }
 :root:not(.tk-js) .stepper > .input { margin: 0; border-radius: var(--tk-radius-control); }
 
@@ -133,7 +135,8 @@
 .range-dual > .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 30%, transparent); }
 .range-dual > .range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 30%, transparent); }
 
-/* Senha com mostrar/ocultar: <div class="password"><input class="input" type="password"><button class="password-toggle" data-password-toggle aria-pressed="false"></div> */
+/* Senha com mostrar/ocultar: <div class="password"><input class="input" type="password"><button type="button" class="password-toggle" data-password-toggle aria-pressed="false" aria-label="Mostrar senha"></button></div>
+   Sem type e aria-label no botão, o JS coloca os dois. */
 .password { position: relative; }
 .password > .input { padding-right: 2.75rem; }
 .password-toggle {

@@ -44,7 +44,58 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - Botão só de ícone com `aria-label`; ícone decorativo com `aria-hidden="true"`.
 - Abas com `role="tablist|tab|tabpanel"`, `aria-controls`, `aria-selected`; modal com `<dialog class="modal">`.
 
-## 5. Esqueleto de página
+## 5. Campos especiais (copiar assim)
+
+Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempre com rótulo e botões `type="button"`.
+
+```html
+<!-- Código de uso único: text + inputmode, nunca type="number". Evento tk:otp-complete {value}. -->
+<label class="label" for="codigo">Código</label>
+<div class="otp" data-otp><input id="codigo" class="input otp-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+
+<!-- Número com botões: no limite o botão ganha aria-disabled. -->
+<label class="label" for="qtd">Quantidade</label>
+<div class="stepper" data-stepper>
+  <button type="button" class="stepper-button" data-step="-1" aria-label="Menos">−</button>
+  <input id="qtd" class="input" type="number" min="1" max="10" value="1">
+  <button type="button" class="stepper-button" data-step="1" aria-label="Mais">+</button>
+</div>
+
+<!-- Faixa dupla: cada input com rótulo; <output for> mostra o valor. -->
+<div class="range-dual" data-range-dual style="--from: 20%; --to: 70%">
+  <input id="de" type="range" class="range" min="0" max="100" value="20" aria-label="Preço mínimo">
+  <input id="ate" type="range" class="range" min="0" max="100" value="70" aria-label="Preço máximo">
+</div>
+<output for="de"></output> a <output for="ate"></output>
+
+<!-- Senha com mostrar/ocultar. -->
+<label class="label" for="senha">Senha</label>
+<div class="password">
+  <input id="senha" class="input" type="password" autocomplete="current-password">
+  <button type="button" class="password-toggle" data-password-toggle aria-pressed="false" aria-label="Mostrar senha"></button>
+</div>
+
+<!-- Estrelas para votar: rádios num fieldset. -->
+<fieldset><legend>Sua nota</legend>
+  <div class="rating">
+    <input type="radio" id="n1" name="nota" value="1"><label for="n1"><span class="sr-only">1 estrela</span></label>
+    <!-- … até 5 -->
+  </div>
+</fieldset>
+
+<!-- Tags: data-max="0" não aceita nenhuma; evento tk:tags {values}. -->
+<div class="tag-input" data-tag-input data-name="tags" data-max="5"><input aria-label="Tags, separe com vírgula"></div>
+
+<!-- Envio de arquivos: soltar troca a seleção; fora do accept sai em tk:files-rejected {names}. -->
+<label class="dropzone" data-dropzone data-file-list="anexos">
+  <input type="file" class="sr-only" accept=".pdf,image/*" multiple>
+  <span class="dropzone-title">Solte os arquivos aqui</span>
+  <span class="dropzone-action">ou escolha no computador</span>
+</label>
+<ul id="anexos" class="file-list"></ul>
+```
+
+## 6. Esqueleto de página
 
 ```html
 <!doctype html>
@@ -74,11 +125,11 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 </html>
 ```
 
-## 6. Checklist antes de entregar
+## 7. Checklist antes de entregar
 
 1. Partiu de qual template? Quais componentes usou?
 2. Todas as classes existem em `dist/classes.txt` (zero inventadas).
-3. Nenhuma cor fora dos tokens; nenhum `style` além de variáveis documentadas (`--gap`, `--min`, `--value`, `--v`, `--ratio`, `--split`, `--size`).
+3. Nenhuma cor fora dos tokens; nenhum `style` além de variáveis documentadas (`--gap`, `--min`, `--value`, `--v`, `--ratio`, `--split`, `--size`, `--from`, `--to`).
 4. Uma ação primária por área; hierarquia legível de longe.
 5. 375px e 1280px sem rolagem horizontal; tema escuro funcionando.
 6. Estados vazio, carregando e erro onde há dados; foco visível por teclado.
