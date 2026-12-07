@@ -84,6 +84,7 @@ export function retryAfterMs(header, now = Date.now()) {
   return Number.isNaN(date) ? undefined : Math.max(0, date - now);
 }
 
+const BASE_WAIT_MS = 2_000;
 const MAX_WAIT_MS = 60_000;
 const FETCH_TIMEOUT_MS = 20_000;
 
@@ -116,7 +117,8 @@ export async function fetchJson(
     } finally {
       clearTimeout(timer);
     }
-    if (attempt < attempts - 1) await sleep(Math.min(wait ?? 1000 * 2 ** attempt, MAX_WAIT_MS));
+    // A Retry-After of 0 (npm sends it) would retry at once and burn every attempt: never wait less than the backoff.
+    if (attempt < attempts - 1) await sleep(Math.min(Math.max(wait ?? 0, BASE_WAIT_MS * 2 ** attempt), MAX_WAIT_MS));
   }
   throw new Error(`GET ${url} failed: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
@@ -205,7 +207,7 @@ export async function buildDownloads({
   sleep,
   attempts,
   timeoutMs,
-  concurrency = 4,
+  concurrency = 2,
   now = () => new Date(),
 }) {
   const fetched = await mapLimit(names, concurrency, (name) =>
