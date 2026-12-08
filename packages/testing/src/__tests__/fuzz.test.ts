@@ -59,7 +59,8 @@ describe('fuzz', () => {
     const app = createApp().register(createModule('/tokens').post('/', {
       access: 'public',
       schema: { response: { 200: classify(error, { token: 'secret' }) } },
-      handler: (ctx) => ctx.status(400).json({ error: 'bad input', token: 'leaked' }),
+      // A raw Response skips the core's response shaping, so the secret really goes out.
+      handler: () => Response.json({ error: 'bad input', token: 'leaked' }, { status: 400 }),
     }));
     const report = await fuzz(app, { principals, seed: 1, runs: 1 });
     expect(report.failures.find((f) => f.reason === 'leaked-field')?.detail).toBe('token (secret) sent to an anonymous request');
