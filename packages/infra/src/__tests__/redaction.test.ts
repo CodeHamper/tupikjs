@@ -66,6 +66,21 @@ describe('createRedactor key matching (security)', () => {
     });
   });
 
+  it('keeps a missing IP value, redacts non-string array items and honours maskIp: false', () => {
+    expect(createRedactor()({ ip: null, 'x-real-ip': undefined, 'x-forwarded-for': ['203.0.113.9', 7, null] })).toEqual({
+      ip: null,
+      'x-real-ip': undefined,
+      'x-forwarded-for': ['203.0.113.0', '[redacted]', '[redacted]'],
+    });
+    expect(createRedactor({ maskIp: false })({ 'X_Forwarded_For': ['203.0.113.9'] })).toEqual({ X_Forwarded_For: ['203.0.113.9'] });
+  });
+
+  it('masks IPv6 addresses that start or end with "::"', () => {
+    expect(maskIp('::1')).toBe('0:0:0::');
+    expect(maskIp('2001:db8::')).toBe('2001:db8:0::');
+    expect(maskIp('1::2::3')).toBe('[redacted]');
+  });
+
   it('matches the last segment of dotted keys', () => {
     expect(createRedactor()({ 'headers.authorization': 'Bearer x', 'http.request.header.x-forwarded-for': ['203.0.113.9'] })).toEqual({
       'headers.authorization': '[redacted]',
