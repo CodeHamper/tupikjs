@@ -215,6 +215,8 @@ async function verifyWith(token: string, loadKey: KeyLoader, options: VerifyJwtO
     return { valid: false, reason: 'Malformed token' };
   }
 
+  // RFC 7515 §4.1.11: no JOSE extension is understood here, so any `crit` must be refused.
+  if (header['crit'] !== undefined) return { valid: false, reason: 'Unsupported crit header' };
   const alg = header['alg'];
   const allowed = options.algorithms ?? ['HS256'];
   if (!isAlgorithm(alg) || !allowed.includes(alg)) return { valid: false, reason: 'Algorithm not allowed' };
