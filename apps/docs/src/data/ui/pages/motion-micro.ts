@@ -120,6 +120,29 @@ const page: UiDocPage = {
       ],
     },
     {
+      id: 'word-blur',
+      title: l('Word reveal with blur', 'Revelar palavras com desfoque'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Use `data-motion-text="blur"` on a headline to reveal it word by word, and each word also comes into focus from a blur. `--motion-word-blur` sets the amount (default `8px`) and `--motion-word-step` the delay between words (default `60ms`). Inner markup such as `<strong>` or a link is kept. Keep it for short headlines: screen readers that read word by word can announce it one word at a time.',
+            'Use `data-motion-text="blur"` num título para revelá-lo palavra por palavra, e cada palavra também entra em foco a partir de um desfoque. `--motion-word-blur` define a intensidade (padrão `8px`) e `--motion-word-step` o atraso entre as palavras (padrão `60ms`). A marcação interna, como `<strong>` ou um link, é mantida. Use em títulos curtos: leitores de tela que leem palavra por palavra podem anunciá-la uma de cada vez.',
+          ),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<h2 class="headline" data-motion-text="blur">Every word comes into <strong>focus</strong>, one after the other</h2>`,
+            `
+<h2 class="headline" data-motion-text="blur">Cada palavra entra em <strong>foco</strong>, uma depois da outra</h2>`,
+          ),
+        },
+      ],
+    },
+    {
       id: 'counters',
       title: l('Counters', 'Contadores'),
       blocks: [
