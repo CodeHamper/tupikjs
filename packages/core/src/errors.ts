@@ -1,4 +1,8 @@
 export interface HttpErrorOptions {
+  /**
+   * An integer from 200 to 599 that may carry a body (not 204, 205 or 304). Default 500.
+   * Another value makes `toResponse` throw; the app engine then answers a logged 500.
+   */
   status?: number;
   code?: string;
   headers?: HeadersInit;

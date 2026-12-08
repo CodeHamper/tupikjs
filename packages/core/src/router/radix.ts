@@ -3,7 +3,6 @@ import type { HTTPMethod } from '../types.js';
 const PARAM_NAME = /^[A-Za-z0-9_]+$/;
 /** Longer paths are matched but never cached (bounds cache memory per entry). */
 const MAX_CACHED_PATH = 256;
-const ENCODED_SLASH = /%2f/i;
 
 interface StaticChild<T> {
   readonly segment: string;
@@ -47,14 +46,19 @@ export function decodeParam(raw: string): string {
   return raw.indexOf('%') === -1 ? raw : decodeURIComponent(raw);
 }
 
+/** Percent-encoded `/`, `\\` and NUL: decoded, they turn a captured value into a path traversal. */
+const ENCODED_SEPARATOR = /%(?:2f|5c|00)/gi;
+
 /**
- * Decodes a wildcard capture but keeps encoded slashes as `%2F`, so a value
- * like `..%2F..%2Fetc` cannot turn into a `../` path. `rawParam` exposes the
- * capture exactly as received.
+ * Decodes a captured value (single param or wildcard) but keeps `%2F`, `%5C`
+ * and `%00` encoded (uppercased), so `..%2F..%2Fetc` or `..%5C..` cannot turn
+ * into a `../` or `..\\` path, and no NUL reaches file APIs. `rawParam`
+ * exposes the capture exactly as received.
  */
-function decodeWildcard(raw: string): string {
-  if (!ENCODED_SLASH.test(raw)) return decodeParam(raw);
-  return raw.split(/%2f/gi).map(decodeParam).join('%2F');
+function decodeCapture(raw: string): string {
+  if (raw.indexOf('%') === -1) return raw;
+  // `%252F` decodes back to the literal `%2F`: one `decodeURIComponent` call, no split.
+  return decodeURIComponent(raw.replace(ENCODED_SEPARATOR, (match) => '%25' + match.slice(1).toUpperCase()));
 }
 
 /**
@@ -126,7 +130,7 @@ export class MatchState<T> {
   }
 
   /**
-   * Decoded parameter value (a wildcard keeps `%2F`, see `decodeWildcard`).
+   * Decoded parameter value (`%2F`, `%5C` and `%00` stay encoded, see `decodeCapture`).
    * Throws `URIError` on malformed percent-encoding.
    */
   param(name: string): string | undefined {
@@ -153,8 +157,7 @@ export class MatchState<T> {
   }
 
   #decoded(index: number): string {
-    const raw = this.#raw(index);
-    return this.wildcard && index === this.count - 1 ? decodeWildcard(raw) : decodeParam(raw);
+    return decodeCapture(this.#raw(index));
   }
 
   #grow(minimum: number): void {

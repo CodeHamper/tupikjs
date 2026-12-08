@@ -41,7 +41,9 @@ export interface AppOptions<TDeps extends Record<string, unknown> = Record<strin
   exposeErrors?: boolean;
   /**
    * Maximum JSON request body size in bytes parsed by the engine. Larger
-   * bodies are rejected with 413. Default 1 MiB.
+   * bodies are rejected with 413. Default 1 MiB. Only JSON bodies are
+   * limited: a handler reading another body (`ctx.req.text()`, `arrayBuffer()`,
+   * a stream) reads it unbounded, so it must cap the size itself.
    */
   bodyLimit?: number;
   /**
@@ -437,19 +439,22 @@ export class TupikApp<
     ctx: TupikContext<TDeps, Record<string, unknown>>,
     pathname: string,
   ): Promise<Response> {
-    const response = withContextHeaders(await this.#failure(error, entry, ctx, pathname), ctx);
+    const response = withContextHeaders(await this.#failure(error, entry, ctx, pathname), ctx, true);
     try {
       return await this.#send(method, entry.scope, ctx, response);
     } catch (sendError) {
       // An `onSend` hook threw on the failure response too: answer 500 without running the hooks again.
-      return finalize(method, withContextHeaders(internalErrorResponse(sendError, this.#exposeErrors), ctx));
+      return finalize(method, withContextHeaders(internalErrorResponse(sendError, this.#exposeErrors), ctx, true));
     }
   }
 
   /**
    * Response for a failed request: `HttpError` and declared `ctx.fail` codes
    * answer directly; anything else goes to module then app `onError` hooks,
-   * falling back to a generic 500 (logged when no hook exists).
+   * falling back to a generic 500. The error is logged whenever no hook
+   * answered, with the concrete pathname (which may carry tokens or personal
+   * data, e.g. `/reset/:token`): register an `onError` hook to control what is
+   * logged.
    */
   async #failure(
     thrown: unknown,
@@ -458,7 +463,14 @@ export class TupikApp<
     pathname: string,
   ): Promise<Response> {
     let error = thrown;
-    if (error instanceof HttpError) return error.toResponse();
+    // A status `new Response` refuses (204, 700...) makes `toResponse` throw: that becomes a 500 like any bug.
+    if (error instanceof HttpError) {
+      try {
+        return error.toResponse();
+      } catch (invalid) {
+        error = invalid;
+      }
+    }
     const { route, scope } = entry;
     if (error instanceof RouteFailure) {
       const code = error.code;
@@ -468,25 +480,12 @@ export class TupikApp<
         `${route.method} ${route.path}: ctx.fail('${code}') is not in the route's errors; add it: errors: [catalog.${code}]`,
       );
     }
-    const global = this.#lifecycle;
-    if (!scope.hasError && !global.hasError) {
-      console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
-    }
-
     // Separate guards: a throwing module hook must still reach the global one.
-    let handled: Response | undefined;
-    try {
-      handled = await scope.runError(error, ctx);
-    } catch {
-      handled = undefined;
-    }
-    if (handled === undefined) {
-      try {
-        handled = await global.runError(error, ctx);
-      } catch {
-        handled = undefined;
-      }
-    }
+    const report = (hookError: unknown): undefined => void console.error('[tupik] onError hook threw:', hookError);
+    let handled = await scope.runError(error, ctx).then(undefined, report);
+    handled ??= await this.#lifecycle.runError(error, ctx).then(undefined, report);
+    // Logged whenever no hook answered (none registered, all returned nothing or threw).
+    if (handled === undefined) console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
     return handled ?? internalErrorResponse(error, this.#exposeErrors);
   }
 

@@ -68,11 +68,20 @@ export function ownHeaders(ctx: HeaderSource): Headers | undefined {
   return OWN_HEADERS in ctx ? ctx[OWN_HEADERS] : ctx.resHeaders;
 }
 
-function addMissing(target: Headers, source: Headers): void {
-  const cookies = new Set(target.getSetCookie());
+/** `content-*` headers describe the body and would mislabel an error body; `Content-Security-Policy*` stays. */
+const BODY_HEADER = /^content-(?!sec)/;
+
+/**
+ * Copies the headers of `source` that `target` lacks. For a failure response
+ * (`failure`), `set-cookie` (a session issued before the throw) and the
+ * `BODY_HEADER` ones are left out.
+ */
+function addMissing(target: Headers, source: Headers, failure: boolean): void {
   source.forEach((value, name) => {
-    if (name !== 'set-cookie' && !target.has(name)) target.set(name, value);
+    if (name !== 'set-cookie' && !target.has(name) && !(failure && BODY_HEADER.test(name))) target.set(name, value);
   });
+  if (failure) return;
+  const cookies = new Set(target.getSetCookie());
   for (const cookie of source.getSetCookie()) {
     if (!cookies.has(cookie)) {
       cookies.add(cookie);
@@ -85,17 +94,18 @@ function addMissing(target: Headers, source: Headers): void {
  * Adds the headers set on `ctx` (`ctx.header()`, middleware such as CORS) that
  * `response` lacks; the response's own values win. Used for error responses and
  * for the downstream response a middleware returned nothing for. A response
- * with immutable headers (e.g. from `fetch`) is copied first.
+ * with immutable headers (e.g. from `fetch`) is copied first. `failure` marks
+ * an error response built by the engine (see `addMissing`).
  */
-export function withContextHeaders(response: Response, ctx: HeaderSource): Response {
+export function withContextHeaders(response: Response, ctx: HeaderSource, failure = false): Response {
   const own = ownHeaders(ctx);
   if (own === undefined) return response;
   try {
-    addMissing(response.headers, own);
+    addMissing(response.headers, own, failure);
     return response;
   } catch {
     const copy = new Response(response.body, response);
-    addMissing(copy.headers, own);
+    addMissing(copy.headers, own, failure);
     return copy;
   }
 }

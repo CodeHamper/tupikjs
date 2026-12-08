@@ -294,6 +294,8 @@ const UNSAFE_REDIRECT = /[\\\u0000-\u001f\u007f]/;
 /**
  * `url` when it is a same-origin path (`/x`, not `//host`) or an absolute
  * http(s) URL; throws otherwise (`javascript:`, `data:`, protocol-relative).
+ * Any external host passes on purpose: callers validate user-supplied targets
+ * (open redirect, see `TupikContext.redirect`).
  */
 function safeRedirectUrl(url: string): string {
   const relative = url.startsWith('/') && !url.startsWith('//');

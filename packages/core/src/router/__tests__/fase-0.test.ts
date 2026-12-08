@@ -29,8 +29,8 @@ describe('RadixRouter — Fase 0 fixes', () => {
     expect(state.rawParam('*')).toBe('a%20b/..%2Fetc%2fx');
     // Cached hit keeps the same decoding.
     expect(router.match('GET', '/files/a%20b/..%2Fetc%2fx')?.params).toEqual({ '*': 'a b/..%2Fetc%2Fx' });
-    // Named params keep full decoding.
-    expect(router.match('GET', '/users/a%2Fb')?.params).toEqual({ id: 'a/b' });
+    // Named params keep %2F encoded too.
+    expect(router.match('GET', '/users/a%2Fb')?.params).toEqual({ id: 'a%2Fb' });
   });
 
   it('does not cache paths longer than 256 characters', () => {

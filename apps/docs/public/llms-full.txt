@@ -1404,6 +1404,23 @@ or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare `schema: { params: z.object({ id: z.string() }) }` to get a validated `string`.
 
+## Security notes
+
+- Path params are percent-decoded, but `%2F`, `%5C` and `%00` stay encoded (in single params and in the wildcard),
+  so `..%2F..%2Fetc` never becomes `../../etc`. `rawParam` on a `MatchState` gives the capture as received.
+- After validation, `ctx.headers` and `ctx.query` hold the validated values merged over the raw record, so later
+  middleware still reads undeclared keys (`authorization`).
+- `bodyLimit` (default 1 MiB, 413) covers JSON bodies only. A handler that reads another body (`ctx.req.text()`,
+  `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself.
+- `ctx.redirect` accepts any absolute http(s) URL: never pass user input (`?next=`) without checking it against an
+  allowlist (open redirect).
+- Failure responses (`HttpError`, `ctx.fail`, 500) keep the headers set on `ctx` (CORS, `vary`) but drop
+  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). An `HttpError` whose status a JSON body cannot carry (outside 200 to 599, or 204,
+  205, 304) answers a logged 500.
+- An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
+  (`/reset/:token`). Register an `onError` hook to control what is logged; the default log runs whenever no hook
+  answered.
+
 ## Data classes
 
 `classify` marks how sensitive a field is. The class lives on the field schema, not on the object, so every schema
@@ -1429,6 +1446,10 @@ const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') 
 Dictionaries are walked too: Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
 `v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
 segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
+
+Response shaping runs on values returned by the handler and on `ctx.json`; a hand-built `Response` or `ctx.stream`
+bypasses it. A status with no response schema is not stripped, but the `secret` fields of every schema of the route
+are still removed.
 
 Response shaping (undeclared fields cut, `secret` fields removed), OpenAPI `x-data-class`, the audit, MCP, fuzzing
 and tracing all read the same marks. Limit: a path inside an opaque schema the walker cannot reach stays on that

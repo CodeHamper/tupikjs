@@ -238,10 +238,10 @@ describe('throwing validators (0.7) and default error log (0.8)', () => {
     expect(log).toHaveBeenCalledWith('[tupik] GET /boom failed:', failure);
   });
 
-  it('does not log when an onError hook is registered', async () => {
+  it('does not log when an onError hook answers', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const app = createApp();
-    app.onError(() => undefined);
+    app.onError(() => new Response('handled', { status: 500 }));
     app.register(
       createModule().access('public').get('/boom', {
         handler: () => {

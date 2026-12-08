@@ -105,7 +105,11 @@ export interface TupikContext<
   text: (data: string) => Response;
   html: (data: string) => Response;
   stream: (readable: ReadableStream) => Response;
-  /** Redirect to a relative path (`/login`) or an absolute http(s) URL; anything else throws. */
+  /**
+   * Redirect to a relative path (`/login`) or an absolute http(s) URL; anything else throws.
+   * Any external http(s) host is accepted: passing user input (`?next=`) as is gives an open
+   * redirect. Check it against an allowlist, or only accept paths that start with a single `/`.
+   */
   redirect: (url: string, status?: RedirectStatus) => Response;
   /** Request cookie value (percent-decoded), `undefined` when absent. */
   cookie: (name: string) => string | undefined;
