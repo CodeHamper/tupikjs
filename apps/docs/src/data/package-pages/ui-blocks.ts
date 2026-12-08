@@ -1,6 +1,7 @@
 import blocks from '@tupik/ui-blocks/blocks/index.json';
 import { l } from '../i18n';
 import type { PackageDemoBlock, PackageLanding } from './types';
+import { uiCdn } from '../ui/shared';
 
 const count = blocks.length;
 
@@ -16,9 +17,9 @@ function demoBlocks(ids: readonly string[]): readonly PackageDemoBlock[] {
 const categories = new Set(blocks.map((block) => block.category)).size;
 
 const usage = `<!-- load blocks.css after the core stylesheet -->
-<link rel="stylesheet" href="https://tupik.org/ui/assets/ui.css">
-<link rel="stylesheet" href="https://tupik.org/ui/assets/blocks.css">
-<script src="https://tupik.org/ui/assets/ui.js" defer></script>
+<link rel="stylesheet" href="${uiCdn('ui.min.css')}">
+<link rel="stylesheet" href="${uiCdn('blocks.min.css')}">
+<script src="${uiCdn('ui.js')}" defer></script>
 
 <!-- blocks/cta/cta-band.html, pasted into <main> -->
 <section class="section">

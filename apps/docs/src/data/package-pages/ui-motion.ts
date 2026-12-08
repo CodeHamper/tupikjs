@@ -1,9 +1,10 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { uiCdn } from '../ui/shared';
 
-const usage = `<link rel="stylesheet" href="https://tupik.org/ui/assets/ui.css" />
-<link rel="stylesheet" href="https://tupik.org/ui/assets/motion.css" />
-<script src="https://tupik.org/ui/assets/motion.js" defer></script>
+const usage = `<link rel="stylesheet" href="${uiCdn('ui.min.css')}" />
+<link rel="stylesheet" href="${uiCdn('motion.min.css')}" />
+<script src="${uiCdn('motion.js')}" defer></script>
 
 <!-- entrances and stagger are attributes -->
 <h1 data-motion-text="blur">Ship the page today</h1>

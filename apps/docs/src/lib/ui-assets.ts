@@ -3,8 +3,9 @@ import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
 import { withPreviewBar } from './template-preview-bar.js';
 
-/** Public base of the UI package files served by the site. */
-export const ASSET_BASE = '/ui/assets';
+import { ASSET_BASE } from './ui-asset-paths.js';
+
+export { ASSET_BASE };
 
 /** One file served to the browser. */
 export interface AssetBody {
@@ -66,7 +67,9 @@ const UI_FILES: readonly (readonly [string, string])[] = [
   ['@tupik/ui/classes', 'classes.txt'],
   ['@tupik/ui-motion', 'motion.css'],
   ['@tupik/ui-motion/js', 'motion.js'],
+  ['@tupik/ui-motion/min', 'motion.min.css'],
   ['@tupik/ui-motion/view-transitions', 'view-transitions.css'],
+  ['@tupik/ui-motion/view-transitions.min', 'view-transitions.min.css'],
   ['@tupik/ui-charts/css', 'charts.css'],
   ['@tupik/ui-charts/js', 'charts.js'],
   ['@tupik/ui-icons/sprite', 'icons.svg'],

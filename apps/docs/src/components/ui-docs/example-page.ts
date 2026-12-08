@@ -1,6 +1,6 @@
 import type { UiBlock } from '@site-data/ui';
 import { dedent, suffixIds } from '@site-lib/ui-markdown';
-import { ASSET_BASE } from '../../lib/ui-assets.js';
+import { ASSET_BASE, UI_STYLESHEETS } from '../../lib/ui-asset-paths.js';
 
 /** An example block, inline or in an iframe. */
 export type ExampleBlock = Extract<UiBlock, { kind: 'example' }>;
@@ -70,7 +70,7 @@ export function exampleDocument(block: ExampleBlock): string {
   const body = variants
     .map((variant) => `<div${variant.lang ? ` lang="${variant.lang}"` : ''}>${variant.html}</div>`)
     .join('\n    ');
-  const css = [`${ASSET_BASE}/ui.css`, `${ASSET_BASE}/blocks.css`, `${ASSET_BASE}/motion.css`, `${ASSET_BASE}/charts.css`];
+  const css = UI_STYLESHEETS;
   return `<!doctype html>
 <html lang="en" data-lang="en" data-theme="dark" data-brand="signal">
   <head>

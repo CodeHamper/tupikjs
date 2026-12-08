@@ -1,5 +1,6 @@
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
+import { uiCdn } from '../shared';
 
 /** Visão geral dos gráficos: instalação, dados, atributos, tema e acessibilidade. */
 const page: UiDocPage = {
@@ -89,9 +90,9 @@ const page: UiDocPage = {
         {
           kind: 'code',
           lang: 'html',
-          title: l('From the site, no build', 'Pelo site, sem build'),
-          code: `<link rel="stylesheet" href="https://tupik.org/ui/assets/charts.css">
-<script type="module" src="https://tupik.org/ui/assets/charts.js"></script>`,
+          title: l('From the CDN, no build', 'Pelo CDN, sem build'),
+          code: `<link rel="stylesheet" href="${uiCdn('charts.min.css')}">
+<script type="module" src="${uiCdn('charts.js')}"></script>`,
         },
         {
           kind: 'code',

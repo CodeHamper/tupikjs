@@ -1,6 +1,9 @@
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
-import { UI_ASSETS_URL } from '../shared';
+import { UI_CDN_RANGE, UI_PACKAGE_VERSION, uiCdn } from '../shared';
+
+const CSS = uiCdn('ui.min.css');
+const JS = uiCdn('ui.js');
 
 /** Pacotes opcionais, na ordem em que aparecem. */
 const OPTIONAL_PACKAGES = [
@@ -37,11 +40,13 @@ const page: UiDocPage = {
             `
             There are three ways. All of them deliver the same two files: \`ui.css\` (required) and \`ui.js\` (optional, only for tabs, modals, menus and theme switching; entrances belong to \`@tupik/ui-motion\`).
 
-            ### From the public address
+            ### From the CDN
+
+            jsDelivr serves the files straight from npm, minified. \`@${UI_CDN_RANGE}\` gets fixes without breaking changes; in production, pin the exact version (\`@tupik/ui@${UI_PACKAGE_VERSION}\`).
 
             \`\`\`html
-            <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
-            <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+            <link rel="stylesheet" href="${CSS}">
+            <script src="${JS}" defer></script>
             \`\`\`
 
             ### From npm
@@ -57,16 +62,18 @@ const page: UiDocPage = {
 
             ### By copying the files
 
-            Download \`ui.css\` and \`ui.js\` from \`${UI_ASSETS_URL}/\` and serve them next to your site. Use \`ui.min.css\` in production.
+            Copy \`dist/ui.min.css\` and \`dist/ui.js\` from the npm package and serve them next to your site.
             `,
             `
             Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; entradas são do \`@tupik/ui-motion\`).
 
-            ### Pelo endereço público
+            ### Pelo CDN
+
+            O jsDelivr serve os arquivos direto do npm, já minificados. \`@${UI_CDN_RANGE}\` recebe correções sem mudança que quebre; em produção, fixe a versão exata (\`@tupik/ui@${UI_PACKAGE_VERSION}\`).
 
             \`\`\`html
-            <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
-            <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+            <link rel="stylesheet" href="${CSS}">
+            <script src="${JS}" defer></script>
             \`\`\`
 
             ### Pelo npm
@@ -82,7 +89,7 @@ const page: UiDocPage = {
 
             ### Copiando os arquivos
 
-            Baixe \`ui.css\` e \`ui.js\` de \`${UI_ASSETS_URL}/\` e sirva junto do seu site. Use \`ui.min.css\` em produção.
+            Copie \`dist/ui.min.css\` e \`dist/ui.js\` do pacote no npm e sirva junto do seu site.
             `,
           ),
         },
@@ -112,7 +119,7 @@ const page: UiDocPage = {
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="${UI_ASSETS_URL}/ui.css">
+  <link rel="stylesheet" href="${CSS}">
 </head>
 <body>
   <main class="section">
@@ -128,7 +135,7 @@ const page: UiDocPage = {
       </div>
     </div>
   </main>
-  <script src="${UI_ASSETS_URL}/ui.js" defer></script>
+  <script src="${JS}" defer></script>
 </body>
 </html>`,
           title: l('index.html', 'index.html'),

@@ -1,5 +1,6 @@
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
+import { uiCdn } from '../shared';
 
 const page: UiDocPage = {
   slug: 'motion',
@@ -82,9 +83,9 @@ const page: UiDocPage = {
           kind: 'code',
           lang: 'html',
           title: l('Without a build step', 'Sem build'),
-          code: `<link rel="stylesheet" href="/ui/assets/ui.css" />
-<link rel="stylesheet" href="/ui/assets/motion.css" />
-<script src="/ui/assets/motion.js" defer></script>`,
+          code: `<link rel="stylesheet" href="${uiCdn('ui.min.css')}" />
+<link rel="stylesheet" href="${uiCdn('motion.min.css')}" />
+<script src="${uiCdn('motion.js')}" defer></script>`,
         },
         {
           kind: 'md',
