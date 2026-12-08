@@ -1,3 +1,4 @@
+import { checkStoredCosts } from './limits.js';
 import { formatPhc, parsePhc } from './phc.js';
 import type {
   Argon2Params,
@@ -19,6 +20,7 @@ export type {
   ProfileName,
   RawArgon2Input,
   RehashOptions,
+  VerifyLimits,
   VerifyOptions,
   WasmSource,
 } from './types.js';
@@ -101,11 +103,13 @@ export async function hashPassword(password: PasswordInput, options: HashOptions
  * Checks a password against a stored PHC string in constant time. Resolves
  * `false` for a wrong password (or one over `maxPasswordBytes`); throws
  * `TypeError` when `phc` is not an Argon2id v1.3 PHC string, since that is a
- * storage bug rather than a failed login.
+ * storage bug rather than a failed login, and `RangeError` when its stored
+ * costs exceed `maxMemoryCost`/`maxTimeCost`/`maxParallelism`.
  */
 export async function verifyPassword(phc: string, password: PasswordInput, options: VerifyOptions = {}): Promise<boolean> {
   const parsed = parsePhc(phc);
   if (!parsed) throw new TypeError('@tupik/password: not an Argon2id v1.3 PHC string');
+  checkStoredCosts(parsed, options);
   const bytes = passwordBytes(password, options);
   if (!bytes) return false;
   const secret = secretBytes(options);

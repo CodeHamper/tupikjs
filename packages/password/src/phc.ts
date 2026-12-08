@@ -1,7 +1,11 @@
 import type { Argon2Params, ParsedPhc } from './types.js';
 
-/** PHC string format for Argon2id v1.3 (the only variant this package writes or reads). */
-const PHC_PATTERN = /^\$argon2id\$v=19\$m=(\d{1,10}),t=(\d{1,10}),p=(\d{1,8})\$([A-Za-z0-9+/]{11,})\$([A-Za-z0-9+/]{6,})$/;
+/**
+ * PHC string format for Argon2id v1.3 (the only variant this package writes or
+ * reads). Salt and tag are 8 to 1024 and 4 to 1024 bytes (11 to 1366 and 6 to
+ * 1366 B64 characters), the bounds `argon2idRaw` accepts.
+ */
+const PHC_PATTERN = /^\$argon2id\$v=19\$m=(\d{1,10}),t=(\d{1,10}),p=(\d{1,8})\$([A-Za-z0-9+/]{11,1366})\$([A-Za-z0-9+/]{6,1366})$/;
 
 /** PHC "B64": standard alphabet, no padding. */
 export function encodeB64(bytes: Uint8Array): string {

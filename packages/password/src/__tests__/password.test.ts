@@ -132,6 +132,35 @@ describe('malformed PHC strings', () => {
   });
 });
 
+describe('hostile PHC strings', () => {
+  const hash = '$c29tZXNhbHQ$CTFhFdXPJO1aFaMaO6Mm5c8y7cJHAph8ArZWb2GRPPc';
+  const tooCostly: ReadonlyArray<readonly [string, string]> = [
+    ['timeCost', 'm=1024,t=4000,p=1'],
+    ['memoryCost', 'm=1048576,t=1,p=1'],
+    ['parallelism', 'm=1024,t=1,p=64'],
+  ];
+
+  it.each(tooCostly)('verifyPassword refuses a stored %s above the limit without hashing', async (name, params) => {
+    const started = performance.now();
+    await expect(verifyPassword(`$argon2id$v=19$${params}${hash}`, 'password')).rejects.toThrow(new RegExp(`${name} .*exceeds`));
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
+  it('raises the limits on request', async () => {
+    const phc = `$argon2id$v=19$m=1024,t=12,p=1${hash}`;
+    await expect(verifyPassword(phc, 'password')).rejects.toThrow(/timeCost/);
+    await expect(verifyPassword(phc, 'password', { maxTimeCost: 12 })).resolves.toBe(false);
+  });
+
+  it('treats a salt or tag over 1024 bytes as malformed', async () => {
+    const long = 'A'.repeat(1368);
+    for (const phc of [`$argon2id$v=19$m=1024,t=1,p=1$${long}$CTFhFdXPJO1aFaMaO6Mm5c8y7cJHAph8ArZWb2GRPPc`, `$argon2id$v=19$m=1024,t=1,p=1$c29tZXNhbHQ$${long}`]) {
+      expect(parsePhc(phc)).toBeUndefined();
+      await expect(verifyPassword(phc, 'password')).rejects.toThrow(TypeError);
+    }
+  });
+});
+
 describe('needsRehash', () => {
   it('is false for a hash made with the target parameters', async () => {
     expect(needsRehash(await hashPassword('x'))).toBe(false);
@@ -168,6 +197,27 @@ describe('loading the wasm module', () => {
     } finally {
       instantiate.mockRestore();
     }
+  });
+
+  it('never falls back to an instance that trapped', async () => {
+    // Hand-assembled module with the package exports; `argon2id_hash` is `unreachable`.
+    const trapping = new Uint8Array([
+      0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
+      0x01, 0x1c, 0x03, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x60, 0x02, 0x7f, 0x7f, 0x00,
+      0x60, 0x0d, ...new Array<number>(13).fill(0x7f), 0x01, 0x7f,
+      0x03, 0x04, 0x03, 0x00, 0x01, 0x02,
+      0x05, 0x03, 0x01, 0x00, 0x01,
+      0x07, 0x2c, 0x04,
+      0x06, ...new TextEncoder().encode('memory'), 0x02, 0x00,
+      0x05, ...new TextEncoder().encode('alloc'), 0x00, 0x00,
+      0x07, ...new TextEncoder().encode('dealloc'), 0x00, 0x01,
+      0x0d, ...new TextEncoder().encode('argon2id_hash'), 0x00, 0x02,
+      0x0a, 0x0d, 0x03, 0x04, 0x00, 0x41, 0x10, 0x0b, 0x02, 0x00, 0x0b, 0x03, 0x00, 0x00, 0x0b,
+    ]);
+    await initPassword(trapping);
+    await expect(hashPassword('trap', FAST)).rejects.toThrow(WebAssembly.RuntimeError);
+    await expect(initPassword(new Uint8Array([0, 1, 2]))).rejects.toThrow();
+    await expect(hashPassword('after', FAST)).resolves.toMatch(/^\$argon2id/);
   });
 
   it('surfaces an invalid module and recovers with the bundled one', async () => {
