@@ -41,7 +41,21 @@ export interface HashOptions extends PasswordInputOptions, Partial<Argon2Params>
   readonly saltLength?: number;
 }
 
-export type VerifyOptions = PasswordInputOptions;
+/**
+ * Ceilings for the costs read from the stored PHC string. A hash above them
+ * makes `verifyPassword` throw `RangeError` without hashing, so a hostile or
+ * corrupted hash cannot burn CPU or memory.
+ */
+export interface VerifyLimits {
+  /** Largest stored `m`, in KiB. Default 262144 (256 MiB). */
+  readonly maxMemoryCost?: number;
+  /** Largest stored `t`. Default 10. */
+  readonly maxTimeCost?: number;
+  /** Largest stored `p`. Default 16. */
+  readonly maxParallelism?: number;
+}
+
+export interface VerifyOptions extends PasswordInputOptions, VerifyLimits {}
 
 /** Rehash target: the parameters `hashPassword` would use with these options. */
 export type RehashOptions = Pick<HashOptions, 'profile' | 'memoryCost' | 'timeCost' | 'parallelism' | 'hashLength'>;

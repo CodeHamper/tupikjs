@@ -71,8 +71,8 @@ const passwordGuide: ContentGuide = {
       code('npm install @tupik/password', 'terminal'),
       code(passwordCode, 'login.ts'),
       p(
-        '<code>verifyPassword</code> answers <code>false</code> for a wrong password and throws <code>TypeError</code> for a malformed PHC string: that is a storage bug, not a failed login. <code>needsRehash</code> is <code>true</code> when the stored costs or tag length differ from the target.',
-        'O <code>verifyPassword</code> responde <code>false</code> para senha errada e lança <code>TypeError</code> para um PHC malformado: é defeito no armazenamento, não login errado. O <code>needsRehash</code> é <code>true</code> quando os custos ou o tamanho do hash guardados diferem do alvo.',
+        '<code>verifyPassword</code> answers <code>false</code> for a wrong password and throws <code>TypeError</code> for a malformed PHC string: that is a storage bug, not a failed login. A stored hash whose costs pass <code>maxMemoryCost</code> (256 MiB), <code>maxTimeCost</code> (10) or <code>maxParallelism</code> (16) throws <code>RangeError</code> before hashing, so a tampered row cannot pin the CPU or the memory. <code>needsRehash</code> is <code>true</code> when the stored costs or tag length differ from the target.',
+        'O <code>verifyPassword</code> responde <code>false</code> para senha errada e lança <code>TypeError</code> para um PHC malformado: é defeito no armazenamento, não login errado. Um hash guardado com custos acima de <code>maxMemoryCost</code> (256 MiB), <code>maxTimeCost</code> (10) ou <code>maxParallelism</code> (16) lança <code>RangeError</code> antes de calcular, então uma linha adulterada não prende a CPU nem a memória. O <code>needsRehash</code> é <code>true</code> quando os custos ou o tamanho do hash guardados diferem do alvo.',
       ),
     ),
     section(

@@ -64,8 +64,8 @@ export const password: PackageLanding = {
         icon: 'clock',
         title: l('Constant-time verify', 'Verificação em tempo constante'),
         text: l(
-          '`verifyPassword` recomputes the tag with the stored costs and compares it with a loop that always walks the whole tag.',
-          'O `verifyPassword` recalcula a tag com os custos guardados e compara com um laço que sempre percorre a tag inteira.',
+          '`verifyPassword` recomputes the tag with the stored costs, capped by `maxMemoryCost`, `maxTimeCost` and `maxParallelism`, and compares it with a loop that always walks the whole tag.',
+          'O `verifyPassword` recalcula a tag com os custos guardados, limitados por `maxMemoryCost`, `maxTimeCost` e `maxParallelism`, e compara com um laço que sempre percorre a tag inteira.',
         ),
       },
       {
