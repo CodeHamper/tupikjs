@@ -49,6 +49,7 @@ const UI_STYLES: readonly string[] = [
   `${ASSET_BASE}/motion.css`,
   `${ASSET_BASE}/charts.css`,
   `${SITE_CSS_BASE}/ui-site.css`,
+  `${SITE_CSS_BASE}/family.css`,
 ];
 
 /** The docs layout: package tokens plus the old `global.css` imports, split into files. */
@@ -66,7 +67,7 @@ const LANDING_STYLES: readonly string[] = [
 
 /** Page CSS loaded on top of each layout. */
 const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
-  '/': LANDING_STYLES,
+  '/': [...LANDING_STYLES, `${SITE_CSS_BASE}/hero-scene.css`],
   '/framework/': LANDING_STYLES,
   '/pages/': [...LANDING_STYLES, `${SITE_CSS_BASE}/pages-home.css`],
   '/examples/': [...LANDING_STYLES, `${SITE_CSS_BASE}/examples.css`, `${SITE_CSS_BASE}/examples-cards.css`],

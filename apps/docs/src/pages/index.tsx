@@ -1,13 +1,13 @@
 import { definePage } from '@tupik/pages';
-import { familyBenefits, familyFacts, familyHero, layers, products } from '@site-data/family';
+import { familyBenefits, familyFacts, familyHero, products } from '@site-data/family';
 import { l } from '@site-data/i18n';
 import { REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from '@site-data/site';
 import { pageHead } from '../lib/head.js';
 import { BenefitBento } from '../components/landing/BenefitBento.js';
 import { CtaBand } from '../components/landing/CtaBand.js';
 import { FactStrip } from '../components/landing/FactStrip.js';
+import { HeroScene } from '../components/landing/HeroScene.js';
 import { LandingHero } from '../components/landing/LandingHero.js';
-import { LayerStack } from '../components/landing/LayerStack.js';
 import { ProductCards } from '../components/landing/ProductCards.js';
 
 const PRODUCT_HEADING = {
@@ -32,6 +32,7 @@ function Home() {
   return (
     <>
       <LandingHero
+        layout="split"
         pill={familyHero.pill}
         title={familyHero.title}
         accent={familyHero.accent}
@@ -40,7 +41,7 @@ function Home() {
         secondary={{ label: l('Read the docs', 'Ler a documentação'), href: '/docs/' }}
         install="npm create tupik@latest"
       >
-        <LayerStack layers={layers} />
+        <HeroScene />
       </LandingHero>
       <FactStrip facts={familyFacts} label={l('Facts', 'Números')} />
       <ProductCards heading={PRODUCT_HEADING} products={products} id="products" />
