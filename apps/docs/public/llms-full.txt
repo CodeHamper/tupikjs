@@ -3766,7 +3766,7 @@ On tupik.org the sprite lives at `/ui/assets/icons.svg`. In your own project, co
 | `dist/icons.json` | `[{ name, category, tags, path }]`, for search and tooling. `path` is the inner SVG markup. |
 | `src/icons.mjs` | The source of truth, typed with JSDoc. Edit icons here. |
 
-Icon names are English kebab-case words. Categories: `arrows`, `interface`, `security`, `files`, `communication`, `commerce`, `data`, `devices`, `media`, `people`, `status`, `places`, `tools`, `nature`. Each icon also has search tags, for example `wallet` is tagged `money`.
+Icon names are English kebab-case words. Categories: `arrows`, `interface`, `security`, `files`, `communication`, `commerce`, `data`, `devices`, `media`, `people`, `status`, `places`, `tools`, `nature`, `development`. Each icon also has search tags, for example `wallet` is tagged `money`.
 
 ## Build and test
 
@@ -3776,7 +3776,7 @@ pnpm --filter @tupik/ui-icons test       # unique names, valid shapes, sprite co
 pnpm --filter @tupik/ui-icons typecheck
 ```
 
-The build fails when an icon has a fixed color, a stroke or fill inside its markup, an element that is not a basic shape, or a name that is not kebab-case.
+The build fails when an icon has a fixed color, a stroke or fill inside its markup, an element that is not a basic shape, an attribute that is not geometry, or a name that is not kebab-case. Allowed attributes: `d`, `cx`, `cy`, `r`, `rx`, `ry`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `width`, `height`, `points` and `pathLength`. Event handlers, `style`, `href`, `filter`, `mask`, `clip-path` and any `url()` are rejected, so the sprite, the single SVGs and `icons.json` are safe to inline.
 
 ## License
 
