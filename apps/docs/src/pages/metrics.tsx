@@ -19,8 +19,8 @@ function Metrics() {
       </h1>
       <p class="metrics-page__intro">
         <T
-          en="Downloads for every public package, straight from the npm registry. The data is collected once a day; the page is rebuilt from the same versioned JSON."
-          pt="Downloads de todos os pacotes públicos, direto do registry do npm. Os dados são coletados uma vez por dia; a página é reconstruída a partir do mesmo JSON versionado."
+          en="Downloads for every public package, straight from the npm registry. The numbers are collected at every build of the site, and the site is rebuilt every day."
+          pt="Downloads de todos os pacotes públicos, direto do registry do npm. Os números são coletados a cada build do site, e o site é reconstruído todo dia."
         />
       </p>
 
@@ -96,8 +96,8 @@ function Metrics() {
 
       <p class="metrics-page__source">
         <T
-          en={`Source: npm downloads API. Collected daily at 00:20 UTC, keeping the last ${metrics.historyDays} days per package. History since`}
-          pt={`Fonte: npm downloads API. Coleta diária às 00:20 UTC, guardando os últimos ${metrics.historyDays} dias por pacote. Histórico desde`}
+          en={`Source: npm downloads API. Collected at every site build, and the site is rebuilt daily at 00:20 UTC, keeping the last ${metrics.historyDays} days per package. History since`}
+          pt={`Fonte: npm downloads API. Coletada a cada build do site, que é refeito todo dia às 00:20 UTC, guardando os últimos ${metrics.historyDays} dias por pacote. Histórico desde`}
         />
         <code>{metrics.historySince}</code>. <T en="Data updated" pt="Dados atualizados" /> <code>{metrics.updated}</code>.
       </p>
@@ -112,8 +112,8 @@ export default definePage({
   head: pageHead({
     title: l('Metrics · Tupik', 'Métricas · Tupik'),
     description: l(
-      'Daily npm downloads for every public Tupik package, collected from the npm registry and updated once a day.',
-      'Downloads diários no npm de todos os pacotes públicos do Tupik, coletados do registry e atualizados uma vez por dia.',
+      'Daily npm downloads for every public Tupik package, collected from the npm registry at every site build.',
+      'Downloads diários no npm de todos os pacotes públicos do Tupik, coletados do registry a cada build do site.',
     ),
     path: '/metrics/',
   }),
