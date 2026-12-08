@@ -145,8 +145,8 @@ export function matchRoute(route: PageRoute, params: Readonly<Record<string, str
     if (raw.length <= affix.prefix.length + affix.suffix.length) return undefined;
     if (affix.prefix === '' && affix.suffix === '') continue;
     const value = raw.slice(affix.prefix.length, raw.length - affix.suffix.length);
-    // A percent-encoded slash or a backslash is not part of one URL segment: refuse rather than serve a split path.
-    if (/[\\/]/.test(value)) return undefined;
+    // A slash or backslash, decoded or still percent-encoded, is not part of one URL segment: refuse rather than serve a split path.
+    if (/[\\/]|%2f|%5c/i.test(value)) return undefined;
     matched ??= { ...params };
     matched[affix.name] = value;
   }

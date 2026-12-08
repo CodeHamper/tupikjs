@@ -410,22 +410,30 @@ function planFor(schema: StandardSchemaV1, status: number, options: ShaperOption
   };
 }
 
-/** Compiles the response shaping of one route (once, at registration). `undefined` when there is nothing to do. */
+/**
+ * Compiles the response shaping of one route (once, at registration). `undefined` when there is nothing to do.
+ * A status with no response schema is not stripped, but the secret fields of every declared schema are removed.
+ * Shaping runs through `ctx.json` and returned values only: a hand-built `Response` or a stream bypasses it.
+ */
 export function compileResponseShaper(
   response: Readonly<Record<number, StandardSchemaV1>> | undefined,
   options: ShaperOptions,
 ): ResponseShaper | undefined {
   const plans = new Map<number, ShapePlan>();
+  // A status without a schema (`ctx.status(201).json(user)` with only `200` declared) still loses
+  // every secret field the route's schemas declare: shaping fails closed, not open.
+  const secrets: (readonly string[])[] = [];
   for (const [status, schema] of Object.entries(response ?? {})) {
     const plan = planFor(schema, Number(status), options);
+    secrets.push(...plan.secrets);
     if (plan.tree !== undefined || plan.validate !== undefined || plan.secrets.length > 0) plans.set(Number(status), plan);
   }
   if (plans.size === 0) return undefined;
   const { dev, label } = options;
+  const fallback: ShapePlan = { tree: undefined, validate: undefined, secrets };
 
   return (data, status) => {
-    const plan = plans.get(status);
-    if (plan === undefined) return data;
+    const plan = plans.get(status) ?? fallback;
     let value = data;
     if (plan.validate !== undefined) {
       const result = plan.validate['~standard'].validate(value);

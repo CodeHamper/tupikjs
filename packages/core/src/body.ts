@@ -84,8 +84,10 @@ async function readJsonBranch(
 ): Promise<Uint8Array | undefined> {
   if (request.body === null) return undefined;
 
-  const declared = request.headers.get('content-length');
-  if (declared === '0') return undefined;
+  const header = request.headers.get('content-length');
+  if (header === '0') return undefined;
+  // A non-integer length (hand-built requests, lenient runtimes) is treated as absent: the streaming cap applies.
+  const declared = header !== null && /^\d+$/.test(header) ? header : null;
 
   const contentType = request.headers.get('content-type') ?? '';
   if (!isJsonContentType(contentType)) {

@@ -87,8 +87,9 @@ describe('M1 — route params are percent-decoded', () => {
     router.insert('GET', '/u/:name', 'u');
     const state = router.createState();
     expect(router.matchInto('GET', '/u/a%2Fb', state)).toBe(true);
-    expect(state.param('name')).toBe('a/b');
-    expect(state.params()).toEqual({ name: 'a/b' });
+    // `%2F` stays encoded (no `/` from a single segment), other escapes decode.
+    expect(state.param('name')).toBe('a%2Fb');
+    expect(state.params()).toEqual({ name: 'a%2Fb' });
   });
 });
 

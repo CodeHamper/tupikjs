@@ -204,7 +204,8 @@ describe('site shell', () => {
 
     const body = await (await app.fetch(new Request('http://localhost/users/a%2F/', { headers: { accept: 'text/html' } }))).text();
 
-    expect(body).toContain('&quot;id&quot;:&quot;a/&quot;');
+    // The core keeps an encoded slash encoded inside a parameter, so the value is `a%2F`, never a path separator.
+    expect(body).toContain('&quot;id&quot;:&quot;a%2F&quot;');
   });
 
   it('validates the merged global head and html attributes at createPages', () => {

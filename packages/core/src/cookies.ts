@@ -81,11 +81,13 @@ function readFlag(key: 'secure' | 'httpOnly', value: unknown): boolean {
 
 /** Browser rules (RFC 6265bis §4.1.3) checked up front so a cookie is never silently dropped. */
 function checkPrefixRules(name: string, options: CookieOptions, secure: boolean): void {
-  if (name.startsWith('__Host-')) {
+  // Browsers match the prefixes case-insensitively (`__host-` is a `__Host-` cookie).
+  const lower = name.toLowerCase();
+  if (lower.startsWith('__host-')) {
     if (!secure || options.path !== '/' || options.domain !== undefined) {
       throw new TypeError('serializeCookie: a __Host- cookie requires Secure, Path=/ and no Domain');
     }
-  } else if (name.startsWith('__Secure-') && !secure) {
+  } else if (lower.startsWith('__secure-') && !secure) {
     throw new TypeError('serializeCookie: a __Secure- cookie requires Secure');
   }
 }
