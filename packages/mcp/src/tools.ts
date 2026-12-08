@@ -1,4 +1,4 @@
-import type { DataClass, RouteMeta, RouteSchema } from '@tupik/core';
+import type { RouteMeta, RouteSchema } from '@tupik/core';
 import { operationIdOf, routeSchemaConverter } from '@tupik/openapi';
 import type { JsonSchemaObject, SchemaConverter } from '@tupik/openapi';
 import { JSON_RPC_ERRORS, JsonRpcError } from './protocol.js';
@@ -128,7 +128,7 @@ export function callTarget(binding: ToolBinding, args: unknown): { readonly path
       const name = captureName(segment);
       if (name === undefined) return segment;
       const value = params?.[name];
-      if (typeof value !== 'string' && typeof value !== 'number') throw invalid(`${binding.tool.name}: arguments.params.${name} is required (string)`);
+      if ((typeof value !== 'string' && typeof value !== 'number') || value === '') throw invalid(`${binding.tool.name}: arguments.params.${name} is required (non-empty string)`);
       // A wildcard takes the rest of the path: its slashes stay separators. A `:param` is one segment.
       // `.` and `..` would be normalized by the URL parser and reach another route, so they are refused.
       const parts = segment.startsWith('*') ? String(value).split('/') : [String(value)];
@@ -144,39 +144,6 @@ export function callTarget(binding: ToolBinding, args: unknown): { readonly path
   }
   const text = search.toString();
   const body = args?.['body'];
+  if (body !== undefined && !BODY_METHODS.has(binding.route.method)) throw invalid(`${binding.tool.name}: ${binding.route.method} takes no body argument`);
   return { path: text === '' ? path : `${path}?${text}`, body: body === undefined ? undefined : JSON.stringify(body) };
-}
-
-/** Copy of `value` without `path` (arrays transparent); `true` in `removed` when something went. */
-function omit(value: unknown, path: readonly string[], removed: { found: boolean }): unknown {
-  if (Array.isArray(value)) return value.map((item) => omit(item, path, removed));
-  const [head, ...rest] = path;
-  if (head === undefined || !isRecord(value) || !Object.hasOwn(value, head)) return value;
-  if (rest.length === 0) {
-    removed.found = true;
-    const { [head]: _dropped, ...kept } = value;
-    return kept;
-  }
-  return { ...value, [head]: omit(value[head], rest, removed) };
-}
-
-const MODEL_CLASSES: readonly DataClass[] = ['secret', 'health', 'pii'];
-
-/**
- * Removes the classified fields the model may not see: `secret` always,
- * `pii`/`health` unless `allowed`. Returns the data and the removed fields.
- */
-export function redact(route: McpRoute, status: number, data: unknown, allowed: ReadonlySet<DataClass>): { readonly data: unknown; readonly removed: string[] } {
-  const classes = route.meta.dataClasses.response?.[status] ?? {};
-  const removed: string[] = [];
-  let value = data;
-  for (const dataClass of MODEL_CLASSES) {
-    if (dataClass !== 'secret' && allowed.has(dataClass)) continue;
-    for (const path of classes[dataClass] ?? []) {
-      const flag = { found: false };
-      value = omit(value, path.split('.'), flag);
-      if (flag.found) removed.push(`${path} (${dataClass})`);
-    }
-  }
-  return { data: value, removed: removed.sort() };
 }
