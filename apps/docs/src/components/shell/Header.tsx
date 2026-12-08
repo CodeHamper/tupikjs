@@ -1,72 +1,16 @@
 import { Fragment } from 'preact';
 import { T } from './T.js';
 import { Mascot } from './Mascot.js';
+import { PackagesMenu } from './PackagesMenu.js';
 import DocsSearch from '../../islands/search-docs.js';
-import { REPO_URL, VERSION } from '@site-data/site';
+import { VERSION } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
-import { l, type Localized } from '@site-data/i18n';
-import type { NavKey } from '@site-data/nav';
+import { activeFromPath, DOCS_LINKS, NAV_GROUPS, SHOWCASE_LINKS, type NavKey } from '@site-data/nav';
 
 export interface HeaderProps {
   readonly context?: 'docs' | 'showcase';
   readonly current?: NavKey;
   readonly path?: string;
-}
-
-interface NavLink {
-  readonly href: string;
-  readonly key: NavKey;
-  readonly label: Localized;
-  readonly group: 'product' | 'site';
-}
-
-const GITHUB: NavLink = { href: REPO_URL, key: 'github', label: l('GitHub', 'GitHub'), group: 'site' };
-
-const DOCS_LINKS: readonly NavLink[] = [
-  { href: '/framework/', key: 'framework', label: l('Framework', 'Framework'), group: 'product' },
-  { href: '/pages/', key: 'pages', label: l('Pages', 'Pages'), group: 'product' },
-  { href: '/ui/', key: 'ui', label: l('UI', 'UI'), group: 'product' },
-  { href: '/docs/', key: 'docs', label: l('Docs', 'Docs'), group: 'site' },
-  { href: '/metrics/', key: 'metrics', label: l('Metrics', 'Métricas'), group: 'site' },
-  GITHUB,
-];
-
-const SHOWCASE_LINKS: readonly NavLink[] = [
-  { href: '/ui/docs/getting-started/', key: 'docs', label: l('Docs', 'Docs'), group: 'product' },
-  { href: '/ui/docs/buttons/', key: 'components', label: l('Components', 'Componentes'), group: 'product' },
-  { href: '/ui/docs/motion/', key: 'motion', label: l('Motion', 'Animação'), group: 'product' },
-  { href: '/ui/docs/charts/', key: 'charts', label: l('Charts', 'Gráficos'), group: 'product' },
-  { href: '/ui/docs/blocks/', key: 'blocks', label: l('Blocks', 'Blocos'), group: 'product' },
-  { href: '/framework/', key: 'framework', label: l('Framework', 'Framework'), group: 'site' },
-  { href: '/pages/', key: 'pages', label: l('Pages', 'Pages'), group: 'site' },
-  GITHUB,
-];
-
-const GROUPS = ['product', 'site'] as const;
-
-const DOCS_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }[] = [
-  { prefix: '/framework', key: 'framework' },
-  { prefix: '/pages', key: 'pages' },
-  { prefix: '/ui', key: 'ui' },
-  { prefix: '/docs', key: 'docs' },
-  { prefix: '/metrics', key: 'metrics' },
-];
-
-const SHOWCASE_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }[] = [
-  { prefix: '/ui/docs/buttons', key: 'components' },
-  { prefix: '/ui/docs/motion', key: 'motion' },
-  { prefix: '/ui/docs/charts', key: 'charts' },
-  { prefix: '/ui/docs/blocks', key: 'blocks' },
-  { prefix: '/ui/docs', key: 'docs' },
-  { prefix: '/framework', key: 'framework' },
-  { prefix: '/pages', key: 'pages' },
-];
-
-function activeFromPath(path: string | undefined, showcase: boolean): NavKey | undefined {
-  if (path === undefined) return undefined;
-  const keys = showcase ? SHOWCASE_PATH_KEYS : DOCS_PATH_KEYS;
-  if (!showcase && path === '/') return 'home';
-  return keys.find((entry) => path.startsWith(entry.prefix))?.key;
 }
 
 export function Header({ context = 'docs', current, path }: HeaderProps) {
@@ -100,16 +44,20 @@ export function Header({ context = 'docs', current, path }: HeaderProps) {
             data-aria-en={showcase ? 'Tupik UI' : 'Main navigation'}
             data-aria-pt={showcase ? 'Tupik UI' : 'Navegação principal'}
           >
-            {GROUPS.map((group, index) => {
+            {NAV_GROUPS.map((group, index) => {
               const groupLinks = links.filter((link) => link.group === group);
               return (
                 <Fragment key={group}>
                   {index > 0 && <span class="site-nav__divider" aria-hidden="true" />}
-                  {groupLinks.map((link) => (
-                    <a href={link.href} aria-current={active === link.key ? 'page' : undefined} key={link.key}>
-                      <T en={link.label.en} pt={link.label.pt} />
-                    </a>
-                  ))}
+                  {groupLinks.map((link) =>
+                    link.menu ? (
+                      <PackagesMenu label={link.label} href={link.href} active={active === link.key} path={path} key={link.key} />
+                    ) : (
+                      <a href={link.href} aria-current={active === link.key ? 'page' : undefined} key={link.key}>
+                        <T en={link.label.en} pt={link.label.pt} />
+                      </a>
+                    ),
+                  )}
                 </Fragment>
               );
             })}

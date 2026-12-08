@@ -1,9 +1,11 @@
 import icons from '@tupik/ui-icons/json';
 import { l } from '@site-data/i18n';
 import { PACKAGES_PATH, type PackageDemo, type PackageLanding } from '@site-data/package-pages';
+import { catalogGroupOf } from '@site-data/package-pages/catalog';
 import { REPO_URL } from '@site-data/site';
 import IconExplorer from '../../islands/icon-explorer.js';
 import { BenefitBento } from '../landing/BenefitBento.js';
+import { CatalogGrid } from '../landing/CatalogGrid.js';
 import { CodeShowcase } from '../landing/CodeShowcase.js';
 import { CtaBand } from '../landing/CtaBand.js';
 import { FactStrip } from '../landing/FactStrip.js';
@@ -17,10 +19,12 @@ const DEMOS: Readonly<Record<PackageDemo, () => preact.JSX.Element>> = {
   'icon-explorer': () => <IconExplorer icons={icons.map(({ name, category, tags }) => ({ name, category, tags }))} />,
 };
 
-/** Landing de marketing de um pacote: herói, números, demonstração, diferenciais, uso, comparação e chamada final. */
+/** Landing de marketing de um pacote: herói, números, demonstração, diferenciais, uso, comparação, pacotes do mesmo grupo e chamada final. */
 export function PackageLandingPage({ landing }: { readonly landing: PackageLanding }) {
   const source = `${REPO_URL}/tree/main/packages/${landing.slug}`;
   const Demo = landing.demo ? DEMOS[landing.demo.kind] : undefined;
+  const group = catalogGroupOf(landing.name);
+  const related = group?.items.filter((item) => item.name !== landing.name) ?? [];
   return (
     <>
       <LandingHero
@@ -49,6 +53,15 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         id="usage"
       />
       {landing.comparison && <ComparisonTable comparison={landing.comparison} />}
+      {group && related.length > 0 && (
+        <CatalogGrid
+          id="related"
+          muted={!landing.comparison}
+          heading={{ eyebrow: l('Packages', 'Pacotes'), title: l(`More in ${group.title.en}`, `Mais em ${group.title.pt}`) }}
+          items={related}
+          more={[{ label: l(`About ${group.title.en}`, `Sobre ${group.title.pt}`), href: group.href }]}
+        />
+      )}
       <CtaBand
         title={landing.cta.title}
         lead={landing.cta.lead}

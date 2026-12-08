@@ -337,7 +337,7 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 .site-footer__brand {
-  grid-column: span 5;
+  grid-column: span 4;
   min-width: 0;
 }
 
@@ -427,14 +427,14 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 .site-footer__guides {
-  grid-column: 6 / span 4;
+  grid-column: 8 / span 3;
   min-width: 0;
   padding-left: 1.5rem;
   border-left: 1px solid var(--tk-border);
 }
 
 .site-footer__project {
-  grid-column: 10 / -1;
+  grid-column: 11 / -1;
   min-width: 0;
   padding-left: 1.5rem;
   border-left: 1px solid var(--tk-border);
@@ -573,7 +573,7 @@ html[data-lang='pt-BR'] [lang='en'] {
 
 @media (max-width: 64rem) {
   .site-footer__inner {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding-top: 5rem;
   }
 
@@ -584,13 +584,11 @@ html[data-lang='pt-BR'] [lang='en'] {
   }
 
   .site-footer__guides {
-    grid-column: 1 / 2;
-    padding-left: 0;
-    border-left: 0;
+    grid-column: 2 / 3;
   }
 
   .site-footer__project {
-    grid-column: 2 / 3;
+    grid-column: 3 / 4;
   }
 }
 
@@ -615,15 +613,17 @@ html[data-lang='pt-BR'] [lang='en'] {
   }
 
   .site-footer__brand,
+  .site-footer__packages,
   .site-footer__guides,
   .site-footer__project {
     grid-column: auto;
   }
 
-  .site-footer__guides {
+  .site-footer__packages {
     padding-top: 1.25rem;
   }
 
+  .site-footer__guides,
   .site-footer__project {
     padding-top: 1.5rem;
     padding-left: 0;
