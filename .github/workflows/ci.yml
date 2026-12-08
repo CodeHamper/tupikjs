@@ -2,6 +2,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Manual runs: the version PR from changesets is pushed with GITHUB_TOKEN, which starts no workflow, so its CI is dispatched.
+  workflow_dispatch:
 
 permissions:
   contents: read
