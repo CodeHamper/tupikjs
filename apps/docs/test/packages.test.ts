@@ -3,6 +3,8 @@ import icons from '@tupik/ui-icons/json';
 import type { PageAssets } from '@tupik/pages';
 import { packageLandings, packagePath } from '../src/data/package-pages/index.js';
 import { ogCards } from '../src/data/og.js';
+import { catalogGroups } from '../src/data/package-pages/catalog.js';
+import { publicPackages } from '../src/data/packages.js';
 import { createSite } from '../src/site.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -41,6 +43,28 @@ describe('package landings', () => {
       expect(html).toContain('/assets/site/packages.css');
       expect(html).toContain('/assets/site/landing.css');
       expect(ogCards.some((card) => card.path === packagePath(landing.slug))).toBe(true);
+    }
+  });
+
+  it('groups every public package on /packages/, with the Pages and UI homes', async () => {
+    const html = await (await get('/packages/')).text();
+    for (const group of catalogGroups) {
+      expect(group.items.length).toBeGreaterThan(0);
+      expect(html).toContain(group.title.en);
+    }
+    const listed = catalogGroups.flatMap((group) => group.items.map((item) => item.name));
+    expect([...listed].sort()).toEqual(publicPackages.map((pkg) => pkg.name).sort());
+    expect(html).toContain('href="/pages/"');
+    expect(html).toContain('href="/ui/"');
+  });
+
+  it('gives every landing unique slug, real icons and docs inside the site', () => {
+    const names = new Set(icons.map((icon) => icon.name));
+    expect(new Set(packageLandings.map((landing) => landing.slug)).size).toBe(packageLandings.length);
+    for (const landing of packageLandings) {
+      expect(names.has(landing.icon), `${landing.slug} icon ${landing.icon}`).toBe(true);
+      for (const item of landing.benefits.items) expect(names.has(item.icon), `${landing.slug} ${item.id}`).toBe(true);
+      expect(landing.docs.href.startsWith('/')).toBe(true);
     }
   });
 

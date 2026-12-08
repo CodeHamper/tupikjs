@@ -1,10 +1,32 @@
 import type { PackageLanding } from './types';
+import { core } from './core';
+import { schema } from './schema';
+import { client } from './client';
+import { middleware } from './middleware';
+import { openapi } from './openapi';
+import { mcp } from './mcp';
+import { env } from './env';
+import { password } from './password';
+import { infra } from './infra';
+import { testing } from './testing';
+import { lint } from './lint';
+import { createTupik } from './create-tupik';
+import { node } from './node';
+import { bun } from './bun';
+import { edge } from './edge';
+import { hono } from './hono';
+import { uws } from './uws';
 import { uiIcons } from './ui-icons';
+import { uiMotion } from './ui-motion';
+import { uiBlocks } from './ui-blocks';
+import { uiCharts } from './ui-charts';
 
 export type { Comparison, ComparisonRow, PackageDemo, PackageLanding } from './types';
 
-/** Landings de pacote em /packages/<slug>/, na ordem do índice. Pacote novo: um arquivo nesta pasta e uma linha aqui. */
-export const packageLandings: readonly PackageLanding[] = [uiIcons];
+/** Landings de pacote em /packages/<slug>/, na ordem do índice: framework, runtimes e depois a UI. Pacote novo: um arquivo nesta pasta e uma linha aqui. */
+export const packageLandings: readonly PackageLanding[] = [
+  core, schema, client, middleware, openapi, mcp, env, password, infra, testing, lint, createTupik, node, bun, edge, hono, uws, uiIcons, uiMotion, uiBlocks, uiCharts,
+];
 
 export const PACKAGES_PATH = '/packages/';
 
