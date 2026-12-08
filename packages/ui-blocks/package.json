@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-blocks",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Blocks for Tupik UI: ready sections and full page templates in plain HTML (landing, dashboard, login, verify, settings, account, inbox, blog).",
   "license": "MIT",
   "keywords": [

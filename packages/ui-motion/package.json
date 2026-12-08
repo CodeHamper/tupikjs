@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-motion",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Motion for Tupik UI: entrances, stagger, scroll-driven reveals, marquee, counters, text reveal and view transitions in CSS with a small optional script. Respects reduced motion.",
   "license": "MIT",
   "keywords": [
