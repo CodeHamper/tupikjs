@@ -57,3 +57,69 @@ describe('createRedactor', () => {
     expect(maskIp('198.51.100.7, bad')).toBe('198.51.100.0, [redacted]');
   });
 });
+
+describe('createRedactor key matching (security)', () => {
+  it('masks IP keys whose value is an array and redacts other non-string IP values', () => {
+    expect(createRedactor()({ 'x-forwarded-for': ['203.0.113.9', '198.51.100.7'], ip: { v4: '203.0.113.9' } })).toEqual({
+      'x-forwarded-for': ['203.0.113.0', '198.51.100.0'],
+      ip: '[redacted]',
+    });
+  });
+
+  it('keeps a missing IP value, redacts non-string array items and honours maskIp: false', () => {
+    expect(createRedactor()({ ip: null, 'x-real-ip': undefined, 'x-forwarded-for': ['203.0.113.9', 7, null] })).toEqual({
+      ip: null,
+      'x-real-ip': undefined,
+      'x-forwarded-for': ['203.0.113.0', '[redacted]', '[redacted]'],
+    });
+    expect(createRedactor({ maskIp: false })({ 'X_Forwarded_For': ['203.0.113.9'] })).toEqual({ X_Forwarded_For: ['203.0.113.9'] });
+  });
+
+  it('masks IPv6 addresses that start or end with "::"', () => {
+    expect(maskIp('::1')).toBe('0:0:0::');
+    expect(maskIp('2001:db8::')).toBe('2001:db8:0::');
+    expect(maskIp('1::2::3')).toBe('[redacted]');
+  });
+
+  it('matches the last segment of dotted keys', () => {
+    expect(createRedactor()({ 'headers.authorization': 'Bearer x', 'http.request.header.x-forwarded-for': ['203.0.113.9'] })).toEqual({
+      'headers.authorization': '[redacted]',
+      'http.request.header.x-forwarded-for': ['203.0.113.0'],
+    });
+  });
+
+  it('redacts common credential spellings (camelCase, snake_case, kebab-case)', () => {
+    const input = { accessToken: 'a', refresh_token: 'r', apiKey: 'k', 'client-secret': 's', X_Api_Key: 'h', author: 'ana' };
+    expect(createRedactor()(input)).toEqual({
+      accessToken: '[redacted]',
+      refresh_token: '[redacted]',
+      apiKey: '[redacted]',
+      'client-secret': '[redacted]',
+      X_Api_Key: '[redacted]',
+      author: 'ana',
+    });
+  });
+
+  it('redacts keys that contain a credential word', () => {
+    const input = { sessionId: 's', csrfValue: 'c', 'x-xsrf': 'x', webhookSignature: 'g', myPassword2: 'p', githubTokenRaw: 't', sessionCookieName: 'n', clientSecretHash: 'h', author: 'ana', authenticated: true };
+    expect(createRedactor()(input)).toEqual({
+      sessionId: '[redacted]',
+      csrfValue: '[redacted]',
+      'x-xsrf': '[redacted]',
+      webhookSignature: '[redacted]',
+      myPassword2: '[redacted]',
+      githubTokenRaw: '[redacted]',
+      sessionCookieName: '[redacted]',
+      clientSecretHash: '[redacted]',
+      author: 'ana',
+      authenticated: true,
+    });
+  });
+
+  it('keeps a "__proto__" key as data instead of turning it into the prototype', () => {
+    const out = createRedactor()(JSON.parse('{"__proto__":{"password":"x","role":"admin"}}')) as Record<string, unknown>;
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.hasOwn(out, '__proto__')).toBe(true);
+    expect(JSON.stringify(out)).toBe('{"__proto__":{"password":"[redacted]","role":"admin"}}');
+  });
+});

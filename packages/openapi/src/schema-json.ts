@@ -48,15 +48,22 @@ function childNodes(node: JsonSchemaObject, segment: string): JsonSchemaObject[]
   return isRecord(child) ? [child] : [];
 }
 
+/** Annotations that carry sample values: a `secret` field must not publish them in the document. */
+const VALUE_ANNOTATIONS = ['default', 'examples', 'example'] as const;
+
 function markPath(root: JsonSchemaObject, path: string, dataClass: DataClass): void {
   let nodes = [root];
   for (const segment of path.split('.')) nodes = nodes.flatMap((node) => childNodes(node, segment));
-  for (const node of nodes) node['x-data-class'] = dataClass;
+  for (const node of nodes) {
+    node['x-data-class'] = dataClass;
+    if (dataClass === 'secret') for (const key of VALUE_ANNOTATIONS) delete node[key];
+  }
 }
 
 /**
- * Copy of `json` with `x-data-class` on every field `classes` names (the
- * schema's own JSON Schema object is never mutated). `$ref` targets are not
+ * Copy of `json` with `x-data-class` on every field `classes` names, and
+ * without `default`/`examples`/`example` on `secret` fields (the schema's own
+ * JSON Schema object is never mutated). `$ref` targets are not
  * followed; classify the referenced schema itself instead.
  */
 export function annotateDataClasses(json: JsonSchemaObject, classes: ClassPaths): JsonSchemaObject {

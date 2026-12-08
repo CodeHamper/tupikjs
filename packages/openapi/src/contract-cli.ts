@@ -5,7 +5,7 @@ import {
   parseContractSnapshot,
   snapshotContract,
 } from './contract.js';
-import { loadApp, parseArgs, readJson, requireModule, requireValue, resolveCliDeps, runCommand, UsageError, writeOutput } from './cli-support.js';
+import { assertKnownOptions, loadApp, parseArgs, readJson, requireModule, requireValue, resolveCliDeps, runCommand, UsageError, writeOutput } from './cli-support.js';
 import type { CliDeps, ResolvedCliDeps } from './cli-support.js';
 
 export type ContractCliDeps = CliDeps;
@@ -27,6 +27,11 @@ export const CONTRACT_CLI_USAGE = [
 ].join('\n');
 
 const VALUE_FLAGS = new Set(['out', 'baseline']);
+/** Options each command takes; any other one is a usage error. */
+const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  snapshot: new Set(['out']),
+  check: new Set(['baseline', 'fail-on-breaking']),
+};
 
 /**
  * `tupik-contract` entry point. Never throws: returns the process exit code
@@ -49,6 +54,8 @@ export async function runContractCli(argv: readonly string[], deps: ContractCliD
 export async function runContractCommand(io: ResolvedCliDeps, positionals: string[], options: Map<string, string | true>): Promise<number> {
   const args = { positionals, options };
   const command = positionals[0];
+  const known = command !== undefined && Object.hasOwn(COMMAND_OPTIONS, command) ? COMMAND_OPTIONS[command] : undefined;
+  if (command !== undefined && known !== undefined) assertKnownOptions(args, command, known);
   if (command === 'snapshot') {
     const moduleSpec = requireModule(args);
     const out = requireValue(args, 'out');

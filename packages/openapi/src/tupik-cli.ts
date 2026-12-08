@@ -2,6 +2,7 @@ import { auditApp, AUDIT_RULES, auditToSarif, formatAuditText, shouldFail } from
 import type { AuditFailOn, AuditReport, AuditRuleId } from './audit.js';
 import { runContractCommand } from './contract-cli.js';
 import {
+  assertKnownOptions,
   choiceValue,
   loadApp,
   optionalValue,
@@ -115,6 +116,11 @@ const dataMap: CommandRunner = async (io, args) => {
 const contract: CommandRunner = (io, args) => runContractCommand(io, args.positionals.slice(1), args.options);
 
 const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, 'data-map': dataMap, contract };
+/** Options of the commands run here (`contract` checks its own, per subcommand); any other one is a usage error. */
+const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  audit: new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag']),
+  'data-map': new Set(['config', 'out', 'format', 'strict']),
+};
 
 async function defaultSpawn(command: string, args: readonly string[]): Promise<number> {
   const { spawn } = await import('node:child_process');
@@ -151,7 +157,9 @@ export async function runTupikCli(argv: readonly string[], deps: TupikCliDeps = 
       return 0;
     }
     const runner = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-    if (runner === undefined) throw new UsageError(name === undefined ? 'missing command' : `unknown command "${name}"`);
+    if (name === undefined || runner === undefined) throw new UsageError(name === undefined ? 'missing command' : `unknown command "${name}"`);
+    const known = COMMAND_OPTIONS[name];
+    if (known !== undefined) assertKnownOptions(args, name, known);
     return runner(io, args);
   });
 }

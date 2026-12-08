@@ -132,7 +132,8 @@ export function serveCluster(
   let closing: Promise<void> | undefined;
   let env: Record<string, string> = {};
   let deaths = 0;
-  let respawn: ReturnType<typeof setTimeout> | undefined;
+  /** Pending respawns: several workers can die at once, and `close()` must cancel every one. */
+  const respawns = new Set<ReturnType<typeof setTimeout>>();
 
   const fork = (): Worker => {
     const worker = cluster.fork(env);
@@ -148,7 +149,11 @@ export function serveCluster(
         console.error('[@tupik/node] workers keep exiting before they listen: not respawning');
         return;
       }
-      respawn = setTimeout(fork, respawnDelay(deaths));
+      const timer = setTimeout(() => {
+        respawns.delete(timer);
+        if (closing === undefined) fork();
+      }, respawnDelay(deaths));
+      respawns.add(timer);
     });
     return worker;
   };
@@ -163,7 +168,8 @@ export function serveCluster(
   })();
 
   const close = (): Promise<void> => {
-    if (respawn !== undefined) clearTimeout(respawn);
+    for (const timer of respawns) clearTimeout(timer);
+    respawns.clear();
     closing ??= Promise.all(
       [...workers].map(async (worker) => {
         if (worker.isDead()) return;

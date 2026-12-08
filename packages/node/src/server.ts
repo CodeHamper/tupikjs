@@ -7,6 +7,7 @@ import type { LightResponseData } from '@tupik/core';
 import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
+import { byteLimit } from './limits.js';
 import { BODYLESS_METHODS, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
 import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
 import type { LiveWebSocket } from './websocket.js';
@@ -39,7 +40,10 @@ export interface ServeOptions extends ClusterOptions {
   port?: number;
   /** Bind address. Default '127.0.0.1'. */
   hostname?: string;
-  /** Maximum request body size in bytes; larger bodies get 413. Default 1 MiB. */
+  /**
+   * Maximum request body size in bytes; larger bodies get 413. Default 1 MiB.
+   * Must be a number >= 0 (`Infinity` disables it): `NaN` or a negative value throws a `RangeError`.
+   */
   bodyLimit?: number;
   /**
    * Called for unexpected driver/app failures. The client only ever receives a
@@ -61,13 +65,18 @@ export interface ServeOptions extends ClusterOptions {
 }
 
 export interface ToWebRequestOptions {
-  /** Maximum request body size in bytes. Default 1 MiB. */
+  /** Maximum request body size in bytes. Default 1 MiB. `NaN` or a negative value rejects with a `RangeError`. */
   bodyLimit?: number;
   /** Aborted when the client disconnects before the response is finished. */
   signal?: AbortSignal;
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
+
+/** The `bodyLimit` option, validated (see `byteLimit`). */
+function bodyLimitOf(options: { readonly bodyLimit?: number | undefined }): number {
+  return byteLimit('bodyLimit', options.bodyLimit, DEFAULT_BODY_LIMIT);
+}
 
 /** Thrown by `toWebRequest` when the request body exceeds `bodyLimit`. */
 export class PayloadTooLargeError extends Error {
@@ -95,6 +104,8 @@ const defaultOnError = (error: unknown): void => {
 export function serve(app: NodeApp, options: ServeOptions & { workers: number | 'auto' }): Server | ServeCluster;
 export function serve(app: NodeApp, options?: ServeOptions): Server;
 export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeCluster {
+  // Validated up front: a bad limit fails at startup instead of on every request (or not at all).
+  bodyLimitOf(options);
   const hostname = options.hostname ?? '127.0.0.1';
   const port = options.port ?? 0;
   const clustered = options.workers !== undefined;
@@ -198,7 +209,7 @@ function handleRequest(
     // llhttp only accepts registered methods, always uppercase.
     const method = req.method ?? 'GET';
     if (requestHasBody(method, req.headers)) {
-      const limit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
+      const limit = bodyLimitOf(options);
       checkDeclaredLength(req, limit);
       body = streamBody(req, limit);
       // Overflow after the status line is out (a handler that streams its
@@ -433,7 +444,7 @@ function fail(
  * and an unsafe `Host` header or request target rejects with a `TypeError`.
  */
 export async function toWebRequest(req: IncomingMessage, options: ToWebRequestOptions = {}): Promise<Request> {
-  return adaptRequest(req, options.bodyLimit ?? DEFAULT_BODY_LIMIT, options.signal).request;
+  return adaptRequest(req, bodyLimitOf(options), options.signal).request;
 }
 
 /** Streaming request body plus the bookkeeping `dispatch` needs. */

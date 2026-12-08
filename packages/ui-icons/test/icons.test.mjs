@@ -26,6 +26,28 @@ describe('ícones', () => {
     for (const icon of icons) expect(validarIcone(icon), icon.name).toEqual([]);
   });
 
+  it('recusa atributos fora da geometria (eventos, estilo, links e url())', () => {
+    const ruins = [
+      '<path onload="alert(1)" d="M1 1"/>',
+      '<path style="fill:red" d="M1 1"/>',
+      '<path filter="url(https://evil.test/f.svg#f)" d="M1 1"/>',
+      '<path mask="url(#m)" d="M1 1"/>',
+      '<rect href="javascript:alert(1)" width="2" height="2"/>',
+      '<path d="M1 1" color="red"/>',
+    ];
+    for (const path of ruins) expect(validarIcone({ name: 'teste', category: 'interface', tags: ['x'], path }), path).not.toEqual([]);
+  });
+
+  it('aceita os atributos de todas as formas permitidas', () => {
+    const bons = [
+      '<line x1="1" y1="2" x2="3" y2="4"/>',
+      '<polyline points="1 2 3 4"/>',
+      '<polygon points="1,2 3,4 5,6"/>',
+      '<ellipse cx="12" cy="12" rx="4" ry="2"/>',
+    ];
+    for (const path of bons) expect(validarIcone({ name: 'teste', category: 'interface', tags: ['x'], path }), path).toEqual([]);
+  });
+
   it('o sprite contém um símbolo por ícone, com o id i-<nome>', () => {
     const texto = sprite(icons);
     for (const icon of icons) expect(texto).toContain(`<symbol id="i-${icon.name}" viewBox="0 0 24 24">`);

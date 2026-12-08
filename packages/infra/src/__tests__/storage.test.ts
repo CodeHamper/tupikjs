@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage, namespaced, type Storage } from '../storage.js';
 
 function clock(start = 1_000): { now: () => number; advance: (ms: number) => void } {
@@ -202,5 +202,22 @@ describe('namespaced', () => {
     await expect(scoped.clear()).rejects.toThrow(TypeError);
     expect(backing.get('ns:a')).toBe(1);
     expect(scoped.keys).toBeUndefined();
+  });
+});
+
+describe('createMemoryStorage memory bound (security)', () => {
+  it('drops expired entries that are never read again as new keys are written', async () => {
+    const time = clock();
+    const storage = createMemoryStorage({ now: time.now });
+    await storage.set('old', 'x', { ttlMs: 10 });
+    time.advance(20);
+    const deleteSpy = vi.spyOn(Map.prototype, 'delete');
+    try {
+      for (let index = 0; index < 50; index += 1) await storage.set(`k${index}`, index, { ttlMs: 1_000 });
+      expect(deleteSpy.mock.calls.some(([key]) => key === 'old')).toBe(true);
+    } finally {
+      deleteSpy.mockRestore();
+    }
+    expect(await storage.get('k49')).toBe(49);
   });
 });

@@ -54,6 +54,12 @@ describe('tupik-fuzz', () => {
     expect(h.lines[0]).toBe('error: invalid principals: owner must be { headers?, cookies? }');
   });
 
+  it('rejects an unknown option instead of fuzzing with defaults (exit 2)', async () => {
+    const h = harness(files);
+    expect(await runFuzzCli(['./app.mjs', '--principal', 'principals.json'], h.deps)).toBe(2);
+    expect(h.lines.join('\n')).toContain('unknown option --principal');
+  });
+
   it('ships a bin that runs the built CLI', () => {
     const source = readFileSync(new URL('../../bin/tupik-fuzz.mjs', import.meta.url), 'utf8');
     expect(source).toContain("import { runFuzzCli } from '../dist/cli.mjs'");
