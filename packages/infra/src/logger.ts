@@ -24,8 +24,10 @@ export interface LoggerOptions {
   /** Default `console.log`. */
   sink?: LogSink;
   /**
-   * Extra keys (case-insensitive) replaced by `'[redacted]'`, added to
-   * `DEFAULT_REDACT_KEYS`. Applied at any depth (objects and arrays) up to
+   * Extra keys replaced by `'[redacted]'`, added to `DEFAULT_REDACT_KEYS`.
+   * Matching ignores case, `-` and `_` and uses the last segment of a dotted
+   * key (`'api_key'` hides `apiKey`, `headers.API-KEY`); keys containing a
+   * credential word (`token`, `secret`, `session`...) are always redacted. Applied at any depth (objects and arrays) up to
    * `MAX_LOG_DEPTH`; deeper values become `'[truncated]'` and cycles
    * `'[circular]'`. Objects with `toJSON` (Date, URL) are written as their
    * `toJSON` output, redacted like the rest; inputs are never mutated.

@@ -1,6 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import type { Duplex } from 'node:stream';
+import { byteLimit } from './limits.js';
+import { MessageBuffer } from './websocket-message.js';
 
 /**
  * Native WebSocket server side for `@tupik/node` (RFC 6455): handshake and the
@@ -44,7 +46,10 @@ export interface WebSocketHandlers {
 }
 
 export interface UpgradeWebSocketOptions {
-  /** Largest message (after joining fragments), in bytes; bigger ones close with 1009. Default 1 MiB. */
+  /**
+   * Largest message (after joining fragments), in bytes; bigger ones close with 1009. Default 1 MiB.
+   * Must be a number >= 0 (`Infinity` disables it): `NaN` or a negative value throws a `RangeError`.
+   */
   maxPayload?: number;
   /** Closes (1001) a connection with no traffic in either direction for this long, in ms. Default 120000; 0 disables. */
   idleTimeout?: number;
@@ -148,7 +153,7 @@ export function upgradeWebSocket(
     key,
     protocol: pickProtocol(headers.get('sec-websocket-protocol'), options.protocols),
     handlers,
-    maxPayload: options.maxPayload ?? DEFAULT_MAX_PAYLOAD,
+    maxPayload: byteLimit('maxPayload', options.maxPayload, DEFAULT_MAX_PAYLOAD),
     idleTimeout: options.idleTimeout ?? DEFAULT_IDLE_TIMEOUT,
     closeTimeout: options.closeTimeout ?? DEFAULT_CLOSE_TIMEOUT,
   });
@@ -246,8 +251,10 @@ class Connection implements LiveWebSocket {
   #pendingBytes = 0;
   /** Bytes (from the start of `#buffer`) the frame in progress needs before parsing again. */
   #need = 0;
-  #fragments: Buffer[] = [];
-  #fragmentSize = 0;
+  /** Fragments of the message in progress, joined as they arrive. */
+  #fragments = new MessageBuffer();
+  /** True between a non-final first frame and its final continuation. */
+  #fragmenting = false;
   #fragmentOpcode = 0;
   #receivedCode = 1006;
   #receivedReason = '';
@@ -334,7 +341,8 @@ class Connection implements LiveWebSocket {
   #fail(code: number, reason: string): void {
     this.#reading = false;
     this.#buffer = Buffer.alloc(0);
-    this.#fragments = [];
+    this.#fragments.reset();
+    this.#fragmenting = false;
     this.#startClose(code, reason);
     // Nothing more will be read: half-close so the client sees the end right away.
     this.#socket.end();
@@ -417,10 +425,10 @@ class Connection implements LiveWebSocket {
 
     if (control && (!fin || length > 125)) return this.#stop(1002, 'Invalid control frame');
     if (!control) {
-      if (opcode === OP_CONTINUATION && this.#fragments.length === 0) return this.#stop(1002, 'Unexpected continuation');
-      if (opcode !== OP_CONTINUATION && this.#fragments.length > 0) return this.#stop(1002, 'Expected continuation');
+      if (opcode === OP_CONTINUATION && !this.#fragmenting) return this.#stop(1002, 'Unexpected continuation');
+      if (opcode !== OP_CONTINUATION && this.#fragmenting) return this.#stop(1002, 'Expected continuation');
       // Checked before buffering the payload, so an oversized frame is never held in memory.
-      const total = (opcode === OP_CONTINUATION ? this.#fragmentSize : 0) + length;
+      const total = this.#fragments.size + length;
       if (total > this.#upgrade.maxPayload) return this.#stop(1009, 'Message too big');
     }
 
@@ -433,14 +441,13 @@ class Connection implements LiveWebSocket {
     this.#buffer = buffer.subarray(end);
 
     if (control) return this.#control(opcode, payload);
+    // An unfragmented message (the common case) skips the join buffer.
+    if (fin && !this.#fragmenting) return this.#deliver(opcode, payload);
     if (opcode !== OP_CONTINUATION) this.#fragmentOpcode = opcode;
-    this.#fragments.push(payload);
-    this.#fragmentSize += payload.byteLength;
+    this.#fragments.append(payload);
+    this.#fragmenting = !fin;
     if (!fin) return true;
-    const message = this.#fragments.length === 1 ? payload : Buffer.concat(this.#fragments);
-    this.#fragments = [];
-    this.#fragmentSize = 0;
-    return this.#deliver(this.#fragmentOpcode, message);
+    return this.#deliver(this.#fragmentOpcode, this.#fragments.take());
   }
 
   #stop(code: number, reason: string): false {

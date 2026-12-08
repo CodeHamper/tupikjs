@@ -2,7 +2,9 @@ import type { DataClass } from '@tupik/core';
 import type { SchemaConverter } from '@tupik/openapi';
 import { JSON_RPC_ERRORS, JsonRpcError, jsonRpcError, jsonRpcResult, MCP_PROTOCOL_VERSIONS, parseMessage } from './protocol.js';
 import type { JsonRpcRequest } from './protocol.js';
-import { bindTool, callTarget, redact } from './tools.js';
+import { DEFAULT_MAX_BODY_BYTES, readBodyText } from './body.js';
+import { redact } from './redact.js';
+import { bindTool, callTarget } from './tools.js';
 import type { McpRoute, McpTool, ToolBinding } from './tools.js';
 
 export { JSON_RPC_ERRORS, JsonRpcError, MCP_PROTOCOL_VERSIONS } from './protocol.js';
@@ -31,6 +33,8 @@ export interface McpServerOptions {
   readonly forwardHeaders?: readonly string[];
   /** Allowed `Origin` values (DNS rebinding guard). Requests without `Origin` pass; others need a listed origin. */
   readonly allowedOrigins?: readonly string[];
+  /** Largest JSON-RPC request body accepted, in bytes; bigger ones get 413. Default 1 MiB. */
+  readonly maxBodyBytes?: number;
   /** Standard Schema → JSON Schema for the tool input schemas. */
   readonly schemaConverter?: SchemaConverter;
 }
@@ -89,6 +93,8 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
   const allowed = new Set<DataClass>(options.allowDataClasses ?? []);
   const forward = (options.forwardHeaders ?? ['authorization', 'cookie']).map((name) => name.toLowerCase());
   const origins = new Set(options.allowedOrigins ?? []);
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  if (!Number.isFinite(maxBodyBytes) || maxBodyBytes < 0) throw new RangeError('@tupik/mcp: maxBodyBytes must be a non-negative number');
 
   async function callTool(request: Request, params: unknown): Promise<unknown> {
     const name = (params as { name?: unknown } | undefined)?.name;
@@ -101,7 +107,8 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
       if (value !== null) headers.set(header, value);
     }
     if (target.body !== undefined) headers.set('content-type', 'application/json');
-    const response = await app.fetch(new Request(new URL(target.path, request.url), {
+    // Joined to the origin, not resolved against it: a path starting with `//` must stay a path, never become a host.
+    const response = await app.fetch(new Request(`${new URL(request.url).origin}${target.path}`, {
       method: binding.route.method,
       headers,
       ...(target.body === undefined ? {} : { body: target.body }),
@@ -151,7 +158,9 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
       if (version !== null && !(MCP_PROTOCOL_VERSIONS as readonly string[]).includes(version)) {
         return jsonRpcError(null, JSON_RPC_ERRORS.invalidRequest, `Unsupported MCP-Protocol-Version ${version}`, 400);
       }
-      const parsed = parseMessage(await request.text());
+      const text = await readBodyText(request, maxBodyBytes);
+      if (text === undefined) return jsonRpcError(null, JSON_RPC_ERRORS.invalidRequest, `Payload too large: the limit is ${maxBodyBytes} bytes`, 413);
+      const parsed = parseMessage(text);
       if (parsed.kind === 'invalid') return parsed.response;
       if (parsed.kind === 'notification') return new Response(null, { status: 202 });
       return dispatch(request, parsed.request);

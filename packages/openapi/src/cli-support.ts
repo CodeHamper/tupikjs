@@ -56,6 +56,17 @@ export function parseArgs(argv: readonly string[], valueFlags: ReadonlySet<strin
   return { positionals, options };
 }
 
+/**
+ * Throws a `UsageError` for an option `command` does not take (`--help` is
+ * always allowed): a misspelled `--fail-on-breaking` or `--strict` must not
+ * silently turn a CI check off.
+ */
+export function assertKnownOptions(args: ParsedArgs, command: string, known: ReadonlySet<string>): void {
+  for (const name of args.options.keys()) {
+    if (name !== 'help' && !known.has(name)) throw new UsageError(`unknown option --${name} for "${command}"`);
+  }
+}
+
 export function optionalValue(args: ParsedArgs, name: string): string | undefined {
   const value = args.options.get(name);
   if (value === true || value === '') throw new UsageError(`missing value for --${name}`);

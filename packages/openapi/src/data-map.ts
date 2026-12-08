@@ -132,14 +132,14 @@ function listFields(fields: FieldsByClass): string {
 }
 
 function cell(text: string | undefined): string {
-  return text === undefined || text === '' ? '—' : text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  return text === undefined || text === '' ? '—' : text.replace(/\|/g, '\\|').replace(/\r\n|\r|\n/g, ' ');
 }
 
 /** Markdown report: one table row per route, then the subject requests and the routes still missing a legal basis. */
 export function formatDataMapMarkdown(map: DataMap): string {
   const rows = map.routes.map((entry) => {
     const returns = Object.entries(entry.returns).map(([status, fields]) => `${status}: ${listFields(fields)}`).join('; ');
-    return `| ${entry.method} ${entry.path} | ${entry.access} | ${cell(listFields(entry.receives))} | ${cell(returns)} | ${cell(entry.purpose)} | ${cell(entry.legalBasis)} |`;
+    return `| ${cell(`${entry.method} ${entry.path}`)} | ${entry.access} | ${cell(listFields(entry.receives))} | ${cell(returns)} | ${cell(entry.purpose)} | ${cell(entry.legalBasis)} |`;
   });
   const requests = (Object.entries(map.subjectRequests) as [SubjectRequestKind, string][])
     .map(([kind, route]) => `- ${kind === 'export' ? 'Export' : 'Erase'}: \`${route}\``);
