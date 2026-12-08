@@ -62,11 +62,12 @@ describe('family identity on the pages', () => {
     expect(html).toMatch(new RegExp(`<header class="site-header"[^>]*data-family="${family}"`));
   });
 
-  it('gives every family its own colour block in family.css', () => {
-    const family = css('family.css');
+  it('gives every family its own hue in site-nav.css, which every layout loads', () => {
+    const nav = css('site-nav.css');
     for (const id of FAMILY_IDS) {
-      expect(family).toContain(`[data-family='${id}']`);
+      expect(nav).toMatch(new RegExp(`\\[data-family='${id}'\\] \\{ --family-h: \\d+; --family-c: 0\\.\\d+; \\}`));
     }
+    expect(css('family.css')).not.toContain('--family-h:');
   });
 });
 

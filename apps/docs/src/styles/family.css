@@ -3,10 +3,8 @@
    A cor é um matiz (--family-h) e uma croma (--family-c) em oklch. O texto de destaque usa um tom mais escuro
    no tema claro e mais claro no escuro, para passar 4,5:1 sobre o canvas dos dois temas (AA). Sem hex. */
 
-[data-family='framework'] { --family-h: 178; --family-c: 0.12; }
-[data-family='pages'] { --family-h: 300; --family-c: 0.14; }
-[data-family='ui'] { --family-h: 150; --family-c: 0.13; }
-[data-family='home'] { --family-h: 250; --family-c: 0.15; }
+/* O matiz e a croma de cada família (--family-h, --family-c) vivem em site-nav.css, carregado em todo layout:
+   o menu e o rodapé usam a cor também nas páginas de docs, que não carregam este arquivo. */
 
 [data-family] {
   --family-accent: oklch(var(--family-accent-l, 0.5) var(--family-c) var(--family-h));

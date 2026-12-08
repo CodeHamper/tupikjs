@@ -145,13 +145,9 @@ export function FooterProject({ showcase }: FooterColumnProps) {
           </a>
         </li>
         <li>
-          <a href={REPO_URL}>
-            github.com/<wbr />
-            CodeHamper/<wbr />
-            tupikjs
-          </a>
+          <a href={REPO_URL}>GitHub</a>{' '}
           <span class="site-footer__note">
-            <T en="(source code)" pt="(código-fonte)" />
+            <T en="source code" pt="código-fonte" />
           </span>
         </li>
       </ul>

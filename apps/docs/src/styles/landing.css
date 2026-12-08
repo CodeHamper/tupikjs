@@ -126,9 +126,39 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1.25rem;
 }
+/* Cada card na cor da sua família (data-family, family.css): filete no topo, ícone e marcas da lista.
+   O corpo é uma coluna: título e frase juntos, a lista logo abaixo e o comando de instalação no pé. */
+.landing-product { position: relative; overflow: hidden; }
+.landing-product::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--family-mark, var(--tk-primary)), transparent 85%);
+}
+.landing-product-body { display: flex; flex-direction: column; gap: 1.5rem; height: 100%; }
+.landing-product-icon {
+  color: var(--family-text, var(--tk-primary-soft-fg));
+  background: var(--family-soft, var(--tk-primary-soft));
+  box-shadow: inset 0 0 0 1px var(--family-line, transparent);
+}
+.landing-product-intro { display: grid; gap: 0.5rem; }
+.landing-product-intro .card-description { margin: 0; }
 .landing-product-name { font-size: var(--tk-fs-xl); }
-.landing-product .landing-code { margin-top: auto; }
-.landing-product .card-body { height: 100%; }
+.landing-product .landing-points .icon { color: var(--family-text, var(--tk-brand-400)); }
+.landing-product-install {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-xs);
+  overflow-wrap: anywhere;
+}
+.landing-product-prompt { color: var(--family-text, var(--tk-fg-muted)); user-select: none; }
 
 .landing-code { justify-self: start; font-size: var(--tk-fs-xs); overflow-wrap: anywhere; }
 .landing-cta-ghost { --btn-bg: transparent; --btn-fg: var(--tk-on-primary); border-color: color-mix(in oklch, var(--tk-on-primary) 40%, transparent); }
