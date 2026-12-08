@@ -58,3 +58,13 @@ describe('createAttributeRedactor', () => {
     expect(clean({ list: [{ token: 'x', id: 1 }] })).toEqual({ list: '[{"token":"[redacted]","id":1}]' });
   });
 });
+
+describe('createAttributeRedactor IP attributes (security)', () => {
+  it('masks IPs under flat OpenTelemetry header attribute keys', () => {
+    const clean = createAttributeRedactor();
+    expect(clean({ 'http.request.header.x-forwarded-for': ['203.0.113.9'], 'client.x-real-ip': '198.51.100.7' })).toEqual({
+      'http.request.header.x-forwarded-for': ['203.0.113.0'],
+      'client.x-real-ip': '198.51.100.0',
+    });
+  });
+});
