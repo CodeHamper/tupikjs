@@ -77,9 +77,9 @@ describe('compileSerializer arrays', () => {
     expect(serialize([[true], [false, true]])).toBe('[[true],[false,true]]');
   });
 
-  it('serializes a non-array value as null', () => {
+  it('hands a non-array value to JSON.stringify', () => {
     const serialize = compileSerializer({ type: 'array', items: stringShape });
-    expect(serialize('nope')).toBe('null');
+    expect(serialize('nope')).toBe('"nope"');
     expect(serialize(null)).toBe('null');
   });
 });
@@ -140,9 +140,9 @@ describe('compileSerializer objects', () => {
     expect(serialize({ ignored: true })).toBe('{}');
   });
 
-  it('serializes a non-object value as null', () => {
+  it('hands a non-object value to JSON.stringify', () => {
     const serialize = compileSerializer(shape);
-    expect(serialize('nope')).toBe('null');
+    expect(serialize('nope')).toBe('"nope"');
     expect(serialize(null)).toBe('null');
   });
 
