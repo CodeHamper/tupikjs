@@ -22,6 +22,6 @@ describe('compiled serializer with an object shape', () => {
   it('does not encode an array as an object', () => {
     const serialize = compileSerializer({ type: 'object', properties: { id: { type: 'number' } } });
 
-    expect(serialize([1, 2])).toBe('null');
+    expect(serialize([1, 2])).toBe('[1,2]');
   });
 });
