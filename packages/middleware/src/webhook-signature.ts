@@ -1,6 +1,6 @@
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { readRawBody } from './body.js';
-import { fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
+import { concatBytes, fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
 import { problem } from './headers.js';
 import { optionalNumber } from './numeric-options.js';
 import type { TtlStore } from './ttl-store.js';
@@ -97,14 +97,6 @@ function secretList(value: string | readonly string[], label: string): readonly 
   return list;
 }
 
-function concat(head: string, body: Uint8Array): Uint8Array<ArrayBuffer> {
-  const prefix = utf8(head);
-  const out = new Uint8Array(prefix.length + body.length);
-  out.set(prefix);
-  out.set(body, prefix.length);
-  return out;
-}
-
 interface Presented {
   readonly signatures: readonly string[];
   readonly timestamp: string | undefined;
@@ -184,7 +176,7 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
         const sentMs = timestamp.length > 11 ? Number(timestamp) : Number(timestamp) * 1000;
         if (Math.abs(now() - sentMs) > toleranceMs) return false;
       }
-      const signed = timestamp === undefined ? body : concat(timestamp + '.', body);
+      const signed = timestamp === undefined ? body : concatBytes(utf8(timestamp + '.'), body);
       for (const key of await keys) {
         for (const signature of presented.signatures) {
           const bytes = decode(signature);

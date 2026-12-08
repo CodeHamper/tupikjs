@@ -109,13 +109,13 @@ export const apiToolPackages: readonly ApiPackage[] = [
     ),
     exports: [
       { name: 'hashPassword', kind: 'function', sig: '(password: PasswordInput, options?: HashOptions) => Promise<string>', note: l("PHC string. profile 'owasp' by default (19456 KiB, t=2, p=1); 'light' fits the Workers free plan CPU limit.", "String PHC. profile 'owasp' por padrão (19456 KiB, t=2, p=1); 'light' cabe no limite de CPU do plano grátis do Workers.") },
-      { name: 'verifyPassword', kind: 'function', sig: '(phc: string, password: PasswordInput, options?: VerifyOptions) => Promise<boolean>', note: l('Constant time. A malformed PHC string throws.', 'Tempo constante. String PHC malformada lança erro.') },
+      { name: 'verifyPassword', kind: 'function', sig: '(phc: string, password: PasswordInput, options?: VerifyOptions) => Promise<boolean>', note: l('Constant time. A malformed PHC string throws TypeError; stored costs above maxMemoryCost, maxTimeCost or maxParallelism throw RangeError.', 'Tempo constante. String PHC malformada lança TypeError; custos guardados acima de maxMemoryCost, maxTimeCost ou maxParallelism lançam RangeError.') },
       { name: 'needsRehash', kind: 'function', sig: '(phc: string, options?: RehashOptions) => boolean', note: l('true when the hash is below the target parameters: upgrade at the next login.', 'true quando o hash está abaixo dos parâmetros alvo: atualize no próximo login.') },
       { name: 'initPassword', kind: 'function', sig: '(source?: WasmSource) => Promise<void>', note: l("Loads the module. On Workers import '@tupik/password/workers', which passes the bundled .wasm for you.", "Carrega o módulo. No Workers importe '@tupik/password/workers', que passa o .wasm empacotado por você.") },
       { name: 'argon2idRaw', kind: 'function', sig: '(input: RawArgon2Input) => Promise<Uint8Array>', note: l('Raw hash bytes, for test vectors.', 'Bytes do hash, para vetores de teste.') },
       { name: 'parsePhc', kind: 'function', sig: '(phc: string) => ParsedPhc | undefined' },
       { name: 'PROFILES / MAX_MEMORY_COST', kind: 'const', sig: '{ owasp: { memoryCost: 19456, timeCost: 2, parallelism: 1 }; light: { memoryCost: 4096, timeCost: 1, parallelism: 1 } } · 1048576 KiB' },
-      { name: 'HashOptions / VerifyOptions / RehashOptions / Argon2Params / ParsedPhc / RawArgon2Input / WasmSource / PasswordInput / PasswordInputOptions / ProfileName', kind: 'type', sig: "{ profile?; memoryCost?; timeCost?; parallelism?; hashLength?; saltLength?; secret?; maxPasswordBytes?; normalize? } · 'owasp' | 'light'" },
+      { name: 'HashOptions / VerifyOptions / RehashOptions / Argon2Params / ParsedPhc / RawArgon2Input / WasmSource / PasswordInput / PasswordInputOptions / ProfileName', kind: 'type', sig: "{ profile?; memoryCost?; timeCost?; parallelism?; hashLength?; saltLength?; secret?; maxPasswordBytes?; normalize?; maxMemoryCost?; maxTimeCost?; maxParallelism? } · 'owasp' | 'light'" },
     ],
   },
   {

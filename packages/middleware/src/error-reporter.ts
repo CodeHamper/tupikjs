@@ -2,6 +2,7 @@ import { isHttpError } from '@tupik/core';
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { createRedactor } from '@tupik/infra';
 import { inBackground } from './background.js';
+import { isSensitiveHeader } from './header-redaction.js';
 
 type ReporterContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
@@ -51,7 +52,8 @@ function defaultShouldReport(error: unknown): boolean {
 function headerRecord(headers: { forEach(callback: (value: string, key: string) => void): void }): Record<string, string> {
   const out: Record<string, string> = {};
   headers.forEach((value, key) => {
-    out[key] = value;
+    // The shared redactor only knows exact names: credential-like ones are dropped here first.
+    out[key] = isSensitiveHeader(key) ? '[redacted]' : value;
   });
   return out;
 }

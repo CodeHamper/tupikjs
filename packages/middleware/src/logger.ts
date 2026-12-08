@@ -2,6 +2,7 @@ import { HttpError } from '@tupik/core';
 import type { MiddlewareHandler } from '@tupik/core';
 import { DEFAULT_REDACT_KEYS, IP_LOG_KEYS, maskIp } from '@tupik/infra';
 import { getClientIp } from './client-ip.js';
+import { isSensitiveHeader } from './header-redaction.js';
 
 const IP_HEADERS: ReadonlySet<string> = new Set(IP_LOG_KEYS);
 
@@ -17,6 +18,8 @@ export interface LoggerOptions {
    * Extra header names redacted, added to the defaults (`authorization`,
    * `proxy-authorization`, `cookie`, `set-cookie`, `x-csrf-token`,
    * `x-api-key`, `x-auth-token`, `password`, `senha`, `token`, `secret`, `cpf`).
+   * Any header whose name contains `auth`, `token`, `secret`, `signature`,
+   * `passw`, `session`, `api-key`, `cookie`, `csrf` or `xsrf` is redacted too.
    */
   redact?: readonly string[];
   /**
@@ -115,7 +118,7 @@ export function logger<TDeps extends Record<string, unknown> = Record<string, un
         if (includeHeaders) {
           const headers: Record<string, string> = {};
           req.headers.forEach((value, key) => {
-            if (redacted.has(key)) headers[key] = '[redacted]';
+            if (isSensitiveHeader(key, redacted)) headers[key] = '[redacted]';
             else headers[key] = masksIp && IP_HEADERS.has(key) ? maskIp(value) : value;
           });
           entry.headers = headers;

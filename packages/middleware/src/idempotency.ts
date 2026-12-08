@@ -1,6 +1,6 @@
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { readRawBody } from './body.js';
-import { fromBase64, sha256Hex, toBase64 } from './crypto.js';
+import { concatBytes, fromBase64, sha256Hex, toBase64, utf8 } from './crypto.js';
 import { problem } from './headers.js';
 import type { Awaitable } from './headers.js';
 import { optionalNumber } from './numeric-options.js';
@@ -67,7 +67,7 @@ function replay(entry: Done): Response {
  * `Idempotency-Key` support for unsafe methods (default `POST`, `PATCH`).
  * The first response per key + principal + route (status, headers except
  * `set-cookie`, body) is stored and replayed with `idempotent-replayed:
- * true`. Reusing a key with another body answers `422
+ * true`. Reusing a key with another body or query string answers `422
  * IDEMPOTENCY_KEY_REUSED`; a retry while the first is still running answers
  * `409 IDEMPOTENCY_IN_PROGRESS`. Errors (thrown or 5xx) are not stored, so
  * the client can retry. Streams (`text/event-stream`) are never stored.
@@ -93,9 +93,10 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
     const body = await readRawBody(ctx, maxBytes);
     if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
 
-    const path = new URL(ctx.req.url).pathname;
-    const storeKey = 'idem:' + (await sha256Hex([(await principal?.(ctx)) ?? '', method + ' ' + path, key].join('\n')));
-    const fingerprint = await sha256Hex(body);
+    const url = new URL(ctx.req.url);
+    const storeKey = 'idem:' + (await sha256Hex([(await principal?.(ctx)) ?? '', method + ' ' + url.pathname, key].join('\n')));
+    // The query string is part of the request: the same key with other parameters is a reuse (422), never a replay.
+    const fingerprint = await sha256Hex(concatBytes(utf8(url.search + '\n'), body));
     const context = ctx.runtime;
 
     if (!(await store.add(storeKey, { state: 'pending', fingerprint } satisfies Pending, ttlMs, context))) {

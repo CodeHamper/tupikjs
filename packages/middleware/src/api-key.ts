@@ -81,7 +81,9 @@ export function apiKey<TPrincipal, TDeps extends Record<string, unknown> = Recor
     const hash = await hashApiKey(key);
     const record = await lookup(hash, ctx);
     if (record === undefined || !(await secretEqual(record.hash, hash))) return invalid();
-    if (record.expiresAt !== undefined && record.expiresAt <= now()) return invalid();
+    // A non-number or NaN expiry (bad row, failed parse) fails closed instead of never expiring.
+    const { expiresAt } = record;
+    if (expiresAt !== undefined && !(typeof expiresAt === 'number' && expiresAt > now())) return invalid();
     if (!required.every((scope) => record.scopes.includes(scope))) {
       return problem(403, 'INSUFFICIENT_SCOPE', 'API key lacks a required scope');
     }

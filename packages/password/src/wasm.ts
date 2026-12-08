@@ -143,6 +143,8 @@ export async function argon2idRaw(input: RawArgon2Input): Promise<Uint8Array> {
     // A trap leaves the allocator state untrustworthy: drop the instance, reload on next use.
     if (trapped) {
       if (instance === pending) instance = undefined;
+      // Nor may a later failed load fall back to it.
+      if (working === wasm) working = undefined;
     } else {
       for (const [ptr, len] of buffers) {
         new Uint8Array(wasm.memory.buffer, ptr, len).fill(0);
