@@ -88,7 +88,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup; presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay; 422 on a different body, 409 while running; `principal` may be async |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay; 422 on a different body or query string, 409 while running; `principal` may be async |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
@@ -175,7 +175,9 @@ Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOpt
 `CookieOptions` and one `<Name>Options` per SaaS middleware.
 
 The redaction rules (`DEFAULT_REDACT_KEYS`, `maskIp`, `createRedactor`) come from `@tupik/infra` and are inlined at build
-time: the published package still depends only on `@tupik/core`.
+time: the published package still depends only on `@tupik/core`. On top of them, `logger({ includeHeaders: true })` and
+`errorReporter` redact every request header whose name contains `auth`, `token`, `secret`, `signature`, `passw`,
+`session`, `api-key`, `cookie`, `csrf` or `xsrf` (webhook tokens such as `asaas-access-token`, `x-hub-signature-256`).
 
 ## License
 
