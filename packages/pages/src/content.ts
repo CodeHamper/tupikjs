@@ -81,9 +81,12 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
     );
   }
   const entries = new Map<string, Entry<OutputOf<TSchema>>>();
+  // Over every file, drafts included, so the check does not depend on the order of the files.
+  const slugs = new Set<string>();
   for (const [file, source] of Object.entries(options.files)) {
     const slug = (FILE_NAME.exec(file) as RegExpExecArray)[1] as string;
-    if (entries.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
+    if (slugs.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
+    slugs.add(slug);
     const { data, body } = parseDocument(source, file);
     if (data['draft'] === true && options.drafts !== true) continue;
     const result = options.schema['~standard'].validate(data);

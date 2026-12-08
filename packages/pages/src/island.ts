@@ -1,5 +1,6 @@
-import { h } from 'preact';
+import { createContext, h } from 'preact';
 import type { ComponentType, FunctionComponent } from 'preact';
+import { useContext } from 'preact/hooks';
 
 /** Tag that wraps an island in the HTML; `display: contents` keeps it out of the layout. */
 export const ISLAND_TAG = 'tupik-island';
@@ -20,6 +21,9 @@ export interface IslandOptions {
 export type Island<P> = FunctionComponent<P> & { readonly islandName: string; readonly component: ComponentType<P> };
 
 const STRATEGIES: readonly Hydrate[] = ['load', 'idle', 'visible', 'media'];
+
+/** Name of the island being rendered on the server, so a nested one can be refused. */
+const RenderingIsland = createContext<string | undefined>(undefined);
 
 /** Collects the islands one render produced, so a page without any ships no JavaScript. */
 let collector: Set<string> | undefined;
@@ -49,9 +53,18 @@ export function island<P extends object>(name: string, component: ComponentType<
   const timing: Record<string, string> =
     hydrate === 'load' ? {} : hydrate === 'media' ? { 'data-hydrate': hydrate, 'data-media': options.media ?? '' } : { 'data-hydrate': hydrate };
   const wrapper = ((props: P) => {
+    const outer = useContext(RenderingIsland);
     if (typeof document !== 'undefined' && collector === undefined) return h(component, props);
+    // The client hydrates each island as its own root from the plain component: an island inside another cannot hydrate.
+    if (outer !== undefined) {
+      throw new Error(`island "${name}" is rendered inside island "${outer}"; nested islands cannot hydrate, render "${name}" next to it or use its plain component`);
+    }
     collector?.add(name);
-    return h(ISLAND_TAG, { 'data-island': name, 'data-props': serializeProps(name, props), ...timing }, h(component, props));
+    return h(
+      RenderingIsland.Provider,
+      { value: name },
+      h(ISLAND_TAG, { 'data-island': name, 'data-props': serializeProps(name, props), ...timing }, h(component, props)),
+    );
   }) as Island<P>;
   Object.defineProperties(wrapper, {
     islandName: { value: name },

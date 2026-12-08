@@ -167,3 +167,33 @@ describe('hydrateIslands with deferred strategies', () => {
     expect(hydrate).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('hydrateIslands races and failures', () => {
+  it('hydrates an element once when two calls overlap', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    const element = fakeElement('Slow', '{}');
+    const modules = { './islands/Slow.tsx': async () => ({ default: island('Slow', () => null) }) };
+
+    const counts = await Promise.all([hydrateIslands(modules, fakeRoot([element])), hydrateIslands(modules, fakeRoot([element]))]);
+    expect(counts.reduce((sum, value) => sum + value, 0)).toBe(1);
+    expect(hydrate).toHaveBeenCalledOnce();
+  });
+
+  it('warns and goes on when a lazy module fails to load', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const broken = fakeElement('Broken', '{}');
+    const good = fakeElement('Good', '{}');
+    const modules = {
+      './islands/Broken.tsx': () => Promise.reject(new Error('chunk failed')),
+      './islands/Good.tsx': { default: island('Good', () => null) },
+    };
+
+    await expect(hydrateIslands(modules, fakeRoot([broken, good]))).resolves.toBe(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('island "Broken" could not load'));
+    expect(broken.dataset.hydrated).toBeUndefined();
+    warn.mockRestore();
+  });
+});

@@ -38,13 +38,14 @@ export async function readForm(request: Request, limit: number): Promise<Record<
   }
   const bytes = await readLimited(request, limit);
   const form = await new Response(bytes, { headers: { 'content-type': request.headers.get('content-type') ?? type } }).formData();
-  const fields: Record<string, unknown> = {};
+  // A Map, not `{}`: a field named `constructor` or `__proto__` must not meet Object.prototype.
+  const fields = new Map<string, unknown>();
   for (const [name, value] of form) {
-    const previous = fields[name];
-    if (previous === undefined) fields[name] = value;
-    else fields[name] = Array.isArray(previous) ? [...(previous as unknown[]), value] : [previous, value];
+    const previous = fields.get(name);
+    if (previous === undefined) fields.set(name, value);
+    else fields.set(name, Array.isArray(previous) ? [...(previous as unknown[]), value] : [previous, value]);
   }
-  return fields;
+  return Object.fromEntries(fields);
 }
 
 async function readLimited(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
@@ -73,6 +74,17 @@ async function readLimited(request: Request, limit: number): Promise<Uint8Array<
 
 function tooLarge(): HttpError {
   return new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
+}
+
+/**
+ * True when every caller the action `access` lets in may also see the page, so a rejected post can render the page
+ * (and run its loader). Only provable cases count: the same rule, a public page, or an authenticated page with an
+ * action that also requires a principal. Anything else answers the errors without rendering the page.
+ */
+export function actionCoversPageAccess(pageAccess: unknown, actionAccess: unknown): boolean {
+  if (actionAccess === undefined || actionAccess === pageAccess || pageAccess === 'public') return true;
+  if (pageAccess !== 'authenticated' || actionAccess === 'public') return false;
+  return typeof actionAccess !== 'object' || actionAccess === null || (actionAccess as { auth?: unknown }).auth !== 'optional';
 }
 
 /** Validates the fields; the messages of a failure are grouped by the first path segment (`_form` without one). */

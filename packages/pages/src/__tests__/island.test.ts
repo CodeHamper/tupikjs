@@ -45,4 +45,25 @@ describe('island', () => {
 
     expect(outer.islands).toEqual(new Set(['Outer']));
   });
+
+  it('refuses an island rendered inside another island', () => {
+    const Inner = island('Inner', Counter);
+    const Outer = island('Outer', () => h('div', null, h(Inner, { count: 1 })));
+
+    expect(() => collectIslands(() => renderToString(h(Outer, {})))).toThrow(/"Inner" is rendered inside island "Outer"/);
+    const Sibling = island('Sibling', Counter);
+    expect(() => collectIslands(() => renderToString(h('div', null, h(Sibling, { count: 1 }), h(Sibling, { count: 2 }))))).not.toThrow();
+  });
+
+  it('escapes hostile string props in data-props and round-trips them', () => {
+    const Echo = island('Echo', ({ text }: { text: string }) => h('span', null, text));
+    const text = `"><script>alert('x')</script>&amp;'`;
+    const html = collectIslands(() => renderToString(h(Echo, { text }))).result;
+
+    expect(html).not.toContain('<script>');
+    expect(html).not.toMatch(/data-props="[^"]*"[^ >]/);
+    const encoded = /data-props="([^"]*)"/.exec(html)?.[1] ?? '';
+    const decoded = encoded.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    expect(JSON.parse(decoded)).toEqual({ text });
+  });
 });

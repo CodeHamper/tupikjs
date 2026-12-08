@@ -21,13 +21,21 @@ export interface MarkdownDocument {
   readonly toc: readonly MarkdownHeading[];
 }
 
-const INLINE = /(!?)\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g;
+// Every scan stops at the next opening delimiter (`[` for a label, `](` for a URL, an opening `_` or `__` for
+// emphasis): a failed match then costs the distance to that delimiter, so hostile text stays linear, not quadratic.
+const INLINE = /(!?)\[([^[\]]*)\]\(((?:(?!\]\()[^)\s])+)(?:\s+"([^"]*)")?\)/g;
+const PLAIN_IMAGE = /!\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
+const PLAIN_LINK = /\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
+const STRONG = /\*\*(.+?)\*\*|(?<!\w)__((?:(?!(?<!\w)__).)+?)__(?!\w)/g;
+const EM = /\*(.+?)\*|(?<!\w)_((?:(?!(?<!\w)_).)+?)_(?!\w)/g;
 const CODE = /`([^`]+)`/g;
+/** Deeper `>` levels stay as text: each level is one recursion. */
+const MAX_QUOTE_DEPTH = 32;
 
 function emphasis(escaped: string): string {
   return escaped
-    .replace(/\*\*(.+?)\*\*|(?<!\w)__(.+?)__(?!\w)/g, (_m, a: string | undefined, b: string | undefined) => `<strong>${a ?? b ?? ''}</strong>`)
-    .replace(/\*(.+?)\*|(?<!\w)_(.+?)_(?!\w)/g, (_m, a: string | undefined, b: string | undefined) => `<em>${a ?? b ?? ''}</em>`);
+    .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => `<strong>${a ?? b ?? ''}</strong>`)
+    .replace(EM, (_m, a: string | undefined, b: string | undefined) => `<em>${a ?? b ?? ''}</em>`);
 }
 
 function image(src: string, alt: string, title: string | undefined): string {
@@ -127,10 +135,10 @@ function table(lines: readonly string[], start: number): { html: string; next: n
 function plain(text: string): string {
   return text
     .replace(CODE, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*(.+?)\*\*|(?<!\w)__(.+?)__(?!\w)/g, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
-    .replace(/\*(.+?)\*|(?<!\w)_(.+?)_(?!\w)/g, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '');
+    .replace(PLAIN_IMAGE, '$1')
+    .replace(PLAIN_LINK, '$1')
+    .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
+    .replace(EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '');
 }
 
 /** Lowercase ASCII slug: accents are removed, a few letters without a decomposition are folded and every run of other characters becomes one dash. */
@@ -178,7 +186,7 @@ function listOf(lines: readonly string[], start: number, pattern: RegExp): { htm
   return { html: items.join(''), next: i };
 }
 
-function blocks(lines: readonly string[], state: RenderState): string {
+function blocks(lines: readonly string[], state: RenderState, depth = 0): string {
   const out: string[] = [];
   let i = 0;
   while (i < lines.length) {
@@ -203,7 +211,11 @@ function blocks(lines: readonly string[], state: RenderState): string {
     } else if (QUOTE.test(line)) {
       const quoted: string[] = [];
       for (; i < lines.length && QUOTE.test(lines[i] as string); i += 1) quoted.push((QUOTE.exec(lines[i] as string) as RegExpExecArray)[1] as string);
-      out.push(`<blockquote>${blocks(quoted, state)}</blockquote>`);
+      out.push(
+        depth < MAX_QUOTE_DEPTH
+          ? `<blockquote>${blocks(quoted, state, depth + 1)}</blockquote>`
+          : `<p>${inline(quoted.map((quotedLine) => quotedLine.trim()).join('\n'))}</p>`,
+      );
     } else if (BULLET.test(line) || ORDERED.test(line)) {
       const tag = BULLET.test(line) ? 'ul' : 'ol';
       const list = listOf(lines, i, tag === 'ul' ? BULLET : ORDERED);

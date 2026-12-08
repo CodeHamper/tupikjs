@@ -64,15 +64,33 @@ function schedule(element: HTMLElement, strategy: string, run: () => void): void
   run();
 }
 
+/** Elements whose module is loading: a second `hydrateIslands` call must not hydrate them again meanwhile. */
+const pending = new WeakSet<HTMLElement>();
+
 async function hydrateOne(element: HTMLElement, byName: ReadonlyMap<string, unknown>): Promise<number> {
-  if (element.dataset.hydrated !== undefined) return 0;
+  if (element.dataset.hydrated !== undefined || pending.has(element)) return 0;
   const name = element.dataset.island ?? '';
   const entry = byName.get(name);
   if (entry === undefined) {
     console.warn(`[tupik] island "${name}" has no module in islands/; it stays static`);
     return 0;
   }
-  const mod = typeof entry === 'function' ? await (entry as () => Promise<unknown>)() : entry;
+  pending.add(element);
+  try {
+    return await hydrateWith(element, name, entry);
+  } finally {
+    pending.delete(element);
+  }
+}
+
+async function hydrateWith(element: HTMLElement, name: string, entry: unknown): Promise<number> {
+  let mod: unknown;
+  try {
+    mod = typeof entry === 'function' ? await (entry as () => Promise<unknown>)() : entry;
+  } catch (error) {
+    console.warn(`[tupik] island "${name}" could not load its module (${error instanceof Error ? error.message : String(error)}); it stays static`);
+    return 0;
+  }
   const component = componentOf(mod);
   if (component === undefined) {
     console.warn(`[tupik] islands/${name} must export default island("${name}", Component)`);
