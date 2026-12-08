@@ -160,7 +160,7 @@ Each series uses the tokens `--tk-chart-1` to `--tk-chart-8`, defined in `charts
 
 The `colors` attribute picks named palette entries instead, so the same chart follows the theme when it changes. Helper classes are included: `.chart-card`, `.chart-card-head`, `.chart-card-title`, `.chart-card-meta` and `.chart-legend`.
 
-Charts redraw when their size changes (ResizeObserver) and when the table content changes (MutationObserver). Animations are drawn in only when the user has not asked for reduced motion.
+Charts redraw when their size changes (ResizeObserver) and when the table content or a cell's `data-value` changes (MutationObserver). The chart's own updates (tooltip, legend, the SVG itself) never trigger a redraw. Animations are drawn in only when the user has not asked for reduced motion.
 
 ## Accessibility
 

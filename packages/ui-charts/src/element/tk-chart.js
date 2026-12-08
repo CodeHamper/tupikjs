@@ -8,6 +8,7 @@ import { indexAt, indicesOf } from '../lib/hit.js';
 import { anchorOf, createCursor, legendItems, moveCursor, toViewBox, tooltipContent } from './overlay.js';
 import { announcementOf, buildLegend, createLiveRegion, createTooltip, fillTooltip, placeTooltip } from './tooltip.js';
 import { readSource } from './read.js';
+import { OBSERVE_OPTIONS, isOwnRecord } from './mutations.js';
 
 /** @typedef {import('../lib/types.js').ChartType} ChartType */
 /** @typedef {import('../lib/types.js').ChartData} ChartData */
@@ -74,7 +75,7 @@ export class TkChart extends HTMLElement {
   connectedCallback() {
     if (this.#view.parentNode !== this) this.append(this.#view, this.#tooltip, this.#live);
     this.#resizer.observe(this);
-    this.#mutations.observe(this, { childList: true, subtree: true, characterData: true });
+    this.#mutations.observe(this, OBSERVE_OPTIONS);
     this.#schedule();
   }
 
@@ -297,26 +298,6 @@ export class TkChart extends HTMLElement {
     this.#tooltip.hidden = true;
     this.#live.textContent = '';
   }
-}
-
-/**
- * Nó criado pelo próprio gráfico (view, tooltip, legenda). Mudar esses nós não redesenha.
- * @param {Node} node
- */
-function isOwnNode(node) {
-  const element = node instanceof Element ? node : node.parentElement;
-  return Boolean(element?.closest('.chart-view, .chart-tooltip, .chart-legend, .chart-live'));
-}
-
-/**
- * Registro de mutação que vem só do próprio gráfico (inserir a legenda no host, trocar o SVG).
- * Mudança na tabela ou nos dados do usuário devolve false e redesenha.
- * @param {MutationRecord} record
- */
-function isOwnRecord(record) {
-  const changed = [...record.addedNodes, ...record.removedNodes];
-  if (changed.length === 0) return isOwnNode(record.target);
-  return changed.every((node) => isOwnNode(node));
 }
 
 /** Minigráfico: mesmo elemento, tipo padrão sparkline e altura curta. */
