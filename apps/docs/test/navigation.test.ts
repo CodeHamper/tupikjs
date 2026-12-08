@@ -71,3 +71,15 @@ describe('packages navigation', () => {
     }
   });
 });
+
+describe('packages menu styles', () => {
+  it('sizes its own icons, since docs pages and /metrics/ do not load the Tupik UI stylesheet', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const css = await readFile(new URL('../src/styles/site-nav.css', import.meta.url), 'utf8');
+    const rule = slice(css, '.nav-menu .icon {', '}');
+    expect(rule).toMatch(/width:\s*1rem/);
+    expect(rule).toMatch(/height:\s*1rem/);
+    expect(rule).toMatch(/fill:\s*none/);
+    expect(rule).toMatch(/stroke:\s*currentColor/);
+  });
+});
