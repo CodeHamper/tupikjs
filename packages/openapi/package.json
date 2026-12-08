@@ -1,6 +1,6 @@
 {
   "name": "@tupik/openapi",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "OpenAPI 3.1 from Tupik route metadata, plus the tupik CLI: security audit (text/JSON/SARIF), personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.",
   "license": "MIT",
   "keywords": [

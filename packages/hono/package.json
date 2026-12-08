@@ -1,6 +1,6 @@
 {
   "name": "@tupik/hono",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "description": "Mount a Tupik app inside a Hono app and migrate one route at a time.",
   "license": "MIT",
   "keywords": [
