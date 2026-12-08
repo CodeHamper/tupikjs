@@ -11,6 +11,7 @@ import { readFile, writeFile, mkdir, watch } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { minify } from '../../../scripts/css-minify.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -382,15 +383,6 @@ function buildUtilities(cfg) {
 }
 
 // ------------------------------------------------------------- montagem
-
-function minify(css) {
-  return css
-    .replace(/\/\*(?!!)[\s\S]*?\*\//g, '')
-    .replace(/\s+/g, ' ')
-    .replace(/\s*([{};,])\s*/g, '$1')
-    .replace(/;}/g, '}')
-    .trim();
-}
 
 function componentClasses(css) {
   const found = new Set();

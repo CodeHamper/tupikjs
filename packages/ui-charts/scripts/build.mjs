@@ -1,14 +1,15 @@
 // Build do @tupik/ui-charts, sem dependências.
 // Junta os módulos de src/ (imports relativos de uma linha) num único dist/charts.js para o site
-// carregar com <script type="module" src="/ui/assets/charts.js">. Copia o CSS para dist/charts.css.
+// carregar com <script type="module" src="/ui/assets/charts.js">. Grava o CSS em dist/charts.css e dist/charts.min.css.
 //
 //   node scripts/build.mjs   build único
 //
 // Também exporta buildCharts() para os testes lerem o resultado sem depender do dist/.
 
-import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { minify } from '../../../scripts/css-minify.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -69,19 +70,22 @@ export function bundleCharts() {
 }
 
 /**
- * Gera dist/charts.js e dist/charts.css.
- * @returns {{ js: string, css: string }}
+ * Gera dist/charts.js, dist/charts.css e dist/charts.min.css.
+ * @returns {{ js: string, css: string, min: string }}
  */
 export function buildCharts() {
   const dist = join(root, 'dist');
   mkdirSync(dist, { recursive: true });
   const js = bundleCharts();
+  const css = `/*! @tupik/ui-charts ${pkg.version} | MIT */\n` + readFileSync(join(root, 'src', 'charts.css'), 'utf8');
+  const min = minify(css);
   writeFileSync(join(dist, 'charts.js'), js);
-  copyFileSync(join(root, 'src', 'charts.css'), join(dist, 'charts.css'));
-  return { js, css: readFileSync(join(root, 'src', 'charts.css'), 'utf8') };
+  writeFileSync(join(dist, 'charts.css'), css);
+  writeFileSync(join(dist, 'charts.min.css'), min);
+  return { js, css, min };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   buildCharts();
-  console.log('ui-charts: dist/charts.js e dist/charts.css');
+  console.log('ui-charts: dist/charts.js, dist/charts.css e dist/charts.min.css');
 }

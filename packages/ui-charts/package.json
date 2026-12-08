@@ -32,6 +32,7 @@
     ".": "./dist/charts.js",
     "./js": "./dist/charts.js",
     "./css": "./dist/charts.css",
+    "./min": "./dist/charts.min.css",
     "./package.json": "./package.json"
   },
   "scripts": {

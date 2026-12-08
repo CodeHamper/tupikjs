@@ -41,8 +41,19 @@ describe('pacote de blocos e templates', () => {
 
   it('dist/blocks.css sai na camada tk.components (utilitários do @tupik/ui continuam ganhando)', () => {
     const css = readFileSync(join(PACKAGE_ROOT, 'dist', 'blocks.css'), 'utf8');
-    expect(css.startsWith('@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;')).toBe(true);
+    const [banner, order] = css.split('\n');
+    expect(banner).toMatch(/^\/\*! @tupik\/ui-blocks \d+\.\d+\.\d+ \| MIT \*\/$/);
+    expect(order).toBe('@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;');
     expect(css).toContain('@layer tk.components {');
+  });
+
+  it('dist/blocks.min.css é o mesmo CSS minificado, com a licença', () => {
+    const css = readFileSync(join(PACKAGE_ROOT, 'dist', 'blocks.css'), 'utf8');
+    const min = readFileSync(join(PACKAGE_ROOT, 'dist', 'blocks.min.css'), 'utf8');
+    expect(min.startsWith('/*! @tupik/ui-blocks ')).toBe(true);
+    expect(min.length).toBeLessThan(css.length * 0.85);
+    expect(min).toContain('.hold-confirm');
+    expect(min).not.toMatch(/\/\*(?!!)/);
   });
 
   it('Task 7 (negativo): bloco fictício com classe inexistente é rejeitado citando arquivo e classe', () => {

@@ -14,10 +14,17 @@ beforeAll(() => {
 });
 
 describe('@tupik/ui-charts build', () => {
-  it('writes dist/charts.js and dist/charts.css', () => {
+  it('writes dist/charts.js, dist/charts.css and dist/charts.min.css', () => {
     expect(existsSync(join(dist, 'charts.js'))).toBe(true);
-    expect(existsSync(join(dist, 'charts.css'))).toBe(true);
     expect(readFileSync(join(dist, 'charts.css'), 'utf8')).toBe(out.css);
+    expect(readFileSync(join(dist, 'charts.min.css'), 'utf8')).toBe(out.min);
+  });
+
+  it('minifies the CSS and keeps the licence banner', () => {
+    expect(out.css.startsWith('/*! @tupik/ui-charts ')).toBe(true);
+    expect(out.min.startsWith('/*! @tupik/ui-charts ')).toBe(true);
+    expect(out.min.length).toBeLessThan(out.css.length * 0.85);
+    expect(out.min).not.toMatch(/\/\*(?!!)/);
   });
 
   it('registers the tk-chart and tk-sparkline elements', () => {
