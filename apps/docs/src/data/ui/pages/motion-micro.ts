@@ -1,5 +1,6 @@
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
+import { uiCdn } from '../shared';
 
 const page: UiDocPage = {
   slug: 'motion-micro',
@@ -302,7 +303,7 @@ const page: UiDocPage = {
           kind: 'code',
           lang: 'html',
           title: l('On every page', 'Em todas as páginas'),
-          code: `<link rel="stylesheet" href="/ui/assets/view-transitions.css" />
+          code: `<link rel="stylesheet" href="${uiCdn('view-transitions.min.css')}" />
 
 <!-- Na lista (página A) e no título da página de detalhe (página B): o mesmo nome. -->
 <h2 class="motion-vt" style="--motion-vt: product-title">Blue jacket</h2>`,

@@ -1,5 +1,6 @@
 import { l, type Localized } from '../../i18n';
 import type { UiDocPage } from '../types';
+import { uiCdn } from '../shared';
 
 /** Vitrine dos cinco templates completos, em inglês e em português. Prévia = página real, reduzida. */
 const templates: readonly { file: string; title: Localized; description: Localized }[] = [
@@ -107,7 +108,7 @@ const page: UiDocPage = {
 
             To use a template in your own project, point those lines to the package or to the CDN:
 
-            - **CDN**: \`https://tupik.org/ui/assets/ui.css\`, \`https://tupik.org/ui/assets/blocks.css\` and \`https://tupik.org/ui/assets/ui.js\`.
+            - **CDN**: \`${uiCdn('ui.min.css')}\`, \`${uiCdn('blocks.min.css')}\` and \`${uiCdn('ui.js')}\`.
             - **Package**: install \`@tupik/ui\` and \`@tupik/ui-blocks\`, then use \`node_modules/@tupik/ui/dist/ui.css\`, \`node_modules/@tupik/ui-blocks/dist/blocks.css\` and \`node_modules/@tupik/ui/dist/ui.js\` (relative to the HTML file).
 
             Keep the \`lang\` attribute of \`<html>\` in the language of your page.
@@ -117,7 +118,7 @@ const page: UiDocPage = {
 
             Para usar um template no seu projeto, aponte essas linhas para o pacote ou para o CDN:
 
-            - **CDN**: \`https://tupik.org/ui/assets/ui.css\`, \`https://tupik.org/ui/assets/blocks.css\` e \`https://tupik.org/ui/assets/ui.js\`.
+            - **CDN**: \`${uiCdn('ui.min.css')}\`, \`${uiCdn('blocks.min.css')}\` e \`${uiCdn('ui.js')}\`.
             - **Pacote**: instale \`@tupik/ui\` e \`@tupik/ui-blocks\` e use \`node_modules/@tupik/ui/dist/ui.css\`, \`node_modules/@tupik/ui-blocks/dist/blocks.css\` e \`node_modules/@tupik/ui/dist/ui.js\` (relativo ao arquivo HTML).
 
             Mantenha o atributo \`lang\` do \`<html>\` no idioma da sua página.

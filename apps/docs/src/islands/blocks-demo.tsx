@@ -3,6 +3,7 @@ import { island } from '@tupik/pages';
 import type { PackageDemoBlock } from '@site-data/package-pages';
 import { CopyButton } from '../components/packages/CopyButton.js';
 import { T } from '../components/shell/T.js';
+import { ASSET_BASE } from '../lib/ui-asset-paths.js';
 
 export interface BlocksDemoProps {
   readonly blocks: readonly PackageDemoBlock[];
@@ -27,7 +28,7 @@ function loadBlock(file: string): Promise<string> {
 /** O bloco dentro de um documento próprio: o CSS do site não vaza para ele e o tema é o mesmo da página. */
 function frameDocument(html: string, theme: string | undefined): string {
   const attr = theme ? ` data-theme="${theme}"` : '';
-  return `<!doctype html><html lang="en"${attr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/ui/assets/ui.css"><link rel="stylesheet" href="/ui/assets/blocks.css"><script src="/ui/assets/ui.js" defer></script><style>html,body{margin:0}</style></head><body>${html}</body></html>`;
+  return `<!doctype html><html lang="en"${attr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${ASSET_BASE}/ui.min.css"><link rel="stylesheet" href="${ASSET_BASE}/blocks.css"><script src="${ASSET_BASE}/ui.js" defer></script><style>html,body{margin:0}</style></head><body>${html}</body></html>`;
 }
 
 /** O tema escolhido no cabeçalho do site (`data-theme`), lido agora e sempre que ele mudar. */

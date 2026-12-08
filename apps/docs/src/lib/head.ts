@@ -5,7 +5,7 @@ import { OG_SIZE, ogImagePath } from '@site-data/og';
 import { absoluteUrl, canonicalUrl } from '@site-data/site';
 import { layoutOf, normalizePath } from './layout.js';
 import { SITE_CSS_BASE } from './site-assets.js';
-import { ASSET_BASE } from './ui-assets.js';
+import { ASSET_BASE, UI_STYLESHEETS } from './ui-asset-paths.js';
 
 export interface PageHeadInput {
   readonly title: Localized;
@@ -44,10 +44,7 @@ export const GLOBAL_HEAD: PageHead = {
 
 /** `@tupik/ui` stylesheets loaded by every UI layout page. */
 const UI_STYLES: readonly string[] = [
-  `${ASSET_BASE}/ui.css`,
-  `${ASSET_BASE}/blocks.css`,
-  `${ASSET_BASE}/motion.css`,
-  `${ASSET_BASE}/charts.css`,
+  ...UI_STYLESHEETS,
   `${SITE_CSS_BASE}/ui-site.css`,
   `${SITE_CSS_BASE}/family.css`,
 ];

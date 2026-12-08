@@ -1,10 +1,11 @@
 // @ts-check
 // Valida o pacote (templates, blocos e index.json) e gera o CSS dos padrões de
-// marketing e das peças de aplicativo: junta src/blocks.css e src/app.css em dist/blocks.css e lista as classes em
-// dist/classes.txt. Os blocos/templates HTML são o conteúdo, sem geração.
+// marketing e das peças de aplicativo: junta src/blocks.css e src/app.css em dist/blocks.css (e dist/blocks.min.css) e
+// lista as classes em dist/classes.txt. Os blocos/templates HTML são o conteúdo, sem geração.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { minify } from '../../../scripts/css-minify.mjs';
 import { CSS_FILES, PACKAGE_ROOT, validarPacote } from '../src/validate.mjs';
 
 /** Classes definidas no blocks.css (sem comentários nem os falsos positivos de data URI SVG). @param {string} css @returns {string[]} */
@@ -26,10 +27,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const classes = classesDoBlocksCss(css);
   const dist = join(PACKAGE_ROOT, 'dist');
   mkdirSync(dist, { recursive: true });
-  writeFileSync(join(dist, 'blocks.css'), `@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;\n\n@layer tk.components {\n${css}\n}\n`);
+  const pacote = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+  const blocks = `/*! @tupik/ui-blocks ${pacote.version} | MIT */\n@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;\n\n@layer tk.components {\n${css}\n}\n`;
+  writeFileSync(join(dist, 'blocks.css'), blocks);
+  writeFileSync(join(dist, 'blocks.min.css'), minify(blocks));
   writeFileSync(
     join(dist, 'classes.txt'),
     `# @tupik/ui-blocks: classes dos padrões de marketing (gerado pelo build a partir de src/blocks.css e src/app.css).\n${classes.join('\n')}\n`,
   );
-  console.log(`ui-blocks: templates e blocos validados; dist/blocks.css (${classes.length} classes)`);
+  console.log(`ui-blocks: templates e blocos validados; dist/blocks.css e blocks.min.css (${classes.length} classes)`);
 }

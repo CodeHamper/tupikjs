@@ -1,7 +1,8 @@
 // Ciclo de vida e efeitos com DOM: destroy() devolve a página legível, ímã sem tremor, indicador
 // ligado uma vez, ícones desenhados, inclinação delegada e minify que respeita aspas.
 import { describe, expect, it } from 'vitest';
-import { buildMotion, minify } from '../scripts/build.mjs';
+import { buildMotion } from '../scripts/build.mjs';
+import { minify } from '../../../scripts/css-minify.mjs';
 import { fakePage, h } from './fake-dom.mjs';
 
 const { js, minView } = await buildMotion();

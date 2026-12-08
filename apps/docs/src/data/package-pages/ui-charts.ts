@@ -1,8 +1,9 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { uiCdn } from '../ui/shared';
 
-const usage = `<link rel="stylesheet" href="https://tupik.org/ui/assets/charts.css">
-<script type="module" src="https://tupik.org/ui/assets/charts.js"></script>
+const usage = `<link rel="stylesheet" href="${uiCdn('charts.min.css')}">
+<script type="module" src="${uiCdn('charts.js')}"></script>
 
 <!-- the table is the data: readable before the script runs -->
 <tk-chart type="bar" colors="success danger" legend label="Orders">

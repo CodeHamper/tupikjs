@@ -10,6 +10,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { minify } from '../../../scripts/css-minify.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'src');
@@ -31,30 +32,6 @@ const CSS_PARTS = [
 ];
 // O núcleo vem primeiro: as extensões se registram nele com TupikMotion.use().
 const JS_PARTS = ['motion.js', 'motion-pointer.js', 'motion-state.js', 'motion-icons.js'];
-
-// Passam intactos pelo minify: texto entre aspas ("..." ou '...') e os comentários de licença (barra, asterisco, exclamação).
-const KEEP = /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\*![\s\S]*?\*\/)/;
-
-/**
- * Tira comentários (menos os que abrem com barra, asterisco e exclamação) e espaços. Não toca no que está entre aspas, como `content: "a: b"`.
- * @param {string} css
- */
-export function minify(css) {
-  const noComments = css.replace(new RegExp(`${KEEP.source}|\\/\\*(?!!)[\\s\\S]*?\\*\\/`, 'g'), (m, str) => str ?? '');
-  return noComments
-    .split(KEEP)
-    .map((part, i) =>
-      i % 2 === 1
-        ? part
-        : part
-            .replace(/\s+/g, ' ')
-            .replace(/\s*([{};,>])\s*/g, '$1')
-            .replace(/:\s+/g, ':')
-            .replace(/;}/g, '}'),
-    )
-    .join('')
-    .trim();
-}
 
 /** Monta os arquivos a partir do src (sem gravar), para build e testes. */
 export async function buildMotion() {

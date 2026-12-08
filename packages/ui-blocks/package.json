@@ -31,6 +31,7 @@
   ],
   "exports": {
     "./css": "./dist/blocks.css",
+    "./min": "./dist/blocks.min.css",
     "./classes": "./dist/classes.txt",
     "./templates/*": "./templates/*",
     "./blocks/*": "./blocks/*",
