@@ -219,9 +219,7 @@ export function createAttributeRedactor(
   function scrub(value: unknown): unknown {
     if (Array.isArray(value)) return value.map(scrub);
     if (typeof value !== 'object' || value === null) return value;
-    const out: Record<string, unknown> = {};
-    for (const [key, inner] of Object.entries(value)) out[key] = hidden(key) ? REDACTED : scrub(inner);
-    return out;
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, hidden(key) ? REDACTED : scrub(inner)]));
   }
 
   function flatten(prefix: string, value: unknown, out: Record<string, AttributeValue>): void {

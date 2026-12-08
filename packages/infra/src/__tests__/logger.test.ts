@@ -131,13 +131,13 @@ describe('createLogger', () => {
     const out = capture();
     const log = createLogger({ sink: out.sink, now: () => 0, redact: ['Password', 'token'] });
     const nested = {
-      user: { name: 'ana', PASSWORD: 'p1', profile: { token: 't', PASSWORD2: 'x', inner: { token: 't2' } } },
+      user: { name: 'ana', PASSWORD: 'p1', profile: { token: 't', nickname: 'x', inner: { token: 't2' } } },
       list: [{ password: 'a' }, { ok: 1, deep: [{ Password: 'b' }] }, ['token', { token: 'c' }], null, 5, 'token'],
       nested: { a: { b: { c: { d: { e: { token: 'deep-kept-beyond-bound' } } } } } },
     };
     log.info('x', { nested });
     const nestedOut = out.records()[0]?.['nested'] as typeof nested;
-    expect(nestedOut.user).toEqual({ name: 'ana', PASSWORD: '[redacted]', profile: { token: '[redacted]', PASSWORD2: 'x', inner: { token: '[redacted]' } } });
+    expect(nestedOut.user).toEqual({ name: 'ana', PASSWORD: '[redacted]', profile: { token: '[redacted]', nickname: 'x', inner: { token: '[redacted]' } } });
     expect(nestedOut.list).toEqual([{ password: '[redacted]' }, { ok: 1, deep: [{ Password: '[redacted]' }] }, ['token', { token: '[redacted]' }], null, 5, 'token']);
   });
 

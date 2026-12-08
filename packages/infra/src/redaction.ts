@@ -7,7 +7,11 @@
 /** How much of an `Error` reaches the log. */
 export type ErrorDetail = 'name' | 'message' | 'stack';
 
-/** Keys always redacted (case-insensitive): credentials, session data and personal identifiers. */
+/**
+ * Keys always redacted: credentials, session data and personal identifiers.
+ * Matching ignores case, `-` and `_` (`api_key` also hides `apiKey` and
+ * `API-KEY`) and uses the last segment of a dotted key (`headers.cookie`).
+ */
 export const DEFAULT_REDACT_KEYS: readonly string[] = [
   'authorization',
   'proxy-authorization',
@@ -16,15 +20,30 @@ export const DEFAULT_REDACT_KEYS: readonly string[] = [
   'x-csrf-token',
   'x-api-key',
   'x-auth-token',
+  'x-access-token',
   'password',
+  'passwd',
   'senha',
   'token',
+  'access_token',
+  'refresh_token',
+  'id_token',
   'secret',
+  'client_secret',
+  'api_key',
+  'private_key',
   'cpf',
 ];
 
-/** Keys whose values are IP addresses, masked when `maskIp` is on. */
-export const IP_LOG_KEYS: readonly string[] = ['cf-connecting-ip', 'x-forwarded-for', 'x-real-ip', 'ip'];
+/**
+ * Words that redact any key containing them (after the same normalization):
+ * `sessionId`, `webhookSignature` or `csrfValue` are hidden without being listed.
+ * Bare `auth` is left out on purpose: it would hide `author` and `authenticated`.
+ */
+const CREDENTIAL_KEY_WORDS: readonly string[] = ['authorization', 'token', 'secret', 'signature', 'passw', 'session', 'apikey', 'cookie', 'csrf', 'xsrf'];
+
+/** Keys whose values are IP addresses, masked when `maskIp` is on (matched like `DEFAULT_REDACT_KEYS`). */
+export const IP_LOG_KEYS: readonly string[] = ['cf-connecting-ip', 'true-client-ip', 'x-client-ip', 'x-forwarded-for', 'x-real-ip', 'ip'];
 
 /** Maximum nesting written to the log; deeper values become `'[truncated]'`. */
 export const MAX_LOG_DEPTH = 8;
@@ -58,16 +77,33 @@ export function maskIp(value: string): string {
 
 
 export interface RedactOptions {
-  /** Extra keys (case-insensitive) replaced by `'[redacted]'`, added to `DEFAULT_REDACT_KEYS`. */
+  /** Extra keys replaced by `'[redacted]'`, added to `DEFAULT_REDACT_KEYS` and matched the same way. */
   redact?: readonly string[];
-  /** Masks values under `IP_LOG_KEYS` (IPv4 → `/24`, IPv6 → `/48`). Default `true`. */
+  /**
+   * Masks values under `IP_LOG_KEYS` (IPv4 → `/24`, IPv6 → `/48`; arrays per
+   * item; other non-string values become `'[redacted]'`). Default `true`.
+   */
   maskIp?: boolean;
   /** How much of an `Error` is kept. Default `'message'`. */
   errorDetail?: ErrorDetail;
 }
 
 const REDACTED = '[redacted]';
-const IP_KEYS: ReadonlySet<string> = new Set(IP_LOG_KEYS);
+
+/** Comparable form of a key: last dotted segment, lowercase, without `-` and `_`. */
+export function normalizeKey(key: string): string {
+  return key.slice(key.lastIndexOf('.') + 1).toLowerCase().replace(/[-_]/g, '');
+}
+
+const IP_KEYS: ReadonlySet<string> = new Set(IP_LOG_KEYS.map(normalizeKey));
+
+/** Masked copy of a value under an IP key: strings and string arrays are masked, anything else is redacted. */
+function maskIpValue(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'string') return maskIp(value);
+  if (Array.isArray(value)) return value.map((item) => (typeof item === 'string' ? maskIp(item) : REDACTED));
+  return REDACTED;
+}
 
 interface RedactConfig {
   readonly redact: ReadonlySet<string>;
@@ -82,11 +118,11 @@ function errorFields(error: Error, detail: ErrorDetail): Record<string, unknown>
   return out;
 }
 
-/** Redacted, IP-masked copy of one field, keyed by its (lowercase) name. */
+/** Redacted, IP-masked copy of one field, matched by its normalized name. */
 function cleanField(key: string, value: unknown, config: RedactConfig, ancestors: Set<object>, depth: number): unknown {
-  const lower = key.toLowerCase();
-  if (config.redact.has(lower)) return REDACTED;
-  if (config.maskIp && IP_KEYS.has(lower) && typeof value === 'string') return maskIp(value);
+  const name = normalizeKey(key);
+  if (config.redact.has(name) || CREDENTIAL_KEY_WORDS.some((word) => name.includes(word))) return REDACTED;
+  if (config.maskIp && IP_KEYS.has(name)) return maskIpValue(value);
   return cleanValue(value, config, ancestors, depth);
 }
 
@@ -109,9 +145,8 @@ function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>
       return cleanValue((source as { toJSON: () => unknown }).toJSON(), config, ancestors, depth + 1);
     }
     if (Array.isArray(source)) return source.map((inner) => cleanValue(inner, config, ancestors, depth + 1));
-    const out: Record<string, unknown> = {};
-    for (const [key, inner] of Object.entries(source)) out[key] = cleanField(key, inner, config, ancestors, depth + 1);
-    return out;
+    // fromEntries defines own properties, so a `__proto__` key stays data instead of becoming the prototype.
+    return Object.fromEntries(Object.entries(source).map(([key, inner]) => [key, cleanField(key, inner, config, ancestors, depth + 1)]));
   } finally {
     ancestors.delete(value);
   }
@@ -126,7 +161,7 @@ function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>
  */
 export function createRedactor(options: RedactOptions = {}): (value: unknown) => unknown {
   const config: RedactConfig = {
-    redact: new Set([...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])].map((key) => key.toLowerCase())),
+    redact: new Set([...DEFAULT_REDACT_KEYS, ...(options.redact ?? [])].map(normalizeKey)),
     maskIp: options.maskIp !== false,
     errorDetail: options.errorDetail ?? 'message',
   };

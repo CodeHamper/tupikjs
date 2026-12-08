@@ -1914,10 +1914,10 @@ console.log(tracer.enabled, value); // false 42
 
 | Export | Purpose |
 | --- | --- |
-| `createMemoryStorage({ now? })` | In-memory `Storage` (`get`/`set` with `ttlMs`/`delete`/`clear`/`keys`) |
+| `createMemoryStorage({ now? })` | In-memory `Storage` (`get`/`set` with `ttlMs`/`delete`/`clear`/`keys`); writes also sweep expired entries |
 | `namespaced(storage, prefix)` | View over any `Storage` that stores keys as `prefix:key` |
-| `createLogger({ level?, base?, sink?, redact?, maskIp?, errorDetail?, now? })` | JSON-lines logger with `child(bindings)`; redacts `DEFAULT_REDACT_KEYS` at any depth and masks IPs by default |
-| `maskIp(value)`, `DEFAULT_REDACT_KEYS`, `IP_LOG_KEYS` | IP masking (IPv4 /24, IPv6 /48), the default redaction list and the IP keys |
+| `createLogger({ level?, base?, sink?, redact?, maskIp?, errorDetail?, now? })` | JSON-lines logger with `child(bindings)`; redacts `DEFAULT_REDACT_KEYS` at any depth and masks IPs by default. Keys match ignoring case, `-` and `_`, by the last segment of a dotted key (`api_key` also hides `apiKey`; `headers.cookie` is matched as `cookie`), and any key containing `authorization`, `token`, `secret`, `signature`, `passw`, `session`, `apikey`, `cookie`, `csrf` or `xsrf` is redacted too |
+| `maskIp(value)`, `DEFAULT_REDACT_KEYS`, `IP_LOG_KEYS` | IP masking (IPv4 /24, IPv6 /48), the default redaction list and the IP keys (an array under an IP key is masked per item, any other non-string value becomes `'[redacted]'`) |
 | `createRedactor({ redact?, maskIp?, errorDetail? })` | The logger's deep redaction as a function (single source, also inlined by `@tupik/middleware`) |
 | `createRuntimeTracer({ tracer?, attributes?, errorDetail? })` | `span(name, fn, { attributes, kind, links, context }?)` over any OTel-compatible tracer; `errorDetail: 'name'` keeps only `error.type` |
 | `parseTraceparent(header)`, `formatTraceparent(spanContext)` | W3C Trace Context `traceparent` in and out |

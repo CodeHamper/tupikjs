@@ -39,11 +39,15 @@ function expiryFor(options: StorageEntryOptions | undefined, now: () => number):
 
 /**
  * In-memory `Storage` backed by a `Map`. Values are stored by reference (not cloned).
- * Expired entries read as `undefined` and are dropped lazily on access.
+ * Expired entries read as `undefined` and are dropped on access; writes also sweep them
+ * (amortized O(1)), so keys that are never read again do not grow the map forever.
  */
 export function createMemoryStorage(options: MemoryStorageOptions = {}): Storage {
   const now = options.now ?? Date.now;
   const entries = new Map<string, MemoryEntry>();
+  let writesSinceSweep = 0;
+  /** Writes before the next sweep: the size left by the last sweep, at least 16, so a sweep costs O(1) per write. */
+  let sweepEvery = 16;
 
   /** Returns the live entry, deleting it first if it has expired. */
   function live(key: string): MemoryEntry | undefined {
@@ -56,6 +60,15 @@ export function createMemoryStorage(options: MemoryStorageOptions = {}): Storage
     return entry;
   }
 
+  /** Drops every expired entry once enough writes happened since the last sweep. */
+  function sweepAfterWrite(): void {
+    writesSinceSweep += 1;
+    if (writesSinceSweep < sweepEvery) return;
+    writesSinceSweep = 0;
+    for (const key of [...entries.keys()]) live(key);
+    sweepEvery = Math.max(16, entries.size);
+  }
+
   return {
     async get<T = unknown>(key: string): Promise<T | undefined> {
       // The caller chooses T; the store is untyped by design (same contract as Map<string, unknown>).
@@ -63,6 +76,7 @@ export function createMemoryStorage(options: MemoryStorageOptions = {}): Storage
     },
     async set<T>(key: string, value: T, entryOptions?: StorageEntryOptions): Promise<void> {
       entries.set(key, { value, expiresAt: expiryFor(entryOptions, now) });
+      sweepAfterWrite();
     },
     async delete(key: string): Promise<boolean> {
       return live(key) !== undefined && entries.delete(key);
