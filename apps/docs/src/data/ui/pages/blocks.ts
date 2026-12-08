@@ -35,7 +35,11 @@ const categories: Record<string, Localized> = {
   navbars: l('Navbars', 'Barras de navegação'),
   auth: l('Sign in and sign up', 'Entrar e cadastrar'),
   dashboard: l('Dashboard widgets', 'Widgets do painel'),
+  account: l('Account menus and sessions', 'Menus e sessões da conta'),
+  activity: l('Activity, chat and notifications', 'Atividade, conversa e notificações'),
+  data: l('Boards and filtered tables', 'Quadros e tabelas com filtros'),
   settings: l('Settings sections', 'Seções de configurações'),
+  interactions: l('Confirmations and uploads', 'Confirmações e envios'),
   states: l('Empty and error states', 'Estados vazios e de erro'),
 };
 

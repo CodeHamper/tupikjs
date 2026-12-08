@@ -15,8 +15,26 @@ export interface Comparison {
   readonly rows: readonly ComparisonRow[];
 }
 
-/** Demonstração interativa própria do pacote, renderizada entre o herói e os diferenciais. */
-export type PackageDemo = 'icon-explorer';
+/** Bloco mostrado na demonstração do `@tupik/ui-blocks`: o arquivo em `/ui/blocks/` e a altura da prévia. */
+export interface PackageDemoBlock {
+  readonly id: string;
+  readonly title: Localized;
+  readonly file: string;
+  readonly height: number;
+}
+
+/**
+ * Demonstração interativa própria do pacote, renderizada entre o herói e os diferenciais.
+ * Cada tipo tem a sua ilha em `src/islands/`; só a landing que a declara carrega o JavaScript dela.
+ */
+export type PackageDemo = { readonly heading: Heading } & (
+  | { readonly kind: 'icon-explorer' }
+  | { readonly kind: 'motion-effects' }
+  | { readonly kind: 'blocks-preview'; readonly blocks: readonly PackageDemoBlock[] }
+  | { readonly kind: 'charts-redraw' }
+);
+
+export type PackageDemoKind = PackageDemo['kind'];
 
 /** Landing de marketing de um pacote publicado, em /packages/<slug>/. */
 export interface PackageLanding {
@@ -36,7 +54,7 @@ export interface PackageLanding {
   readonly install: string;
   readonly docs: LandingLink;
   readonly facts: readonly Fact[];
-  readonly demo?: { readonly kind: PackageDemo; readonly heading: Heading };
+  readonly demo?: PackageDemo;
   readonly benefits: { readonly heading: Heading; readonly items: readonly Benefit[] };
   readonly showcase: {
     readonly heading: Heading;

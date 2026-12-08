@@ -22,8 +22,8 @@ const page: UiDocPage = {
   order: 3,
   title: l('Scroll effects', 'Efeitos de scroll'),
   description: l(
-    'Animations tied to the scroll position: a reading progress bar, reveal and scale while entering, and light parallax.',
-    'Animações presas à posição do scroll: barra de progresso da leitura, revelar e escala ao entrar e parallax leve.',
+    'Animations tied to the scroll position: a reading progress bar, reveal and scale while entering, parallax and parallax columns.',
+    'Animações presas à posição do scroll: barra de progresso da leitura, revelar e escala ao entrar, parallax e colunas em parallax.',
   ),
   sections: [
     {
@@ -206,6 +206,68 @@ ${rowsPt(5, ' motion-scroll-reveal')}
             > Efeitos presos ao scroll usam \`animation-timeline\`, que nem todo navegador suporta ainda. Onde falta, o conteúdo fica simplesmente no lugar normal.
             > Com movimento reduzido, o parallax para e revelar e escala viram um fade simples.
             `,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'columns',
+      title: l('Parallax columns', 'Colunas em parallax'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Add `.motion-columns` to a grid and give it one column per direct child. While the block crosses the view, the odd columns rise and the even columns sink, so a wall of cards feels like it has depth. `--motion-columns-range` sets the travel (default `4rem`) and `--motion-column-speed` multiplies it for one column. The columns move outside their box, so leave room above and below them.',
+            'Adicione `.motion-columns` a uma grade e deixe uma coluna por filho direto. Enquanto o bloco atravessa a tela, as colunas ímpares sobem e as pares descem, então um painel de cards ganha profundidade. `--motion-columns-range` define o percurso (padrão `4rem`) e `--motion-column-speed` multiplica esse percurso numa coluna. As colunas saem da própria caixa, então deixe espaço acima e abaixo delas.',
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 480,
+          scroll: true,
+          html: l(
+            `
+<main class="container section">
+  <div class="grid gap-6 md:grid-cols-3 motion-columns">
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Import</p><p class="card-description">Bring in your data from a CSV file.</p></div>
+      <div class="card card-body"><p class="card-title">Sync</p><p class="card-description">Keep two tools in step.</p></div>
+    </div>
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Rules</p><p class="card-description">Act when something changes.</p></div>
+      <div class="card card-body"><p class="card-title">Alerts</p><p class="card-description">Know before your customers do.</p></div>
+    </div>
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Reports</p><p class="card-description">Numbers for the weekly meeting.</p></div>
+      <div class="card card-body"><p class="card-title">Export</p><p class="card-description">Take your data anywhere.</p></div>
+    </div>
+  </div>
+</main>`,
+            `
+<main class="container section">
+  <div class="grid gap-6 md:grid-cols-3 motion-columns">
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Importar</p><p class="card-description">Traga seus dados de um arquivo CSV.</p></div>
+      <div class="card card-body"><p class="card-title">Sincronizar</p><p class="card-description">Mantenha duas ferramentas no mesmo passo.</p></div>
+    </div>
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Regras</p><p class="card-description">Aja quando algo mudar.</p></div>
+      <div class="card card-body"><p class="card-title">Alertas</p><p class="card-description">Saiba antes dos seus clientes.</p></div>
+    </div>
+    <div class="stack">
+      <div class="card card-body"><p class="card-title">Relatórios</p><p class="card-description">Números para a reunião semanal.</p></div>
+      <div class="card card-body"><p class="card-title">Exportar</p><p class="card-description">Leve seus dados para onde quiser.</p></div>
+    </div>
+  </div>
+</main>`,
+          ),
+        },
+        {
+          kind: 'md',
+          text: l(
+            '> Without scroll-driven support the columns stay still. Under reduced motion they stay still too, and the grid reads the same from top to bottom.',
+            '> Sem suporte a efeitos presos ao scroll, as colunas ficam paradas. Com movimento reduzido elas também ficam paradas, e a grade se lê igual de cima para baixo.',
           ),
         },
       ],

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import { island } from '@tupik/pages';
+import { CopyButton } from '../components/packages/CopyButton.js';
 import { T } from '../components/shell/T.js';
 
 export interface ExplorerIcon {
@@ -43,21 +44,14 @@ function IconExplorer({ icons }: IconExplorerProps) {
   const [size, setSize] = useState<number>(SIZES.start);
   const [stroke, setStroke] = useState<number>(STROKES.start);
   const [selected, setSelected] = useState(icons[0]?.name ?? '');
-  const [copied, setCopied] = useState(false);
 
   const categories = useMemo(() => [ALL, ...new Set(icons.map((icon) => icon.category))], [icons]);
   const term = query.trim().toLowerCase();
   const visible = icons.filter((icon) => matches(icon, term, category));
   const snippet = snippetOf(selected);
 
-  const copy = () => {
-    const done = () => setCopied(true);
-    if (navigator.clipboard) navigator.clipboard.writeText(snippet).then(done, done);
-    else done();
-  };
-
   return (
-    <div class="icon-explorer" style={`--explorer-size: ${size}px; --explorer-stroke: ${stroke}`}>
+    <div class="pkg-demo icon-explorer" style={`--explorer-size: ${size}px; --explorer-stroke: ${stroke}`}>
       <div class="icon-explorer__toolbar">
         <label class="input-icon icon-explorer__search">
           <Icon name="search" />
@@ -95,7 +89,6 @@ function IconExplorer({ icons }: IconExplorerProps) {
               title={icon.name}
               onClick={() => {
                 setSelected(icon.name);
-                setCopied(false);
               }}
               key={icon.name}
             >
@@ -118,10 +111,7 @@ function IconExplorer({ icons }: IconExplorerProps) {
           <pre class="icon-explorer__code">
             <code>{snippet}</code>
           </pre>
-          <button type="button" class="btn btn-primary btn-sm btn-block" onClick={copy}>
-            <Icon name={copied ? 'check' : 'copy'} class="icon icon-sm" />
-            {copied ? <T en="Copied" pt="Copiado" /> : <T en="Copy snippet" pt="Copiar trecho" />}
-          </button>
+          <CopyButton key={selected} text={snippet} />
           <p class="text-xs text-muted">
             <T en={`${visible.length} of ${icons.length} icons`} pt={`${visible.length} de ${icons.length} ícones`} />
           </p>
