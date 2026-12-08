@@ -2116,8 +2116,13 @@ gets `NOT_FOUND`, and the doctor gets the record without `email` and `diagnosis`
 | `allowDataClasses` | `[]` | Classes the model may receive (`'pii'`, `'health'`); `secret` is always removed |
 | `forwardHeaders` | `['authorization', 'cookie']` | Headers copied to the app call |
 | `allowedOrigins` | `[]` | `Origin` values accepted (DNS rebinding guard); requests without `Origin` pass |
+| `maxBodyBytes` | `1048576` (1 MiB) | Largest JSON-RPC request body; bigger ones get 413 |
 | `name`, `version`, `instructions` | `tupik`, `0.0.0` | Sent on `initialize` |
 | `schemaConverter` | none | Standard Schema to JSON Schema for the tool input schemas |
+
+A call always targets its own route: path params must be non-empty and free of `.`/`..` segments, a `body`
+argument is refused on methods without a body (`-32602`), and a reply status the contract does not declare is
+redacted with the classified fields of every declared status.
 
 Protocol: `initialize` (versions `2025-06-18`, `2025-03-26`), `ping`, `tools/list`, `tools/call`; notifications get
 202; batches, GET streams and sessions are not offered (405 / error). No SDK dependency: it runs wherever `fetch` does.
