@@ -44,6 +44,17 @@ export const uiCharts: PackageLanding = {
     { value: l('8', '8'), label: l('color tokens for the series', 'tokens de cor para as séries') },
     { value: l('4', '4'), label: l('number formats, currency included', 'formatos de número, moeda incluída') },
   ],
+  demo: {
+    kind: 'charts-redraw',
+    heading: {
+      eyebrow: l('Try it', 'Experimente'),
+      title: l('Change the data, watch it redraw', 'Troque os dados e veja o gráfico redesenhar'),
+      lead: l(
+        'The chart is drawn from the table inside it. Change the type or the data: the rows update and the element draws again.',
+        'O gráfico é desenhado a partir da tabela que ele contém. Troque o tipo ou os dados: as linhas mudam e o elemento desenha de novo.',
+      ),
+    },
+  },
   benefits: {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),

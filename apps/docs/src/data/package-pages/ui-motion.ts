@@ -44,6 +44,17 @@ export const uiMotion: PackageLanding = {
     { value: l('7', '7'), label: l('entrances, from fade to blur', 'entradas, de fade a blur') },
     { value: l('1', '1'), label: l('optional script for counters and pointer', 'script opcional para contadores e ponteiro') },
   ],
+  demo: {
+    kind: 'motion-effects',
+    heading: {
+      eyebrow: l('Try it', 'Experimente'),
+      title: l('Hover it, replay it', 'Passe o ponteiro, repita'),
+      lead: l(
+        'These effects are plain CSS from `motion.css`. This page loads no script: hover, focus and the replay button trigger them, and reduced motion turns them off.',
+        'Estes efeitos são CSS puro do `motion.css`. Esta página não carrega script: o ponteiro, o foco e o botão de repetir disparam os efeitos, e o movimento reduzido os desliga.',
+      ),
+    },
+  },
   benefits: {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),

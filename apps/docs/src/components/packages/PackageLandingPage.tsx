@@ -3,7 +3,10 @@ import { l } from '@site-data/i18n';
 import { PACKAGES_PATH, type PackageDemo, type PackageLanding } from '@site-data/package-pages';
 import { catalogGroupOf } from '@site-data/package-pages/catalog';
 import { REPO_URL } from '@site-data/site';
+import BlocksDemo from '../../islands/blocks-demo.js';
+import ChartsDemo from '../../islands/charts-demo.js';
 import IconExplorer from '../../islands/icon-explorer.js';
+import MotionDemo from '../../islands/motion-demo.js';
 import { BenefitBento } from '../landing/BenefitBento.js';
 import { CatalogGrid } from '../landing/CatalogGrid.js';
 import { CodeShowcase } from '../landing/CodeShowcase.js';
@@ -14,15 +17,23 @@ import { Section } from '../Section.js';
 import { SectionHeader } from '../SectionHeader.js';
 import { ComparisonTable } from './ComparisonTable.js';
 
-/** Demonstrações por tipo: cada pacote escolhe a sua no próprio arquivo de dados. */
-const DEMOS: Readonly<Record<PackageDemo, () => preact.JSX.Element>> = {
-  'icon-explorer': () => <IconExplorer icons={icons.map(({ name, category, tags }) => ({ name, category, tags }))} />,
-};
+/** Demonstração de cada tipo: cada pacote escolhe a sua no próprio arquivo de dados. Cada ilha só carrega na página que a usa. */
+function renderDemo(demo: PackageDemo): preact.JSX.Element {
+  switch (demo.kind) {
+    case 'icon-explorer':
+      return <IconExplorer icons={icons.map(({ name, category, tags }) => ({ name, category, tags }))} />;
+    case 'motion-effects':
+      return <MotionDemo />;
+    case 'blocks-preview':
+      return <BlocksDemo blocks={demo.blocks} />;
+    case 'charts-redraw':
+      return <ChartsDemo />;
+  }
+}
 
 /** Landing de marketing de um pacote: herói, números, demonstração, diferenciais, uso, comparação, pacotes do mesmo grupo e chamada final. */
 export function PackageLandingPage({ landing }: { readonly landing: PackageLanding }) {
   const source = `${REPO_URL}/tree/main/packages/${landing.slug}`;
-  const Demo = landing.demo ? DEMOS[landing.demo.kind] : undefined;
   const group = catalogGroupOf(landing.name);
   const related = group?.items.filter((item) => item.name !== landing.name) ?? [];
   return (
@@ -37,10 +48,10 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         install={landing.install}
       />
       <FactStrip facts={landing.facts} label={l(`${landing.name} in numbers`, `${landing.name} em números`)} />
-      {landing.demo && Demo && (
+      {landing.demo && (
         <Section class="section" containerClass="container container-wide stack stack-xl" id="demo">
           <SectionHeader center heading={landing.demo.heading} />
-          <Demo />
+          {renderDemo(landing.demo)}
         </Section>
       )}
       <BenefitBento heading={landing.benefits.heading} items={landing.benefits.items} muted id="why" />

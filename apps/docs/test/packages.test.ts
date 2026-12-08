@@ -81,6 +81,19 @@ describe('package landings', () => {
     expect(html).toContain('@tupik/ui-icons');
   });
 
+  it('mounts the live demo of the motion, blocks and charts landings with their own island', async () => {
+    const demos = { 'ui-motion': 'motion-demo', 'ui-blocks': 'blocks-demo', 'ui-charts': 'charts-demo' } as const;
+    for (const [slug, island] of Object.entries(demos)) {
+      const html = await (await get(`/packages/${slug}/`)).text();
+      expect(html, slug).toContain(`data-island="${island}"`);
+      expect(html, slug).not.toContain('data-island="icon-explorer"');
+    }
+    const blocks = await (await get('/packages/ui-blocks/')).text();
+    for (const file of ['heroes/hero-center.html', 'dashboard/dashboard-chart.html', 'cta/cta-band.html']) {
+      expect(blocks, file).toContain(file);
+    }
+  });
+
   it('links the packages from the footer', async () => {
     const html = await (await get('/packages/ui-icons/')).text();
     expect(html).toContain('href="/packages/"');
