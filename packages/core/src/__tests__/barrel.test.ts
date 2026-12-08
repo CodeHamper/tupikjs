@@ -7,6 +7,7 @@ describe('@tupik/core — public entry points', () => {
     expect(typeof core.createApp).toBe('function');
     expect(typeof core.createModule).toBe('function');
     expect(typeof core.HttpError).toBe('function');
+    expect(typeof core.readLimitedBytes).toBe('function');
     expect(core.RadixRouter).toBe(router.RadixRouter);
   });
 

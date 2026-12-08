@@ -11,7 +11,12 @@ export function isJsonContentType(contentType: string): boolean {
   return mediaType === 'application/json' || mediaType.endsWith('+json');
 }
 
-async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+/**
+ * Reads a body stream to its end and returns its bytes. Above `limit` bytes it
+ * cancels the stream and throws `HttpError` 413; a stream error cancels the
+ * stream and rejects with that error.
+ */
+export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
