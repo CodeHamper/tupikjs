@@ -2380,6 +2380,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 - Text, binary, fragmented messages, ping/pong and the closing handshake; client frames must be masked.
 - `maxPayload` (default 1 MiB) is checked on each frame header and across fragments, before buffering: bigger
   messages close with 1009. Invalid UTF-8 closes with 1007, protocol errors with 1002, a throwing handler with 1011.
+  Fragments are joined into one growing buffer, so a flood of tiny continuation frames costs no memory per frame.
 - `idleTimeout` (default 120 s, 0 disables) closes a silent connection with 1001; `closeTimeout` (default 5 s)
   drops a peer that never answers the close frame.
 - `origin` (list or predicate) answers 403 to other origins; `protocols` negotiates `Sec-WebSocket-Protocol`.
@@ -2400,6 +2401,11 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 | `dispatchUpgrade(app, req, socket, head, options?)` | Run an `'upgrade'` event of your own server through the app |
 | `toWebRequest(req, options?)` / `sendResponse(res, response)` | Lower-level conversions |
 | `PayloadTooLargeError` | Thrown when the body exceeds `bodyLimit` (default 1 MiB) |
+
+`bodyLimit` and `maxPayload` must be numbers `>= 0` (`Infinity` turns the limit off on purpose). `NaN` (for example
+`Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
+throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
+without any limit.
 
 ## License
 
