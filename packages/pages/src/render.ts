@@ -35,7 +35,9 @@ export interface PageHead {
 
 /** Pieces of one page, for a custom `document`. */
 export interface DocumentParts {
+  /** Raw text, not escaped: write it with `escapeHtml(parts.lang)`. */
   readonly lang: string;
+  /** Raw text, not escaped (it can come from loader props): write it with `escapeHtml(parts.title)`. */
   readonly title: string;
   /** `<link>` and `<script>` tags, already escaped. */
   readonly head: string;
@@ -168,7 +170,8 @@ function pageHeadTags(head: PageHead | undefined): string {
   for (const href of head.styles ?? []) tags += `<link rel="stylesheet" href="${escapeHtml(href)}">`;
   for (const script of head.scripts ?? []) {
     if ('inline' in script) {
-      tags += `<script>${script.inline.replace(/<\//g, '<\\/')}</script>`;
+      // `</` would close the tag and `<!--` could start the double-escaped state that swallows the rest of the page.
+      tags += `<script>${script.inline.replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--')}</script>`;
     } else {
       tags += `<script src="${escapeHtml(script.src)}"${script.type === 'module' ? ' type="module"' : ''}></script>`;
     }

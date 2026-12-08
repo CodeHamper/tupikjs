@@ -125,3 +125,43 @@ describe('page actions', () => {
     expect(() => definePage({ access: 'public', component: showForm, action: { handle: vi.fn() } as never })).toThrow(/input/);
   });
 });
+
+describe('page actions with a looser access than the page', () => {
+  const props = formSchema(['secret']);
+  const load = () => ({ secret: 'loader-secret' });
+  const showSecret = ({ secret, form }: { secret?: string; form?: FormState }) => h('pre', null, JSON.stringify({ secret, form }));
+  function appFor(actionAccess: 'public' | 'authenticated', handle: PageAction<typeof input>['handle'], signedIn = false) {
+    const page = definePage({ access: 'authenticated', props, load, component: showSecret, action: { input, handle, access: actionAccess } });
+    return createApp({ authenticate: () => (signedIn ? { id: 'u1' } : null) }).register(createPages({ pages: { '/pages/signup.tsx': page } }));
+  }
+
+  it('answers the errors of a rejected post as JSON, without running the loader', async () => {
+    const invalid = await appFor('public', vi.fn()).fetch(post('email=&password=b'));
+    expect(invalid.status).toBe(422);
+    const body = await invalid.text();
+    expect(body).not.toContain('loader-secret');
+    expect(JSON.parse(body)).toEqual({ code: 'INVALID_FORM', errors: { email: ['email is required'] } });
+    const refused = await appFor('public', () => actionError({ _form: ['no'] }, 409)).fetch(post('email=a&password=b'));
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).not.toContain('loader-secret');
+  });
+
+  it('still renders the page when the action access covers the page access', async () => {
+    const response = await appFor('authenticated', vi.fn(), true).fetch(post('email=&password=b'));
+    expect(response.status).toBe(422);
+    expect(await response.text()).toContain('loader-secret');
+  });
+});
+
+describe('form fields', () => {
+  it('reads fields named like Object.prototype members as plain values', async () => {
+    const handle = vi.fn();
+    const response = await appWith(handle).fetch(post('email=a&password=b&constructor=c&toString=t&__proto__=p'));
+    expect(response.status).toBe(303);
+    const fields = handle.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(fields['constructor']).toBe('c');
+    expect(fields['toString']).toBe('t');
+    expect(Object.getOwnPropertyDescriptor(fields, '__proto__')?.value).toBe('p');
+    expect(Object.getPrototypeOf(fields)).toBe(Object.prototype);
+  });
+});
