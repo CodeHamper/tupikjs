@@ -13,6 +13,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FORMAS = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse']);
 
 /**
+ * Atributos permitidos: só geometria. Fica de fora tudo que executa código ou busca recurso
+ * externo (on*, style, href, filter, mask, clip-path e qualquer url()).
+ */
+const ATRIBUTOS = new Set(['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'pathLength']);
+
+/**
  * Valida a marcação de um ícone. Devolve a lista de problemas (vazia = ok).
  * @param {IconDef} icon
  * @returns {string[]}
@@ -33,7 +39,10 @@ export function validarIcone(icon) {
     if (!FORMAS.has(nome)) erros.push(`${icon.name}: elemento não permitido <${nome}>`);
     if (!/\/>$/.test(tag)) erros.push(`${icon.name}: elemento sem fechamento ${tag}`);
   }
-  const semAtrib = icon.path.replace(/<[a-z]+(\s+[a-zA-Z-]+="[^"]*")*\s*\/>/g, '');
+  for (const [, atributo] of icon.path.matchAll(/\s([^\s=<>"]+)=/g)) {
+    if (!ATRIBUTOS.has(atributo ?? '')) erros.push(`${icon.name}: atributo não permitido ${atributo}`);
+  }
+  const semAtrib = icon.path.replace(/<[a-z]+(\s+[a-zA-Z][a-zA-Z0-9]*="[^"<>]*")*\s*\/>/g, '');
   if (semAtrib.trim() !== '') erros.push(`${icon.name}: marcação inválida perto de "${semAtrib.trim().slice(0, 40)}"`);
   return erros;
 }
