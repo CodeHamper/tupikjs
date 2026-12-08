@@ -1,0 +1,124 @@
+/* Identidade por família: home (/), Framework, Pages, UI e as landings de pacote (que herdam a família do grupo).
+   O layout põe data-family no <main> e no cabeçalho; daí a cor e o motivo valem para tudo que está dentro.
+   A cor é um matiz (--family-h) e uma croma (--family-c) em oklch. O texto de destaque usa um tom mais escuro
+   no tema claro e mais claro no escuro, para passar 4,5:1 sobre o canvas dos dois temas (AA). Sem hex. */
+
+[data-family='framework'] { --family-h: 178; --family-c: 0.12; }
+[data-family='pages'] { --family-h: 300; --family-c: 0.14; }
+[data-family='ui'] { --family-h: 150; --family-c: 0.13; }
+[data-family='home'] { --family-h: 250; --family-c: 0.15; }
+
+[data-family] {
+  --family-accent: oklch(var(--family-accent-l, 0.5) var(--family-c) var(--family-h));
+  --family-text: oklch(var(--family-text-l, 0.44) var(--family-c) var(--family-h));
+  --family-glow: color-mix(in oklch, var(--family-accent) 26%, transparent);
+  --family-soft: color-mix(in oklch, var(--family-accent) 12%, transparent);
+  --family-line: color-mix(in oklch, var(--family-accent) 34%, transparent);
+}
+
+[data-theme='dark'] [data-family] { --family-accent-l: 0.78; --family-text-l: 0.84; }
+@media (prefers-color-scheme: dark) {
+  [data-theme='auto'] [data-family] { --family-accent-l: 0.78; --family-text-l: 0.84; }
+}
+
+/* Brilho do herói: a cor da família. A home junta as três. */
+[data-family] .hero-glow {
+  background:
+    radial-gradient(40% 60% at 30% 40%, var(--family-glow), transparent 70%),
+    radial-gradient(35% 50% at 72% 30%, color-mix(in oklch, var(--family-accent) 16%, transparent), transparent 70%);
+}
+[data-family='home'] .hero-glow {
+  background:
+    radial-gradient(30% 50% at 22% 40%, oklch(0.7 0.12 178 / 0.3), transparent 70%),
+    radial-gradient(30% 50% at 50% 30%, oklch(0.7 0.14 300 / 0.28), transparent 70%),
+    radial-gradient(30% 50% at 78% 40%, oklch(0.72 0.13 150 / 0.26), transparent 70%);
+}
+
+/* Motivos do fundo do herói (substituem a grade genérica do bloco de herói). */
+/* Framework: rede de rotas, nós e ramificações. */
+[data-family='framework'] .hero-grid {
+  background-image:
+    radial-gradient(circle, var(--family-accent) 0 3px, transparent 3.5px),
+    linear-gradient(45deg, transparent calc(50% - 0.5px), var(--family-line) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.5px), var(--family-line) 50%, transparent calc(50% + 0.5px));
+  background-size: 7rem 7rem, 7rem 7rem, 7rem 7rem;
+}
+/* Pages: camadas de página e o corte dos campos secretos. */
+[data-family='pages'] .hero-grid {
+  background-image:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), var(--family-line) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(var(--family-glow) 1px, transparent 1px);
+  background-size: 6rem 6rem, 100% 3rem;
+}
+/* UI: grade de tokens com uma escala de cinco amostras do acento (da mais clara à mais forte), na linha do brilho. */
+[data-family='ui'] .hero-grid {
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--family-accent) 18%, transparent), color-mix(in oklch, var(--family-accent) 18%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--family-accent) 34%, transparent), color-mix(in oklch, var(--family-accent) 34%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--family-accent) 52%, transparent), color-mix(in oklch, var(--family-accent) 52%, transparent)),
+    linear-gradient(color-mix(in oklch, var(--family-accent) 72%, transparent), color-mix(in oklch, var(--family-accent) 72%, transparent)),
+    linear-gradient(var(--family-accent), var(--family-accent)),
+    linear-gradient(var(--family-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--family-line) 1px, transparent 1px);
+  background-size: 3rem 3rem, 3rem 3rem, 3rem 3rem, 3rem 3rem, 3rem 3rem, 3.5rem 3.5rem, 3.5rem 3.5rem;
+  background-position: 7.25rem 3.25rem, 10.75rem 3.25rem, 14.25rem 3.25rem, 17.75rem 3.25rem, 21.25rem 3.25rem, 0 0, 0 0;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+}
+/* Home: as três se encontrando, cada camada na cor da sua família. */
+[data-family='home'] .hero-grid {
+  --c-framework: oklch(0.72 0.12 178 / 0.5);
+  --c-pages: oklch(0.7 0.14 300 / 0.45);
+  --c-ui: oklch(0.74 0.13 150 / 0.4);
+  background-image:
+    radial-gradient(circle, var(--c-framework) 0 3px, transparent 3.5px),
+    linear-gradient(to top right, transparent calc(50% - 0.5px), var(--c-pages) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(var(--c-ui) 1px, transparent 1px),
+    linear-gradient(90deg, var(--c-ui) 1px, transparent 1px);
+  background-size: 7rem 7rem, 7rem 7rem, 3.5rem 3.5rem, 3.5rem 3.5rem;
+}
+
+/* Destaque do título, selo, foco e links da seção. */
+[data-family] .landing-title .text-gradient {
+  background-image: linear-gradient(120deg, var(--family-text), var(--family-accent));
+}
+[data-family] .badge-brand {
+  --badge-bg: var(--family-soft);
+  --badge-fg: var(--family-text);
+  --badge-ring: var(--family-line);
+}
+[data-family] :focus-visible { outline-color: var(--family-accent); }
+main[data-family] a:not(.btn):not(.pill):hover,
+main[data-family] a:not(.btn):not(.pill):focus-visible { color: var(--family-text); }
+
+/* Item ativo do menu do cabeçalho. */
+.site-header[data-family] .site-nav a[aria-current='page'] {
+  color: var(--family-text);
+  box-shadow: inset 0 -2px 0 var(--family-accent);
+}
+
+/* Destaque fora do herói: números da faixa, títulos de seção, eyebrows, links e a seta da Pages. */
+main[data-family] .text-gradient {
+  background-image: linear-gradient(120deg, var(--family-text), var(--family-accent));
+}
+main[data-family] .eyebrow,
+main[data-family] .text-highlight,
+main[data-family] .btn-link { color: var(--family-text); }
+main[data-family] .props-cut__arrow { color: var(--family-accent); }
+
+/* Diagrama do Radix (Framework): traços, caixas de rota e rótulos na cor da família. O mascote fica como está. */
+main[data-family] .router-diagram__trace,
+main[data-family] .router-diagram__link.is-on,
+main[data-family] .radix-seg.is-on .router-diagram__route { stroke: var(--family-accent); }
+main[data-family] .radix-seg.is-on .router-diagram__route { fill: var(--family-soft); }
+main[data-family] .radix-seg.is-on .router-diagram__route-text,
+main[data-family] .radix-seg.is-on .radix-seg__label,
+main[data-family] .radix-seg.is-on .radix-seg__route { fill: var(--family-text); }
+
+/* Item ativo "Pacotes" do menu (botão com painel). */
+.site-header[data-family] .nav-menu__toggle[data-current] {
+  color: var(--family-text);
+  box-shadow: inset 0 -2px 0 var(--family-accent);
+}
+@media (max-width: 76rem) {
+  .site-header[data-family] .nav-menu__toggle[data-current] { box-shadow: inset 2px 0 0 var(--family-accent); }
+}

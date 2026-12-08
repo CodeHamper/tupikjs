@@ -382,30 +382,3 @@
   }
 }
 
-/* ---------- camadas da home da família ---------- */
-
-.landing-stack { max-width: 56rem; margin-inline: auto; overflow: hidden; text-align: left; }
-.landing-stack-bar { display: flex; gap: 0.4rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tk-border); background: var(--tk-surface-2); }
-.landing-stack-bar span { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--tk-border-strong); }
-.landing-stack-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.landing-stack-layer {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.1rem 1.25rem;
-  border-top: 1px solid var(--tk-border);
-}
-.landing-stack-layer:first-child { border-top: 0; }
-/* A régua à esquerda desce da tela (UI) até a rota (framework), na cor da marca. */
-.landing-stack-layer { border-left: 3px solid color-mix(in oklch, var(--tk-brand-500) var(--layer-mix, 40%), transparent); }
-.landing-stack-layer[data-layer='pages'] { --layer-mix: 70%; }
-.landing-stack-layer[data-layer='framework'] { --layer-mix: 100%; }
-.landing-stack-name { color: var(--tk-fg); font-weight: 600; text-decoration: none; }
-.landing-stack-name:hover { color: var(--tk-brand-400); }
-.landing-stack-code { min-width: 0; overflow: hidden; color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); text-overflow: ellipsis; white-space: nowrap; }
-.landing-stack-guarantee { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--tk-success-500, var(--tk-brand-400)); font-size: var(--tk-fs-sm); white-space: nowrap; }
-@media (max-width: 52rem) {
-  .landing-stack-layer { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
-  .landing-stack-guarantee { white-space: normal; }
-}

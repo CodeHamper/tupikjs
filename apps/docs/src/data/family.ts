@@ -17,20 +17,6 @@ export const familyHero = {
   ),
 } as const;
 
-/** Camada do diagrama do herói: de cima (o que a pessoa vê) para baixo (a rota). */
-export interface Layer {
-  id: Product['id'];
-  name: string;
-  code: string;
-  guarantee: Localized;
-}
-
-export const layers: readonly Layer[] = [
-  { id: 'ui', name: 'Tupik UI', code: '<button class="btn btn-primary">', guarantee: l('designed states, light and dark', 'estados desenhados, claro e escuro') },
-  { id: 'pages', name: 'Tupik Pages', code: "definePage({ access, props, load })", guarantee: l('secret fields cut before the HTML', 'campos secret cortados antes do HTML') },
-  { id: 'framework', name: 'Tupik framework', code: "get('/notes/:id', { access: { owner } })", guarantee: l('no route without an access rule', 'nenhuma rota sem regra de acesso') },
-];
-
 /** Selo de versão: `v1.2.3 no npm`, ou "prévia" antes da primeira publicação. */
 const onNpm = (name: string): Localized =>
   isUnreleased(name) ? l('preview', 'prévia') : l(`v${versionOf(name)} on npm`, `v${versionOf(name)} no npm`);

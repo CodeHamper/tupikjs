@@ -1,0 +1,75 @@
+/* Cena do herói da home (HeroScene): a rota é escrita, a requisição sem dono recebe 404 e o dono recebe a página.
+   Roda uma vez ao carregar e para no quadro final, que é o estado de repouso. Com prefers-reduced-motion as
+   animações saem e o quadro final fica parado. Só CSS. */
+
+.hero-scene {
+  width: min(100%, 36rem);
+  margin: 0;
+  justify-self: stretch;
+  overflow: hidden;
+  text-align: left;
+}
+.hero-scene__bar { display: flex; gap: 0.4rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--tk-border); background: var(--tk-surface-2); }
+.hero-scene__bar span { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--tk-border-strong); }
+.hero-scene__lines { display: grid; gap: 0.75rem; min-height: 9.5rem; margin: 0; padding: 1rem 1.25rem; list-style: none; }
+.hero-scene__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+  animation: hero-scene-in 0.5s var(--tk-ease-out) both;
+  animation-delay: var(--at);
+}
+.hero-scene__code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
+}
+.hero-scene__line--route .hero-scene__code {
+  overflow: hidden;
+  animation: hero-scene-write 1.6s steps(24, end) both;
+  animation-delay: var(--at);
+}
+.hero-scene__who { color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); }
+.hero-scene__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--tk-radius-full);
+  font-size: var(--tk-fs-xs);
+}
+.hero-scene__status strong { font-family: var(--tk-font-mono); font-weight: 600; }
+.hero-scene__status--denied { background: var(--tk-danger-soft); color: var(--tk-danger-fg); }
+.hero-scene__status--granted { background: var(--tk-success-soft); color: var(--tk-success-fg); }
+.hero-scene__card {
+  margin: 0 1.25rem 1.25rem;
+  background: var(--tk-surface-2);
+  animation: hero-scene-card 0.7s var(--tk-ease-out) both;
+  animation-delay: var(--at);
+}
+.hero-scene__meta { margin: 0 0 0.35rem; color: var(--tk-fg-subtle); font-size: var(--tk-fs-xs); }
+.hero-scene__title { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.hero-scene__body { margin: 0; color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); }
+
+@keyframes hero-scene-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hero-scene-write {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes hero-scene-card {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-scene__line,
+  .hero-scene__line--route .hero-scene__code,
+  .hero-scene__card { animation: none; }
+}

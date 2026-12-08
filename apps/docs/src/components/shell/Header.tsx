@@ -6,19 +6,22 @@ import DocsSearch from '../../islands/search-docs.js';
 import { VERSION } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
 import { activeFromPath, DOCS_LINKS, NAV_GROUPS, SHOWCASE_LINKS, type NavKey } from '@site-data/nav';
+import type { FamilyId } from '@site-data/families';
 
 export interface HeaderProps {
   readonly context?: 'docs' | 'showcase';
   readonly current?: NavKey;
   readonly path?: string;
+  /** Família da página: pinta o item ativo do menu com a cor dela (ver styles/family.css). */
+  readonly family?: FamilyId | undefined;
 }
 
-export function Header({ context = 'docs', current, path }: HeaderProps) {
+export function Header({ context = 'docs', current, path, family }: HeaderProps) {
   const showcase = context === 'showcase';
   const links = showcase ? SHOWCASE_LINKS : DOCS_LINKS;
   const active = current ?? activeFromPath(path, showcase);
   return (
-    <header class="site-header" data-context={context}>
+    <header class="site-header" data-context={context} data-family={family}>
       <div class="site-header__inner">
         <a
           class="brand"
