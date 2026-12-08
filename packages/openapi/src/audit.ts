@@ -117,8 +117,9 @@ export function describeSensitiveData(meta: RouteMeta): string {
   return [...(inputs.length > 0 ? [inputs.join(', ')] : []), ...outputs].join('; ');
 }
 
+/** Named `:param` and `*wildcard` segments whose name matches `pattern`. */
 function idParams(path: string, pattern: RegExp): string[] {
-  return path.split('/').filter((segment) => segment.startsWith(':') && pattern.test(segment.slice(1)));
+  return path.split('/').filter((segment) => (segment.startsWith(':') || segment.startsWith('*')) && pattern.test(segment.slice(1)));
 }
 
 /** Route checks in rule order; each yields `[rule, message]` pairs. */

@@ -3,6 +3,7 @@
 export * from './contract-cli.js';
 export * from './tupik-cli.js';
 export {
+  assertKnownOptions,
   choiceValue,
   loadApp,
   optionalValue,

@@ -96,4 +96,11 @@ describe('review fixes: subject access and data map keys', () => {
     expect(() => parseDataMapConfig({ routes: { '/users': { purpose: 'x' } } })).toThrow(/"METHOD \/path"/);
     expect(parseDataMapConfig({ routes: { 'GET /users/:id': { purpose: 'x' } } }).routes).toEqual({ 'GET /users/:id': { purpose: 'x' } });
   });
+
+  it('keeps every Markdown row on one line, whatever line breaks the config text carries', () => {
+    const markdown = formatDataMapMarkdown(buildDataMap(secureApp(), { defaults: { purpose: 'a\rb\r\nc\nd', legalBasis: 'x|y' } }));
+    const row = markdown.split('\n').find((line) => line.startsWith('| POST /accounts'));
+    expect(row).toMatch(/\| a b c d \| x\\\|y \|$/);
+    expect(markdown).not.toContain('\r');
+  });
 });

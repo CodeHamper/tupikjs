@@ -225,6 +225,13 @@ describe('runContractCli', () => {
     expect(h.lines.join('\n')).toContain('Usage: tupik-contract');
   });
 
+  it('rejects an unknown option, so a misspelled --fail-on-breaking cannot turn the gate off', async () => {
+    const h = harness({ './app.js': { default: v2 } }, { 'base.json': JSON.stringify(snapshotContract(v1)) });
+    expect(await runContractCli(['check', './app.js', '--baseline', 'base.json', '--fail-on-braking'], h.deps)).toBe(2);
+    expect(h.lines[0]).toBe('error: unknown option --fail-on-braking for "check"');
+    expect(await runContractCli(['snapshot', './app.js', '--out', 'c.json', '--fail-on-breaking'], harness({ './app.js': { default: v1 } }).deps)).toBe(2);
+  });
+
   it('missing required flags print usage and return 2', async () => {
     const h = harness({ './app.js': { default: v1 } });
     expect(await runContractCli(['snapshot', './app.js'], h.deps)).toBe(2);

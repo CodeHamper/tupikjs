@@ -43,6 +43,11 @@ describe('auditApp', () => {
     ]);
   });
 
+  it('treats a named wildcard like a :param for id-without-owner', () => {
+    const app = createApp({ authenticate: () => null }).register(createModule('/docs').get('/*docId', { access: 'authenticated', handler: () => ({}) }));
+    expect(keys(auditApp(app).findings)).toEqual(['warning id-without-owner GET /docs/*docId']);
+  });
+
   it('reports contract changes against a baseline', () => {
     const before = createApp().register(createModule('/a').access('public').get('/', { handler: () => ({}) }).get('/b', { handler: () => ({}) }));
     const after = createApp({ authenticate: () => null }).register(createModule('/a').get('/', { access: 'authenticated', handler: () => ({}) }));
