@@ -34,8 +34,8 @@ export function HomeTemplates() {
             {templates.map((template) => (
               <article class="card card-interactive template-card" key={template.file}>
                 <div class="card-media" aria-hidden="true">
-                  <iframe src={`/ui/templates/${template.file}.html`} title="" loading="lazy" tabindex={-1} lang="en" />
-                  <iframe src={`/ui/templates/pt-BR/${template.file}.html`} title="" loading="lazy" tabindex={-1} lang="pt-BR" />
+                  <iframe src={`/ui/templates/${template.file}.html`} title="" loading="lazy" tabindex={-1} scrolling="no" lang="en" />
+                  <iframe src={`/ui/templates/pt-BR/${template.file}.html`} title="" loading="lazy" tabindex={-1} scrolling="no" lang="pt-BR" />
                 </div>
                 <div class="card-body">
                   <a class="card-link font-semibold" href={`/ui/templates/${template.file}.html`} lang="en">

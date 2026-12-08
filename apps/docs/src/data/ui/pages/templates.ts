@@ -55,7 +55,7 @@ const card = (lang: 'en' | 'pt-BR'): string =>
       const other = lang === 'en' ? `/ui/templates/pt-BR/${t.file}` : `/ui/templates/${t.file}`;
       const otherLabel = lang === 'en' ? 'Português' : 'English';
       return `<article class="card template-card card-interactive">
-  <div class="card-media"><iframe src="${path}" title="${title}" loading="lazy" tabindex="-1"></iframe></div>
+  <div class="card-media"><iframe src="${path}" title="${title}" loading="lazy" tabindex="-1" scrolling="no"></iframe></div>
   <div class="card-body stack stack-sm">
     <h3 class="title">${title}</h3>
     <p class="text-sm text-muted">${description}</p>

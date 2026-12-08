@@ -134,7 +134,8 @@
 @media (min-width: 40rem) {
   .motion-demo__cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.motion-demo__card { display: grid; gap: 0.375rem; align-content: start; }
+.motion-demo__card { --card-p: 1.25rem; display: grid; gap: 0.375rem; align-content: start; }
+.motion-demo__card p { margin: 0; }
 .motion-demo__card-title { margin: 0; font-size: 1.0625rem; }
 .motion-demo__replay-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .motion-demo__type { margin: 0; font-family: var(--tk-font-mono); font-size: var(--tk-fs-sm); }

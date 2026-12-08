@@ -81,6 +81,24 @@
   gap: 1.25rem 1.5rem;
 }
 
+/* Desktop: quatro colunas equilibradas. O framework (12 pacotes) ocupa duas; Runtimes e Pages (1 pacote)
+   dividem a terceira, uma sobre a outra; UI fica na quarta. Sem buraco no painel. */
+@media (min-width: 76.01rem) {
+  .nav-menu__groups {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      'framework framework runtimes ui'
+      'framework framework pages ui';
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .nav-menu__group[data-group='framework'] { grid-area: framework; }
+  .nav-menu__group[data-group='runtimes'] { grid-area: runtimes; }
+  .nav-menu__group[data-group='pages'] { grid-area: pages; }
+  .nav-menu__group[data-group='ui'] { grid-area: ui; }
+}
+
 .nav-menu__group--wide {
   grid-column: span 2;
 }
@@ -97,6 +115,7 @@
 .nav-menu__panel a.nav-menu__title {
   display: flex;
   align-items: center;
+  gap: 0.45rem;
   margin-bottom: 0.35rem;
   padding: 0;
   border: 0;
@@ -110,7 +129,29 @@
 .nav-menu__panel a.nav-menu__title:hover,
 .nav-menu__panel a.nav-menu__title:focus-visible {
   background: none;
-  color: var(--tk-primary);
+  color: var(--family-text, var(--tk-primary));
+}
+
+/* Matiz e croma de cada família, em oklch. Ficam aqui (e não em family.css) porque este arquivo vale em todo
+   layout, docs incluídas: o menu e o rodapé marcam cada grupo com a cor da família. --family-mark é a cor
+   do marcador (ponto ou quadrado), com tom médio que funciona nos dois temas. */
+[data-family='framework'] { --family-h: 178; --family-c: 0.12; }
+[data-family='pages'] { --family-h: 300; --family-c: 0.14; }
+[data-family='ui'] { --family-h: 150; --family-c: 0.13; }
+[data-family='home'] { --family-h: 250; --family-c: 0.15; }
+
+[data-family] {
+  --family-mark: oklch(0.64 var(--family-c) var(--family-h));
+}
+
+/* Marca da família no título do grupo: a mesma cor do herói de Framework, Pages e UI. */
+.nav-menu__panel a.nav-menu__title::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--family-mark, var(--tk-primary));
 }
 
 .nav-menu__list {
@@ -139,7 +180,8 @@
 }
 
 .nav-menu__panel a.nav-menu__item[aria-current='page'] {
-  box-shadow: inset 2px 0 0 var(--tk-primary);
+  background: var(--family-soft, var(--tk-canvas));
+  box-shadow: inset 2px 0 0 var(--family-accent, var(--tk-primary));
 }
 
 .nav-menu__name {
@@ -148,21 +190,31 @@
 }
 
 .nav-menu__text {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--tk-fg-muted);
   font-size: var(--tk-fs-xs);
   line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+}
+
+.nav-menu__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--tk-border);
+}
+
+.nav-menu__count {
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
 }
 
 .nav-menu__panel a.nav-menu__all {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin-top: 1rem;
   padding: 0.35rem 0.5rem;
   border: 0;
   color: var(--tk-primary);
@@ -251,79 +303,51 @@
 }
 
 /* ---------- rodapé: coluna packages/ ---------- */
-
-.site-footer__packages {
-  grid-column: 5 / span 3;
-  min-width: 0;
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--tk-border);
-}
+/* Um link por grupo, com o marcador da família e a contagem. A posição na grade fica em shell.css. */
 
 .site-footer__package-groups {
-  display: grid;
-  gap: 1rem;
-}
-
-.site-footer__packages a.site-footer__group {
-  display: block;
-  margin-bottom: 0.4rem;
-  color: var(--tk-fg);
-  font-family: var(--tk-font-mono);
-  font-size: var(--tk-fs-xs);
-}
-
-.site-footer__packages ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 0.8rem;
+  flex-direction: column;
+  gap: 0.2rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.site-footer__packages a {
+.site-footer__packages a.site-footer__group {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-inline: -0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--tk-radius-xs);
   color: var(--tk-fg-muted);
   font-size: 0.82rem;
   text-decoration: none;
 }
 
-.site-footer__packages a:hover,
-.site-footer__packages a:focus-visible {
+.site-footer__packages a.site-footer__group:hover,
+.site-footer__packages a.site-footer__group:focus-visible {
+  background: var(--tk-canvas);
   color: var(--tk-fg);
 }
 
-.site-footer__packages .site-footer__all {
-  color: var(--tk-primary);
+.site-footer__group-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--family-mark, var(--tk-primary));
+}
+
+.site-footer__group-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-footer__group-count {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: var(--tk-fs-xs);
-}
-
-@media (max-width: 64rem) {
-  .site-footer__packages {
-    grid-column: 1 / 2;
-    padding-left: 0;
-    border-left: 0;
-  }
-}
-
-@media (max-width: 52rem) {
-  .site-footer__packages {
-    grid-column: 1 / -1;
-  }
-
-  .site-footer__guides {
-    grid-column: 1 / 2;
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .site-footer__project {
-    grid-column: 2 / 3;
-  }
-}
-
-@media (max-width: 40rem) {
-  .site-footer__guides,
-  .site-footer__project {
-    grid-column: auto;
-  }
+  font-variant-numeric: tabular-nums;
 }

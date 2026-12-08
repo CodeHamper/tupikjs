@@ -329,7 +329,10 @@ html[data-lang='pt-BR'] [lang='en'] {
 .site-footer__inner {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  /* Marca, pacotes, guias (em duas subcolunas) e projeto. As larguras seguem o texto de cada coluna, para que
+     nenhum item quebre linha na largura máxima. Toda a grade do rodapé, em cada largura, fica neste arquivo. */
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.75fr) minmax(0, 1.65fr) minmax(0, 0.9fr);
+  grid-template-areas: 'brand packages guides project';
   gap: calc(var(--tk-spacing) * 8);
   max-width: var(--max-width);
   margin-inline: auto;
@@ -337,8 +340,20 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 .site-footer__brand {
-  grid-column: span 4;
+  grid-area: brand;
   min-width: 0;
+}
+
+.site-footer__packages {
+  grid-area: packages;
+}
+
+.site-footer__packages,
+.site-footer__guides,
+.site-footer__project {
+  min-width: 0;
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--tk-border);
 }
 
 .site-footer__eyebrow {
@@ -355,7 +370,7 @@ html[data-lang='pt-BR'] [lang='en'] {
   margin-top: 1.35rem;
   color: var(--tk-fg);
   font-family: var(--tk-font-sans);
-  font-size: clamp(3.4rem, 8vw, 6rem);
+  font-size: clamp(3.4rem, 6vw, 5rem);
   font-weight: 700;
   line-height: 0.82;
   letter-spacing: -0.07em;
@@ -427,17 +442,11 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 .site-footer__guides {
-  grid-column: 8 / span 3;
-  min-width: 0;
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--tk-border);
+  grid-area: guides;
 }
 
 .site-footer__project {
-  grid-column: 11 / -1;
-  min-width: 0;
-  padding-left: 1.5rem;
-  border-left: 1px solid var(--tk-border);
+  grid-area: project;
 }
 
 .site-footer__label {
@@ -492,14 +501,14 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 .site-footer__note {
-  display: block;
-  margin-top: 0.2rem;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
   font-size: var(--tk-fs-xs);
-  line-height: 1.45;
 }
 
 .site-footer__status {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: calc(var(--tk-spacing) * 2);
   margin-top: 1.4rem;
@@ -573,26 +582,41 @@ html[data-lang='pt-BR'] [lang='en'] {
 
 @media (max-width: 64rem) {
   .site-footer__inner {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-areas:
+      'brand brand brand'
+      'packages guides project';
     padding-top: 5rem;
   }
 
   .site-footer__brand {
-    grid-column: 1 / -1;
     padding-bottom: 2rem;
     border-bottom: 1px solid var(--tk-border);
   }
 
-  .site-footer__guides {
-    grid-column: 2 / 3;
-  }
-
-  .site-footer__project {
-    grid-column: 3 / 4;
+  .site-footer__packages {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 
+/* Duas colunas: pacotes ao lado do projeto, e os guias numa faixa inteira (as duas subcolunas precisam de espaço). */
 @media (max-width: 52rem) {
+  .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'brand brand'
+      'packages project'
+      'guides guides';
+  }
+
+  .site-footer__guides {
+    padding-top: 1.5rem;
+    padding-left: 0;
+    border-top: 1px solid var(--tk-border);
+    border-left: 0;
+  }
+
   .site-footer__route,
   .site-footer__route svg {
     height: 64px;
@@ -609,18 +633,9 @@ html[data-lang='pt-BR'] [lang='en'] {
   }
 
   .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'brand' 'packages' 'guides' 'project';
     padding-top: 2.75rem;
-  }
-
-  .site-footer__brand,
-  .site-footer__packages,
-  .site-footer__guides,
-  .site-footer__project {
-    grid-column: auto;
-  }
-
-  .site-footer__packages {
-    padding-top: 1.25rem;
   }
 
   .site-footer__guides,
@@ -647,12 +662,6 @@ html[data-lang='pt-BR'] [lang='en'] {
 }
 
 /* ---------- responsivo (chrome compartilhado) ---------- */
-
-@media (max-width: 52rem) {
-  .site-footer__inner {
-    grid-template-columns: 1fr 1fr;
-  }
-}
 
 /* Abaixo da largura máxima a linha não comporta marca, 7 links, busca, idioma e tema: navegação e busca vão para
    um painel aberto pelo botão de menu, e o cabeçalho fica numa linha só (e fixo) em qualquer tela. */
@@ -745,10 +754,6 @@ html[data-lang='pt-BR'] [lang='en'] {
 
   .site-header .badge {
     display: none;
-  }
-
-  .site-footer__inner {
-    grid-template-columns: 1fr;
   }
 }
 
