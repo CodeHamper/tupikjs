@@ -1,8 +1,18 @@
 import blocks from '@tupik/ui-blocks/blocks/index.json';
 import { l } from '../i18n';
-import type { PackageLanding } from './types';
+import type { PackageDemoBlock, PackageLanding } from './types';
 
 const count = blocks.length;
+
+/** Blocos da demonstração, lidos do índice do pacote: um id que sumir quebra já na importação, não na página. */
+function demoBlocks(ids: readonly string[]): readonly PackageDemoBlock[] {
+  return ids.map((id) => {
+    const block = blocks.find((item) => item.id === id);
+    if (!block) throw new Error(`ui-blocks: demo block "${id}" is not in blocks/index.json`);
+    return { id, title: block.title, file: block.file, height: block.height };
+  });
+}
+
 const categories = new Set(blocks.map((block) => block.category)).size;
 
 const usage = `<!-- load blocks.css after the core stylesheet -->
@@ -46,6 +56,18 @@ export const uiBlocks: PackageLanding = {
     { value: l('8', '8'), label: l('full page templates', 'templates de página completa') },
     { value: l('2', '2'), label: l('languages for every template', 'idiomas para cada template') },
   ],
+  demo: {
+    kind: 'blocks-preview',
+    heading: {
+      eyebrow: l('Try it', 'Experimente'),
+      title: l('Three real blocks, one HTML file each', 'Três blocos reais, um arquivo HTML cada'),
+      lead: l(
+        'Switch between them. The preview is the block itself in its own frame, and the code beside it is the markup to copy.',
+        'Troque entre eles. A prévia é o próprio bloco num quadro isolado, e o código ao lado é a marcação para copiar.',
+      ),
+    },
+    blocks: demoBlocks(['hero-center', 'dashboard-chart', 'cta-band']),
+  },
   benefits: {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),
