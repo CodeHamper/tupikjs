@@ -52,6 +52,7 @@ export const apiCorePackages: readonly ApiPackage[] = [
       { name: 'HttpError', kind: 'class', sig: 'new HttpError(message, { status?, code?, headers?, details? }) · toResponse() · HttpError.notFound() · HttpError.badRequest()' },
       { name: 'HttpErrorOptions', kind: 'type', sig: '{ status?: number; code?: string; headers?: HeadersInit; details?: unknown }' },
       { name: 'isHttpError', kind: 'function', sig: '(value: unknown) => value is HttpError' },
+      { name: 'readLimitedBytes', kind: 'function', sig: '(stream: ReadableStream<Uint8Array>, limit: number) => Promise<Uint8Array>', note: l('Reads a body stream to its end. Above `limit` bytes it cancels the stream and throws HttpError 413.', 'Lê um stream de corpo até o fim. Acima de `limit` bytes cancela o stream e lança HttpError 413.') },
       { name: 'ACCEPTS_LIGHT_RESPONSE / LIGHT_RESPONSE', kind: 'const', sig: 'unique symbol', note: l('Protocol between runtime drivers and the engine for light responses.', 'Protocolo entre drivers de runtime e o engine para respostas leves.') },
       { name: 'LightResponseData', kind: 'type', sig: '{ status: number; body: string; contentType: string }' },
       { name: 'HTTPMethod', kind: 'type', sig: "'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTIONS'" },

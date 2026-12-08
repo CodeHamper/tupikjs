@@ -5,6 +5,7 @@ export * from './pipeline.js';
 export * from './lifecycle.js';
 export * from './module.js';
 export * from './errors.js';
+export { readLimitedBytes } from './body.js';
 export * from './app.js';
 export type {
   Access,

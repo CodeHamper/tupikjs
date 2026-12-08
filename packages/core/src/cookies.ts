@@ -61,15 +61,10 @@ export function parseCookies(header: string | null): Record<string, string> {
   return parsed;
 }
 
-function requireString(label: string, value: unknown): string {
+/** A `Path` or `Domain` value: a string without the characters that would end the attribute. */
+function safeAttribute(label: string, value: unknown): string {
   if (typeof value !== 'string') throw new TypeError(`serializeCookie: ${label} must be a string`);
-  return value;
-}
-
-function requireSafeAttribute(label: string, value: string): string {
-  if (UNSAFE_ATTRIBUTE.test(value)) {
-    throw new TypeError(`serializeCookie: ${label} must not contain CR, LF or ";"`);
-  }
+  if (UNSAFE_ATTRIBUTE.test(value)) throw new TypeError(`serializeCookie: ${label} must not contain CR, LF or ";"`);
   return value;
 }
 
@@ -127,13 +122,13 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   let serialized = name + '=' + encodeURIComponent(value);
 
   if (options.path !== undefined) {
-    serialized += '; Path=' + requireSafeAttribute('path', requireString('path', options.path));
+    serialized += '; Path=' + safeAttribute('path', options.path);
   }
   if (options.domain !== undefined) {
-    serialized += '; Domain=' + requireSafeAttribute('domain', requireString('domain', options.domain));
+    serialized += '; Domain=' + safeAttribute('domain', options.domain);
   }
   if (options.maxAge !== undefined) {
-    if (typeof options.maxAge !== 'number' || !Number.isSafeInteger(options.maxAge)) {
+    if (!Number.isSafeInteger(options.maxAge)) {
       throw new TypeError('serializeCookie: maxAge must be a safe integer');
     }
     serialized += '; Max-Age=' + options.maxAge;

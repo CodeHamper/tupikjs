@@ -1395,6 +1395,8 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
+| `HttpError`, `isHttpError` | Expected HTTP failure: `new HttpError(message, { status?, code?, headers?, details? })` answers a JSON body with `toResponse()`. `status` is an integer from 200 to 599 that may carry a body (not 204, 205 or 304); any other value throws a `RangeError` |
+| `readLimitedBytes(stream, limit)` | Reads a body stream to its end, as bytes. Above `limit` bytes it cancels the stream and throws `HttpError` 413; a stream error cancels the stream and rejects. Use it to cap a body the handler reads itself |
 | `InferSchemaOutput`, `StandardSchemaV1`, `RouteSchema` | Types for the Standard Schema v1 contract (`schema: { body, query, params, headers, response }`) |
 
 Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner }`); without it
@@ -1415,8 +1417,9 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 - `ctx.redirect` accepts any absolute http(s) URL: never pass user input (`?next=`) without checking it against an
   allowlist (open redirect).
 - Failure responses (`HttpError`, `ctx.fail`, 500) keep the headers set on `ctx` (CORS, `vary`) but drop
-  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). An `HttpError` whose status a JSON body cannot carry (outside 200 to 599, or 204,
-  205, 304) answers a logged 500.
+  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). `new HttpError` with a
+  status a JSON body cannot carry (not an integer from 200 to 599, or 204, 205, 304) throws a `RangeError`; thrown from
+  a handler, it answers a logged 500.
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
   (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
   log runs only when none is registered), and a hook that throws is always logged.

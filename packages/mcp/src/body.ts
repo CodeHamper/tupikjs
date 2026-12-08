@@ -1,3 +1,5 @@
+import { isHttpError, readLimitedBytes } from '@tupik/core';
+
 /** Default cap on a JSON-RPC request body, as `@tupik/core` uses for route bodies. */
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
@@ -15,24 +17,10 @@ export async function readBodyText(request: Request, limit: number): Promise<str
     return undefined;
   }
   if (request.body === null) return '';
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > limit) {
-      reader.cancel().catch(() => undefined);
-      return undefined;
-    }
-    chunks.push(value);
+  try {
+    return UTF8.decode(await readLimitedBytes(request.body, limit));
+  } catch (error) {
+    if (isHttpError(error) && error.status === 413) return undefined;
+    throw error;
   }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return UTF8.decode(bytes);
 }

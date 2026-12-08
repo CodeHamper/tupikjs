@@ -77,17 +77,11 @@ export function toResponse(
 
   if (typeof result === 'string') {
     if (ctx !== undefined) return ctx.text(result);
-    return new Response(result, {
-      status: 200,
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
-    });
+    return new Response(result, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
 
   if (ctx !== undefined) return ctx.json(result);
-  return new Response(JSON.stringify(result), {
-    status: 200,
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-  });
+  return new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json; charset=utf-8' } });
 }
 
 /**

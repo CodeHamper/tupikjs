@@ -34,6 +34,15 @@ describe('createMcpServer — body cap', () => {
     expect((await streamed(server, stubbornStream(PING))).status).toBe(413);
   });
 
+  it('rejects when the body stream fails before the cap', async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new Error('socket reset'));
+      },
+    });
+    await expect(streamed(server, broken)).rejects.toThrow('socket reset');
+  });
+
   it('reads a body sent in several chunks', async () => {
     const parts = ['{"jsonrpc":"2.0",', '"id":7,"method":"ping"}'];
     const body = new ReadableStream<Uint8Array>({
