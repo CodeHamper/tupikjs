@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { PACKAGES_PATH, packageLandings, packagePath } from '../src/data/package-pages/index.js';
 import { catalogGroupOf, catalogGroups } from '../src/data/package-pages/catalog.js';
+import { MENU_TEXT_MAX, menuTexts } from '../src/data/package-pages/menu-text.js';
+import { PRODUCT_FAMILY_BY_GROUP } from '../src/data/families.js';
 import { createSite } from '../src/site.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -41,12 +43,31 @@ describe('packages navigation', () => {
     expect(header).toContain('data-current="true"');
   });
 
-  it('footer lists every catalog item, grouped', async () => {
+  it('footer links each catalog group with its family and package count, plus the index', async () => {
     const page = await html(PACKAGES_PATH);
     const footer = slice(page, '<nav class="site-footer__packages"', '</nav>');
     for (const group of catalogGroups) {
+      expect(footer).toContain(`data-family="${PRODUCT_FAMILY_BY_GROUP[group.id]}"`);
+      expect(footer).toContain(`href="${group.href}"`);
       expect(footer).toContain(group.title.en);
-      for (const item of group.items) expect(footer).toContain(`href="${item.href}">${item.name}</a>`);
+      expect(footer).toContain(`<span class="site-footer__group-count">${group.items.length}</span>`);
+    }
+    expect(footer).toContain(`href="${PACKAGES_PATH}"`);
+  });
+
+  it('menu groups carry their family, and every item has a short description', async () => {
+    const page = await html(PACKAGES_PATH);
+    const menu = slice(page, 'id="packages-menu"', '</header>');
+    for (const group of catalogGroups) {
+      expect(menu).toMatch(new RegExp(`data-group="${group.id}"[^>]*data-family="${PRODUCT_FAMILY_BY_GROUP[group.id]}"`));
+      for (const item of group.items) {
+        const text = menuTexts[item.name];
+        expect(text, item.name).toBeDefined();
+        for (const value of [text!.en, text!.pt]) {
+          expect(value.length, value).toBeLessThanOrEqual(MENU_TEXT_MAX);
+          expect(value, value).not.toMatch(/[—–]/);
+        }
+      }
     }
   });
 

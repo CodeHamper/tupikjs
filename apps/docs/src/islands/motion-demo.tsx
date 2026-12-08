@@ -47,13 +47,15 @@ function MotionDemo() {
 
       <div class="motion-focus motion-demo__cards">
         {CARDS.map((card) => (
-          <article class="card motion-lift motion-demo__card" key={card.en}>
-            <h3 class="motion-demo__card-title">
-              <T en={card.en} pt={card.pt} />
-            </h3>
-            <p class="text-sm text-muted">
-              <T en={card.enText} pt={card.ptText} />
-            </p>
+          <article class="card motion-lift" key={card.en}>
+            <div class="card-body motion-demo__card">
+              <h3 class="motion-demo__card-title">
+                <T en={card.en} pt={card.pt} />
+              </h3>
+              <p class="text-sm text-muted">
+                <T en={card.enText} pt={card.ptText} />
+              </p>
+            </div>
           </article>
         ))}
       </div>
