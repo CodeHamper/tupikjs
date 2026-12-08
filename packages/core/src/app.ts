@@ -451,8 +451,8 @@ export class TupikApp<
   /**
    * Response for a failed request: `HttpError` and declared `ctx.fail` codes
    * answer directly; anything else goes to module then app `onError` hooks,
-   * falling back to a generic 500. The error is logged whenever no hook
-   * answered, with the concrete pathname (which may carry tokens or personal
+   * falling back to a generic 500. With no hook registered the error is
+   * logged (a registered hook owns the log), with the concrete pathname (which may carry tokens or personal
    * data, e.g. `/reset/:token`): register an `onError` hook to control what is
    * logged.
    */
@@ -482,10 +482,10 @@ export class TupikApp<
     }
     // Separate guards: a throwing module hook must still reach the global one.
     const report = (hookError: unknown): undefined => void console.error('[tupik] onError hook threw:', hookError);
+    // A registered hook owns the log (it may log safely or report elsewhere); a hook that throws is always logged.
+    if (!scope.hasError && !this.#lifecycle.hasError) console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
     let handled = await scope.runError(error, ctx).then(undefined, report);
     handled ??= await this.#lifecycle.runError(error, ctx).then(undefined, report);
-    // Logged whenever no hook answered (none registered, all returned nothing or threw).
-    if (handled === undefined) console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
     return handled ?? internalErrorResponse(error, this.#exposeErrors);
   }
 

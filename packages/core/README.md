@@ -63,8 +63,8 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
   `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). An `HttpError` whose status a JSON body cannot carry (outside 200 to 599, or 204,
   205, 304) answers a logged 500.
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
-  (`/reset/:token`). Register an `onError` hook to control what is logged; the default log runs whenever no hook
-  answered.
+  (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
+  log runs only when none is registered), and a hook that throws is always logged.
 
 ## Data classes
 

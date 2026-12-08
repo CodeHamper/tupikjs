@@ -104,8 +104,8 @@ describe('secret fields on a status without a schema (#4)', () => {
   });
 });
 
-describe('onError hooks that do not handle the error (#6)', () => {
-  it('logs the error when every hook returns nothing, and a throwing hook', async () => {
+describe('onError hooks that throw (#6)', () => {
+  it('logs a throwing hook and still answers 500; a registered hook owns the error log', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const app = createApp().register(
       createModule()
@@ -122,8 +122,8 @@ describe('onError hooks that do not handle the error (#6)', () => {
     app.onError(() => undefined);
     expect((await app.fetch(request('/x'))).status).toBe(500);
     const logged = log.mock.calls.flat().map((value) => (value instanceof Error ? value.message : value));
-    expect(logged).toContain('boom');
     expect(logged).toContain('hook broke');
+    expect(logged).not.toContain('boom');
   });
 });
 

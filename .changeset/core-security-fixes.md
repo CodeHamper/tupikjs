@@ -12,7 +12,7 @@ A Standard Schema result with an empty `issues` array is a validation failure (4
 
 A response status without a schema no longer leaks `secret` fields: the secret fields of every schema of the route are removed from it.
 
-An unhandled error is logged whenever no `onError` hook answered (not only when none is registered), and an `onError` hook that throws is logged too.
+An `onError` hook that throws is now logged (it used to be swallowed). A registered hook still owns the error log, as `@tupik/pages` relies on to log only the error name and message.
 
 A non-numeric `content-length` is treated as absent, so the JSON body is read with the streaming size cap.
 
