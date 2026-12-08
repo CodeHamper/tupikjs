@@ -1,5 +1,6 @@
 // Node-only entry (`@tupik/testing/cli`): the `tupik-fuzz` command line (also `tupik fuzz`).
 import {
+  assertKnownOptions,
   choiceValue,
   loadApp,
   optionalValue,
@@ -83,6 +84,8 @@ export async function runFuzzCli(argv: readonly string[], deps: CliDeps = {}): P
       io.stdout(FUZZ_CLI_USAGE);
       return 0;
     }
+    // Every option takes a value: a misspelled one must not run the fuzzer with defaults and pass.
+    assertKnownOptions(args, 'tupik-fuzz', VALUE_FLAGS);
     const moduleSpec = requireModule(args, 0);
     const seed = integerOption(args, 'seed');
     const runs = integerOption(args, 'runs');

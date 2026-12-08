@@ -65,6 +65,23 @@ describe('@tupik/openapi — x-data-class', () => {
     expect(properties['id']).not.toHaveProperty('x-data-class');
   });
 
+  it('drops default and example values of secret fields, so a secret never lands in the document', async () => {
+    const { classify, createApp, createModule } = await import('@tupik/core');
+    const { typedSchema } = await import('./fixtures.js');
+    const keySchema = classify(typedSchema<{ apiKey: string; name: string }>({
+      type: 'object',
+      properties: {
+        apiKey: { type: 'string', default: 'sk_live_abc', examples: ['sk_live_xyz'], example: 'sk_live_old' },
+        name: { type: 'string', default: 'main' },
+      },
+    }), { apiKey: 'secret' });
+    const app = createApp().register(createModule().post('/keys', { access: 'public', schema: { body: keySchema }, handler: () => ({}) }));
+    const body = operation(generateOpenApiDocument(app), '/keys', 'post').requestBody?.content['application/json']?.schema as { properties: Record<string, Record<string, unknown>> };
+    expect(body.properties['apiKey']).toEqual({ type: 'string', 'x-data-class': 'secret' });
+    expect(body.properties['name']).toEqual({ type: 'string', default: 'main' });
+    expect(JSON.stringify(body)).not.toContain('sk_live');
+  });
+
   it('does not mutate the schema-provided JSON Schema', () => {
     generateOpenApiDocument(secureApp());
     expect(signupSchema.jsonSchema?.['properties']).toEqual({ email: { type: 'string' }, password: { type: 'string' } });

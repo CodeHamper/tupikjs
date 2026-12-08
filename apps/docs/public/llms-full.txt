@@ -2453,6 +2453,7 @@ What the document gets from each route's metadata:
 - `x-access` with the access kind (`public`, `authenticated`, `policy`, `owner`).
 - `x-data-class` on every field classified with `classify` (`pii`, `health`, `secret`), also when the response is a
   derived schema (`z.array(User)`, `User.pick(...)`, nesting): the class lives on the field schema.
+  A `secret` field loses its `default`, `examples` and `example` values, so a sample secret never reaches the document.
 - `application/problem+json` responses for the route's `errors` and its access denials (401/403/404), with a
   `code` enum per status.
 
@@ -2469,7 +2470,7 @@ npx tupik fuzz ./dist/app.js        # runs tupik-fuzz from @tupik/testing
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and, with
 `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
-`--disable rule,...`. `tupik data-map` lists per route the classified fields it receives and returns, merged with
+`--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored. `tupik data-map` lists per route the classified fields it receives and returns, merged with
 purpose and legal basis from `--config` (`{ "defaults": {...}, "routes": { "POST /users": { "purpose", "legalBasis",
 "retention", "notes" } } }`); `--strict` fails while a route lacks them. A config key that matches no route (a typo) is listed under "Config entries
 without a route" in the report and in the JSON (`unmatchedConfig`).

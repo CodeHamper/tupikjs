@@ -77,6 +77,16 @@ describe('tupik audit', () => {
     expect(await runTupikCli(['audit', './app.mjs', '--disable', 'nope'], harness().deps)).toBe(2);
     expect(await runTupikCli(['audit'], harness().deps)).toBe(2);
   });
+
+  it('rejects unknown or misplaced options instead of ignoring them (a typo must not pass CI)', async () => {
+    const h = harness();
+    expect(await runTupikCli(['audit', './app.mjs', '--fail-onn', 'warning'], h.deps)).toBe(2);
+    expect(h.lines[0]).toBe('error: unknown option --fail-onn for "audit"');
+    expect(await runTupikCli(['audit', './app.mjs', '--strict'], harness().deps)).toBe(2);
+    expect(await runTupikCli(['data-map', './app.mjs', '--stict'], harness().deps)).toBe(2);
+    expect(await runTupikCli(['data-map', './app.mjs', '--fail-on', 'error'], harness().deps)).toBe(2);
+    expect(await runTupikCli(['contract', 'check', './app.mjs', '--baseline', 'c.json', '--fail-on', 'error'], harness().deps)).toBe(2);
+  });
 });
 
 describe('tupik data-map', () => {
