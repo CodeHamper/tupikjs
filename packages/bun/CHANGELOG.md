@@ -1,5 +1,12 @@
 # @tupik/bun
 
+## 1.5.4
+
+### Patch Changes
+
+- Updated dependencies [6a0383f]
+  - @tupik/core@1.5.4
+
 ## 1.5.3
 
 ### Patch Changes

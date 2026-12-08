@@ -1,5 +1,15 @@
 # @tupik/testing
 
+## 1.5.4
+
+### Patch Changes
+
+- 8f296cb: `tupik-fuzz` (and `tupik fuzz`) refuses an unknown option with exit 2, like the `@tupik/openapi` commands, instead of ignoring it: a misspelled `--principals` no longer runs the fuzzer anonymously and passes.
+- Updated dependencies [6a0383f]
+- Updated dependencies [8f296cb]
+  - @tupik/core@1.5.4
+  - @tupik/openapi@1.5.4
+
 ## 1.5.3
 
 ### Patch Changes
