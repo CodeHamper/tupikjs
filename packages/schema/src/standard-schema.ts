@@ -42,6 +42,8 @@ export function isStandardSchema(value: unknown): value is StandardSchemaV1 {
 /**
  * Runs a Standard Schema validator, normalizing synchronous and asynchronous
  * results into a single discriminated union with JSON Pointer issue paths.
+ * Any result with `issues` defined is a failure (per the spec), even an empty
+ * list: it then yields one generic issue at the base pointer.
  */
 export async function validateSchema<TOutput>(
   schema: StandardSchemaV1<unknown, TOutput>,
@@ -55,9 +57,13 @@ export async function validateSchema<TOutput>(
   }
 
   const base = normalizePointer(options?.pointer);
+  const issues = Array.isArray(result.issues) ? result.issues : [];
+  if (issues.length === 0) {
+    return { success: false, issues: [{ pointer: base, message: 'is invalid' }] };
+  }
   return {
     success: false,
-    issues: result.issues.map((issue) => ({
+    issues: issues.map((issue) => ({
       pointer: appendPath(base, issue.path),
       message: issue.message,
     })),

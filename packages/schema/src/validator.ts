@@ -30,6 +30,7 @@ export interface ProblemDetails {
 export interface ProblemOptions {
   readonly type?: string;
   readonly title?: string;
+  /** HTTP status, 400 to 599; any other value (or none) becomes 400. */
   readonly status?: number;
   readonly detail?: string;
   readonly instance?: string;
@@ -71,6 +72,7 @@ export async function validateRoute(
   );
 
   const issues: SchemaIssue[] = [];
+  let failed = false;
   for (let index = 0; index < FIELDS.length; index += 1) {
     const field = FIELDS[index];
     const result = results[index];
@@ -79,11 +81,12 @@ export async function validateRoute(
     if (result.success) {
       values[field] = result.value;
     } else {
+      failed = true;
       issues.push(...result.issues);
     }
   }
 
-  if (issues.length > 0) {
+  if (failed) {
     return { success: false, issues };
   }
   return { success: true, value: values };
@@ -118,6 +121,11 @@ export function isValidationError(value: unknown): value is ValidationError {
   return value instanceof ValidationError;
 }
 
+/** Problem statuses must be client or server errors; anything else falls back to 400. */
+function problemStatus(status: number | undefined): number {
+  return status !== undefined && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 400;
+}
+
 export function toProblemDetails(
   issues: readonly SchemaIssue[],
   options?: ProblemOptions,
@@ -128,7 +136,7 @@ export function toProblemDetails(
   return {
     type: options?.type ?? VALIDATION_PROBLEM_TYPE,
     title: options?.title ?? 'Validation failed',
-    status: options?.status ?? 400,
+    status: problemStatus(options?.status),
     detail: options?.detail ?? 'The request contains ' + count + ' validation issue' + plural + '.',
     ...(options?.instance === undefined ? {} : { instance: options.instance }),
     ...(count === 0 ? {} : { errors: issues }),
