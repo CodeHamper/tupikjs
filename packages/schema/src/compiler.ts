@@ -19,7 +19,9 @@ type Encoder = (value: unknown) => string | undefined;
 /**
  * Compiles a shape into a serializer. Values that JSON.stringify would omit
  * (undefined, functions, symbols) are omitted from objects and rendered as
- * null inside arrays, matching JSON.stringify semantics.
+ * null inside arrays, matching JSON.stringify semantics. Only own enumerable
+ * properties are read. A value that does not match its shape, or that has a
+ * `toJSON` method, is handed to JSON.stringify, so no data is dropped silently.
  */
 export function compileSerializer(shape: JsonShape): (value: unknown) => string {
   const encode = compileShape(shape);
@@ -42,7 +44,7 @@ function compileShape(shape: JsonShape): Encoder {
         typeof value === 'boolean' ? (value ? 'true' : 'false') : encodeUnknown(value);
 
     case 'null':
-      return (value) => (isOmitted(value) ? undefined : 'null');
+      return (value) => (value === null ? 'null' : encodeUnknown(value));
 
     case 'unknown':
       return encodeUnknown;
@@ -50,8 +52,7 @@ function compileShape(shape: JsonShape): Encoder {
     case 'array': {
       const encodeItem = compileShape(shape.items);
       return (value) => {
-        if (isOmitted(value)) return undefined;
-        if (!Array.isArray(value)) return 'null';
+        if (!Array.isArray(value) || hasToJSON(value)) return encodeUnknown(value);
         let output = '[';
         for (let index = 0; index < value.length; index += 1) {
           if (index > 0) output += ',';
@@ -69,14 +70,16 @@ function compileShape(shape: JsonShape): Encoder {
       }));
 
       return (value) => {
-        if (isOmitted(value)) return undefined;
-        if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'null';
+        if (typeof value !== 'object' || value === null || Array.isArray(value) || hasToJSON(value)) {
+          return encodeUnknown(value);
+        }
         const record = value as Record<string, unknown>;
         let output = '{';
         let first = true;
 
         for (const entry of entries) {
-          const encoded = entry.encode(record[entry.key]);
+          const own = propertyIsEnumerable.call(record, entry.key);
+          const encoded = entry.encode(own ? record[entry.key] : undefined);
           if (encoded === undefined) continue;
           if (!first) output += ',';
           first = false;
@@ -92,9 +95,11 @@ function compileShape(shape: JsonShape): Encoder {
   }
 }
 
-/** Values JSON.stringify leaves out of an object: a property with one is omitted, an array item is `null`. */
-function isOmitted(value: unknown): boolean {
-  return value === undefined || typeof value === 'function' || typeof value === 'symbol';
+const propertyIsEnumerable = Object.prototype.propertyIsEnumerable;
+
+/** JSON.stringify serializes the result of `toJSON`, not the raw fields. */
+function hasToJSON(value: object): boolean {
+  return typeof (value as { toJSON?: unknown }).toJSON === 'function';
 }
 
 function encodeUnknown(value: unknown): string | undefined {

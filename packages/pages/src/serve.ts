@@ -1,7 +1,7 @@
 import { compileResponseShaper, schemaDataClasses } from '@tupik/core';
 import type { ClassPaths, SchemaConverter } from '@tupik/core';
 import type { ComponentType } from 'preact';
-import { assertSameOrigin, echoValues, readForm, validateForm } from './action.js';
+import { actionCoversPageAccess, assertSameOrigin, echoValues, readForm, validateForm } from './action.js';
 import { withLayouts } from './layouts.js';
 import type { Layout, LayoutPage, Page, PageContext, FormState } from './page.js';
 import { isActionError, layoutHead } from './page.js';
@@ -99,16 +99,20 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
 
   const action = page.action;
   if (action === undefined) return { render };
+  // A looser action access must not show the page (and its loader data) to a caller the page itself would refuse.
+  const rejected: (ctx: PageContext, status: number, form: FormState) => Promise<Response> = actionCoversPageAccess(page.access, action.access)
+    ? render
+    : (_ctx, status, form) => Promise.resolve(Response.json({ code: 'INVALID_FORM', errors: form.errors }, { status }));
   const post = async (ctx: PageContext): Promise<Response> => {
     const request = ctx.req as Request;
     assertSameOrigin(request, settings.origins);
     const fields = await readForm(request, settings.formLimit);
     const values = (): Record<string, string> => echoValues(action.input, fields);
     const checked = await validateForm(action.input, fields);
-    if ('errors' in checked) return render(ctx, 422, { errors: checked.errors, values: values() });
+    if ('errors' in checked) return rejected(ctx, 422, { errors: checked.errors, values: values() });
     const result = await action.handle(ctx, checked.value as never);
     if (result instanceof Response) return result;
-    if (isActionError(result)) return render(ctx, result.status, { errors: result.errors, values: values() });
+    if (isActionError(result)) return rejected(ctx, result.status, { errors: result.errors, values: values() });
     // Post, redirect, get: a reload does not post the form again.
     const url = new URL(request.url);
     return ctx.redirect(url.pathname.replace(/^\/+/, '/') + url.search, 303);

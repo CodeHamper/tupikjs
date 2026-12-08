@@ -2676,7 +2676,10 @@ const pages = createPages({
   `meta`, `styles` and `links` accumulate in order (global, outer layouts, inner layouts, page); a repeated meta key
   keeps the later value in place, a repeated style URL is dropped, and a link with the same `rel` and `href` is
   replaced by the later one in place. `scripts` remains global-only.
-- `scripts` is only accepted here, because it is application code rather than page data.
+- `scripts` is only accepted here, because it is application code rather than page data. Inline scripts get `</` and
+  `<!--` escaped, so they cannot close the tag or swallow the rest of the page.
+- A custom `createPages({ document })` receives `head` and `htmlAttrs` already escaped, but `title` and `lang` as raw
+  text: write them with `escapeHtml(parts.title)`, since a title can come from loader props.
 
 ## CSS in an app
 
@@ -2756,6 +2759,10 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 
 - SSR output plus a small hydration call; **pages without islands ship no island JavaScript** (only `assets.always`).
 - Island props must be plain JSON; `children` cannot be passed; secrets are already cut before props reach an island.
+- Islands cannot nest: an island rendered inside another throws on the server, because each one hydrates as its own
+  root. Render the inner one next to it, or use its plain component (`Inner.component`) inside the outer island.
+- A lazy island module that fails to load is logged with `console.warn` and its island stays static; the others still
+  hydrate. Overlapping `hydrateIslands` calls hydrate each element once.
 - `assets.scripts` (client entry) is added only to pages that rendered an island; `styles` always; `always` always.
 
 ## Layouts and error pages
@@ -2786,7 +2793,8 @@ export default defineLayout(Main, {
 - A `_layout.tsx` without a `defineLayout` default export is a plain shared component and is not applied.
 - `pages/_404.tsx` renders for `notFound()` in a loader or action and, with `app.register(pages).notFound(pages.notFound)`,
   for unknown URLs a browser asks for (`Accept: text/html`). API clients still get the JSON 404.
-- `pages/_500.tsx` renders when a page throws. The error is logged; its message never reaches the HTML.
+- `pages/_500.tsx` renders when a page throws. The error is logged as `name: message` only (the stack too with
+  `dev`), never the whole error object; its message never reaches the HTML.
 - Error pages are static pages (no `load`).
 
 ## Forms
@@ -2815,6 +2823,11 @@ export default definePage({
 - `input` validates the fields first. On failure the page renders again with **422** and
   `form: { errors, values }`; `values` never holds fields marked `secret` (passwords).
 - `handle` returns a `Response`, `actionError(errors, status = 422)`, or nothing for a **303** back to the page.
+- An `action.access` looser than the page `access` (a `'public'` action on an `'authenticated'` page, or any rule the
+  package cannot prove covers the page one) never re-renders the page: a rejected post answers
+  `{ code: 'INVALID_FORM', errors }` as JSON with the status, so the loader does not run for a caller the page would
+  refuse. The same rule, a public page, or an authenticated page with an action that requires a principal still
+  re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
 
 ## Navigation
@@ -2912,7 +2925,8 @@ the small built-in Markdown renderer.
 The built-in renderer covers paragraphs, headings, emphasis, inline and fenced code, links, images, flat lists,
 blockquotes and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup in
 cells). A `|` inside a cell, for example in code, is written `\|`, as in GFM. Raw HTML is always escaped, and link and
-image URLs accept only `http(s):`, `mailto:`, `#` and relative paths; anything else renders as text.
+image URLs accept only `http(s):`, `mailto:`, `#` and relative paths; anything else renders as text. It is safe on
+user input: blockquotes nest at most 32 levels (deeper `>` stay as text) and inline parsing runs in linear time.
 
 Entries always carry `toc`, and headings get unique ASCII ids (accents removed, `-2`, `-3` after a repeat):
 
@@ -3169,6 +3183,13 @@ console.log(await validateSchema(positive, -1, { pointer: '/body' }));
 | `ValidationError`, `toProblemDetails`, `problemResponse` | RFC 9457 problem details (`VALIDATION_PROBLEM_TYPE`) |
 | `compileSerializer(shape)` | Precompiled JSON serializer for a known shape |
 | `fromAjv(validate)` / `fromTypeBox(compiled)` / `fromTypia(validate)` | Precompiled validators as synchronous Standard Schema (no `await` in the engine) |
+
+Notes:
+
+- A validator result with `issues` set is a failure even when the list is empty; it is reported as one `is invalid` issue.
+- `fromAjv` only accepts synchronous Ajv validators: one compiled from an `$async` schema throws instead of accepting every input.
+- The problem `status` must be 400 to 599; any other value becomes 400.
+- `compileSerializer` reads only own enumerable properties. A value with `toJSON`, or one that does not match its shape, is passed to `JSON.stringify`, so no data is dropped.
 
 ## License
 

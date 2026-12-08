@@ -228,7 +228,8 @@ export function createPages(options: PagesOptions): PagesModule {
       return Response.json({ code: 'NOT_FOUND', message: 'Not found' }, { status: 404 });
     }
     // A module hook turns off the engine's own log, so log here as it would.
-    console.error(`[tupik] ${ctx.req.method} ${new URL(ctx.req.url).pathname} failed:`, error);
+    // Name and message only: the error object can carry request data or secrets. The stack is kept in dev.
+    console.error(`[tupik] ${ctx.req.method} ${new URL(ctx.req.url).pathname} failed: ${describeError(error, settings.dev)}`);
     if (serverErrorPage === undefined || !html) return undefined;
     return serverErrorPage.render(ctx as unknown as PageContext, 500);
   });
@@ -238,6 +239,13 @@ export function createPages(options: PagesOptions): PagesModule {
       ? notFoundPage.render(ctx, 404)
       : Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 });
   return Object.assign(module as unknown as ModuleBuilder, { notFound: notFound as never });
+}
+
+/** `Name: message` of a thrown value, with the stack when `withStack`; never its other properties. */
+function describeError(error: unknown, withStack: boolean): string {
+  if (!(error instanceof Error)) return typeof error;
+  if (withStack && error.stack !== undefined) return error.stack;
+  return `${error.name}: ${error.message}`;
 }
 
 /** A browser navigation asks for HTML; API clients and fetch calls do not. */

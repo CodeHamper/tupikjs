@@ -45,6 +45,13 @@ console.log(await validateSchema(positive, -1, { pointer: '/body' }));
 | `compileSerializer(shape)` | Precompiled JSON serializer for a known shape |
 | `fromAjv(validate)` / `fromTypeBox(compiled)` / `fromTypia(validate)` | Precompiled validators as synchronous Standard Schema (no `await` in the engine) |
 
+Notes:
+
+- A validator result with `issues` set is a failure even when the list is empty; it is reported as one `is invalid` issue.
+- `fromAjv` only accepts synchronous Ajv validators: one compiled from an `$async` schema throws instead of accepting every input.
+- The problem `status` must be 400 to 599; any other value becomes 400.
+- `compileSerializer` reads only own enumerable properties. A value with `toJSON`, or one that does not match its shape, is passed to `JSON.stringify`, so no data is dropped.
+
 ## License
 
 MIT

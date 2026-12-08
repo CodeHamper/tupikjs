@@ -47,9 +47,17 @@ export type AjvValidateLike<T> = ((data: unknown) => data is T) & {
   errors?: readonly { readonly instancePath: string; readonly message?: string }[] | null;
 };
 
+/**
+ * Only synchronous Ajv validators are supported: one compiled from a `$async`
+ * schema returns a Promise, which throws here instead of accepting every input.
+ */
 export function fromAjv<T>(validate: AjvValidateLike<T>): StandardSchemaV1<unknown, T> {
   return standard('ajv', (value) => {
-    if (validate(value)) return { value };
+    const valid: unknown = validate(value);
+    if (valid === true) return { value: value as T };
+    if (typeof (valid as { then?: unknown } | null)?.then === 'function') {
+      throw new TypeError('fromAjv: async Ajv validators ($async schemas) are not supported');
+    }
     return failure((validate.errors ?? []).map((error) => ({ message: error.message ?? 'is invalid', path: pointerPath(error.instancePath) })));
   });
 }
