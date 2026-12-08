@@ -157,3 +157,24 @@
   .icon-explorer__spotlight { position: static; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; }
   .icon-explorer__spotlight > :not(.icon-explorer__preview, .icon-explorer__selected) { grid-column: 1 / -1; }
 }
+
+/* Índice /packages/: atalhos para a seção de cada grupo, logo abaixo do herói. */
+.package-groups-nav {
+  padding-bottom: 1rem;
+}
+.package-groups-nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.package-groups-nav__link {
+  text-decoration: none;
+}
+.package-groups-nav__link:hover,
+.package-groups-nav__link:focus-visible {
+  border-color: var(--tk-primary);
+}
+.package-groups-nav__count {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+}

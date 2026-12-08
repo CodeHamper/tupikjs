@@ -4,6 +4,7 @@ import { PACKAGES_PATH } from '@site-data/package-pages';
 import { catalogGroups } from '@site-data/package-pages/catalog';
 import { CatalogGrid } from '../../components/landing/CatalogGrid.js';
 import { LandingHero } from '../../components/landing/LandingHero.js';
+import { PackageGroupNav } from '../../components/packages/PackageGroupNav.js';
 import { pageHead } from '../../lib/head.js';
 
 const TITLE = l('Tupik packages', 'Pacotes Tupik');
@@ -22,14 +23,15 @@ function PackagesHome() {
           'Each package works on its own and installs from npm. Open one to see what it does better and how it looks in code.',
           'Cada pacote funciona sozinho e instala pelo npm. Abra um para ver o que ele faz melhor e como fica no código.',
         )}
-        primary={{ label: l('See the packages', 'Ver os pacotes'), href: '#packages' }}
+        primary={{ label: l('See the packages', 'Ver os pacotes'), href: `#${catalogGroups[0]!.id}` }}
         secondary={{ label: l('Read the docs', 'Ler a documentação'), href: '/docs/' }}
         install="npm create tupik@latest"
       />
+      <PackageGroupNav groups={catalogGroups} />
       {catalogGroups.map(({ id, title, href, items }, index) => (
         <CatalogGrid
           key={id}
-          {...(index === 0 ? { id: 'packages' } : {})}
+          id={id}
           muted={index % 2 === 1}
           heading={{ eyebrow: l('Packages', 'Pacotes'), title }}
           items={items}

@@ -59,3 +59,8 @@ export const catalogGroups: readonly CatalogGroup[] = GROUPS.map(({ id, title, h
       .map((landing) => ({ name: landing.name, text: landing.tagline, href: packagePath(landing.slug), code: landing.install, badge: badge(landing.name) })),
   ],
 }));
+
+/** Grupo do índice em que o pacote entra, para a seção "Mais em <grupo>" da landing. */
+export function catalogGroupOf(name: string): CatalogGroup | undefined {
+  return catalogGroups.find((group) => group.items.some((item) => item.name === name));
+}

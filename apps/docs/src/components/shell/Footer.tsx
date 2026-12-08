@@ -2,13 +2,14 @@ import { REPO_URL } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
 import { FooterBuiltWith } from './FooterBuiltWith.js';
 import { FooterBrand, FooterGuides, FooterProject } from './FooterColumns.js';
+import { FooterPackages } from './FooterPackages.js';
 import { T } from './T.js';
 
 export interface FooterProps {
   readonly context?: 'docs' | 'showcase';
 }
 
-/** Site footer: brand, guide links, project links and the origin bar. */
+/** Site footer: brand, packages, guide links, project links and the origin bar. */
 export function Footer({ context = 'docs' }: FooterProps) {
   const showcase = context === 'showcase';
   return (
@@ -22,6 +23,7 @@ export function Footer({ context = 'docs' }: FooterProps) {
 
       <div class="site-footer__inner">
         <FooterBrand showcase={showcase} />
+        <FooterPackages />
         <FooterGuides showcase={showcase} />
         <FooterProject showcase={showcase} />
       </div>

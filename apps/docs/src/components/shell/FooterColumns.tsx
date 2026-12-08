@@ -1,6 +1,6 @@
 import { footerDocs } from '@site-data/docs';
 import { REPO_URL, SITE_URL, VERSION } from '@site-data/site';
-import { AGENT_LINKS, LEARN_LINKS, LinkList, PACKAGE_LINKS } from './FooterLinks.js';
+import { AGENT_LINKS, LEARN_LINKS, LinkList } from './FooterLinks.js';
 import { Mascot } from './Mascot.js';
 import { T } from './T.js';
 
@@ -124,10 +124,6 @@ export function FooterProject({ showcase }: FooterColumnProps) {
     return (
       <div class="site-footer__project">
         <p class="site-footer__label">
-          <T en="Packages" pt="Pacotes" />
-        </p>
-        <LinkList links={PACKAGE_LINKS} />
-        <p class="site-footer__label">
           <T en="For agents" pt="Para agentes" />
         </p>
         <LinkList links={AGENT_LINKS} />
@@ -149,12 +145,11 @@ export function FooterProject({ showcase }: FooterColumnProps) {
           </a>
         </li>
         <li>
-          <a href="/packages/">
-            <T en="Packages" pt="Pacotes" />
+          <a href={REPO_URL}>
+            github.com/<wbr />
+            CodeHamper/<wbr />
+            tupikjs
           </a>
-        </li>
-        <li>
-          <a href={REPO_URL}>github.com/CodeHamper/tupikjs</a>
           <span class="site-footer__note">
             <T en="(source code)" pt="(código-fonte)" />
           </span>
