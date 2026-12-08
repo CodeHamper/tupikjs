@@ -28,6 +28,21 @@ const templates: readonly { file: string; title: Localized; description: Localiz
     title: l('Blog post', 'Artigo de blog'),
     description: l('Article with prose, quotes, code, a sticky table of contents and a newsletter.', 'Artigo com texto corrido, citações, código, índice lateral e boletim.'),
   },
+  {
+    file: 'verify.html',
+    title: l('Verify', 'Verificação'),
+    description: l('Code screen next to the sign-in: code slots, a resend timer and a link to change the e-mail.', 'Tela do código ao lado do login: casas do código, contagem para reenviar e link para trocar o e-mail.'),
+  },
+  {
+    file: 'account.html',
+    title: l('Account', 'Conta'),
+    description: l('Profile, security with sessions and password, and notification settings.', 'Perfil, segurança com sessões e senha, e configurações de avisos.'),
+  },
+  {
+    file: 'inbox.html',
+    title: l('Inbox', 'Caixa de entrada'),
+    description: l('Messages and notifications, with the conversation list above the thread on small screens.', 'Mensagens e notificações, com a lista de conversas acima da conversa em telas pequenas.'),
+  },
 ];
 
 const card = (lang: 'en' | 'pt-BR'): string =>
@@ -59,8 +74,8 @@ const page: UiDocPage = {
   order: 4,
   title: l('Templates', 'Templates'),
   description: l(
-    'Five complete pages (landing, dashboard, sign in, settings, blog post) in English and Portuguese.',
-    'Cinco páginas completas (landing, painel, entrar, configurações, artigo) em inglês e português.',
+    'Eight complete pages (landing, dashboard, sign in, verify, settings, account, inbox, blog post) in English and Portuguese.',
+    'Oito páginas completas (landing, painel, entrar, verificação, configurações, conta, caixa de entrada, artigo) em inglês e português.',
   ),
   sections: [
     {
