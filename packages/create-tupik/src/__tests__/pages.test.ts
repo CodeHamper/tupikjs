@@ -52,9 +52,9 @@ const COMMON_FILES = [
 
 /** Theme-specific data page (`access` + `props` + `load`), its secret field and the islands the theme ships. */
 const THEME_FILES: Readonly<Record<PagesTheme, { dataPage: string; islands: readonly string[]; secret: string }>> = {
-  landing: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx'], secret: "apiKey: 'secret'" },
-  blog: { dataPage: 'src/pages/posts/[slug].tsx', islands: ['src/islands/LikeButton.tsx'], secret: "editorNotes: 'secret'" },
-  docs: { dataPage: 'src/pages/docs/[...path].tsx', islands: ['src/islands/Helpful.tsx'], secret: "internalNotes: 'secret'" },
+  landing: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx', 'src/islands/ThemeToggle.tsx'], secret: "apiKey: 'secret'" },
+  blog: { dataPage: 'src/pages/posts/[slug].tsx', islands: ['src/islands/CopyLink.tsx', 'src/islands/ReadingProgress.tsx'], secret: "authorNote: 'secret'" },
+  docs: { dataPage: 'src/pages/docs/[...path].tsx', islands: ['src/islands/Helpful.tsx', 'src/islands/Search.tsx'], secret: "internalNotes: 'secret'" },
   dashboard: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx'], secret: "apiKey: 'secret'" },
 };
 
