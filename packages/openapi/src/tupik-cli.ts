@@ -1,6 +1,7 @@
 import { auditApp, AUDIT_RULES, auditToSarif, formatAuditText, shouldFail } from './audit.js';
 import type { AuditFailOn, AuditReport, AuditRuleId } from './audit.js';
 import { runContractCommand } from './contract-cli.js';
+import { runRequest, runRoutes } from './inspect-cli.js';
 import {
   assertKnownOptions,
   choiceValue,
@@ -32,6 +33,10 @@ export const TUPIK_CLI_USAGE = [
   '      [--baseline <contract.json>] [--disable <rule,...>] [--rate-limit-tag <tag>]',
   '  data-map <module>   personal data map (LGPD/GDPR) as Markdown (+ JSON with --out)',
   '      [--config <file>] [--out <file.md>] [--format markdown|json] [--strict]',
+  '  routes <module>     every route with its access rule, auth, sensitive data and tags',
+  '      [--format text|json]',
+  '  request <module> <METHOD> <path>   calls the app in this process (no server, no port)',
+  '      [--header "name: value"]... [--body <json>|@file.json]; prints { status, headers, body } as JSON',
   '  contract snapshot|check ...   same as tupik-contract',
   '  fuzz, lint          run tupik-fuzz (@tupik/testing) / tupik-lint (@tupik/lint)',
   '',
@@ -41,7 +46,7 @@ export const TUPIK_CLI_USAGE = [
   '2 usage, 3 error.',
 ].join('\n');
 
-const VALUE_FLAGS = new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag', 'config']);
+const VALUE_FLAGS = new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag', 'config', 'header', 'body']);
 const FAIL_ON: readonly AuditFailOn[] = ['error', 'warning', 'note', 'none'];
 
 /** Commands provided by other packages, run as `tupik-<command>`. */
@@ -115,11 +120,13 @@ const dataMap: CommandRunner = async (io, args) => {
 
 const contract: CommandRunner = (io, args) => runContractCommand(io, args.positionals.slice(1), args.options);
 
-const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, 'data-map': dataMap, contract };
+const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, 'data-map': dataMap, contract, routes: runRoutes, request: runRequest };
 /** Options of the commands run here (`contract` checks its own, per subcommand); any other one is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   audit: new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag']),
   'data-map': new Set(['config', 'out', 'format', 'strict']),
+  routes: new Set(['format']),
+  request: new Set(['header', 'body']),
 };
 
 async function defaultSpawn(command: string, args: readonly string[]): Promise<number> {
@@ -142,7 +149,7 @@ async function runExternal(io: ResolvedCliDeps, spawn: NonNullable<TupikCliDeps[
 }
 
 /**
- * `tupik` entry point: `audit`, `data-map` and `contract` run here; `fuzz`
+ * `tupik` entry point: `audit`, `data-map`, `routes`, `request` and `contract` run here; `fuzz`
  * and `lint` run the `tupik-<command>` binary of their package. Never throws.
  */
 export async function runTupikCli(argv: readonly string[], deps: TupikCliDeps = {}): Promise<number> {

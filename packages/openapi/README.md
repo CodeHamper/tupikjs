@@ -46,7 +46,15 @@ npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
 npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md
 npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
 npx tupik fuzz ./dist/app.js        # runs tupik-fuzz from @tupik/testing
+npx tupik routes src/app.ts --format json
+npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":"a@b.c"}'
 ```
+
+`tupik routes` lists every route with its access rule, auth level, sensitive data and tags (`--format text|json`).
+`tupik request` calls `app.fetch` in the same process, with no server and no port, and prints
+`{ status, headers, body }` as JSON (exit `0` for any answer; `--header` repeats; `--body` takes JSON or `@file.json`).
+Both are made for coding agents: they read the app as it is without starting it.
+The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is loaded as a file, anything else as a package.
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and, with
