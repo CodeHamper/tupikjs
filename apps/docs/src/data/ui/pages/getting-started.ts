@@ -1,9 +1,16 @@
 import { l } from '../../i18n';
 import type { UiDocPage } from '../types';
-import { UI_CDN_RANGE, UI_PACKAGE_VERSION, uiCdn } from '../shared';
+import { pinnedUiFile } from '../../../lib/ui-integrity';
+import { UI_CDN_RANGE, uiCdn } from '../shared';
 
 const CSS = uiCdn('ui.min.css');
 const JS = uiCdn('ui.js');
+const PINNED_CSS = pinnedUiFile('ui.min.css');
+const PINNED_JS = pinnedUiFile('ui.js');
+
+/** Em produção: versão exata e SRI, para o navegador recusar um arquivo diferente do publicado. */
+const PINNED_SNIPPET = `<link rel="stylesheet" href="${PINNED_CSS.href}" integrity="${PINNED_CSS.integrity}" crossorigin="anonymous">
+            <script src="${PINNED_JS.href}" integrity="${PINNED_JS.integrity}" crossorigin="anonymous" defer></script>`;
 
 /** Pacotes opcionais, na ordem em que aparecem. */
 const OPTIONAL_PACKAGES = [
@@ -42,11 +49,17 @@ const page: UiDocPage = {
 
             ### From the CDN
 
-            jsDelivr serves the files straight from npm, minified. \`@${UI_CDN_RANGE}\` gets fixes without breaking changes; in production, pin the exact version (\`@tupik/ui@${UI_PACKAGE_VERSION}\`).
+            jsDelivr serves the files straight from npm, minified. \`@${UI_CDN_RANGE}\` gets fixes without breaking changes:
 
             \`\`\`html
             <link rel="stylesheet" href="${CSS}">
             <script src="${JS}" defer></script>
+            \`\`\`
+
+            In production, pin the exact version and add the integrity hash, so the browser refuses a file that differs from the published one:
+
+            \`\`\`html
+            ${PINNED_SNIPPET}
             \`\`\`
 
             ### From npm
@@ -69,11 +82,17 @@ const page: UiDocPage = {
 
             ### Pelo CDN
 
-            O jsDelivr serve os arquivos direto do npm, já minificados. \`@${UI_CDN_RANGE}\` recebe correções sem mudança que quebre; em produção, fixe a versão exata (\`@tupik/ui@${UI_PACKAGE_VERSION}\`).
+            O jsDelivr serve os arquivos direto do npm, já minificados. \`@${UI_CDN_RANGE}\` recebe correções sem mudança que quebre:
 
             \`\`\`html
             <link rel="stylesheet" href="${CSS}">
             <script src="${JS}" defer></script>
+            \`\`\`
+
+            Em produção, fixe a versão exata e use o hash de integridade, para o navegador recusar um arquivo diferente do publicado:
+
+            \`\`\`html
+            ${PINNED_SNIPPET}
             \`\`\`
 
             ### Pelo npm

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import uiPackage from '@tupik/ui/package.json';
 import { UI_CDN_RANGE, uiCdn } from '../src/data/ui/shared.js';
+import { pinnedUiFile } from '../src/lib/ui-integrity.js';
 
 const DATA = new URL('../src/data/', import.meta.url).pathname;
 
@@ -24,5 +25,11 @@ describe('UI files on the public CDN', () => {
     for (const file of dataFiles(DATA)) {
       expect(readFileSync(file, 'utf8'), file).not.toMatch(/tupik\.org\/ui\/assets\/[\w.-]+\.(css|js)\b/);
     }
+  });
+
+  it('pins the exact installed version with a sha384 integrity hash', () => {
+    const pinned = pinnedUiFile('ui.min.css');
+    expect(pinned.href).toBe(`https://cdn.jsdelivr.net/npm/@tupik/ui@${uiPackage.version}/dist/ui.min.css`);
+    expect(pinned.integrity).toMatch(/^sha384-[A-Za-z0-9+/]{64}$/);
   });
 });
