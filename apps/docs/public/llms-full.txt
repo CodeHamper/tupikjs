@@ -3021,13 +3021,14 @@ export const posts = defineCollection({
   schema: classify(z.object({ title: z.string(), date: z.string(), reviewer: z.string() }), { reviewer: 'secret' }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
-posts.all(); // [{ slug, data, html }]; posts.get('hello')
+posts.all(); // [{ slug, data, body, html, toc }]; posts.get('hello')
 ```
 
 Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reach `schema` as written, while `yes`,
 `no` and dates such as `2026-12-09` stay strings. Explicit tags, non-string keys, `.inf`/`.nan` and more than 20
 aliases (`*name`) are refused. It is validated and cut to `schema` like page props (`secret` never leaves); every file
-is parsed once at startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`.
+is parsed once at startup and a bad one fails with its name. `body` is the Markdown as written, without the frontmatter and with line endings as `\n`, for a
+`.md` copy of the page or an `llms-full.txt`; it is raw text, so escape it before putting it in HTML. `draft: true` entries are skipped unless `drafts: true`.
 `render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut
 silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
 `'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass

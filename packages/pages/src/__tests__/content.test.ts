@@ -159,6 +159,16 @@ describe('defineCollection', () => {
     expect(posts.get('nope')).toBeUndefined();
   });
 
+  it('keeps the Markdown body without the frontmatter, with or without a custom renderer', () => {
+    const source = '---\r\ntitle: Raw\r\n---\r\n# Hi\r\n\r\n<details>x</details>';
+    const builtIn = defineCollection({ schema: postSchema, files: { 'raw.md': source } });
+    const custom = defineCollection({ schema: postSchema, files: { 'raw.md': source }, render: () => '<p>custom</p>' });
+
+    expect(builtIn.get('raw')?.body).toBe('# Hi\n\n<details>x</details>');
+    expect(builtIn.get('raw')?.html).not.toContain('<details>');
+    expect(custom.get('raw')?.body).toBe('# Hi\n\n<details>x</details>');
+  });
+
   it('leaves drafts out unless asked', () => {
     expect(defineCollection({ schema: postSchema, files }).get('d-draft')).toBeUndefined();
     expect(defineCollection({ schema: postSchema, files, drafts: true }).get('d-draft')?.data['title']).toBe('Draft');

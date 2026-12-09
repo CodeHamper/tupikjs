@@ -9,11 +9,13 @@ export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontma
 export { renderMarkdown, renderMarkdownWithToc } from './markdown.js';
 export type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
-/** One content file: its slug (from the file name), the frontmatter after schema and cut, and the body as HTML. */
+/** One content file: its slug (from the file name), the frontmatter after schema and cut, the Markdown body and its HTML. */
 export interface Entry<TData> {
   readonly slug: string;
   readonly data: TData;
   readonly html: string;
+  /** The Markdown body as written, without the frontmatter block. Raw text: escape it before putting it in HTML. */
+  readonly body: string;
   /** Headings of the rendered body; ids are always computed, and the HTML uses them unless `headingIds: false`. Empty when a custom `render` returns a string, unless it returns its own `toc`. */
   readonly toc: readonly MarkdownHeading[];
 }
@@ -137,7 +139,7 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
     }
     const entryData = cut as OutputOf<TSchema>;
     const document = render !== undefined ? customDocument(render(body, { slug, data: entryData })) : renderMarkdownWithToc(body, options.markdown);
-    entries.set(slug, { slug, data: entryData, html: document.html, toc: document.toc });
+    entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
   }
   const sorted = [...entries.values()].sort(compareEntries);
   return {

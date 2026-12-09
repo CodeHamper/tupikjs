@@ -133,7 +133,7 @@ export const posts = defineCollection({
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
 
-posts.all(); // «[{ slug, data, html }], drafts left out|[{ slug, data, html }], rascunhos de fora»`;
+posts.all(); // «[{ slug, data, body, html, toc }], drafts left out|[{ slug, data, body, html, toc }], rascunhos de fora»`;
 
 export const imageSnippet = `import { cloudflareImages, Image } from '@tupik/pages/image';
 
