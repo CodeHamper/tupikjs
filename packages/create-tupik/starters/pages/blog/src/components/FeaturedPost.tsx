@@ -9,7 +9,7 @@ export function FeaturedPost({ post }: { readonly post: PostSummary }) {
     <article class="card card-interactive card-spacious">
       <div class="grid grid-cols-1 gap-8 md:grid-cols-2 md:items-center">
         <Cover src={post.cover} alt={post.coverAlt} priority />
-        <div class="stack stack-sm min-w-0">
+        <div class="card-body stack stack-sm min-w-0">
           <span class="eyebrow">Latest</span>
           <TagBadges tags={post.tags.slice(0, 2)} />
           <h2 class="headline">
