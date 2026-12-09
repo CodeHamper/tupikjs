@@ -74,13 +74,16 @@ export function ActionsShowcase() {
         </div>
       </Panel>
 
-      <Panel id="avatars-title" title="Avatars and people" description="avatar.css: sizes, tones, square, status dot, avatar-group, person.">
+      <Panel id="avatars-title" title="Avatars and people" description="avatar.css: sizes xs to 2xl, tones, square, status dot, avatar-group, person.">
         <div class="stack">
           <div class="cluster">
             <Avatar name="Carla Souza" size="xs" />
             <Avatar name="Rafael Mendes" size="sm" tone="accent" />
             <Avatar name="Júlia Prado" size="lg" tone="neutral" />
             <Avatar name="Marina Alves" size="sm" online />
+            <span class="avatar avatar-xs">MA</span>
+            <span class="avatar avatar-xl">CS</span>
+            <span class="avatar avatar-2xl">RM</span>
           </div>
           <div class="avatar-group" role="group" aria-label="Team">
             <span class="avatar avatar-sm">CS</span>
