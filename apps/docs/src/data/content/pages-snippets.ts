@@ -138,3 +138,35 @@ posts.all(); // «[{ slug, data, html }], drafts left out|[{ slug, data, html }]
 export const imageSnippet = `import { cloudflareImages, Image } from '@tupik/pages/image';
 
 <Image src="/hero.jpg" alt="Team at work" width={1200} height={600} widths={[480, 800, 1200]} loader={cloudflareImages()} priority />;`;
+
+export const renderSnippet = `import { defineCollection } from '@tupik/pages/content';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import rehypeSanitize from 'rehype-sanitize';
+import rehypeStringify from 'rehype-stringify';
+import { remarkPronunciation } from './remark-pronunciation'; // «your plugin|seu plugin»
+
+export const lessons = defineCollection({
+  schema, // «declares pronunciation: z.record(z.string(), z.string())|declara pronunciation: z.record(z.string(), z.string())»
+  files,
+  unknownFields: 'error',
+  render: (body, { data }) =>
+    String(
+      unified()
+        .use(remarkParse)
+        .use(remarkPronunciation, { words: data.pronunciation })
+        .use(remarkRehype)
+        .use(rehypeSanitize)
+        .use(rehypeStringify)
+        .processSync(body),
+    ),
+});`;
+
+export const headersSnippet = `createPages({
+  pages,
+  headers: {
+    'Content-Security-Policy': "default-src 'self'",
+    'X-Content-Type-Options': 'nosniff',
+  },
+});`;

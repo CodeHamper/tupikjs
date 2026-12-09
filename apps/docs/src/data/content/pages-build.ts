@@ -1,0 +1,167 @@
+import { l } from '../i18n';
+import { code, list, p, section, table, type GuideSection } from '../guide-blocks';
+import * as snippet from './pages-snippets';
+
+/** Build estático, cabeçalhos, deploy e estabilidade do @tupik/pages, espelho do README. */
+
+export const pagesBuildSections: readonly GuideSection[] = [
+  section(
+    l('Static pages and the dev panel', 'Páginas estáticas e o painel do dev'),
+    code(snippet.prerenderSnippet, 'src/pages/blog/[slug].tsx'),
+    p(
+      'After <code>vite build</code>, each page with <code>prerender</code> is rendered to <code>dist/client/&lt;path&gt;/index.html</code>, served by <code>withStatic</code> or Workers Assets before the app. Only public pages can be prerendered, because a static file has no access check.',
+      'Depois do <code>vite build</code>, cada página com <code>prerender</code> vira <code>dist/client/&lt;caminho&gt;/index.html</code>, servido pelo <code>withStatic</code> ou pelo Workers Assets antes do app. Só páginas públicas podem ser estáticas, porque um arquivo estático não tem checagem de acesso.',
+    ),
+    p(
+      'With <code>dev: true</code> (or <code>overlay: true</code>), every page shows a small panel: its access rule, who may post its form, the props it received with their data class and the fields the cut removed.',
+      'Com <code>dev: true</code> (ou <code>overlay: true</code>), cada página mostra um painel pequeno: a regra de acesso, quem pode enviar o formulário, as props recebidas com a classe de dado e os campos que o corte tirou.',
+    ),
+  ),
+  section(
+    l('Static files and 404.html', 'Arquivos estáticos e 404.html'),
+    p(
+      '<code>staticPaths</code> adds paths produced by ordinary app routes to the static build:',
+      '<code>staticPaths</code> adiciona ao build estático caminhos produzidos por rotas comuns do app:',
+    ),
+    code(
+      `createPages({
+  pages,
+  staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
+});`,
+      'src/app.ts',
+    ),
+    list(
+      l('A path with an extension is written as bytes at the same path, with any content type.', 'Um caminho com extensão é gravado em bytes no mesmo caminho, com qualquer tipo de conteúdo.'),
+      l(
+        'A path without an extension still needs a 200 HTML answer and becomes <code>&lt;path&gt;/index.html</code>.',
+        'Um caminho sem extensão ainda precisa de uma resposta 200 HTML e vira <code>&lt;path&gt;/index.html</code>.',
+      ),
+      l(
+        'With a <code>_404</code> page, the build also writes <code>404.html</code> by requesting an unknown path and accepting only a 404 HTML answer.',
+        'Com uma página <code>_404</code>, o build também grava <code>404.html</code> pedindo um caminho desconhecido e aceitando só uma resposta 404 HTML.',
+      ),
+      l(
+        '<code>StaticFile</code> has <code>path</code>, <code>file</code>, <code>body</code> and <code>contentType</code>; <code>body</code> is a string for HTML and bytes for other files.',
+        '<code>StaticFile</code> tem <code>path</code>, <code>file</code>, <code>body</code> e <code>contentType</code>; <code>body</code> é string para HTML e bytes para os demais arquivos.',
+      ),
+    ),
+    p(
+      '<code>htmlFiles: \'file\'</code> writes <code>/about</code> to <code>about.html</code> instead of <code>about/index.html</code> (the default <code>\'directory\'</code>). It needs <code>trailingSlash: \'never\'</code>, and <code>withStatic</code> serves either layout. Two pages that would write the same file fail the build with both paths named.',
+      '<code>htmlFiles: \'file\'</code> grava <code>/about</code> em <code>about.html</code> no lugar de <code>about/index.html</code> (o padrão <code>\'directory\'</code>). Pede <code>trailingSlash: \'never\'</code>, e o <code>withStatic</code> serve os dois formatos. Duas páginas que gravariam o mesmo arquivo falham o build com os dois caminhos no erro.',
+    ),
+  ),
+  section(
+    l('Redirects and sitemap', 'Redirecionamentos e sitemap'),
+    code(
+      `createPages({
+  pages,
+  redirects: { '/old': '/new' },
+  sitemap: { origin: 'https://tupik.org' },
+});`,
+      'src/app.ts',
+    ),
+    list(
+      l(
+        'Each redirect answers GET and HEAD with a 308, and the static build writes <code>_redirects</code> for Cloudflare Pages and Netlify.',
+        'Cada redirecionamento responde GET e HEAD com 308, e o build estático grava <code>_redirects</code> para Cloudflare Pages e Netlify.',
+      ),
+      l(
+        '<code>sitemap.xml</code> lists every prerendered page as an absolute URL, without static files or <code>404.html</code>.',
+        '<code>sitemap.xml</code> lista cada página pré-renderizada como URL absoluta, sem arquivos estáticos nem <code>404.html</code>.',
+      ),
+      l(
+        'Origins are paths, destinations may also be absolute https URLs, and the sitemap origin has no trailing slash.',
+        'As origens são caminhos, os destinos também podem ser URLs https absolutas, e a origem do sitemap não tem barra final.',
+      ),
+    ),
+  ),
+  section(
+    l('Security headers', 'Cabeçalhos de segurança'),
+    code(snippet.headersSnippet, 'src/app.ts'),
+    list(
+      l(
+        'The app adds the headers to every response it renders: pages, error pages, form posts, redirects and the speculation rules file. A header a page sets itself is kept.',
+        'O app coloca os cabeçalhos em toda resposta que renderiza: páginas, páginas de erro, envios de formulário, redirecionamentos e o arquivo de speculation rules. Um cabeçalho que a página define por conta própria é mantido.',
+      ),
+      l(
+        'The static build writes <code>_headers</code> in <code>dist/client</code> with one <code>/*</code> block, read by Cloudflare Pages, Workers Assets and Netlify. It replaces a <code>_headers</code> copied from <code>public/</code>.',
+        'O build estático grava <code>_headers</code> em <code>dist/client</code> com um bloco <code>/*</code>, lido pelo Cloudflare Pages, Workers Assets e Netlify. Ele substitui um <code>_headers</code> copiado de <code>public/</code>.',
+      ),
+      l(
+        'Names must be HTTP tokens and values may not contain line breaks: <code>createPages</code> throws, so a value cannot inject a header.',
+        'Os nomes precisam ser tokens HTTP e os valores não podem ter quebra de linha: o <code>createPages</code> gera erro, então um valor não injeta cabeçalho.',
+      ),
+    ),
+  ),
+  section(
+    l('Vite plugin', 'Plugin do Vite'),
+    table(
+      l('tupikPages options', 'opções do tupikPages'),
+      [l('Option', 'Opção'), l('Default', 'Padrão'), l('Effect', 'Efeito')],
+      [
+        ['<code>server</code>', '<code>src/server.ts</code>', l('Server entry, which default-exports <code>{ fetch }</code>.', 'Entrada do servidor, que exporta <code>{ fetch }</code> por padrão.')],
+        ['<code>client</code>', '<code>src/client.ts</code>', l('Client entry that hydrates the islands.', 'Entrada do cliente que hidrata as ilhas.')],
+        ['<code>outDir</code>', '<code>dist</code>', l('Client in <code>dist/client</code>, server in <code>dist/server/server.mjs</code>.', 'Cliente em <code>dist/client</code>, servidor em <code>dist/server/server.mjs</code>.')],
+        ['<code>target</code>', '<code>node</code>', l('<code>node</code> or <code>workers</code> for the server build.', '<code>node</code> ou <code>workers</code> no build do servidor.')],
+        ['<code>prerender</code>', l('on for <code>node</code>', 'ligado no <code>node</code>'), l('Write <code>prerender</code> pages, <code>staticPaths</code> files and <code>404.html</code> after the build.', 'Grava páginas com <code>prerender</code>, arquivos de <code>staticPaths</code> e <code>404.html</code> depois do build.')],
+      ],
+    ),
+    p(
+      'In dev, <code>vite</code> answers every page through the server entry. <code>vite build</code> builds the client first, then the server, which reads the asset URLs from the client manifest through <code>virtual:tupik-pages/assets</code>.',
+      'No dev, o <code>vite</code> responde cada página pela entrada do servidor. O <code>vite build</code> gera primeiro o cliente e depois o servidor, que lê as URLs dos assets do manifesto do cliente por <code>virtual:tupik-pages/assets</code>.',
+    ),
+  ),
+  section(
+    l('Deploy', 'Deploy'),
+    p('On Node.js, <code>withStatic</code> serves the client files and falls back to the app:', 'No Node.js, o <code>withStatic</code> serve os arquivos do cliente e passa o resto ao app:'),
+    code(snippet.node, 'server.mjs'),
+    p(
+      'A fully static site builds with the <code>node</code> target and publishes only <code>dist/client</code>. Cloudflare Pages has no <code>html_handling</code> setting and serves <code>about.html</code> at <code>/about</code>, so pair it with <code>htmlFiles: \'file\'</code>.',
+      'Um site todo estático gera com o target <code>node</code> e publica só o <code>dist/client</code>. O Cloudflare Pages não tem a opção <code>html_handling</code> e serve <code>about.html</code> em <code>/about</code>, então combine com <code>htmlFiles: \'file\'</code>.',
+    ),
+    p(
+      'On Cloudflare Workers, build with <code>tupikPages({ target: \'workers\' })</code> and let Workers Assets serve the client:',
+      'No Cloudflare Workers, gere com <code>tupikPages({ target: \'workers\' })</code> e deixe o Workers Assets servir o cliente:',
+    ),
+    code(snippet.workers, 'wrangler.jsonc'),
+    p(
+      'Keep <code>html_handling: \'drop-trailing-slash\'</code> with the default <code>trailingSlash: \'never\'</code>. With <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> or <code>force-trailing-slash</code> instead. <code>_headers</code> and <code>_redirects</code> in <code>dist/client</code> apply only to static asset responses, not to responses the Worker renders.',
+      'Mantenha <code>html_handling: \'drop-trailing-slash\'</code> com o padrão <code>trailingSlash: \'never\'</code>. Com <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> ou <code>force-trailing-slash</code>. Os <code>_headers</code> e <code>_redirects</code> em <code>dist/client</code> valem só para respostas de arquivos estáticos, não para respostas que o Worker renderiza.',
+    ),
+  ),
+  section(
+    l('Limits', 'Limites'),
+    list(
+      l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre como módulos Tupik ao lado.'),
+      l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
+      l('View transitions work between full page loads; there is no client-side router.', 'As transições funcionam entre carregamentos de página inteiros; não há roteador no cliente.'),
+      l(
+        '<code>pii</code> and <code>health</code> fields are rendered and marked for audit; only <code>secret</code> is removed.',
+        'Campos <code>pii</code> e <code>health</code> são renderizados e marcados para auditoria; só <code>secret</code> é removido.',
+      ),
+    ),
+    p(
+      'A complete app lives in <a href="https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact"><code>examples/pages-preact</code></a>.',
+      'Um app completo está em <a href="https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact"><code>examples/pages-preact</code></a>.',
+    ),
+  ),
+  section(
+    l('Versioning and stability', 'Versões e estabilidade'),
+    p('<code>@tupik/pages</code> is 0.x. Within it:', 'O <code>@tupik/pages</code> está na 0.x. Nela:'),
+    list(
+      l(
+        'A minor release (0.2 to 0.3) may change behaviour and types, and may remove what an earlier minor announced.',
+        'Uma versão minor (0.2 para 0.3) pode mudar comportamento e tipos, e pode remover o que uma minor anterior anunciou.',
+      ),
+      l('A patch release (0.2.1 to 0.2.2) never breaks a documented API.', 'Uma versão patch (0.2.1 para 0.2.2) nunca quebra uma API documentada.'),
+      l(
+        'A removal is announced one minor ahead, in the CHANGELOG, and the next minor removes it.',
+        'Uma remoção é anunciada uma minor antes, no CHANGELOG, e a minor seguinte remove.',
+      ),
+      l(
+        'Version 1.0 comes when <code>createPages</code>, <code>definePage</code> and <code>defineCollection</code> are stable; from then on their options and return types change only in a major release.',
+        'A 1.0 chega quando <code>createPages</code>, <code>definePage</code> e <code>defineCollection</code> estiverem estáveis; a partir daí as opções e os tipos de retorno só mudam numa versão major.',
+      ),
+    ),
+  ),
+];
