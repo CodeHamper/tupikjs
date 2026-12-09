@@ -135,7 +135,7 @@ export function definePage(page: PageDefinition): Page {
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }
-  if (page.head !== undefined && typeof page.head !== 'function') validatePageHead(page.head, 'definePage');
+  if (page.head !== undefined && typeof page.head !== 'function') validatePageHead(page.head, 'definePage', 'page');
   return Object.freeze({ ...page, [PAGE]: true as const });
 }
 
@@ -191,7 +191,7 @@ export function defineLayout(component: ComponentType<LayoutProps>, options?: La
   Object.defineProperty(layout, LAYOUT, { value: true });
   const head = options?.head;
   if (head !== undefined) {
-    if (typeof head !== 'function') validatePageHead(head, 'defineLayout');
+    if (typeof head !== 'function') validatePageHead(head, 'defineLayout', 'page');
     Object.defineProperty(layout, LAYOUT_HEAD, { value: head });
   }
   return layout;
@@ -203,7 +203,7 @@ export function layoutHead(layout: Layout, page: LayoutPage): PageHead | undefin
   if (head === undefined) return undefined;
   if (typeof head !== 'function') return head;
   const value = head(page);
-  validatePageHead(value, `layout for ${page.path}`);
+  validatePageHead(value, `layout for ${page.path}`, 'page');
   return value;
 }
 

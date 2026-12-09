@@ -10,7 +10,7 @@ import { canonicalPath, registerBuildFiles, registerNotFoundPage, registerPreren
 import type { PrerenderTarget, StaticPaths } from './prerender.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
 import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
-import type { DocumentParts, PageAssets, PageHead, Prefetch } from './render.js';
+import type { DocumentParts, GlobalHead, PageAssets, Prefetch } from './render.js';
 import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
 import type { PageRoute } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
@@ -40,7 +40,7 @@ export type {
 export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
-export type { DocumentParts, PageAssets, PageHead, Prefetch, RenderOptions } from './render.js';
+export type { DocumentParts, GlobalHead, PageAssets, PageHead, Prefetch, RenderOptions, ScriptFile } from './render.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
 export { canonicalPath, collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
@@ -59,8 +59,8 @@ export interface PagesOptions {
   readonly trailingSlash?: 'always' | 'never';
   /** Global `<html>` attributes merged into every page (page wins). */
   readonly htmlAttrs?: Readonly<Record<string, string>>;
-  /** Global head applied to every page (page scalars win; arrays sum global first). */
-  readonly head?: PageHead;
+  /** Global head applied to every page (page scalars win; arrays sum global first). Only this head takes inline `scripts`. */
+  readonly head?: GlobalHead;
   /** Default title for pages that declare none. */
   readonly title?: string;
   /** Custom HTML shell. */
@@ -109,7 +109,7 @@ export function createPages(options: PagesOptions): PagesModule {
   const root = options.root ?? '/pages/';
   const trailingSlash = options.trailingSlash ?? 'never';
   const globalHtmlAttrs = { ...(options.head?.htmlAttrs ?? {}), ...(options.htmlAttrs ?? {}) };
-  const globalHead: PageHead | undefined =
+  const globalHead: GlobalHead | undefined =
     options.head !== undefined || Object.keys(globalHtmlAttrs).length > 0
       ? {
           ...(options.head ?? {}),
@@ -117,7 +117,7 @@ export function createPages(options: PagesOptions): PagesModule {
         }
       : undefined;
   // One check covers the head and both sources of <html> attributes: validatePageHead checks htmlAttrs too.
-  if (globalHead !== undefined) validatePageHead(globalHead, 'createPages', { allowScripts: true });
+  if (globalHead !== undefined) validatePageHead(globalHead, 'createPages', 'global');
   const settings: ServeSettings = {
     dev: options.dev ?? false,
     overlay: options.overlay ?? options.dev ?? false,
