@@ -18,24 +18,27 @@ export const uiClasses: readonly string[] = classesTxt
  */
 export const UI_CDN_RANGE = uiPackage.version.split('.').slice(0, 2).join('.');
 
-/** Versão exata do @tupik/ui, para quem fixa a versão em produção. */
-export const UI_PACKAGE_VERSION: string = uiPackage.version;
+/** Um arquivo publicado: o pacote no npm e o caminho dentro dele. */
+export interface UiCdnSource {
+  readonly pkg: string;
+  readonly path: string;
+}
 
-const UI_CDN_FILES = {
-  'ui.min.css': '@tupik/ui/dist/ui.min.css',
-  'ui.js': '@tupik/ui/dist/ui.js',
-  'motion.min.css': '@tupik/ui-motion/dist/motion.min.css',
-  'motion.js': '@tupik/ui-motion/dist/motion.js',
-  'view-transitions.min.css': '@tupik/ui-motion/dist/view-transitions.min.css',
-  'blocks.min.css': '@tupik/ui-blocks/dist/blocks.min.css',
-  'charts.min.css': '@tupik/ui-charts/dist/charts.min.css',
-  'charts.js': '@tupik/ui-charts/dist/charts.js',
-} as const;
+export const UI_CDN_FILES = {
+  'ui.min.css': { pkg: '@tupik/ui', path: 'dist/ui.min.css' },
+  'ui.js': { pkg: '@tupik/ui', path: 'dist/ui.js' },
+  'motion.min.css': { pkg: '@tupik/ui-motion', path: 'dist/motion.min.css' },
+  'motion.js': { pkg: '@tupik/ui-motion', path: 'dist/motion.js' },
+  'view-transitions.min.css': { pkg: '@tupik/ui-motion', path: 'dist/view-transitions.min.css' },
+  'blocks.min.css': { pkg: '@tupik/ui-blocks', path: 'dist/blocks.min.css' },
+  'charts.min.css': { pkg: '@tupik/ui-charts', path: 'dist/charts.min.css' },
+  'charts.js': { pkg: '@tupik/ui-charts', path: 'dist/charts.js' },
+} as const satisfies Readonly<Record<string, UiCdnSource>>;
 
 export type UiCdnFile = keyof typeof UI_CDN_FILES;
 
-/** Endereço de um arquivo no jsDelivr, na faixa de versão atual. */
-export function uiCdn(file: UiCdnFile): string {
-  const [scope, name, ...rest] = UI_CDN_FILES[file].split('/');
-  return `https://cdn.jsdelivr.net/npm/${scope}/${name}@${UI_CDN_RANGE}/${rest.join('/')}`;
+/** Endereço de um arquivo no jsDelivr: na faixa do minor atual, ou numa versão exata. */
+export function uiCdn(file: UiCdnFile, version: string = UI_CDN_RANGE): string {
+  const { pkg, path } = UI_CDN_FILES[file];
+  return `https://cdn.jsdelivr.net/npm/${pkg}@${version}/${path}`;
 }
