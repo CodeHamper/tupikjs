@@ -15,6 +15,11 @@ export function isSafeUrl(url: string): boolean {
   return hasSafeShape(url) && !url.startsWith('#') && (!SCHEME.test(url) || WEB_SCHEME.test(url));
 }
 
+/** True for a path on this site, such as `/app.js`: `//host` and `/\\host` leave the site, so they are not one. */
+export function isSitePath(url: string): boolean {
+  return url.startsWith('/') && isSafeUrl(url);
+}
+
 /** Keeps http(s), mailto, `#` and relative hrefs; another scheme, a control character or a backslash drops the URL. */
 export function safeHref(href: string): string | undefined {
   if (!hasSafeShape(href)) return undefined;

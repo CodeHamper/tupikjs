@@ -4,7 +4,7 @@ import { renderToString } from 'preact-render-to-string';
 import { collectIslands, ISLAND_TAG } from './island.js';
 import { speculationRules } from './prefetch.js';
 import type { Prefetch, PrefetchRules } from './prefetch.js';
-import { isSafeUrl } from './url.js';
+import { isSafeUrl, isSitePath } from './url.js';
 
 /** Files the HTML links: the client entry (only on pages with islands), always-on scripts and stylesheets. */
 export interface PageAssets {
@@ -13,6 +13,12 @@ export interface PageAssets {
   /** Module scripts every page loads (the Vite client in dev). */
   readonly always?: readonly string[];
   readonly styles?: readonly string[];
+}
+
+/** A script file a head links: a path on the site in a page or layout head, an http(s) URL or path in the global head. */
+export interface ScriptFile {
+  readonly src: string;
+  readonly type?: 'module';
 }
 
 /** `<head>` tags and `<html>` attributes of one page. */
@@ -32,8 +38,17 @@ export interface PageHead {
     readonly sizes?: string;
     readonly media?: string;
   }[];
-  readonly scripts?: readonly ({ readonly src: string; readonly type?: 'module' } | { readonly inline: string })[];
+  /** Files only: a page or layout head links a path on the site. Inline code belongs to the global head (`GlobalHead`). */
+  readonly scripts?: readonly ScriptFile[];
 }
+
+/** The global head of `createPages`: a `PageHead` whose `scripts` may also be inline code, which only the global head takes. */
+export interface GlobalHead extends Omit<PageHead, 'scripts'> {
+  readonly scripts?: readonly (ScriptFile | { readonly inline: string })[];
+}
+
+/** Where a head comes from: the global head may carry inline scripts, a page or layout head only script files on the site. */
+export type HeadScope = 'global' | 'page';
 
 /** Pieces of one page, for a custom `document`. */
 export interface DocumentParts {
@@ -70,8 +85,28 @@ export function assertHtmlAttrs(value: unknown, label: string): asserts value is
   }
 }
 
-/** Validates a `head` value where it is declared or resolved. */
-export function validatePageHead(value: unknown, label = 'pages', options?: { readonly allowScripts?: boolean }): void {
+/** One `scripts` entry: a file for any head; inline code only in the global head. */
+function validateScript(script: unknown, label: string, scope: HeadScope): void {
+  if (typeof script !== 'object' || script === null) throw new TypeError(`${label}: every script must be an object`);
+  if ('inline' in script) {
+    if (scope !== 'global') {
+      throw new TypeError(`${label}: inline \`scripts\` are only allowed in the global head of createPages; a page or layout head takes { src } scripts`);
+    }
+    if (typeof script.inline !== 'string') throw new TypeError(`${label}: script \`inline\` must be a string`);
+    return;
+  }
+  if (!('src' in script)) throw new TypeError(`${label}: every script needs \`src\` or \`inline\``);
+  const { src, type } = script as { src: unknown; type?: unknown };
+  if (typeof src !== 'string') throw new TypeError(`${label}: script \`src\` must be a string`);
+  if (scope === 'page' && !isSitePath(src)) {
+    throw new TypeError(`${label}: a page or layout script \`src\` must be a path on the site that starts with "/" (not "//")`);
+  }
+  if (scope === 'global' && !isSafeUrl(src)) throw new TypeError(`${label}: script \`src\` must be an http(s) URL or a path on the site`);
+  if (type !== undefined && type !== 'module') throw new TypeError(`${label}: script \`type\` must be "module"`);
+}
+
+/** Validates a `head` value where it is declared or resolved; `scope` says whether inline scripts may appear. */
+export function validatePageHead(value: unknown, label: string, scope: HeadScope): void {
   if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`head\` must be an object or a function that returns one`);
   const head = value as PageHead;
   if (head.description !== undefined && typeof head.description !== 'string') throw new TypeError(`${label}: \`description\` must be a string`);
@@ -116,22 +151,8 @@ export function validatePageHead(value: unknown, label = 'pages', options?: { re
     }
   }
   if (head.scripts !== undefined) {
-    if (!options?.allowScripts) throw new TypeError(`${label}: \`scripts\` is only allowed in the global head of createPages`);
     if (!Array.isArray(head.scripts)) throw new TypeError(`${label}: \`scripts\` must be an array`);
-    for (const script of head.scripts) {
-      if (typeof script !== 'object' || script === null) throw new TypeError(`${label}: every script must be an object`);
-      if ('src' in script) {
-        const src = (script as { src: unknown }).src;
-        if (typeof src !== 'string') throw new TypeError(`${label}: script \`src\` must be a string`);
-        if (!isSafeUrl(src)) throw new TypeError(`${label}: script \`src\` must be an http(s) URL or a path on the site`);
-        const type = (script as { type?: unknown }).type;
-        if (type !== undefined && type !== 'module') throw new TypeError(`${label}: script \`type\` must be "module"`);
-      } else if ('inline' in script) {
-        if (typeof (script as { inline: unknown }).inline !== 'string') throw new TypeError(`${label}: script \`inline\` must be a string`);
-      } else {
-        throw new TypeError(`${label}: every script needs \`src\` or \`inline\``);
-      }
-    }
+    for (const script of head.scripts) validateScript(script, label, scope);
   }
   assertHtmlAttrs(head.htmlAttrs, label);
 }
@@ -148,7 +169,7 @@ export function htmlAttributes(lang: string, attrs: Readonly<Record<string, stri
 }
 
 /** Tags from a page `head`, already escaped. */
-function pageHeadTags(head: PageHead | undefined): string {
+function pageHeadTags(head: GlobalHead | undefined): string {
   if (head === undefined) return '';
   let tags = '';
   if (head.description !== undefined) tags += `<meta name="description" content="${escapeHtml(head.description)}">`;
@@ -182,8 +203,8 @@ function pageHeadTags(head: PageHead | undefined): string {
 }
 
 /** Merges heads from the outermost source in: later scalars win, arrays accumulate in order, a later link replaces one with the same `rel` and `href` in place. */
-export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): PageHead | undefined {
-  const present = heads.filter((head): head is PageHead => head !== undefined);
+export function mergePageHeads(...heads: readonly (GlobalHead | undefined)[]): GlobalHead | undefined {
+  const present = heads.filter((head): head is GlobalHead => head !== undefined);
   if (present.length === 0) return undefined;
   const merged: {
     description?: string;
@@ -193,7 +214,7 @@ export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): Pag
     styles?: string[];
     htmlAttrs?: Record<string, string>;
     links?: Array<NonNullable<PageHead['links']>[number]>;
-    scripts?: NonNullable<PageHead['scripts']>;
+    scripts?: NonNullable<GlobalHead['scripts']>;
   } = {};
   const htmlAttrs: Record<string, string> = {};
   const alternates: Array<NonNullable<PageHead['alternates']>[number]> = [];
@@ -203,6 +224,7 @@ export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): Pag
   const seenStyles = new Set<string>();
   const links: Array<NonNullable<PageHead['links']>[number]> = [];
   const linkAt = new Map<string, number>();
+  const scripts: NonNullable<GlobalHead['scripts']>[number][] = [];
   for (const head of present) {
     if (head.description !== undefined) merged.description = head.description;
     if (head.canonical !== undefined) merged.canonical = head.canonical;
@@ -223,6 +245,7 @@ export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): Pag
       seenStyles.add(style);
       styles.push(style);
     }
+    scripts.push(...(head.scripts ?? []));
     for (const link of head.links ?? []) {
       const key = `${link.rel}\u0000${link.href}`;
       const at = linkAt.get(key);
@@ -239,8 +262,7 @@ export function mergePageHeads(...heads: readonly (PageHead | undefined)[]): Pag
   if (meta.length > 0) merged.meta = meta;
   if (styles.length > 0) merged.styles = styles;
   if (links.length > 0) merged.links = links;
-  const scripts = heads[0]?.scripts;
-  if (scripts !== undefined) merged.scripts = scripts;
+  if (scripts.length > 0) merged.scripts = scripts;
   return merged;
 }
 
@@ -259,7 +281,7 @@ export interface RenderOptions {
   readonly assets: PageAssets;
   readonly document: (parts: DocumentParts) => string;
   /** Page-specific tags and `<html>` attributes. */
-  readonly pageHead?: PageHead;
+  readonly pageHead?: GlobalHead;
   /** Extra tags for the head, already escaped (view transitions, speculation rules). */
   readonly head?: string;
   /** HTML added at the end of the body (the dev overlay). */

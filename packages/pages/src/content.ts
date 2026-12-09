@@ -1,8 +1,8 @@
-import { compileResponseShaper } from '@tupik/core';
+import { compileResponseShaper, schemaDataClasses } from '@tupik/core';
 import type { SchemaConverter, StandardSchemaV1 } from '@tupik/core';
 import { parseDocument } from './frontmatter.js';
 import { renderMarkdownWithToc } from './markdown.js';
-import type { MarkdownHeading, MarkdownOptions } from './markdown.js';
+import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
 export { parseDocument } from './frontmatter.js';
 export type { FrontmatterValue, ParsedDocument } from './frontmatter.js';
@@ -14,7 +14,7 @@ export interface Entry<TData> {
   readonly slug: string;
   readonly data: TData;
   readonly html: string;
-  /** Headings of the rendered body; ids are always computed, and the HTML uses them unless `headingIds: false`. Empty when a custom `render` owns the HTML. */
+  /** Headings of the rendered body; ids are always computed, and the HTML uses them unless `headingIds: false`. Empty when a custom `render` returns a string, unless it returns its own `toc`. */
   readonly toc: readonly MarkdownHeading[];
 }
 
@@ -24,6 +24,9 @@ export interface Collection<TData> {
   get(slug: string): Entry<TData> | undefined;
 }
 
+/** What a custom `render` returns: the HTML, or the HTML with the headings of its table of contents. */
+export type CustomRender = string | { readonly html: string; readonly toc?: readonly MarkdownHeading[] };
+
 export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /** Frontmatter schema. Only the fields it declares reach `data`; `secret` fields never do. */
   readonly schema: TSchema;
@@ -31,14 +34,35 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   readonly files: Readonly<Record<string, string>>;
   /** Dev mode: a `secret` field in an entry throws instead of being cut. */
   readonly dev?: boolean;
+  /**
+   * A frontmatter field the schema does not declare: `'error'` throws at startup with the file and the field,
+   * `'strip'` cuts it silently. Default: `'error'` when `dev` is true, `'strip'` otherwise, so a production build
+   * never breaks on a field that was fine before. `draft` is read by the collection and never counts as undeclared.
+   */
+  readonly unknownFields?: 'strip' | 'error';
   /** Keep entries with `draft: true`. Default: they are left out. */
   readonly drafts?: boolean;
-  /** Body to HTML. Default: the built-in Markdown renderer, which escapes all raw HTML. */
-  readonly render?: (body: string) => string;
+  /**
+   * Body to HTML. Default: the built-in Markdown renderer, which escapes all raw HTML; a custom one must sanitize
+   * its own output. Return a string, or `{ html, toc }` to supply the table of contents too.
+   */
+  readonly render?: (body: string) => CustomRender;
   /** Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here. */
   readonly markdown?: MarkdownOptions;
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
+}
+
+/** Top-level frontmatter keys the schema does not declare: the cut dropped them and they are not `secret` (that field keeps its own rule). */
+function undeclaredKeys(data: Record<string, unknown>, cut: unknown, schema: StandardSchemaV1): string[] {
+  const kept = typeof cut === 'object' && cut !== null ? cut : {};
+  const secret = new Set((schemaDataClasses(schema).secret ?? []).filter((path) => !path.includes('.')));
+  return Object.keys(data).filter((key) => key !== 'draft' && !secret.has(key) && !Object.hasOwn(kept, key));
+}
+
+/** A custom renderer's output as a document: a plain string has no table of contents. */
+function customDocument(value: CustomRender): MarkdownDocument {
+  return typeof value === 'string' ? { html: value, toc: [] } : { html: value.html, toc: value.toc ?? [] };
 }
 
 type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
@@ -70,6 +94,7 @@ function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
 export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
   const render = options.render;
   const dev = options.dev ?? false;
+  const unknownFields = options.unknownFields ?? (dev ? 'error' : 'strip');
   const shaper = compileResponseShaper(
     { 200: options.schema },
     { mode: 'strip', converter: options.schemaConverter, dev, label: 'content' },
@@ -98,12 +123,12 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
     } catch (error) {
       throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
-    if (render !== undefined) {
-      entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: render(body), toc: [] });
-    } else {
-      const document = renderMarkdownWithToc(body, options.markdown);
-      entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: document.html, toc: document.toc });
+    if (unknownFields === 'error') {
+      const [key] = undeclaredKeys(data, cut, options.schema);
+      if (key !== undefined) throw new Error(`${file}: frontmatter field "${key}" is not declared in the schema (declare it, or set unknownFields: 'strip' to cut it)`);
     }
+    const document = render !== undefined ? customDocument(render(body)) : renderMarkdownWithToc(body, options.markdown);
+    entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: document.html, toc: document.toc });
   }
   const sorted = [...entries.values()].sort(compareEntries);
   return {

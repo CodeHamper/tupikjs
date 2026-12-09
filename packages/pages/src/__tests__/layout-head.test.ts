@@ -85,7 +85,7 @@ describe('layout head', () => {
 
   it('keeps defineLayout(Component) compatible and validates a static head immediately', () => {
     expect(layoutHead(defineLayout(box('div')), { title: 'x', path: '/x', params: {}, props: {} })).toBeUndefined();
-    expect(() => defineLayout(box('div'), { head: { scripts: [{ inline: 'x' }] } })).toThrow(/scripts/);
+    expect(() => defineLayout(box('div'), { head: { scripts: [{ inline: 'x' }] } as never })).toThrow(/scripts/);
     expect(() => defineLayout(box('div'), { head: { styles: ['javascript:alert(1)'] } })).toThrow(
       /http\(s\) URL or a path on the site/,
     );
@@ -95,7 +95,7 @@ describe('layout head', () => {
   });
 
   it('validates a function head when it renders', () => {
-    const layout = defineLayout(box('div'), { head: () => ({ scripts: [{ inline: 'x' }] }) });
+    const layout = defineLayout(box('div'), { head: () => ({ scripts: [{ inline: 'x' }] }) as never });
     expect(() => layoutHead(layout, { title: 'x', path: '/x', params: {}, props: {} })).toThrow(/scripts/);
   });
 

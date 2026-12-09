@@ -8,7 +8,7 @@ import { isActionError, layoutHead } from './page.js';
 import { overlayHtml } from './overlay.js';
 import { mergePageHeads, renderPage, validatePageHead } from './render.js';
 import { canonicalPath } from './prerender.js';
-import type { DocumentParts, PageAssets, PageHead } from './render.js';
+import type { DocumentParts, GlobalHead, PageAssets, PageHead } from './render.js';
 
 /** Settings shared by every page of one `createPages`. */
 export interface ServeSettings {
@@ -19,7 +19,7 @@ export interface ServeSettings {
   readonly assets: PageAssets;
   readonly document: (parts: DocumentParts) => string;
   readonly head: string;
-  readonly globalHead?: PageHead;
+  readonly globalHead?: GlobalHead;
   readonly trailingSlash?: 'always' | 'never';
   readonly formLimit: number;
   readonly origins: readonly string[];
@@ -59,7 +59,7 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
     if (head === undefined) return undefined;
     if (typeof head !== 'function') return head;
     const value = (head as (value: unknown) => PageHead)(props);
-    validatePageHead(value, `pages: "${file}"`);
+    validatePageHead(value, `pages: "${file}"`, 'page');
     return value;
   };
 
