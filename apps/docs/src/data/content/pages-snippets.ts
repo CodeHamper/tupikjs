@@ -65,7 +65,7 @@ serve(withStatic(app, { dir: 'dist/client' }), { port: 3000 });`;
 
 export const workers = `{
   "main": "dist/server/server.mjs",
-  "assets": { "directory": "dist/client" }
+  "assets": { "directory": "dist/client", "html_handling": "drop-trailing-slash" }
 }`;
 
 export const actionSnippet = `import { classify } from '@tupik/core';

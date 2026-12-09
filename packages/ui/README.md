@@ -133,6 +133,15 @@ pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
 
 `ui.config.mjs` holds every token (spacing, radii, shadows, type scale, palettes, themes and brand presets). The components live in `src/components/*.css`; the order of the files is set by `COMPONENTS` in `scripts/build.mjs`.
 
+## Versioning and stability
+
+`@tupik/ui` is 0.x. Within it:
+
+- A minor release (0.1 to 0.2) may change behaviour, class names and tokens, and may remove what an earlier minor announced.
+- A patch release (0.1.5 to 0.1.6) never breaks a documented class, token or script.
+- A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
+- Version 1.0 comes when its public components and tokens are stable. From then on they change only in a major release.
+
 ## License
 
 MIT

@@ -112,8 +112,8 @@ const pages: ContentGuide = {
           '<code>links</code> adiciona tags <code>&lt;link&gt;</code> (favicon, preload de fonte, manifest); <code>rel</code> segue <code>/^[a-z][a-z0-9 -]*$/</code>.',
         ),
         l(
-          '<code>scripts</code> is only allowed in the global <code>createPages({ head })</code>, as <code>{ src, type?: \'module\' }</code> or <code>{ inline }</code>; an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>. A page head that declares <code>scripts</code> is rejected.',
-          '<code>scripts</code> só é permitido no <code>createPages({ head })</code> global, como <code>{ src, type?: \'module\' }</code> ou <code>{ inline }</code>; script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>. Um head de página que declara <code>scripts</code> é recusado.',
+          '<code>scripts</code> in a page head links files only, as <code>{ src, type?: \'module\' }</code> where <code>src</code> is a path on the site starting with <code>/</code>. Inline code belongs to the global <code>createPages({ head })</code>, where an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>; a page or layout head that declares it is rejected.',
+          '<code>scripts</code> em um head de página liga só arquivos, como <code>{ src, type?: \'module\' }</code>, com <code>src</code> sendo um caminho do site que começa com <code>/</code>. Código inline fica no <code>createPages({ head })</code> global, onde um script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>; um head de página ou layout que o declare é recusado.',
         ),
       ),
     ),
@@ -365,6 +365,10 @@ const { html, toc } = renderMarkdownWithToc('# Intro\\n\\n## Install');`,
         'No Cloudflare Workers, gere com <code>tupikPages({ target: \'workers\' })</code> e deixe o Workers Assets servir o cliente:',
       ),
       code(snippet.workers, 'wrangler.jsonc'),
+      p(
+        'Keep <code>html_handling: \'drop-trailing-slash\'</code> with the default <code>trailingSlash: \'never\'</code>. With <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> or <code>force-trailing-slash</code> instead. <code>_headers</code> and <code>_redirects</code> in <code>dist/client</code> apply only to static asset responses, not to responses the Worker renders.',
+        'Mantenha <code>html_handling: \'drop-trailing-slash\'</code> com o padrão <code>trailingSlash: \'never\'</code>. Com <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> ou <code>force-trailing-slash</code>. Os <code>_headers</code> e <code>_redirects</code> em <code>dist/client</code> valem só para respostas de arquivos estáticos, não para respostas que o Worker renderiza.',
+      ),
     ),
     section(
       l('Limits of the preview', 'Limites da prévia'),
