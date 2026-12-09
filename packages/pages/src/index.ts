@@ -6,8 +6,9 @@ import type { RouteEntry } from './dispatch.js';
 import { layoutsFor, specialFiles } from './layouts.js';
 import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
-import { canonicalPath, registerBuildFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender.js';
-import type { PrerenderTarget, StaticPaths } from './prerender.js';
+import { canonicalPath } from './prerender.js';
+import type { HtmlFiles, PrerenderTarget, StaticPaths } from './prerender.js';
+import { registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender-registry.js';
 import { headersFile, isHtmlResponse, validateHeaders, withDefaultHeaders } from './headers.js';
 import type { Header } from './headers.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
@@ -56,8 +57,9 @@ export type { Prefetch, PrefetchRules } from './prefetch.js';
 export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
-export { canonicalPath, collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
-export type { PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
+export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
+export { collectPrerenderPaths } from './prerender-registry.js';
+export type { HtmlFiles, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */
@@ -70,6 +72,11 @@ export interface PagesOptions {
   readonly lang?: string;
   /** Canonical trailing slash policy for page URLs (default `never`). */
   readonly trailingSlash?: 'always' | 'never';
+  /**
+   * Output file of each prerendered page: `directory` writes `about/index.html` (default), `file` writes `about.html`
+   * and serves it at `/about` on hosts without `html_handling` (Cloudflare Pages). `file` needs `trailingSlash: 'never'`.
+   */
+  readonly htmlFiles?: HtmlFiles;
   /** Global `<html>` attributes merged into every page (page wins). */
   readonly htmlAttrs?: Readonly<Record<string, string>>;
   /** Global head applied to every page (page scalars win; arrays sum global first). Only this head takes inline `scripts`. */
@@ -131,6 +138,12 @@ export type PagesModule = ModuleBuilder & {
 export function createPages(options: PagesOptions): PagesModule {
   const root = options.root ?? '/pages/';
   const trailingSlash = options.trailingSlash ?? 'never';
+  const htmlFiles = options.htmlFiles ?? 'directory';
+  // A file layout serves /about from about.html; the canonical /about/ of 'always' would need about/index.html.
+  if (htmlFiles === 'file' && trailingSlash === 'always') {
+    throw new Error(`pages: htmlFiles "file" writes about.html, which serves /about, so it needs trailingSlash "never" (not "always")`);
+  }
+  registerHtmlFiles(htmlFiles);
   const globalHtmlAttrs = { ...(options.head?.htmlAttrs ?? {}), ...(options.htmlAttrs ?? {}) };
   const globalHead: GlobalHead | undefined =
     options.head !== undefined || Object.keys(globalHtmlAttrs).length > 0

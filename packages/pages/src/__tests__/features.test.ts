@@ -220,6 +220,25 @@ describe('prerender', () => {
     expect(() => fileOf('/docs#top')).toThrow(/refusing/);
   });
 
+  it('maps paths to files in the file layout, where the root stays index.html', () => {
+    expect(fileOf('/', 'file')).toBe('index.html');
+    expect(fileOf('/about', 'file')).toBe('about.html');
+    expect(fileOf('/docs/intro', 'file')).toBe('docs/intro.html');
+    expect(fileOf('/about', 'directory')).toBe('about/index.html');
+  });
+
+  it('refuses the file layout with trailingSlash always, and accepts it with never', () => {
+    expect(() => createPages({ pages: {}, htmlFiles: 'file', trailingSlash: 'always' })).toThrow(/needs trailingSlash "never"/);
+    expect(() => createPages({ pages: {}, htmlFiles: 'file' })).not.toThrow();
+  });
+
+  it('writes a prerendered page as about.html in the file layout', async () => {
+    const page = definePage({ access: 'public', prerender: true, component: () => h('h1', null, 'About') });
+    const app = createApp().register(createPages({ pages: { '/pages/about.tsx': page }, htmlFiles: 'file' }));
+    const [file] = await renderStatic((request) => app.fetch(request), ['/about'], undefined, 'file');
+    expect(file?.file).toBe('about.html');
+  });
+
   it('renders HTML pages and fails on anything else', async () => {
     const page = definePage({ access: 'public', prerender: true, component: () => h('h1', null, 'About') });
     const app = createApp().register(createPages({ pages: { '/pages/about.tsx': page } }));

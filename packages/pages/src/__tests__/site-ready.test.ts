@@ -2,7 +2,8 @@ import { h } from 'preact';
 import { describe, expect, it } from 'vitest';
 import { createApp, createModule, type StandardSchemaV1 } from '@tupik/core';
 import { createPages, defineLayout, definePage } from '../index.js';
-import { clearPrerender, collectPrerenderPaths, hasNotFoundPage, renderNotFound, renderStatic } from '../prerender.js';
+import { renderNotFound, renderStatic } from '../prerender.js';
+import { clearPrerender, collectPrerenderPaths, hasNotFoundPage } from '../prerender-registry.js';
 
 function objectSchema(properties: Record<string, unknown>): StandardSchemaV1<unknown, Record<string, unknown>> {
   return {

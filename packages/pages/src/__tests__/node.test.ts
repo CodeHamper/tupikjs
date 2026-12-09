@@ -60,6 +60,20 @@ describe('withStatic', () => {
     expect(await (await app.fetch(new Request('http://localhost/robots.txt'))).text()).toBe('app /robots.txt');
   });
 
+  it('serves a prerendered page written as <path>.html, without a trailing slash', async () => {
+    await writeFile(join(dir, 'pricing.html'), '<h1>Pricing</h1>');
+    const page = await get('/pricing');
+    expect(page.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(await page.text()).toBe('<h1>Pricing</h1>');
+    expect(await (await get('/about')).text()).toBe('<h1>About</h1>');
+  });
+
+  it('prefers <path>.html over <path>/index.html when both exist', async () => {
+    await writeFile(join(dir, 'about.html'), '<h1>File About</h1>');
+    expect(await (await get('/about')).text()).toBe('<h1>File About</h1>');
+    await rm(join(dir, 'about.html'));
+  });
+
   it('serves the index.html of a folder, the prerendered page', async () => {
     const page = await get('/about');
     expect(page.status).toBe(200);

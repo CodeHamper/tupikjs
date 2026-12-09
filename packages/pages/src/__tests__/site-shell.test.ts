@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createApp, type StandardSchemaV1 } from '@tupik/core';
 import { renderMarkdown } from '../content.js';
 import { createPages, definePage } from '../index.js';
-import { canonicalPath, clearPrerender, collectBuildFiles, collectPrerenderPaths, renderStatic } from '../prerender.js';
+import { canonicalPath, renderStatic } from '../prerender.js';
+import { clearPrerender, collectBuildFiles, collectPrerenderPaths } from '../prerender-registry.js';
 
 const actionInput: StandardSchemaV1 = {
   '~standard': { version: 1, vendor: 'pages-test', validate: () => ({ value: {} }) },

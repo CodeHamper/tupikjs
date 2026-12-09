@@ -47,7 +47,8 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
 /**
  * Serves the built client files from `dir` and falls back to the app for everything else. Only GET and
  * HEAD are served; the path is decoded and must stay under `dir` (`..` segments and NUL bytes are
- * refused). A folder serves its `index.html` (prerendered pages); other folders and missing files go to the app. Files under `/assets/` are cached forever,
+ * refused). A prerendered page is found under either layout: `/about` serves `about.html` when there is one, else
+ * `about/index.html`. Other folders and missing files go to the app. Files under `/assets/` are cached forever,
  * everything else is `no-cache`.
  */
 export function withStatic(app: FetchHandler, options: WithStaticOptions): FetchHandler {
@@ -67,8 +68,11 @@ export function withStatic(app: FetchHandler, options: WithStaticOptions): Fetch
       const file = fileUnder(root, pathname, prefix);
       if (file === undefined) return app.fetch(request);
       realRoot ??= realpath(root);
-      // A folder answers with its index.html: that is where prerendered pages live (`about/index.html`).
-      const found = (await servable(file.path, realRoot)) ?? (await servable(join(file.path, 'index.html'), realRoot));
+      // A prerendered page is `about.html` (file layout) or `about/index.html` (directory layout). The root is always index.html.
+      const found =
+        (await servable(file.path, realRoot)) ??
+        (file.relative === '' ? undefined : await servable(file.path + '.html', realRoot)) ??
+        (await servable(join(file.path, 'index.html'), realRoot));
       if (found === undefined) return app.fetch(request);
       const { real, size } = found;
       const headers = new Headers({

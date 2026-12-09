@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '@tupik/core';
 import { createPages, definePage } from '../index.js';
-import { clearPrerender, collectBuildFiles } from '../prerender.js';
+import { clearPrerender, collectBuildFiles } from '../prerender-registry.js';
 
 beforeEach(() => clearPrerender());
 
@@ -88,6 +88,7 @@ describe('sitemap.xml', () => {
       { path: '/manual.html', file: 'manual/index.html' },
       { path: '/a&b', file: 'a&b/index.html' },
       { path: '/about', file: 'about/index.html' },
+      { path: '/pricing', file: 'pricing.html' },
     ]);
     const sitemap = files.find((file) => file.file === 'sitemap.xml');
 
@@ -100,6 +101,7 @@ describe('sitemap.xml', () => {
         '  <url><loc>https://tupik.org/a&amp;b</loc></url>',
         '  <url><loc>https://tupik.org/about</loc></url>',
         '  <url><loc>https://tupik.org/b</loc></url>',
+        '  <url><loc>https://tupik.org/pricing</loc></url>',
         '</urlset>',
         '',
       ].join('\n'),

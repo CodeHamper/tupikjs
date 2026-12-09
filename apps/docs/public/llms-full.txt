@@ -2662,7 +2662,7 @@ export default definePage({
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
   with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
   `preload` and a `stylesheet` for one URL are different links.
-- `scripts` in a page head links script files only: `{ src, type?: 'module' }`, where `src` is a path on the site that
+- `scripts` in a page head links script files only: `{ src, type?: 'module', async?, crossorigin? }`, where `src` is a path on the site that
   starts with `/` (`//host/x.js`, `/\host/x.js` and `https://...` are rejected). Inline code is refused: it belongs to
   the global head, so a page loads only the modules it names. A layout head takes the same rule.
 - Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
@@ -2681,7 +2681,11 @@ const pages = createPages({
     description: 'Shared description',
     styles: ['/shared.css'],
     links: [{ rel: 'icon', href: '/favicon.ico' }],
-    scripts: [{ src: '/analytics.js', type: 'module' }],
+    scripts: [
+      { src: '/analytics.js', type: 'module' },
+      // An external tag, such as the AdSense loader (replace the placeholder with your client id).
+      { src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX', async: true, crossorigin: 'anonymous' },
+    ],
   },
 });
 ```
@@ -2694,6 +2698,8 @@ const pages = createPages({
   `meta`, `styles` and `links` accumulate in order (global, outer layouts, inner layouts, page); a repeated meta key
   keeps the later value in place, a repeated style URL is dropped, and a link with the same `rel` and `href` is
   replaced by the later one in place. `scripts` accumulate in the same order: global, then layouts from the outside in, then the page.
+- `async` (a boolean attribute) and `crossorigin` (`'anonymous'` or `'use-credentials'`) apply to script files in any head,
+  page, layout or global. They do not change the `src` rules of their scope, and inline code refuses them.
 - Inline `scripts` are accepted only here, because they are application code rather than page data. They get `</` and
   `<!--` escaped, so they cannot close the tag or swallow the rest of the page. Script files listed here load on every
   page; to load a module on some pages only, see the recipe below.
@@ -2903,7 +2909,8 @@ export default definePage({ access: 'public', prerender: true, component: About 
 ```
 
 After `vite build`, the plugin imports the server bundle and writes each prerendered page to
-`dist/client/<path>/index.html`. `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
+`dist/client/<path>/index.html`, or to `dist/client/<path>.html` with `createPages({ htmlFiles: 'file' })` (see
+[Trailing slash](#trailing-slash)). `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
 pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ prerender: true })` for Workers when
 the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
 A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
@@ -2942,6 +2949,20 @@ const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never
   carries the trailing slash (`/docs/security/` gives `path = "security"`).
 - `LayoutPage.path` is the canonical path, and prerendered files, `404.html` and `sitemap.xml` use the canonical form
   (`https://x.dev/about/` in the sitemap with `'always'`).
+
+### Prerendered file layout (`htmlFiles`)
+
+```ts
+const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
+```
+
+- `'directory'` (default) writes `/about` to `about/index.html`. `'file'` writes it to `about.html`; `/` stays
+  `index.html`, and paths with an extension and `404.html` are unchanged.
+- `'file'` needs `trailingSlash: 'never'`: `createPages` throws at startup with `'always'`, whose canonical URL
+  `/about/` needs `about/index.html`.
+- `withStatic` serves either layout for `/about`, so the choice does not change the Node server. Two pages that would
+  write the same file (`/` and `/index` in the `'file'` layout) fail the build with the two paths named, instead of one
+  overwriting the other.
 
 ## Redirects and sitemap
 
@@ -3120,7 +3141,13 @@ import app from './dist/server/server.mjs';
 serve(withStatic(app, { dir: 'dist/client' /*, prefix? */ }), { port: 3000 });
 ```
 
-`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`.
+`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
+`/about` is served from `about.html` or `about/index.html`, whichever the build wrote.
+
+### Cloudflare Pages
+
+Cloudflare Pages has no `html_handling` setting. It serves `about.html` at `/about` on its own, so
+`createPages({ htmlFiles: 'file' })` keeps the URLs without a trailing slash there.
 
 ### Cloudflare Workers
 
@@ -3142,7 +3169,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`, `headers`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |

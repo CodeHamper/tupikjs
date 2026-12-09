@@ -149,6 +149,39 @@ export default { fetch: (request) => {
     expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 5 pages');
   });
 
+  it('writes about.html, not about/index.html, when the server bundle registered the file layout', async () => {
+    const plugin = resolved({ outDir: 'pre-file' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-file', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-file', 'server', 'server.mjs'),
+      `(globalThis[Symbol.for('tupik.pages.htmlFiles')] = { value: 'file' });
+(globalThis[Symbol.for('tupik.pages.prerender')] ??= []).push(async () => ['/', '/about']);
+export default { fetch: (request) => new Response('<h1>' + new URL(request.url).pathname + '</h1>', { headers: { 'content-type': 'text/html' } }) };`,
+    );
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info: vi.fn() } } } };
+    await config.builder?.buildApp?.({ environments, build: vi.fn() } as never);
+
+    expect(await readFile(join(root, 'pre-file', 'client', 'about.html'), 'utf8')).toBe('<h1>/about</h1>');
+    expect(await readFile(join(root, 'pre-file', 'client', 'index.html'), 'utf8')).toBe('<h1>/</h1>');
+    await expect(readFile(join(root, 'pre-file', 'client', 'about', 'index.html'), 'utf8')).rejects.toThrow();
+  });
+
+  it('refuses two pages that would write the same file instead of overwriting one', async () => {
+    const plugin = resolved({ outDir: 'pre-clash' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-clash', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-clash', 'server', 'server.mjs'),
+      `(globalThis[Symbol.for('tupik.pages.htmlFiles')] = { value: 'file' });
+(globalThis[Symbol.for('tupik.pages.prerender')] ??= []).push(async () => ['/', '/index']);
+export default { fetch: (request) => new Response('<h1>x</h1>', { headers: { 'content-type': 'text/html' } }) };`,
+    );
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info: vi.fn() } } } };
+
+    await expect(config.builder?.buildApp?.({ environments, build: vi.fn() } as never)).rejects.toThrow(/\/ and \/index both write index\.html/);
+  });
+
   it('writes those files even when there is no page to prerender', async () => {
     const plugin = resolved({ outDir: 'pre-only-sitemap' }, 'build');
     const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
