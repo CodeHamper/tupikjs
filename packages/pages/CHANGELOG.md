@@ -1,5 +1,11 @@
 # @tupik/pages
 
+## 0.2.6
+
+### Patch Changes
+
+- 0c72461: Collection entries carry `body`, the Markdown as written without the frontmatter, for `.md` copies of a page and `llms-full.txt`.
+
 ## 0.2.5
 
 ### Patch Changes
