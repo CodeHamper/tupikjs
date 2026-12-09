@@ -39,8 +39,8 @@ importers:
         specifier: ^1.5.5
         version: 1.5.5
       '@tupik/pages':
-        specifier: ^0.2.2
-        version: 0.2.2(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^0.2.5
+        version: 0.2.5(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tupik/ui':
         specifier: ^0.1.6
         version: 0.1.6
@@ -2167,8 +2167,8 @@ packages:
     resolution: {integrity: sha512-2k7GednXVtCT696MGsEWcS2KBDWZakKIX3BQA2ny5sGLpt8sS4t4BmXp5rLYtEkaeZ8WUuLa1u+TL1jG98UnzA==}
     engines: {node: '>=22.12'}
 
-  '@tupik/pages@0.2.2':
-    resolution: {integrity: sha512-ISuGPQQfOS/BesCqZ5oDDo13WNBzs1VpZdFvl+SdHXCntfgVzxQ2bcNtbf91Zgw+3yb8gHPN0Me0Q8c0anj65w==}
+  '@tupik/pages@0.2.5':
+    resolution: {integrity: sha512-w387Y0QFJTe+CwGwNvqdAV7G0gB8KUwETigF4JqRv1Ve/7pj/M1KEzzYdUX62iCey+W7RsPXhQxWobYiaqQ4Xw==}
     engines: {node: '>=22.12'}
     peerDependencies:
       preact: ^10.27.0
@@ -4623,11 +4623,12 @@ snapshots:
 
   '@tupik/core@1.5.5': {}
 
-  '@tupik/pages@0.2.2(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@tupik/pages@0.2.5(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@tupik/core': 1.5.5
       preact: 10.29.8(preact-render-to-string@6.8.3)
       preact-render-to-string: 6.8.3(preact@10.29.8)
+      yaml: 2.9.1
     optionalDependencies:
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 

@@ -1,6 +1,8 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import * as snippet from './pages-snippets';
+import { pagesBuildSections } from './pages-build';
+import { pagesContentSections } from './pages-content';
 import { isUnreleased } from '../packages';
 
 /** Página do @tupik/pages (Preact SSR + ilhas sobre rotas Tupik), espelho de packages/pages/README.md. */
@@ -112,8 +114,8 @@ const pages: ContentGuide = {
           '<code>links</code> adiciona tags <code>&lt;link&gt;</code> (favicon, preload de fonte, manifest); <code>rel</code> segue <code>/^[a-z][a-z0-9 -]*$/</code>.',
         ),
         l(
-          '<code>scripts</code> in a page head links files only, as <code>{ src, type?: \'module\' }</code> where <code>src</code> is a path on the site starting with <code>/</code>. Inline code belongs to the global <code>createPages({ head })</code>, where an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>; a page or layout head that declares it is rejected.',
-          '<code>scripts</code> em um head de página liga só arquivos, como <code>{ src, type?: \'module\' }</code>, com <code>src</code> sendo um caminho do site que começa com <code>/</code>. Código inline fica no <code>createPages({ head })</code> global, onde um script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>; um head de página ou layout que o declare é recusado.',
+          '<code>scripts</code> in a page head links files only, as <code>{ src, type?: \'module\', async?, crossorigin? }</code> where <code>src</code> is a path on the site starting with <code>/</code>. Inline code belongs to the global <code>createPages({ head })</code>, where an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>; a page or layout head that declares it is rejected. A layout head (<code>defineLayout(Component, { head })</code>) follows the page rules.',
+          '<code>scripts</code> em um head de página liga só arquivos, como <code>{ src, type?: \'module\', async?, crossorigin? }</code>, com <code>src</code> sendo um caminho do site que começa com <code>/</code>. Código inline fica no <code>createPages({ head })</code> global, onde um script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>; um head de página ou layout que o declare é recusado. O head de layout (<code>defineLayout(Component, { head })</code>) segue as regras da página.',
         ),
       ),
     ),
@@ -132,12 +134,23 @@ const pages: ContentGuide = {
     description: 'Shared description',
     styles: ['/shared.css'],
     links: [{ rel: 'icon', href: '/favicon.ico' }],
-    scripts: [{ src: '/analytics.js', type: 'module' }],
+    scripts: [
+      { src: '/analytics.js', type: 'module' },
+      { src: 'https://cdn.example.com/widget.js', async: true, crossorigin: 'anonymous' },
+    ],
   },
 });`,
         'src/server.ts',
       ),
       list(
+        l(
+          'Layout heads sit between the global head and the page head. Styles, links and scripts accumulate in that order: global, outer layouts, inner layouts, page.',
+          'Os heads de layout ficam entre o head global e o da página. Estilos, links e scripts somam nessa ordem: global, layouts de fora, layouts de dentro, página.',
+        ),
+        l(
+          '<code>async</code> and <code>crossorigin</code> (<code>\'anonymous\'</code> or <code>\'use-credentials\'</code>) work on script files in any head. Only the global head may link a script from another host or hold <code>inline</code> code.',
+          '<code>async</code> e <code>crossorigin</code> (<code>\'anonymous\'</code> ou <code>\'use-credentials\'</code>) valem para arquivos de script em qualquer head. Só o head global pode ligar um script de outro host ou ter código <code>inline</code>.',
+        ),
         l(
           '<code>createPages({ trailingSlash })</code> sets the canonical URL policy: <code>\'never\'</code> (default) or <code>\'always\'</code>.',
           '<code>createPages({ trailingSlash })</code> define a política de barra final canônica: <code>\'never\'</code> (padrão) ou <code>\'always\'</code>.',
@@ -236,156 +249,16 @@ const pages = createPages({
       l('Navigation', 'Navegação'),
       code(snippet.navigationSnippet, 'src/app.ts'),
       p(
-        'Both are plain HTML in the head, with no JavaScript. Browsers without support ignore them. Mark a link with <code>data-no-prefetch</code> (sign out, a heavy report) to keep it out; under a CSP, the speculation rules need <code>script-src \'inline-speculation-rules\'</code>.',
-        'Os dois são HTML no head, sem JavaScript. Navegadores sem suporte ignoram. Marque um link com <code>data-no-prefetch</code> (sair, um relatório pesado) para deixá-lo de fora; com CSP, as speculation rules pedem <code>script-src \'inline-speculation-rules\'</code>.',
+        'Both are plain HTML in the head, with no JavaScript. Browsers without support ignore them. Mark a link with <code>data-no-prefetch</code> (sign out, a heavy report) to keep it out.',
+        'Os dois são HTML no head, sem JavaScript. Navegadores sem suporte ignoram. Marque um link com <code>data-no-prefetch</code> (sair, um relatório pesado) para deixá-lo de fora.',
+      ),
+      p(
+        'By default the rules are an inline script, which a CSP allows only with <code>script-src \'inline-speculation-rules\'</code>. For a strict <code>script-src</code>, set <code>prefetchRules: \'header\'</code>: the app serves <code>/speculation-rules.json</code> and answers with a <code>Speculation-Rules</code> header, and the static build writes the same file and header. <code>createPages</code> refuses the inline default under a <code>headers</code> CSP that would block it.',
+        'Por padrão as regras são um script inline, que uma CSP só permite com <code>script-src \'inline-speculation-rules\'</code>. Para um <code>script-src</code> estrito, use <code>prefetchRules: \'header\'</code>: o app serve <code>/speculation-rules.json</code> e responde com o cabeçalho <code>Speculation-Rules</code>, e o build estático grava o mesmo arquivo e cabeçalho. O <code>createPages</code> recusa o padrão inline quando uma CSP em <code>headers</code> o bloquearia.',
       ),
     ),
-    section(
-      l('Content and images', 'Conteúdo e imagens'),
-      code(snippet.contentSnippet, 'src/content/posts.ts'),
-      p(
-        'Each Markdown file is parsed once at startup: the frontmatter is validated by <code>schema</code> and cut to it like page props, so a <code>secret</code> field never leaves, and a bad file fails with its name. Entries with <code>draft: true</code> are left out unless <code>drafts</code> is on.',
-        'Cada arquivo Markdown é lido uma vez na subida: o frontmatter é validado pelo <code>schema</code> e cortado a ele como as props de página, então um campo <code>secret</code> nunca sai, e um arquivo errado falha com o nome dele. Entradas com <code>draft: true</code> ficam de fora, a não ser com <code>drafts</code> ligado.',
-      ),
-      code(snippet.imageSnippet, 'src/pages/index.tsx'),
-      p(
-        '<code>Image</code> requires <code>width</code> and <code>height</code>, so the page does not jump while it loads. It is lazy unless <code>priority</code>; with <code>widths</code> and a <code>loader</code> (<code>cloudflareImages</code>, <code>queryLoader</code> or yours) it writes a <code>srcset</code>.',
-        'O <code>Image</code> exige <code>width</code> e <code>height</code>, então a página não pula enquanto carrega. É preguiçoso, a não ser com <code>priority</code>; com <code>widths</code> e um <code>loader</code> (<code>cloudflareImages</code>, <code>queryLoader</code> ou o seu) gera um <code>srcset</code>.',
-      ),
-    ),
-    section(
-      l('Static pages and the dev panel', 'Páginas estáticas e o painel do dev'),
-      code(snippet.prerenderSnippet, 'src/pages/blog/[slug].tsx'),
-      p(
-        'After <code>vite build</code>, each page with <code>prerender</code> is rendered to <code>dist/client/&lt;path&gt;/index.html</code>, served by <code>withStatic</code> or Workers Assets before the app. Only public pages can be prerendered, because a static file has no access check.',
-        'Depois do <code>vite build</code>, cada página com <code>prerender</code> vira <code>dist/client/&lt;caminho&gt;/index.html</code>, servido pelo <code>withStatic</code> ou pelo Workers Assets antes do app. Só páginas públicas podem ser estáticas, porque um arquivo estático não tem checagem de acesso.',
-      ),
-      p(
-        'With <code>dev: true</code> (or <code>overlay: true</code>), every page shows a small panel: its access rule, who may post its form, the props it received with their data class and the fields the cut removed.',
-        'Com <code>dev: true</code> (ou <code>overlay: true</code>), cada página mostra um painel pequeno: a regra de acesso, quem pode enviar o formulário, as props recebidas com a classe de dado e os campos que o corte tirou.',
-      ),
-    ),
-
-    section(
-      l('Static files and 404.html', 'Arquivos estáticos e 404.html'),
-      p(
-        '<code>staticPaths</code> adds paths produced by ordinary app routes to the static build:',
-        '<code>staticPaths</code> adiciona ao build estático caminhos produzidos por rotas comuns do app:',
-      ),
-      code(
-        `createPages({
-  pages,
-  staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
-});`,
-        'src/app.ts',
-      ),
-      list(
-        l(
-          'A path with an extension is written as bytes at the same path, with any content type.',
-          'Um caminho com extensão é gravado em bytes no mesmo caminho, com qualquer tipo de conteúdo.',
-        ),
-        l(
-          'A path without an extension still needs a 200 HTML answer and becomes <code>&lt;path&gt;/index.html</code>.',
-          'Um caminho sem extensão ainda precisa de uma resposta 200 HTML e vira <code>&lt;path&gt;/index.html</code>.',
-        ),
-        l(
-          'With a <code>_404</code> page, the build also writes <code>404.html</code> by requesting an unknown path and accepting only a 404 HTML answer.',
-          'Com uma página <code>_404</code>, o build também grava <code>404.html</code> pedindo um caminho desconhecido e aceitando só uma resposta 404 HTML.',
-        ),
-        l(
-          '<code>StaticFile</code> has <code>path</code>, <code>file</code>, <code>body</code> and <code>contentType</code>; <code>body</code> is a string for HTML and bytes for other files.',
-          '<code>StaticFile</code> tem <code>path</code>, <code>file</code>, <code>body</code> e <code>contentType</code>; <code>body</code> é string para HTML e bytes para os demais arquivos.',
-        ),
-      ),
-    ),
-
-    section(
-      l('Markdown, redirects and sitemap', 'Markdown, redirecionamentos e sitemap'),
-      p(
-        'The built-in Markdown renderer handles GFM tables with per-column alignment, images with lazy loading, and unique heading ids. Raw HTML is escaped, and links or images accept only http, https, mailto, anchors and relative paths.',
-        'O renderizador Markdown embutido cobre tabelas GFM com alinhamento por coluna, imagens com carregamento preguiçoso e ids únicos de título. HTML cru é escapado, e links ou imagens aceitam apenas http, https, mailto, âncoras e caminhos relativos.',
-      ),
-      code(
-        `import { renderMarkdownWithToc } from '@tupik/pages/content';
-
-const { html, toc } = renderMarkdownWithToc('# Intro\\n\\n## Install');`,
-        'src/content.ts',
-      ),
-      p(
-        'A collection always carries <code>toc</code>, and the same options are available as <code>markdown</code>. Tables use a header row plus a separator such as <code>| --- | :---: |</code>.',
-        'Uma coleção sempre traz <code>toc</code>, e as mesmas opções ficam em <code>markdown</code>. Tabelas usam uma linha de cabeçalho mais um separador como <code>| --- | :---: |</code>.',
-      ),
-      code(
-        `createPages({
-  pages,
-  redirects: { '/old': '/new' },
-  sitemap: { origin: 'https://tupik.org' },
-});`,
-        'src/app.ts',
-      ),
-      list(
-        l(
-          'Each redirect answers GET and HEAD with a 308, and the static build writes <code>_redirects</code> for Cloudflare Pages and Netlify.',
-          'Cada redirecionamento responde GET e HEAD com 308, e o build estático grava <code>_redirects</code> para Cloudflare Pages e Netlify.',
-        ),
-        l(
-          '<code>sitemap.xml</code> lists every prerendered page as an absolute URL, without static files or <code>404.html</code>.',
-          '<code>sitemap.xml</code> lista cada página pré-renderizada como URL absoluta, sem arquivos estáticos nem <code>404.html</code>.',
-        ),
-        l(
-          'Origins are paths, destinations may also be absolute https URLs, and the sitemap origin has no trailing slash.',
-          'As origens são caminhos, os destinos também podem ser URLs https absolutas, e a origem do sitemap não tem barra final.',
-        ),
-      ),
-    ),
-    section(
-      l('Vite plugin', 'Plugin do Vite'),
-      table(
-        l('tupikPages options', 'opções do tupikPages'),
-        [l('Option', 'Opção'), l('Default', 'Padrão'), l('Effect', 'Efeito')],
-        [
-          ['<code>server</code>', '<code>src/server.ts</code>', l('Server entry, which default-exports <code>{ fetch }</code>.', 'Entrada do servidor, que exporta <code>{ fetch }</code> por padrão.')],
-          ['<code>client</code>', '<code>src/client.ts</code>', l('Client entry that hydrates the islands.', 'Entrada do cliente que hidrata as ilhas.')],
-          ['<code>outDir</code>', '<code>dist</code>', l('Client in <code>dist/client</code>, server in <code>dist/server/server.mjs</code>.', 'Cliente em <code>dist/client</code>, servidor em <code>dist/server/server.mjs</code>.')],
-          ['<code>target</code>', '<code>node</code>', l('<code>node</code> or <code>workers</code> for the server build.', '<code>node</code> ou <code>workers</code> no build do servidor.')],
-          ['<code>prerender</code>', l('on for <code>node</code>', 'ligado no <code>node</code>'), l('Write <code>prerender</code> pages, <code>staticPaths</code> files and <code>404.html</code> after the build.', 'Grava páginas com <code>prerender</code>, arquivos de <code>staticPaths</code> e <code>404.html</code> depois do build.')],
-        ],
-      ),
-      p(
-        'In dev, <code>vite</code> answers every page through the server entry. <code>vite build</code> builds the client first, then the server, which reads the asset URLs from the client manifest through <code>virtual:tupik-pages/assets</code>.',
-        'No dev, o <code>vite</code> responde cada página pela entrada do servidor. O <code>vite build</code> gera primeiro o cliente e depois o servidor, que lê as URLs dos assets do manifesto do cliente por <code>virtual:tupik-pages/assets</code>.',
-      ),
-    ),
-    section(
-      l('Deploy', 'Deploy'),
-      p('On Node.js, <code>withStatic</code> serves the client files and falls back to the app:', 'No Node.js, o <code>withStatic</code> serve os arquivos do cliente e passa o resto ao app:'),
-      code(snippet.node, 'server.mjs'),
-      p(
-        'On Cloudflare Workers, build with <code>tupikPages({ target: \'workers\' })</code> and let Workers Assets serve the client:',
-        'No Cloudflare Workers, gere com <code>tupikPages({ target: \'workers\' })</code> e deixe o Workers Assets servir o cliente:',
-      ),
-      code(snippet.workers, 'wrangler.jsonc'),
-      p(
-        'Keep <code>html_handling: \'drop-trailing-slash\'</code> with the default <code>trailingSlash: \'never\'</code>. With <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> or <code>force-trailing-slash</code> instead. <code>_headers</code> and <code>_redirects</code> in <code>dist/client</code> apply only to static asset responses, not to responses the Worker renders.',
-        'Mantenha <code>html_handling: \'drop-trailing-slash\'</code> com o padrão <code>trailingSlash: \'never\'</code>. Com <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> ou <code>force-trailing-slash</code>. Os <code>_headers</code> e <code>_redirects</code> em <code>dist/client</code> valem só para respostas de arquivos estáticos, não para respostas que o Worker renderiza.',
-      ),
-    ),
-    section(
-      l('Limits of the preview', 'Limites da prévia'),
-      list(
-        l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre como módulos Tupik ao lado.'),
-        l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
-        l('View transitions work between full page loads; there is no client-side router.', 'As transições funcionam entre carregamentos de página inteiros; não há roteador no cliente.'),
-        l(
-          '<code>pii</code> and <code>health</code> fields are rendered and marked for audit; only <code>secret</code> is removed.',
-          'Campos <code>pii</code> e <code>health</code> são renderizados e marcados para auditoria; só <code>secret</code> é removido.',
-        ),
-      ),
-      p(
-        'A complete app lives in <a href="https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact"><code>examples/pages-preact</code></a>.',
-        'Um app completo está em <a href="https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact"><code>examples/pages-preact</code></a>.',
-      ),
-    ),
+    ...pagesContentSections,
+    ...pagesBuildSections,
   ],
 };
 
