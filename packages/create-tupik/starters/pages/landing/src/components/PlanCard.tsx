@@ -18,7 +18,7 @@ export function PlanCard({ plan, billing }: { readonly plan: Plan; readonly bill
           <li key={perk}>{perk}</li>
         ))}
       </ul>
-      <a class={plan.featured ? 'btn btn-primary btn-block' : 'btn btn-block'} href="/account">
+      <a class={plan.featured ? 'btn btn-primary btn-block' : 'btn btn-block'} href="/sign-in">
         Start free
       </a>
     </article>

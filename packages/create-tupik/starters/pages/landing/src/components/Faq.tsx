@@ -7,10 +7,11 @@ export function Faq() {
         <div class="stack stack-sm">
           <span class="eyebrow">FAQ</span>
           <h2 class="headline">Questions before you start</h2>
+          <p class="text-muted">Still stuck? Write to the team and get an answer within one business day.</p>
         </div>
         <div class="accordion accordion-card lg:col-span-2">
-          {QUESTIONS.map((item) => (
-            <details key={item.question}>
+          {QUESTIONS.map((item, index) => (
+            <details key={item.question} open={index === 0}>
               <summary>{item.question}</summary>
               <p class="accordion-body">{item.answer}</p>
             </details>
