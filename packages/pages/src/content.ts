@@ -5,7 +5,7 @@ import { renderMarkdownWithToc } from './markdown.js';
 import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
 export { parseDocument } from './frontmatter.js';
-export type { FrontmatterValue, ParsedDocument } from './frontmatter.js';
+export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontmatter.js';
 export { renderMarkdown, renderMarkdownWithToc } from './markdown.js';
 export type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 

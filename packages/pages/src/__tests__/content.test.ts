@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { classify } from '@tupik/core';
 import type { StandardSchemaV1 } from '@tupik/core';
 import { defineCollection, parseDocument, renderMarkdown } from '../content.js';
@@ -70,26 +71,72 @@ describe('parseDocument', () => {
     expect(body).toBe('Body');
   });
 
+  it('reads nested maps and lists of objects as they are', () => {
+    const source = [
+      '---',
+      'pronuncia:',
+      '  I am a student: ai ém a ISTUdent',
+      '  "She: is": xí iz RÉpi',
+      'exercicios:',
+      '  - pergunta: Complete ___',
+      '    opcoes: [am, is, are]',
+      '    correta: 0',
+      '  - { pergunta: Traduza, aceitas: ["I am tired", "I\'m tired"] }',
+      'elenco:',
+      '  - { id: ana, nome: Ana, tom: azul }',
+      '---',
+    ].join('\n');
+
+    expect(parseDocument(source, 'a.md').data).toEqual({
+      pronuncia: { 'I am a student': 'ai ém a ISTUdent', 'She: is': 'xí iz RÉpi' },
+      exercicios: [
+        { pergunta: 'Complete ___', opcoes: ['am', 'is', 'are'], correta: 0 },
+        { pergunta: 'Traduza', aceitas: ['I am tired', "I'm tired"] },
+      ],
+      elenco: [{ id: 'ana', nome: 'Ana', tom: 'azul' }],
+    });
+  });
+
+  it('keeps dates and YAML 1.1 booleans as strings (core schema)', () => {
+    expect(parseDocument('---\ndate: 2026-12-09\nno: no\non: on\nyes: Yes\nhex: 0x1F\n---', 'a.md').data).toEqual({
+      date: '2026-12-09',
+      no: 'no',
+      on: 'on',
+      yes: 'Yes',
+      hex: 31,
+    });
+  });
+
+  it('reuses a node with an alias, within the limit', () => {
+    expect(parseDocument('---\nbase: &b [1, 2]\nextra: *b\n---', 'a.md').data).toEqual({ base: [1, 2], extra: [1, 2] });
+  });
+
   it('treats a file without frontmatter as body only', () => {
     expect(parseDocument('# Hi', 'a.md')).toEqual({ data: {}, body: '# Hi' });
   });
 
+  it('reads an empty frontmatter block as no fields', () => {
+    expect(parseDocument('---\n# only a comment\n---\nBody', 'a.md')).toEqual({ data: {}, body: 'Body' });
+  });
+
   it.each([
     ['---\ntitle: x\nbody', 'a.md:1: the frontmatter block is not closed'],
-    ['---\nnested:\n  key: 1\n---', 'a.md:3: nested or indented'],
-    ['---\ntext: |\n---', 'a.md:2: unsupported YAML syntax'],
-    ['---\nm: {a: 1}\n---', 'a.md:2: unsupported YAML syntax'],
-    ['---\n&a: 1\n---', 'a.md:2: expected "key: value"'],
-    ['---\na: 1\na: 2\n---', 'a.md:3: duplicate key "a"'],
-    ['---\n__proto__: 1\n---', 'a.md:2: key "__proto__"'],
-    ['---\na: "open\n---', 'a.md:2: unterminated string'],
-    ['---\na: "x" y\n---', 'a.md:2: unexpected text after the closing quote'],
-    ['---\na: "\\q"\n---', 'a.md:2: unsupported escape'],
-    ['---\na: [1, 2\n---', 'a.md:2: unterminated array'],
-    ['---\na: [1, [2]]\n---', 'a.md:2: nested arrays'],
-    ['---\na: [1, "x]\n---', 'a.md:2: unterminated string in array'],
-    ['---\na: [1,,2]\n---', 'a.md:2: empty array item'],
-    ['---\na:\n  -\n---', 'a.md:3: empty list item'],
+    ['---\nx: {\n---', 'a.md:2: '],
+    ['---\na: 1\na: 2\n---', 'a.md:3: Map keys must be unique'],
+    ['---\n__proto__: 1\n---', 'a.md:2: key "__proto__" is not allowed'],
+    ['---\n1: one\n---', 'a.md:2: frontmatter keys must be strings'],
+    ['---\nnest: {1: x}\n---', 'a.md:2: frontmatter keys must be strings'],
+    ['---\n? [a]\n: x\n---', 'a.md:2: frontmatter keys must be strings'],
+    ['---\nx: !!binary aGk=\n---', 'a.md:2: YAML tags are not allowed (tag:yaml.org,2002:binary)'],
+    ['---\nx: !custom 1\n---', 'a.md:2: Unresolved tag: !custom'],
+    ['---\nx: .inf\n---', 'a.md:2: .inf and .nan are not allowed'],
+    ['---\nx: .nan\n---', 'a.md:2: .inf and .nan are not allowed'],
+    ['---\n- a\n- b\n---', 'a.md:2: the frontmatter must be a map'],
+    ['---\njust text\n---', 'a.md:2: the frontmatter must be a map'],
+    ['---\na: [1, 2\n---', 'a.md:2: '],
+    ['---\na: "open\n---', 'a.md:2: '],
+    ['---\nx: 1\n  y: 2\n---', 'a.md:2: '],
+    ['---\na: &a [1, 2]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\n---', 'a.md:2: Excessive alias count'],
   ])('rejects %j', (source, message) => {
     expect(() => parseDocument(source, 'a.md')).toThrow(message);
   });
@@ -359,5 +406,78 @@ describe('custom render return shapes', () => {
     const posts = defineCollection({ schema: postSchema, files: { 'a.md': '---\ntitle: A\n---\n' }, render: () => ({ html: '<p>x</p>' }) });
 
     expect(posts.get('a')).toMatchObject({ html: '<p>x</p>', toc: [] });
+  });
+});
+
+/** Zod exposes no JSON Schema on its Standard Schema interface, so the collection gets one from the converter. */
+const zodConverter = (schema: StandardSchemaV1) => (schema instanceof z.ZodType ? z.toJSONSchema(schema, { io: 'output', unrepresentable: 'any' }) : undefined);
+
+const lessonSchema = z.object({
+  titulo: z.string(),
+  revisao: z.number().default(1),
+  pronuncia: z.record(z.string(), z.string()),
+  exercicios: z.array(
+    z.union([
+      z.object({ pergunta: z.string(), opcoes: z.array(z.string()), correta: z.number() }),
+      z.object({ pergunta: z.string(), aceitas: z.array(z.string()) }),
+    ]),
+  ),
+  elenco: z.array(z.object({ id: z.string(), nome: z.string(), ttsVoice: z.string().optional() })),
+});
+
+describe('nested frontmatter validated by Zod', () => {
+  const lesson = [
+    '---',
+    'titulo: Verbo to be',
+    'pronuncia:',
+    '  I am a student: ai ém a ISTUdent',
+    'exercicios:',
+    '  - pergunta: Complete ___',
+    '    opcoes: [am, is, are]',
+    '    correta: 0',
+    '    explicacao: Com I usamos am.',
+    '  - pergunta: Traduza',
+    '    aceitas: ["I am tired", "I\'m tired"]',
+    'elenco:',
+    '  - { id: ana, nome: Ana, ttsVoice: en-US-AriaNeural }',
+    '  - { id: bob, nome: Bob }',
+    '---',
+    'Body',
+  ].join('\n');
+
+  it('reaches data intact, with the schema defaults and the declared shape of each union member', () => {
+    const lessons = defineCollection({
+      schema: lessonSchema,
+      files: { 'verbo-to-be.md': lesson },
+      schemaConverter: zodConverter,
+    });
+
+    expect(lessons.get('verbo-to-be')?.data).toEqual({
+      titulo: 'Verbo to be',
+      revisao: 1,
+      pronuncia: { 'I am a student': 'ai ém a ISTUdent' },
+      exercicios: [
+        { pergunta: 'Complete ___', opcoes: ['am', 'is', 'are'], correta: 0 },
+        { pergunta: 'Traduza', aceitas: ['I am tired', "I'm tired"] },
+      ],
+      elenco: [
+        { id: 'ana', nome: 'Ana', ttsVoice: 'en-US-AriaNeural' },
+        { id: 'bob', nome: 'Bob' },
+      ],
+    });
+  });
+
+  it('reports the path of an invalid nested field with the file name', () => {
+    const broken = lesson.replace('correta: 0', 'correta: zero');
+
+    expect(() => defineCollection({ schema: lessonSchema, files: { 'x/verbo.md': broken }, schemaConverter: zodConverter })).toThrow(
+      'x/verbo.md: frontmatter does not match the schema',
+    );
+  });
+
+  it('keeps the top-level unknown-field check with nested values', () => {
+    expect(() =>
+      defineCollection({ schema: lessonSchema, files: { 'v.md': lesson.replace('titulo:', 'extra: 1\ntitulo:') }, unknownFields: 'error', schemaConverter: zodConverter }),
+    ).toThrow('v.md: frontmatter field "extra" is not declared in the schema');
   });
 });
