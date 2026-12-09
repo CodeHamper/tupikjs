@@ -479,12 +479,14 @@ export const posts = defineCollection({
 posts.all(); // [{ slug, data, html }]; posts.get('hello')
 ```
 
-Frontmatter is validated and cut to `schema` like page props (`secret` never leaves); every file is parsed once at
-startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`. `render` replaces
-the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut silently by default;
-`unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is `'error'` in dev and
-`'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass `unknownFields: 'error'` to
-fail the build as well.
+Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reach `schema` as written, while `yes`,
+`no` and dates such as `2026-12-09` stay strings. Explicit tags, non-string keys, `.inf`/`.nan` and more than 20
+aliases (`*name`) are refused. It is validated and cut to `schema` like page props (`secret` never leaves); every file
+is parsed once at startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`.
+`render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut
+silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
+`'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
+`unknownFields: 'error'` to fail the build as well.
 
 The built-in renderer covers paragraphs, headings, emphasis, inline and fenced code, links, images, flat lists,
 blockquotes and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup in
@@ -512,6 +514,9 @@ optional `title`.
 loads, and an async function cannot be awaited there, so use `processSync`. With a custom `render` the HTML is your
 responsibility: the built-in renderer escapes all raw HTML, but yours must sanitize it (for example with
 `rehype-sanitize`) when the content is not written only by you. Keep the heading ids your sanitizer schema needs.
+
+The second argument is `{ slug, data }`: the entry's slug and its validated `data`, typed from `schema`, with defaults
+applied and `secret` fields absent. A plugin can take its options from the frontmatter:
 
 ```ts
 import { defineCollection } from '@tupik/pages/content';
@@ -550,6 +555,32 @@ export const posts = defineCollection({
       .processSync(body);
     return { html: String(html), toc };
   },
+});
+```
+
+```ts
+import { defineCollection } from '@tupik/pages/content';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import rehypeSanitize from 'rehype-sanitize';
+import rehypeStringify from 'rehype-stringify';
+import { remarkPronunciation } from './remark-pronunciation.js'; // your plugin, takes { words: Record<string, string> }
+
+export const lessons = defineCollection({
+  schema, // pronuncia: z.record(z.string(), z.string()) among its fields
+  files,
+  render: (body, { data }) => ({
+    html: String(
+      unified()
+        .use(remarkParse)
+        .use(remarkPronunciation, { words: data.pronuncia })
+        .use(remarkRehype)
+        .use(rehypeSanitize)
+        .use(rehypeStringify)
+        .processSync(body),
+    ),
+  }),
 });
 ```
 
