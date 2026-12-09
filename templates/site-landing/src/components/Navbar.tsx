@@ -1,3 +1,7 @@
+import ThemeToggle from '../islands/ThemeToggle.js';
+import { Icon } from './Icon.js';
+import { Logo } from './Logo.js';
+
 export interface NavLink {
   readonly href: string;
   readonly label: string;
@@ -27,20 +31,32 @@ export function Navbar({ brand, links, current }: NavbarProps) {
     <header class="navbar">
       <div class="container navbar-inner">
         <a class="navbar-brand" href="/">
+          <Logo />
           {brand}
         </a>
         <nav class="navbar-links" aria-label="Main">
           <NavItems links={links} current={current} />
         </nav>
         <div class="navbar-actions">
+          <ThemeToggle />
+          <a class="btn btn-ghost hidden sm:inline-flex" href="/sign-in">
+            Sign in
+          </a>
+          <a class="btn btn-primary hidden sm:inline-flex" href="/#pricing">
+            Start free
+          </a>
           <details class="navbar-mobile">
             <summary class="btn btn-ghost btn-icon" aria-label="Open menu">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
+              <Icon name="menu" />
             </summary>
             <nav class="navbar-mobile-panel" aria-label="Main (mobile)">
               <NavItems links={links} current={current} />
+              <a class="btn btn-secondary mt-2" href="/sign-in">
+                Sign in
+              </a>
+              <a class="btn btn-primary" href="/#pricing">
+                Start free
+              </a>
             </nav>
           </details>
         </div>

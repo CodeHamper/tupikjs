@@ -1,22 +1,36 @@
-export function Hero({ title, lead }: { readonly title: string; readonly lead: string }) {
+import { Icon } from './Icon.js';
+import { ProductMockup } from './ProductMockup.js';
+
+interface HeroProps {
+  readonly title: string;
+  readonly lead: string;
+}
+
+/** Headline and actions on the left, the product mockup on the right. */
+export function Hero({ title, lead }: HeroProps) {
   return (
-    <section class="hero hero-center">
+    <section class="hero">
       <div class="hero-glow" aria-hidden="true" />
-      <div class="container">
-        <div class="hero-content">
-          <span class="eyebrow">Now in preview</span>
+      <div class="container grid gap-12 lg:grid-cols-2 lg:items-center">
+        <div class="hero-content" data-motion="fade-up">
+          <a class="pill" href="/#features">
+            <span class="badge badge-brand">New</span>
+            Shared views for every team
+          </a>
           <h1 class="display">{title}</h1>
           <p class="lead">{lead}</p>
-          <div class="hero-actions justify-center">
-            <a class="btn btn-primary btn-lg" href="#pricing">
-              Start free
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="/#pricing">
+              Start free for 14 days
             </a>
-            <a class="btn btn-ghost btn-lg" href="#features">
+            <a class="btn btn-lg" href="/#how-it-works">
               See how it works
+              <Icon name="arrow-right" />
             </a>
           </div>
           <p class="hero-note">No card required. Cancel any time.</p>
         </div>
+        <ProductMockup />
       </div>
     </section>
   );

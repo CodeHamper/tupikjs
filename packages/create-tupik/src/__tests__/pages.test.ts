@@ -55,7 +55,11 @@ const THEME_FILES: Readonly<Record<PagesTheme, { dataPage: string; islands: read
   landing: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx', 'src/islands/ThemeToggle.tsx'], secret: "apiKey: 'secret'" },
   blog: { dataPage: 'src/pages/posts/[slug].tsx', islands: ['src/islands/CopyLink.tsx', 'src/islands/ReadingProgress.tsx'], secret: "authorNote: 'secret'" },
   docs: { dataPage: 'src/pages/docs/[...path].tsx', islands: ['src/islands/Helpful.tsx', 'src/islands/Search.tsx'], secret: "internalNotes: 'secret'" },
-  dashboard: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx'], secret: "apiKey: 'secret'" },
+  dashboard: {
+    dataPage: 'src/pages/account.tsx',
+    islands: ['HoldToDelete', 'InboxThread', 'InvoiceTable', 'KanbanBoard', 'ThemeToggle', 'ToastButton'].map((name) => `src/islands/${name}.tsx`),
+    secret: "apiKey: 'secret'",
+  },
 };
 
 /** Entry points every theme has in `src/`. */

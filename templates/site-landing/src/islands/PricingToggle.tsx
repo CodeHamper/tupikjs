@@ -6,7 +6,7 @@ import type { Plan } from '../data/plans.js';
 
 const OPTIONS: readonly { readonly value: Billing; readonly label: string }[] = [
   { value: 'monthly', label: 'Monthly' },
-  { value: 'yearly', label: 'Yearly' },
+  { value: 'yearly', label: 'Yearly (save 20%)' },
 ];
 
 /** Island: switches every plan card between monthly and yearly prices. Props are public JSON. */
@@ -22,7 +22,7 @@ function PricingToggle({ plans }: { readonly plans: readonly Plan[] }) {
           </label>
         ))}
       </div>
-      <div class="grid-auto grid-auto-sm">
+      <div class="grid gap-6 md:grid-cols-3">
         {plans.map((plan) => (
           <PlanCard key={plan.id} plan={plan} billing={billing} />
         ))}
