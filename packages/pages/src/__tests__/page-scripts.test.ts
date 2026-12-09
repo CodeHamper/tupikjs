@@ -2,6 +2,7 @@ import { h } from 'preact';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '@tupik/core';
 import { createPages, defineLayout, definePage } from '../index.js';
+import type { PageHead } from '../index.js';
 
 const html = (path: string) => new Request('http://localhost' + path, { headers: { accept: 'text/html' } });
 const component = () => h('p', null, 'x');
@@ -37,10 +38,10 @@ describe('page and layout scripts', () => {
   });
 
   it('rejects inline code in a page or layout head', () => {
-    expect(() => definePage({ access: 'public', component, head: { scripts: [{ inline: 'x()' }] } as never })).toThrow(
+    expect(() => definePage({ access: 'public', component, head: { scripts: [{ inline: 'x()' }] } })).toThrow(
       /inline `scripts` are only allowed in the global head/,
     );
-    expect(() => defineLayout(({ children }) => h('main', null, children), { head: { scripts: [{ inline: 'x()' }] } as never })).toThrow(
+    expect(() => defineLayout(({ children }) => h('main', null, children), { head: { scripts: [{ inline: 'x()' }] } })).toThrow(
       /only allowed in the global head/,
     );
   });
@@ -56,5 +57,12 @@ describe('page and layout scripts', () => {
     expect(() => defineLayout(({ children }) => h('main', null, children), { head: { scripts: [{ src: '//evil.com/x.js' }] } })).toThrow(
       /starts with "\/"/,
     );
+  });
+});
+
+describe('PageHead type compatibility', () => {
+  it('a global head typed as PageHead still takes inline scripts', () => {
+    const head: PageHead = { scripts: [{ inline: 'x()' }, { src: '/app.js', type: 'module' }] };
+    expect(() => createPages({ pages: {}, head })).not.toThrow();
   });
 });

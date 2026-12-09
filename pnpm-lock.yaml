@@ -36,26 +36,26 @@ importers:
   apps/docs:
     dependencies:
       '@tupik/core':
-        specifier: ^1.5.4
-        version: 1.5.4
+        specifier: ^1.5.5
+        version: 1.5.5
       '@tupik/pages':
-        specifier: ^0.2.1
-        version: 0.2.1(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^0.2.2
+        version: 0.2.2(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tupik/ui':
-        specifier: ^0.1.5
-        version: 0.1.5
+        specifier: ^0.1.6
+        version: 0.1.6
       '@tupik/ui-blocks':
-        specifier: ^0.1.5
-        version: 0.1.5
+        specifier: ^0.1.6
+        version: 0.1.6
       '@tupik/ui-charts':
-        specifier: ^0.1.5
-        version: 0.1.5
+        specifier: ^0.1.6
+        version: 0.1.6
       '@tupik/ui-icons':
-        specifier: ^0.1.5
-        version: 0.1.5
+        specifier: ^0.1.6
+        version: 0.1.6
       '@tupik/ui-motion':
-        specifier: ^0.1.5
-        version: 0.1.5
+        specifier: ^0.1.6
+        version: 0.1.6
       preact:
         specifier: ^10.27.0
         version: 10.29.8(preact-render-to-string@6.8.3)
@@ -2157,12 +2157,12 @@ packages:
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
 
-  '@tupik/core@1.5.4':
-    resolution: {integrity: sha512-DkjKGd6qOEsvTlODug5AOign0IyKNnc8X9NkXyBfJTdQfGuxhOs9rPz6CD+gCdWyYkVQdgc15JSgqXAVPy1bxA==}
+  '@tupik/core@1.5.5':
+    resolution: {integrity: sha512-2k7GednXVtCT696MGsEWcS2KBDWZakKIX3BQA2ny5sGLpt8sS4t4BmXp5rLYtEkaeZ8WUuLa1u+TL1jG98UnzA==}
     engines: {node: '>=22.12'}
 
-  '@tupik/pages@0.2.1':
-    resolution: {integrity: sha512-eSM9fdSKFjDN6JR31V+5bi6ITUzlbARzzQbxqsV+Qr8/mZxwkWQFx0kdh4XAxjwu09veF2E8zZf5xmQqmR9sSg==}
+  '@tupik/pages@0.2.2':
+    resolution: {integrity: sha512-ISuGPQQfOS/BesCqZ5oDDo13WNBzs1VpZdFvl+SdHXCntfgVzxQ2bcNtbf91Zgw+3yb8gHPN0Me0Q8c0anj65w==}
     engines: {node: '>=22.12'}
     peerDependencies:
       preact: ^10.27.0
@@ -2171,24 +2171,24 @@ packages:
       vite:
         optional: true
 
-  '@tupik/ui-blocks@0.1.5':
-    resolution: {integrity: sha512-Ux4ycodZmk3wl6MaKpmXdkRYff5diNJ4IczC+KzyUrMfQ7E+rwAHBOAJdqO8CbEJtXIlMnDroh5WXQjfnOXD+w==}
+  '@tupik/ui-blocks@0.1.6':
+    resolution: {integrity: sha512-whF7wFWZae3iaEzdR/8qfQRyHLxHXt6hESvE/xkU6Ezgz/R0rgKhMvdS6W6jIKxrxVFLvIUAvkmYxDXS6+A9yw==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-charts@0.1.5':
-    resolution: {integrity: sha512-ZwyaAZyNie3nuwcIWtQfMZ8LeMWrxOcmxg7SqqKFTN66hZpC5CC5HQ0SRuZSR9zd56RH2na37Ea1cjtYf2Q8LA==}
+  '@tupik/ui-charts@0.1.6':
+    resolution: {integrity: sha512-zSehhs8rTvjWkrn+G1yrc3v1/ectDLia11hneUfgUG6Z9+6663Ovm9mhSpiQrelpF0AAM9pc7JiPZrEFY/7hwA==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-icons@0.1.5':
-    resolution: {integrity: sha512-UTmtQRHHZ0rQYrMJ/17fVmbwvMLHqSa/CbLn+hBn6VUEGYWkrwAHQByUd1R/MXNSo5A1I0pXPnBnLnT2rpaVZQ==}
+  '@tupik/ui-icons@0.1.6':
+    resolution: {integrity: sha512-KVYqNG/s0W0myAnElcjOgOOfVAPXzdzC//O/v4D2zD7CRXYVROejSpj6wvpNR435yZbmxMaJrksG41e2MfTTzQ==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-motion@0.1.5':
-    resolution: {integrity: sha512-QR7pgin013+Hy7WAnF1trXoCZyNFr9fq0abBa7p0CEJk9RWv9xklRGKNPg/gm8Tyjv0hsI3q7PpbV1nA7XxXng==}
+  '@tupik/ui-motion@0.1.6':
+    resolution: {integrity: sha512-ndGOPxp9W7i962FRoQybzohNKwCX4/Bno0naGoSCMvaS+x5icV7HIVa16ERKgxbX1HSfRNEQZe/8Xjs2N5oM9Q==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui@0.1.5':
-    resolution: {integrity: sha512-a9q7/+Pr9CtPm2T1Ts2wrMXVp7Oy9EK8xoWKImd6ij9D7QfK2YczWBH9ND6LUdGpm/N8gh3cn2ALkqwzzviftA==}
+  '@tupik/ui@0.1.6':
+    resolution: {integrity: sha512-nRNndwJjki4FJBqIzp364RYyg0QYUjHSf6qHwtSuy1JJ9P+vudJYg4AtDywg0rIpFzCVf7M8KL9NQw2o/CMbvg==}
     engines: {node: '>=22.12'}
 
   '@turbo/darwin-64@2.11.13':
@@ -4615,25 +4615,25 @@ snapshots:
 
   '@speed-highlight/core@1.2.24': {}
 
-  '@tupik/core@1.5.4': {}
+  '@tupik/core@1.5.5': {}
 
-  '@tupik/pages@0.2.1(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@tupik/pages@0.2.2(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
-      '@tupik/core': 1.5.4
+      '@tupik/core': 1.5.5
       preact: 10.29.8(preact-render-to-string@6.8.3)
       preact-render-to-string: 6.8.3(preact@10.29.8)
     optionalDependencies:
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@tupik/ui-blocks@0.1.5': {}
+  '@tupik/ui-blocks@0.1.6': {}
 
-  '@tupik/ui-charts@0.1.5': {}
+  '@tupik/ui-charts@0.1.6': {}
 
-  '@tupik/ui-icons@0.1.5': {}
+  '@tupik/ui-icons@0.1.6': {}
 
-  '@tupik/ui-motion@0.1.5': {}
+  '@tupik/ui-motion@0.1.6': {}
 
-  '@tupik/ui@0.1.5': {}
+  '@tupik/ui@0.1.6': {}
 
   '@turbo/darwin-64@2.11.13':
     optional: true

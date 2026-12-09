@@ -71,10 +71,12 @@ const UI_FILES: readonly (readonly [string, string])[] = [
   ['@tupik/ui-motion/view-transitions', 'view-transitions.css'],
   ['@tupik/ui-motion/view-transitions.min', 'view-transitions.min.css'],
   ['@tupik/ui-charts/css', 'charts.css'],
+  ['@tupik/ui-charts/min', 'charts.min.css'],
   ['@tupik/ui-charts/js', 'charts.js'],
   ['@tupik/ui-icons/sprite', 'icons.svg'],
   ['@tupik/ui-icons/json', 'icons.json'],
   ['@tupik/ui-blocks/css', 'blocks.css'],
+  ['@tupik/ui-blocks/min', 'blocks.min.css'],
 ];
 
 /** Package files by public name under `/ui/assets/`. */
