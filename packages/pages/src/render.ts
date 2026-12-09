@@ -21,6 +21,11 @@ export interface ScriptFile {
   readonly type?: 'module';
 }
 
+/** Inline script code: only the global head of `createPages` takes it (checked at startup). */
+export interface InlineScript {
+  readonly inline: string;
+}
+
 /** `<head>` tags and `<html>` attributes of one page. */
 export interface PageHead {
   readonly description?: string;
@@ -38,14 +43,15 @@ export interface PageHead {
     readonly sizes?: string;
     readonly media?: string;
   }[];
-  /** Files only: a page or layout head links a path on the site. Inline code belongs to the global head (`GlobalHead`). */
-  readonly scripts?: readonly ScriptFile[];
+  /**
+   * Script files and inline code. A page or layout head takes only files at a path on the site; inline code is for the
+   * global head of `createPages`. Both rules are checked at startup.
+   */
+  readonly scripts?: readonly (ScriptFile | InlineScript)[];
 }
 
-/** The global head of `createPages`: a `PageHead` whose `scripts` may also be inline code, which only the global head takes. */
-export interface GlobalHead extends Omit<PageHead, 'scripts'> {
-  readonly scripts?: readonly (ScriptFile | { readonly inline: string })[];
-}
+/** The global head of `createPages`: the same shape as `PageHead`, named for where inline scripts are allowed. */
+export type GlobalHead = PageHead;
 
 /** Where a head comes from: the global head may carry inline scripts, a page or layout head only script files on the site. */
 export type HeadScope = 'global' | 'page';

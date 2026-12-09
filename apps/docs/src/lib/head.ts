@@ -1,4 +1,4 @@
-import type { PageHead } from '@tupik/pages';
+import type { GlobalHead, PageHead } from '@tupik/pages';
 import { LANG_QUERY_PARAM, LANG_STORAGE_KEY } from '@site-data/i18n';
 import type { Localized } from '@site-data/i18n';
 import { OG_SIZE, ogImagePath } from '@site-data/og';
@@ -28,7 +28,7 @@ export const GLOBAL_HTML_ATTRS: Readonly<Record<string, string>> = {
 };
 
 /** Global head: favicon, font preload, shared meta and the before-paint language/theme scripts. */
-export const GLOBAL_HEAD: PageHead = {
+export const GLOBAL_HEAD: GlobalHead = {
   meta: [
     { name: 'theme-color', content: THEME_COLOR },
     { name: 'color-scheme', content: 'light dark' },

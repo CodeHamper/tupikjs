@@ -68,7 +68,7 @@ describe('base shell', () => {
   it('loads the UI stylesheet set on UI layout pages', async () => {
     for (const path of ['/', '/framework/']) {
       const html = await (await get(path)).text();
-      for (const file of ['ui.min.css', 'blocks.css', 'motion.min.css', 'charts.css']) expect(html, path).toContain(`/ui/assets/${file}`);
+      for (const file of ['ui.min.css', 'blocks.min.css', 'motion.min.css', 'charts.min.css']) expect(html, path).toContain(`/ui/assets/${file}`);
       expect(html, path).toContain('/assets/site/ui-site.css');
       expect(html, path).toContain('/assets/site/landing.css');
       expect(html, path).not.toContain('/assets/site/base.css');

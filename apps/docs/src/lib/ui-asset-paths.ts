@@ -6,9 +6,9 @@
 export const ASSET_BASE = '/ui/assets';
 
 /**
- * Folhas de estilo dos pacotes de UI, na ordem das camadas: núcleo, blocos, movimento e gráficos. O site usa os
- * pacotes publicados no npm; blocks.css e charts.css passam para o .min quando a versão que os publica chegar lá.
+ * Folhas de estilo dos pacotes de UI, na ordem das camadas: núcleo, blocos, movimento e gráficos. Todas
+ * minificadas, dos pacotes publicados no npm.
  */
-export const UI_STYLESHEETS: readonly string[] = ['ui.min.css', 'blocks.css', 'motion.min.css', 'charts.css'].map(
+export const UI_STYLESHEETS: readonly string[] = ['ui.min.css', 'blocks.min.css', 'motion.min.css', 'charts.min.css'].map(
   (file) => `${ASSET_BASE}/${file}`,
 );
