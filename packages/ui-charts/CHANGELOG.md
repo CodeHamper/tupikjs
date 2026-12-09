@@ -1,5 +1,11 @@
 # @tupik/ui-charts
 
+## 0.1.6
+
+### Patch Changes
+
+- 1a3585b: `@tupik/ui-blocks` and `@tupik/ui-charts` now publish minified CSS (`dist/blocks.min.css` and `dist/charts.min.css`, exported as `./min`), with a licence banner. The four UI packages share one CSS minifier that keeps quoted strings and licence comments intact.
+
 ## 0.1.5
 
 No changes in this release.
