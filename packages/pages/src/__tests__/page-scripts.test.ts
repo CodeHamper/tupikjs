@@ -60,6 +60,53 @@ describe('page and layout scripts', () => {
   });
 });
 
+describe('script async and crossorigin', () => {
+  const adsense = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX';
+
+  it('renders async and crossorigin on an external global script', async () => {
+    const about = definePage({ access: 'public', component });
+    const app = createApp().register(
+      createPages({
+        pages: { '/pages/about.tsx': { default: about } },
+        head: { scripts: [{ src: adsense, async: true, crossorigin: 'anonymous' }] },
+      }),
+    );
+
+    const body = await (await app.fetch(html('/about'))).text();
+
+    expect(body).toContain(`<script src="${adsense}" async crossorigin="anonymous"></script>`);
+  });
+
+  it('renders the attributes on a page script too, and omits them when not set', async () => {
+    const page = definePage({
+      access: 'public',
+      component,
+      head: { scripts: [{ src: '/widget.js', async: true, crossorigin: 'use-credentials' }, { src: '/plain.js' }] },
+    });
+    const app = createApp().register(createPages({ pages: { '/pages/widget.tsx': { default: page } } }));
+
+    const body = await (await app.fetch(html('/widget'))).text();
+
+    expect(body).toContain('<script src="/widget.js" async crossorigin="use-credentials"></script>');
+    expect(body).toContain('<script src="/plain.js"></script>');
+  });
+
+  it.each([
+    [{ src: '/a.js', async: 'yes' }, /script `async` must be a boolean/],
+    [{ src: '/a.js', crossorigin: 'true' }, /script `crossorigin` must be "anonymous" or "use-credentials"/],
+    [{ src: '/a.js', crossorigin: '' }, /script `crossorigin` must be/],
+  ])('rejects the script %j in a page and in the global head', (script, message) => {
+    expect(() => createPages({ pages: {}, head: { scripts: [script as never] } })).toThrow(message);
+    expect(() => definePage({ access: 'public', component, head: { scripts: [script as never] } })).toThrow(message);
+  });
+
+  it('refuses async and crossorigin on inline code', () => {
+    expect(() => createPages({ pages: {}, head: { scripts: [{ inline: 'x()', async: true } as never] } })).toThrow(
+      /apply to script files \(`src`\), not to inline code/,
+    );
+  });
+});
+
 describe('PageHead type compatibility', () => {
   it('a global head typed as PageHead still takes inline scripts', () => {
     const head: PageHead = { scripts: [{ inline: 'x()' }, { src: '/app.js', type: 'module' }] };

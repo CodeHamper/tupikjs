@@ -117,7 +117,7 @@ export default definePage({
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
   with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
   `preload` and a `stylesheet` for one URL are different links.
-- `scripts` in a page head links script files only: `{ src, type?: 'module' }`, where `src` is a path on the site that
+- `scripts` in a page head links script files only: `{ src, type?: 'module', async?, crossorigin? }`, where `src` is a path on the site that
   starts with `/` (`//host/x.js`, `/\host/x.js` and `https://...` are rejected). Inline code is refused: it belongs to
   the global head, so a page loads only the modules it names. A layout head takes the same rule.
 - Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
@@ -136,7 +136,11 @@ const pages = createPages({
     description: 'Shared description',
     styles: ['/shared.css'],
     links: [{ rel: 'icon', href: '/favicon.ico' }],
-    scripts: [{ src: '/analytics.js', type: 'module' }],
+    scripts: [
+      { src: '/analytics.js', type: 'module' },
+      // An external tag, such as the AdSense loader (replace the placeholder with your client id).
+      { src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX', async: true, crossorigin: 'anonymous' },
+    ],
   },
 });
 ```
@@ -149,6 +153,8 @@ const pages = createPages({
   `meta`, `styles` and `links` accumulate in order (global, outer layouts, inner layouts, page); a repeated meta key
   keeps the later value in place, a repeated style URL is dropped, and a link with the same `rel` and `href` is
   replaced by the later one in place. `scripts` accumulate in the same order: global, then layouts from the outside in, then the page.
+- `async` (a boolean attribute) and `crossorigin` (`'anonymous'` or `'use-credentials'`) apply to script files in any head,
+  page, layout or global. They do not change the `src` rules of their scope, and inline code refuses them.
 - Inline `scripts` are accepted only here, because they are application code rather than page data. They get `</` and
   `<!--` escaped, so they cannot close the tag or swallow the rest of the page. Script files listed here load on every
   page; to load a module on some pages only, see the recipe below.

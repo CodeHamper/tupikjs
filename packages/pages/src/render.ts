@@ -19,6 +19,10 @@ export interface PageAssets {
 export interface ScriptFile {
   readonly src: string;
   readonly type?: 'module';
+  /** Loads the script without blocking the parser (`async`), as an ad or analytics tag does. */
+  readonly async?: boolean;
+  /** CORS mode of the request (`crossorigin`), such as `anonymous` for a script the page reads errors from. */
+  readonly crossorigin?: 'anonymous' | 'use-credentials';
 }
 
 /** Inline script code: only the global head of `createPages` takes it (checked at startup). */
@@ -99,16 +103,23 @@ function validateScript(script: unknown, label: string, scope: HeadScope): void 
       throw new TypeError(`${label}: inline \`scripts\` are only allowed in the global head of createPages; a page or layout head takes { src } scripts`);
     }
     if (typeof script.inline !== 'string') throw new TypeError(`${label}: script \`inline\` must be a string`);
+    if ('async' in script || 'crossorigin' in script) {
+      throw new TypeError(`${label}: \`async\` and \`crossorigin\` apply to script files (\`src\`), not to inline code`);
+    }
     return;
   }
   if (!('src' in script)) throw new TypeError(`${label}: every script needs \`src\` or \`inline\``);
-  const { src, type } = script as { src: unknown; type?: unknown };
+  const { src, type, async, crossorigin } = script as { src: unknown; type?: unknown; async?: unknown; crossorigin?: unknown };
   if (typeof src !== 'string') throw new TypeError(`${label}: script \`src\` must be a string`);
   if (scope === 'page' && !isSitePath(src)) {
     throw new TypeError(`${label}: a page or layout script \`src\` must be a path on the site that starts with "/" (not "//")`);
   }
   if (scope === 'global' && !isSafeUrl(src)) throw new TypeError(`${label}: script \`src\` must be an http(s) URL or a path on the site`);
   if (type !== undefined && type !== 'module') throw new TypeError(`${label}: script \`type\` must be "module"`);
+  if (async !== undefined && typeof async !== 'boolean') throw new TypeError(`${label}: script \`async\` must be a boolean`);
+  if (crossorigin !== undefined && crossorigin !== 'anonymous' && crossorigin !== 'use-credentials') {
+    throw new TypeError(`${label}: script \`crossorigin\` must be "anonymous" or "use-credentials"`);
+  }
 }
 
 /** Validates a `head` value where it is declared or resolved; `scope` says whether inline scripts may appear. */
@@ -202,7 +213,11 @@ function pageHeadTags(head: GlobalHead | undefined): string {
       // `</` would close the tag and `<!--` could start the double-escaped state that swallows the rest of the page.
       tags += `<script>${script.inline.replace(/<\//g, '<\\/').replace(/<!--/g, '<\\!--')}</script>`;
     } else {
-      tags += `<script src="${escapeHtml(script.src)}"${script.type === 'module' ? ' type="module"' : ''}></script>`;
+      let tag = `<script src="${escapeHtml(script.src)}"`;
+      if (script.type === 'module') tag += ' type="module"';
+      if (script.async === true) tag += ' async';
+      if (script.crossorigin !== undefined) tag += ` crossorigin="${escapeHtml(script.crossorigin)}"`;
+      tags += tag + '></script>';
     }
   }
   return tags;
