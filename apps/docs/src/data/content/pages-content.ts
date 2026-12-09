@@ -25,6 +25,10 @@ export const pagesContentSections: readonly GuideSection[] = [
         'A field the schema does not declare is cut silently by default. <code>unknownFields: \'error\'</code> throws at startup instead, naming the file and the field; the default is <code>\'error\'</code> in dev and <code>\'strip\'</code> otherwise, so pass it to fail the build too.',
         'Um campo que o schema não declara é cortado em silêncio por padrão. <code>unknownFields: \'error\'</code> gera erro na subida, com o nome do arquivo e do campo; o padrão é <code>\'error\'</code> no dev e <code>\'strip\'</code> fora dele, então passe a opção para falhar o build também.',
       ),
+      l(
+        '<code>body</code> is the Markdown as written, without the frontmatter, for a <code>.md</code> copy of the page or an <code>llms-full.txt</code>. It is raw text: escape it before putting it in HTML.',
+        '<code>body</code> é o Markdown como foi escrito, sem o frontmatter, para uma cópia <code>.md</code> da página ou um <code>llms-full.txt</code>. É texto cru: escape antes de colocar no HTML.',
+      ),
     ),
     code(snippet.imageSnippet, 'src/pages/index.tsx'),
     p(
