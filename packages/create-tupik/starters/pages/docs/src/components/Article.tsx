@@ -1,35 +1,41 @@
 import Helpful from '../islands/Helpful.js';
-import type { DocLink } from '../data/docs.js';
+import type { DocLink } from '../content/collection.js';
+import { Breadcrumbs } from './Breadcrumbs.js';
 import { DocNav } from './DocNav.js';
-import { Sidebar } from './Sidebar.js';
 
-interface ArticleProps {
+export interface ArticleProps {
   readonly slug: string;
-  readonly section: string;
   readonly title: string;
-  readonly paragraphs: readonly string[];
+  readonly description: string;
+  readonly section: string;
+  /** ISO date from the frontmatter (`updated: 2026-12-09`). */
+  readonly updated: string;
+  /** Rendered body. The built-in renderer escapes raw HTML, so this is safe to insert. */
+  readonly html: string;
+  readonly editHref: string;
   readonly prev: DocLink | null;
   readonly next: DocLink | null;
 }
 
-/** Sidebar on the left, the article and its previous/next links on the right. */
-export function Article({ slug, section, title, paragraphs, prev, next }: ArticleProps) {
+const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** The article: breadcrumbs, heading, the rendered body, feedback, then the previous and next pages. */
+export function Article({ slug, title, description, section, updated, html, editHref, prev, next }: ArticleProps) {
   return (
-    <div class="container section grid gap-10 lg:grid-cols-4">
-      <Sidebar slug={slug} />
-      <article class="stack stack-lg lg:col-span-3">
-        <div class="stack stack-sm">
-          <span class="eyebrow">{section}</span>
-          <h1 class="headline">{title}</h1>
-        </div>
-        <div class="prose">
-          {paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </div>
-        <Helpful page={title} />
-        <DocNav prev={prev} next={next} />
-      </article>
-    </div>
+    <article class="stack stack-lg min-w-0 lg:col-span-3 xl:col-span-2">
+      <Breadcrumbs crumbs={[{ label: 'Docs', href: '/' }, { label: section }, { label: title }]} />
+      <header class="stack stack-sm">
+        <span class="eyebrow">{section}</span>
+        <h1 class="headline">{title}</h1>
+        <p class="lead">{description}</p>
+        <p class="text-sm text-muted">
+          Last updated <time datetime={updated}>{dateFormat.format(new Date(updated))}</time> ·{' '}
+          <a href={editHref}>Edit this page</a>
+        </p>
+      </header>
+      <div class="prose" dangerouslySetInnerHTML={{ __html: html }} />
+      <Helpful slug={slug} editHref={editHref} />
+      <DocNav prev={prev} next={next} />
+    </article>
   );
 }
