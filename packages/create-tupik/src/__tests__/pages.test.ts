@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HELP, parseArgs, run } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages } from '../pages-starter/index.js';
+import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages, startersDir } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import { TUPIK_RANGE } from '../templates.js';
 
@@ -213,6 +213,10 @@ describe('pages starter sources', () => {
       expect(pkg.dependencies['@tupik/' + name]).toBe('^' + workspace.version);
       expect(pkg.dependencies['@tupik/' + name]).toBe(range);
     }
+  });
+
+  it('fails clearly when the starters folder is missing', () => {
+    expect(() => startersDir('/')).toThrow('starters/pages folder is missing');
   });
 
   it('exposes a default theme', () => {

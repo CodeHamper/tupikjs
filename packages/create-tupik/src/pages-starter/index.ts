@@ -150,8 +150,8 @@ const BRAND_TOKEN = '__TUPIK_BRAND__';
  * The `starters/pages` folder of the package: next to `dist/` when built, two folders above `src/pages-starter` when
  * run from source (tests). Walking up from this module finds it in both.
  */
-function startersDir(): string {
-  let dir = dirname(fileURLToPath(import.meta.url));
+export function startersDir(from: string = dirname(fileURLToPath(import.meta.url))): string {
+  let dir = from;
   for (;;) {
     const candidate = join(dir, 'starters', 'pages');
     if (existsSync(candidate)) return candidate;
@@ -166,7 +166,7 @@ function readStarter(folder: string, brand: string): FileMap {
   const escaped = JSON.stringify(brand).slice(1, -1);
   const files: Record<string, string> = {};
   const walk = (dir: string): void => {
-    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const entry of entries) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
