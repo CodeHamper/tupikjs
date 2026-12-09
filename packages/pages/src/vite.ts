@@ -5,7 +5,16 @@ import { isRunnableDevEnvironment } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, renderNotFound, renderStatic } from './prerender.js';
+import {
+  assertDistinctFiles,
+  clearPrerender,
+  collectBuildFiles,
+  collectPrerenderPaths,
+  hasNotFoundPage,
+  htmlFilesLayout,
+  renderNotFound,
+  renderStatic,
+} from './prerender.js';
 import type { StaticFile } from './prerender.js';
 
 export interface TupikPagesOptions {
@@ -190,11 +199,12 @@ async function writePrerendered(out: string, log: (message: string) => void): Pr
   const handler = mod.default;
   if (paths.length > 0 || notFound) {
     if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
-    files.push(...(await renderStatic((request) => handler.fetch(request), paths)));
+    files.push(...(await renderStatic((request) => handler.fetch(request), paths, undefined, htmlFilesLayout())));
     if (notFound) files.push(await renderNotFound((request) => handler.fetch(request)));
   }
   files.push(...collectBuildFiles(files));
   if (files.length === 0) return;
+  assertDistinctFiles(files);
   for (const file of files) {
     const target = resolve(out, 'client', file.file);
     await mkdir(dirname(target), { recursive: true });

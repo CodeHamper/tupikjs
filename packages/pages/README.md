@@ -358,7 +358,8 @@ export default definePage({ access: 'public', prerender: true, component: About 
 ```
 
 After `vite build`, the plugin imports the server bundle and writes each prerendered page to
-`dist/client/<path>/index.html`. `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
+`dist/client/<path>/index.html`, or to `dist/client/<path>.html` with `createPages({ htmlFiles: 'file' })` (see
+[Trailing slash](#trailing-slash)). `withStatic` (and Workers Assets) serve it before the app. Only `access: 'public'`
 pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ prerender: true })` for Workers when
 the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
 A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
@@ -397,6 +398,20 @@ const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never
   carries the trailing slash (`/docs/security/` gives `path = "security"`).
 - `LayoutPage.path` is the canonical path, and prerendered files, `404.html` and `sitemap.xml` use the canonical form
   (`https://x.dev/about/` in the sitemap with `'always'`).
+
+### Prerendered file layout (`htmlFiles`)
+
+```ts
+const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
+```
+
+- `'directory'` (default) writes `/about` to `about/index.html`. `'file'` writes it to `about.html`; `/` stays
+  `index.html`, and paths with an extension and `404.html` are unchanged.
+- `'file'` needs `trailingSlash: 'never'`: `createPages` throws at startup with `'always'`, whose canonical URL
+  `/about/` needs `about/index.html`.
+- `withStatic` serves either layout for `/about`, so the choice does not change the Node server. Two pages that would
+  write the same file (`/` and `/index` in the `'file'` layout) fail the build with the two paths named, instead of one
+  overwriting the other.
 
 ## Redirects and sitemap
 
@@ -575,7 +590,13 @@ import app from './dist/server/server.mjs';
 serve(withStatic(app, { dir: 'dist/client' /*, prefix? */ }), { port: 3000 });
 ```
 
-`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`.
+`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
+`/about` is served from `about.html` or `about/index.html`, whichever the build wrote.
+
+### Cloudflare Pages
+
+Cloudflare Pages has no `html_handling` setting. It serves `about.html` at `/about` on its own, so
+`createPages({ htmlFiles: 'file' })` keeps the URLs without a trailing slash there.
 
 ### Cloudflare Workers
 
@@ -597,7 +618,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`, `headers`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |

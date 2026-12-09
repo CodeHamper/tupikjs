@@ -36,10 +36,13 @@ export function validateSitemapOrigin(origin: string): string {
   return url.origin;
 }
 
-/** The `sitemap.xml` file: every prerendered page (HTML `index.html`, not `404.html`), once each, in a stable order. */
+/**
+ * The `sitemap.xml` file: every prerendered page, once each, in a stable order. A page is an HTML file of a path without
+ * an extension (`about/index.html` or `about.html`, whichever layout wrote it); `404.html` is not listed.
+ */
 export function sitemapFile(origin: string, pages: readonly BuildFilePage[]): StaticFile {
   const paths = pages
-    .filter((page) => page.file.endsWith('index.html') && !/\.[^/]+$/.test(page.path) && page.path !== '/404.html')
+    .filter((page) => page.file.endsWith('.html') && !/\.[^/]+$/.test(page.path) && page.path !== '/404.html')
     .map((page) => page.path)
     .sort();
   const unique = [...new Set(paths)];
