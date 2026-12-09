@@ -2,6 +2,8 @@ import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { collectIslands, ISLAND_TAG } from './island.js';
+import { speculationRules } from './prefetch.js';
+import type { Prefetch, PrefetchRules } from './prefetch.js';
 import { isSafeUrl } from './url.js';
 
 /** Files the HTML links: the client entry (only on pages with islands), always-on scripts and stylesheets. */
@@ -264,26 +266,21 @@ export interface RenderOptions {
   readonly after?: string;
 }
 
-/** How links are prefetched: on hover or press (`hover`), as soon as they are in the page (`eager`), or not at all. */
-export type Prefetch = 'hover' | 'eager' | false;
-
 /**
  * Head tags for page navigation with no JavaScript: a cross-document view transition between pages of the same
  * origin, and speculation rules that prefetch same-origin links (skipped for links marked `data-no-prefetch`).
- * Under a Content-Security-Policy, the inline speculation rules need `script-src 'inline-speculation-rules'`.
+ * With `prefetchRules: 'inline'` (default) the rules are an inline script, which a CSP needs
+ * `script-src 'inline-speculation-rules'` for. With `'header'` the head has no script: the rules are announced by the
+ * `Speculation-Rules` response header (see `prefetch.ts`).
  */
-export function navigationHead(options: { readonly viewTransitions?: boolean; readonly prefetch?: Prefetch }): string {
+export function navigationHead(options: {
+  readonly viewTransitions?: boolean;
+  readonly prefetch?: Prefetch;
+  readonly prefetchRules?: PrefetchRules;
+}): string {
   let head = options.viewTransitions === true ? '<style>@view-transition{navigation:auto}</style>' : '';
-  if (options.prefetch !== undefined && options.prefetch !== false) {
-    const rules = {
-      prefetch: [
-        {
-          where: { and: [{ href_matches: '/*' }, { not: { selector_matches: '[data-no-prefetch]' } }] },
-          eagerness: options.prefetch === 'eager' ? 'eager' : 'moderate',
-        },
-      ],
-    };
-    head += `<script type="speculationrules">${JSON.stringify(rules)}</script>`;
+  if (options.prefetch !== undefined && options.prefetch !== false && options.prefetchRules !== 'header') {
+    head += `<script type="speculationrules">${speculationRules(options.prefetch)}</script>`;
   }
   return head;
 }

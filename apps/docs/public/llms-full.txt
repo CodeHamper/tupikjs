@@ -2851,7 +2851,21 @@ export default definePage({
 
 `createPages({ viewTransitions: true, prefetch: 'hover' | 'eager' })` adds `@view-transition { navigation: auto }` and
 speculation rules that prefetch same-origin links (`data-no-prefetch` opts a link out). No JavaScript; unsupported
-browsers ignore them. Under a CSP, speculation rules need `script-src 'inline-speculation-rules'`.
+browsers ignore them.
+
+By default the rules are an inline script, which a CSP allows only with `script-src 'inline-speculation-rules'`.
+For a strict `script-src`, set `prefetchRules: 'header'` (it needs `prefetch`):
+
+```ts
+createPages({ pages, prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } });
+```
+
+- The app serves the rules at `/speculation-rules.json` (content type `application/speculationrules+json`) and HTML
+  answers with `Speculation-Rules: "/speculation-rules.json"` instead of the script.
+- The static build writes the same file to `dist/client`, and `_headers` carries the header, so prerendered pages on
+  a static host get it too.
+- `createPages` refuses the inline default under a `headers` CSP without `'inline-speculation-rules'`, with a message
+  that names `prefetchRules: 'header'`, so prefetch never stops working without a sign.
 
 ## Static generation
 
@@ -2920,6 +2934,33 @@ const pages = createPages({
 - Origins and destinations are validated: a path starts with `/`, a destination may also be an absolute `https://`
   URL, and nothing may contain spaces. `sitemap.origin` is an `https://` origin without a trailing slash or path.
 
+## Security headers
+
+```ts
+const pages = createPages({
+  pages,
+  headers: {
+    'Content-Security-Policy': "default-src 'self'",
+    'X-Content-Type-Options': 'nosniff',
+  },
+});
+```
+
+One option covers both sides, from the same list:
+
+- **The app** adds the headers to every response it renders: pages, `_404`, `_500`, form posts and their redirects,
+  the `redirects` answers, and the speculation rules file. A header a page or action sets itself (a loader that
+  returns a `Response` with its own `Content-Security-Policy`) is kept.
+- **The static build** writes `_headers` in `dist/client`: one `/*` block with the same headers. Cloudflare Pages,
+  Workers Assets and Netlify read it for the prerendered HTML and for the other static files.
+
+`_headers` only reaches the files the host serves itself; it does not touch what the app renders dynamically. The app
+headers cover that part, so one option keeps the two in step. Like `_redirects`, the file is written by the static
+build, which runs when `prerender` is on (the default for `node`).
+
+Names must be HTTP tokens (`Content-Security-Policy`, not `Content Security Policy`), and values may not contain line
+breaks or control characters: `createPages` throws a clear error for either, so a value cannot inject a header.
+
 ## Dev panel
 
 With `dev: true` (or `overlay: true`), each page ends with a small panel: the access rule, who may post its form,
@@ -2978,7 +3019,7 @@ optional `title`.
 | `client` | `'src/client.ts'` | Client entry (island hydration). |
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
-| `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -3017,7 +3058,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlAttrs`, `head`, `headers`. |
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |

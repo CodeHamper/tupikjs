@@ -8,9 +8,20 @@ import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
 import { canonicalPath, registerBuildFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender.js';
 import type { PrerenderTarget, StaticPaths } from './prerender.js';
+import { headersFile, isHtmlResponse, validateHeaders, withDefaultHeaders } from './headers.js';
+import type { Header } from './headers.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
 import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
-import type { DocumentParts, PageAssets, PageHead, Prefetch } from './render.js';
+import type { DocumentParts, PageAssets, PageHead } from './render.js';
+import {
+  SPECULATION_RULES_HEADER,
+  SPECULATION_RULES_PATH,
+  SPECULATION_RULES_TYPE,
+  speculationRules,
+  speculationRulesFile,
+  validatePrefetch,
+} from './prefetch.js';
+import type { Prefetch, PrefetchRules } from './prefetch.js';
 import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
 import type { PageRoute } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
@@ -40,7 +51,9 @@ export type {
 export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
-export type { DocumentParts, PageAssets, PageHead, Prefetch, RenderOptions } from './render.js';
+export type { DocumentParts, PageAssets, PageHead, RenderOptions } from './render.js';
+export type { Prefetch, PrefetchRules } from './prefetch.js';
+export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
 export { canonicalPath, collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
@@ -71,8 +84,18 @@ export interface PagesOptions {
   readonly overlay?: boolean;
   /** Cross-document view transitions between pages, with no JavaScript (default false). */
   readonly viewTransitions?: boolean;
-  /** Prefetch same-origin links with speculation rules: `hover` (default false). */
+  /** Prefetch same-origin links with speculation rules: `hover` or `eager` (default false). */
   readonly prefetch?: Prefetch;
+  /**
+   * How the prefetch rules are delivered (default `inline`). `header` serves `/speculation-rules.json` and sends a
+   * `Speculation-Rules` header on HTML, for a CSP without `'inline-speculation-rules'`. Needs `prefetch`.
+   */
+  readonly prefetchRules?: PrefetchRules;
+  /**
+   * Security headers (`Content-Security-Policy`, `X-Content-Type-Options`, ...) on every response the app renders, and in
+   * `_headers` for the static files. A header a page or action sets itself is kept.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
   /** Largest form body a page action reads, in bytes (default 1 MiB). */
   readonly formLimit?: number;
   /** Public origins the app answers on, when a proxy changes the host or scheme the server sees (form posts check `Origin`). */
@@ -132,6 +155,15 @@ export function createPages(options: PagesOptions): PagesModule {
     trailingSlash,
     ...(globalHead === undefined ? {} : { globalHead }),
   };
+  const siteHeaders = validateHeaders(options.headers ?? {});
+  validatePrefetch(options.prefetch, options.prefetchRules, siteHeaders);
+  // `header` mode: the rules file and the HTML header. Undefined in every other case.
+  const headerPrefetch =
+    options.prefetchRules === 'header' && options.prefetch !== undefined && options.prefetch !== false ? options.prefetch : undefined;
+  // HTML documents also announce the rules; every other response gets only the site headers.
+  const documentHeaders: readonly Header[] = headerPrefetch !== undefined ? [...siteHeaders, SPECULATION_RULES_HEADER] : siteHeaders;
+  const withHeaders = (response: Response): Response =>
+    withDefaultHeaders(response, isHtmlResponse(response) ? documentHeaders : siteHeaders);
   const special = specialFiles(options.pages, root);
   const errorPage = (page: Page | undefined, file: string): PageHandlers | undefined =>
     page === undefined ? undefined : pageHandlers(page, file, layoutsFor(file, special.layouts), settings);
@@ -142,6 +174,17 @@ export function createPages(options: PagesOptions): PagesModule {
   const module = createModule();
   const prerender: PrerenderTarget[] = [];
   const routes = pageRoutes(Object.keys(options.pages), root);
+  // One hook covers every response of the module: pages, actions, redirects and the error pages.
+  module.onSend((_ctx, response) => withHeaders(response));
+  if (documentHeaders.length > 0) registerBuildFiles(() => [headersFile(documentHeaders)]);
+  if (headerPrefetch !== undefined) {
+    if (routes.some((route) => route.pattern === SPECULATION_RULES_PATH)) {
+      throw new Error(`pages: ${SPECULATION_RULES_PATH} is the speculation rules file; a page cannot use that path`);
+    }
+    const rules = (): Response => new Response(speculationRules(headerPrefetch), { headers: { 'content-type': SPECULATION_RULES_TYPE } });
+    module.get(SPECULATION_RULES_PATH, { access: 'public', handler: rules } as never);
+    registerBuildFiles(() => [speculationRulesFile(headerPrefetch)]);
+  }
 
   if (options.redirects !== undefined) {
     const entries = validateRedirects(options.redirects);
@@ -234,10 +277,13 @@ export function createPages(options: PagesOptions): PagesModule {
     return serverErrorPage.render(ctx as unknown as PageContext, 500);
   });
 
-  const notFound = (ctx: PageContext): Response | Promise<Response> =>
-    notFoundPage !== undefined && wantsHtml(ctx.req)
-      ? notFoundPage.render(ctx, 404)
-      : Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 });
+  // The app calls this outside the module pipeline, so its response gets the headers here.
+  const notFound = async (ctx: PageContext): Promise<Response> =>
+    withHeaders(
+      notFoundPage !== undefined && wantsHtml(ctx.req)
+        ? await notFoundPage.render(ctx, 404)
+        : Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 }),
+    );
   return Object.assign(module as unknown as ModuleBuilder, { notFound: notFound as never });
 }
 
