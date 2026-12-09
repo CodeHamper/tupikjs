@@ -280,7 +280,7 @@ describe('collection Markdown options', () => {
     expect(entry?.toc).toEqual([{ depth: 1, id: 'intro', text: 'Intro' }]);
   });
 
-  it('still exposes a toc with a custom renderer, which owns the html', () => {
+  it('leaves the toc empty with a custom renderer that returns a string', () => {
     const posts = defineCollection({
       schema: postSchema,
       files: { 'guide.md': '---\ntitle: Guide\n---\n# Intro\n' },
@@ -289,5 +289,75 @@ describe('collection Markdown options', () => {
 
     expect(posts.get('guide')?.html).toBe('<article># Intro\n</article>');
     expect(posts.get('guide')?.toc).toEqual([]);
+  });
+});
+
+describe('unknownFields', () => {
+  const schema = schemaOf({ title: { type: 'string' } });
+  const file = { 'news/hello.md': '---\ntitle: Hi\nstray: value\n---\nBody' };
+
+  it('throws under "error", naming the file and the field', () => {
+    expect(() => defineCollection({ schema, files: file, unknownFields: 'error' })).toThrow(
+      /news\/hello\.md: frontmatter field "stray" is not declared in the schema/,
+    );
+  });
+
+  it('cuts the field silently under "strip"', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const posts = defineCollection({ schema, files: file, unknownFields: 'strip' });
+
+    expect(posts.get('hello')?.data).toEqual({ title: 'Hi' });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('defaults to "error" in dev and "strip" in production', () => {
+    expect(() => defineCollection({ schema, files: file, dev: true })).toThrow(/stray/);
+    expect(defineCollection({ schema, files: file }).get('hello')?.data).toEqual({ title: 'Hi' });
+  });
+
+  it('accepts declared fields, and draft, under "error"', () => {
+    const posts = defineCollection({
+      schema: schemaOf({ title: { type: 'string' }, draft: { type: 'boolean' } }),
+      files: { 'a.md': '---\ntitle: A\ndraft: true\n---\n', 'b.md': '---\ntitle: B\n---\n' },
+      unknownFields: 'error',
+      drafts: true,
+    });
+
+    expect(posts.all().map((entry) => entry.slug)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the secret rule for a secret field under "error": it is cut, not reported as undeclared', () => {
+    const secretSchema = classify(schemaOf({ title: { type: 'string' }, token: { type: 'string' } }), { token: 'secret' });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(defineCollection({ schema: secretSchema, files: { 'p.md': '---\ntitle: T\ntoken: abc\n---\n' }, unknownFields: 'error' }).get('p')?.data).toEqual({
+      title: 'T',
+    });
+  });
+});
+
+describe('custom render return shapes', () => {
+  const heading = { depth: 2, id: 'install', text: 'Install' };
+
+  it('takes a plain string, with an empty toc', () => {
+    const posts = defineCollection({ schema: postSchema, files: { 'a.md': '---\ntitle: A\n---\n## Install' }, render: () => '<h2>Install</h2>' });
+
+    expect(posts.get('a')).toMatchObject({ html: '<h2>Install</h2>', toc: [] });
+  });
+
+  it('takes { html, toc } and exposes the toc the renderer returned', () => {
+    const posts = defineCollection({
+      schema: postSchema,
+      files: { 'a.md': '---\ntitle: A\n---\n## Install' },
+      render: () => ({ html: '<h2 id="install">Install</h2>', toc: [heading] }),
+    });
+
+    expect(posts.get('a')).toMatchObject({ html: '<h2 id="install">Install</h2>', toc: [heading] });
+  });
+
+  it('treats a { html } without toc as an empty toc', () => {
+    const posts = defineCollection({ schema: postSchema, files: { 'a.md': '---\ntitle: A\n---\n' }, render: () => ({ html: '<p>x</p>' }) });
+
+    expect(posts.get('a')).toMatchObject({ html: '<p>x</p>', toc: [] });
   });
 });

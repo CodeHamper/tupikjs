@@ -117,8 +117,9 @@ export default definePage({
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
   with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
   `preload` and a `stylesheet` for one URL are different links.
-- `scripts` is only allowed in the global `createPages({ head })`: `{ src, type?: 'module' }` or `{ inline }`; an
-  `inline` script has every `</` written as `<\/`. A page head that declares `scripts` is rejected.
+- `scripts` in a page head links script files only: `{ src, type?: 'module' }`, where `src` is a path on the site that
+  starts with `/` (`//host/x.js`, `/\host/x.js` and `https://...` are rejected). Inline code is refused: it belongs to
+  the global head, so a page loads only the modules it names. A layout head takes the same rule.
 - Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
   event handler would run as script); `definePage` rejects others, and a function result is validated when the page
   renders.
@@ -147,11 +148,37 @@ const pages = createPages({
   layout heads (`defineLayout(Component, { head })`) sit between the global head and the page head. `alternates`,
   `meta`, `styles` and `links` accumulate in order (global, outer layouts, inner layouts, page); a repeated meta key
   keeps the later value in place, a repeated style URL is dropped, and a link with the same `rel` and `href` is
-  replaced by the later one in place. `scripts` remains global-only.
-- `scripts` is only accepted here, because it is application code rather than page data. Inline scripts get `</` and
-  `<!--` escaped, so they cannot close the tag or swallow the rest of the page.
+  replaced by the later one in place. `scripts` accumulate in the same order: global, then layouts from the outside in, then the page.
+- Inline `scripts` are accepted only here, because they are application code rather than page data. They get `</` and
+  `<!--` escaped, so they cannot close the tag or swallow the rest of the page. Script files listed here load on every
+  page; to load a module on some pages only, see the recipe below.
 - A custom `createPages({ document })` receives `head` and `htmlAttrs` already escaped, but `title` and `lang` as raw
   text: write them with `escapeHtml(parts.title)`, since a title can come from loader props.
+
+### Vanilla modules on some pages
+
+An app with many small scripts does not need a `<script>` per page. Link one loader globally and let it import a module
+only where the page has the module's marker:
+
+```ts
+const pages = createPages({
+  pages,
+  head: { scripts: [{ src: '/loader.js', type: 'module' }] },
+});
+```
+
+```js
+// public/loader.js: a static file that every page loads. Module scripts run after the document is parsed, so the markers exist.
+const modules = {
+  '[data-quiz]': () => import('/widgets/quiz.js'),
+  '[data-gallery]': () => import('/widgets/gallery.js'),
+};
+for (const [marker, load] of Object.entries(modules)) {
+  if (document.querySelector(marker)) load();
+}
+```
+
+A module that one page always needs goes in that page's own head instead: `head: { scripts: [{ src: '/widgets/quiz.js', type: 'module' }] }`.
 
 ## CSS in an app
 
@@ -261,7 +288,7 @@ export default defineLayout(Main, {
   component receives. Heads merge global → outer layout → inner layout → page: `styles` and `links` accumulate in
   that order; a repeated style URL is dropped, and a link with the same `rel` and `href` is replaced by the later one
   in place. The page wins `description`, `canonical`, a repeated `meta` key and `htmlAttrs`. The same validation
-  applies, and `scripts` is rejected in a layout head.
+  applies. `scripts` in a layout head follow the page rule: script files on the site, and inline code is rejected.
 - A `_layout.tsx` without a `defineLayout` default export is a plain shared component and is not applied.
 - `pages/_404.tsx` renders for `notFound()` in a loader or action and, with `app.register(pages).notFound(pages.notFound)`,
   for unknown URLs a browser asks for (`Accept: text/html`). API clients still get the JSON 404.
@@ -392,7 +419,10 @@ posts.all(); // [{ slug, data, html }]; posts.get('hello')
 
 Frontmatter is validated and cut to `schema` like page props (`secret` never leaves); every file is parsed once at
 startup and a bad one fails with its name. `draft: true` entries are skipped unless `drafts: true`. `render` replaces
-the small built-in Markdown renderer.
+the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut silently by default;
+`unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is `'error'` in dev and
+`'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass `unknownFields: 'error'` to
+fail the build as well.
 
 The built-in renderer covers paragraphs, headings, emphasis, inline and fenced code, links, images, flat lists,
 blockquotes and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup in
@@ -410,9 +440,58 @@ const { html, toc } = renderMarkdownWithToc('# Hello\n\n## Install');
 toc; // [{ depth: 1, id: 'hello', text: 'Hello' }, { depth: 2, id: 'install', text: 'Install' }]
 ```
 
-Pass `markdown: { headingIds: true }` to `defineCollection` for the same HTML; a custom `render` owns the HTML and
-leaves `toc` empty. `![A cat](/cat.png "Um gato")` becomes an image with `loading="lazy"`, `decoding="async"` and an
+Pass `markdown: { headingIds: true }` to `defineCollection` for the same HTML. A custom `render` owns the HTML:
+it returns a string (its `toc` stays empty) or `{ html, toc }` with the headings it found, as in the next section. `![A cat](/cat.png "Um gato")` becomes an image with `loading="lazy"`, `decoding="async"` and an
 optional `title`.
+
+## Your own Markdown pipeline (remark, rehype)
+
+`render` takes a Markdown body and returns the HTML. It must be synchronous: `defineCollection` calls it while the module
+loads, and an async function cannot be awaited there, so use `processSync`. With a custom `render` the HTML is your
+responsibility: the built-in renderer escapes all raw HTML, but yours must sanitize it (for example with
+`rehype-sanitize`) when the content is not written only by you. Keep the heading ids your sanitizer schema needs.
+
+```ts
+import { defineCollection } from '@tupik/pages/content';
+import type { MarkdownHeading } from '@tupik/pages/content';
+import type { Root } from 'hast';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import rehypeSanitize from 'rehype-sanitize';
+import rehypeSlug from 'rehype-slug';
+import rehypeStringify from 'rehype-stringify';
+import { toString } from 'hast-util-to-string';
+import { visit } from 'unist-util-visit';
+
+// A small plugin that collects the headings after rehype-slug has given them ids.
+const collectToc = (toc: MarkdownHeading[]) => () => (tree: Root) => {
+  visit(tree, 'element', (node) => {
+    if (/^h[1-6]$/.test(node.tagName) && typeof node.properties.id === 'string') {
+      toc.push({ depth: Number(node.tagName[1]), id: node.properties.id, text: toString(node) });
+    }
+  });
+};
+
+export const posts = defineCollection({
+  schema,
+  files,
+  render: (body) => {
+    const toc: MarkdownHeading[] = [];
+    const html = unified()
+      .use(remarkParse)
+      .use(remarkRehype)
+      .use(rehypeSlug)
+      .use(collectToc(toc))
+      .use(rehypeSanitize)
+      .use(rehypeStringify)
+      .processSync(body);
+    return { html: String(html), toc };
+  },
+});
+```
+
+The plugins are your dependencies, not `@tupik/pages`'s. A string return works the same with `toc` left empty.
 
 ## Images (`@tupik/pages/image`)
 
@@ -463,10 +542,15 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 ```jsonc
 // wrangler.jsonc
-{ "main": "dist/server/server.mjs", "assets": { "directory": "dist/client" } }
+{
+  "main": "dist/server/server.mjs",
+  "assets": { "directory": "dist/client", "html_handling": "drop-trailing-slash" }
+}
 ```
 
-`src/server.ts` `export default { fetch }` is a Workers module; static assets are served by Workers Assets.
+`src/server.ts` `export default { fetch }` is a Workers module; static assets are served by Workers Assets. Tupik's default is `trailingSlash: 'never'` and prerendering writes `about/index.html`; Workers Assets defaults to `auto-trailing-slash`, which redirects `/about` to `/about/` against the canonical URL, so keep `drop-trailing-slash`. With `createPages({ trailingSlash: 'always' })`, pair it with `"html_handling": "auto-trailing-slash"` (or `"force-trailing-slash"`) instead.
+
+`_headers` and `_redirects` in `dist/client` are read by Workers Assets, but they apply only to static asset responses, not to responses the Worker renders, such as a page or a redirect the app answers.
 
 ## Key API
 
@@ -499,6 +583,15 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.
 - No `_app`/`_document` file conventions beyond `document`, no i18n routing; `Image` builds URLs, it does not resize files.
 - Data-class **cutting** strips secrets from rendered props; `pii`/`health` are marked for auditing, not hidden.
+
+## Versioning and stability
+
+`@tupik/pages` is 0.x. Within it:
+
+- A minor release (0.2 to 0.3) may change behaviour and types, and may remove what an earlier minor announced.
+- A patch release (0.2.1 to 0.2.2) never breaks a documented API.
+- A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
+- Version 1.0 comes when `createPages`, `definePage` and `defineCollection` are stable. From then on their options and return types change only in a major release.
 
 ## License
 
