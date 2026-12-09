@@ -27,6 +27,13 @@ export interface Collection<TData> {
 /** What a custom `render` returns: the HTML, or the HTML with the headings of its table of contents. */
 export type CustomRender = string | { readonly html: string; readonly toc?: readonly MarkdownHeading[] };
 
+/** The second argument of a custom `render`: the entry's slug and its data, typed as the collection's output. */
+export interface RenderContext<TData> {
+  readonly slug: string;
+  /** Validated, with defaults applied, cut to the schema: the same `data` the entry carries (`secret` fields absent). */
+  readonly data: TData;
+}
+
 export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /** Frontmatter schema. Only the fields it declares reach `data`; `secret` fields never do. */
   readonly schema: TSchema;
@@ -44,9 +51,10 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   readonly drafts?: boolean;
   /**
    * Body to HTML. Default: the built-in Markdown renderer, which escapes all raw HTML; a custom one must sanitize
-   * its own output. Return a string, or `{ html, toc }` to supply the table of contents too.
+   * its own output. Return a string, or `{ html, toc }` to supply the table of contents too. The second argument
+   * carries the slug and the validated `data`, so a plugin can take options from the frontmatter.
    */
-  readonly render?: (body: string) => CustomRender;
+  readonly render?: (body: string, context: RenderContext<OutputOf<TSchema>>) => CustomRender;
   /** Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here. */
   readonly markdown?: MarkdownOptions;
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
@@ -127,8 +135,9 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
       const [key] = undeclaredKeys(data, cut, options.schema);
       if (key !== undefined) throw new Error(`${file}: frontmatter field "${key}" is not declared in the schema (declare it, or set unknownFields: 'strip' to cut it)`);
     }
-    const document = render !== undefined ? customDocument(render(body)) : renderMarkdownWithToc(body, options.markdown);
-    entries.set(slug, { slug, data: cut as OutputOf<TSchema>, html: document.html, toc: document.toc });
+    const entryData = cut as OutputOf<TSchema>;
+    const document = render !== undefined ? customDocument(render(body, { slug, data: entryData })) : renderMarkdownWithToc(body, options.markdown);
+    entries.set(slug, { slug, data: entryData, html: document.html, toc: document.toc });
   }
   const sorted = [...entries.values()].sort(compareEntries);
   return {

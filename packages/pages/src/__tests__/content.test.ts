@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { classify } from '@tupik/core';
 import type { StandardSchemaV1 } from '@tupik/core';
@@ -479,5 +479,58 @@ describe('nested frontmatter validated by Zod', () => {
     expect(() =>
       defineCollection({ schema: lessonSchema, files: { 'v.md': lesson.replace('titulo:', 'extra: 1\ntitulo:') }, unknownFields: 'error', schemaConverter: zodConverter }),
     ).toThrow('v.md: frontmatter field "extra" is not declared in the schema');
+  });
+});
+
+describe('render context', () => {
+  const pronunciationSchema = z.object({ titulo: z.string(), revisao: z.number().default(1), pronuncia: z.record(z.string(), z.string()), reviewer: z.string() });
+  const secretLesson = classify(pronunciationSchema, { reviewer: 'secret' });
+  const files = {
+    'verbo.md': '---\ntitulo: Verbo\npronuncia:\n  am: ém\nreviewer: Ana\nundeclared: 1\n---\nTexto',
+  };
+
+  it('passes the slug and the validated, cut data, with defaults and without secret fields', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const seen: { slug: string; data: unknown }[] = [];
+    defineCollection({
+      schema: secretLesson,
+      files,
+      schemaConverter: zodConverter,
+      render: (body, context) => {
+        seen.push({ slug: context.slug, data: context.data });
+        return body;
+      },
+    });
+
+    expect(seen).toEqual([{ slug: 'verbo', data: { titulo: 'Verbo', revisao: 1, pronuncia: { am: 'ém' } } }]);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('types context.data from the schema output', () => {
+    defineCollection({
+      schema: lessonSchema,
+      files: {},
+      schemaConverter: zodConverter,
+      render: (_body, context) => {
+        expectTypeOf(context.slug).toEqualTypeOf<string>();
+        expectTypeOf(context.data.pronuncia).toEqualTypeOf<Record<string, string>>();
+        expectTypeOf(context.data.revisao).toEqualTypeOf<number>();
+        return '';
+      },
+    });
+  });
+
+  it('lets a custom renderer use the frontmatter as options', () => {
+    const lessons = defineCollection({
+      schema: secretLesson,
+      files,
+      schemaConverter: zodConverter,
+      render: (body, { data }) => {
+        const words = Object.entries(data.pronuncia).map(([word, sound]) => `${word}=${sound}`);
+        return `<p data-pronuncia="${words.join(' ')}">${body}</p>`;
+      },
+    });
+
+    expect(lessons.get('verbo')?.html).toBe('<p data-pronuncia="am=ém">Texto</p>');
   });
 });
