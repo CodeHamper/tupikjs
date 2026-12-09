@@ -63,6 +63,26 @@ test('changesetPackages reads the frontmatter names and ignores the body', () =>
   assert.deepEqual(changesetPackages('---\n---\n'), []);
 });
 
+test('release PR: files the version script syncs do not ask for a changeset', () => {
+  const files = ['.changeset/brave-fox.md', 'packages/ui/package.json', 'packages/create-tupik/src/pages-starter/index.ts'];
+  const options = { publicPackageOf: (dir) => ({ ui: '@tupik/ui', 'create-tupik': 'create-tupik' })[dir], coveredPackages: ['@tupik/ui'] };
+  const release = evaluateChangesetGate(files, { ...options, releasePr: true });
+  assert.equal(release.ok, true);
+  assert.deepEqual(release.packageFiles, ['packages/ui/package.json']);
+  const feature = evaluateChangesetGate(files, options);
+  assert.equal(feature.ok, false, 'outside a release PR the same file still needs a changeset');
+  assert.deepEqual(feature.uncovered, ['create-tupik']);
+});
+
+test('release PR: another create-tupik file still asks for a changeset', () => {
+  const r = evaluateChangesetGate(['.changeset/brave-fox.md', 'packages/create-tupik/src/prompts.ts'], {
+    publicPackageOf: () => 'create-tupik',
+    coveredPackages: ['@tupik/ui'],
+    releasePr: true,
+  });
+  assert.deepEqual(r.uncovered, ['create-tupik']);
+});
+
 test('CLI against a real git history: fails, then passes once a changeset is committed', () => {
   const script = fileURLToPath(new URL('./changeset-gate.mjs', import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), 'changeset-gate-'));

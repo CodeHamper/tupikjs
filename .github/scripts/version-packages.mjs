@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { CREATE_TUPIK_CLI, CREATE_TUPIK_TEMPLATES, PAGES_STARTER } from './release-synced-files.mjs';
 
 const root = resolve(import.meta.dirname, '..', '..');
 if (!process.argv.includes('--sync-only')) {
@@ -28,12 +29,11 @@ function replace(file, pattern, value) {
   writeFileSync(path, before.replace(pattern, value));
 }
 
-replace('packages/create-tupik/src/cli.ts', /export const VERSION = '[^']*';/, `export const VERSION = '${version}';`);
-replace('packages/create-tupik/src/templates.ts', /export const TUPIK_RANGE = '[^']*';/, `export const TUPIK_RANGE = '^${version}';`);
+replace(CREATE_TUPIK_CLI, /export const VERSION = '[^']*';/, `export const VERSION = '${version}';`);
+replace(CREATE_TUPIK_TEMPLATES, /export const TUPIK_RANGE = '[^']*';/, `export const TUPIK_RANGE = '^${version}';`);
 replace('apps/docs/src/data/site.ts', /export const VERSION = '[^']*';/, `export const VERSION = '${version}';`);
-const starter = 'packages/create-tupik/src/pages-starter/index.ts';
-replace(starter, /export const PAGES_RANGE = '[^']*';/, `export const PAGES_RANGE = '^${versionOf('pages')}';`);
-replace(starter, /export const UI_RANGE = '[^']*';/, `export const UI_RANGE = '^${versionOf('ui')}';`);
+replace(PAGES_STARTER, /export const PAGES_RANGE = '[^']*';/, `export const PAGES_RANGE = '^${versionOf('pages')}';`);
+replace(PAGES_STARTER, /export const UI_RANGE = '[^']*';/, `export const UI_RANGE = '^${versionOf('ui')}';`);
 console.log(`create-tupik VERSION, TUPIK_RANGE and the site VERSION set to ${version}`);
 // Templates use the published ranges, so regenerate them after the version rewrite. The script builds
 // create-tupik first, which is why it sees the new VERSION.
