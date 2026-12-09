@@ -5,16 +5,8 @@ import { isRunnableDevEnvironment } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import {
-  assertDistinctFiles,
-  clearPrerender,
-  collectBuildFiles,
-  collectPrerenderPaths,
-  hasNotFoundPage,
-  htmlFilesLayout,
-  renderNotFound,
-  renderStatic,
-} from './prerender.js';
+import { assertDistinctFiles, renderNotFound, renderStatic } from './prerender.js';
+import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
 import type { StaticFile } from './prerender.js';
 
 export interface TupikPagesOptions {

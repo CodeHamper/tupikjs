@@ -29,12 +29,7 @@ export interface BuildFilePage {
 /** Builds extra files from the rendered pages (`_redirects`, `sitemap.xml`). */
 export type BuildFileProducer = (pages: readonly BuildFilePage[]) => readonly StaticFile[];
 
-type Lister = () => Promise<string[]>;
 
-const REGISTRY = Symbol.for('tupik.pages.prerender');
-const BUILD_FILES = Symbol.for('tupik.pages.buildFiles');
-const NOT_FOUND = Symbol.for('tupik.pages.notFound');
-const HTML_FILES = Symbol.for('tupik.pages.htmlFiles');
 const NOT_FOUND_PROBE = '/__tupik_404__';
 
 /**
@@ -42,77 +37,6 @@ const NOT_FOUND_PROBE = '/__tupik_404__';
  * without `html_handling` (Cloudflare Pages) serves `about.html` at `/about`, so `file` keeps URLs without a slash there.
  */
 export type HtmlFiles = 'directory' | 'file';
-
-/** Lists registered by `createPages`, shared through `globalThis` so the Vite plugin finds them in the server bundle. */
-function registry(): Lister[] {
-  const holder = globalThis as unknown as Record<symbol, Lister[] | undefined>;
-  return (holder[REGISTRY] ??= []);
-}
-
-/** A value shared through `globalThis` under `key`, so the Vite plugin reads what `createPages` set in the server bundle. */
-function slot<T>(key: symbol, initial: T): { value: T } {
-  const holder = globalThis as unknown as Record<symbol, { value: T } | undefined>;
-  return (holder[key] ??= { value: initial });
-}
-
-function buildFileProducers(): BuildFileProducer[] {
-  const holder = globalThis as unknown as Record<symbol, BuildFileProducer[] | undefined>;
-  return (holder[BUILD_FILES] ??= []);
-}
-
-/** Empties the registries before a server bundle is imported for a build. */
-export function clearPrerender(): void {
-  registry().length = 0;
-  buildFileProducers().length = 0;
-  slot(NOT_FOUND, false).value = false;
-  slot<HtmlFiles>(HTML_FILES, 'directory').value = 'directory';
-}
-
-/** Called by `createPages` with its prerendered pages. */
-export function registerPrerender(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): void {
-  if (targets.length > 0) registry().push(() => prerenderPaths(targets, trailingSlash));
-}
-
-/** Called by `createPages` with the output layout of its prerendered pages. */
-export function registerHtmlFiles(htmlFiles: HtmlFiles): void {
-  slot<HtmlFiles>(HTML_FILES, 'directory').value = htmlFiles;
-}
-
-/** The output layout `createPages` registered for the static build. */
-export function htmlFilesLayout(): HtmlFiles {
-  return slot<HtmlFiles>(HTML_FILES, 'directory').value;
-}
-
-/** Called by `createPages` with the paths its app routes serve besides pages. */
-export function registerStaticPaths(paths: StaticPaths): void {
-  registry().push(async () => [...(await paths())]);
-}
-
-/** Called by `createPages` with files that do not come from an app route (`_redirects`, `sitemap.xml`). */
-export function registerBuildFiles(producer: BuildFileProducer): void {
-  buildFileProducers().push(producer);
-}
-
-/** Every extra file of the static build, computed from the pages already rendered. */
-export function collectBuildFiles(pages: readonly BuildFilePage[]): StaticFile[] {
-  return buildFileProducers().flatMap((produce) => [...produce(pages)]);
-}
-
-/** Called by `createPages` when it finds a `_404` page. */
-export function registerNotFoundPage(): void {
-  slot(NOT_FOUND, false).value = true;
-}
-
-/** Whether the loaded server entry has a `_404` page to write as `404.html`. */
-export function hasNotFoundPage(): boolean {
-  return slot(NOT_FOUND, false).value;
-}
-
-/** Every path the loaded server entry asked to prerender, without duplicates. */
-export async function collectPrerenderPaths(): Promise<string[]> {
-  const lists = await Promise.all(registry().map((list) => list()));
-  return [...new Set(lists.flat())];
-}
 
 /** Canonicalizes a page path according to the trailing-slash policy. */
 export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 'never'): string {

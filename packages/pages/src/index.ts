@@ -6,8 +6,9 @@ import type { RouteEntry } from './dispatch.js';
 import { layoutsFor, specialFiles } from './layouts.js';
 import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
-import { canonicalPath, registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender.js';
+import { canonicalPath } from './prerender.js';
 import type { HtmlFiles, PrerenderTarget, StaticPaths } from './prerender.js';
+import { registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender-registry.js';
 import { headersFile, isHtmlResponse, validateHeaders, withDefaultHeaders } from './headers.js';
 import type { Header } from './headers.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
@@ -56,7 +57,8 @@ export type { Prefetch, PrefetchRules } from './prefetch.js';
 export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
-export { canonicalPath, collectPrerenderPaths, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
+export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
+export { collectPrerenderPaths } from './prerender-registry.js';
 export type { HtmlFiles, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {

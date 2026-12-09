@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '@tupik/core';
 import { createPages, definePage } from '../index.js';
-import { clearPrerender, collectBuildFiles } from '../prerender.js';
+import { clearPrerender, collectBuildFiles } from '../prerender-registry.js';
 
 beforeEach(() => clearPrerender());
 
