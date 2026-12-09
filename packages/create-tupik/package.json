@@ -25,7 +25,8 @@
     "access": "public"
   },
   "files": [
-    "dist"
+    "dist",
+    "starters"
   ],
   "bin": {
     "create-tupik": "./dist/index.mjs"

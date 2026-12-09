@@ -1,5 +1,5 @@
 import { readdirSync } from 'node:fs';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /**
  * Per-package floors (percent) at the totals measured on the last full run, rounded down, so a package cannot
@@ -39,6 +39,8 @@ export default defineConfig({
       test: {
         name,
         root: './packages/' + name,
+        // Starter folders hold templates with their own tests (create-tupik/starters): the templates job runs those.
+        exclude: [...configDefaults.exclude, 'starters/**'],
       },
     })),
     // Measure product source only: no tests, declarations, dist or build config.
