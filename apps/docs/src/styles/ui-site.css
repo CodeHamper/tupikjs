@@ -121,6 +121,9 @@
   color: var(--tk-fg-muted);
   border-bottom: 1px solid var(--tk-border);
 }
+/* Sem borda, o corpo tinha a cor da página e o comando parecia solto (hero do /pages). O painel da demo
+   (.demo) já tem a própria borda no topo. */
+.code-block:not(.demo .code-block, .demo-stage .code-block) { border: 1px solid var(--tk-border); }
 
 /* Palco da demonstração (Task 8): .demo-stage recebe data-theme/data-brand locais, sem afetar a
    página. O palco escuro funciona com as regras geradas, mas o claro com marca, dentro da página
