@@ -12,7 +12,7 @@ Documentation: [tupik.org/docs/hono](https://tupik.org/docs/hono/)
 npm install @tupik/hono @tupik/core hono
 ```
 
-`hono` (`^4.10.0`) is a peer dependency: the adapter uses the one your app already has.
+`hono` (`^4.10.0` or `^5.0.0`) is a peer dependency: the adapter uses the one your app already has.
 
 ## Usage
 

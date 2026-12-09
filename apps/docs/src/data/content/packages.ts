@@ -25,8 +25,8 @@ const hono: ContentGuide = {
       ),
       code('npm install @tupik/hono @tupik/core hono', 'terminal'),
       p(
-        '<code>hono</code> (<code>^4.10.0</code>) is a peer dependency: the adapter uses the one your app already has.',
-        'O <code>hono</code> (<code>^4.10.0</code>) é uma peer dependency: o adaptador usa o que o seu app já tem.',
+        '<code>hono</code> (<code>^4.10.0</code> or <code>^5.0.0</code>) is a peer dependency: the adapter uses the one your app already has.',
+        'O <code>hono</code> (<code>^4.10.0</code> ou <code>^5.0.0</code>) é uma peer dependency: o adaptador usa o que o seu app já tem.',
       ),
       code(honoMount, 'server.ts'),
     ),
