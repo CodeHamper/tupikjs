@@ -3,13 +3,15 @@
 // the frontmatter of a `.changeset/*.md` the same pull request adds, edits or consumes. Every changed
 // publishable package has to be covered; private packages, READMEs of the monorepo and other paths are not
 // asked for one. Consuming (deleting) changesets is how `changeset version` release PRs look, so deletions
-// count, and their frontmatter is read from the base ref.
+// count, and their frontmatter is read from the base ref. In such a release PR, the files the version script rewrites
+// to follow another package's new version (.github/scripts/release-synced-files.mjs) do not ask for a changeset.
 //
 // Usage: node scripts/changeset-gate.mjs <base-ref>   (diffs <base-ref>...HEAD)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { RELEASE_SYNCED_FILES } from '../.github/scripts/release-synced-files.mjs';
 
 /**
  * Nomes de pacote do frontmatter de um changeset (`'@tupik/core': patch`). Sem frontmatter, nenhum.
@@ -27,15 +29,20 @@ export function changesetPackages(text) {
 
 /**
  * @param {readonly string[]} files repo-relative paths changed by the PR
- * @param {{ publicPackageOf?: (dir: string) => string | undefined, coveredPackages?: readonly string[], fixedGroups?: readonly (readonly string[])[] }} [options]
+ * @param {{ publicPackageOf?: (dir: string) => string | undefined, coveredPackages?: readonly string[], fixedGroups?: readonly (readonly string[])[], releasePr?: boolean, releaseSyncedFiles?: readonly string[] }} [options]
  *   publicPackageOf: npm name of a publishable package dir under packages/ (undefined when private or unknown).
  *   coveredPackages: names listed by the changesets the PR adds, edits or consumes.
  *   fixedGroups: `fixed` of .changeset/config.json. A package in a group moves with the rest of it (the release PR
  *   bumps them all), so naming one covers the whole group.
+ *   releasePr: the PR consumes changesets (a "Version Packages" PR); then `releaseSyncedFiles` are not package changes.
  */
-export function evaluateChangesetGate(files, { publicPackageOf = () => undefined, coveredPackages = [], fixedGroups = [] } = {}) {
-  const packageFiles = files.filter((f) => f.startsWith('packages/'));
-  const changesets = files.filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md');
+export function evaluateChangesetGate(
+  files,
+  { publicPackageOf = () => undefined, coveredPackages = [], fixedGroups = [], releasePr = false, releaseSyncedFiles = RELEASE_SYNCED_FILES } = {},
+) {
+  const synced = new Set(releasePr ? releaseSyncedFiles : []);
+  const packageFiles = files.filter((f) => f.startsWith('packages/') && !synced.has(f));
+  const changesets = files.filter(isChangeset);
   const covered = new Set(coveredPackages);
   for (const group of fixedGroups) if (group.some((name) => covered.has(name))) for (const name of group) covered.add(name);
   const touched = [...new Set(packageFiles.map((f) => f.split('/')[1]))];
@@ -58,10 +65,15 @@ function fixedGroupsOf(file) {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).fixed ?? []) : [];
 }
 
+/** Um changeset (não o README da pasta). */
+function isChangeset(file) {
+  return /^\.changeset\/[^/]+\.md$/.test(file) && file !== '.changeset/README.md';
+}
+
 /** Pacotes nomeados pelos changesets que o PR toca; arquivos removidos são lidos do ref base. */
 function coveredByChangesets(files, base) {
   return files
-    .filter((f) => /^\.changeset\/[^/]+\.md$/.test(f) && f !== '.changeset/README.md')
+    .filter(isChangeset)
     .flatMap((file) => {
       const text = existsSync(file)
         ? readFileSync(file, 'utf8')
@@ -83,6 +95,7 @@ function main(argv) {
     publicPackageOf: publicPackageNameOf,
     coveredPackages: coveredByChangesets(files, base),
     fixedGroups: fixedGroupsOf('.changeset/config.json'),
+    releasePr: files.some((f) => isChangeset(f) && !existsSync(f)),
   });
   if (result.ok) {
     console.log(result.packageFiles.length === 0
