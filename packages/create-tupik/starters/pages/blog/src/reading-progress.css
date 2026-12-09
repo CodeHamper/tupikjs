@@ -1,0 +1,10 @@
+/* The reading bar is fixed to the top edge, which the UI primitives cannot express: only one rule, using the progress token. */
+@layer tk.components {
+  .reading-progress {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    --h: 3px;
+    border-radius: 0;
+  }
+}
