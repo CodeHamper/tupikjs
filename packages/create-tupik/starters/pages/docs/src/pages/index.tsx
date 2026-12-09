@@ -1,24 +1,41 @@
 import { definePage } from '@tupik/pages';
 import { Layout } from '../components/Layout.js';
-import { DOC_PAGES } from '../data/docs.js';
+import { QuickStart } from '../components/QuickStart.js';
+import { SectionCards } from '../components/SectionCards.js';
+import { SITE } from '../config.js';
+import { navGroups } from '../content/collection.js';
 
 export default definePage({
   access: 'public',
+  prerender: true,
+  head: { canonical: SITE.origin + '/' },
   component: () => (
-    <Layout current="/docs">
+    <Layout>
       <section class="section">
-        <div class="container container-narrow stack stack-lg">
-          <span class="eyebrow">Documentation</span>
-          <h1 class="display">Everything you need, in order.</h1>
-          <div class="grid-auto grid-auto-sm">
-            {DOC_PAGES.map((page) => (
-              <a key={page.slug} class="card card-link" href={'/docs/' + page.slug}>
-                <div class="card-body stack stack-sm">
-                  <span class="eyebrow">{page.section}</span>
-                  <h2 class="title">{page.title}</h2>
-                </div>
+        <div class="container stack stack-xl">
+          <header class="stack stack-sm max-w-3xl">
+            <span class="eyebrow">Documentation</span>
+            <h1 class="display">Pages that render on the server, with JavaScript only where a page needs it.</h1>
+            <p class="lead">
+              Tupik Pages turns each file in src/pages into a route, reads Markdown with checked frontmatter and hydrates small
+              islands such as search and feedback. Start with the quick start, then read the guides in order.
+            </p>
+            <div class="cluster">
+              <a class="btn btn-primary" href="/docs/introduction">
+                Read the introduction
               </a>
-            ))}
+              <a class="btn" href="/docs/installation">
+                Install the starter
+              </a>
+            </div>
+          </header>
+          <div class="stack stack-sm">
+            <h2 class="headline">Quick start</h2>
+            <QuickStart />
+          </div>
+          <div class="stack stack-sm">
+            <h2 class="headline">Browse the docs</h2>
+            <SectionCards groups={navGroups()} />
           </div>
         </div>
       </section>
