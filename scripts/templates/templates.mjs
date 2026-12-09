@@ -143,6 +143,20 @@ export const TEMPLATES = [
     },
     tags: ['site', 'preact', 'ssr', 'docs'],
   },
+  {
+    slug: 'site-dashboard',
+    kind: 'site',
+    runtime: 'workers',
+    args: ['--template', 'pages', '--theme', 'dashboard'],
+    deploy: ['cloudflare', 'docker', 'railway', 'render', 'fly'],
+    image: 'scripts/templates/previews/site-dashboard.png',
+    title: { en: 'Dashboard', pt: 'Dashboard' },
+    summary: {
+      en: 'A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component.',
+      pt: 'Um dashboard com SSR em Preact, indicadores, gráficos, tabelas, quadro, caixa de entrada e configurações, usando todos os componentes do Tupik UI.',
+    },
+    tags: ['site', 'preact', 'ssr', 'dashboard'],
+  },
 ];
 
 export const RUNTIME_LABEL = {

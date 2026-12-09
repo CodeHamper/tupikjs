@@ -15,6 +15,7 @@ installs and deploys without the monorepo workspace.
 | [`site-landing`](./site-landing) | A Preact SSR landing page with islands, pricing and an authenticated account page. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
 | [`site-blog`](./site-blog) | A Preact SSR blog with a post list, post pages and secret fields cut before render. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
 | [`site-docs`](./site-docs) | A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
+| [`site-dashboard`](./site-dashboard) | A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
 
 Each folder also has `template.json` with the metadata read by the marketplace page.
 

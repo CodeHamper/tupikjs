@@ -6,7 +6,7 @@ import type { FileMap } from '../templates.js';
 
 export const PAGES_TEMPLATE = 'pages';
 
-export const PAGES_THEMES = ['landing', 'blog', 'docs'] as const;
+export const PAGES_THEMES = ['landing', 'blog', 'docs', 'dashboard'] as const;
 
 export type PagesTheme = (typeof PAGES_THEMES)[number];
 
@@ -28,6 +28,15 @@ const THEME_SUMMARY: Readonly<Record<PagesTheme, string>> = {
   landing: 'a SaaS landing page: hero, features, pricing with a billing toggle island, FAQ, and an authenticated account page',
   blog: 'a blog: a post list and a post page loaded from a typed array (author email is pii, editor notes are secret)',
   docs: 'a documentation site: sidebar, article, previous/next links and a feedback island',
+  dashboard: 'an app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings, built with every Tupik UI component',
+};
+
+/** UI packages beyond `@tupik/ui` and `@tupik/ui-blocks`, all on the UI lockstep range. */
+const THEME_UI_PACKAGES: Readonly<Record<PagesTheme, readonly string[]>> = {
+  landing: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  blog: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  docs: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  dashboard: ['@tupik/ui-charts', '@tupik/ui-icons', '@tupik/ui-motion'],
 };
 
 /** "my-site" -> "My Site": the brand shown in the navbar and footer. */
@@ -44,7 +53,7 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 2) + '\n';
 }
 
-function packageJson(name: string): string {
+function packageJson(name: string, theme: PagesTheme): string {
   return json({
     name,
     version: '0.0.0',
@@ -64,6 +73,7 @@ function packageJson(name: string): string {
       '@tupik/pages': PAGES_RANGE,
       '@tupik/ui': UI_RANGE,
       '@tupik/ui-blocks': UI_RANGE,
+      ...Object.fromEntries(THEME_UI_PACKAGES[theme].map((pkg) => [pkg, UI_RANGE])),
       preact: '^10.27.0',
       zod: '^4.6.7',
     },
@@ -172,7 +182,7 @@ export function renderPages(theme: PagesTheme, name: string): FileMap {
   const starters = startersDir();
   const brand = toBrand(name);
   return {
-    'package.json': packageJson(name),
+    'package.json': packageJson(name, theme),
     'tsconfig.json': tsconfig(),
     'README.md': readme(name, theme),
     '.gitignore': GITIGNORE,
