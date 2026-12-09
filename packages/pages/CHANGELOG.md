@@ -1,5 +1,11 @@
 # @tupik/pages
 
+## 0.2.4
+
+### Patch Changes
+
+- 13cb3d3: Add `createPages({ htmlFiles: 'file' })`, which writes each prerendered page as `<path>.html` (so `/about` is `about.html`, for hosts without `html_handling` such as Cloudflare Pages). `withStatic` serves either layout. Script files accept `async` and `crossorigin`.
+
 ## 0.2.3
 
 ### Patch Changes
