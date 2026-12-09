@@ -42,5 +42,10 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     redirects: { '/dashboard': '/' },
   });
   // Unknown pages a browser asks for render _404 (HTML); API clients still get the JSON 404.
+  // A browser that opens a signed-in page without a session goes to the sign-in page; API clients keep the JSON 401.
+  app.onSend((ctx, response) => {
+    if (response.status !== 401 || ctx.req.method !== 'GET' || !ctx.req.headers.get('accept')?.includes('text/html')) return;
+    return Response.redirect(new URL('/sign-in', ctx.req.url), 303);
+  });
   return app.register(content).notFound(content.notFound);
 }
