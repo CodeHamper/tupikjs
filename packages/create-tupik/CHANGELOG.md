@@ -1,5 +1,12 @@
 # create-tupik
 
+## 1.5.6
+
+### Patch Changes
+
+- 60c22c6: `tupik routes` lists every route with its access rule, auth level, sensitive data and tags, and `tupik request` calls the app in process (no server, no port) and prints `{ status, headers, body }` as JSON. New projects get `npm run routes` and `npm run request`, and their AGENTS.md tells agents to use them. A module written `src/app.ts` (as the generated scripts do) now loads as a file instead of failing as a package name.
+- 639f54a: The Pages starters now live as real files under `packages/create-tupik/starters/pages`; the generated output is unchanged.
+
 ## 1.5.5
 
 No changes in this release.

@@ -1,5 +1,13 @@
 # @tupik/hono
 
+## 1.5.6
+
+### Patch Changes
+
+- 60c22c6: The `hono` peer range accepts 5 as well as 4.10+; the adapter tests pass on both.
+- Updated dependencies [60c22c6]
+  - @tupik/core@1.5.6
+
 ## 1.5.5
 
 ### Patch Changes

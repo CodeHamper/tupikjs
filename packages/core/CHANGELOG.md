@@ -1,5 +1,11 @@
 # @tupik/core
 
+## 1.5.6
+
+### Patch Changes
+
+- 60c22c6: `onError` hooks always receive an `Error`: a thrown string, object or `null` arrives wrapped, with the value in `error.cause` and a message that names only its `typeof` (`thrown string`), so logging the message never prints the value.
+
 ## 1.5.5
 
 ### Patch Changes
