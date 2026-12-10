@@ -23,14 +23,14 @@ const markdown: ContentGuide = {
         l('<strong>Safe without a sanitizer.</strong> Raw HTML is escaped unless you list the element, URLs are checked, and dangerous elements cannot be allowed even by mistake.', '<strong>Seguro sem sanitizador.</strong> HTML cru é escapado a não ser que você liste o elemento, URLs são conferidas, e elementos perigosos não podem ser liberados nem por engano.'),
         l('<strong>Fast.</strong> As fast as markdown-it and marked, and about 16 times faster than a unified pipeline doing the same work.', '<strong>Rápido.</strong> Tão rápido quanto markdown-it e marked, e cerca de 16 vezes mais rápido que um pipeline unified fazendo o mesmo trabalho.'),
         l('<strong>Linear on hostile text.</strong> Every scan is linear in the input, with tests that feed it the inputs that broke other parsers.', '<strong>Linear com texto hostil.</strong> Toda leitura é linear no tamanho da entrada, com testes que alimentam as entradas que derrubaram outros parsers.'),
-        l('<strong>What blogs and docs need, built in.</strong> Table of contents, GitHub heading ids, footnotes, task lists, file titles on code blocks and lazy images, with no plugin.', '<strong>O que blogs e docs precisam, embutido.</strong> Sumário, ids de título do GitHub, notas de rodapé, listas de tarefas, nome do arquivo nos blocos de código e imagens preguiçosas, sem plugin.'),
+        l('<strong>What blogs and docs need, built in.</strong> Syntax highlighting, table of contents, GitHub heading ids, footnotes, task lists, file titles on code blocks and lazy images, with no plugin.', '<strong>O que blogs e docs precisam, embutido.</strong> Realce de código, sumário, ids de título do GitHub, notas de rodapé, listas de tarefas, nome do arquivo nos blocos de código e imagens preguiçosas, sem plugin.'),
       ),
     ),
     section(
       l('Easy for people and AI agents', 'Fácil para pessoas e agentes de IA'),
       p(
-        'One import, one call, three typed options. There is no plugin order to get right and no unsafe default to forget, so a coding agent writes the correct code on the first try and a reviewer reads it in one line:',
-        'Um import, uma chamada, três opções tipadas. Não há ordem de plugins para acertar nem padrão inseguro para esquecer, então um agente de código escreve o código certo na primeira vez e quem revisa lê em uma linha:',
+        'One import, one call, four typed options. There is no plugin order to get right and no unsafe default to forget, so a coding agent writes the correct code on the first try and a reviewer reads it in one line:',
+        'Um import, uma chamada, quatro opções tipadas. Não há ordem de plugins para acertar nem padrão inseguro para esquecer, então um agente de código escreve o código certo na primeira vez e quem revisa lê em uma linha:',
       ),
       code(snippet.renderSnippet, 'src/content.ts'),
       p(
@@ -76,12 +76,13 @@ const markdown: ContentGuide = {
           ['remark-gfm', l('Built in: tables, task lists, strikethrough, autolinks, footnotes', 'Embutido: tabelas, tarefas, tachado, links automáticos, notas')],
           ['rehype-raw + rehype-sanitize', l('<code>html: [...]</code>', '<code>html: [...]</code>')],
           ['rehype-slug, github-slugger', l('<code>slugs: \'github\'</code>', '<code>slugs: \'github\'</code>')],
+          ['shiki, @shikijs/rehype, rehype-pretty-code', l('<code>highlight: true</code>', '<code>highlight: true</code>')],
           [l('a plugin that collects headings', 'um plugin que coleta títulos'), l('<code>toc</code> from <code>renderMarkdownWithToc</code>', '<code>toc</code> do <code>renderMarkdownWithToc</code>')],
         ],
       ),
       list(
         l('Compare before you switch: render every file with both and diff the HTML. With <code>slugs: \'github\'</code> heading ids stay the same, so existing links keep working.', 'Compare antes de trocar: renderize cada arquivo com os dois e compare o HTML. Com <code>slugs: \'github\'</code> os ids dos títulos continuam iguais, então os links que já existem seguem funcionando.'),
-        l('Syntax highlighting is not built in yet: run Shiki or your highlighter over the <code>&lt;pre data-language&gt;</code> blocks of the output.', 'Realce de código ainda não é embutido: rode o Shiki ou o seu realçador sobre os blocos <code>&lt;pre data-language&gt;</code> da saída.'),
+        l('Highlighting is a small lexer per language, not an editor grammar: rare constructs may get no color. If you need exact grammars, keep Shiki in your own <code>render</code>.', 'O realce é um lexer pequeno por linguagem, não uma gramática de editor: construções raras podem ficar sem cor. Se precisar de gramáticas exatas, mantenha o Shiki no seu próprio <code>render</code>.'),
         l('A remark plugin you wrote yourself still fits: a collection takes your own <code>render</code>, as in <a href="/docs/pages/">Pages</a>.', 'Um plugin de remark que você mesmo escreveu ainda cabe: a coleção aceita o seu próprio <code>render</code>, como em <a href="/docs/pages/">Pages</a>.'),
       ),
     ),

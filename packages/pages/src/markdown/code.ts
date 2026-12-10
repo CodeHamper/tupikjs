@@ -1,3 +1,4 @@
+import { canHighlight, highlight } from '../highlight.js';
 import { escapeHtml } from '../render.js';
 
 /** An opening fence: 3+ backticks or tildes, then the language and the rest of the info string. */
@@ -13,9 +14,10 @@ export function closes(open: string, line: string): boolean {
 
 /**
  * A fenced code block from `start`. ` ```rust title="main.rs" ` gives `<pre data-language="rust" data-title="main.rs">`
- * around `<code class="language-rust">`; an unclosed fence runs to the end, as in CommonMark.
+ * around `<code class="language-rust">`; an unclosed fence runs to the end, as in CommonMark. With `colored`, a
+ * language `highlight` knows gets its tokens and `data-language` on `<pre>`.
  */
-export function fencedCode(lines: readonly string[], start: number): { html: string; next: number } {
+export function fencedCode(lines: readonly string[], start: number, colored = false): { html: string; next: number } {
   const open = FENCE.exec(lines[start] as string) as RegExpExecArray;
   const indent = (open[1] as string).length;
   const fence = open[2] as string;
@@ -30,7 +32,10 @@ export function fencedCode(lines: readonly string[], start: number): { html: str
     const line = lines[i] as string;
     code.push(line.slice(Math.min(indent, line.length - line.trimStart().length)));
   }
-  const pre = title === undefined ? '<pre>' : `<pre${language === '' ? '' : ` data-language="${escapeHtml(language)}"`} data-title="${escapeHtml(title)}">`;
+  const tokens = colored && language !== '' && canHighlight(language);
+  const languageAttribute = language !== '' && (tokens || title !== undefined) ? ` data-language="${escapeHtml(language)}"` : '';
+  const titleAttribute = title === undefined ? '' : ` data-title="${escapeHtml(title)}"`;
   const lang = language === '' ? '' : ` class="language-${escapeHtml(language)}"`;
-  return { html: `${pre}<code${lang}>${escapeHtml(code.join('\n'))}</code></pre>`, next: i + 1 };
+  const body = tokens ? highlight(code.join('\n'), language) : escapeHtml(code.join('\n'));
+  return { html: `<pre${languageAttribute}${titleAttribute}><code${lang}>${body}</code></pre>`, next: i + 1 };
 }

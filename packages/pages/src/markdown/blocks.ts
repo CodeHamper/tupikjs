@@ -109,7 +109,7 @@ export function blocks(lines: readonly string[], context: RenderContext, depth =
       out.push(code.html);
       i = code.next;
     } else if (FENCE.test(line)) {
-      const code = fencedCode(lines, i);
+      const code = fencedCode(lines, i, context.highlight);
       out.push(code.html);
       i = code.next;
     } else if (headingMatch !== null) {

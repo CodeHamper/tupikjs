@@ -263,8 +263,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'Inside `.code-block`, the `.code-block-header` holds the file name or language (and, if you like, a copy button), and the `<pre><code>` holds the code. The background is always dark. Escape `<`, `>` and `&` inside the code (`&lt;`, `&gt;`, `&amp;`). For code inside a sentence, use `<code>` alone.',
-            'Dentro de `.code-block`, o `.code-block-header` leva o nome do arquivo ou da linguagem (e, se quiser, um botão de copiar) e o `<pre><code>` leva o código. O fundo é sempre escuro. Escape `<`, `>` e `&` no código (`&lt;`, `&gt;`, `&amp;`). Para código no meio da frase, use só `<code>`.',
+            'Inside `.code-block`, the `.code-block-header` holds the file name or language (and, if you like, a copy button), and the `<pre><code>` holds the code. The background is always dark. Escape `<`, `>` and `&` inside the code (`&lt;`, `&gt;`, `&amp;`). For code inside a sentence, use `<code>` alone. Syntax colors come from the `tok-*` classes that `@tupik/pages/highlight` writes (`tok-keyword`, `tok-string`, `tok-comment`...), with contrast in both themes.',
+            'Dentro de `.code-block`, o `.code-block-header` leva o nome do arquivo ou da linguagem (e, se quiser, um botão de copiar) e o `<pre><code>` leva o código. O fundo é sempre escuro. Escape `<`, `>` e `&` no código (`&lt;`, `&gt;`, `&amp;`). Para código no meio da frase, use só `<code>`. As cores de sintaxe vêm das classes `tok-*` que o `@tupik/pages/highlight` gera (`tok-keyword`, `tok-string`, `tok-comment`...), com contraste nos dois temas.',
           ),
         },
         {

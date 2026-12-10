@@ -16,6 +16,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
   const context: RenderContext = {
     headingIds: options?.headingIds ?? false,
     slugs: options?.slugs ?? 'tupik',
+    highlight: options?.highlight ?? false,
     toc: [],
     ids: { taken: new Set(), next: new Map() },
     html: { allowed: allowedElements(options?.html), open: [] },

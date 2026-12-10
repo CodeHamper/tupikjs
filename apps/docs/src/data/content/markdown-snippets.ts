@@ -7,6 +7,7 @@ renderMarkdown('# Hello *world*'); // «'<h1>Hello <em>world</em></h1>'|'<h1>Hel
 const { html, toc } = renderMarkdownWithToc(lesson, {
   html: ['details', 'summary'], // «the only raw HTML the text may use|o único HTML cru que o texto pode usar»
   slugs: 'github', // «the same heading ids as GitHub and Astro|os mesmos ids de título do GitHub e do Astro»
+  highlight: true, // «colors fenced code: rust, ts, bash, toml, json...|colore blocos de código: rust, ts, bash, toml, json...»
 });
 toc; // «[{ depth: 2, id: 'exercise', text: 'Exercise' }, ...]|[{ depth: 2, id: 'exercicio', text: 'Exercício' }, ...]»`;
 
@@ -16,7 +17,7 @@ import { z } from 'zod';
 export const lessons = defineCollection({
   schema: z.object({ title: z.string(), order: z.number() }),
   files: import.meta.glob('./lessons/*.md', { eager: true, query: '?raw', import: 'default' }),
-  markdown: { html: ['details', 'summary'], slugs: 'github' },
+  markdown: { html: ['details', 'summary'], slugs: 'github', highlight: true },
 });
 
 lessons.all(); // «[{ slug, data, body, html, toc }], rendered once at startup|[{ slug, data, body, html, toc }], renderizado uma vez na subida»`;

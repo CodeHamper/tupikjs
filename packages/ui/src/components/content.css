@@ -98,6 +98,16 @@
 }
 .code-block pre { border-radius: 0; }
 
+/* Realce de sintaxe: as classes tok-* do @tupik/pages/highlight (e de qualquer realçador que use os mesmos nomes). */
+.tok-keyword { color: var(--tk-code-keyword); }
+.tok-string { color: var(--tk-code-string); }
+.tok-number, .tok-constant { color: var(--tk-code-number); }
+.tok-comment { color: var(--tk-code-comment); font-style: italic; }
+.tok-type { color: var(--tk-code-type); }
+.tok-function { color: var(--tk-code-function); }
+.tok-macro { color: var(--tk-code-macro); }
+.tok-attribute { color: var(--tk-code-attribute); }
+
 /* Citação de destaque. */
 .quote { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .quote > blockquote {

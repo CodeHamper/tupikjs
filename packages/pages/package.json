@@ -43,6 +43,10 @@
       "types": "./dist/image.d.ts",
       "import": "./dist/image.mjs"
     },
+    "./highlight": {
+      "types": "./dist/highlight.d.ts",
+      "import": "./dist/highlight.mjs"
+    },
     "./client": {
       "types": "./dist/client.d.ts",
       "import": "./dist/client.mjs"
