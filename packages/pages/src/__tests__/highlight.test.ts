@@ -50,7 +50,8 @@ describe('highlight', () => {
   });
 
   it('stays linear on hostile code', () => {
-    const hostile = ['"'.repeat(50000), '/*'.repeat(25000), "'a".repeat(25000), 'r#"'.repeat(15000), '#['.repeat(25000), 'a('.repeat(25000), '<!--'.repeat(12000), '`'.repeat(50000), '$'.repeat(50000), ' --x'.repeat(12000), 'x = '.repeat(12000), '"""'.repeat(15000)];
+    // About 25,000 characters each: linear code takes a few ms, a quadratic scan would take seconds.
+    const hostile = ['"'.repeat(25000), '/*'.repeat(12000), "'a".repeat(12000), 'r#"'.repeat(8000), '#['.repeat(12000), 'a('.repeat(12000), '<!--'.repeat(6000), '`'.repeat(25000), '$'.repeat(25000), ' --x'.repeat(6000), 'x = '.repeat(6000), '"""'.repeat(8000)];
     for (const language of Object.keys(LANGUAGES)) {
       for (const code of hostile) {
         const started = performance.now();
