@@ -1,13 +1,21 @@
 import { escapeHtml } from '../render.js';
 import { safeHref } from '../url.js';
 import type { RenderContext } from './context.js';
-import { safeTag, TAG } from './html.js';
+import { decodeEntity, ENTITY, entities } from './entities.js';
+import { safeTag, TAG, withoutComments } from './html.js';
+import { referenceKey } from './references.js';
 
 // Every scan stops at the next opening delimiter (`[` for a label, `](` for a URL, an opening `_` or `__` for
 // emphasis): a failed match then costs the distance to that delimiter, so hostile text stays linear, not quadratic.
-const INLINE = /(!?)\[([^[\]]*)\]\(((?:(?!\]\()[^)\s])+)(?:\s+"([^"]*)")?\)/g;
-const PLAIN_IMAGE = /!\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
-const PLAIN_LINK = /\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
+/** A link or image; the URL may hold one level of balanced parentheses, as in `/wiki/Rust_(language)`. */
+const INLINE = /(!?)\[([^[\]]*)\]\(((?:(?!\]\()(?:[^()\s]|\([^()\s]*\)))+)(?:\s+"([^"]*)")?\)/g;
+const PLAIN_IMAGE = /!\[([^[\]]*)\]\((?:(?!\]\()(?:[^()]|\([^()]*\)))*\)/g;
+const PLAIN_LINK = /\[([^[\]]*)\]\((?:(?!\]\()(?:[^()]|\([^()]*\)))*\)/g;
+/** `[text][label]`, `[label][]` or `[label]`, resolved only when the label is defined. */
+const REFERENCE = /(!?)\[([^[\]]*)\](?:\[([^[\]]*)\])?/g;
+const PLAIN_REFERENCE = /\[([^[\]^][^[\]]*)\]\[[^[\]]*\]/g;
+/** `***x***` and `___x___`: emphasis around strong, matched before either so the tags nest. */
+const STRONG_EM = /\*\*\*(?!\*)(.+?)\*\*\*|(?<!\w)___((?:(?!(?<!\w)___).)+?)___(?!\w)/g;
 const STRONG = /\*\*(.+?)\*\*|(?<!\w)__((?:(?!(?<!\w)__).)+?)__(?!\w)/g;
 const EM = /\*(.+?)\*|(?<!\w)_((?:(?!(?<!\w)_).)+?)_(?!\w)/g;
 const STRIKE = /~~(?!~)(.+?)~~/g;
@@ -45,9 +53,18 @@ function safeUrl(context: RenderContext, value: string): string | undefined {
 
 function emphasis(escaped: string): string {
   return escaped
+    .replace(STRONG_EM, (_m, a: string | undefined, b: string | undefined) => `<em><strong>${a ?? b ?? ''}</strong></em>`)
     .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => `<strong>${a ?? b ?? ''}</strong>`)
-    .replace(EM, (_m, a: string | undefined, b: string | undefined) => `<em>${a ?? b ?? ''}</em>`)
-    .replace(STRIKE, (_m, a: string) => `<del>${a}</del>`);
+    .replace(EM, (match: string, a: string | undefined, b: string | undefined) => wrap('em', match, a ?? b ?? ''))
+    .replace(STRIKE, (match: string, a: string) => wrap('del', match, a));
+}
+
+/** Wraps `inner` in `tag` only when the tags already inside it are balanced, so the HTML never crosses. */
+function wrap(tag: string, match: string, inner: string): string {
+  for (const inside of ['strong', 'em']) {
+    if (inner.split(`<${inside}>`).length !== inner.split(`</${inside}>`).length) return match;
+  }
+  return `<${tag}>${inner}</${tag}>`;
 }
 
 function anchor(context: RenderContext, href: string, body: string, title?: string): string {
@@ -88,23 +105,41 @@ function image(context: RenderContext, src: string, alt: string, title: string |
   return `<img src="${escapeHtml(src)}" alt="${attributeText(context, alt)}" loading="lazy" decoding="async"${titleAttribute}>`;
 }
 
-function links(context: RenderContext, value: string): string {
+/** A link or image; an unsafe URL leaves only the text. */
+function linkOrImage(context: RenderContext, bang: boolean, label: string, url: string, title: string | undefined): string {
+  const href = safeUrl(context, url);
+  if (bang) return href === undefined ? emphasis(escapeHtml(label)) : image(context, href, label, title);
+  const body = emphasis(escapeHtml(label));
+  return href === undefined ? body : anchor(context, href, body, title);
+}
+
+/** Reference links in text between inline links; an undefined label stays as written. */
+function references(context: RenderContext, value: string): string {
   let out = '';
   let last = 0;
-  for (const match of value.matchAll(INLINE)) {
-    out += text(context, value.slice(last, match.index));
+  for (const match of value.matchAll(REFERENCE)) {
     const label = match[2] as string;
-    const href = safeUrl(context, match[3] as string);
-    const title = match[4];
-    if (match[1] === '!') out += href === undefined ? emphasis(escapeHtml(label)) : image(context, href, label, title);
-    else {
-      const body = emphasis(escapeHtml(label));
-      out += href === undefined ? body : anchor(context, href, body, title);
-    }
+    const key = referenceKey(match[3] === undefined || match[3].trim() === '' ? label : match[3]);
+    const reference = label.startsWith('^') ? undefined : context.references.get(key);
+    if (reference === undefined) continue;
+    out += text(context, value.slice(last, match.index)) + linkOrImage(context, match[1] === '!', label, reference.url, reference.title);
     last = match.index + match[0].length;
   }
   return out + text(context, value.slice(last));
 }
+
+function links(context: RenderContext, value: string): string {
+  let out = '';
+  let last = 0;
+  for (const match of value.matchAll(INLINE)) {
+    out += references(context, value.slice(last, match.index));
+    out += linkOrImage(context, match[1] === '!', match[2] as string, match[3] as string, match[4]);
+    last = match.index + match[0].length;
+  }
+  return out + references(context, value.slice(last));
+}
+
+
 
 /** Allowed HTML tags and `<https://...>` autolinks; the text between goes to `links`. */
 function tags(context: RenderContext, value: string): string {
@@ -118,10 +153,10 @@ function tags(context: RenderContext, value: string): string {
       html = href === undefined ? undefined : anchor(context, href, escapeHtml(match[1]));
     } else html = safeTag(context.html, match[2] === '/', match[3] as string, plainValue(context, match[4] as string));
     if (html === undefined) continue;
-    out += links(context, value.slice(last, match.index)) + html;
+    out += links(context, entities(value.slice(last, match.index))) + html;
     last = match.index + match[0].length;
   }
-  return out + links(context, value.slice(last));
+  return out + links(context, entities(value.slice(last)));
 }
 
 /** Inline Markdown to HTML: code spans first, then allowed HTML, links, URLs, footnotes and emphasis. */
@@ -132,7 +167,8 @@ export function inline(context: RenderContext, value: string): string {
     codes.push(`<code>${escapeHtml((a ?? b) as string)}</code>`);
     return `\uE0F0${codes.length - 1}\uE0F1`;
   });
-  const out = tags(context, marked.replace(ESCAPABLE, (_m, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0))));
+  const escaped = withoutComments(marked).replace(ESCAPABLE, (_m, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0)));
+  const out = tags(context, escaped);
   return out
     .replace(CODE_MARK, (_m, index: string) => codes[Number(index)] ?? '')
     .replace(ESCAPED, (char) => escapeHtml(unescaped(char)))
@@ -145,8 +181,11 @@ export function plain(value: string): string {
     .replace(CODE, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(PLAIN_IMAGE, '$1')
     .replace(PLAIN_LINK, '$1')
+    .replace(PLAIN_REFERENCE, '$1')
+    .replace(STRONG_EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(STRIKE, '$1')
-    .replace(ESCAPABLE, '$1');
+    .replace(ESCAPABLE, '$1')
+    .replace(ENTITY, (match, hex: string | undefined, decimal: string | undefined, name: string | undefined) => decodeEntity(hex, decimal, name) ?? match);
 }

@@ -138,3 +138,23 @@ describe('Markdown code spans inside other syntax', () => {
     expect(renderMarkdown('<span title="`x`">y</span>', { html: ['span'] })).toBe('<p><span title="x">y</span></p>');
   });
 });
+
+describe('Markdown emphasis that would cross', () => {
+  it('nests strong inside emphasis and never crosses tags', () => {
+    expect(renderMarkdown('***x***')).toBe('<p><em><strong>x</strong></em></p>');
+    expect(renderMarkdown('**a *b***')).not.toMatch(/<strong>[^/]*<em>[^/]*<\/strong>/);
+  });
+
+  it('keeps a link whose URL has parentheses, and drops an unsafe one whole', () => {
+    expect(renderMarkdown('[w](/wiki/Rust_(lang))')).toBe('<p><a href="/wiki/Rust_(lang)">w</a></p>');
+    expect(renderMarkdown('[x](javascript:alert(1))')).toBe('<p>x</p>');
+  });
+});
+
+describe('Markdown comments', () => {
+  it('drops HTML comments, inline and as blocks, and keeps an unclosed one as text', () => {
+    expect(renderMarkdown('<!--\nnote\n-->\n\ntext <!-- hidden --> here')).toBe('<p>text  here</p>');
+    expect(renderMarkdown('a <!-- open')).toBe('<p>a &#60;!-- open</p>');
+    expect(renderMarkdown('`<!-- kept -->`')).toBe('<p><code>&#60;!-- kept --&#62;</code></p>');
+  });
+});

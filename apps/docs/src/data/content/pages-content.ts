@@ -39,26 +39,8 @@ export const pagesContentSections: readonly GuideSection[] = [
   section(
     l('Markdown', 'Markdown'),
     p(
-      'The built-in Markdown renderer needs no other package. It covers CommonMark and GFM: nested and task lists, tables with per-column alignment, strikethrough, footnotes, autolinks, hard breaks, fenced code with a language and a <code>title</code>, and lazy images. Its output is checked against micromark, the reference behind remark, and every scan runs in linear time.',
-      'O renderizador Markdown embutido não precisa de outro pacote. Ele cobre CommonMark e GFM: listas aninhadas e de tarefas, tabelas com alinhamento por coluna, tachado, notas de rodapé, links automáticos, quebras de linha, blocos de código com linguagem e <code>title</code>, e imagens preguiçosas. A saída é conferida com o micromark, a referência por trás do remark, e toda leitura roda em tempo linear.',
-    ),
-    p(
-      'Raw HTML is escaped unless <code>html</code> allows the element, such as <code>html: [\'details\', \'summary\']</code>: the tag is rebuilt with safe attributes, and elements that run code or load content cannot be allowed. Links and images accept only http, https, mailto, anchors and relative paths. <code>slugs: \'github\'</code> gives the heading ids of GitHub and Astro.',
-      'HTML cru é escapado, a não ser que <code>html</code> libere o elemento, como <code>html: [\'details\', \'summary\']</code>: a tag é remontada com atributos seguros, e elementos que rodam código ou carregam conteúdo não podem ser liberados. Links e imagens aceitam apenas http, https, mailto, âncoras e caminhos relativos. <code>slugs: \'github\'</code> dá os ids de título do GitHub e do Astro.',
-    ),
-    code(
-      `import { renderMarkdownWithToc } from '@tupik/pages/content';
-
-const lesson = '## Exercise\\n\\n<details>\\n<summary>Answer</summary>\\n\\n\`let x = 5;\`\\n\\n</details>';
-const { html, toc } = renderMarkdownWithToc(lesson, {
-  html: ['details', 'summary'],
-  slugs: 'github',
-});`,
-      'src/content.ts',
-    ),
-    p(
-      'A collection always carries <code>toc</code>, and the same options are available as <code>markdown</code>. Tables use a header row plus a separator such as <code>| --- | :---: |</code>.',
-      'Uma coleção sempre traz <code>toc</code>, e as mesmas opções ficam em <code>markdown</code>. Tabelas usam uma linha de cabeçalho mais um separador como <code>| --- | :---: |</code>.',
+      'Collections use the built-in renderer: CommonMark and GFM to safe HTML with no other package, with the same options under <code>markdown</code> (<code>html</code>, <code>slugs</code>). Syntax, options, numbers and how to move from remark are on <a href="/docs/markdown/">Markdown</a>.',
+      'As coleções usam o renderizador embutido: CommonMark e GFM para HTML seguro sem outro pacote, com as mesmas opções em <code>markdown</code> (<code>html</code>, <code>slugs</code>). Sintaxe, opções, números e como sair do remark estão em <a href="/docs/markdown/">Markdown</a>.',
     ),
   ),
   section(

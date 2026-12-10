@@ -2,6 +2,7 @@ import { blocks } from './markdown/blocks.js';
 import type { MarkdownDocument, MarkdownOptions, RenderContext } from './markdown/context.js';
 import { extractFootnotes, footnoteSection } from './markdown/footnotes.js';
 import { allowedElements, closeAll } from './markdown/html.js';
+import { extractReferences } from './markdown/references.js';
 
 export type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown/context.js';
 export type { SlugStyle } from './markdown/slug.js';
@@ -10,13 +11,15 @@ export type { SlugStyle } from './markdown/slug.js';
 const RESERVED = /[-]/g;
 
 function render(source: string, options: MarkdownOptions | undefined): MarkdownDocument {
-  const { lines, footnotes } = extractFootnotes(source.replace(RESERVED, '�').split(/\r\n|\n|\r/));
+  const { lines: noteless, footnotes } = extractFootnotes(source.replace(RESERVED, '\ufffd').split(/\r\n|\n|\r/));
+  const { lines, references } = extractReferences(noteless);
   const context: RenderContext = {
     headingIds: options?.headingIds ?? false,
     slugs: options?.slugs ?? 'tupik',
     toc: [],
-    ids: new Set(),
+    ids: { taken: new Set(), next: new Map() },
     html: { allowed: allowedElements(options?.html), open: [] },
+    references,
     footnotes,
     referenced: new Map(),
     codes: [],
@@ -29,7 +32,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
 /**
  * Markdown to HTML, safe by construction: raw HTML is escaped unless `html` allows the element (then it is rebuilt
  * with safe attributes), and link and image URLs are limited to http(s), mailto, `#` and relative paths. CommonMark
- * blocks and inlines most documents use, plus GFM tables, task lists, strikethrough, autolinks and footnotes; every
+ * blocks and inlines, plus GFM tables, task lists, strikethrough, autolinks and footnotes; every
  * scan is linear in the input, and nesting stops at 32 levels.
  */
 export function renderMarkdown(source: string, options?: MarkdownOptions): string {

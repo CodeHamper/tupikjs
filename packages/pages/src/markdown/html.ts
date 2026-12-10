@@ -95,3 +95,16 @@ export function htmlLine(state: HtmlState, line: string): string {
   }
   return out + escapeHtml(line.slice(last));
 }
+
+/** HTML comments are dropped; an unclosed one stays as text. Linear: each search starts where the last ended. */
+export function withoutComments(value: string): string {
+  let out = '';
+  let position = 0;
+  for (let start = value.indexOf('<!--'); start !== -1; start = value.indexOf('<!--', position)) {
+    const end = value.indexOf('-->', start + 4);
+    if (end === -1) break;
+    out += value.slice(position, start);
+    position = end + 3;
+  }
+  return out + value.slice(position);
+}
