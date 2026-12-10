@@ -24,11 +24,22 @@ function githubSlug(text: string): string {
   return base === '' ? 'section' : base;
 }
 
-/** A free id for `text`: `tupik` repeats as `a-2`, `a-3`; `github` as `a-1`, `a-2`. Adds the id to `taken`. */
-export function uniqueSlug(text: string, style: SlugStyle, taken: Set<string>): string {
+/** Ids already used in a document, and the next suffix to try for each base, so repeats cost constant time. */
+export interface SlugState {
+  readonly taken: Set<string>;
+  readonly next: Map<string, number>;
+}
+
+/** A free id for `text`: `tupik` repeats as `a-2`, `a-3`; `github` as `a-1`, `a-2`. Adds the id to `state`. */
+export function uniqueSlug(text: string, style: SlugStyle, state: SlugState): string {
   const base = style === 'github' ? githubSlug(text) : tupikSlug(text);
   let id = base;
-  for (let suffix = style === 'github' ? 1 : 2; taken.has(id); suffix += 1) id = `${base}-${suffix}`;
-  taken.add(id);
+  let suffix = state.next.get(base) ?? (style === 'github' ? 1 : 2);
+  if (state.taken.has(id)) {
+    for (id = `${base}-${suffix}`; state.taken.has(id); id = `${base}-${suffix}`) suffix += 1;
+    suffix += 1;
+  }
+  state.next.set(base, suffix);
+  state.taken.add(id);
   return id;
 }

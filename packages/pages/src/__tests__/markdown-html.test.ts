@@ -150,3 +150,11 @@ describe('Markdown emphasis that would cross', () => {
     expect(renderMarkdown('[x](javascript:alert(1))')).toBe('<p>x</p>');
   });
 });
+
+describe('Markdown comments', () => {
+  it('drops HTML comments, inline and as blocks, and keeps an unclosed one as text', () => {
+    expect(renderMarkdown('<!--\nnote\n-->\n\ntext <!-- hidden --> here')).toBe('<p>text  here</p>');
+    expect(renderMarkdown('a <!-- open')).toBe('<p>a &#60;!-- open</p>');
+    expect(renderMarkdown('`<!-- kept -->`')).toBe('<p><code>&#60;!-- kept --&#62;</code></p>');
+  });
+});

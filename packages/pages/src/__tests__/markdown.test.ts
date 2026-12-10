@@ -61,8 +61,8 @@ describe('Markdown tables', () => {
     expect(html).toContain('<tr><td>1</td><td align="right">2</td></tr>');
   });
 
-  it('does not take a bare --- line for a delimiter', () => {
-    expect(renderMarkdown(['a | b', '---'].join('\n'))).toBe('<p>a | b\n---</p>');
+  it('does not take a bare --- line for a delimiter: it underlines a heading, as in CommonMark', () => {
+    expect(renderMarkdown(['a | b', '---'].join('\n'))).toBe('<h2>a | b</h2>');
   });
 });
 

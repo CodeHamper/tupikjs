@@ -1,5 +1,6 @@
 import type { HtmlState } from './html.js';
-import type { SlugStyle } from './slug.js';
+import type { Reference } from './references.js';
+import type { SlugState, SlugStyle } from './slug.js';
 
 /** Options shared by `renderMarkdown`, `renderMarkdownWithToc` and `defineCollection`. */
 export interface MarkdownOptions {
@@ -34,8 +35,10 @@ export interface RenderContext {
   readonly headingIds: boolean;
   readonly slugs: SlugStyle;
   readonly toc: MarkdownHeading[];
-  readonly ids: Set<string>;
+  readonly ids: SlugState;
   readonly html: HtmlState;
+  /** Link reference definitions by normalized label. */
+  readonly references: ReadonlyMap<string, Reference>;
   /** Footnote definitions by label, as raw lines. */
   readonly footnotes: ReadonlyMap<string, readonly string[]>;
   /** Referenced labels in order of first reference: the note's number and how many references it has so far. */
