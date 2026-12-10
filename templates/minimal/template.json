@@ -26,5 +26,6 @@
   ],
   "source": "templates/minimal",
   "image": "examples/minimal/docs/terminal.svg",
+  "demo": null,
   "env": []
 }

@@ -86,7 +86,7 @@ export const createTupik: PackageLanding = {
         id: 'pages',
         icon: 'layout',
         title: l('A site, not only an API', 'Um site, não só uma API'),
-        text: l('`--template pages` creates a Preact SSR and islands site on Tupik UI, with a landing, blog or docs theme.', '`--template pages` cria um site Preact com SSR e ilhas sobre o Tupik UI, com tema landing, blog ou docs.'),
+        text: l('`--template pages` creates a Preact SSR and islands site on Tupik UI, with a landing, blog, docs or dashboard theme.', '`--template pages` cria um site Preact com SSR e ilhas sobre o Tupik UI, com tema landing, blog, docs ou dashboard.'),
       },
       {
         id: 'offline',

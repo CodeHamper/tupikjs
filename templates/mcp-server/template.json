@@ -26,5 +26,6 @@
   ],
   "source": "templates/mcp-server",
   "image": "examples/mcp-server/docs/terminal.svg",
+  "demo": null,
   "env": []
 }

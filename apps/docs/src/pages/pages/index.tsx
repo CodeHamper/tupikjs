@@ -157,8 +157,8 @@ function PagesHome() {
       <CtaBand
         title={l('Pages and API, one set of rules.', 'Páginas e API, um conjunto de regras.')}
         lead={l(
-          'Start from a template with a landing, a blog or docs, styled with Tupik UI.',
-          'Comece de um template com landing, blog ou docs, com o visual do Tupik UI.',
+          'Start from a template with a landing, a blog, docs or a dashboard, styled with Tupik UI.',
+          'Comece de um template com landing, blog, docs ou dashboard, com o visual do Tupik UI.',
         )}
         primary={{ label: l('Read the guide', 'Ler o guia'), href: '/docs/pages/' }}
         secondary={{ label: l('See the example app', 'Ver o app de exemplo'), href: EXAMPLE_URL }}

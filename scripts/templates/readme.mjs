@@ -40,13 +40,14 @@ export function deploySection(spec) {
     buttons.push(`[![Deploy with Vercel](https://vercel.com/button)](${VERCEL_URL(spec.slug, spec.env)})`);
   }
   const blocks = spec.deploy.map((target) => TARGET_BLOCKS[target]?.(spec.slug, spec.env)).filter((block) => block !== undefined);
-  return ['## Deploy', buttons.join('\n'), ...blocks].filter((part) => part !== '').join('\n\n') + '\n';
+  const demo = spec.demo ? `Live preview: ${spec.demo}` : '';
+  return ['## Deploy', demo, buttons.join('\n'), ...blocks].filter((part) => part !== '').join('\n\n') + '\n';
 }
 
 export function templatesReadme(templates) {
   const rows = templates.map(
     (spec) =>
-      `| [\`${spec.slug}\`](./${spec.slug}) | ${spec.summary.en} | ${RUNTIME_LABEL[spec.runtime]} | ${spec.deploy
+      `| [\`${spec.slug}\`](./${spec.slug}) | ${spec.summary.en}${spec.demo ? ` [Live preview](${spec.demo})` : ''} | ${RUNTIME_LABEL[spec.runtime]} | ${spec.deploy
         .map((target) => TARGET_LABEL[target])
         .join(', ')} |`,
   );
@@ -77,6 +78,7 @@ export function templateMetadata(spec) {
     deploy: spec.deploy,
     source: `templates/${spec.slug}`,
     image: spec.image,
+    demo: spec.demo ?? null,
     env: spec.env ?? [],
   };
 }

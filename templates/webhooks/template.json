@@ -26,6 +26,7 @@
   ],
   "source": "templates/webhooks",
   "image": "examples/webhooks/docs/terminal.svg",
+  "demo": null,
   "env": [
     "GITHUB_WEBHOOK_SECRET",
     "STRIPE_WEBHOOK_SECRET",

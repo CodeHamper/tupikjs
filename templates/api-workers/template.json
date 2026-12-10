@@ -22,5 +22,6 @@
   ],
   "source": "templates/api-workers",
   "image": null,
+  "demo": null,
   "env": []
 }
