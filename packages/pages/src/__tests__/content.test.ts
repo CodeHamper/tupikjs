@@ -297,8 +297,8 @@ describe('renderMarkdown', () => {
     expect(html).not.toContain('"onmouseover');
   });
 
-  it('keeps the fence language to word characters', () => {
-    expect(renderMarkdown('```a"b\ncode\n```')).toBe('<p>```a&#34;b\ncode</p>\n<pre><code></code></pre>');
+  it('drops a fence language that is not made of word characters', () => {
+    expect(renderMarkdown('```a"b\ncode\n```')).toBe('<pre><code>code</code></pre>');
   });
 
   it('handles an unclosed fence and empty input', () => {

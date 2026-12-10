@@ -26,12 +26,38 @@ describe('Markdown on hostile input', () => {
     headingBrackets: '# ' + '['.repeat(30000),
     headingImages: '# ' + '![a]('.repeat(20000),
     headingUnderscores: '# ' + ' _a'.repeat(30000),
+    tildes: '~~a '.repeat(30000),
+    backticks: '`'.repeat(50000),
+    doubleBackticks: '``a'.repeat(30000),
+    unclosedTags: '<a '.repeat(30000),
+    angleUrls: '<https://a'.repeat(20000),
+    wwwRuns: 'www.'.repeat(30000),
+    urlPunctuation: 'https://a' + '.'.repeat(50000),
+    footnoteRefs: '[^a]'.repeat(30000) + '\n\n[^a]: note',
+    manyFootnotes: Array.from({ length: 5000 }, (_, i) => `x[^n${i}]`).join(' ') + '\n\n' + Array.from({ length: 5000 }, (_, i) => `[^n${i}]: n`).join('\n'),
+    backslashes: '\\'.repeat(50000),
+    listItems: '- a\n'.repeat(30000),
+    looseItems: '- a\n\n'.repeat(20000),
+    fences: '```\n'.repeat(30000),
+    tableRows: '| a | b |\n| - | - |\n' + '| 1 | 2 |\n'.repeat(15000),
+    deepList: Array.from({ length: 2000 }, (_, i) => ' '.repeat(i * 2) + '- a').join('\n'),
   };
   for (const [name, source] of Object.entries(hostile)) {
     it(`renders ${name} in linear time`, () => {
       expect(timed(() => renderMarkdownWithToc(source))).toBeLessThan(500);
     });
   }
+
+  it('caps list nesting at the shared limit', () => {
+    const source = Array.from({ length: 50 }, (_, i) => ' '.repeat(i * 2) + `- level ${i}`).join('\n');
+    const html = renderMarkdown(source);
+    expect(html.match(/<ul>/g)?.length).toBeLessThanOrEqual(33);
+    expect(html).toContain('level 49');
+  });
+
+  it('allowed HTML stays linear on unclosed tags', () => {
+    expect(timed(() => renderMarkdown('<kbd '.repeat(30000) + '<kbd>' + '</kbd>'.repeat(30000), { html: ['kbd'] }))).toBeLessThan(500);
+  });
 
   it('keeps links, images and emphasis working', () => {
     expect(renderMarkdown('[a](/b "t") ![c](/d.png) **e** __f__ *g* _h_ snake_case_name')).toBe(
