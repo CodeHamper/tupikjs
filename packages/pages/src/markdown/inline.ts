@@ -5,9 +5,12 @@ import { safeTag, TAG } from './html.js';
 
 // Every scan stops at the next opening delimiter (`[` for a label, `](` for a URL, an opening `_` or `__` for
 // emphasis): a failed match then costs the distance to that delimiter, so hostile text stays linear, not quadratic.
-const INLINE = /(!?)\[([^[\]]*)\]\(((?:(?!\]\()[^)\s])+)(?:\s+"([^"]*)")?\)/g;
-const PLAIN_IMAGE = /!\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
-const PLAIN_LINK = /\[([^[\]]*)\]\((?:(?!\]\()[^)])*\)/g;
+/** A link or image; the URL may hold one level of balanced parentheses, as in `/wiki/Rust_(language)`. */
+const INLINE = /(!?)\[([^[\]]*)\]\(((?:(?!\]\()(?:[^()\s]|\([^()\s]*\)))+)(?:\s+"([^"]*)")?\)/g;
+const PLAIN_IMAGE = /!\[([^[\]]*)\]\((?:(?!\]\()(?:[^()]|\([^()]*\)))*\)/g;
+const PLAIN_LINK = /\[([^[\]]*)\]\((?:(?!\]\()(?:[^()]|\([^()]*\)))*\)/g;
+/** `***x***` and `___x___`: emphasis around strong, matched before either so the tags nest. */
+const STRONG_EM = /\*\*\*(?!\*)(.+?)\*\*\*|(?<!\w)___((?:(?!(?<!\w)___).)+?)___(?!\w)/g;
 const STRONG = /\*\*(.+?)\*\*|(?<!\w)__((?:(?!(?<!\w)__).)+?)__(?!\w)/g;
 const EM = /\*(.+?)\*|(?<!\w)_((?:(?!(?<!\w)_).)+?)_(?!\w)/g;
 const STRIKE = /~~(?!~)(.+?)~~/g;
@@ -45,9 +48,18 @@ function safeUrl(context: RenderContext, value: string): string | undefined {
 
 function emphasis(escaped: string): string {
   return escaped
+    .replace(STRONG_EM, (_m, a: string | undefined, b: string | undefined) => `<em><strong>${a ?? b ?? ''}</strong></em>`)
     .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => `<strong>${a ?? b ?? ''}</strong>`)
-    .replace(EM, (_m, a: string | undefined, b: string | undefined) => `<em>${a ?? b ?? ''}</em>`)
-    .replace(STRIKE, (_m, a: string) => `<del>${a}</del>`);
+    .replace(EM, (match: string, a: string | undefined, b: string | undefined) => wrap('em', match, a ?? b ?? ''))
+    .replace(STRIKE, (match: string, a: string) => wrap('del', match, a));
+}
+
+/** Wraps `inner` in `tag` only when the tags already inside it are balanced, so the HTML never crosses. */
+function wrap(tag: string, match: string, inner: string): string {
+  for (const inside of ['strong', 'em']) {
+    if (inner.split(`<${inside}>`).length !== inner.split(`</${inside}>`).length) return match;
+  }
+  return `<${tag}>${inner}</${tag}>`;
 }
 
 function anchor(context: RenderContext, href: string, body: string, title?: string): string {
@@ -145,6 +157,7 @@ export function plain(value: string): string {
     .replace(CODE, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(PLAIN_IMAGE, '$1')
     .replace(PLAIN_LINK, '$1')
+    .replace(STRONG_EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(STRONG, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(STRIKE, '$1')

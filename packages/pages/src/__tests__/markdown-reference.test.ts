@@ -35,6 +35,8 @@ const DOCUMENTS: Readonly<Record<string, string>> = {
   images: '![A cat](/cat.png "A title") and ![x](https://a.dev/x.png)',
   'angle autolinks': 'See <https://tupik.org/docs> now.',
   'bare URLs': 'Visit https://tupik.org/pages for more.',
+  'strong inside emphasis': '***both*** and ___both___ and *a **b** c*.',
+  'parentheses in a link': 'See [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) and ![logo](/img/a_(1).png).',
   escapes: '\\*not em\\* and \\[not a link\\](x) and a\\_b',
   'hard breaks': 'one  \ntwo\\\nthree',
   'thematic breaks': 'before\n\n---\n\nafter\n\n***',

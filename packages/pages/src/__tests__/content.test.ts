@@ -293,7 +293,7 @@ describe('renderMarkdown', () => {
   it('cannot break out of the href attribute', () => {
     const html = renderMarkdown('[x](https://a.dev/"onmouseover="alert(1))');
 
-    expect(html).toContain('href="https://a.dev/&#34;onmouseover=&#34;alert(1"');
+    expect(html).toContain('href="https://a.dev/&#34;onmouseover=&#34;alert(1)"');
     expect(html).not.toContain('"onmouseover');
   });
 

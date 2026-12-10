@@ -41,6 +41,9 @@ describe('Markdown on hostile input', () => {
     fences: '```\n'.repeat(30000),
     tableRows: '| a | b |\n| - | - |\n' + '| 1 | 2 |\n'.repeat(8000),
     // 500 levels, far past the 32-level cap; the source itself grows with the square of the depth (indentation).
+    strongEm: '***a '.repeat(20000),
+    crossedEmphasis: '**a *b'.repeat(20000) + '***',
+    parenLinks: '[a](b(c'.repeat(20000),
     deepList: Array.from({ length: 500 }, (_, i) => ' '.repeat(i * 2) + '- a').join('\n'),
   };
   for (const [name, source] of Object.entries(hostile)) {
