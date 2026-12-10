@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "audit": "tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./test/support.ts",
+    "routes": "tsx node_modules/@tupik/openapi/bin/tupik.mjs routes ./test/support.ts",
+    "request": "tsx node_modules/@tupik/openapi/bin/tupik.mjs request ./test/support.ts",
     "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./test/support.ts --baseline contract/baseline.json --fail-on-breaking",
     "fuzz": "tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./test/support.ts --seed 1",
     "lint": "tupik-lint .",

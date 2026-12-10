@@ -1423,6 +1423,9 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
   (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
   log runs only when none is registered), and a hook that throws is always logged.
+- `onError` hooks always receive an `Error`. A thrown string, object or `null` arrives wrapped, with the value in
+  `error.cause` and a message that names only its `typeof` (`thrown string`), so a log of the message never
+  prints the value.
 
 ## Data classes
 
@@ -1802,7 +1805,7 @@ Documentation: [tupik.org/docs/hono](https://tupik.org/docs/hono/)
 npm install @tupik/hono @tupik/core hono
 ```
 
-`hono` (`^4.10.0`) is a peer dependency: the adapter uses the one your app already has.
+`hono` (`^4.10.0` or `^5.0.0`) is a peer dependency: the adapter uses the one your app already has.
 
 ## Usage
 
@@ -2473,7 +2476,15 @@ npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
 npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md
 npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
 npx tupik fuzz ./dist/app.js        # runs tupik-fuzz from @tupik/testing
+npx tupik routes src/app.ts --format json
+npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":"a@b.c"}'
 ```
+
+`tupik routes` lists every route with its access rule, auth level, sensitive data and tags (`--format text|json`).
+`tupik request` calls `app.fetch` in the same process, with no server and no port, and prints
+`{ status, headers, body }` as JSON (exit `0` for any answer; `--header` repeats; `--body` takes JSON or `@file.json`).
+Both are made for coding agents: they read the app as it is without starting it.
+The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is loaded as a file, anything else as a package.
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and, with

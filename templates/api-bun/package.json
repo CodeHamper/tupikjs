@@ -8,6 +8,8 @@
     "start": "bun run src/index.ts",
     "typecheck": "tsc --noEmit",
     "audit": "bun node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts",
+    "routes": "bun node_modules/@tupik/openapi/bin/tupik.mjs routes src/app.ts",
+    "request": "bun node_modules/@tupik/openapi/bin/tupik.mjs request src/app.ts",
     "data-map": "bun node_modules/@tupik/openapi/bin/tupik.mjs data-map src/app.ts --out docs/data-map.md",
     "contract": "bun node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking",
     "check": "tsc --noEmit && bun node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking && bun node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts"

@@ -52,7 +52,7 @@ export async function runContractCli(argv: readonly string[], deps: ContractCliD
 
 /** `snapshot` / `check` with already parsed arguments (shared with `tupik contract`). */
 export async function runContractCommand(io: ResolvedCliDeps, positionals: string[], options: Map<string, string | true>): Promise<number> {
-  const args = { positionals, options };
+  const args = { positionals, options, repeated: new Map<string, string[]>() };
   const command = positionals[0];
   const known = command !== undefined && Object.hasOwn(COMMAND_OPTIONS, command) ? COMMAND_OPTIONS[command] : undefined;
   if (command !== undefined && known !== undefined) assertKnownOptions(args, command, known);

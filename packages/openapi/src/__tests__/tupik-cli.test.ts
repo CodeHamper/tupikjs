@@ -141,3 +141,85 @@ describe('tupik dispatch', () => {
     expect(source).toContain("import { runTupikCli } from '../dist/cli.mjs'");
   });
 });
+
+describe('tupik routes', () => {
+  it('lists every route with access, auth and sensitive data', async () => {
+    const h = harness();
+    expect(await runTupikCli(['routes', './app.mjs'], h.deps)).toBe(0);
+    const text = h.lines.join('\n');
+    expect(text).toMatch(/^METHOD +PATH +ACCESS +AUTH +DATA \/ TAGS/);
+    expect(text).toMatch(/POST +\/accounts +public +none +body\.email \(pii\).*rate-limited/);
+    expect(text).toMatch(/GET +\/notes\/:id +owner +required/);
+    expect(text.split('\n').at(-1)).toBe('6 routes');
+  });
+
+  it('prints JSON with --format json', async () => {
+    const h = harness();
+    await runTupikCli(['routes', './app.mjs', '--format', 'json'], h.deps);
+    const rows = JSON.parse(h.lines.join('\n')) as { method: string; path: string; access: string; tags: string[] }[];
+    expect(rows).toHaveLength(6);
+    expect(rows[0]).toMatchObject({ method: 'POST', path: '/accounts', access: 'public' });
+    expect(rows[0]?.tags).toContain('rate-limited');
+  });
+});
+
+describe('tupik request', () => {
+  const answer = (h: Harness) => JSON.parse(h.lines.join('\n')) as { status: number; headers: Record<string, string>; body: unknown };
+
+  it('calls the app in process and prints status, headers and body', async () => {
+    const h = harness();
+    expect(await runTupikCli(['request', './app.mjs', 'get', '/notes', '--header', 'x-user: u1'], h.deps)).toBe(0);
+    expect(answer(h)).toMatchObject({ status: 200, body: [] });
+    expect(answer(h).headers['content-type']).toContain('application/json');
+  });
+
+  it('answers 401 without the header, as the app would', async () => {
+    const h = harness();
+    expect(await runTupikCli(['request', './app.mjs', 'GET', '/notes'], h.deps)).toBe(0);
+    expect(answer(h).status).toBe(401);
+  });
+
+  it('sends a JSON body inline or from a file', async () => {
+    const inline = harness();
+    await runTupikCli(['request', './app.mjs', 'POST', '/accounts', '--body', '{"email":"a@b.c","password":"long enough"}'], inline.deps);
+    const fromFile = harness({ '/work/body.json': '{"email":"a@b.c","password":"long enough"}' });
+    await runTupikCli(['request', './app.mjs', 'POST', '/accounts', '--body', '@body.json'], fromFile.deps);
+    expect(answer(inline).status).toBe(answer(fromFile).status);
+    expect(answer(inline).status).not.toBe(415);
+  });
+
+  it('keeps a text body as text and an empty one as null', async () => {
+    const text = harness();
+    text.deps.loadModule = async () => ({ app: { fetch: async () => new Response('hi', { headers: { 'content-type': 'text/plain' } }), routes: [] } });
+    await runTupikCli(['request', './app.mjs', 'GET', '/'], text.deps);
+    expect(answer(text).body).toBe('hi');
+    const empty = harness();
+    empty.deps.loadModule = async () => ({ app: { fetch: async () => new Response(null, { status: 204 }), routes: [] } });
+    await runTupikCli(['request', './app.mjs', 'DELETE', '/x'], empty.deps);
+    expect(answer(empty)).toMatchObject({ status: 204, body: null });
+    const broken = harness();
+    broken.deps.loadModule = async () => ({ app: { fetch: async () => new Response('{', { headers: { 'content-type': 'application/json' } }), routes: [] } });
+    await runTupikCli(['request', './app.mjs', 'GET', '/'], broken.deps);
+    expect(answer(broken).body).toBe('{');
+  });
+
+  it('rejects a bad method, path, header or body with exit 2', async () => {
+    for (const argv of [
+      ['request', './app.mjs'],
+      ['request', './app.mjs', 'FETCH', '/'],
+      ['request', './app.mjs', 'GET', 'notes'],
+      ['request', './app.mjs', 'GET', '/notes', '--header', 'no-colon'],
+      ['request', './app.mjs', 'POST', '/notes', '--body', '{oops'],
+      ['request', './app.mjs', 'GET', '/notes', '--format', 'json'],
+    ]) {
+      expect(await runTupikCli(argv, harness().deps)).toBe(2);
+    }
+  });
+
+  it('fails with exit 3 when the module app cannot be called', async () => {
+    const h = harness();
+    h.deps.loadModule = async () => ({ app: { routes: [] } });
+    expect(await runTupikCli(['request', './app.mjs', 'GET', '/'], h.deps)).toBe(3);
+    expect(h.lines.join('\n')).toContain('no fetch(request) method');
+  });
+});

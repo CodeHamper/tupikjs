@@ -480,6 +480,9 @@ export class TupikApp<
         `${route.method} ${route.path}: ctx.fail('${code}') is not in the route's errors; add it: errors: [catalog.${code}]`,
       );
     }
+    // Hooks always get an Error: a thrown string or object rides in `cause`, and the message names only its `typeof`,
+    // since the value itself may carry request data.
+    if (!(error instanceof Error)) error = new Error('thrown ' + typeof error, { cause: error });
     // Separate guards: a throwing module hook must still reach the global one.
     const report = (hookError: unknown): undefined => void console.error('[tupik] onError hook threw:', hookError);
     // A registered hook owns the log (it may log safely or report elsewhere); a hook that throws is always logged.

@@ -41,7 +41,7 @@ export const hono: PackageLanding = {
   docs: { label: l('Read the Hono guide', 'Ler o guia do Hono'), href: '/docs/hono/' },
   facts: [
     { value: l('3', '3'), label: l('functions: toHono, tupikHandler, honoAuthenticate', 'funções: toHono, tupikHandler, honoAuthenticate') },
-    { value: l('4.10+', '4.10+'), label: l('Hono, as a peer dependency', 'do Hono, como peer dependency') },
+    { value: l('4.10+ and 5', '4.10+ e 5'), label: l('Hono, as a peer dependency', 'do Hono, como peer dependency') },
     { value: l('1', '1'), label: l('route at a time, no big rewrite', 'rota por vez, sem reescrever tudo') },
     { value: l('0', '0'), label: l('second logins for migrated routes', 'logins a mais nas rotas migradas') },
   ],
