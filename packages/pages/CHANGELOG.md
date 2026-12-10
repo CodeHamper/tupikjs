@@ -1,5 +1,16 @@
 # @tupik/pages
 
+## 0.2.8
+
+### Patch Changes
+
+- dc97176: Syntax highlighting with no dependency. `@tupik/pages/highlight` exports `highlight(code, language)`, `canHighlight` and `HIGHLIGHT_LANGUAGES`: a small linear lexer per language (Rust, TypeScript and JavaScript, Bash, TOML, YAML, JSON, HTML, CSS, Python, Go, SQL) that wraps tokens in `<span class="tok-*">`. Markdown takes `highlight: true` to color fenced code and mark `data-language` on `<pre>`. `@tupik/ui` styles the `tok-*` classes with new `--tk-code-*` tokens for both themes.
+- 7f49d29: Markdown renderer:
+  
+  - Reference links (`[text][label]` with `[label]: url "title"`), underlined headings (`===` and `---`), indented code blocks and entities (`&copy;`, `&#169;`, `&#x2014;`) now render as in CommonMark; HTML comments are dropped.
+  - Many headings with the same text no longer slow rendering down: picking a free id for each repeat is constant time (20,000 repeats went from 17 s to under 200 ms).
+  - `***text***` nests strong inside emphasis instead of crossing the tags, emphasis never wraps half of another tag, and link and image URLs may hold balanced parentheses such as `/wiki/Rust_(language)`.
+
 ## 0.2.7
 
 ### Patch Changes

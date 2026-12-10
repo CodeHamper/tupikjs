@@ -17,8 +17,8 @@ export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
  * moves on its own; `@tupik/ui` and `@tupik/ui-blocks` share the UI lockstep version. The release script
  * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
-export const PAGES_RANGE = '^0.2.7';
-export const UI_RANGE = '^0.1.7';
+export const PAGES_RANGE = '^0.2.8';
+export const UI_RANGE = '^0.1.8';
 
 export function isPagesTheme(value: string): value is PagesTheme {
   return (PAGES_THEMES as readonly string[]).includes(value);
