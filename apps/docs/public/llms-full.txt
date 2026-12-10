@@ -3068,6 +3068,28 @@ It needs no other package and is safe on user input:
 A fenced block ` ```rust title="src/main.rs" ` keeps its language and title on `<pre data-language data-title>`, so a
 stylesheet can show the file name.
 
+### Syntax highlighting (`@tupik/pages/highlight`)
+
+`highlight: true` colors fenced code with no dependency and no grammar files: a small lexer per language wraps
+keywords, strings, numbers, comments, types, function names, constants, macros and attributes in
+`<span class="tok-*">`, and `<pre>` gets `data-language`. It knows Rust, TypeScript and JavaScript, Bash, TOML, YAML,
+JSON, HTML, CSS, Python, Go and SQL (with aliases such as `rs`, `js`, `sh`, `yml`, `py`); any other language is left
+as plain escaped code. It runs once at build or startup, scans in linear time, and never changes the code: without the
+spans the output is the escaped source.
+
+```ts
+import { renderMarkdown } from '@tupik/pages/content';
+import { highlight } from '@tupik/pages/highlight';
+
+renderMarkdown(post, { highlight: true });
+highlight('let x = 1;', 'rust'); // <span class="tok-keyword">let</span> x = <span class="tok-number">1</span>;
+```
+
+`@tupik/ui` colors the `tok-*` classes with contrast in both themes; without it, style `.tok-keyword`, `.tok-string`,
+`.tok-number`, `.tok-comment`, `.tok-type`, `.tok-function`, `.tok-constant`, `.tok-macro` and `.tok-attribute`. It is
+a lexer, not an editor grammar: rare constructs may get no color. For exact grammars, a custom `render` can still run
+Shiki.
+
 Entries always carry `toc`, and headings get unique ASCII ids (accents removed, `-2`, `-3` after a repeat). With
 `slugs: 'github'` they get the ids GitHub, Astro and rehype-slug give (`introdução`, `introdução-1`), so links to a
 section of a page moved from those keep working:

@@ -14,6 +14,11 @@ export interface MarkdownOptions {
   readonly html?: readonly string[];
   /** Heading ids: `tupik` (ASCII, the default) or `github` (the ids GitHub, Astro and rehype-slug give). */
   readonly slugs?: SlugStyle;
+  /**
+   * Color fenced code in a language `@tupik/pages/highlight` knows (rust, ts, bash, toml, json...) with
+   * `<span class="tok-*">`; style it with `@tupik/ui` or your own CSS. Default false.
+   */
+  readonly highlight?: boolean;
 }
 
 /** One heading of the table of contents. */
@@ -34,6 +39,7 @@ export interface MarkdownDocument {
 export interface RenderContext {
   readonly headingIds: boolean;
   readonly slugs: SlugStyle;
+  readonly highlight: boolean;
   readonly toc: MarkdownHeading[];
   readonly ids: SlugState;
   readonly html: HtmlState;
