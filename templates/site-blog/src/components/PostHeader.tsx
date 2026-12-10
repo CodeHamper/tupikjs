@@ -1,31 +1,40 @@
+import { formatDate } from '../lib/posts.js';
+import { Icon } from './Icon.js';
+import { TagBadges } from './TagBadges.js';
+
 interface PostHeaderProps {
   readonly title: string;
+  readonly description: string;
+  readonly tags: readonly string[];
   readonly date: string;
+  readonly readingMinutes: number;
   readonly authorName: string;
-  readonly authorEmail: string;
 }
 
-export function PostHeader({ title, date, authorName, authorEmail }: PostHeaderProps) {
+/** Breadcrumb, tags, title, summary, then the author line with the date and the reading time. */
+export function PostHeader({ title, description, tags, date, readingMinutes, authorName }: PostHeaderProps) {
   return (
-    <header class="stack stack-lg">
+    <header class="stack stack-lg max-w-3xl" data-motion="fade-up">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">Posts</a>
+        <Icon name="arrow-right" size="sm" />
         <span aria-current="page">{title}</span>
       </nav>
-      <h1 class="display">{title}</h1>
+      <div class="stack stack-sm">
+        <TagBadges tags={tags} />
+        <h1 class="display">{title}</h1>
+        <p class="lead">{description}</p>
+      </div>
       <div class="cluster cluster-between">
         <div class="person">
           <span class="avatar">{authorName.slice(0, 1)}</span>
           <span>
             <span class="person-name block">{authorName}</span>
-            <a class="person-meta block" href={'mailto:' + authorEmail}>
-              {authorEmail}
-            </a>
+            <span class="person-meta block">
+              <time dateTime={date}>{formatDate(date)}</time> · {readingMinutes} min read
+            </span>
           </span>
         </div>
-        <p class="text-sm text-muted">
-          <time dateTime={date}>{date}</time>
-        </p>
       </div>
     </header>
   );

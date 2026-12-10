@@ -1,25 +1,31 @@
 import { createApp } from '@tupik/core';
-import type { TupikContext } from '@tupik/core';
 import { createPages } from '@tupik/pages';
 import type { PageAssets } from '@tupik/pages';
 import { SITE } from './config.js';
+import { docs } from './content/collection.js';
+import { feeds } from './feeds.js';
+import { THEME_SCRIPT } from './theme-script.js';
 
-/** The signed-in person produced by the demo `authenticate`. */
-export interface Visitor {
-  readonly id: string;
-  readonly name: string;
-}
-
-// DEMO ONLY: a request carrying `session=demo` is Ana. Replace with a real session lookup.
-const DEMO_VISITOR: Visitor = { id: 'u1', name: 'Ana' };
-
-function authenticate(ctx: TupikContext<Record<string, unknown>, Record<string, unknown>>): Visitor | null {
-  return ctx.cookie('session') === 'demo' ? DEMO_VISITOR : null;
-}
-
-/** App wiring shared by `src/app.ts` (Vite and Workers) and the tests: `authenticate` plus the file-routed pages. */
+/** App wiring shared by `src/app.ts` (Vite and Workers) and the tests: file-routed pages, feeds and the static copies. */
 export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets) {
-  const app = createApp({ authenticate });
-  app.register(createPages({ pages, assets, title: SITE.name }));
+  const app = createApp();
+  const site = createPages({
+    pages,
+    assets,
+    title: SITE.name,
+    lang: 'en',
+    head: { description: SITE.tagline, scripts: [{ inline: THEME_SCRIPT }] },
+    headers: {
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    },
+    sitemap: { origin: SITE.origin },
+    // llms.txt and the search index come from the feeds module; every page also gets a `.md` copy.
+    staticPaths: () => ['/llms.txt', '/search.json', ...docs.all().map((entry) => `/docs/${entry.slug}.md`)],
+    viewTransitions: true,
+    prefetch: 'hover',
+  });
+  app.register(feeds).register(site).notFound(site.notFound);
   return app;
 }

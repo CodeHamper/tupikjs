@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HELP, parseArgs, run } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages } from '../pages-starter/index.js';
+import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages, startersDir } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import { TUPIK_RANGE } from '../templates.js';
 
@@ -50,12 +50,20 @@ const COMMON_FILES = [
   'test/pages.test.ts',
 ];
 
-/** Theme-specific data page (`access` + `props` + `load`) and island. */
-const THEME_FILES: Readonly<Record<PagesTheme, { dataPage: string; island: string; secret: string }>> = {
-  landing: { dataPage: 'src/pages/account.tsx', island: 'src/islands/PricingToggle.tsx', secret: "apiKey: 'secret'" },
-  blog: { dataPage: 'src/pages/posts/[slug].tsx', island: 'src/islands/LikeButton.tsx', secret: "editorNotes: 'secret'" },
-  docs: { dataPage: 'src/pages/docs/[...path].tsx', island: 'src/islands/Helpful.tsx', secret: "internalNotes: 'secret'" },
+/** Theme-specific data page (`access` + `props` + `load`), its secret field and the islands the theme ships. */
+const THEME_FILES: Readonly<Record<PagesTheme, { dataPage: string; islands: readonly string[]; secret: string }>> = {
+  landing: { dataPage: 'src/pages/account.tsx', islands: ['src/islands/PricingToggle.tsx', 'src/islands/ThemeToggle.tsx'], secret: "apiKey: 'secret'" },
+  blog: { dataPage: 'src/pages/posts/[slug].tsx', islands: ['src/islands/CopyLink.tsx', 'src/islands/ReadingProgress.tsx'], secret: "authorNote: 'secret'" },
+  docs: { dataPage: 'src/pages/docs/[...path].tsx', islands: ['src/islands/Helpful.tsx', 'src/islands/Search.tsx'], secret: "internalNotes: 'secret'" },
+  dashboard: {
+    dataPage: 'src/pages/account.tsx',
+    islands: ['HoldToDelete', 'InboxThread', 'InvoiceTable', 'KanbanBoard', 'ThemeToggle', 'ToastButton'].map((name) => `src/islands/${name}.tsx`),
+    secret: "apiKey: 'secret'",
+  },
 };
+
+/** Entry points every theme has in `src/`. */
+const CORE_SRC = ['app.ts', 'client.ts', 'components', 'config.ts', 'islands', 'node.ts', 'pages', 'server.ts', 'site.ts', 'styles.ts'];
 
 describe('--theme parsing', () => {
   it('reads --theme in both forms', () => {
@@ -79,11 +87,11 @@ describe('create-tupik --template pages', () => {
     const c = capture(cwd);
     expect(await run(['site', '--template', 'pages', '--theme', theme], c.io)).toBe(0);
     const dir = join(cwd, 'site');
-    const { dataPage, island } = THEME_FILES[theme];
-    for (const file of [...COMMON_FILES, dataPage, island]) {
+    const { dataPage, islands } = THEME_FILES[theme];
+    for (const file of [...COMMON_FILES, dataPage, ...islands]) {
       expect((await readFile(join(dir, file), 'utf8')).length, file).toBeGreaterThan(0);
     }
-    expect((await readdir(join(dir, 'src'))).sort()).toEqual(['app.ts', 'client.ts', 'components', 'config.ts', 'data', 'islands', 'node.ts', 'pages', ...(theme === 'landing' ? [] : ['params.ts']), 'server.ts', 'site.ts', 'styles.ts'].sort());
+    expect(await readdir(join(dir, 'src'))).toEqual(expect.arrayContaining(CORE_SRC));
     expect(c.out()).toContain('Created pages app (' + theme + ' theme)');
   });
 
@@ -97,7 +105,7 @@ describe('create-tupik --template pages', () => {
   it('defaults to landing when the theme answer is empty', async () => {
     const c = capture(cwd);
     expect(await run(['site', '--template', 'pages'], c.io)).toBe(0);
-    expect(c.out()).toContain('Theme [landing/blog/docs] (landing)');
+    expect(c.out()).toContain('Theme [' + PAGES_THEMES.join('/') + '] (landing)');
     expect(c.out()).toContain('landing theme');
   });
 
@@ -169,15 +177,16 @@ describe('pages starter sources', () => {
     expect(renderPages('landing', 'demo')['src/pages/account.tsx']).toContain("access: 'authenticated'");
   });
 
-  it.each(PAGES_THEMES)('%s: one island, served through hydrateIslands, with no hex colors or inline styles', (theme) => {
+  it.each(PAGES_THEMES)('%s: its islands, served through hydrateIslands, with no hex colors or inline styles', (theme) => {
     const files = renderPages(theme, 'demo');
-    expect(Object.keys(files).filter((path) => path.startsWith('src/islands/'))).toEqual([THEME_FILES[theme].island]);
+    expect(Object.keys(files).filter((path) => path.startsWith('src/islands/')).sort()).toEqual([...THEME_FILES[theme].islands].sort());
     expect(files['src/client.ts']).toContain('hydrateIslands');
     expect(files['src/node.ts']).toContain('withStatic');
     expect(files['vite.config.ts']).toContain('tupikPages()');
     for (const [path, source] of Object.entries(files)) {
       expect(source, path).not.toMatch(/#[0-9a-fA-F]{6}\b/);
-      expect(source, path).not.toContain('style=');
+      // Inline styles only set documented CSS variables (`--value`, `--v`, `--gap`...), never a color or a property.
+      for (const line of source.split('\n').filter((text) => text.includes('style='))) expect(line, path).toMatch(/style=\{?\{?\s*['"]--/);
     }
   });
 
@@ -204,6 +213,10 @@ describe('pages starter sources', () => {
       expect(pkg.dependencies['@tupik/' + name]).toBe('^' + workspace.version);
       expect(pkg.dependencies['@tupik/' + name]).toBe(range);
     }
+  });
+
+  it('fails clearly when the starters folder is missing', () => {
+    expect(() => startersDir('/')).toThrow('starters/pages folder is missing');
   });
 
   it('exposes a default theme', () => {

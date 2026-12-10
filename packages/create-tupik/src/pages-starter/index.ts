@@ -1,13 +1,12 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { TUPIK_RANGE } from '../templates.js';
 import type { FileMap } from '../templates.js';
-import { blogFiles } from './blog.js';
-import { docsFiles } from './docs.js';
-import { landingFiles } from './landing.js';
-import { SHARED_FILES } from './shared.js';
 
 export const PAGES_TEMPLATE = 'pages';
 
-export const PAGES_THEMES = ['landing', 'blog', 'docs'] as const;
+export const PAGES_THEMES = ['landing', 'blog', 'docs', 'dashboard'] as const;
 
 export type PagesTheme = (typeof PAGES_THEMES)[number];
 
@@ -25,16 +24,19 @@ export function isPagesTheme(value: string): value is PagesTheme {
   return (PAGES_THEMES as readonly string[]).includes(value);
 }
 
-const THEME_FILES: Readonly<Record<PagesTheme, (brand: string) => FileMap>> = {
-  landing: landingFiles,
-  blog: blogFiles,
-  docs: docsFiles,
-};
-
 const THEME_SUMMARY: Readonly<Record<PagesTheme, string>> = {
   landing: 'a SaaS landing page: hero, features, pricing with a billing toggle island, FAQ, and an authenticated account page',
   blog: 'a blog: a post list and a post page loaded from a typed array (author email is pii, editor notes are secret)',
   docs: 'a documentation site: sidebar, article, previous/next links and a feedback island',
+  dashboard: 'an app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings, built with every Tupik UI component',
+};
+
+/** UI packages beyond `@tupik/ui` and `@tupik/ui-blocks`, all on the UI lockstep range. */
+const THEME_UI_PACKAGES: Readonly<Record<PagesTheme, readonly string[]>> = {
+  landing: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  blog: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  docs: ['@tupik/ui-icons', '@tupik/ui-motion'],
+  dashboard: ['@tupik/ui-charts', '@tupik/ui-icons', '@tupik/ui-motion'],
 };
 
 /** "my-site" -> "My Site": the brand shown in the navbar and footer. */
@@ -51,7 +53,7 @@ function json(value: unknown): string {
   return JSON.stringify(value, null, 2) + '\n';
 }
 
-function packageJson(name: string): string {
+function packageJson(name: string, theme: PagesTheme): string {
   return json({
     name,
     version: '0.0.0',
@@ -71,6 +73,7 @@ function packageJson(name: string): string {
       '@tupik/pages': PAGES_RANGE,
       '@tupik/ui': UI_RANGE,
       '@tupik/ui-blocks': UI_RANGE,
+      ...Object.fromEntries(THEME_UI_PACKAGES[theme].map((pkg) => [pkg, UI_RANGE])),
       preact: '^10.27.0',
       zod: '^4.6.7',
     },
@@ -140,14 +143,50 @@ dist
 *.log
 `;
 
+/** Placeholder written in the starter files on disk; each occurrence becomes the brand, escaped as a JSON string body. */
+const BRAND_TOKEN = '__TUPIK_BRAND__';
+
+/**
+ * The `starters/pages` folder of the package: next to `dist/` when built, two folders above `src/pages-starter` when
+ * run from source (tests). Walking up from this module finds it in both.
+ */
+export function startersDir(from: string = dirname(fileURLToPath(import.meta.url))): string {
+  let dir = from;
+  for (;;) {
+    const candidate = join(dir, 'starters', 'pages');
+    if (existsSync(candidate)) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) throw new Error('create-tupik: the starters/pages folder is missing from the package');
+    dir = parent;
+  }
+}
+
+/** Every file under `folder` as a FileMap keyed by `/`-separated path, in sorted order, with the brand filled in. */
+function readStarter(folder: string, brand: string): FileMap {
+  const escaped = JSON.stringify(brand).slice(1, -1);
+  const files: Record<string, string> = {};
+  const walk = (dir: string): void => {
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else files[relative(folder, path).split(sep).join('/')] = readFileSync(path, 'utf8').split(BRAND_TOKEN).join(escaped);
+    }
+  };
+  walk(folder);
+  return files;
+}
+
 /** Build every file of the Pages starter in memory; writing is the CLI's job. */
 export function renderPages(theme: PagesTheme, name: string): FileMap {
+  const starters = startersDir();
+  const brand = toBrand(name);
   return {
-    'package.json': packageJson(name),
+    'package.json': packageJson(name, theme),
     'tsconfig.json': tsconfig(),
     'README.md': readme(name, theme),
     '.gitignore': GITIGNORE,
-    ...SHARED_FILES,
-    ...THEME_FILES[theme](toBrand(name)),
+    ...readStarter(join(starters, 'shared'), brand),
+    ...readStarter(join(starters, theme), brand),
   };
 }

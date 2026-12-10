@@ -224,6 +224,7 @@ jobs:
           - site-landing
           - site-blog
           - site-docs
+          - site-dashboard
     env:
       TURBO_TELEMETRY_DISABLED: 1
     steps:

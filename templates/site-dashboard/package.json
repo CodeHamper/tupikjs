@@ -1,0 +1,38 @@
+{
+  "name": "site-dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node --import tsx src/node.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:workers": "vite build --mode workers",
+    "deploy": "npm run build:workers && wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "^1.5.5",
+    "@tupik/node": "^1.5.5",
+    "@tupik/pages": "^0.2.6",
+    "@tupik/ui": "^0.1.6",
+    "@tupik/ui-blocks": "^0.1.6",
+    "@tupik/ui-charts": "^0.1.6",
+    "@tupik/ui-icons": "^0.1.6",
+    "@tupik/ui-motion": "^0.1.6",
+    "preact": "^10.27.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.6.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0"
+  }
+}

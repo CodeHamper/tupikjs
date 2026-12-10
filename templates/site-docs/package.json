@@ -21,6 +21,8 @@
     "@tupik/pages": "^0.2.6",
     "@tupik/ui": "^0.1.6",
     "@tupik/ui-blocks": "^0.1.6",
+    "@tupik/ui-icons": "^0.1.6",
+    "@tupik/ui-motion": "^0.1.6",
     "preact": "^10.27.0",
     "zod": "^4.6.7"
   },

@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { createSite } from '../src/site.js';
+import docs from '../src/pages/docs/[...path].js';
+import notFoundPage from '../src/pages/_404.js';
+import index from '../src/pages/index.js';
+
+// The page modules are imported directly (no Vite); the keys match import.meta.glob('./pages/**/*.tsx').
+const makeApp = () =>
+  createSite(
+    {
+      '/pages/index.tsx': index,
+      '/pages/docs/[...path].tsx': docs,
+      '/pages/_404.tsx': notFoundPage,
+    },
+    {},
+  );
+
+// Every frontmatter `internalNotes` starts with this marker, so the tests can check it never leaves the server.
+const SECRET_MARKER = 'INTERNAL_NOTE_NOT_PUBLIC';
+
+describe('docs', () => {
+  it('renders the home page with the quick start and a card per section', async () => {
+    const response = await makeApp().fetch(new Request('http://localhost/'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('Quick start');
+    for (const section of ['Getting started', 'Guides', 'Reference']) expect(html).toContain(section);
+    expect(html).not.toContain(SECRET_MARKER);
+  });
+
+  it('renders an article with sidebar, breadcrumbs, table of contents, feedback island and pager', async () => {
+    const response = await makeApp().fetch(new Request('http://localhost/docs/installation'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('sidebar-link');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('Installation');
+    expect(html).toContain('code-block-header');
+    expect(html).toContain('On this page');
+    expect(html).toContain('data-island="Helpful"');
+    expect(html).toContain('Pagination');
+    expect(html).not.toContain(SECRET_MARKER);
+  });
+
+  it('serves the Markdown copy of a page without its secret notes', async () => {
+    const response = await makeApp().fetch(new Request('http://localhost/docs/installation.md'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/markdown');
+    const text = await response.text();
+    expect(text.startsWith('# Installation')).toBe(true);
+    expect(text).not.toContain(SECRET_MARKER);
+  });
+
+  it('serves the search index with pages and headings, without secret notes', async () => {
+    const response = await makeApp().fetch(new Request('http://localhost/search.json'));
+    expect(response.status).toBe(200);
+    const rows = (await response.json()) as { title: string; href: string; heading?: string }[];
+    expect(rows.some((row) => row.title === 'Installation' && row.href === '/docs/installation')).toBe(true);
+    expect(rows.some((row) => row.heading !== undefined)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(SECRET_MARKER);
+  });
+
+  it('lists every page in llms.txt', async () => {
+    const text = await (await makeApp().fetch(new Request('http://localhost/llms.txt'))).text();
+    expect(text).toContain('(https://docs.example.com/docs/installation.md)');
+    expect(text).not.toContain(SECRET_MARKER);
+  });
+
+  it('answers 404 for an unknown page and an unknown Markdown copy', async () => {
+    expect((await makeApp().fetch(new Request('http://localhost/docs/nope'))).status).toBe(404);
+    expect((await makeApp().fetch(new Request('http://localhost/docs/nope.md'))).status).toBe(404);
+  });
+});
