@@ -17,7 +17,7 @@
   /* Só os tons da marca: o terceiro ponto (accent) puxava um verde-oliva no fim da palavra. */
   background-image: linear-gradient(120deg, var(--tk-brand-600), var(--tk-brand-400));
 }
-.landing-install { width: min(100%, 26rem); margin-top: 0.5rem; text-align: left; }
+.landing-install { width: min(100%, 26rem); margin-top: 0.5rem; text-align: left; border: 1px solid var(--tk-border); }
 .hero-center .landing-install { margin-inline: auto; }
 .hero-center .hero-actions { justify-content: center; }
 .landing-install pre { padding-block: 0.75rem; overflow-x: auto; }
