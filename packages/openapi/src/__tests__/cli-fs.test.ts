@@ -49,6 +49,16 @@ describe('tupik-contract with real filesystem and import()', () => {
     expect(await runContractCli(['check', './app-v1.mjs', '--baseline', 'out/c.json'], { stdout, stderr: stdout, cwd: dir })).toBe(0);
   });
 
+  it('loads a bare relative path (`app-v1.mjs`, as package.json scripts write it) as a file', async () => {
+    expect(await runContractCli(['snapshot', 'app-v1.mjs', '--out', 'c.json'], { stdout, stderr: stdout, cwd: dir })).toBe(0);
+    expect(lines).toEqual(['snapshot written: c.json (2 routes)']);
+  });
+
+  it('still imports a bare name that is not a file here as a package', async () => {
+    expect(await runContractCli(['snapshot', 'no-such-package-here', '--out', 'c.json'], { stdout, stderr: stdout, cwd: dir })).toBe(3);
+    expect(lines.at(-1)).toMatch(/^error: .*no-such-package-here/);
+  });
+
   it('reports a baseline that is not JSON as an error (exit 3)', async () => {
     await writeFile(join(dir, 'bad.json'), '{ not json');
     const code = await runContractCli(['check', './app-v1.mjs', '--baseline', 'bad.json'], { stdout, stderr: stdout, cwd: dir });

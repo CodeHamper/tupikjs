@@ -27,12 +27,19 @@ export class UsageError extends Error {}
 export interface ParsedArgs {
   readonly positionals: string[];
   readonly options: Map<string, string | true>;
+  /** Every value of a value flag given more than once (`--header a --header b`), in order. */
+  readonly repeated: Map<string, string[]>;
 }
 
 /** `--flag value`, `--flag=value` and boolean `--flag`; names in `valueFlags` take the next argument. */
 export function parseArgs(argv: readonly string[], valueFlags: ReadonlySet<string>): ParsedArgs {
   const positionals: string[] = [];
   const options = new Map<string, string | true>();
+  const repeated = new Map<string, string[]>();
+  const set = (name: string, value: string): void => {
+    options.set(name, value);
+    repeated.set(name, [...(repeated.get(name) ?? []), value]);
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === undefined) continue;
@@ -43,17 +50,17 @@ export function parseArgs(argv: readonly string[], valueFlags: ReadonlySet<strin
     const eq = arg.indexOf('=');
     const name = eq === -1 ? arg.slice(2) : arg.slice(2, eq);
     if (eq !== -1) {
-      options.set(name, arg.slice(eq + 1));
+      set(name, arg.slice(eq + 1));
     } else if (valueFlags.has(name)) {
       const next = argv[i + 1];
       if (next === undefined || next.startsWith('--')) throw new UsageError(`missing value for --${name}`);
-      options.set(name, next);
+      set(name, next);
       i++;
     } else {
       options.set(name, true);
     }
   }
-  return { positionals, options };
+  return { positionals, options, repeated };
 }
 
 /**
@@ -132,10 +139,13 @@ export function extractApp(mod: unknown, specifier: string): ContractAppLike {
 }
 
 async function defaultLoadModule(specifier: string, cwd: string | undefined): Promise<unknown> {
-  if (!isPathSpecifier(specifier)) return import(specifier);
   const { resolve } = await import('node:path');
+  const { existsSync } = await import('node:fs');
+  const file = resolve(cwd ?? process.cwd(), specifier);
+  // `src/app.ts` is a file when it exists here (what package.json scripts write), else a package name.
+  if (!isPathSpecifier(specifier) && !existsSync(file)) return import(specifier);
   const { pathToFileURL } = await import('node:url');
-  return import(pathToFileURL(resolve(cwd ?? process.cwd(), specifier)).href);
+  return import(pathToFileURL(file).href);
 }
 
 async function defaultReadFile(path: string): Promise<string> {

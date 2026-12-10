@@ -34,6 +34,8 @@ Rules for coding agents (and people) working on this Tupik API. They come from t
 | --- | --- |
 | `npm run typecheck` | Type-checks the app (a route without `access` does not compile) |
 | `npm run audit` | `tupik audit`: security report of the routes; fails on errors |
+| `npm run routes` | Every route with its access rule, auth level, sensitive data and tags |
+| `npm run request -- GET /path` | Calls the app in process and prints `{ status, headers, body }` as JSON; add `--header "name: value"` and `--body '{...}'`. Use it to check a route instead of starting a server |
 | `npm run data-map` | Personal data map (LGPD/GDPR) in `docs/data-map.md` |
 ## Before you finish
 

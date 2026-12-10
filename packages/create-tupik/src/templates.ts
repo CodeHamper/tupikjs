@@ -133,6 +133,8 @@ function packageJson(name: string, spec: TemplateSpec): string {
     scripts: {
       ...spec.scripts,
       audit: `${spec.tsRunner} ${TUPIK_BIN} audit src/app.ts`,
+      routes: `${spec.tsRunner} ${TUPIK_BIN} routes src/app.ts`,
+      request: `${spec.tsRunner} ${TUPIK_BIN} request src/app.ts`,
       'data-map': `${spec.tsRunner} ${TUPIK_BIN} data-map src/app.ts --out docs/data-map.md`,
       contract: `${spec.tsRunner} ${TUPIK_BIN} contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking`,
       // Manager-agnostic: bare binaries from node_modules/.bin, no package-manager `run`.
@@ -1343,6 +1345,8 @@ function examplePackageJson(name: string, spec: ExampleSpec): string {
       typecheck: 'tsc --noEmit',
       test: 'vitest run',
       audit: `${cli} audit ${spec.auditModule}`,
+      routes: `${cli} routes ${spec.auditModule}`,
+      request: `${cli} request ${spec.auditModule}`,
       contract,
       fuzz: `tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ${spec.auditModule} --seed 1`,
       lint: 'tupik-lint .',

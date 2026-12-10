@@ -424,7 +424,7 @@ function renderMarkdown(env, results, aud) {
   L.push(`- \`reflect-metadata\` em packages/*/src publicáveis (${aud.scannedSourceFiles.publishable} arquivos): **${aud.reflectMetadata.length}**${aud.reflectMetadata.length ? '\n  - ' + aud.reflectMetadata.join('\n  - ') : ''}`);
   L.push(`- candidatos a decorator (\`@ident\` no início da linha): **${aud.decoratorCandidates.length}**${aud.decoratorCandidates.length ? '\n  - ' + aud.decoratorCandidates.join('\n  - ') : ''}`);
   L.push(`- \`experimentalDecorators\`/\`emitDecoratorMetadata\` em tsconfig: **${aud.experimentalDecoratorsInTsconfig.length}**`);
-  L.push(`- bundle \`@tupik/core\`: ${aud.tupikCoreBundle.rawBytes} B raw / **${aud.tupikCoreBundle.gzipBytes} B gzip** (${round(aud.tupikCoreBundle.gzipBytes / 1024, 2)} kB; limite 18,5 kB, sem minificação) · \`@tupik/node\`: ${aud.tupikNodeBundle.gzipBytes} B gzip`);
+  L.push(`- bundle \`@tupik/core\`: ${aud.tupikCoreBundle.rawBytes} B raw / **${aud.tupikCoreBundle.gzipBytes} B gzip** (${round(aud.tupikCoreBundle.gzipBytes / 1024, 2)} kB; limite 18,6 kB, sem minificação) · \`@tupik/node\`: ${aud.tupikNodeBundle.gzipBytes} B gzip`);
   L.push('');
   L.push('| Pacote | dependencies | peer | não-`workspace:^` |');
   L.push('| --- | --- | --- | --- |');

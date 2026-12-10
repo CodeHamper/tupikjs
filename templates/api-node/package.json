@@ -9,6 +9,8 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "audit": "tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts",
+    "routes": "tsx node_modules/@tupik/openapi/bin/tupik.mjs routes src/app.ts",
+    "request": "tsx node_modules/@tupik/openapi/bin/tupik.mjs request src/app.ts",
     "data-map": "tsx node_modules/@tupik/openapi/bin/tupik.mjs data-map src/app.ts --out docs/data-map.md",
     "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking",
     "check": "tsc --noEmit && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts"

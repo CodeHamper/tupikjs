@@ -68,6 +68,9 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
   (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
   log runs only when none is registered), and a hook that throws is always logged.
+- `onError` hooks always receive an `Error`. A thrown string, object or `null` arrives wrapped, with the value in
+  `error.cause` and a message that names only its `typeof` (`thrown string`), so a log of the message never
+  prints the value.
 
 ## Data classes
 

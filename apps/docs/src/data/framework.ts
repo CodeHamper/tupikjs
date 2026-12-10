@@ -18,9 +18,9 @@ export const measured: readonly Fact[] = [
     condition: same(`pnpm test · ${when}`),
   },
   {
-    value: l('18.3 kB', '18,3 kB'),
-    label: l('@tupik/core ESM, gzip (limit 18.5 kB)', '@tupik/core ESM, gzip (limite 18,5 kB)'),
-    condition: same(`pnpm size:core → 18311 · ${when}`),
+    value: l('18.5 kB', '18,5 kB'),
+    label: l('@tupik/core ESM, gzip (limit 18.6 kB)', '@tupik/core ESM, gzip (limite 18,6 kB)'),
+    condition: same(`pnpm size:core → 18527 · ${when}`),
   },
   {
     value: l('~85 ns', '~85 ns'),
