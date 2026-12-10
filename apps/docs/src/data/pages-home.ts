@@ -120,9 +120,10 @@ export const pageFeatures: readonly Benefit[] = [
     icon: 'book',
     wide: true,
     title: l('Content and images', 'Conteúdo e imagens'),
+    href: '/docs/markdown/',
     text: l(
-      'Markdown collections cut to a schema like page props, and an `Image` that cannot shift the layout.',
-      'Coleções de Markdown cortadas ao schema como as props, e um `Image` que não desloca o layout.',
+      'Markdown to safe HTML with no extra package, collections cut to a schema like page props, and an `Image` that cannot shift the layout.',
+      'Markdown para HTML seguro sem pacote a mais, coleções cortadas ao schema como as props, e um `Image` que não desloca o layout.',
     ),
   },
 ];

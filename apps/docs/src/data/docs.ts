@@ -286,6 +286,10 @@ export const docs: readonly DocPage[] = [
     'Preact pages and islands on Tupik routes: access on every page and loader data cut to the declared props. Preview.',
     'Páginas Preact e ilhas sobre rotas Tupik: acesso em toda página e dados do loader cortados às props declaradas. Prévia.',
   ), false),
+  page('packages', 8, 'markdown', l('Markdown', 'Markdown'), l(
+    'Markdown to safe HTML in one call and no extra package: CommonMark and GFM, an HTML allowlist and GitHub heading ids.',
+    'Markdown para HTML seguro numa chamada e sem pacote a mais: CommonMark e GFM, lista de HTML liberado e ids de título do GitHub.',
+  ), false),
   page('reference', 1, 'api', l('API reference', 'Referência de API'), l(
     'Public exports of every @tupik/* package, read from each src/index.ts.',
     'Exports públicos de todos os pacotes @tupik/*, lidos de cada src/index.ts.',

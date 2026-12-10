@@ -3045,13 +3045,15 @@ silently by default; `unknownFields: 'error'` throws at startup instead, naming 
 `'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
 `unknownFields: 'error'` to fail the build as well.
 
-The built-in renderer covers the CommonMark most documents use and the GFM extensions: headings, paragraphs with hard
-breaks, emphasis, `~~strikethrough~~`, inline and fenced code (backticks or tildes), links, images, `<https://...>` and
-bare URLs, backslash escapes, thematic breaks, blockquotes, nested and loose lists, task lists (`- [x] done`), footnotes
-(`[^1]` plus `[^1]: text`) and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline
-markup in cells; a `|` inside a cell is written `\|`). Its output is checked against micromark, the CommonMark reference
-behind remark. Two choices differ on purpose: bullets `-`, `*` and `+` (and `1.` / `1)`) stay in one list, and a `---`
-right under a paragraph line stays text instead of making a heading.
+The built-in renderer covers CommonMark and the GFM extensions: `#` and underlined (`===`, `---`) headings, paragraphs
+with hard breaks, emphasis, `~~strikethrough~~`, inline, fenced (backticks or tildes) and indented code, links, images,
+reference links (`[text][label]` plus `[label]: url`), `<https://...>` and bare URLs, backslash escapes, entities
+(`&copy;`, `&#169;`), thematic breaks, blockquotes, nested and loose lists, task lists (`- [x] done`), footnotes (`[^1]`
+plus `[^1]: text`) and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup
+in cells; a `|` inside a cell is written `\|`). HTML comments are dropped. Its output is checked against micromark, the
+CommonMark reference behind remark. Choices that differ on purpose: bullets `-`, `*` and `+` (and `1.` / `1)`) stay in
+one list, and named entities cover the ones documents use (Latin accents, quotes, dashes, arrows, symbols); a rare
+name stays as written.
 
 It needs no other package and is safe on user input:
 
