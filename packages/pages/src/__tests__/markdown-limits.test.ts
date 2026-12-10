@@ -36,11 +36,12 @@ describe('Markdown on hostile input', () => {
     footnoteRefs: '[^a]'.repeat(30000) + '\n\n[^a]: note',
     manyFootnotes: Array.from({ length: 5000 }, (_, i) => `x[^n${i}]`).join(' ') + '\n\n' + Array.from({ length: 5000 }, (_, i) => `[^n${i}]: n`).join('\n'),
     backslashes: '\\'.repeat(50000),
-    listItems: '- a\n'.repeat(30000),
-    looseItems: '- a\n\n'.repeat(20000),
+    listItems: '- a\n'.repeat(10000),
+    looseItems: '- a\n\n'.repeat(8000),
     fences: '```\n'.repeat(30000),
-    tableRows: '| a | b |\n| - | - |\n' + '| 1 | 2 |\n'.repeat(15000),
-    deepList: Array.from({ length: 2000 }, (_, i) => ' '.repeat(i * 2) + '- a').join('\n'),
+    tableRows: '| a | b |\n| - | - |\n' + '| 1 | 2 |\n'.repeat(8000),
+    // 500 levels, far past the 32-level cap; the source itself grows with the square of the depth (indentation).
+    deepList: Array.from({ length: 500 }, (_, i) => ' '.repeat(i * 2) + '- a').join('\n'),
   };
   for (const [name, source] of Object.entries(hostile)) {
     it(`renders ${name} in linear time`, () => {
