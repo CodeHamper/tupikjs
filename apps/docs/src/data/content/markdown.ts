@@ -43,7 +43,7 @@ const markdown: ContentGuide = {
       l('Measured', 'Medido'),
       table(
         l('Markdown renderers compared', 'Renderizadores Markdown comparados'),
-        [l('Setup', 'Montagem'), l('Packages', 'Pacotes'), l('Time', 'Tempo'), l('Raw HTML', 'HTML cru')],
+        [l('Setup', 'Montagem'), l('Packages', 'Pacotes'), l('Time, 18 documents', 'Tempo, 18 documentos'), l('Raw HTML', 'HTML cru')],
         [
           [l('<strong>Tupik</strong> (<code>@tupik/pages</code>)', '<strong>Tupik</strong> (<code>@tupik/pages</code>)'), l('<strong>0 extra</strong>', '<strong>0 a mais</strong>'), l('<strong>about 10 ms</strong>', '<strong>cerca de 10 ms</strong>'), l('Sanitized, with an allowlist', 'Sanitizado, com lista de liberados')],
           ['markdown-it + footnote, task lists, anchor', l('10 (3.4 MB)', '10 (3,4 MB)'), l('about 11 ms', 'cerca de 11 ms'), l('All escaped, no allowlist', 'Tudo escapado, sem lista')],
@@ -53,12 +53,12 @@ const markdown: ContentGuide = {
         ],
       ),
       p(
-        'Measured on 2026-12-10 with Node.js 24.21.0 on x86-64: median of 30 runs over the 18 lessons of a real Rust course site (145,000 characters), after warm-up. Packages are what <code>npm install</code> puts in <code>node_modules</code>; the unified setup uses remark-gfm, rehype-raw, rehype-sanitize and rehype-slug. The renderer itself adds about 10.6 kB to a bundle, minified and gzipped. Measure on your own content before deciding.',
-        'Medido em 2026-12-10 com Node.js 24.21.0 em x86-64: mediana de 30 rodadas sobre as 18 lições de um site real de curso de Rust (145 mil caracteres), depois de aquecer. Pacotes são o que o <code>npm install</code> põe em <code>node_modules</code>; a montagem unified usa remark-gfm, rehype-raw, rehype-sanitize e rehype-slug. O renderizador em si soma cerca de 10,6 kB ao bundle, minificado e com gzip. Meça com o seu conteúdo antes de decidir.',
+        'Measured on 2026-12-10 with Node.js 24.21.0 on x86-64: median of 30 runs over 18 Markdown documents with code blocks, tables, lists and collapsible answers (145,000 characters), after warm-up. Packages are what <code>npm install</code> puts in <code>node_modules</code>; the unified setup uses remark-gfm, rehype-raw, rehype-sanitize and rehype-slug. The renderer itself adds about 10.6 kB to a bundle, minified and gzipped. Measure on your own content before deciding.',
+        'Medido em 2026-12-10 com Node.js 24.21.0 em x86-64: mediana de 30 rodadas sobre 18 documentos Markdown com blocos de código, tabelas, listas e respostas recolhíveis (145 mil caracteres), depois de aquecer. Pacotes são o que o <code>npm install</code> põe em <code>node_modules</code>; a montagem unified usa remark-gfm, rehype-raw, rehype-sanitize e rehype-slug. O renderizador em si soma cerca de 10,6 kB ao bundle, minificado e com gzip. Meça com o seu conteúdo antes de decidir.',
       ),
       note(
-        'The same 18 lessons render to the same HTML as micromark, the CommonMark reference parser behind remark, and the test suite compares both on every change.',
-        'As mesmas 18 lições geram o mesmo HTML que o micromark, o parser de referência do CommonMark por trás do remark, e a suíte de testes compara os dois a cada mudança.',
+        'Those 18 documents render to the same HTML as micromark, the CommonMark reference parser behind remark, and the test suite compares both on a set of CommonMark and GFM cases on every change.',
+        'Esses 18 documentos geram o mesmo HTML que o micromark, o parser de referência do CommonMark por trás do remark, e a suíte de testes compara os dois num conjunto de casos de CommonMark e GFM a cada mudança.',
       ),
     ),
     ...markdownReferenceSections,
