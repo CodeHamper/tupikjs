@@ -10,7 +10,7 @@ export const REPO_URL = 'https://github.com/CodeHamper/tupikjs';
 export const EXAMPLES_URL = `${REPO_URL}/tree/main/examples`;
 
 /** Versão atual dos pacotes @tupik/* publicada no npm. */
-export const VERSION = '1.5.5';
+export const VERSION = '1.5.6';
 
 /** Título e descrição padrão (home e qualquer página que não informe os seus). */
 export const SITE_TITLE: Localized = l('Tupik: secure TypeScript web framework', 'Tupik: framework web TypeScript seguro');

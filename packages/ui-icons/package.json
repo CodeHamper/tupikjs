@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-icons",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Icons for Tupik UI: a stroke icon set as one SVG sprite, single SVG files and a JSON index.",
   "license": "MIT",
   "keywords": [

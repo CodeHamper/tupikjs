@@ -1,5 +1,11 @@
 # @tupik/ui-blocks
 
+## 0.1.7
+
+### Patch Changes
+
+- 639f54a: A testimonial inside a `.card` gets the card padding, so the quote no longer touches the border.
+
 ## 0.1.6
 
 ### Patch Changes

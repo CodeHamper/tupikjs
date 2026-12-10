@@ -21,17 +21,17 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@tupik/core": "^1.5.5",
-    "@tupik/middleware": "^1.5.5",
-    "@tupik/node": "^1.5.5",
+    "@tupik/core": "^1.5.6",
+    "@tupik/middleware": "^1.5.6",
+    "@tupik/node": "^1.5.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@tupik/lint": "^1.5.5",
-    "@tupik/openapi": "^1.5.5",
-    "@tupik/testing": "^1.5.5",
-    "@tupik/client": "^1.5.5",
+    "@tupik/lint": "^1.5.6",
+    "@tupik/openapi": "^1.5.6",
+    "@tupik/testing": "^1.5.6",
+    "@tupik/client": "^1.5.6",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"
