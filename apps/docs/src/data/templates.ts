@@ -19,6 +19,8 @@ export interface TemplateManifest {
   readonly deploy: readonly DeployTarget[];
   readonly source: string;
   readonly image: string | null;
+  /** Endereço da prévia publicada, quando o template tem uma. */
+  readonly demo: string | null;
   readonly env: readonly string[];
 }
 

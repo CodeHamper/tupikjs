@@ -26,5 +26,6 @@
   ],
   "source": "templates/site-docs",
   "image": "scripts/templates/previews/site-docs.png",
+  "demo": "https://tupik-site-docs.codehamper.workers.dev",
   "env": []
 }

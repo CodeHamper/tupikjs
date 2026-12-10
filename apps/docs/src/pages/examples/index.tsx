@@ -31,8 +31,8 @@ function TemplatesHome() {
         title={l('Start from a working app.', 'Comece de um app funcionando.')}
         accent={l('Then make it yours.', 'Depois faça dele o seu.')}
         lead={l(
-          `${templates.length} complete Tupik apps: APIs, realtime with SSE and WebSocket, an MCP server for AI tools, and sites with a landing, a blog or docs. Each one declares access, validates input and ships the deploy files for its targets.`,
-          `${templates.length} apps Tupik completos: APIs, tempo real com SSE e WebSocket, um servidor MCP para ferramentas de IA, e sites com landing, blog ou docs. Cada um declara acesso, valida entrada e traz os arquivos de deploy dos seus destinos.`,
+          `${templates.length} complete Tupik apps: APIs, realtime with SSE and WebSocket, an MCP server for AI tools, and sites with a landing, a blog, docs or a dashboard. Each one declares access, validates input and ships the deploy files for its targets.`,
+          `${templates.length} apps Tupik completos: APIs, tempo real com SSE e WebSocket, um servidor MCP para ferramentas de IA, e sites com landing, blog, docs ou dashboard. Cada um declara acesso, valida entrada e traz os arquivos de deploy dos seus destinos.`,
         )}
         primary={{ label: l('Browse the templates', 'Ver os templates'), href: '#templates' }}
         secondary={{ label: l('Read the deploy guides', 'Ler os guias de deploy'), href: '#deploy' }}

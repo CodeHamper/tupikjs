@@ -12,10 +12,10 @@ installs and deploys without the monorepo workspace.
 | [`webhooks`](./webhooks) | GitHub and Stripe webhook endpoints with signature checks, replay windows and delivery dedup. | Node.js | Docker, Railway, Render, Fly, Vercel |
 | [`realtime`](./realtime) | Server-Sent Events with resume and a native WebSocket, consumed by a reconnecting client. | Node.js | Docker, Railway, Render, Fly |
 | [`mcp-server`](./mcp-server) | Turns the route contract into MCP tools while access rules keep health data away from the model. | Node.js | Docker, Railway, Render, Fly, Vercel |
-| [`site-landing`](./site-landing) | A Preact SSR landing page with islands, pricing and an authenticated account page. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
-| [`site-blog`](./site-blog) | A Preact SSR blog with a post list, post pages and secret fields cut before render. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
-| [`site-docs`](./site-docs) | A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
-| [`site-dashboard`](./site-dashboard) | A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component. | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
+| [`site-landing`](./site-landing) | A Preact SSR landing page with islands, pricing and an authenticated account page. [Live preview](https://tupik-site-landing.codehamper.workers.dev) | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
+| [`site-blog`](./site-blog) | A Preact SSR blog with a post list, post pages and secret fields cut before render. [Live preview](https://tupik-site-blog.codehamper.workers.dev) | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
+| [`site-docs`](./site-docs) | A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island. [Live preview](https://tupik-site-docs.codehamper.workers.dev) | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
+| [`site-dashboard`](./site-dashboard) | A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component. [Live preview](https://tupik-site-dashboard.codehamper.workers.dev) | Cloudflare Workers | Cloudflare, Docker, Railway, Render, Fly |
 
 Each folder also has `template.json` with the metadata read by the marketplace page.
 

@@ -25,5 +25,6 @@
   ],
   "source": "templates/realtime",
   "image": "examples/realtime/docs/terminal.svg",
+  "demo": null,
   "env": []
 }

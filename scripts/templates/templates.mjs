@@ -108,6 +108,7 @@ export const TEMPLATES = [
     args: ['--template', 'pages', '--theme', 'landing'],
     deploy: ['cloudflare', 'docker', 'railway', 'render', 'fly'],
     image: 'scripts/templates/previews/site-landing.png',
+    demo: 'https://tupik-site-landing.codehamper.workers.dev',
     title: { en: 'Landing page', pt: 'Landing page' },
     summary: {
       en: 'A Preact SSR landing page with islands, pricing and an authenticated account page.',
@@ -122,6 +123,7 @@ export const TEMPLATES = [
     args: ['--template', 'pages', '--theme', 'blog'],
     deploy: ['cloudflare', 'docker', 'railway', 'render', 'fly'],
     image: 'scripts/templates/previews/site-blog.png',
+    demo: 'https://tupik-site-blog.codehamper.workers.dev',
     title: { en: 'Blog', pt: 'Blog' },
     summary: {
       en: 'A Preact SSR blog with a post list, post pages and secret fields cut before render.',
@@ -136,6 +138,7 @@ export const TEMPLATES = [
     args: ['--template', 'pages', '--theme', 'docs'],
     deploy: ['cloudflare', 'docker', 'railway', 'render', 'fly'],
     image: 'scripts/templates/previews/site-docs.png',
+    demo: 'https://tupik-site-docs.codehamper.workers.dev',
     title: { en: 'Documentation site', pt: 'Site de documentação' },
     summary: {
       en: 'A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island.',
@@ -150,6 +153,7 @@ export const TEMPLATES = [
     args: ['--template', 'pages', '--theme', 'dashboard'],
     deploy: ['cloudflare', 'docker', 'railway', 'render', 'fly'],
     image: 'scripts/templates/previews/site-dashboard.png',
+    demo: 'https://tupik-site-dashboard.codehamper.workers.dev',
     title: { en: 'Dashboard', pt: 'Dashboard' },
     summary: {
       en: 'A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component.',

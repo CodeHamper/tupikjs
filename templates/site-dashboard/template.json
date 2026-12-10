@@ -26,5 +26,6 @@
   ],
   "source": "templates/site-dashboard",
   "image": "scripts/templates/previews/site-dashboard.png",
+  "demo": "https://tupik-site-dashboard.codehamper.workers.dev",
   "env": []
 }

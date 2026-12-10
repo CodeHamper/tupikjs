@@ -59,8 +59,14 @@ export function TemplateCard({ template }: { readonly template: Template }) {
         )}
         <CodeSnippet code={template.create} label="terminal" class="template-card__command" />
         <div class="template-card__footer stack stack-sm">
-          {buttons.length > 0 && (
+          {(template.demo || buttons.length > 0) && (
             <div class="template-card__actions">
+              {template.demo && (
+                <a class="btn btn-sm btn-primary" href={template.demo} target="_blank" rel="noopener">
+                  <T en="Live preview" pt="Ver prévia" />
+                  <Icon name="external-link" />
+                </a>
+              )}
               {buttons.map((target) => (
                 <a class="btn btn-sm" href={deployHref(target.id, template)} target="_blank" rel="noopener" key={target.id}>
                   <T en={target.label.en} pt={target.label.pt} />

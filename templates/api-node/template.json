@@ -26,5 +26,6 @@
   ],
   "source": "templates/api-node",
   "image": null,
+  "demo": null,
   "env": []
 }

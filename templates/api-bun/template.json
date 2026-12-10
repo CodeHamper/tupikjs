@@ -25,5 +25,6 @@
   ],
   "source": "templates/api-bun",
   "image": null,
+  "demo": null,
   "env": []
 }
