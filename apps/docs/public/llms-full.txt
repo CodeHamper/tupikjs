@@ -3045,13 +3045,30 @@ silently by default; `unknownFields: 'error'` throws at startup instead, naming 
 `'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
 `unknownFields: 'error'` to fail the build as well.
 
-The built-in renderer covers paragraphs, headings, emphasis, inline and fenced code, links, images, flat lists,
-blockquotes and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline markup in
-cells). A `|` inside a cell, for example in code, is written `\|`, as in GFM. Raw HTML is always escaped, and link and
-image URLs accept only `http(s):`, `mailto:`, `#` and relative paths; anything else renders as text. It is safe on
-user input: blockquotes nest at most 32 levels (deeper `>` stay as text) and inline parsing runs in linear time.
+The built-in renderer covers the CommonMark most documents use and the GFM extensions: headings, paragraphs with hard
+breaks, emphasis, `~~strikethrough~~`, inline and fenced code (backticks or tildes), links, images, `<https://...>` and
+bare URLs, backslash escapes, thematic breaks, blockquotes, nested and loose lists, task lists (`- [x] done`), footnotes
+(`[^1]` plus `[^1]: text`) and GFM tables (`| a | b |` plus a `| --- | :---: |` row, with per-column alignment and inline
+markup in cells; a `|` inside a cell is written `\|`). Its output is checked against micromark, the CommonMark reference
+behind remark. Two choices differ on purpose: bullets `-`, `*` and `+` (and `1.` / `1)`) stay in one list, and a `---`
+right under a paragraph line stays text instead of making a heading.
 
-Entries always carry `toc`, and headings get unique ASCII ids (accents removed, `-2`, `-3` after a repeat):
+It needs no other package and is safe on user input:
+
+- Raw HTML is escaped unless `html` allows the element: `html: ['details', 'summary', 'kbd']`. An allowed tag is rebuilt
+  with safe attributes only (`class`, `title`, `lang`, `dir`, and `open` on `details`), every element left open is
+  closed and a stray closing tag is dropped. Elements that run code or load content (`script`, `iframe`, `style`, `img`,
+  `a`, forms, `svg`...) cannot be allowed: the option throws.
+- Link and image URLs accept only `http(s):`, `mailto:`, `#` and relative paths, checked after escapes are undone;
+  anything else renders as text.
+- Blockquotes and lists nest at most 32 levels, and every scan runs in linear time.
+
+A fenced block ` ```rust title="src/main.rs" ` keeps its language and title on `<pre data-language data-title>`, so a
+stylesheet can show the file name.
+
+Entries always carry `toc`, and headings get unique ASCII ids (accents removed, `-2`, `-3` after a repeat). With
+`slugs: 'github'` they get the ids GitHub, Astro and rehype-slug give (`introdução`, `introdução-1`), so links to a
+section of a page moved from those keep working:
 
 ```ts
 import { renderMarkdown, renderMarkdownWithToc } from '@tupik/pages/content';
@@ -3059,9 +3076,10 @@ import { renderMarkdown, renderMarkdownWithToc } from '@tupik/pages/content';
 renderMarkdown('# Hello', { headingIds: true }); // <h1 id="hello">Hello</h1>
 const { html, toc } = renderMarkdownWithToc('# Hello\n\n## Install');
 toc; // [{ depth: 1, id: 'hello', text: 'Hello' }, { depth: 2, id: 'install', text: 'Install' }]
+renderMarkdown(lesson, { html: ['details', 'summary'], slugs: 'github' });
 ```
 
-Pass `markdown: { headingIds: true }` to `defineCollection` for the same HTML. A custom `render` owns the HTML:
+Pass the same options as `markdown` to `defineCollection` (`markdown: { html: ['details', 'summary'], slugs: 'github' }`). A custom `render` owns the HTML:
 it returns a string (its `toc` stays empty) or `{ html, toc }` with the headings it found, as in the next section. `![A cat](/cat.png "Um gato")` becomes an image with `loading="lazy"`, `decoding="async"` and an
 optional `title`.
 
