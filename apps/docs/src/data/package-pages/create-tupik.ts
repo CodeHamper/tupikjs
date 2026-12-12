@@ -37,10 +37,21 @@ export const createTupik: PackageLanding = {
   docs: { label: l('Read the quickstart', 'Ler o quickstart'), href: '/docs/quickstart/' },
   facts: [
     { value: l('4', '4'), label: l('templates: node, bun, workers, pages', 'templates: node, bun, workers, pages') },
-    { value: l('3', '3'), label: l('Pages themes: landing, blog, docs', 'temas do Pages: landing, blog, docs') },
+    { value: l('4', '4'), label: l('Pages themes: landing, blog, docs, dashboard', 'temas do Pages: landing, blog, docs, dashboard') },
     { value: l('4', '4'), label: l('complete example apps', 'apps de exemplo completos') },
     { value: l('0', '0'), label: l('runtime dependencies, works offline', 'dependências, funciona offline') },
   ],
+  demo: {
+    kind: 'templates-preview',
+    heading: {
+      eyebrow: l('Templates', 'Templates'),
+      title: l('Every template, ready to create', 'Todos os templates, prontos para criar'),
+      lead: l(
+        'The same showcase as /examples/: one card per template with the exact create command. Filter by kind and runtime, or open the marketplace for the deploy guides.',
+        'A mesma vitrine de /examples/: um card por template com o comando de criação exato. Filtre por tipo e runtime, ou abra a vitrine pelos guias de deploy.',
+      ),
+    },
+  },
   benefits: {
     heading: {
       eyebrow: l('Why start here', 'Por que começar aqui'),

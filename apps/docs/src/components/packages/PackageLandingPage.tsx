@@ -16,6 +16,7 @@ import { LandingHero } from '../landing/LandingHero.js';
 import { Section } from '../Section.js';
 import { SectionHeader } from '../SectionHeader.js';
 import { ComparisonTable } from './ComparisonTable.js';
+import { TemplatesPreview } from './TemplatesPreview.js';
 
 /** Demonstração de cada tipo: cada pacote escolhe a sua no próprio arquivo de dados. Cada ilha só carrega na página que a usa. */
 function renderDemo(demo: PackageDemo): preact.JSX.Element {
@@ -28,6 +29,8 @@ function renderDemo(demo: PackageDemo): preact.JSX.Element {
       return <BlocksDemo blocks={demo.blocks} />;
     case 'charts-redraw':
       return <ChartsDemo />;
+    case 'templates-preview':
+      return <TemplatesPreview />;
   }
 }
 
