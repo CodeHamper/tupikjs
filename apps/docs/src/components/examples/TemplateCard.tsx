@@ -11,8 +11,18 @@ import { CodeSnippet } from '../shell/CodeSnippet.js';
 import { Icon } from '../shell/Icon.js';
 import { T } from '../shell/T.js';
 
-/** Um template da vitrine: imagem, resumo, comando de criação e só os destinos que ele declara. */
-export function TemplateCard({ template }: { readonly template: Template }) {
+/**
+ * Um template da vitrine: imagem, resumo, comando de criação e só os destinos que ele declara.
+ * `guidesBase` prefixa os links dos guias de deploy (âncoras `#deploy-*` de `/examples/`) quando o card
+ * é renderizado fora da vitrine; o padrão vazio mantém os hrefs da própria vitrine inalterados.
+ */
+export function TemplateCard({
+  template,
+  guidesBase = '',
+}: {
+  readonly template: Template;
+  readonly guidesBase?: string;
+}) {
   const targets = targetsOf(template);
   const buttons = targets.filter((target) => target.external);
   const guides = targets.filter((target) => !target.external);
@@ -81,7 +91,7 @@ export function TemplateCard({ template }: { readonly template: Template }) {
                 {guides.map((target, index) => (
                   <span key={target.id}>
                     {index > 0 && ' · '}
-                    <a href={deployHref(target.id, template)}>
+                    <a href={`${guidesBase}${deployHref(target.id, template)}`}>
                       <T en={target.label.en} pt={target.label.pt} />
                     </a>
                   </span>

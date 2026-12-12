@@ -24,14 +24,16 @@ export interface PackageDemoBlock {
 }
 
 /**
- * Demonstração interativa própria do pacote, renderizada entre o herói e os diferenciais.
- * Cada tipo tem a sua ilha em `src/islands/`; só a landing que a declara carrega o JavaScript dela.
+ * Demonstração própria do pacote, renderizada entre o herói e os diferenciais.
+ * Quatro tipos são ilhas em `src/islands/` — só a landing que a declara carrega o JavaScript dela;
+ * `templates-preview` renderiza os cards no servidor e reusa a ilha de filtros da vitrine de `/examples/`.
  */
 export type PackageDemo = { readonly heading: Heading } & (
   | { readonly kind: 'icon-explorer' }
   | { readonly kind: 'motion-effects' }
   | { readonly kind: 'blocks-preview'; readonly blocks: readonly PackageDemoBlock[] }
   | { readonly kind: 'charts-redraw' }
+  | { readonly kind: 'templates-preview' }
 );
 
 export type PackageDemoKind = PackageDemo['kind'];

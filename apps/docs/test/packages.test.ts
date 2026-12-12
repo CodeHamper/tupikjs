@@ -5,6 +5,7 @@ import { packageLandings, packagePath } from '../src/data/package-pages/index.js
 import { ogCards } from '../src/data/og.js';
 import { catalogGroups } from '../src/data/package-pages/catalog.js';
 import { publicPackages } from '../src/data/packages.js';
+import { templates as TEMPLATE_CARDS } from '../src/data/templates.js';
 import { createSite } from '../src/site.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -97,5 +98,18 @@ describe('package landings', () => {
   it('links the packages from the footer', async () => {
     const html = await (await get('/packages/ui-icons/')).text();
     expect(html).toContain('href="/packages/"');
+  });
+
+  it('shows every template on the create-tupik landing, with the filters island and the cards CSS', async () => {
+    const html = await (await get('/packages/create-tupik/')).text();
+    expect(html).toContain('data-island="template-filters"');
+    expect(html).toContain('/assets/site/examples-cards.css');
+    expect(html).toContain('/assets/site/examples.css');
+    for (const template of TEMPLATE_CARDS) expect(html).toContain(`data-template-slug="${template.slug}"`);
+    expect(html).toContain('href="/examples/"');
+    // Os guias de deploy apontam para as âncoras da vitrine, nunca para âncoras mortas nesta página.
+    expect(html).toContain('href="/examples/#deploy-');
+    expect(html).not.toContain('href="#deploy-');
+    expect(html).toContain('landing, blog, docs, dashboard');
   });
 });
