@@ -28,6 +28,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
     footnotes,
     referenced: new Map(),
     codes: [],
+    held: [],
   };
   const body = blocks(lines, context) + closeAll(context.html);
   const notes = footnoteSection(context, (noteLines) => blocks(noteLines, context) + closeAll(context.html));

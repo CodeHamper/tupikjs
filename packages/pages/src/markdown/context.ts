@@ -98,6 +98,8 @@ export interface RenderContext {
   readonly referenced: Map<string, { readonly number: number; count: number }>;
   /** Code spans of the inline text being rendered, held out while emphasis and links run around them. */
   readonly codes: string[];
+  /** Links, images and bare-URL anchors of the inline text being rendered, held out while emphasis runs around them. */
+  readonly held: string[];
 }
 
 /** Deeper blockquotes and lists stay as text: each level is one recursion. */

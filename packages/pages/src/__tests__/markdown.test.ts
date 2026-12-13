@@ -209,6 +209,53 @@ describe('Markdown smartypants', () => {
   });
 });
 
+describe('Markdown emphasis', () => {
+  it('pairs strong, emphasis and strikethrough across a line break of the same paragraph', () => {
+    expect(renderMarkdown('**bold\nstill bold** end')).toBe('<p><strong>bold\nstill bold</strong> end</p>');
+    expect(renderMarkdown('*em\nstill em* end')).toBe('<p><em>em\nstill em</em> end</p>');
+    expect(renderMarkdown('__bold\nstill bold__ and _em\nstill em_')).toBe('<p><strong>bold\nstill bold</strong> and <em>em\nstill em</em></p>');
+    expect(renderMarkdown('~~gone\nstill gone~~')).toBe('<p><del>gone\nstill gone</del></p>');
+    expect(renderMarkdown('***both\nlines***')).toBe('<p><em><strong>both\nlines</strong></em></p>');
+  });
+
+  it('never pairs across a paragraph break', () => {
+    expect(renderMarkdown('**open\n\nclose**')).toBe('<p>**open</p>\n<p>close**</p>');
+  });
+
+  it('pairs around a link, a reference link, an autolink and a bare URL', () => {
+    expect(renderMarkdown('**veja [x](y) aqui**')).toBe('<p><strong>veja <a href="y">x</a> aqui</strong></p>');
+    expect(renderMarkdown('*veja [x](y) aqui*')).toBe('<p><em>veja <a href="y">x</a> aqui</em></p>');
+    expect(renderMarkdown('**see [x][r] here**\n\n[r]: /y')).toBe('<p><strong>see <a href="/y">x</a> here</strong></p>');
+    expect(renderMarkdown('**see <https://a.dev> here**')).toBe('<p><strong>see <a href="https://a.dev">https://a.dev</a> here</strong></p>');
+    expect(renderMarkdown('**see https://a.dev here**')).toBe('<p><strong>see <a href="https://a.dev">https://a.dev</a> here</strong></p>');
+    expect(renderMarkdown('**a [x](y) b [z](w) c**')).toBe('<p><strong>a <a href="y">x</a> b <a href="w">z</a> c</strong></p>');
+  });
+
+  it('keeps emphasis inside a link label, alone or inside outer emphasis', () => {
+    expect(renderMarkdown('[**texto**](url)')).toBe('<p><a href="url"><strong>texto</strong></a></p>');
+    expect(renderMarkdown('*a [**b**](u) c*')).toBe('<p><em>a <a href="u"><strong>b</strong></a> c</em></p>');
+    expect(renderMarkdown('**a [`code`](u) b**')).toBe('<p><strong>a <a href="u"><code>code</code></a> b</strong></p>');
+  });
+
+  it('does not let emphasis cross a link boundary', () => {
+    expect(renderMarkdown('[*a](u) b*')).toBe('<p><a href="u">*a</a> b*</p>');
+  });
+
+  it('leaves asterisks next to a space as text, so stray ones never pair across lines', () => {
+    expect(renderMarkdown('2 * 3\nand 4 * 5')).toBe('<p>2 * 3\nand 4 * 5</p>');
+    expect(renderMarkdown('a* note\nand b* note')).toBe('<p>a* note\nand b* note</p>');
+  });
+
+  it('keeps an image and a footnote reference working inside emphasis', () => {
+    expect(renderMarkdown('**a ![alt](/i.png) b**')).toBe('<p><strong>a <img src="/i.png" alt="alt" loading="lazy" decoding="async"> b</strong></p>');
+    expect(renderMarkdown('**a[^n] b**\n\n[^n]: note')).toContain('<strong>a<sup><a href="#fn-n" id="fnref-n" data-footnote-ref>1</a></sup> b</strong>');
+  });
+
+  it('educates quotes around a link by the text on both sides', () => {
+    expect(renderMarkdown('"[x](y)"', { smartypants: true })).toBe('<p>“<a href="y">x</a>”</p>');
+  });
+});
+
 describe('Markdown transformInline', () => {
   const linkify = (source: string): string => source.replace(/\bTupik\b/g, '[Tupik](/framework/)');
 

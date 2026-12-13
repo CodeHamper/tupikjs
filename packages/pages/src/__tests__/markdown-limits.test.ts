@@ -52,6 +52,14 @@ describe('Markdown on hostile input', () => {
     strongEm: '***a '.repeat(20000),
     crossedEmphasis: '**a *b'.repeat(20000) + '***',
     parenLinks: '[a](b(c'.repeat(20000),
+    multilineStrong: '**a\n'.repeat(20000),
+    multilineEm: '*a\n'.repeat(30000),
+    multilineSpacedEm: 'a * b\n'.repeat(30000),
+    multilineStrike: '~~a\n'.repeat(30000),
+    multilineUnderscores: '__a\n_b\n'.repeat(20000),
+    multilineStrongEm: '***a\n'.repeat(20000),
+    linksInStrong: '**a [x](y) '.repeat(10000),
+    heldLinks: '**' + '[x](y) https://a.dev <https://b.dev> '.repeat(5000) + '**',
     deepList: Array.from({ length: 500 }, (_, i) => ' '.repeat(i * 2) + '- a').join('\n'),
   };
   for (const [name, source] of Object.entries(hostile)) {
