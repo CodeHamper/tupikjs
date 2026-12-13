@@ -75,3 +75,10 @@ A note.[^1]
 
 [docs]: https://tupik.org/docs/
 [^1]: The footnote.`;
+
+export const transformSnippet = `import { renderMarkdown } from '@tupik/pages/content';
+
+const html = renderMarkdown(body, {
+  smartypants: { dashes: false }, // «quotes and ellipsis educated, -- kept as written|aspas e reticências educadas, -- mantido como está»
+  transformInline: (source) => source.replace(/\\bTupik\\b/g, '[Tupik](/framework/)'), // «links every mention in prose; code spans never reach this|linka cada menção na prosa; código nunca chega aqui»
+});`;
