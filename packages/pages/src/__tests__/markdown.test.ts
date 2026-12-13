@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { renderMarkdown, renderMarkdownWithToc } from '../content.js';
+import type { InlineTransformContext, MarkdownOptions } from '../content.js';
 
 describe('Markdown tables', () => {
   it('renders per-column alignment and inline markup in cells', () => {
@@ -222,5 +223,105 @@ describe('Markdown transformInline', () => {
 
     expect(html).not.toContain('<a href="/framework/">');
     expect(html).toContain('Tupik');
+  });
+});
+
+describe('Markdown transformInline context', () => {
+  it('passes the path and slug from the options, and marks heading sources', () => {
+    const calls: { source: string; context: InlineTransformContext }[] = [];
+    const record = (source: string, context: InlineTransformContext): string => {
+      calls.push({ source, context });
+      return source;
+    };
+
+    renderMarkdown('# Title\n\nBody\n\nSetext\n---\n\n- item\n\n| a |\n| - |\n| b |', {
+      path: 'content/terms/router.md',
+      slug: 'router',
+      transformInline: record,
+    });
+
+    expect(calls.map((call) => [call.source, call.context.heading])).toEqual([
+      ['Title', true],
+      ['Body', false],
+      ['Setext', true],
+      ['item', false],
+      ['a', false],
+      ['b', false],
+    ]);
+    expect(calls.every((call) => call.context.path === 'content/terms/router.md' && call.context.slug === 'router')).toBe(true);
+  });
+
+  it('leaves path and slug undefined when the options do not give them', () => {
+    let seen: InlineTransformContext | undefined;
+    renderMarkdown('Body', { transformInline: (source, context) => ((seen = context), source) });
+
+    expect(seen?.path).toBeUndefined();
+    expect(seen?.slug).toBeUndefined();
+    expect(seen?.heading).toBe(false);
+  });
+
+  it('shares one seen set across the calls of a document and starts a fresh one per document', () => {
+    const sets: Set<string>[] = [];
+    const firstOnly = (source: string, context: InlineTransformContext): string => {
+      sets.push(context.seen);
+      return source.replace(/\bTupik\b/g, (match) => {
+        if (context.seen.has('tupik')) return match;
+        context.seen.add('tupik');
+        return '[Tupik](/framework/)';
+      });
+    };
+    const options = { transformInline: firstOnly };
+
+    expect(renderMarkdown('Tupik and Tupik.\n\nTupik again.', options)).toBe(
+      '<p><a href="/framework/">Tupik</a> and Tupik.</p>\n<p>Tupik again.</p>',
+    );
+    expect(renderMarkdown('Tupik.', options)).toBe('<p><a href="/framework/">Tupik</a>.</p>');
+    expect(new Set(sets).size).toBe(2);
+  });
+
+  it('expresses a glossary plugin: first mention, no headings, no self link, origin from the path', () => {
+    // Skips existing links (inline and reference) and links each term once per document, never in a heading.
+    const LINK_OR_TERM = /(!?\[[^[\]]*\](?:\([^()\s]*\)|\[[^[\]]*\])?)|(?<![\p{L}\p{N}])(neural\s+network|network)(?![\p{L}\p{N}]|[.,]\p{N})/giu;
+    const glossary = (source: string, context: InlineTransformContext): string => {
+      if (context.heading) return source;
+      const origin = context.path?.replace(/^.*\/content\/(\w+)\/([^/]+)\.md$/, '/$1/$2');
+      if (context.slug !== undefined) context.seen.add(context.slug);
+      return source.replace(LINK_OR_TERM, (match, link: string | undefined, term: string | undefined) => {
+        if (link !== undefined || term === undefined) return match;
+        const slug = term.toLowerCase().replace(/\s+/g, '-');
+        if (context.seen.has(slug)) return match;
+        context.seen.add(slug);
+        return `[${term}](/terms/${slug}?from=${encodeURIComponent(origin ?? '')})`;
+      });
+    };
+
+    const html = renderMarkdown('# Neural network\n\nA [network](/x) and a neural\nnetwork, then a network and a neural network.', {
+      path: '../src/content/events/1958.md',
+      slug: '1958',
+      transformInline: glossary,
+    });
+
+    expect(html).toBe(
+      '<h1>Neural network</h1>\n<p>A <a href="/x">network</a> and a <a href="/terms/neural-network?from=%2Fevents%2F1958">neural\nnetwork</a>, ' +
+        'then a <a href="/terms/network?from=%2Fevents%2F1958">network</a> and a neural network.</p>',
+    );
+
+    const own = renderMarkdown('A network.', { path: 'content/terms/network.md', slug: 'network', transformInline: glossary });
+
+    expect(own).toBe('<p>A network.</p>');
+  });
+
+  it('keeps one-argument callbacks working', () => {
+    const oneArgument = (source: string): string => source.toUpperCase();
+
+    expect(renderMarkdown('# a\n\nb', { transformInline: oneArgument })).toBe('<h1>A</h1>\n<p>B</p>');
+    expectTypeOf(oneArgument).toMatchTypeOf<NonNullable<MarkdownOptions['transformInline']>>();
+  });
+
+  it('changes nothing when path or slug is given without a transform', () => {
+    const source = '# Title\n\nSome *text* with [a link](/x) and `code`.\n\n- [ ] task\n\n| a |\n| - |\n| b |\n\nNote[^1].\n\n[^1]: The note.';
+
+    expect(renderMarkdown(source, { path: 'a/b.md', slug: 'b' })).toBe(renderMarkdown(source));
+    expect(renderMarkdownWithToc(source, { path: 'a/b.md', slug: 'b' })).toEqual(renderMarkdownWithToc(source));
   });
 });

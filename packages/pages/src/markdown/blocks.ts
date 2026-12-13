@@ -23,7 +23,10 @@ function heading(context: RenderContext, level: number, text: string): string {
   const id = uniqueSlug(content, context.slugs, context.ids);
   context.toc.push({ depth: level, id, text: content });
   const attribute = context.headingIds ? ` id="${escapeHtml(id)}"` : '';
-  return `<h${level}${attribute}>${inline(context, text)}</h${level}>`;
+  context.transform.heading = true;
+  const html = inline(context, text);
+  context.transform.heading = false;
+  return `<h${level}${attribute}>${html}</h${level}>`;
 }
 
 function htmlBlockAt(context: RenderContext, line: string): boolean {

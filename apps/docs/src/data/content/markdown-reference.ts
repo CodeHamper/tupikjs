@@ -41,6 +41,8 @@ export const markdownReferenceSections: readonly GuideSection[] = [
         ['<code>headingIds</code>', l('<code>false</code>; <code>true</code> in <code>renderMarkdownWithToc</code> and collections', '<code>false</code>; <code>true</code> no <code>renderMarkdownWithToc</code> e nas coleções'), l('Writes the <code>id</code> on each heading for in-page anchors.', 'Grava o <code>id</code> em cada título para âncoras na página.')],
         ['<code>smartypants</code>', '<code>false</code>', l('Educates quotes, dashes and ellipses in prose. <code>true</code> educates everything; <code>{ dashes: false }</code> keeps <code>--</code> and <code>---</code> as written. Code spans, URLs, link destinations, footnote labels and escaped punctuation are never touched.', 'Educa aspas, travessões e reticências na prosa. <code>true</code> educa tudo; <code>{ dashes: false }</code> mantém <code>--</code> e <code>---</code> como escritos. Code spans, URLs, destinos de link, rótulos de nota de rodapé e pontuação escapada nunca são tocados.')],
         ['<code>transformInline</code>', '<code>undefined</code>', l('Rewrites each inline source after code spans are extracted and before links are parsed, so a term can be linkified by returning Markdown such as <code>[Tupik](/framework/)</code>. Fenced code never reaches it; leave the private-use placeholders (code marks and escaped punctuation) untouched.', 'Reescreve cada fonte inline depois que os code spans são extraídos e antes que os links sejam parseados, para um termo poder virar link retornando Markdown como <code>[Tupik](/framework/)</code>. Código cercado nunca chega até aqui; não toque nos placeholders de uso privado (marcas de código e pontuação escapada).')],
+        ['<code>transformInline</code> context', '—', l('Optional second argument: <code>{ path, slug, heading, seen }</code>. <code>heading</code> is true for a heading\'s text; <code>seen</code> is a <code>Set</code> shared by every call of one document, for linking the first mention only. Existing links and inline HTML are still in the source.', 'Segundo argumento opcional: <code>{ path, slug, heading, seen }</code>. <code>heading</code> é verdadeiro no texto de um título; <code>seen</code> é um <code>Set</code> compartilhado por todas as chamadas de um documento, para linkar só a primeira menção. Links existentes e HTML inline continuam na fonte.')],
+        ['<code>path</code> / <code>slug</code>', '<code>undefined</code>', l('The document\'s file path and slug, handed to <code>transformInline</code>. Collections set both per entry (the key in <code>files</code> and the slug). No effect on the output by themselves.', 'Caminho do arquivo e slug do documento, repassados ao <code>transformInline</code>. As coleções preenchem os dois por entrada (a chave em <code>files</code> e o slug). Sozinhos, não mudam a saída.')],
       ],
     ),
     p(
@@ -48,6 +50,11 @@ export const markdownReferenceSections: readonly GuideSection[] = [
       'As opções se combinam: eduque a tipografia e linkifique termos na mesma passada de renderização.',
     ),
     code(snippet.transformSnippet, 'linkify.ts'),
+    p(
+      'In a collection the transform knows which file it is rendering, so a glossary can skip the term\'s own page and link each term once.',
+      'Numa coleção o transform sabe qual arquivo está renderizando, então um glossário pode pular a página do próprio termo e linkar cada termo uma vez.',
+    ),
+    code(snippet.transformContextSnippet, 'glossary.ts'),
   ),
   section(
     l('Safe on any input', 'Seguro com qualquer entrada'),

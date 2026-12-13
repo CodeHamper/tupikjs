@@ -30,9 +30,34 @@ export interface MarkdownOptions {
    * transform can linkify terms by returning Markdown such as `[Tupik](/framework/)`. Code spans are extracted
    * before this runs, so their content is unreachable. The source carries private-use placeholders for code spans
    * (`\uE0F0n\uE0F1`) and escaped punctuation (`\uE000` + char): do not alter or remove them. The returned source
-   * is parsed under the same safety rules as the original.
+   * is parsed under the same safety rules as the original. Calls run in document order, footnote bodies last.
+   * The optional second argument tells which document and which kind of source this is; see
+   * `InlineTransformContext`. Link syntax (`[text](url)`, `[text][label]`) and inline HTML are still in the
+   * source: a transform that must not touch them has to skip them itself.
    */
-  readonly transformInline?: (source: string) => string;
+  readonly transformInline?: (source: string, context: InlineTransformContext) => string;
+  /**
+   * File path of the document, handed to `transformInline` as `context.path`. `defineCollection` sets it to the
+   * key of each file in `files`. It changes nothing in the output by itself.
+   */
+  readonly path?: string;
+  /** Slug of the document, handed to `transformInline` as `context.slug`; `defineCollection` sets it per entry. */
+  readonly slug?: string;
+}
+
+/** Second argument of `transformInline`: the document being rendered and the kind of inline source. */
+export interface InlineTransformContext {
+  /** `MarkdownOptions.path`: in a collection, the file's key in `files` (as given, not resolved). */
+  readonly path: string | undefined;
+  /** `MarkdownOptions.slug`: in a collection, the entry's slug. */
+  readonly slug: string | undefined;
+  /** True when the source is the text of a heading (ATX `#` or setext underline). */
+  readonly heading: boolean;
+  /**
+   * Empty at the start of each document and shared by every call while rendering it, so a transform can act on
+   * the first mention only: add a key when it acts, skip when the key is there.
+   */
+  readonly seen: Set<string>;
 }
 
 /** One heading of the table of contents. */
@@ -59,7 +84,9 @@ export interface RenderContext {
   /** Educate `--`/`---` to en/em dashes (only meaningful with `smartypants`). */
   readonly smartDashes: boolean;
   /** Inline-source rewrite before link parsing, when the caller supplied one. */
-  readonly transformInline: ((source: string) => string) | undefined;
+  readonly transformInline: ((source: string, context: InlineTransformContext) => string) | undefined;
+  /** What `transformInline` receives; `heading` is flipped while a heading renders. */
+  readonly transform: { readonly path: string | undefined; readonly slug: string | undefined; heading: boolean; readonly seen: Set<string> };
   readonly toc: MarkdownHeading[];
   readonly ids: SlugState;
   readonly html: HtmlState;

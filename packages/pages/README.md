@@ -568,6 +568,26 @@ const html = renderMarkdown(body, {
 The source carries private-use placeholders for code spans and escaped punctuation — leave them untouched; the
 returned source is parsed under the same safety rules.
 
+The transform also gets a second argument: `path` and `slug` of the document (the `path`/`slug` options, or the
+file's key in `files` and its slug inside `defineCollection`), `heading` (true for a heading's text) and `seen`, a
+`Set` that lives for one document, for linking only the first mention. Calls run in document order. Existing
+links and inline HTML are still in the source, so skip them if they must stay as written:
+
+```ts
+import { defineCollection } from '@tupik/pages/content';
+
+const events = defineCollection({
+  schema,
+  files: import.meta.glob('./content/events/*.md', { query: '?raw', import: 'default', eager: true }),
+  markdown: {
+    transformInline: (source, { path, slug, heading, seen }) => {
+      if (heading || slug === 'router' || seen.has('router')) return source; // path: './content/events/x.md'
+      return source.replace(/\brouter\b/, (term) => (seen.add('router'), `[${term}](/terms/router)`));
+    },
+  },
+});
+```
+
 ## Your own Markdown pipeline (remark, rehype)
 
 `render` takes a Markdown body and returns the HTML. It must be synchronous: `defineCollection` calls it while the module

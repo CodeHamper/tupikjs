@@ -169,6 +169,36 @@ describe('defineCollection', () => {
     expect(custom.get('raw')?.body).toBe('# Hi\n\n<details>x</details>');
   });
 
+  it('passes each file path and slug to the Markdown inline transform, with a fresh seen set per entry', () => {
+    const calls: string[] = [];
+    const terms = defineCollection({
+      schema: postSchema,
+      files: {
+        '../src/content/events/1958.md': '---\ntitle: Event\n---\n# Router\n\nThe router.',
+        '../src/content/terms/router.md': '---\ntitle: Term\n---\nThe router.',
+      },
+      markdown: {
+        path: 'ignored.md',
+        transformInline: (source, context) => {
+          calls.push(`${context.path ?? ''}|${context.slug ?? ''}|${String(context.heading)}`);
+          if (context.heading || context.slug === 'router' || context.seen.has('router')) return source;
+          context.seen.add('router');
+          return source.replace('router', `[router](/terms/router?from=${encodeURIComponent(context.path ?? '')})`);
+        },
+      },
+    });
+
+    expect(calls).toEqual([
+      '../src/content/events/1958.md|1958|true',
+      '../src/content/events/1958.md|1958|false',
+      '../src/content/terms/router.md|router|false',
+    ]);
+    expect(terms.get('1958')?.html).toBe(
+      '<h1 id="router">Router</h1>\n<p>The <a href="/terms/router?from=..%2Fsrc%2Fcontent%2Fevents%2F1958.md">router</a>.</p>',
+    );
+    expect(terms.get('router')?.html).toBe('<p>The router.</p>');
+  });
+
   it('leaves drafts out unless asked', () => {
     expect(defineCollection({ schema: postSchema, files }).get('d-draft')).toBeUndefined();
     expect(defineCollection({ schema: postSchema, files, drafts: true }).get('d-draft')?.data['title']).toBe('Draft');

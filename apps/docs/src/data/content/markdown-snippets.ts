@@ -82,3 +82,16 @@ const html = renderMarkdown(body, {
   smartypants: { dashes: false }, // «quotes and ellipsis educated, -- kept as written|aspas e reticências educadas, -- mantido como está»
   transformInline: (source) => source.replace(/\\bTupik\\b/g, '[Tupik](/framework/)'), // «links every mention in prose; code spans never reach this|linka cada menção na prosa; código nunca chega aqui»
 });`;
+
+export const transformContextSnippet = `import { defineCollection } from '@tupik/pages/content';
+
+const events = defineCollection({
+  schema,
+  files: import.meta.glob('./content/events/*.md', { query: '?raw', import: 'default', eager: true }),
+  markdown: {
+    transformInline: (source, { path, slug, heading, seen }) => {
+      if (heading || slug === 'router' || seen.has('router')) return source; // «path is the file's key, e.g. ./content/events/x.md|path é a chave do arquivo, ex.: ./content/events/x.md»
+      return source.replace(/\\brouter\\b/, (term) => (seen.add('router'), \`[\${term}](/terms/router)\`)); // «first mention only, never in headings|só a primeira menção, nunca em títulos»
+    },
+  },
+});`;
