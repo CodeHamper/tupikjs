@@ -154,3 +154,73 @@ describe('Markdown notes', () => {
     expect(renderMarkdown('> **Note:** keep this.')).toBe('<blockquote><p><strong>Note:</strong> keep this.</p></blockquote>');
   });
 });
+
+describe('Markdown smartypants', () => {
+  it('leaves quotes, dashes and ellipsis alone by default', () => {
+    const html = renderMarkdown(`"quoted" -- don't...`);
+
+    expect(html).not.toContain('“');
+    expect(html).not.toContain('—');
+    expect(html).not.toContain('…');
+    expect(html).toContain('--');
+  });
+
+  it('educates quotes, dashes and ellipsis when enabled', () => {
+    const html = renderMarkdown(`"double" and 'single' and don't -- wait --- go...`, { smartypants: true });
+
+    expect(html).toContain('“double”');
+    expect(html).toContain('‘single’');
+    expect(html).toContain('don’t');
+    expect(html).toContain('– wait — go…');
+    expect(html).not.toContain('--');
+    expect(html).not.toContain('...');
+  });
+
+  it('keeps dashes when smartypants disables them', () => {
+    const html = renderMarkdown(`"quoted" -- wait...`, { smartypants: { dashes: false } });
+
+    expect(html).toContain('“quoted”');
+    expect(html).toContain('-- wait…');
+    expect(html).not.toContain('–');
+  });
+
+  it('does not touch code spans, escaped quotes, URLs or footnote labels', () => {
+    const code = renderMarkdown('`"code" -- x...`', { smartypants: true });
+
+    expect(code).not.toContain('“');
+    expect(code).not.toContain('…');
+    expect(code).toContain('--');
+
+    const escaped = renderMarkdown(String.raw`\"not smart\"`, { smartypants: true });
+
+    expect(escaped).not.toContain('“');
+    expect(escaped).toContain('&#34;not smart&#34;');
+
+    const links = renderMarkdown('[a](/x--y) and https://a.dev/x--y', { smartypants: true });
+
+    expect(links).toContain('href="/x--y"');
+    expect(links).toContain('href="https://a.dev/x--y"');
+
+    const note = renderMarkdown('Text[^a--b].\n\n[^a--b]: A note.', { smartypants: true });
+
+    expect(note).toContain('href="#fn-a--b"');
+    expect(note).toContain('data-footnote-ref');
+  });
+});
+
+describe('Markdown transformInline', () => {
+  const linkify = (source: string): string => source.replace(/\bTupik\b/g, '[Tupik](/framework/)');
+
+  it('parses links injected by the transform and leaves code spans alone', () => {
+    expect(renderMarkdown('The Tupik router, not `Tupik` code.', { transformInline: linkify })).toBe(
+      '<p>The <a href="/framework/">Tupik</a> router, not <code>Tupik</code> code.</p>',
+    );
+  });
+
+  it('does not run inside fenced code blocks', () => {
+    const html = renderMarkdown('```\nTupik\n```', { transformInline: linkify });
+
+    expect(html).not.toContain('<a href="/framework/">');
+    expect(html).toContain('Tupik');
+  });
+});

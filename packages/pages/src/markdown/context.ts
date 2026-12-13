@@ -19,6 +19,20 @@ export interface MarkdownOptions {
    * `<span class="tok-*">`; style it with `@tupik/ui` or your own CSS. Default false.
    */
   readonly highlight?: boolean;
+  /**
+   * Educate quotes, dashes and ellipses in prose text, as smartypants does: `"quoted"` becomes “quoted”, `--` an
+   * en dash and `...` an ellipsis. Code spans, URLs, link destinations and footnote labels are never touched.
+   * `true` educates everything; `{ dashes: false }` keeps `--`/`---` as written. Default false.
+   */
+  readonly smartypants?: boolean | { readonly dashes?: boolean };
+  /**
+   * Rewrite each inline source (paragraph, heading, list item...) before links and emphasis are parsed, so a
+   * transform can linkify terms by returning Markdown such as `[Tupik](/framework/)`. Code spans are extracted
+   * before this runs, so their content is unreachable. The source carries private-use placeholders for code spans
+   * (`\uE0F0n\uE0F1`) and escaped punctuation (`\uE000` + char): do not alter or remove them. The returned source
+   * is parsed under the same safety rules as the original.
+   */
+  readonly transformInline?: (source: string) => string;
 }
 
 /** One heading of the table of contents. */
@@ -40,6 +54,12 @@ export interface RenderContext {
   readonly headingIds: boolean;
   readonly slugs: SlugStyle;
   readonly highlight: boolean;
+  /** Smartypants on: quotes and ellipses are educated; dashes follow `smartDashes`. */
+  readonly smartypants: boolean;
+  /** Educate `--`/`---` to en/em dashes (only meaningful with `smartypants`). */
+  readonly smartDashes: boolean;
+  /** Inline-source rewrite before link parsing, when the caller supplied one. */
+  readonly transformInline: ((source: string) => string) | undefined;
   readonly toc: MarkdownHeading[];
   readonly ids: SlugState;
   readonly html: HtmlState;
