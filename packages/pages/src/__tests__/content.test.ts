@@ -574,3 +574,110 @@ describe('render context', () => {
     expect(lessons.get('verbo')?.html).toBe('<p data-pronuncia="am=ém">Texto</p>');
   });
 });
+
+describe('collection slugs', () => {
+  const doc = (title: string): string => `---\ntitle: ${title}\n---\nBody`;
+  const nested = { './content/docs/guide/intro.md': doc('Guide'), './content/docs/api/intro.md': doc('Api'), './content/docs/start.md': doc('Start') };
+
+  it('uses the file name by default, so the same name in two folders is still an error', () => {
+    expect(() => defineCollection({ schema: postSchema, files: nested })).toThrow('same slug "intro"');
+    expect(() => defineCollection({ schema: postSchema, files: nested, slug: 'basename' })).toThrow('same slug "intro"');
+  });
+
+  it('uses the path without its extension under "path"', () => {
+    const collection = defineCollection({ schema: postSchema, files: nested, slug: 'path' });
+
+    expect(collection.all().map((entry) => entry.slug)).toEqual(['content/docs/api/intro', 'content/docs/guide/intro', 'content/docs/start']);
+    expect(collection.get('content/docs/guide/intro')?.data['title']).toBe('Guide');
+  });
+
+  it('removes `base` from the path first', () => {
+    for (const base of ['./content/docs', './content/docs/', 'content/docs', '/content/docs/']) {
+      const collection = defineCollection({ schema: postSchema, files: nested, slug: 'path', base });
+      expect(collection.all().map((entry) => entry.slug)).toEqual(['api/intro', 'guide/intro', 'start']);
+    }
+  });
+
+  it('never leaves `../`, `./`, a leading slash or a backslash in a path slug', () => {
+    const files = { '../content/a/one.md': doc('One'), '/abs/two.markdown': doc('Two'), '..\\win\\three.MD': doc('Three'), '../../up/./four.md': doc('Four') };
+    const collection = defineCollection({ schema: postSchema, files, slug: 'path' });
+
+    expect(collection.all().map((entry) => entry.slug)).toEqual(['abs/two', 'content/a/one', 'up/four', 'win/three']);
+  });
+
+  it('names the file that is not under `base`, and rejects `base` without "path"', () => {
+    expect(() => defineCollection({ schema: postSchema, files: nested, slug: 'path', base: './content/blog' })).toThrow(
+      'content: "./content/docs/guide/intro.md" is not under base "./content/blog"',
+    );
+    expect(() => defineCollection({ schema: postSchema, files: nested, slug: 'path', base: './content/do' })).toThrow('is not under base');
+    expect(() => defineCollection({ schema: postSchema, files: {}, base: './content' })).toThrow("content: `base` only applies with slug: 'path'");
+  });
+
+  it('still reports two files that end in the same path slug', () => {
+    const files = { './a/x.md': doc('One'), './a/x.markdown': doc('Two') };
+    expect(() => defineCollection({ schema: postSchema, files, slug: 'path' })).toThrow('same slug "a/x"');
+  });
+
+  it('takes a function of the file and its raw frontmatter', () => {
+    const calls: [string, unknown][] = [];
+    const collection = defineCollection({
+      schema: postSchema,
+      files: { './en/intro.md': '---\ntitle: Intro\nlang: en\n---\nBody', './pt/intro.md': '---\ntitle: Intro\nlang: pt\n---\nBody' },
+      slug: (file, data) => {
+        calls.push([file, data]);
+        return `${String((data as { lang: string }).lang)}-intro`;
+      },
+    });
+
+    expect(collection.all().map((entry) => entry.slug)).toEqual(['en-intro', 'pt-intro']);
+    expect(calls[0]).toEqual(['./en/intro.md', { title: 'Intro', lang: 'en' }]);
+  });
+
+  it('rejects a slug function that returns anything but a non-empty string, naming the file', () => {
+    const files = { './a.md': doc('A') };
+    expect(() => defineCollection({ schema: postSchema, files, slug: () => '' })).toThrow('content: "./a.md": the `slug` function must return a non-empty string, got ""');
+    expect(() => defineCollection({ schema: postSchema, files, slug: (() => 7) as unknown as () => string })).toThrow('must return a non-empty string, got number');
+    expect(() => defineCollection({ schema: postSchema, files, slug: 'folder' as 'path' })).toThrow("content: `slug` must be 'basename', 'path' or a function");
+  });
+
+  it('hands the chosen slug to the renderer and the Markdown options', () => {
+    const slugs: (string | undefined)[] = [];
+    defineCollection({
+      schema: postSchema,
+      files: nested,
+      slug: 'path',
+      base: './content/docs',
+      markdown: { transformInline: (source, context) => (slugs.push(context.slug), source) },
+    });
+
+    expect(slugs.sort()).toEqual(['api/intro', 'guide/intro', 'start']);
+  });
+});
+
+describe('collection files', () => {
+  it('accepts the untyped record import.meta.glob returns', () => {
+    const files: Record<string, unknown> = { './a.md': '---\ntitle: A\n---\nBody' };
+
+    expect(defineCollection({ schema: postSchema, files }).get('a')?.data['title']).toBe('A');
+  });
+
+  it('names the file and the type received when a value is not text', () => {
+    const cases: [unknown, string][] = [
+      [{ default: 'x' }, 'object'],
+      [() => Promise.resolve('x'), 'function'],
+      [null, 'null'],
+      [['x'], 'array'],
+      [7, 'number'],
+      [undefined, 'undefined'],
+    ];
+    for (const [value, type] of cases) {
+      expect(() => defineCollection({ schema: postSchema, files: { './ok.md': '---\ntitle: A\n---\n', './bad.md': value } })).toThrow(
+        `content: "./bad.md" must be the text of the file (a string), got ${type}`,
+      );
+    }
+  });
+
+  it('points at the glob options that give text', () => {
+    expect(() => defineCollection({ schema: postSchema, files: { './bad.md': () => Promise.resolve('x') } })).toThrow("query: '?raw', import: 'default', eager: true");
+  });
+});

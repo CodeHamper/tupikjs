@@ -9,7 +9,7 @@ export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontma
 export { mapText, renderMarkdown, renderMarkdownWithToc } from './markdown.js';
 export type { InlineTransformContext, LinkAttributes, MarkdownDocument, MarkdownHeading, MarkdownLink, MarkdownOptions } from './markdown.js';
 
-/** One content file: its slug (from the file name), the frontmatter after schema and cut, the Markdown body and its HTML. */
+/** One content file: its slug (from the file name, or as the `slug` option says), the frontmatter after schema and cut, the Markdown body and its HTML. */
 export interface Entry<TData> {
   readonly slug: string;
   readonly data: TData;
@@ -39,8 +39,25 @@ export interface RenderContext<TData> {
 export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /** Frontmatter schema. Only the fields it declares reach `data`; `secret` fields never do. */
   readonly schema: TSchema;
-  /** `import.meta.glob('./content/blog/*.md', { query: '?raw', import: 'default', eager: true })`. */
-  readonly files: Readonly<Record<string, string>>;
+  /**
+   * `import.meta.glob('./content/blog/*.md', { query: '?raw', import: 'default', eager: true })`. The values are
+   * typed `unknown` because that is what the glob returns without a cast; each one must be the text of the file,
+   * and a value that is not a string throws at startup with the file and the type received.
+   */
+  readonly files: Readonly<Record<string, unknown>>;
+  /**
+   * Where the slug of an entry comes from. `'basename'` (default): the file name without `.md`/`.markdown`, so the
+   * same name in two folders is an error. `'path'`: the whole key in `files` without the extension, with `/`
+   * separators and no `./`, `../` or leading slash, so `docs/guide/intro.md` and `docs/api/intro.md` both fit; set
+   * `base` to drop a common prefix. A function gets the key and the frontmatter as parsed (before the schema, so it
+   * is `unknown`) and returns the slug. Two files with the same slug are always an error.
+   */
+  readonly slug?: 'basename' | 'path' | ((file: string, data: unknown) => string);
+  /**
+   * Prefix removed from each key before the `'path'` slug is taken, such as `'./content/docs'`: the entry of
+   * `./content/docs/guide/intro.md` is then `guide/intro`. A file outside it throws. Only with `slug: 'path'`.
+   */
+  readonly base?: string;
   /** Dev mode: a `secret` field in an entry throws instead of being cut. */
   readonly dev?: boolean;
   /**
@@ -81,6 +98,43 @@ function customDocument(value: CustomRender): MarkdownDocument {
 type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
 
 const FILE_NAME = /([^/\\]+?)(?:\.(?:md|markdown))?$/i;
+const EXTENSION = /\.(?:md|markdown)$/i;
+
+/** A path with `/` separators and without empty, `.` or `..` segments, so it never starts with `/` or climbs out. */
+function cleanPath(path: string): string {
+  return path
+    .split(/[/\\]/)
+    .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
+    .join('/');
+}
+
+/** What a value of `files` is, for the error that rejects it. */
+function typeName(value: unknown): string {
+  return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+}
+
+/** The function that names each entry, from the `slug` and `base` options (checked once, before any file). */
+function slugResolver(slug: CollectionOptions<StandardSchemaV1>['slug'], base: string | undefined): (file: string, data: unknown) => string {
+  if (base !== undefined && slug !== 'path') throw new Error("content: `base` only applies with slug: 'path'");
+  if (slug === undefined || slug === 'basename') return (file) => (FILE_NAME.exec(file) as RegExpExecArray)[1] as string;
+  if (typeof slug === 'function') {
+    return (file, data) => {
+      const value: unknown = slug(file, data);
+      if (typeof value !== 'string' || value === '') {
+        throw new Error(`content: "${file}": the \`slug\` function must return a non-empty string, got ${typeof value === 'string' ? '""' : typeName(value)}`);
+      }
+      return value;
+    };
+  }
+  if (slug !== 'path') throw new Error("content: `slug` must be 'basename', 'path' or a function");
+  const prefix = base === undefined ? '' : cleanPath(base);
+  return (file) => {
+    const path = cleanPath(file);
+    if (prefix === '') return path.replace(EXTENSION, '');
+    if (!path.startsWith(`${prefix}/`)) throw new Error(`content: "${file}" is not under base "${base as string}"`);
+    return path.slice(prefix.length + 1).replace(EXTENSION, '');
+  };
+}
 
 function issueText(issues: readonly StandardSchemaV1.Issue[]): string {
   return issues
@@ -121,11 +175,18 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
   const entries = new Map<string, Entry<OutputOf<TSchema>>>();
   // Over every file, drafts included, so the check does not depend on the order of the files.
   const slugs = new Set<string>();
+  const slugOf = slugResolver(options.slug, options.base);
   for (const [file, source] of Object.entries(options.files)) {
-    const slug = (FILE_NAME.exec(file) as RegExpExecArray)[1] as string;
+    if (typeof source !== 'string') {
+      throw new Error(
+        `content: "${file}" must be the text of the file (a string), got ${typeName(source)}; ` +
+          "load the files with import.meta.glob(pattern, { query: '?raw', import: 'default', eager: true })",
+      );
+    }
+    const { data, body } = parseDocument(source, file);
+    const slug = slugOf(file, data);
     if (slugs.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
     slugs.add(slug);
-    const { data, body } = parseDocument(source, file);
     if (data['draft'] === true && options.drafts !== true) continue;
     const result = options.schema['~standard'].validate(data);
     if (result instanceof Promise) throw new Error(`${file}: the schema validates asynchronously; use a synchronous schema`);
