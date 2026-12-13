@@ -201,7 +201,7 @@ export function inline(context: RenderContext, value: string): string {
     return `\uE0F0${codes.length - 1}\uE0F1`;
   });
   const escaped = withoutComments(marked).replace(ESCAPABLE, (_m, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0)));
-  const prepared = context.transformInline === undefined ? escaped : context.transformInline(escaped);
+  const prepared = context.transformInline === undefined ? escaped : context.transformInline(escaped, { ...context.transform });
   const out = tags(context, prepared);
   return out
     .replace(CODE_MARK, (_m, index: string) => codes[Number(index)] ?? '')

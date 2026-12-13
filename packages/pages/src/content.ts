@@ -7,7 +7,7 @@ import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markd
 export { parseDocument } from './frontmatter.js';
 export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontmatter.js';
 export { renderMarkdown, renderMarkdownWithToc } from './markdown.js';
-export type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
+export type { InlineTransformContext, MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
 /** One content file: its slug (from the file name), the frontmatter after schema and cut, the Markdown body and its HTML. */
 export interface Entry<TData> {
@@ -57,7 +57,10 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
    * carries the slug and the validated `data`, so a plugin can take options from the frontmatter.
    */
   readonly render?: (body: string, context: RenderContext<OutputOf<TSchema>>) => CustomRender;
-  /** Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here. */
+  /**
+   * Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here, and
+   * `path` and `slug` are set per entry (the file's key in `files` and its slug), so `transformInline` sees them.
+   */
   readonly markdown?: MarkdownOptions;
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
@@ -138,7 +141,10 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
       if (key !== undefined) throw new Error(`${file}: frontmatter field "${key}" is not declared in the schema (declare it, or set unknownFields: 'strip' to cut it)`);
     }
     const entryData = cut as OutputOf<TSchema>;
-    const document = render !== undefined ? customDocument(render(body, { slug, data: entryData })) : renderMarkdownWithToc(body, options.markdown);
+    const document =
+      render !== undefined
+        ? customDocument(render(body, { slug, data: entryData }))
+        : renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
     entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
   }
   const sorted = [...entries.values()].sort(compareEntries);
