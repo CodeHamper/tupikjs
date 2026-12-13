@@ -67,6 +67,39 @@ function wrap(tag: string, match: string, inner: string): string {
   return `<${tag}>${inner}</${tag}>`;
 }
 
+/** Spans `educated` must leave byte-identical: footnote references and escaped-punctuation placeholders. */
+const PROTECTED = /(\[\^[^\]]+\]|[\uE000-\uE0FF][\s\S])/g;
+
+/** Smartypants on one plain segment: ellipsis and dashes first, then quotes by context. */
+function smartQuotes(context: RenderContext, value: string): string {
+  let out = value.replaceAll('...', '…');
+  if (context.smartDashes) out = out.replaceAll('---', '—').replaceAll('--', '–');
+  let result = '';
+  for (let index = 0; index < out.length; index += 1) {
+    const char = out.charAt(index);
+    if (char === '"') {
+      const prev = result.charAt(result.length - 1);
+      result += prev === '' || /[\s(\[{<—–“‘]/.test(prev) ? '“' : '”';
+    } else if (char === "'") {
+      const prev = result.charAt(result.length - 1);
+      const next = out.charAt(index + 1);
+      result += /[\p{L}\p{N}]/u.test(prev) || /\p{N}/u.test(next) ? '’' : prev === '' || /[\s(\[{<—–“‘]/.test(prev) ? '‘' : '’';
+    } else {
+      result += char;
+    }
+  }
+  return result;
+}
+
+/** Educated prose text; a no-op unless smartypants is on. Code spans and URLs never reach this. */
+function educated(context: RenderContext, value: string): string {
+  if (!context.smartypants) return value;
+  return value
+    .split(PROTECTED)
+    .map((part, index) => (index % 2 === 1 ? part : smartQuotes(context, part)))
+    .join('');
+}
+
 function anchor(context: RenderContext, href: string, body: string, title?: string): string {
   return `<a href="${escapeHtml(href)}"${title === undefined ? '' : ` title="${attributeText(context, title)}"`}>${body}</a>`;
 }
@@ -85,7 +118,7 @@ function text(context: RenderContext, value: string): string {
   let out = '';
   let last = 0;
   const words = (part: string): string =>
-    emphasis(escapeHtml(part)).replace(FOOTNOTE_REF, (match, label: string) => footnoteRef(context, label) ?? match);
+    emphasis(escapeHtml(educated(context, part))).replace(FOOTNOTE_REF, (match, label: string) => footnoteRef(context, label) ?? match);
   for (const match of value.matchAll(BARE_URL)) {
     const url = match[0].startsWith('www.') ? `https://${match[0]}` : match[0];
     const href = safeUrl(context, url);
@@ -108,8 +141,8 @@ function image(context: RenderContext, src: string, alt: string, title: string |
 /** A link or image; an unsafe URL leaves only the text. */
 function linkOrImage(context: RenderContext, bang: boolean, label: string, url: string, title: string | undefined): string {
   const href = safeUrl(context, url);
-  if (bang) return href === undefined ? emphasis(escapeHtml(label)) : image(context, href, label, title);
-  const body = emphasis(escapeHtml(label));
+  if (bang) return href === undefined ? emphasis(escapeHtml(educated(context, label))) : image(context, href, label, title);
+  const body = emphasis(escapeHtml(educated(context, label)));
   return href === undefined ? body : anchor(context, href, body, title);
 }
 
@@ -168,7 +201,8 @@ export function inline(context: RenderContext, value: string): string {
     return `\uE0F0${codes.length - 1}\uE0F1`;
   });
   const escaped = withoutComments(marked).replace(ESCAPABLE, (_m, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0)));
-  const out = tags(context, escaped);
+  const prepared = context.transformInline === undefined ? escaped : context.transformInline(escaped);
+  const out = tags(context, prepared);
   return out
     .replace(CODE_MARK, (_m, index: string) => codes[Number(index)] ?? '')
     .replace(ESCAPED, (char) => escapeHtml(unescaped(char)))
