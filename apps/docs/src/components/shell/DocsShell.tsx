@@ -18,9 +18,14 @@ function sectionOrder(id: DocPage['section']): number {
   return SECTIONS.find((section) => section.id === id)?.order ?? 0;
 }
 
-const SIDEBAR_SCRIPT = `(function(){var groups=document.querySelectorAll('.docs-sidebar .docs-nav__group');if(!groups.length)return;var desktop=window.matchMedia('(min-width: 56.0625rem)');function apply(){groups.forEach(function(g){if(desktop.matches)g.open=true;else if(!g.classList.contains('is-current'))g.open=false;});}apply();if(typeof desktop.addEventListener==='function')desktop.addEventListener('change',apply);})();`;
+/**
+ * Desktop: the chapter panel and every group stay open. Narrow screens: the panel starts closed
+ * (its summary shows where the reader is) and only the current group stays open inside it.
+ * Without JavaScript everything renders open.
+ */
+const SIDEBAR_SCRIPT = `(function(){var nav=document.querySelector('.docs-sidebar');if(!nav)return;var panel=nav.querySelector('[data-docs-sidebar-panel]');var groups=nav.querySelectorAll('.docs-nav__group');var desktop=window.matchMedia('(min-width: 56.0625rem)');function apply(){if(panel)panel.open=desktop.matches;groups.forEach(function(g){if(desktop.matches)g.open=true;else if(!g.classList.contains('is-current'))g.open=false;});}apply();if(typeof desktop.addEventListener==='function')desktop.addEventListener('change',apply);})();`;
 
-/** Documentation shell: sidebar, breadcrumb, content, pager and optional page TOC. */
+/** Documentation shell: chapter sidebar, breadcrumb, page TOC, content and pager. */
 export function DocsShell({ page, children, toc }: DocsShellProps) {
   const position = ORDERED.findIndex((doc) => doc.slug === page.slug);
   const previous = position > 0 ? ORDERED[position - 1] : undefined;
@@ -30,39 +35,63 @@ export function DocsShell({ page, children, toc }: DocsShellProps) {
   return (
     <div class="docs-shell">
       <nav class="docs-sidebar" aria-label="Documentation guides" data-aria-en="Documentation guides" data-aria-pt="Guias de documentação">
-        <p class="docs-sidebar__title">~/docs</p>
-        {SECTIONS.map((section) => {
-          const pages = ORDERED.filter((doc) => doc.section === section.id);
-          if (pages.length === 0) return null;
-          return (
-            <details
-              class={`docs-nav__group${section.id === page.section ? ' is-current' : ''}`}
-              data-docs-section={section.id}
-              open={section.id === page.section}
-              key={section.id}
-            >
-              <summary class="docs-nav__summary">
-                <T en={section.title.en} pt={section.title.pt} />
-              </summary>
-              <ul>
-                {pages.map((doc) => (
-                  <li key={doc.slug}>
-                    <a
-                      href={`/docs/${doc.slug}/`}
-                      class={doc.slug === page.slug ? 'is-current' : undefined}
-                      aria-current={doc.slug === page.slug ? 'page' : undefined}
-                    >
-                      <T en={doc.title.en} pt={doc.title.pt} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          );
-        })}
-        <a class="docs-sidebar__index" href="/docs/">
-          ← <T en="All guides" pt="Todos os guias" />
-        </a>
+        <details class="docs-sidebar__panel" data-docs-sidebar-panel open>
+          <summary class="docs-sidebar__toggle">
+            <span class="docs-sidebar__toggle-path" aria-hidden="true">
+              ~/docs
+            </span>
+            <span class="docs-sidebar__toggle-current">
+              {currentSection && (
+                <span class="docs-sidebar__toggle-section">
+                  <T en={currentSection.title.en} pt={currentSection.title.pt} />
+                </span>
+              )}
+              <span class="docs-sidebar__toggle-page">
+                <T en={page.title.en} pt={page.title.pt} />
+              </span>
+            </span>
+          </summary>
+          <div class="docs-sidebar__body">
+            <p class="docs-sidebar__title">~/docs</p>
+            {SECTIONS.map((section) => {
+              const pages = ORDERED.filter((doc) => doc.section === section.id);
+              if (pages.length === 0) return null;
+              return (
+                <details
+                  class={`docs-nav__group${section.id === page.section ? ' is-current' : ''}`}
+                  data-docs-section={section.id}
+                  open
+                  key={section.id}
+                >
+                  <summary class="docs-nav__summary">
+                    <span class="docs-nav__label">
+                      <T en={section.title.en} pt={section.title.pt} />
+                    </span>
+                    <span class="docs-nav__count" aria-hidden="true">
+                      {pages.length}
+                    </span>
+                  </summary>
+                  <ul>
+                    {pages.map((doc) => (
+                      <li key={doc.slug}>
+                        <a
+                          href={`/docs/${doc.slug}/`}
+                          class={doc.slug === page.slug ? 'is-current' : undefined}
+                          aria-current={doc.slug === page.slug ? 'page' : undefined}
+                        >
+                          <T en={doc.title.en} pt={doc.title.pt} />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              );
+            })}
+            <a class="docs-sidebar__index" href="/docs/">
+              ← <T en="All guides" pt="Todos os guias" />
+            </a>
+          </div>
+        </details>
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
       </nav>
 
@@ -91,7 +120,8 @@ export function DocsShell({ page, children, toc }: DocsShellProps) {
             </li>
           </ol>
         </nav>
-        {children}
+        {toc}
+        <div class="docs-article__body">{children}</div>
         <nav class="docs-pager" aria-label="Guide navigation" data-aria-en="Guide navigation" data-aria-pt="Navegação entre guias">
           {previous && (
             <a class="docs-pager__link" rel="prev" href={`/docs/${previous.slug}/`}>
@@ -115,7 +145,6 @@ export function DocsShell({ page, children, toc }: DocsShellProps) {
           )}
         </nav>
       </div>
-      {toc}
     </div>
   );
 }
