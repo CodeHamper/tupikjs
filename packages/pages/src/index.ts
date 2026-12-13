@@ -52,7 +52,7 @@ export type {
 export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
-export type { DocumentParts, GlobalHead, InlineScript, PageAssets, PageHead, RenderOptions, ScriptFile } from './render.js';
+export type { DocumentParts, GlobalHead, InlineScript, MetaTag, PageAssets, PageHead, RenderOptions, ScriptFile } from './render.js';
 export type { Prefetch, PrefetchRules } from './prefetch.js';
 export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
