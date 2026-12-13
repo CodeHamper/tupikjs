@@ -27,7 +27,7 @@ import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
 import type { PageRoute } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
 import type { PageHandlers, ServeSettings } from './serve.js';
-import { sitemapFile, validateSitemapOrigin } from './sitemap.js';
+import { sitemapFile, validateSitemapCallbacks, validateSitemapOrigin } from './sitemap.js';
 
 export { notFound } from './serve.js';
 export { actionError, defineLayout, definePage, isActionError, isLayout, isPage } from './page.js';
@@ -121,6 +121,14 @@ export interface PagesOptions {
 export interface PagesSitemapOptions {
   /** Absolute site origin, such as `https://tupik.org` (no trailing slash, path, query or fragment). */
   readonly origin: string;
+  /**
+   * Last change of a page, written as `<lastmod>`: return a W3C date (`2026-01-31` or `2026-01-31T12:00:00Z`) for
+   * the path, or `undefined` to leave the tag out. Anything else throws in the build, naming the path. Default: no
+   * `<lastmod>` at all.
+   */
+  readonly lastmod?: (path: string) => string | undefined;
+  /** Return true to leave a prerendered path out of the sitemap. Default: every page is listed, except `404.html`. */
+  readonly exclude?: (path: string) => boolean;
 }
 
 /** The pages module, with the handler that renders `_404` for unmatched browser requests. */
@@ -214,7 +222,9 @@ export function createPages(options: PagesOptions): PagesModule {
   }
   if (options.sitemap !== undefined) {
     const origin = validateSitemapOrigin(options.sitemap.origin);
-    registerBuildFiles((pages) => [sitemapFile(origin, pages)]);
+    validateSitemapCallbacks(options.sitemap);
+    const { lastmod, exclude } = options.sitemap;
+    registerBuildFiles((pages) => [sitemapFile(origin, pages, { lastmod, exclude })]);
   }
 
   const entryOf = (route: PageRoute): RouteEntry => {

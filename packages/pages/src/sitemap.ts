@@ -36,17 +36,45 @@ export function validateSitemapOrigin(origin: string): string {
   return url.origin;
 }
 
+/** Per-path callbacks of the sitemap; both get the page path as prerendered, such as `/blog/hello`. */
+export interface SitemapCallbacks {
+  readonly lastmod?: ((path: string) => string | undefined) | undefined;
+  readonly exclude?: ((path: string) => boolean) | undefined;
+}
+
+/** Validates the `sitemap.lastmod` and `sitemap.exclude` options: each a function, when given. */
+export function validateSitemapCallbacks(options: { readonly lastmod?: unknown; readonly exclude?: unknown }): void {
+  for (const name of ['lastmod', 'exclude'] as const) {
+    if (options[name] !== undefined && typeof options[name] !== 'function') throw new Error(`pages: sitemap \`${name}\` must be a function`);
+  }
+}
+
+/** The date formats the sitemap protocol takes (W3C Datetime): a date, or a date and time with a time zone. */
+const W3C_DATE = /^\d{4}(?:-\d{2}(?:-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?)?)?$/;
+
 /**
  * The `sitemap.xml` file: every prerendered page, once each, in a stable order. A page is an HTML file of a path without
- * an extension (`about/index.html` or `about.html`, whichever layout wrote it); `404.html` is not listed.
+ * an extension (`about/index.html` or `about.html`, whichever layout wrote it); `404.html` is not listed. `exclude`
+ * leaves a path out; `lastmod` adds `<lastmod>` to the paths it returns a W3C date for (`undefined` or `''`: none).
  */
-export function sitemapFile(origin: string, pages: readonly BuildFilePage[]): StaticFile {
+export function sitemapFile(origin: string, pages: readonly BuildFilePage[], callbacks: SitemapCallbacks = {}): StaticFile {
   const paths = pages
     .filter((page) => page.file.endsWith('.html') && !/\.[^/]+$/.test(page.path) && page.path !== '/404.html')
     .map((page) => page.path)
     .sort();
-  const unique = [...new Set(paths)];
-  const urls = unique.map((path) => `  <url><loc>${escapeXml(origin + path)}</loc></url>`).join('\n');
+  const unique = [...new Set(paths)].filter((path) => callbacks.exclude?.(path) !== true);
+  const urls = unique
+    .map((path) => {
+      const lastmod: unknown = callbacks.lastmod?.(path);
+      if (lastmod !== undefined && lastmod !== '' && (typeof lastmod !== 'string' || !W3C_DATE.test(lastmod))) {
+        throw new Error(
+          `pages: sitemap lastmod for "${path}" must be a W3C date such as "2026-01-31" or "2026-01-31T12:00:00Z", got ${JSON.stringify(lastmod)}`,
+        );
+      }
+      const date = lastmod === undefined || lastmod === '' ? '' : `<lastmod>${escapeXml(lastmod)}</lastmod>`;
+      return `  <url><loc>${escapeXml(origin + path)}</loc>${date}</url>`;
+    })
+    .join('\n');
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}${urls === '' ? '' : '\n'}</urlset>\n`;
   return { path: '/sitemap.xml', file: 'sitemap.xml', body, contentType: 'application/xml; charset=utf-8' };
 }

@@ -108,6 +108,78 @@ describe('sitemap.xml', () => {
     );
   });
 
+  it('writes <lastmod> for the paths the callback dates, escaped, and leaves the others as they were', () => {
+    const asked: string[] = [];
+    createPages({
+      pages: {},
+      sitemap: {
+        origin: 'https://tupik.org',
+        lastmod: (path) => {
+          asked.push(path);
+          return path === '/b' ? '2026-12-01' : path === '/c' ? '2026-12-02T10:00:00+00:00' : path === '/d' ? '' : undefined;
+        },
+      },
+    });
+
+    const sitemap = collectBuildFiles([
+      { path: '/b', file: 'b/index.html' },
+      { path: '/', file: 'index.html' },
+      { path: '/c', file: 'c/index.html' },
+      { path: '/d', file: 'd/index.html' },
+      { path: '/404.html', file: '404.html' },
+    ]).find((file) => file.file === 'sitemap.xml');
+
+    expect(asked).toEqual(['/', '/b', '/c', '/d']);
+    expect(sitemap?.body).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        '  <url><loc>https://tupik.org/</loc></url>',
+        '  <url><loc>https://tupik.org/b</loc><lastmod>2026-12-01</lastmod></url>',
+        '  <url><loc>https://tupik.org/c</loc><lastmod>2026-12-02T10:00:00+00:00</lastmod></url>',
+        '  <url><loc>https://tupik.org/d</loc></url>',
+        '</urlset>',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('rejects a lastmod that is not a W3C date, naming the path', () => {
+    createPages({ pages: {}, sitemap: { origin: 'https://tupik.org', lastmod: () => 'yesterday <b>' } });
+    expect(() => collectBuildFiles([{ path: '/a', file: 'a/index.html' }])).toThrow(
+      'pages: sitemap lastmod for "/a" must be a W3C date such as "2026-01-31" or "2026-01-31T12:00:00Z", got "yesterday <b>"',
+    );
+
+    createPages({ pages: {}, sitemap: { origin: 'https://tupik.org', lastmod: (() => new Date(0)) as unknown as () => string } });
+    expect(() => collectBuildFiles([{ path: '/a', file: 'a/index.html' }])).toThrow('pages: sitemap lastmod for "/a" must be a W3C date');
+  });
+
+  it('leaves out the paths `exclude` returns true for, and never asks their lastmod', () => {
+    const asked: string[] = [];
+    createPages({
+      pages: {},
+      sitemap: { origin: 'https://tupik.org', exclude: (path) => path.startsWith('/drafts/') || path === '/thanks', lastmod: (path) => void asked.push(path) },
+    });
+
+    const sitemap = collectBuildFiles([
+      { path: '/', file: 'index.html' },
+      { path: '/thanks', file: 'thanks/index.html' },
+      { path: '/drafts/a', file: 'drafts/a/index.html' },
+      { path: '/blog', file: 'blog/index.html' },
+    ]).find((file) => file.file === 'sitemap.xml');
+
+    expect(sitemap?.body).toContain('<loc>https://tupik.org/</loc>');
+    expect(sitemap?.body).toContain('<loc>https://tupik.org/blog</loc>');
+    expect(sitemap?.body).not.toContain('thanks');
+    expect(sitemap?.body).not.toContain('drafts');
+    expect(asked).toEqual(['/', '/blog']);
+  });
+
+  it('checks the type of lastmod and exclude at startup', () => {
+    expect(() => createPages({ pages: {}, sitemap: { origin: 'https://tupik.org', lastmod: '2026-01-01' as never } })).toThrow('pages: sitemap `lastmod` must be a function');
+    expect(() => createPages({ pages: {}, sitemap: { origin: 'https://tupik.org', exclude: ['/a'] as never } })).toThrow('pages: sitemap `exclude` must be a function');
+  });
+
   it('writes an empty urlset when no page was prerendered', () => {
     createPages({ pages: {}, sitemap: { origin: 'https://tupik.org' } });
 
