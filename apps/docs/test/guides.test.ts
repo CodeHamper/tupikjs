@@ -67,6 +67,13 @@ describe('content guides', () => {
       expect(html).toContain('data-island="DocsSearch"');
     });
   }
+
+  it('documents smartypants and transformInline on the Markdown guide, in both languages', async () => {
+    const html = await (await get('/docs/markdown/')).text();
+    expect(html).toContain('smartypants');
+    expect(html).toContain('transformInline');
+    expect(html).toContain('Educa aspas, travessões e reticências na prosa');
+  });
 });
 
 describe('guides static routes', () => {

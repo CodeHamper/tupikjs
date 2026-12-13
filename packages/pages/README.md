@@ -551,6 +551,23 @@ Pass the same options as `markdown` to `defineCollection` (`markdown: { html: ['
 it returns a string (its `toc` stays empty) or `{ html, toc }` with the headings it found, as in the next section. `![A cat](/cat.png "Um gato")` becomes an image with `loading="lazy"`, `decoding="async"` and an
 optional `title`.
 
+`smartypants` and `transformInline` cover the two jobs that used to force a remark pipeline. `smartypants: true`
+educates quotes, dashes and ellipses in prose (`{ dashes: false }` keeps `--`/`---` as written); code spans, URLs,
+link destinations and footnote labels are never touched. `transformInline` rewrites each inline source after code
+spans are extracted and before links are parsed, so a term can be linkified by returning Markdown:
+
+```ts
+import { renderMarkdown } from '@tupik/pages/content';
+
+const html = renderMarkdown(body, {
+  smartypants: { dashes: false },
+  transformInline: (source) => source.replace(/\bTupik\b/g, '[Tupik](/framework/)'),
+});
+```
+
+The source carries private-use placeholders for code spans and escaped punctuation — leave them untouched; the
+returned source is parsed under the same safety rules.
+
 ## Your own Markdown pipeline (remark, rehype)
 
 `render` takes a Markdown body and returns the HTML. It must be synchronous: `defineCollection` calls it while the module

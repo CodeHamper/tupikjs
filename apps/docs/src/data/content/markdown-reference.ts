@@ -39,8 +39,15 @@ export const markdownReferenceSections: readonly GuideSection[] = [
         ['<code>slugs</code>', '<code>\'tupik\'</code>', l('<code>\'tupik\'</code>: ASCII ids, repeats as <code>-2</code>. <code>\'github\'</code>: the ids of GitHub, Astro and rehype-slug, so old links keep working.', '<code>\'tupik\'</code>: ids ASCII, repetição vira <code>-2</code>. <code>\'github\'</code>: os ids do GitHub, do Astro e do rehype-slug, então links antigos continuam valendo.')],
         ['<code>highlight</code>', '<code>false</code>', l('Colors fenced code in Rust, TypeScript, JavaScript, Bash, TOML, YAML, JSON, HTML, CSS, Python, Go and SQL with <code>tok-*</code> classes, which <code>@tupik/ui</code> styles. Also on its own: <code>highlight(code, \'rust\')</code> from <code>@tupik/pages/highlight</code>.', 'Colore blocos de código em Rust, TypeScript, JavaScript, Bash, TOML, YAML, JSON, HTML, CSS, Python, Go e SQL com classes <code>tok-*</code>, que o <code>@tupik/ui</code> estiliza. Também sozinho: <code>highlight(code, \'rust\')</code> do <code>@tupik/pages/highlight</code>.')],
         ['<code>headingIds</code>', l('<code>false</code>; <code>true</code> in <code>renderMarkdownWithToc</code> and collections', '<code>false</code>; <code>true</code> no <code>renderMarkdownWithToc</code> e nas coleções'), l('Writes the <code>id</code> on each heading for in-page anchors.', 'Grava o <code>id</code> em cada título para âncoras na página.')],
+        ['<code>smartypants</code>', '<code>false</code>', l('Educates quotes, dashes and ellipses in prose. <code>true</code> educates everything; <code>{ dashes: false }</code> keeps <code>--</code> and <code>---</code> as written. Code spans, URLs, link destinations, footnote labels and escaped punctuation are never touched.', 'Educa aspas, travessões e reticências na prosa. <code>true</code> educa tudo; <code>{ dashes: false }</code> mantém <code>--</code> e <code>---</code> como escritos. Code spans, URLs, destinos de link, rótulos de nota de rodapé e pontuação escapada nunca são tocados.')],
+        ['<code>transformInline</code>', '<code>undefined</code>', l('Rewrites each inline source after code spans are extracted and before links are parsed, so a term can be linkified by returning Markdown such as <code>[Tupik](/framework/)</code>. Fenced code never reaches it; leave the private-use placeholders (code marks and escaped punctuation) untouched.', 'Reescreve cada fonte inline depois que os code spans são extraídos e antes que os links sejam parseados, para um termo poder virar link retornando Markdown como <code>[Tupik](/framework/)</code>. Código cercado nunca chega até aqui; não toque nos placeholders de uso privado (marcas de código e pontuação escapada).')],
       ],
     ),
+    p(
+      'The options compose: educate typography and linkify terms in the same rendering pass.',
+      'As opções se combinam: eduque a tipografia e linkifique termos na mesma passada de renderização.',
+    ),
+    code(snippet.transformSnippet, 'linkify.ts'),
   ),
   section(
     l('Safe on any input', 'Seguro com qualquer entrada'),
