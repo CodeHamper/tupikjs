@@ -1,6 +1,6 @@
 import { escapeHtml } from '../render.js';
 import { safeHref } from '../url.js';
-import type { RenderContext } from './context.js';
+import type { LinkAttributes, RenderContext } from './context.js';
 import { decodeEntity, ENTITY, entities } from './entities.js';
 import { safeTag, TAG, withoutComments } from './html.js';
 import { referenceKey } from './references.js';
@@ -123,8 +123,31 @@ function educated(context: RenderContext, value: string): string {
   return out;
 }
 
-function anchor(context: RenderContext, href: string, body: string, title?: string): string {
-  return `<a href="${escapeHtml(href)}"${title === undefined ? '' : ` title="${attributeText(context, title)}"`}>${body}</a>`;
+function anchor(context: RenderContext, href: string, body: string, title?: string, extra = ''): string {
+  return `<a href="${escapeHtml(href)}"${title === undefined ? '' : ` title="${attributeText(context, title)}"`}${extra}>${body}</a>`;
+}
+
+/** A link that leaves the site: an absolute http(s) URL (`safeHref` already dropped `//host`). */
+const EXTERNAL = /^https?:/i;
+
+/**
+ * The attributes `linkAttributes` returned, as escaped HTML in a fixed order. Only `class`, `target`, `rel` and
+ * `hreflang` are read, each only as a string; `target` only as `_blank`, which forces `noopener` into `rel`.
+ */
+function extraAttributes(attributes: LinkAttributes | undefined): string {
+  if (typeof attributes !== 'object' || attributes === null) return '';
+  const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+  const blank = attributes.target === '_blank';
+  let rel = text(attributes.rel);
+  if (blank && !(rel ?? '').toLowerCase().split(/\s+/).includes('noopener')) rel = rel === undefined || rel.trim() === '' ? 'noopener' : `${rel.trim()} noopener`;
+  let out = '';
+  const klass = text(attributes.class);
+  if (klass !== undefined) out += ` class="${escapeHtml(klass)}"`;
+  if (blank) out += ' target="_blank"';
+  if (rel !== undefined) out += ` rel="${escapeHtml(rel)}"`;
+  const hreflang = text(attributes.hreflang);
+  if (hreflang !== undefined) out += ` hreflang="${escapeHtml(hreflang)}"`;
+  return out;
 }
 
 function footnoteRef(context: RenderContext, label: string): string | undefined {
@@ -168,7 +191,10 @@ function linkOrImage(context: RenderContext, bang: boolean, label: string, url: 
   const href = safeUrl(context, url);
   if (bang) return href === undefined ? emphasis(escapeHtml(educated(context, label))) : image(context, href, label, title);
   const body = emphasis(escapeHtml(educated(context, label)));
-  return href === undefined ? body : anchor(context, href, body, title);
+  if (href === undefined) return body;
+  if (context.linkAttributes === undefined) return anchor(context, href, body, title);
+  const link = { href, external: EXTERNAL.test(href), ...(title === undefined ? {} : { title: plainValue(context, title) }) };
+  return anchor(context, href, body, title, extraAttributes(context.linkAttributes(link, { ...context.transform })));
 }
 
 /** Reference links in text between inline links, each held as a mark; an undefined label stays as written. */
@@ -238,6 +264,41 @@ export function inline(context: RenderContext, value: string): string {
     .replace(CODE_MARK, (_m, index: string) => codes[Number(index)] ?? '')
     .replace(ESCAPED, (char) => escapeHtml(unescaped(char)))
     .replaceAll(HARD_BREAK, '<br>');
+}
+
+/**
+ * Everything `mapText` leaves alone: code span marks and raw code spans, escaped punctuation (raw or as its
+ * placeholder), links and images, any bracketed label (`[text][label]`, `[label]`, `[^note]`), autolinks, HTML tags
+ * and bare URLs. Built from the patterns the renderer itself scans with, so both agree on what a link is.
+ */
+const UNMAPPED = new RegExp(
+  [CODE_MARK, CODE, ESCAPABLE, INLINE, REFERENCE, AUTOLINK, TAG, BARE_URL].map((pattern) => pattern.source).join('|') + '|[\uE000-\uE0FF]',
+  'g',
+);
+
+/**
+ * Applies `fn` to the plain text of an inline Markdown source and leaves the rest byte-identical: links and images
+ * (`[text](url)`, `[text][label]`, and any other bracketed label, since a shortcut reference looks the same),
+ * footnote references, autolinks and bare URLs, HTML tags (their attributes included), code spans, and the
+ * private-use placeholders `transformInline` sources carry for code spans and escaped punctuation. Made for
+ * `transformInline`: `transformInline: (source) => mapText(source, linkTerms)`.
+ *
+ * `fn` gets each run of text between two skipped spans, never an empty one, and returns text, not HTML: the result
+ * goes back into the Markdown source, so it is parsed and escaped like the rest (it may add Markdown such as
+ * `[Tupik](/framework/)`; a tag in it is escaped unless the `html` option allows the element). Emphasis markers are
+ * not skipped: `**`, `*`, `_` and `~~` arrive inside the runs and must be returned for the emphasis pass that
+ * follows, and a run can hold only one side of a pair when a link sits between them. The text between an opening
+ * and a closing HTML tag is a run like any other.
+ */
+export function mapText(source: string, fn: (text: string) => string): string {
+  let out = '';
+  let last = 0;
+  for (const match of source.matchAll(UNMAPPED)) {
+    if (match.index > last) out += fn(source.slice(last, match.index));
+    out += match[0];
+    last = match.index + match[0].length;
+  }
+  return last < source.length ? out + fn(source.slice(last)) : out;
 }
 
 /** Plain text of inline Markdown, used for heading ids and the table of contents. */

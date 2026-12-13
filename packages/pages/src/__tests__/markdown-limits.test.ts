@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderMarkdown, renderMarkdownWithToc } from '../content.js';
+import { mapText, renderMarkdown, renderMarkdownWithToc } from '../content.js';
 
 /** Milliseconds `run` takes. */
 function timed(run: () => unknown): number {
@@ -65,6 +65,9 @@ describe('Markdown on hostile input', () => {
   for (const [name, source] of Object.entries(hostile)) {
     it(`renders ${name} in linear time`, () => {
       expect(timed(() => renderMarkdownWithToc(source))).toBeLessThan(500);
+    });
+    it(`maps the text of ${name} in linear time`, () => {
+      expect(timed(() => mapText(source, (text) => text))).toBeLessThan(500);
     });
   }
 
