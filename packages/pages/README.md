@@ -276,6 +276,81 @@ the router pattern (`[slug]`, `[slug].md`, `[slug].pt-BR.md`) are dispatched to 
 and the bare parameter last; a value that matches none answers 404. The parameter the page receives has the literal
 affixes removed. An extension path keeps its shape and never gains a trailing slash.
 
+## Typed links (`href`)
+
+```ts
+import { href } from '@tupik/pages';
+
+href('/blog/:slug', { slug: 'hello world' }); // '/blog/hello%20world'
+href('/docs/*path', { path: 'guide/install' }); // '/docs/guide/install' (a wildcard keeps its slashes)
+href('/docs/:slug.md', { slug: 'intro' }); // '/docs/intro.md'
+href('/about'); // '/about'
+
+href('/blog/:slug'); // compile error: `slug` is missing
+href('/blog/:slug', { slug: 'a', id: 'b' }); // compile error: `id` is not a parameter of the pattern
+```
+
+`href(pattern, params)` fills a route pattern, the one in the right column of the table above, and encodes each
+value. The parameter names are read from the literal pattern by the type system (`PatternParams<'/users/:id'>` is
+`{ id: string }`), so a missing, misspelled or extra parameter does not compile. At run time a missing or empty
+value and a `.` or `..` value throw, as in `fillPattern`.
+
+On its own `href` accepts any string as the pattern. To also refuse a route that does not exist, let the Vite plugin
+write the routes of the app:
+
+```ts
+// vite.config.ts
+tupikPages({ routeTypes: true });
+```
+
+It reads the `.tsx` files of `src/pages` and writes `src/tupik-routes.d.ts`, with the routes sorted:
+
+```ts
+export type RoutePattern =
+  | '/'
+  | '/blog/:slug'
+  | '/docs/*path';
+
+export interface RouteParams {
+  readonly '/': Record<never, never>;
+  readonly '/blog/:slug': { readonly slug: string };
+  readonly '/docs/*path': { readonly path: string };
+}
+
+declare module '@tupik/pages' {
+  interface RegisteredRoutes extends RouteParams {}
+}
+```
+
+With that file in the `include` of the tsconfig, `href('/blgo/:slug', ...)` is a compile error everywhere, and
+`RoutePattern` and `RouteParams` can be imported for your own helpers
+(`import type { RoutePattern } from './tupik-routes.js'`). The file is written when a build or the dev server
+starts and again in dev when a page file is added or removed; a file that would not change is not touched. Commit
+it, so `tsc` passes on a checkout that has not run Vite yet.
+
+| `routeTypes` option | Default | Purpose |
+| --- | --- | --- |
+| `pages` | `'src/pages'` | The pages folder, relative to the Vite root. |
+| `file` | `'src/tupik-routes.d.ts'` | The declaration file to write; it must end in `.d.ts`. |
+| `extensions` | `['.tsx']` | Extensions of the page files: list the ones your `import.meta.glob` matches. |
+
+Without Vite, `routeTypes(files, root)` from `@tupik/pages` returns the same text for the keys of the pages glob.
+
+What it does not do:
+
+- **Locales.** The patterns have no locale: with `i18n` each one is served under every locale prefix, and `href`
+  gives the address in the default locale when it is not prefixed. Add the locale with `localePath`:
+  `localePath(href('/blog/:slug', { slug }), 'pt', i18n)` is `/pt/blog/...`. `locale` is not a parameter of `href`.
+- **Trailing slash.** The result is the filled pattern. With `trailingSlash: 'always'`, wrap it in
+  `canonicalPath(href(...), 'always')`, or let the redirect of the app add the slash.
+- **Only page files.** Routes registered on the app by hand, `redirects` and `staticPaths` are not in the generated
+  file. The scan goes by folder and extension, so it lists a `.tsx` file of the pages folder that your glob leaves
+  out, and misses a route when `createPages({ root })` and the `pages` option point at different folders.
+- **Loose values.** A pattern typed as `string` is not checked. An extra parameter is refused in an object literal
+  only, which is how TypeScript checks excess properties; at run time an extra one is ignored. A name used twice in
+  a pattern (`/a/:id/b/:id`) is one parameter, filled in both places. Values are strings: convert a number yourself.
+- `ctx.params` in loaders and actions keeps its type; the generated file does not change any request.
+
 ## Islands
 
 ```tsx
@@ -1098,6 +1173,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
 | `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
+| `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -1204,6 +1280,8 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
+| `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
+| `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
