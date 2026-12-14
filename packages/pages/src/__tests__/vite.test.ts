@@ -51,6 +51,39 @@ describe('tupikPages config', () => {
     expect(config.environments?.['ssr']?.resolve).toBeUndefined();
   });
 
+  it('adds no alias by default', () => {
+    for (const options of [undefined, {}, { reactCompat: false }]) {
+      const [plugin] = tupikPages(options);
+      const config = call(plugin!, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+      expect(config.resolve).toEqual({ dedupe: ['preact'] });
+    }
+  });
+
+  it('aliases react, react-dom and the JSX runtimes to preact/compat with reactCompat', async () => {
+    const [plugin] = tupikPages({ reactCompat: true });
+    const config = call(plugin!, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    const alias = config.resolve?.alias as { find: RegExp; replacement: string }[];
+    const resolve = (id: string): string => alias.find((entry) => entry.find.test(id))?.replacement ?? id;
+
+    expect(config.resolve?.dedupe).toEqual(['preact']);
+    expect(resolve('react')).toBe('preact/compat');
+    expect(resolve('react-dom')).toBe('preact/compat');
+    expect(resolve('react-dom/client')).toBe('preact/compat/client');
+    expect(resolve('react-dom/server')).toBe('preact/compat/server');
+    expect(resolve('react-dom/test-utils')).toBe('preact/test-utils');
+    expect(resolve('react/jsx-runtime')).toBe('preact/compat/jsx-runtime');
+    expect(resolve('react/jsx-dev-runtime')).toBe('preact/compat/jsx-dev-runtime');
+    // Exact ids only: a package that merely starts with "react" keeps its name.
+    expect(resolve('react-router')).toBe('react-router');
+    expect(resolve('react-dom/profiling')).toBe('react-dom/profiling');
+    expect(resolve('preact/compat')).toBe('preact/compat');
+    expect(resolve('@scope/react')).toBe('@scope/react');
+
+    // Every replacement is a real entry of the installed preact.
+    const { default: preact } = (await import('preact/package.json', { with: { type: 'json' } })) as { default: { exports: Record<string, unknown> } };
+    for (const entry of alias) expect(Object.keys(preact.exports)).toContain(entry.replacement.replace(/^preact/, '.'));
+  });
+
   it('bundles everything with worker conditions for the workers target', () => {
     const [plugin] = tupikPages({ target: 'workers' });
     const config = call(plugin!, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;

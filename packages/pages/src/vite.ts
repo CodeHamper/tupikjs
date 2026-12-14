@@ -23,7 +23,29 @@ export interface TupikPagesOptions {
    * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
    */
   readonly prerender?: boolean;
+  /**
+   * Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`, so a component library written for
+   * React renders through Preact, on the server and in islands. Default false: no alias is added. The alias only
+   * reaches code Vite bundles: with `target: 'node'`, list the React packages in `ssr.noExternal`; `workers`
+   * already bundles everything. `preact/compat` covers the classic React API (hooks, context, refs, portals,
+   * `forwardRef`, `memo`); a library that needs Server Components, streaming or data-fetching Suspense does not work.
+   */
+  readonly reactCompat?: boolean;
 }
+
+/**
+ * `react*` ids and the `preact` entry that stands for each, matched as whole ids so `react-router` keeps its name.
+ * Every replacement is in the export map of preact 10.
+ */
+const REACT_COMPAT_ALIAS: readonly { readonly find: RegExp; readonly replacement: string }[] = [
+  { find: /^react$/, replacement: 'preact/compat' },
+  { find: /^react-dom$/, replacement: 'preact/compat' },
+  { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+  { find: /^react-dom\/server$/, replacement: 'preact/compat/server' },
+  { find: /^react-dom\/test-utils$/, replacement: 'preact/test-utils' },
+  { find: /^react\/jsx-runtime$/, replacement: 'preact/compat/jsx-runtime' },
+  { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/compat/jsx-dev-runtime' },
+];
 
 /** The assets module the server entry imports: `virtual:tupik-pages/assets`. */
 const VIRTUAL_ID = 'virtual:tupik-pages/assets';
@@ -94,7 +116,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
         // Pages are served by the server entry: no SPA fallback rewriting URLs to /index.html.
         appType: 'custom',
         oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-        resolve: { dedupe: ['preact'] },
+        resolve: { dedupe: ['preact'], ...(options.reactCompat === true ? { alias: REACT_COMPAT_ALIAS.map((entry) => ({ ...entry })) } : {}) },
         environments: {
           client: {
             build: {
