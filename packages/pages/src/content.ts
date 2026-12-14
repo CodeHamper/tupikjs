@@ -6,6 +6,8 @@ import { issueText, slugResolver, typeName } from './collection-files.js';
 import { parseDocument } from './frontmatter.js';
 import { renderMarkdownWithToc } from './markdown.js';
 import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
+import { memoGet, memoSet, renderMemoEnabled } from './render-memo.js';
+import type { MemoKey } from './render-memo.js';
 
 export { checkReferences, defineData } from './data.js';
 export type { DataCollection, DataEntry, DataOptions, ReferenceCheck, ReferenceTarget } from './data.js';
@@ -104,6 +106,14 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   readonly markdown?: MarkdownOptions;
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
+  /**
+   * Only read by the dev server's render memo (`tupikPages({ renderMemo })`), which keeps the HTML of a file whose
+   * content did not change. A collection with a custom `render`, or with a callback in `markdown`
+   * (`transformInline`, `linkAttributes`, `image`), is not memoized unless it sets this: a string that stands for
+   * everything the callbacks read besides the file itself (a glossary version, for instance). Change it and every
+   * file renders again. Without callbacks the memo needs no key. No effect in a build or in production.
+   */
+  readonly cacheKey?: string;
 }
 
 /** Top-level frontmatter keys the schema does not declare: the cut dropped them and they are not `secret` (that field keeps its own rule). */
@@ -154,6 +164,41 @@ function exportedFrontmatter(file: string, value: unknown): Record<string, unkno
     throw new Error(`content: "${file}": the \`frontmatter\` export must be an object, got ${typeName(value)}`);
   }
   return { ...value };
+}
+
+/**
+ * The part of a memo slot that is the same for every file of a collection: its `cacheKey` and the Markdown options
+ * that are plain data. Undefined when the memo is off, or when the render depends on a function and no `cacheKey`
+ * vouches for it.
+ */
+function memoSettings(options: Omit<CollectionOptions<StandardSchemaV1>, 'render'>, customRender: boolean): string | undefined {
+  if (!renderMemoEnabled()) return undefined;
+  const markdown = options.markdown ?? {};
+  const callbacks = customRender || markdown.transformInline !== undefined || markdown.linkAttributes !== undefined || markdown.image !== undefined;
+  if (callbacks && options.cacheKey === undefined) return undefined;
+  return JSON.stringify([
+    options.cacheKey ?? null,
+    customRender,
+    markdown.headingIds ?? null,
+    markdown.html ?? null,
+    markdown.slugs ?? null,
+    markdown.highlight ?? null,
+    markdown.smartypants ?? null,
+  ]);
+}
+
+/** The memo key of one file: a custom render also reads the entry data, so that is part of the slot. */
+function memoKey(settings: string | undefined, file: string, slug: string, body: string, data: unknown, customRender: boolean): MemoKey | undefined {
+  if (settings === undefined) return undefined;
+  let extra = '';
+  if (customRender) {
+    try {
+      extra = JSON.stringify(data) ?? '';
+    } catch {
+      return undefined;
+    }
+  }
+  return { slot: [settings, file, slug, extra].join('\u0000'), source: body };
 }
 
 /** What both collection builders share: the checks made once and the steps of one file, in order. */
@@ -230,6 +275,7 @@ function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<Collecti
 export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
   const render = options.render;
   const plan = collectionPlan(options);
+  const settings = memoSettings(options, render !== undefined);
   for (const [file, source] of Object.entries(options.files)) {
     const parsed = plan.parse(file, source);
     if (parsed === undefined) continue;
@@ -241,10 +287,15 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
       plan.setComponent(slug, entryData, parsed.component);
       continue;
     }
-    const document =
-      render !== undefined
-        ? customDocument(render(body, { slug, data: entryData }))
-        : renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
+    const key = memoKey(settings, file, slug, body, entryData, render !== undefined);
+    let document = key === undefined ? undefined : memoGet(key);
+    if (document === undefined) {
+      document =
+        render !== undefined
+          ? customDocument(render(body, { slug, data: entryData }))
+          : renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
+      if (key !== undefined) memoSet(key, document);
+    }
     plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
   }
   return plan.collection();
@@ -277,6 +328,7 @@ function checkedDocument(file: string, value: unknown): MarkdownDocument {
 export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(options: CollectionAsyncOptions<TSchema>): Promise<Collection<OutputOf<TSchema>>> {
   const render = options.render;
   const plan = collectionPlan(options);
+  const settings = memoSettings(options, render !== undefined);
   for (const [file, source] of Object.entries(options.files)) {
     const parsed = plan.parse(file, source);
     if (parsed === undefined) continue;
@@ -286,8 +338,11 @@ export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(op
       plan.setComponent(slug, entryData, parsed.component);
       continue;
     }
-    let document: MarkdownDocument;
-    if (render === undefined) {
+    const key = memoKey(settings, file, slug, body, entryData, render !== undefined);
+    let document = key === undefined ? undefined : memoGet(key);
+    if (document !== undefined) {
+      // Memoized by the dev server: the content and the settings of this file did not change.
+    } else if (render === undefined) {
       document = renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
     } else {
       let rendered: unknown;
@@ -298,6 +353,7 @@ export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(op
       }
       document = checkedDocument(file, rendered);
     }
+    if (key !== undefined) memoSet(key, document);
     plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
   }
   return plan.collection();

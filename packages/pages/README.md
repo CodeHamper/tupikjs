@@ -940,6 +940,7 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
 | `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
 | `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
+| `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
@@ -949,6 +950,26 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 - **Virtual module:** `virtual:tupik-pages/assets` default-exports `PageAssets`. Types: `@tupik/pages/virtual`
   (`types: ["@tupik/pages/virtual", "vite/client"]`). `PageAssets { scripts?, always?, styles? }`.
 - `PageAssets` can be passed manually to `createPages({ assets })`; tests can bypass Vite entirely.
+
+### Render memo in dev (`renderMemo`)
+
+Editing one Markdown file makes Vite evaluate the module that declares its collection again, and `defineCollection`
+renders every file. With a few hundred files that is the wait after each save. The dev server keeps a memo: the HTML
+and the table of contents of each file, keyed by a hash of its content (the content itself is compared on a hit)
+and by the settings of its collection. A file that did not change is not rendered again.
+
+- It is on in `vite` dev and never in a build, a preview or production: `defineCollection` only reads it when the
+  dev server turned it on. `tupikPages({ renderMemo: false })` turns it off.
+- It is kept while only `.md`/`.markdown` files change and dropped whole when any other file changes, because code
+  can change how every file renders.
+- A collection that uses the built-in renderer with plain options (`headingIds`, `html`, `slugs`, `highlight`,
+  `smartypants`) is memoized as it is: those options are part of the key.
+- A collection with a custom `render`, or with `transformInline`, `linkAttributes` or `image`, is **not** memoized
+  unless it sets `cacheKey`, a string that stands for everything those functions read besides the file:
+  `defineCollection({ ..., cacheKey: 'glossary-' + glossaryVersion })`. The frontmatter handed to `render` is part
+  of the key already. If a function reads other content files (a glossary built from the entries), derive the key
+  from them, or leave it out and render everything.
+- Entries from component modules (MDX) are not memoized: the compiler already caches them.
 
 ### React libraries (`reactCompat`)
 

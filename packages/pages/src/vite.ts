@@ -8,6 +8,7 @@ import { toWebRequest, writeWebResponse } from './node-http.js';
 import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
 import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
 import type { BuildFilePage, StaticFile } from './prerender.js';
+import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -29,6 +30,14 @@ export interface TupikPagesOptions {
    * wait on I/O (an API, a database); the loaders of different pages then run interleaved.
    */
   readonly prerenderConcurrency?: number;
+  /**
+   * Dev server only: keep the HTML of every content file whose content did not change, so editing one Markdown
+   * file of a large collection renders that file and not the whole collection (default true). The memo is keyed by
+   * the content of each file and the settings of its collection, kept while only Markdown files change and dropped
+   * when any other file changes. A collection with a custom `render` or a callback in `markdown` takes part only
+   * with a `cacheKey`. A build never uses it.
+   */
+  readonly renderMemo?: boolean;
   /**
    * Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`, so a component library written for
    * React renders through Preact, on the server and in islands. Default false: no alias is added. The alias only
@@ -52,6 +61,9 @@ const REACT_COMPAT_ALIAS: readonly { readonly find: RegExp; readonly replacement
   { find: /^react\/jsx-runtime$/, replacement: 'preact/compat/jsx-runtime' },
   { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/compat/jsx-dev-runtime' },
 ];
+
+/** Content files: a change to one keeps the render memo, since each render is keyed by the content of its file. */
+const MARKDOWN_FILE = /\.(?:md|markdown)$/i;
 
 /** The assets module the server entry imports: `virtual:tupik-pages/assets`. */
 const VIRTUAL_ID = 'virtual:tupik-pages/assets';
@@ -169,6 +181,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     },
 
     configureServer(server) {
+      // A fresh memo per dev server: the settings of the collections may differ from the last run.
+      if (options.renderMemo !== false) enableRenderMemo();
       return () => {
         server.middlewares.use(async (req, res) => {
           try {
@@ -200,6 +214,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
 
     hotUpdate(options) {
       if (this.environment.name !== 'ssr') return;
+      // Code may change how every file renders; a Markdown file only changes its own render, which the memo keys by content.
+      if (!MARKDOWN_FILE.test(options.file)) clearRenderMemo();
       const client = options.server.environments.client;
       // A file the client also serves is handled by the normal client HMR; the server re-imports on
       // the next request either way. Everything else only exists on the server, so reload the page.
