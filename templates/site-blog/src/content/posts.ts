@@ -1,20 +1,20 @@
 import { classify } from '@tupik/core';
 import { defineCollection } from '@tupik/pages/content';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AUTHOR_KEYS } from '../data/authors.js';
 
 /** Frontmatter of a post. `editorNotes` is secret: it is validated, then cut, so it never leaves the collection. */
 export const POST_SCHEMA = classify(
-  z.object({
-    title: z.string(),
-    description: z.string(),
-    date: z.string(),
-    tags: z.array(z.string()),
-    author: z.enum(AUTHOR_KEYS),
-    cover: z.string(),
-    coverAlt: z.string(),
-    draft: z.boolean().default(false),
-    editorNotes: z.string(),
+  s.object({
+    title: s.string(),
+    description: s.string(),
+    date: s.string(),
+    tags: s.array(s.string()),
+    author: s.enum(AUTHOR_KEYS),
+    cover: s.string(),
+    coverAlt: s.string(),
+    draft: s.boolean().default(false),
+    editorNotes: s.string(),
   }),
   { editorNotes: 'secret' },
 );

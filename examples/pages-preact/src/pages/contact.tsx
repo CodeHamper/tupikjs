@@ -1,9 +1,9 @@
 import { definePage } from '@tupik/pages';
 import type { FormState } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { PageHeading } from '../components/PageHeading.js';
 
-const SentProps = z.object({ sent: z.boolean() });
+const SentProps = s.object({ sent: s.boolean() });
 
 /** The fields of the form, rendered with `.map`. */
 const FIELDS: readonly {
@@ -18,10 +18,11 @@ const FIELDS: readonly {
   { name: 'message', label: 'Message', type: 'textarea', hint: 'At least 10 characters.' },
 ];
 
-const ContactInput = z.object({
-  name: z.string().min(1, 'Tell us your name'),
-  email: z.email('Use a valid email'),
-  message: z.string().min(10, 'Write at least 10 characters'),
+const ContactInput = s.object({
+  // `check` returns the message to show; a built-in rule (`min`, `format`) uses its own.
+  name: s.string({ check: (value) => (value === '' ? 'Tell us your name' : undefined) }),
+  email: s.string({ format: 'email' }),
+  message: s.string({ check: (value) => (value.length < 10 ? 'Write at least 10 characters' : undefined) }),
 });
 
 function Field({ field, form }: { readonly field: (typeof FIELDS)[number]; readonly form: FormState | undefined }) {

@@ -101,9 +101,9 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - name: Build @tupik/core
-        run: pnpm exec turbo run build --filter=@tupik/core
-      - name: Core size gate (gzip <= benchmarks/budgets.json core.maxGzipBytes)
+      - name: Build @tupik/core and @tupik/schema
+        run: pnpm exec turbo run build --filter=@tupik/core --filter=@tupik/schema
+      - name: Size gate (gzip <= benchmarks/budgets.json core.maxGzipBytes and schemaBuilders.maxGzipBytes)
         run: pnpm size:core
       # Only the in-process router benchmark is gated; autocannon-based
       # node.bench.ts / compare.mjs depend on sockets and hardware and stay local.

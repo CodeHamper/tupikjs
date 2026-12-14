@@ -1,6 +1,6 @@
 import { classify } from '@tupik/core';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AccountPlan } from '../components/AccountPlan.js';
 import { AccountProfile } from '../components/AccountProfile.js';
 import { AccountSecurity } from '../components/AccountSecurity.js';
@@ -8,15 +8,15 @@ import { AppLayout } from '../components/AppLayout.js';
 
 // `email` is pii (rendered, but auditable); `apiKey` is secret: cut before the component sees it.
 const AccountProps = classify(
-  z.object({
-    name: z.string(),
-    email: z.string(),
-    company: z.string(),
-    plan: z.string(),
-    renewsOn: z.string(),
-    seatsUsed: z.number(),
-    seatsTotal: z.number(),
-    apiKey: z.string(),
+  s.object({
+    name: s.string(),
+    email: s.string(),
+    company: s.string(),
+    plan: s.string(),
+    renewsOn: s.string(),
+    seatsUsed: s.number(),
+    seatsTotal: s.number(),
+    apiKey: s.string(),
   }),
   { email: 'pii', apiKey: 'secret' },
 );

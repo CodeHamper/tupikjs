@@ -37,10 +37,10 @@ marked `secret` is removed even if the loader returns it.
 ```tsx file=src/pages/accounts/[id].tsx
 import { classify } from '@tupik/core';
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 const AccountProps = classify(
-  z.object({ id: z.string(), name: z.string(), apiKey: z.string() }),
+  s.object({ id: s.string(), name: s.string(), apiKey: s.string() }),
   { apiKey: 'secret' },
 );
 

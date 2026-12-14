@@ -1,15 +1,31 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isRunnableDevEnvironment, normalizePath } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
+import { auditManifest, describeClassified } from './audit.js';
+import type { AuditRoute } from './audit.js';
+import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from './build-report.js';
+import type { PageBudgets, PageLinks } from './build-report.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
 import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
-import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
+import {
+  auditRenders,
+  clearPrerender,
+  collectAuditRoutes,
+  collectBuildFiles,
+  collectPrerenderPaths,
+  hasNotFoundPage,
+  htmlFilesLayout,
+  setAuditMode,
+} from './prerender-registry.js';
 import type { BuildFilePage, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
+
+export type { PageBudgets } from './build-report.js';
+export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute } from './audit.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -18,11 +34,15 @@ export interface TupikPagesOptions {
   readonly client?: string;
   /** Build output folder; the client goes to `<outDir>/client`, the server to `<outDir>/server` (default `dist`). */
   readonly outDir?: string;
-  /** Runtime the server bundle targets: `node`, or `workers` for edge runtimes such as Cloudflare Workers. */
-  readonly target?: 'node' | 'workers';
+  /**
+   * Runtime the server bundle targets: `node`, or `workers` for edge runtimes such as Cloudflare Workers. `static`
+   * is a site with no server: every page must declare `prerender` and none may take a form post, or the build fails
+   * listing the pages; `<outDir>/client` is then the whole site and `<outDir>/server` is removed after the prerender.
+   */
+  readonly target?: 'node' | 'workers' | 'static';
   /**
    * After the build, render the pages that declare `prerender` into `<outDir>/client` as static HTML. On by default
-   * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
+   * for `node`; for `workers`, turn it on when the server bundle also loads in Node. Always on for `static`.
    */
   readonly prerender?: boolean;
   /**
@@ -55,6 +75,28 @@ export interface TupikPagesOptions {
    * not touched.
    */
   readonly routeTypes?: boolean | RouteTypesOptions;
+  /**
+   * The audit of what pages show. Every build that prerenders writes `<outDir>/tupik-pages.json`: per page route, its
+   * `access` rule, the data classes of its props, the forms it takes and the islands the build rendered. The options
+   * here turn findings into errors.
+   */
+  readonly audit?: AuditOptions;
+  /**
+   * Most bytes one prerendered page may send, per kind: `{ html, css, js }`, each a whole number of bytes on disk
+   * (not compressed). The build fails after the prerender when a page is over, naming the page and the kind. The
+   * build prints the bytes of every route with or without budgets. Default: no limit.
+   */
+  readonly budgets?: PageBudgets;
+}
+
+export interface AuditOptions {
+  /**
+   * Fail when a props field classified `pii` or `health` is passed to an island: island props are written into the
+   * HTML as public JSON. The build fails after the prerender, listing every case; the dev server answers such a page
+   * with a 500 that names the island and the field. Default false: the manifest lists the cases and nothing fails.
+   * Only rendered pages are checked: at build time the prerendered ones, in dev every page you open.
+   */
+  readonly failOnClassifiedIslandProps?: boolean;
 }
 
 /** Where `routeTypes` reads the pages and writes the declaration file; paths are relative to the Vite root. */
@@ -81,6 +123,8 @@ const REACT_COMPAT_ALIAS: readonly { readonly find: RegExp; readonly replacement
   { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/compat/jsx-dev-runtime' },
 ];
 
+const TARGETS: readonly string[] = ['node', 'workers', 'static'];
+
 /** Content files: a change to one keeps the render memo, since each render is keyed by the content of its file. */
 const MARKDOWN_FILE = /\.(?:md|markdown)$/i;
 
@@ -103,13 +147,19 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   const clientEntry = options.client ?? 'src/client.ts';
   const outDir = options.outDir ?? 'dist';
   const target = options.target ?? 'node';
-  const prerender = options.prerender ?? target === 'node';
+  if (!TARGETS.includes(target)) throw new Error(`tupik-pages: \`target\` must be one of ${TARGETS.join(', ')}`);
+  if (target === 'static' && options.prerender === false) {
+    throw new Error('tupik-pages: `target: "static"` is the prerendered site, so `prerender` cannot be false');
+  }
+  const prerender = options.prerender ?? target !== 'workers';
   const prerenderConcurrency = options.prerenderConcurrency ?? 1;
   if (typeof prerenderConcurrency !== 'number' || !Number.isSafeInteger(prerenderConcurrency) || prerenderConcurrency < 1) {
     throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
   }
 
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
+  const failOnClassifiedIslandProps = options.audit?.failOnClassifiedIslandProps === true;
+  const budgets = checkedBudgets(options.budgets);
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -182,7 +232,16 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             }
             await builder.build(client);
             await builder.build(server);
-            if (prerender) await writePrerendered(resolve(root, outDir), prerenderConcurrency, (message) => server.config.logger.info(message));
+            if (prerender) {
+              await writePrerendered(resolve(root, outDir), {
+                concurrency: prerenderConcurrency,
+                log: (message) => server.config.logger.info(message),
+                failOnClassifiedIslandProps,
+                budgets,
+                base,
+                staticSite: target === 'static',
+              });
+            }
           },
         },
       };
@@ -213,6 +272,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     configureServer(server) {
       // A fresh memo per dev server: the settings of the collections may differ from the last run.
       if (options.renderMemo !== false) enableRenderMemo();
+      // The page renders of this process read the mode: a classified value passed to an island fails that render.
+      setAuditMode(failOnClassifiedIslandProps ? 'fail' : 'off');
       if (routeTypesSettings !== undefined) {
         const settings = routeTypesSettings;
         const pagesDir = resolve(server.config.root, settings.pages) + sep;
@@ -314,20 +375,52 @@ async function writeRouteTypes(root: string, settings: RouteTypesSettings): Prom
 /** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
 let imports = 0;
 
+interface PrerenderSettings {
+  readonly concurrency: number;
+  readonly log: (message: string) => void;
+  readonly failOnClassifiedIslandProps: boolean;
+  readonly budgets: PageBudgets;
+  /** The public base path of the site, which the URLs in the HTML start with. */
+  readonly base: string;
+  /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
+  readonly staticSite: boolean;
+}
+
+/** The audit manifest, next to the client and server folders: it describes the site and is not part of it. */
+export const AUDIT_FILE = 'tupik-pages.json';
+
 /**
  * Imports the built server entry, renders the pages it registered for prerender and writes each one to the client
- * folder as soon as it is rendered: only the path and the file name of a written page are kept.
+ * folder as soon as it is rendered: only the path, the file name and the links of a written page are kept. Then
+ * writes the audit manifest of what was built, prints the bytes of every route and checks the budgets.
  */
-async function writePrerendered(out: string, concurrency: number, log: (message: string) => void): Promise<void> {
+async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
+  const { concurrency, log } = settings;
   clearPrerender();
+  // Before the import: `createPages` only keeps its routes for the audit while a build records.
+  setAuditMode('record');
+  try {
+    await prerenderAndAudit(out, settings, concurrency, log);
+  } finally {
+    setAuditMode('off');
+  }
+}
+
+async function prerenderAndAudit(out: string, settings: PrerenderSettings, concurrency: number, log: (message: string) => void): Promise<void> {
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
+  const routes = collectAuditRoutes();
+  // Before anything is rendered: a site that needs a server is not written as if it did not.
+  if (settings.staticSite) assertStaticSite(routes);
   const paths = await collectPrerenderPaths();
   const notFound = hasNotFoundPage();
   const layout = htmlFilesLayout();
+  const client = resolve(out, 'client');
+  const documents: PageLinks[] = [];
   const write = async (file: StaticFile): Promise<void> => {
-    const target = resolve(out, 'client', file.file);
+    const target = resolve(client, file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
+    if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
   };
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
@@ -344,11 +437,54 @@ async function writePrerendered(out: string, concurrency: number, log: (message:
     }
   }
   const extra = collectBuildFiles(pages);
-  if (pages.length + extra.length === 0) return;
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
   const count = pages.length + extra.length;
-  log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
+  if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
+
+  const renders = auditRenders();
+  await mkdir(out, { recursive: true });
+  await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(routes, renders), null, 2) + '\n');
+
+  const patterns = new Map(renders.map((render) => [render.path, render.pattern]));
+  const routeOf = (path: string): string | undefined => patterns.get(path);
+  // Sorted by path: with a concurrency above 1 the pages are written in the order they finish.
+  const measured = await measurePages(
+    [...documents].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    client,
+    settings.base,
+  );
+  if (measured.length > 0) log(bytesTable(measured, routeOf));
+  if (settings.failOnClassifiedIslandProps) {
+    const found = [...new Set(renders.flatMap(describeClassified))];
+    if (found.length > 0) {
+      throw new Error(
+        `tupik-pages: island props are public JSON in the HTML, and a classified field reaches one ` +
+          `(see ${AUDIT_FILE}; pass only the fields the island needs):\n  ${found.join('\n  ')}`,
+      );
+    }
+  }
+  const over = overBudget(measured, settings.budgets, routeOf);
+  if (over.length > 0) throw new Error(`tupik-pages: over the budget (\`budgets\`, bytes not compressed):\n  ${over.join('\n  ')}`);
+  // Last, so a build that failed above keeps the bundle that explains it. The folder holds only this build's output.
+  if (settings.staticSite) {
+    await rm(resolve(out, 'server'), { recursive: true, force: true });
+    log(`tupik-pages: static site in ${client}; the server bundle was removed`);
+  }
+}
+
+/** Refuses a site that cannot be served as files: a page rendered per request, or one that takes a form post. */
+function assertStaticSite(routes: readonly AuditRoute[]): void {
+  const list = (found: readonly AuditRoute[]): string => found.map((route) => `\n  ${route.path} (${route.file})`).join('');
+  const dynamic = routes.filter((route) => !route.prerender);
+  const posting = routes.filter((route) => route.prerender && route.forms.length > 0);
+  if (dynamic.length + posting.length === 0) return;
+  throw new Error(
+    'tupik-pages: `target: "static"` builds a site with no server' +
+      (dynamic.length === 0 ? '' : `\nthese pages do not declare \`prerender\`, so they would be rendered per request:${list(dynamic)}`) +
+      (posting.length === 0 ? '' : `\nthese pages take a form post (\`action\`), which needs a server:${list(posting)}`) +
+      '\nprerender them (and move the forms to an API), or build with `target: "node"` or `"workers"`',
+  );
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

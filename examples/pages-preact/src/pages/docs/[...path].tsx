@@ -1,9 +1,9 @@
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { PageHeading } from '../../components/PageHeading.js';
 import { stringParam } from '../../params.js';
 
-const DocProps = z.object({ path: z.string() });
+const DocProps = s.object({ path: s.string() });
 
 export default definePage({
   access: 'public',

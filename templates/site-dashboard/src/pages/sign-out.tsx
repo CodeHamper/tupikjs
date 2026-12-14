@@ -1,5 +1,5 @@
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AuthLayout } from '../components/AuthLayout.js';
 import { SIGN_OUT_COOKIE } from '../session.js';
 
@@ -9,7 +9,7 @@ export default definePage({
   head: { description: 'You have signed out of Studio Lume.' },
   // POST from the account menu clears the session cookie and goes to the sign-in page.
   action: {
-    input: z.object({}),
+    input: s.object({}),
     handle: () => new Response(null, { status: 303, headers: { location: '/sign-in', 'set-cookie': SIGN_OUT_COOKIE } }),
   },
   component: () => (

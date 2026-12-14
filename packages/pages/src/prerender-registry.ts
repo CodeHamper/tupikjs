@@ -1,3 +1,4 @@
+import type { AuditRender, AuditRoute } from './audit.js';
 import { prerenderPaths } from './prerender.js';
 import type { BuildFilePage, BuildFileProducer, HtmlFiles, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
 
@@ -8,6 +9,25 @@ const REGISTRY = Symbol.for('tupik.pages.prerender');
 const BUILD_FILES = Symbol.for('tupik.pages.buildFiles');
 const NOT_FOUND = Symbol.for('tupik.pages.notFound');
 const HTML_FILES = Symbol.for('tupik.pages.htmlFiles');
+const AUDIT = Symbol.for('tupik.pages.audit');
+
+/**
+ * What a render does about the islands of a page: nothing (`off`, the default: a server never pays for it), keep
+ * what it found for the build (`record`), or refuse a classified value passed to an island (`fail`, the dev server).
+ */
+export type AuditMode = 'off' | 'record' | 'fail';
+
+interface AuditState {
+  mode: AuditMode;
+  /** One list per `createPages`, computed only when a build asks. */
+  readonly routes: (() => readonly AuditRoute[])[];
+  readonly renders: AuditRender[];
+}
+
+function audit(): AuditState {
+  const holder = globalThis as unknown as Record<symbol, AuditState | undefined>;
+  return (holder[AUDIT] ??= { mode: 'off', routes: [], renders: [] });
+}
 
 /** Lists registered by `createPages`, shared through `globalThis` so the Vite plugin finds them in the server bundle. */
 function registry(): Lister[] {
@@ -32,6 +52,43 @@ export function clearPrerender(): void {
   buildFileProducers().length = 0;
   slot(NOT_FOUND, false).value = false;
   slot<HtmlFiles>(HTML_FILES, 'directory').value = 'directory';
+  const state = audit();
+  state.mode = 'off';
+  state.routes.length = 0;
+  state.renders.length = 0;
+}
+
+/** Set by the Vite plugin: before it imports the server bundle of a build, and when the dev server starts. */
+export function setAuditMode(mode: AuditMode): void {
+  audit().mode = mode;
+}
+
+export function auditMode(): AuditMode {
+  return audit().mode;
+}
+
+/**
+ * Called by `createPages` with its page routes. Kept only while a build records (the mode is set before the server
+ * bundle is imported): a server, or a dev server that evaluates the app again on every change, holds nothing.
+ */
+export function registerAuditRoutes(routes: () => readonly AuditRoute[]): void {
+  const state = audit();
+  if (state.mode === 'record') state.routes.push(routes);
+}
+
+/** Every page route of the loaded server entry. */
+export function collectAuditRoutes(): AuditRoute[] {
+  return audit().routes.flatMap((routes) => [...routes()]);
+}
+
+/** Called by a page render while the mode is `record`. */
+export function recordAuditRender(render: AuditRender): void {
+  audit().renders.push(render);
+}
+
+/** The renders recorded since the registries were last emptied. */
+export function auditRenders(): readonly AuditRender[] {
+  return audit().renders;
 }
 
 /** Called by `createPages` with its prerendered pages. */

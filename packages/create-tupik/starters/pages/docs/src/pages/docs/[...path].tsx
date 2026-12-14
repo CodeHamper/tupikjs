@@ -1,6 +1,6 @@
 import { classify } from '@tupik/core';
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { Article } from '../../components/Article.js';
 import { Layout } from '../../components/Layout.js';
 import { Sidebar } from '../../components/Sidebar.js';
@@ -10,23 +10,23 @@ import { docs, navGroups, neighbours, orderedDocs } from '../../content/collecti
 import { markdownCopy } from '../../content/feeds.js';
 import { stringParam } from '../../params.js';
 
-const TocItem = z.object({ depth: z.number(), id: z.string(), text: z.string() });
-const DocLink = z.object({ href: z.string(), label: z.string() }).nullable();
+const TocItem = s.object({ depth: s.number(), id: s.string(), text: s.string() });
+const DocLink = s.object({ href: s.string(), label: s.string() }).nullable();
 
 // `internalNotes` is secret. The collection already cuts it; declaring it here too means a loader that returns it cannot leak it.
 const DocProps = classify(
-  z.object({
-    slug: z.string(),
-    title: z.string(),
-    description: z.string(),
-    section: z.string(),
-    updated: z.string(),
-    html: z.string(),
-    toc: z.array(TocItem),
-    editHref: z.string(),
+  s.object({
+    slug: s.string(),
+    title: s.string(),
+    description: s.string(),
+    section: s.string(),
+    updated: s.string(),
+    html: s.string(),
+    toc: s.array(TocItem),
+    editHref: s.string(),
     prev: DocLink,
     next: DocLink,
-    internalNotes: z.string().optional(),
+    internalNotes: s.string().optional(),
   }),
   { internalNotes: 'secret' },
 );

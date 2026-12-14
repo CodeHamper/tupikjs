@@ -1,11 +1,14 @@
 import { HttpError, compileResponseShaper, schemaDataClasses } from '@tupik/core';
 import type { Access, ClassPaths, SchemaConverter } from '@tupik/core';
 import type { ComponentType } from 'preact';
+import { classifiedIslandProps, describeClassified } from './audit.js';
+import type { AuditForm, AuditRoute, IslandUse } from './audit.js';
 import { actionCoversPageAccess, assertSameOrigin, echoValues, readForm, validateForm } from './action.js';
 import { withLayouts } from './layouts.js';
 import type { Layout, LayoutPage, Page, PageAction, PageContext, FormState } from './page.js';
 import { isActionError, layoutHead } from './page.js';
-import { overlayHtml } from './overlay.js';
+import { describeAccess, overlayHtml } from './overlay.js';
+import { auditMode, recordAuditRender } from './prerender-registry.js';
 import { mergePageHeads, renderPage, validatePageHead } from './render.js';
 import { canonicalPath } from './prerender.js';
 import type { DocumentParts, GlobalHead, PageAssets, PageHead } from './render.js';
@@ -55,6 +58,8 @@ export function pageHandlers(
   settings: ServeSettings,
   wildcard?: string,
   pageLocale?: PageLocale,
+  /** The URL pattern of the route, for the audit; an error page has none. */
+  pattern?: string,
 ): PageHandlers {
   const { dev } = settings;
   if ((page.load === undefined) !== (page.props === undefined)) {
@@ -71,6 +76,20 @@ export function pageHandlers(
     );
   }
   const classes: ClassPaths = settings.overlay && page.props !== undefined ? schemaDataClasses(page.props) : {};
+  // The audit reads the classes on its first render, so a server that is never audited does not walk the schema.
+  let auditClasses: ClassPaths | undefined;
+  /** Checks what the islands of one render received; see `tupikPages({ audit })`. */
+  const auditIslands = (path: string, props: unknown, uses: readonly IslandUse[]): void => {
+    const mode = auditMode();
+    if (mode === 'off') return;
+    auditClasses ??= page.props === undefined ? {} : schemaDataClasses(page.props);
+    const render = { file, pattern, path, islands: classifiedIslandProps(props, auditClasses, uses) };
+    if (mode === 'record') return recordAuditRender(render);
+    const found = describeClassified(render);
+    if (found.length > 0) {
+      throw new Error(`pages: island props are public JSON in the HTML, and a classified field reaches one:\n  ${found.join('\n  ')}`);
+    }
+  };
   const titleOf = (props: unknown): string => {
     const title = page.title;
     if (typeof title === 'function') return (title as (value: unknown) => string)(props);
@@ -139,6 +158,7 @@ export function pageHandlers(
       ...(mergedHead === undefined ? {} : { pageHead: mergedHead }),
       head: settings.head,
       after,
+      onIslands: (uses) => auditIslands(layoutPage.path, props, uses),
     });
     // Only the page itself, as a GET rendered it: not an error page, not the form state of a rejected post.
     if (cacheControl !== undefined && status === 200 && form === undefined && cacheable(ctx)) ctx.header('cache-control', cacheControl);
@@ -252,6 +272,31 @@ function normalizeParams(params: Record<string, string>, requestUrl: string, wil
   const value = params[wildcard];
   if (value === undefined || !value.endsWith('/')) return params;
   return { ...params, [wildcard]: value.slice(0, -1) };
+}
+
+/** What the audit manifest says about a page route: its rule, its classes and the forms it takes. */
+export function auditRoute(page: Page, file: string, path: string, locale: string | undefined): AuditRoute {
+  const postAccess = sharedActionAccess(page, file);
+  const form = (action: string | null, declared: PageAction): AuditForm => ({
+    action,
+    method: 'POST',
+    access: describeAccess(postAccess),
+    classes: schemaDataClasses(declared.input),
+  });
+  const forms = [
+    ...(page.action === undefined ? [] : [form(null, page.action)]),
+    ...Object.entries(page.actions ?? {}).map(([name, declared]) => form(name, declared)),
+  ];
+  return {
+    path,
+    file,
+    access: describeAccess(page.access),
+    methods: forms.length > 0 ? ['GET', 'POST'] : ['GET'],
+    prerender: page.prerender !== undefined && page.prerender !== false,
+    classes: page.props === undefined ? {} : schemaDataClasses(page.props),
+    forms,
+    ...(locale === undefined ? {} : { locale }),
+  };
 }
 
 /** Thrown by `notFound()`: the pages module answers 404 with `_404` when there is one. */

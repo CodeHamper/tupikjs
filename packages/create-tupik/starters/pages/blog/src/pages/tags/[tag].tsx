@@ -1,12 +1,12 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { Layout } from '../../components/Layout.js';
 import { PostCard } from '../../components/PostCard.js';
 import { SITE } from '../../config.js';
 import { allTags, PostSummarySchema, postsWithTag } from '../../lib/posts.js';
 import { stringParam } from '../../params.js';
 
-const TagProps = z.object({ tag: z.string(), posts: z.array(PostSummarySchema) });
+const TagProps = s.object({ tag: s.string(), posts: s.array(PostSummarySchema) });
 
 export default definePage({
   access: 'public',

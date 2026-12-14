@@ -1,16 +1,16 @@
 import { classify } from '@tupik/core';
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { PageHeading } from '../../components/PageHeading.js';
 import { stringParam } from '../../params.js';
 
 // `email` is pii (rendered, but auditable); `passwordHash` is secret and cut before the component/islands see it.
 const UserProps = classify(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    email: z.string(),
-    passwordHash: z.string(),
+  s.object({
+    id: s.string(),
+    name: s.string(),
+    email: s.string(),
+    passwordHash: s.string(),
   }),
   { email: 'pii', passwordHash: 'secret' },
 );
