@@ -18,7 +18,7 @@
   "dependencies": {
     "@tupik/core": "^1.6.0",
     "@tupik/node": "^1.6.0",
-    "@tupik/pages": "^0.6.0",
+    "@tupik/pages": "^0.7.0",
     "@tupik/schema": "^1.6.0",
     "@tupik/ui": "^0.1.8",
     "@tupik/ui-blocks": "^0.1.8",
