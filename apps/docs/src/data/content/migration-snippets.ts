@@ -102,3 +102,41 @@ import { app } from './tupik/app';
 export async function middleware(request: Request, next: () => Promise<Response>): Promise<Response> {
   return app.matches(request) ? app.fetch(request) : next();
 }`;
+
+export const dataSnippet = `// src/content/collections.ts
+import { checkReferences, defineCollectionAsync, defineData } from '@tupik/pages/content';
+import images from 'virtual:tupik-pages/images'; // «sizes read by tupikImages() in vite.config.ts|dimensões lidas pelo tupikImages() no vite.config.ts»
+import { z } from 'zod';
+
+// «one JSON or YAML file per entry: { slug, data }|um arquivo JSON ou YAML por entrada: { slug, data }»
+export const authors = defineData({
+  schema: z.object({ name: z.string() }),
+  files: import.meta.glob('./authors/*.json', { eager: true, import: 'default' }),
+});
+
+// «an async render (Shiki, unified) is awaited here, once|um render assíncrono (Shiki, unified) é aguardado aqui, uma vez»
+export const posts = await defineCollectionAsync({
+  schema: z.object({ title: z.string(), date: z.string(), author: z.string() }),
+  files: {
+    ...import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
+    ...import.meta.glob('./posts/*.mdx', { eager: true }), // «compiled by @mdx-js/rollup: the entry has Content|compilado pelo @mdx-js/rollup: a entrada tem Content»
+  },
+  // «width, height and srcset on Markdown images|width, height e srcset nas imagens do Markdown»
+  markdown: { image: ({ src }) => images[src] },
+});
+
+// «a typo in a reference fails the build, naming collection, entry and field|um erro de digitação numa referência falha o build, com coleção, entrada e campo»
+checkReferences({ name: 'posts', collection: posts, references: { author: { name: 'authors', to: authors } } });`;
+
+export const i18nSnippet = `// src/app.ts
+import { createPages, localePath } from '@tupik/pages';
+import type { I18nOptions } from '@tupik/pages';
+
+export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
+
+// «pages/about.tsx answers /about (en) and /pt/about (pt)|pages/about.tsx responde /about (en) e /pt/about (pt)»
+export const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), i18n });
+
+// «in a loader: ctx.params.locale; in a layout: page.locale|no loader: ctx.params.locale; no layout: page.locale»
+// «the link of a language switcher|o link de um seletor de idioma»
+export const inPortuguese = (path: string): string => localePath(path, 'pt', i18n); // /about -> /pt/about`;

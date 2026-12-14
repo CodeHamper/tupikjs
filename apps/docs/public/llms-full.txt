@@ -1499,6 +1499,7 @@ pnpm create tupik my-api --template node
 npm create tupik@latest my-api -- --template bun
 npx create-tupik edge-api -t workers
 npx create-tupik site --template pages --theme blog
+npx create-tupik site --from astro
 ```
 
 ```text
@@ -1506,6 +1507,7 @@ Usage: create-tupik [directory] [options]
 
   -t, --template <name>  node | bun | workers | pages
   --theme <name>         pages theme: landing | blog | docs | dashboard (default landing; implies --template pages)
+  --from <name>          migration scaffold: astro (the pages starter plus MIGRATION.md; default theme blog)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
@@ -1526,8 +1528,25 @@ The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.
 | --- | --- |
 | `landing` (default) | A product landing page. |
 | `blog` | A blog from Markdown files, with an RSS feed and `llms.txt`. |
-| `docs` | A documentation site: sidebar, article, previous/next links and a feedback island. |
+| `docs` | A documentation site: sidebar, article, previous/next links, a feedback island and one MDX page. |
 | `dashboard` | An app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings. |
+
+### Migrating from Astro (`--from astro`)
+
+```bash
+npx create-tupik site --from astro            # the blog theme
+npx create-tupik site --from astro --theme docs
+```
+
+It writes the Pages starter and one more file, `MIGRATION.md`: a playbook that maps `src/content.config.ts` and its
+collections to `defineCollection`, pages and `getStaticPaths` to `definePage` and `prerender`, `client:*` directives
+to islands and `astro:assets` to `@tupik/pages/image`, with a `TODO(migration)` checkbox for each piece of work. The
+generated README links it.
+
+The flag does not read the Astro project and converts nothing: there is no `.astro` transpiler, and no source file is
+parsed. The starter runs as generated, and you replace its content and pages following the playbook. It implies
+`--template pages`, takes `--theme`, conflicts with `--example` and with any other template, and refuses a non-empty
+directory without `--force`, like every template. Run it in a new folder next to the Astro project, not inside it.
 
 Requires Node.js 22.12 or later.
 
@@ -2822,7 +2841,7 @@ export default island('Counter', function Counter() {
   const [n, setN] = useState(0);
   return <button onClick={() => setN(n + 1)}>{n}</button>;
 });
-// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media', media? })
+// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media' | 'only', media? })
 ```
 
 ```tsx
@@ -2838,6 +2857,11 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 
 - SSR output plus a small hydration call; **pages without islands ship no island JavaScript** (only `assets.always`).
 - Island props must be plain JSON; `children` cannot be passed; secrets are already cut before props reach an island.
+- `hydrate: 'only'` is the client-only island (Astro's `client:only`): the server writes
+  `<tupik-island data-island="Chart" data-props="{...}" data-hydrate="only"></tupik-island>` and never runs the
+  component, so it may read `window` or `localStorage` at render; the client mounts it as soon as its module loads.
+  The props are serialized the same way. The wrapper is empty until then: reserve its space in CSS (the tag is
+  `display: contents`, so size a parent) if the page must not shift.
 - Islands cannot nest: an island rendered inside another throws on the server, because each one hydrates as its own
   root. Render the inner one next to it, or use its plain component (`Inner.component`) inside the outer island.
 - A lazy island module that fails to load is logged with `console.warn` and its island stays static; the others still
@@ -2945,6 +2969,22 @@ the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are
 A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
 every path before it fetches, so a path with a `..` segment never reaches the app.
 
+Each file is written as soon as it is rendered, so the build does not hold the whole site in memory, and two paths
+that would write the same file stop the build before anything is rendered. Pages render one after the other by
+default; `tupikPages({ prerenderConcurrency: 8 })` renders up to that many at once, which helps when loaders wait on
+I/O (the render itself is synchronous). The loaders of different pages then run interleaved, so they must not share
+mutable state. For a custom pipeline, `renderStatic(fetch, paths, origin, htmlFiles, { concurrency })` returns every
+file, and `renderStaticEach` hands each one to a `write` callback and keeps only `{ path, file }`:
+
+```ts
+import { collectPrerenderPaths, renderStaticEach } from '@tupik/pages';
+
+const pages = await renderStaticEach((request) => app.fetch(request), await collectPrerenderPaths(), {
+  concurrency: 8,
+  write: (file) => writeFile(join('out', file.file), file.body), // awaited before that slot takes the next path
+});
+```
+
 ## Static files and `404.html`
 
 `createPages({ staticPaths })` adds paths produced by ordinary app routes to the static build:
@@ -2992,6 +3032,54 @@ const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' });
 - `withStatic` serves either layout for `/about`, so the choice does not change the Node server. Two pages that would
   write the same file (`/` and `/index` in the `'file'` layout) fail the build with the two paths named, instead of one
   overwriting the other.
+
+## Locales (`i18n`)
+
+```ts
+import { createPages, localePath } from '@tupik/pages';
+import type { I18nOptions } from '@tupik/pages';
+
+export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
+
+createPages({ pages, i18n });
+// pages/about.tsx      → /about (en) and /pt/about (pt)
+// pages/blog/[slug].tsx → /blog/:slug and /pt/blog/:slug
+```
+
+Every page file is served once per locale: the default locale at its own path and the others under their code.
+`prefixDefault: true` prefixes the default too (`/en/about`), and `/` then redirects (308) to it. The page files stay
+where they are: a file inside a folder named as a locale (`pages/pt/about.tsx`) or with a `[locale]` parameter
+throws at startup. Without `i18n` nothing changes.
+
+The locale reaches the code in three places:
+
+```tsx
+export default definePage({
+  access: 'public',
+  props: z.object({ text: z.string() }),
+  load: (ctx) => ({ text: TEXT[ctx.params.locale as 'en' | 'pt'] }), // loaders and actions: a route parameter
+  component: ({ text, locale }) => <h1 lang={locale}>{text}</h1>, // components: the `locale` prop
+});
+// layouts: defineLayout(({ children, page }) => <a href={localePath(page.path, 'pt', i18n)}>Português</a>)
+```
+
+- `<html lang>` is the locale; a page `htmlAttrs.lang` still wins.
+- `localePath(path, locale, i18n)` gives the address of a path in a locale: `localePath('/about', 'pt', i18n)` is
+  `/pt/about`, and a path that already has a locale has it replaced, so `localePath(page.path, other, i18n)` is the
+  link of a language switcher. The query and the fragment are kept.
+- A page **without parameters** links its other locales in the head: one `<link rel="alternate" hreflang>` per
+  locale and `x-default` for the default one. The links are absolute with `i18n.origin` (or `sitemap.origin`) and
+  paths otherwise. A page with parameters gets none, because a slug may not exist in every locale: declare its
+  `alternates` in the page `head`, with `localePath`. A page or layout head that declares `alternates` replaces the
+  automatic ones.
+- `prerender: true` writes every locale. A `prerender` function is called per locale and each parameter set is
+  rendered in all of them; a set with `locale` (`{ locale: 'pt', slug: 'ola' }`) is rendered only there.
+- `_404` renders in the locale its address starts with, and in the default locale otherwise. The static build
+  writes one `404.html`, in the default locale.
+- Content collections do not know about locales: keep one collection per locale, or a `lang` field in the
+  frontmatter, and pick the entries in the loader with `ctx.params.locale`.
+- Not included: locale detection from `Accept-Language`, a redirect from `/en/about` to `/about` when the default is
+  not prefixed (it answers 404), translated URL segments and per-locale domains.
 
 ## Redirects and sitemap
 
@@ -3088,6 +3176,120 @@ docs.get('guide/intro'); // ./content/docs/guide/intro.md
 A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `./` or `../`; a file outside `base`
 throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
 `(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
+
+### Asynchronous render (`defineCollectionAsync`)
+
+`defineCollection` is synchronous, so its `render` must return at once. A renderer that loads grammars or themes
+before it can answer (Shiki, a unified pipeline with async plugins) goes through `defineCollectionAsync`: the same
+options, with a `render` that may return a promise, and a promise of the same collection.
+
+```ts
+import { defineCollectionAsync } from '@tupik/pages/content';
+import { codeToHtml } from 'shiki';
+
+export const posts = await defineCollectionAsync({
+  schema,
+  files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
+  render: async (body) => myMarkdown(body, { highlight: (code, lang) => codeToHtml(code, { lang, theme: 'nord' }) }),
+});
+posts.all(); // the same Collection: every entry already has its html and toc
+```
+
+- Await it once, where the collection is declared (top-level `await`, which Vite, Node and Workers modules take).
+  Pages, loaders, `prerender` functions and the static build then read finished entries: nothing downstream becomes
+  asynchronous, and `entry.html` is a string in the fetch handler and in the prerender alike.
+- Entries render one at a time, in the order of `files`. A render that throws or rejects fails with the file name,
+  and a result that is not a string or `{ html, toc }` is refused the same way.
+- A schema that validates asynchronously is accepted here (`defineCollection` refuses it).
+- Without `render` the result is the same as `defineCollection`, entry for entry; `defineCollection` itself did not
+  change. On Workers the work runs at module start, inside the startup limit: prefer prerendering content pages.
+
+### MDX (compiled by your build)
+
+`@tupik/pages` has no MDX compiler, and it does not need one: `files` also takes a component module,
+`{ default: Component, frontmatter? }`, which is what an MDX plugin emits. The compiler is a dependency of your site.
+
+```sh
+npm install --save-dev @mdx-js/rollup
+```
+
+```ts
+// vite.config.ts
+import mdx from '@mdx-js/rollup';
+
+export default defineConfig({
+  // `jsxImportSource: 'preact'` makes the compiled file call Preact. `mdExtensions: []` keeps the plugin away from
+  // `.md`: by default it compiles those too, and a `?raw` import would then return a component, not the text.
+  plugins: [mdx({ jsxImportSource: 'preact', mdExtensions: [] }), tupikPages()],
+});
+```
+
+```ts
+export const docs = defineCollection({
+  schema,
+  files: {
+    ...import.meta.glob('./docs/*.md', { eager: true, query: '?raw', import: 'default' }),
+    ...import.meta.glob('./docs/*.mdx', { eager: true }), // whole modules: no `query`, no `import`
+  },
+});
+```
+
+```mdx
+export const frontmatter = { title: 'MDX content', date: '2026-12-13' };
+
+# {props.data.title}
+
+<Counter start={3} />
+```
+
+- The `frontmatter` export is validated and cut by `schema` like YAML frontmatter (`draft`, `unknownFields` and
+  `secret` included). MDX reads a `---` block only with `remark-frontmatter` and `remark-mdx-frontmatter`; the plain
+  `export const frontmatter` needs no plugin.
+- The entry has `Content`, a component that renders the file with `data` and `slug` as props, plus the props you
+  pass (`<Content components={{ h2: Heading }} />`). Only component entries have it.
+- Such an entry has no Markdown source: `html` and `body` are `''` and `toc` is `[]`. `render` and `markdown` never
+  run for it, and nothing sanitizes it: MDX is code, so compile only files you trust.
+- A component is not JSON, so it cannot go through page `props`. Send the slug in the props and read
+  `docs.get(slug)?.Content` inside the page component. Islands used in the file hydrate as anywhere else.
+- The detection is a function as the default export; any other object in `files` is still refused.
+
+The `docs` theme of `create-tupik` has a working page (`src/content/docs/mdx-content.mdx`).
+
+### Data collections and references (`defineData`, `checkReferences`)
+
+`defineData` is `defineCollection` without the Markdown: one JSON or YAML file per entry, for authors, tags,
+navigation or anything else that is not a document. Each entry is `{ slug, data }`.
+
+```ts
+import { checkReferences, defineCollection, defineData } from '@tupik/pages/content';
+
+export const authors = defineData({
+  schema: z.object({ name: z.string(), url: z.string().optional() }), // optional: any Standard Schema
+  files: import.meta.glob('./data/authors/*.json', { eager: true, import: 'default' }),
+});
+authors.all(); // [{ slug, data }], sorted by slug; authors.get('ana')
+
+checkReferences({
+  name: 'posts',
+  collection: posts,
+  references: { author: { name: 'authors', to: authors }, 'meta.reviewers': { name: 'authors', to: authors } },
+});
+// content: posts "hello": field "author" references "carl", which is not an entry of authors
+```
+
+- A value of `files` is the parsed content of the file, an object or an array, which is what the glob gives for
+  `.json` with `import: 'default'`. The raw text of a `.json`, `.yaml` or `.yml` file (`query: '?raw'`) is parsed
+  here, YAML under the frontmatter rules (YAML 1.2 core, no tags, no duplicate keys). Anything else throws at startup
+  with the file and the type received. Vite does not parse YAML itself, so load `.yaml` with `query: '?raw'`.
+- There is no schema builder. `schema` takes any Standard Schema and `data` is what it returns; without it `data` is
+  `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
+  to undeclared fields, and page props are still cut before they render.
+- `slug` and `base` work as in `defineCollection`; the extension dropped is `.json`, `.yaml` or `.yml`.
+- `checkReferences` takes a field (a key or a dotted path) to the collection its value must name. The value is a slug
+  or a list of slugs; an absent field is skipped, so the schema says whether it is required. It works on any
+  collection, Markdown or data, and a collection may reference itself. Every broken reference is listed in one
+  error. Call it once, next to the collections, so a typo fails the build. A reference to a draft that the
+  collection left out is broken.
 
 The built-in renderer covers CommonMark and the GFM extensions: `#` and underlined (`===`, `---`) headings, paragraphs
 with hard breaks, emphasis, `~~strikethrough~~`, inline, fenced (backticks or tildes) and indented code, links, images,
@@ -3217,6 +3419,21 @@ const html = renderMarkdown(body, {
 });
 ```
 
+`image` adds attributes to the images written as `![alt](url)` or `![alt][label]`, so a Markdown image can carry
+its intrinsic size and not shift the page while it loads. It gets `{ src, alt, title? }` and the same second argument
+as `transformInline`, and returns any of `width`, `height`, `srcset`, `sizes`, `class` and `loading: 'eager'`, or
+`undefined`. The list is closed and every value is escaped: `width` and `height` are written only as positive whole
+numbers, and a `srcset` with a candidate URL that `src` would refuse (`javascript:`, `data:`, `//host`) is dropped
+whole. The renderer reads no file: the sizes come from a table you build, by hand or with
+[`@tupik/pages/images`](#local-image-sizes-tupikpagesimages).
+
+```ts
+const sizes: Record<string, { width: number; height: number }> = { '/img/hero.png': { width: 1280, height: 720 } };
+
+const html = renderMarkdown(body, { image: ({ src }) => sizes[src] });
+// <img src="/img/hero.png" alt="..." width="1280" height="720" loading="lazy" decoding="async">
+```
+
 Emphasis pairs across the lines of one paragraph and around links (`**see [the docs](/docs) here**`), as in
 CommonMark; a `*`, `_` or `~~` next to a space on its inner side is text, so `2 * 3` never opens emphasis. An allowed
 HTML tag (the `html` option) still ends an emphasis run: `**a <kbd>b</kbd> c**` stays as written.
@@ -3340,6 +3557,48 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 `width` and `height` are required (no layout shift); lazy unless `priority`; `widths` + `loader` (`cloudflareImages`,
 `queryLoader` or your own) write a `srcset`.
 
+### Local image sizes (`@tupik/pages/images`)
+
+`Image` and the Markdown `image` option need the size of each image, and neither reads a file. This entry does, at
+build time, with [`sharp`](https://sharp.pixelplumbing.com): the intrinsic `width` and `height` of every image in a
+folder and, when asked, narrower copies with their `srcset`. `sharp` is an **optional peer**: nothing else in
+`@tupik/pages` needs it, and without it this entry throws with the command that installs it.
+
+```sh
+npm install --save-dev sharp
+```
+
+```ts
+// vite.config.ts
+import { tupikImages } from '@tupik/pages/images';
+
+export default defineConfig({
+  plugins: [tupikPages(), tupikImages({ widths: [480, 960] })], // scans the Vite `public` folder
+});
+```
+
+```ts
+import images from 'virtual:tupik-pages/images'; // { '/img/hero.png': { width, height, srcset? }, ... }
+
+export const posts = defineCollection({ schema, files, markdown: { image: ({ src }) => images[src] } });
+// <img src="/img/hero.png" alt="..." width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, ..." ...>
+```
+
+- It is build-only. `sharp` runs in the Vite process (build and dev server); the app imports plain JSON, so the
+  server bundle and a Worker never load it. Types for the virtual module come with `@tupik/pages/virtual`.
+- The keys are the URLs of the files (`public/img/hero.png` is `/img/hero.png`; `base` changes the prefix), with
+  each path segment percent-encoded. An image the manifest does not know is left as it is.
+- Without `widths` only sizes are read. With `widths`, each image gets one copy per width smaller than its own, in
+  `public/_tupik-images/` (`variants` renames it; add it to `.gitignore`), in the original format or in `format`
+  (`'webp'`, `'avif'`). A copy newer than its source is kept, so only changed images are processed again. SVG and
+  GIF are measured and never resized; a JPEG turned by EXIF orientation reports the size the browser shows.
+- In dev the manifest is read again when an image is added, changed or removed.
+- `imageManifest({ dir, base?, include?, widths?, variants?, format? })` is the function behind the plugin, for a
+  script or another bundler. It takes `sharp` (an injectable `SharpLike`) for a test or another build of the library.
+- Limits: only files in the scanned folder, not images imported from `src/` through Vite's asset pipeline (their
+  hashed URLs are not in the manifest), and no remote images. The copies are written into the public folder, not
+  generated on request.
+
 ## Vite plugin
 
 `tupikPages(options?)` → `Plugin[]`, imported from `@tupik/pages/vite`.
@@ -3351,6 +3610,8 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
 | `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
+| `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
@@ -3360,6 +3621,26 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 - **Virtual module:** `virtual:tupik-pages/assets` default-exports `PageAssets`. Types: `@tupik/pages/virtual`
   (`types: ["@tupik/pages/virtual", "vite/client"]`). `PageAssets { scripts?, always?, styles? }`.
 - `PageAssets` can be passed manually to `createPages({ assets })`; tests can bypass Vite entirely.
+
+### Render memo in dev (`renderMemo`)
+
+Editing one Markdown file makes Vite evaluate the module that declares its collection again, and `defineCollection`
+renders every file. With a few hundred files that is the wait after each save. The dev server keeps a memo: the HTML
+and the table of contents of each file, keyed by a hash of its content (the content itself is compared on a hit)
+and by the settings of its collection. A file that did not change is not rendered again.
+
+- It is on in `vite` dev and never in a build, a preview or production: `defineCollection` only reads it when the
+  dev server turned it on. `tupikPages({ renderMemo: false })` turns it off.
+- It is kept while only `.md`/`.markdown` files change and dropped whole when any other file changes, because code
+  can change how every file renders.
+- A collection that uses the built-in renderer with plain options (`headingIds`, `html`, `slugs`, `highlight`,
+  `smartypants`) is memoized as it is: those options are part of the key.
+- A collection with a custom `render`, or with `transformInline`, `linkAttributes` or `image`, is **not** memoized
+  unless it sets `cacheKey`, a string that stands for everything those functions read besides the file:
+  `defineCollection({ ..., cacheKey: 'glossary-' + glossaryVersion })`. The frontmatter handed to `render` is part
+  of the key already. If a function reads other content files (a glossary built from the entries), derive the key
+  from them, or leave it out and render everything.
+- Entries from component modules (MDX) are not memoized: the compiler already caches them.
 
 ### React libraries (`reactCompat`)
 
