@@ -2617,6 +2617,10 @@ export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('se
   .notFound(pages.notFound);
 ```
 
+Schemas are any Standard Schema. The examples in this file use Zod; the builders of `@tupik/schema/builders`
+(`s.object({ id: s.string() })`, with `.secret()` and `.pii()` on a field) do the same with no validator library,
+and are what the `create-tupik` themes use.
+
 ```tsx
 // src/pages/users/[id].tsx
 import { classify } from '@tupik/core';
@@ -3422,8 +3426,8 @@ checkReferences({
   `.json` with `import: 'default'`. The raw text of a `.json`, `.yaml` or `.yml` file (`query: '?raw'`) is parsed
   here, YAML under the frontmatter rules (YAML 1.2 core, no tags, no duplicate keys). Anything else throws at startup
   with the file and the type received. Vite does not parse YAML itself, so load `.yaml` with `query: '?raw'`.
-- There is no schema builder. `schema` takes any Standard Schema and `data` is what it returns; without it `data` is
-  `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
+- `defineData` infers no schema of its own. `schema` takes any Standard Schema and `data` is what it returns;
+  without it `data` is `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
   to undeclared fields, and page props are still cut before they render.
 - `slug` and `base` work as in `defineCollection`; the extension dropped is `.json`, `.yaml` or `.yml`.
 - `checkReferences` takes a field (a key or a dotted path) to the collection its value must name. The value is a slug
@@ -3749,12 +3753,14 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `server` | `'src/server.ts'` | Server entry (default `{ fetch }`). |
 | `client` | `'src/client.ts'` | Client entry (island hydration). |
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
-| `target` | `'node'` | `'node'` or `'workers'` server build. |
-| `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `target` | `'node'` | `'node'` or `'workers'` server build, or `'static'` for a site with no server (see [Static hosting](#static-hosting-target-static)). |
+| `prerender` | `target !== 'workers'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
 | `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
 | `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 | `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
+| `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
+| `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -3802,7 +3808,85 @@ Limits:
 - An interactive React component still has to be wrapped in `island()`; island props stay plain JSON, without children.
 - A package that imports React internals, or checks `React.version` for 19-only APIs, may fail. Test each library.
 
+### Audit manifest (`audit`)
+
+Every build that prerenders also writes `dist/tupik-pages.json`, next to `client` and `server` (it describes the
+site and is not served). One entry per page route:
+
+```json
+{
+  "path": "/account",
+  "file": "/pages/account.tsx",
+  "access": "authenticated",
+  "methods": ["GET", "POST"],
+  "classes": { "pii": ["email"], "secret": ["passwordHash"] },
+  "forms": [{ "action": null, "method": "POST", "access": "authenticated", "classes": { "secret": ["password"] } }],
+  "prerendered": 0
+}
+```
+
+- `access` is the rule in the words of the dev panel; `classes` are the data classes of the `props` schema (a
+  `secret` field is listed and never rendered); `forms` lists `action` (`null`) and each named action with the
+  classes of its input.
+- `prerendered` counts the pages of the route the build rendered. A rendered route also has `islands`: each island
+  on its pages, with the classified props fields it received (`{ "prop": "label", "field": "email", "class": "pii" }`).
+  A route the build did not render has no `islands` key: its islands are not known.
+- The file has no dates and a stable order, so it can be committed or compared in CI.
+
+Island props are public JSON in the HTML. `tupikPages({ audit: { failOnClassifiedIslandProps: true } })` fails when
+a props field classified `pii` or `health` is passed to an island: the build lists every case after the prerender,
+and the dev server answers such a page with a 500 that names the island and the field.
+
+- A value is followed by what it is: a string equal to a classified value counts under any prop; a number or a
+  boolean counts only under a prop with the name of its field. A value changed on the way (an email in lowercase,
+  a name inside a sentence) is not found.
+- Only rendered pages are checked: prerendered pages at build time, and in dev each page you open. A production
+  server does not run the check.
+
+### Bytes per route and budgets (`budgets`)
+
+After the prerender the build prints what each route sends, taking the largest page of a route with parameters:
+
+```text
+tupik-pages: bytes per route (not compressed; the largest page of each route)
+  route        pages       html        css         js
+  /                1     2.1 kB     6.4 kB        0 B
+  /blog/:slug     42     9.8 kB     6.4 kB        0 B
+  /pricing         1     3.0 kB     6.4 kB    14.2 kB
+```
+
+A page without islands shows `0 B` of JavaScript: it loads no script.
+
+- `html` is the document as written. `css` and `js` are the files of `dist/client` the document links, measured on
+  disk and not compressed. With the client manifest, a script also counts the chunks it imports and their styles,
+  and each island on the page counts its own chunk, found by file name (`islands/Counter.tsx` for `Counter`).
+- A file of another origin (a CDN script, a font service) is not counted.
+
+`tupikPages({ budgets: { js: 30_000, css: 20_000, html: 100_000 } })` fails the build when a prerendered page is
+over a budget, naming the page, its route and the kind:
+
+```text
+tupik-pages: over the budget (`budgets`, bytes not compressed):
+  /pricing: js is 34120 B, over the budget of 30000 B
+```
+
+Each budget is a whole number of bytes for one page; a kind left out has no limit, and `js: 0` allows only pages
+without islands. Pages the build does not render (no `prerender`) are not measured.
+
 ## Deployment
+
+### Static hosting (`target: 'static'`)
+
+For a site where every page is prerendered, `tupikPages({ target: 'static' })` makes the build prove it and leave
+only files:
+
+- The build **fails** when a page does not declare `prerender`, listing each one (`/account (/pages/account.tsx)`),
+  and when a prerendered page takes a form post (`action` or `actions`), since nothing would answer it.
+- After the prerender `dist/server` is removed: `dist/client` is the whole site, ready for any static host. The
+  server bundle is still built first, and runs once in Node to render the pages.
+- `prerender` is always on, and `prerender: false` is refused. The audit manifest and `budgets` work as in any build.
+- Only the pages of `createPages` are checked. A route you register on the app yourself is served only if
+  `staticPaths` lists it; `redirects` and `headers` become `_redirects` and `_headers`, which the host must support.
 
 ### Node.js
 
@@ -4102,7 +4186,8 @@ MIT
 
 [Standard Schema v1](https://standardschema.dev) integration for **Tupik**: validate route input with any
 compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json`
-responses, and compile fast JSON serializers. No validator is bundled.
+responses, and compile fast JSON serializers. The main module bundles no validator; the `@tupik/schema/builders`
+subpath is an opt-in, small set of schema builders for projects that do not want a validator library.
 
 Documentation: [tupik.org/docs/schema](https://tupik.org/docs/schema/)
 
@@ -4151,6 +4236,56 @@ Notes:
 - `fromAjv` only accepts synchronous Ajv validators: one compiled from an `$async` schema throws instead of accepting every input.
 - The problem `status` must be 400 to 599; any other value becomes 400.
 - `compileSerializer` reads only own enumerable properties. A value with `toJSON`, or one that does not match its shape, is passed to `JSON.stringify`, so no data is dropped.
+
+## Builders (opt-in)
+
+`@tupik/schema/builders` is a closed set of builders: `object`, `string`, `number`, `boolean`, `enum`, `literal`,
+`array`, `record` and `union`. Nothing is loaded unless you import the subpath.
+
+```ts
+import * as s from '@tupik/schema/builders';
+
+export const Post = s.object({
+  title: s.string({ min: 1 }),
+  date: s.string({ format: 'date' }), // stays a string
+  tags: s.array(s.string()).default([]),
+  status: s.enum(['draft', 'published']),
+  order: s.number({ int: true, min: 0 }).optional(),
+  editorNotes: s.string().optional().secret(),
+});
+export type Post = s.Infer<typeof Post>;
+
+const SignIn = s.object({
+  email: s.string({ format: 'email' }).pii(),
+  password: s.string({ min: 8 }).secret(),
+  remember: s.boolean({ coerce: true }), // 'on', or a missing field, from a form
+});
+```
+
+| Piece | What it does |
+| --- | --- |
+| Constraints (options object) | `min`, `max`, `pattern`, `format: 'email' \| 'url' \| 'date' \| 'date-time'` on strings; `min`, `max`, `int`, `coerce` on numbers; `coerce` on booleans; `min`, `max` on arrays |
+| `.optional()` / `.nullable()` / `.default(value)` | Accept `undefined`, accept `null`, replace `undefined` |
+| `.secret()` / `.pii()` | Mark the field with a data class, as `classify` from `@tupik/core` does |
+| `check: (value) => string \| undefined` | Escape hatch, as an option or as `.check(fn)`: return a message to refuse the value |
+| `Infer<typeof schema>` | The output type |
+
+Every node is a synchronous Standard Schema v1 (vendor `tupik`) that exposes its JSON Schema
+(`~standard.jsonSchema`) and its structure, so response stripping, `classify(schema, { email: 'pii' })` and
+`@tupik/openapi` need no converter.
+
+- An object is closed: undeclared keys are dropped from the output.
+- `.optional()` accepts `undefined` only; a YAML `key:` with no value is `null`, which needs `.nullable()`.
+- `.default(value)` replaces `undefined` only: an empty string from a form stays `''`.
+- `format: 'url'` accepts `http:` and `https:` URLs.
+- There is no `.extend()`: spread the entries, `s.object({ ...Summary.entries, html: s.string() })`.
+- A field may be any synchronous Standard Schema, so a Zod schema with a transform can live inside an `s.object`
+  and a project can move one file at a time. A field that validates asynchronously throws.
+- Validation stops collecting after 100 issues.
+
+Not included, on purpose: `transform`, `pipe`, asynchronous `refine`, `discriminatedUnion`, `lazy`, `tuple`,
+`intersection`, `brand` and message translation. Use a validator library for a field that needs one of these.
+The bundle has a size budget in CI (`benchmarks/budgets.json`, `schemaBuilders.maxGzipBytes`).
 
 ## License
 
