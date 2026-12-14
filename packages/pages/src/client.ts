@@ -4,6 +4,8 @@ import { ISLAND_TAG } from './island.js';
 import { islandNameOf } from './island-name.js';
 
 export { islandNameOf };
+export { errorEndpoint, reportErrors } from './error-report.js';
+export type { ReportErrorsOptions } from './error-report.js';
 
 /**
  * Island modules, from `import.meta.glob('./islands/*.tsx')` (lazy) or with `{ eager: true }`. A glob that also

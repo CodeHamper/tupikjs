@@ -23,3 +23,7 @@ into each prerendered page for the chunks of its islands and what they import; o
 `fieldProps(schema, field)` reads the input attributes of a form field (`type`, `required`, length, range, `pattern`,
 `options`) from the JSON Schema of the schema, and `enhanceForms(root, schema)` validates the forms in the browser
 before the post, marking the invalid fields; the action still validates on the server.
+
+`reportErrors({ dsn })`, from `@tupik/pages/client` and the index, posts the uncaught errors and the unhandled
+rejections of the page to an error collector, as the JSON event of the common error SDKs, authenticated by the public
+key of the DSN; nothing is installed unless it is called, and `errorEndpoint(dsn, endpoint?)` gives the address.

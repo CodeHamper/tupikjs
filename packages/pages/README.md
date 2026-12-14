@@ -409,6 +409,35 @@ client entry ran. Off by default, and the pages are then written exactly as befo
 islands and no `</head>` (a custom `document`) fails the build, naming the page. The list is exported from
 `@tupik/pages` as `islandPreloads(manifest, islands, base?)`.
 
+### Reporting browser errors (`reportErrors`)
+
+`reportErrors` posts the uncaught errors and the unhandled promise rejections of the page to an error collector that
+accepts the JSON event of the common error SDKs. It is opt-in: call it from the client entry only when the build has
+a DSN.
+
+```ts
+// src/client.ts
+import { hydrateIslands, reportErrors } from '@tupik/pages/client';
+
+const dsn = import.meta.env.PUBLIC_ERROS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
+if (dsn) reportErrors({ dsn });
+
+hydrateIslands(import.meta.glob('./islands/*.tsx'));
+```
+
+- The key in a DSN is public by design: it is made to live in the browser, and the collector limits the rate per
+  key and revokes it by rotation. Reading it from a build variable lets you rotate it without a commit. With Vite,
+  add `PUBLIC_` to `envPrefix` (or name the variable `VITE_…`) so that it reaches the client.
+- Without the variable the helper is never called: no listener, no request. `reportErrors({ dsn, enabled: false })`
+  and a call on the server do nothing too. A malformed DSN throws a `TypeError` that names the expected format.
+- Each event is one `POST` to `<host>/api/<projectId>/store/?sentry_key=<key>`, sent without credentials, with the
+  address of the page, the message and `tags.source`; the stack goes as the string the browser gave, in
+  `extra.stacktrace`. No cookies, headers or DOM content are read. An address or a message may still hold personal
+  data: whether to report from a page is your call.
+- A failed request is dropped, without a retry, and never breaks the page. The same message from the same source
+  within two seconds is sent once. `endpoint` replaces the base address (a relay or a self-hosted collector), and
+  the returned function removes the two listeners.
+
 ## Layouts and error pages
 
 ```tsx
@@ -1488,6 +1517,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
 | `tupikImages(options)` / `imageManifest(options)` (`@tupik/pages/images`) | Build only, with `sharp`: sizes of local images and `srcset` copies; `virtual:tupik-pages/images`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
+| `reportErrors(options)` / `errorEndpoint(dsn, endpoint?)` (`@tupik/pages/client`, also the index) | Opt-in report of browser errors to a collector, by a public DSN; `ReportErrorsOptions`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |

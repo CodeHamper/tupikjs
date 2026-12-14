@@ -60,6 +60,8 @@ export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
 export { enhanceForms, fieldProps } from './form.js';
 export type { EnhanceFormsOptions, FieldProps } from './form.js';
+export { errorEndpoint, reportErrors } from './error-report.js';
+export type { ReportErrorsOptions } from './error-report.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
 export type { DocumentParts, GlobalHead, InlineScript, MetaTag, PageAssets, PageHead, RenderOptions, ScriptFile } from './render.js';
 // `RenderOptions.onIslands` hands these over.
