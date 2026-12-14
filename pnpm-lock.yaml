@@ -39,8 +39,8 @@ importers:
         specifier: ^1.6.0
         version: 1.6.0
       '@tupik/pages':
-        specifier: ^0.2.5
-        version: 0.2.5(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^0.7.0
+        version: 0.7.0(preact@10.29.8)(sharp@0.35.5(@types/node@22.20.7))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tupik/schema':
         specifier: ^1.6.0
         version: 1.6.0
@@ -2188,13 +2188,16 @@ packages:
     resolution: {integrity: sha512-/Xj1z8l24RrIy7DBIPDXhvIHrEJEXK0/FZlj9wbhopfBupmDdOnnjHME+s46stdM5H3UpeDfbQ5vgflRYCeD1Q==}
     engines: {node: '>=22.12'}
 
-  '@tupik/pages@0.2.5':
-    resolution: {integrity: sha512-w387Y0QFJTe+CwGwNvqdAV7G0gB8KUwETigF4JqRv1Ve/7pj/M1KEzzYdUX62iCey+W7RsPXhQxWobYiaqQ4Xw==}
+  '@tupik/pages@0.7.0':
+    resolution: {integrity: sha512-KYlnsn8omqSvrlBJ/41RUiiEFnpUpTlohDE1GJxUOAZrnzOHeqIMD9/Wo+XMptbm06qGl5zZX2+qXMq2hUHkOw==}
     engines: {node: '>=22.12'}
     peerDependencies:
       preact: ^10.27.0
+      sharp: '>=0.33'
       vite: '>=7'
     peerDependenciesMeta:
+      sharp:
+        optional: true
       vite:
         optional: true
 
@@ -4756,13 +4759,14 @@ snapshots:
 
   '@tupik/core@1.6.0': {}
 
-  '@tupik/pages@0.2.5(preact@10.29.8)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
+  '@tupik/pages@0.7.0(preact@10.29.8)(sharp@0.35.5(@types/node@22.20.7))(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@tupik/core': 1.6.0
       preact: 10.29.8(preact-render-to-string@6.8.3)
       preact-render-to-string: 6.8.3(preact@10.29.8)
       yaml: 2.9.1
     optionalDependencies:
+      sharp: 0.35.5(@types/node@22.20.7)
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   '@tupik/schema@1.6.0':
