@@ -1,0 +1,40 @@
+export const frontmatter = {
+  title: 'MDX content',
+  description: 'A page written in MDX: Markdown with components, compiled by the build and listed in the same collection.',
+  section: 'Guides',
+  order: 5,
+  updated: '2026-12-13',
+  internalNotes: 'INTERNAL_NOTE_NOT_PUBLIC: this page is the MDX example; keep it small.',
+};
+
+export const Callout = ({ title, children }) => (
+  <div class="alert alert-info">
+    <div>
+      <p class="alert-title">{title}</p>
+      <div class="alert-body">{children}</div>
+    </div>
+  </div>
+);
+
+This page is `src/content/docs/mdx-content.mdx`. It sits in the same collection as the Markdown pages, so it has the
+same frontmatter schema, the same sidebar entry and the same address.
+
+## What is different
+
+`@tupik/pages` has no MDX compiler. The file is compiled by `@mdx-js/rollup`, a plugin in `vite.config.ts`, and the
+collection receives the result: a component and the `frontmatter` exported above.
+
+<Callout title="Components in the text">
+  This box is a component declared in the file. Its title comes from the frontmatter: **{props.data.title}**.
+</Callout>
+
+## What the collection gives back
+
+- `entry.data` is the `frontmatter` export, validated and cut by the schema like any other page.
+- `entry.Content` is the component. The page renders `<Content />` where a Markdown page inserts `entry.html`.
+- `entry.html` and `entry.body` are empty and `entry.toc` is `[]`: there is no Markdown source to read.
+
+## Limits
+
+The search index and the "On this page" list come from `entry.toc`, so an MDX page has no heading rows. The `.md`
+copy of the page carries only its title and description.

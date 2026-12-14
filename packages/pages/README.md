@@ -559,6 +559,57 @@ posts.all(); // the same Collection: every entry already has its html and toc
 - Without `render` the result is the same as `defineCollection`, entry for entry; `defineCollection` itself did not
   change. On Workers the work runs at module start, inside the startup limit: prefer prerendering content pages.
 
+### MDX (compiled by your build)
+
+`@tupik/pages` has no MDX compiler, and it does not need one: `files` also takes a component module,
+`{ default: Component, frontmatter? }`, which is what an MDX plugin emits. The compiler is a dependency of your site.
+
+```sh
+npm install --save-dev @mdx-js/rollup
+```
+
+```ts
+// vite.config.ts
+import mdx from '@mdx-js/rollup';
+
+export default defineConfig({
+  // `jsxImportSource: 'preact'` makes the compiled file call Preact. `mdExtensions: []` keeps the plugin away from
+  // `.md`: by default it compiles those too, and a `?raw` import would then return a component, not the text.
+  plugins: [mdx({ jsxImportSource: 'preact', mdExtensions: [] }), tupikPages()],
+});
+```
+
+```ts
+export const docs = defineCollection({
+  schema,
+  files: {
+    ...import.meta.glob('./docs/*.md', { eager: true, query: '?raw', import: 'default' }),
+    ...import.meta.glob('./docs/*.mdx', { eager: true }), // whole modules: no `query`, no `import`
+  },
+});
+```
+
+```mdx
+export const frontmatter = { title: 'MDX content', date: '2026-12-13' };
+
+# {props.data.title}
+
+<Counter start={3} />
+```
+
+- The `frontmatter` export is validated and cut by `schema` like YAML frontmatter (`draft`, `unknownFields` and
+  `secret` included). MDX reads a `---` block only with `remark-frontmatter` and `remark-mdx-frontmatter`; the plain
+  `export const frontmatter` needs no plugin.
+- The entry has `Content`, a component that renders the file with `data` and `slug` as props, plus the props you
+  pass (`<Content components={{ h2: Heading }} />`). Only component entries have it.
+- Such an entry has no Markdown source: `html` and `body` are `''` and `toc` is `[]`. `render` and `markdown` never
+  run for it, and nothing sanitizes it: MDX is code, so compile only files you trust.
+- A component is not JSON, so it cannot go through page `props`. Send the slug in the props and read
+  `docs.get(slug)?.Content` inside the page component. Islands used in the file hydrate as anywhere else.
+- The detection is a function as the default export; any other object in `files` is still refused.
+
+The `docs` theme of `create-tupik` has a working page (`src/content/docs/mdx-content.mdx`).
+
 ### Data collections and references (`defineData`, `checkReferences`)
 
 `defineData` is `defineCollection` without the Markdown: one JSON or YAML file per entry, for authors, tags,

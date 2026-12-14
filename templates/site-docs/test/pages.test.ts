@@ -42,6 +42,17 @@ describe('docs', () => {
     expect(html).not.toContain(SECRET_MARKER);
   });
 
+  it('renders an MDX page through its component, in the same collection and sidebar', async () => {
+    const response = await makeApp().fetch(new Request('http://localhost/docs/mdx-content'));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<h2>What is different</h2>');
+    expect(html).toContain('<p class="alert-title">Components in the text</p>');
+    expect(html).toContain('<strong>MDX content</strong>');
+    expect(html).toContain('href="/docs/mdx-content"');
+    expect(html).not.toContain(SECRET_MARKER);
+  });
+
   it('serves the Markdown copy of a page without its secret notes', async () => {
     const response = await makeApp().fetch(new Request('http://localhost/docs/installation.md'));
     expect(response.status).toBe(200);

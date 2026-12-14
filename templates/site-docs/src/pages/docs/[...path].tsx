@@ -53,7 +53,7 @@ export default definePage({
       updated: entry.data.updated,
       html: entry.html,
       toc: entry.toc,
-      editHref: SITE.editBase + entry.slug + '.md',
+      editHref: SITE.editBase + entry.slug + (entry.Content === undefined ? '.md' : '.mdx'),
       ...neighbours(slug),
     };
   },
@@ -63,23 +63,29 @@ export default definePage({
     canonical: `${SITE.origin}/docs/${page.slug}`,
     meta: [{ property: 'og:title', content: page.title }],
   }),
-  component: (page) => (
-    <Layout>
-      <div class="container section grid gap-10 lg:grid-cols-4">
-        <Sidebar groups={navGroups()} current={page.slug} />
-        <Article
-          slug={page.slug}
-          title={page.title}
-          description={page.description}
-          section={page.section}
-          updated={page.updated}
-          html={page.html}
-          editHref={page.editHref}
-          prev={page.prev}
-          next={page.next}
-        />
-        <Toc items={page.toc} />
-      </div>
-    </Layout>
-  ),
+  component: (page) => {
+    // An MDX page has a component and no HTML. It cannot travel in the props (they are JSON), so it is read here.
+    const Content = docs.get(page.slug)?.Content;
+    return (
+      <Layout>
+        <div class="container section grid gap-10 lg:grid-cols-4">
+          <Sidebar groups={navGroups()} current={page.slug} />
+          <Article
+            slug={page.slug}
+            title={page.title}
+            description={page.description}
+            section={page.section}
+            updated={page.updated}
+            html={page.html}
+            editHref={page.editHref}
+            prev={page.prev}
+            next={page.next}
+          >
+            {Content === undefined ? undefined : <Content />}
+          </Article>
+          <Toc items={page.toc} />
+        </div>
+      </Layout>
+    );
+  },
 });

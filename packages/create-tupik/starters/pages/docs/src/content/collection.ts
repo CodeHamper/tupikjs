@@ -20,7 +20,12 @@ export const DocSchema = classify(
 
 export const docs = defineCollection({
   schema: DocSchema,
-  files: import.meta.glob('./docs/*.md', { eager: true, query: '?raw', import: 'default' }),
+  // Markdown arrives as text. An `.mdx` file arrives compiled (`@mdx-js/rollup` in vite.config.ts) as a module with
+  // the component and its `frontmatter` export; that entry has `Content` to render and no `html`.
+  files: {
+    ...import.meta.glob('./docs/*.md', { eager: true, query: '?raw', import: 'default' }),
+    ...import.meta.glob('./docs/*.mdx', { eager: true }),
+  },
   unknownFields: 'error',
   render: renderDoc,
 });

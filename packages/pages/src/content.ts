@@ -1,5 +1,7 @@
 import { compileResponseShaper, schemaDataClasses } from '@tupik/core';
 import type { SchemaConverter, StandardSchemaV1 } from '@tupik/core';
+import { h } from 'preact';
+import type { ComponentType } from 'preact';
 import { issueText, slugResolver, typeName } from './collection-files.js';
 import { parseDocument } from './frontmatter.js';
 import { renderMarkdownWithToc } from './markdown.js';
@@ -30,6 +32,12 @@ export interface Entry<TData> {
   readonly body: string;
   /** Headings of the rendered body; ids are always computed, and the HTML uses them unless `headingIds: false`. Empty when a custom `render` returns a string, unless it returns its own `toc`. */
   readonly toc: readonly MarkdownHeading[];
+  /**
+   * Only on an entry that came from a component module (`{ default: Component, frontmatter }`, what an MDX compiler
+   * emits): the component, rendered with the entry's `data` and `slug` plus the props you pass (such as MDX
+   * `components`). Such an entry has no Markdown: `body` and `html` are empty and `toc` is `[]`.
+   */
+  readonly Content?: ComponentType<Record<string, unknown>>;
 }
 
 export interface Collection<TData> {
@@ -54,7 +62,10 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /**
    * `import.meta.glob('./content/blog/*.md', { query: '?raw', import: 'default', eager: true })`. The values are
    * typed `unknown` because that is what the glob returns without a cast; each one must be the text of the file,
-   * and a value that is not a string throws at startup with the file and the type received.
+   * and a value that is not a string throws at startup with the file and the type received. One exception: a
+   * component module, `{ default: Component, frontmatter? }`, as `import.meta.glob('./docs/*.mdx', { eager: true })`
+   * returns with an MDX plugin in the build. Its `frontmatter` export goes through the schema and its component is
+   * the entry's `Content`; `render` and `markdown` do not apply to it.
    */
   readonly files: Readonly<Record<string, unknown>>;
   /**
@@ -109,7 +120,7 @@ function customDocument(value: CustomRender): MarkdownDocument {
 
 type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
 
-const MARKDOWN_EXTENSIONS = ['md', 'markdown'] as const;
+const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mdx'] as const;
 
 function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
   const dateOf = (entry: Entry<unknown>): string | undefined => {
@@ -120,6 +131,29 @@ function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
   const right = dateOf(b);
   if (left !== undefined && right !== undefined && left !== right) return left < right ? 1 : -1;
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
+}
+
+/** One file after parsing: a component module also carries its component. */
+interface ParsedFile {
+  readonly data: Record<string, unknown>;
+  readonly body: string;
+  readonly slug: string;
+  readonly component?: ComponentType<Record<string, unknown>>;
+}
+
+/** A component module (`{ default: Component, frontmatter? }`), as an MDX file imported through its compiler. */
+function componentModule(value: unknown): { readonly default: ComponentType<Record<string, unknown>>; readonly frontmatter?: unknown } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  return typeof (value as { default?: unknown }).default === 'function' ? (value as { default: ComponentType<Record<string, unknown>>; frontmatter?: unknown }) : undefined;
+}
+
+/** The `frontmatter` export of a component module as the data the schema validates; absent means no fields. */
+function exportedFrontmatter(file: string, value: unknown): Record<string, unknown> {
+  if (value === undefined) return {};
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(`content: "${file}": the \`frontmatter\` export must be an object, got ${typeName(value)}`);
+  }
+  return { ...value };
 }
 
 /** What both collection builders share: the checks made once and the steps of one file, in order. */
@@ -142,20 +176,26 @@ function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<Collecti
   const slugOf = slugResolver('content', MARKDOWN_EXTENSIONS, options.slug, options.base);
   return {
     entries,
-    /** Frontmatter, body and slug of one file; undefined for a draft the collection leaves out. */
-    parse(file: string, source: unknown): { readonly data: Record<string, unknown>; readonly body: string; readonly slug: string } | undefined {
-      if (typeof source !== 'string') {
+    /** Frontmatter, body and slug of one file (and the component of a component module); undefined for a draft the collection leaves out. */
+    parse(file: string, source: unknown): ParsedFile | undefined {
+      const component = componentModule(source);
+      if (typeof source !== 'string' && component === undefined) {
         throw new Error(
           `content: "${file}" must be the text of the file (a string), got ${typeName(source)}; ` +
             "load the files with import.meta.glob(pattern, { query: '?raw', import: 'default', eager: true })",
         );
       }
-      const { data, body } = parseDocument(source, file);
+      const { data, body } = component === undefined ? parseDocument(source as string, file) : { data: exportedFrontmatter(file, component.frontmatter), body: '' };
       const slug = slugOf(file, data);
       if (slugs.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
       slugs.add(slug);
       if (data['draft'] === true && options.drafts !== true) return undefined;
-      return { data, body, slug };
+      return component === undefined ? { data, body, slug } : { data, body, slug, component: component.default };
+    },
+    /** Stores the entry of a component module: no Markdown, and `Content` renders the component with the entry data. */
+    setComponent(slug: string, data: OutputOf<TSchema>, component: ComponentType<Record<string, unknown>>): void {
+      const Content = (props: Record<string, unknown>) => h(component, { data, slug, ...props });
+      entries.set(slug, { slug, data, body: '', html: '', toc: [], Content });
     },
     /** The validated frontmatter cut to the schema. */
     cut(file: string, data: Record<string, unknown>, result: StandardSchemaV1.Result<unknown>): OutputOf<TSchema> {
@@ -197,6 +237,10 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
     const result = options.schema['~standard'].validate(data);
     if (result instanceof Promise) throw new Error(`${file}: the schema validates asynchronously; use a synchronous schema`);
     const entryData = plan.cut(file, data, result);
+    if (parsed.component !== undefined) {
+      plan.setComponent(slug, entryData, parsed.component);
+      continue;
+    }
     const document =
       render !== undefined
         ? customDocument(render(body, { slug, data: entryData }))
@@ -238,6 +282,10 @@ export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(op
     if (parsed === undefined) continue;
     const { data, body, slug } = parsed;
     const entryData = plan.cut(file, data, await options.schema['~standard'].validate(data));
+    if (parsed.component !== undefined) {
+      plan.setComponent(slug, entryData, parsed.component);
+      continue;
+    }
     let document: MarkdownDocument;
     if (render === undefined) {
       document = renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });

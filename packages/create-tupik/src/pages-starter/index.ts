@@ -19,6 +19,8 @@ export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
  */
 export const PAGES_RANGE = '^0.4.0';
 export const UI_RANGE = '^0.1.8';
+/** The MDX compiler plugin of the `docs` theme. */
+export const MDX_RANGE = '^3.1.1';
 
 export function isPagesTheme(value: string): value is PagesTheme {
   return (PAGES_THEMES as readonly string[]).includes(value);
@@ -78,6 +80,8 @@ function packageJson(name: string, theme: PagesTheme): string {
       zod: '^4.6.7',
     },
     devDependencies: {
+      // The docs theme has one MDX page; the compiler is a build dependency of the site, not of @tupik/pages.
+      ...(theme === 'docs' ? { '@mdx-js/rollup': MDX_RANGE } : {}),
       '@types/node': '^22.0.0',
       tsx: '^4.23.15',
       typescript: '^5.6.0',
