@@ -1168,8 +1168,8 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `server` | `'src/server.ts'` | Server entry (default `{ fetch }`). |
 | `client` | `'src/client.ts'` | Client entry (island hydration). |
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
-| `target` | `'node'` | `'node'` or `'workers'` server build. |
-| `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `target` | `'node'` | `'node'` or `'workers'` server build, or `'static'` for a site with no server (see [Static hosting](#static-hosting-target-static)). |
+| `prerender` | `target !== 'workers'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
 | `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
 | `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
@@ -1289,6 +1289,19 @@ Each budget is a whole number of bytes for one page; a kind left out has no limi
 without islands. Pages the build does not render (no `prerender`) are not measured.
 
 ## Deployment
+
+### Static hosting (`target: 'static'`)
+
+For a site where every page is prerendered, `tupikPages({ target: 'static' })` makes the build prove it and leave
+only files:
+
+- The build **fails** when a page does not declare `prerender`, listing each one (`/account (/pages/account.tsx)`),
+  and when a prerendered page takes a form post (`action` or `actions`), since nothing would answer it.
+- After the prerender `dist/server` is removed: `dist/client` is the whole site, ready for any static host. The
+  server bundle is still built first, and runs once in Node to render the pages.
+- `prerender` is always on, and `prerender: false` is refused. The audit manifest and `budgets` work as in any build.
+- Only the pages of `createPages` are checked. A route you register on the app yourself is served only if
+  `staticPaths` lists it; `redirects` and `headers` become `_redirects` and `_headers`, which the host must support.
 
 ### Node.js
 
