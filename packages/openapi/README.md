@@ -33,7 +33,8 @@ What the document gets from each route's metadata:
   `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`; `routeSecurity` still overrides).
 - `x-access` with the access kind (`public`, `authenticated`, `policy`, `owner`).
 - `x-data-class` on every field classified with `classify` (`pii`, `health`, `secret`), also when the response is a
-  derived schema (`z.array(User)`, `User.pick(...)`, nesting): the class lives on the field schema.
+  derived schema (`s.array(User)`, a spread of `User.entries`, nesting; `z.array(User)` and `User.pick(...)` with Zod):
+  the class lives on the field schema.
   A `secret` field loses its `default`, `examples` and `example` values, so a sample secret never reaches the document.
 - `application/problem+json` responses for the route's `errors` and its access denials (401/403/404), with a
   `code` enum per status.
@@ -70,11 +71,11 @@ the report as a `note` with `accepted`, the text report prints `accepted: <reaso
 suppressed in source:
 
 ```ts
-import { classify, createModule } from '@tupik/core';
+import { createModule } from '@tupik/core';
 import { acceptAudit } from '@tupik/openapi';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const SignUp = classify(z.object({ email: z.string(), password: z.string() }), { email: 'pii', password: 'secret' });
+const SignUp = s.object({ email: s.string().pii(), password: s.string().secret() });
 
 createModule('/auth').post('/sign-up', {
   access: 'public',

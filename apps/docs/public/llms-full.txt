@@ -1404,7 +1404,9 @@ the route does not compile and `register` throws. Handlers may return a `Respons
 or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`/`ctx.setCookie`/`ctx.fail`.
 
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
-`noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare `schema: { params: z.object({ id: z.string() }) }` to get a validated `string`.
+`noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
+`schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
+such as Zod or Valibot) to get a validated `string`.
 
 ## Security notes
 
@@ -1430,26 +1432,27 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 ## Data classes
 
 `classify` marks how sensitive a field is. The class lives on the field schema, not on the object, so every schema
-built from it keeps it: `z.array(User)`, `.extend()`, `.pick()`, `.omit()`, `.partial()`, `.optional()`, nesting,
-unions, intersections and pipes (Zod 4 and Valibot). A JSON Schema node may carry `'x-data-class': 'pii'` (also behind
-a local `$ref`).
+built from it keeps it: an array, a spread of the entries, `.optional()`, nesting and unions with the builders of
+`@tupik/schema/builders`; `z.array(User)`, `.extend()`, `.pick()`, `.omit()`, `.partial()`, intersections and pipes
+with Zod 4 and Valibot. A JSON Schema node may carry `'x-data-class': 'pii'` (also behind a local `$ref`).
 
 ```ts
 import { classify, schemaDataClasses } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const User = classify(z.object({ id: z.string(), email: z.string(), passwordHash: z.string() }), {
-  email: 'pii',
-  passwordHash: 'secret',
-});
-const PublicUser = User.omit({ passwordHash: true });
-schemaDataClasses(z.array(PublicUser)); // { pii: ['email'] }
+// The builders mark a field with `.pii()` and `.secret()`, which call `classify` for you.
+const User = s.object({ id: s.string(), email: s.string().pii(), passwordHash: s.string().secret() });
+const PublicUser = s.object({ id: User.entries.id, email: User.entries.email });
+schemaDataClasses(s.array(PublicUser)); // { pii: ['email'] }
 
-// One field, marked directly.
-const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') });
+// One field, marked directly: the way to set `health`, and to mark a field of any other library.
+const Chart = s.object({ name: s.string(), diagnosis: classify(s.string(), 'health') });
 ```
 
-Dictionaries are walked too: Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
+`classify` takes any Standard Schema v1, so a schema from a validator library is marked by field name:
+`classify(z.object({ email: z.string(), passwordHash: z.string() }), { email: 'pii', passwordHash: 'secret' })`.
+
+Dictionaries are walked too: the builders' `s.record`, Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
 `v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
 segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
 
@@ -2488,7 +2491,8 @@ What the document gets from each route's metadata:
   `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`; `routeSecurity` still overrides).
 - `x-access` with the access kind (`public`, `authenticated`, `policy`, `owner`).
 - `x-data-class` on every field classified with `classify` (`pii`, `health`, `secret`), also when the response is a
-  derived schema (`z.array(User)`, `User.pick(...)`, nesting): the class lives on the field schema.
+  derived schema (`s.array(User)`, a spread of `User.entries`, nesting; `z.array(User)` and `User.pick(...)` with Zod):
+  the class lives on the field schema.
   A `secret` field loses its `default`, `examples` and `example` values, so a sample secret never reaches the document.
 - `application/problem+json` responses for the route's `errors` and its access denials (401/403/404), with a
   `code` enum per status.
@@ -2525,11 +2529,11 @@ the report as a `note` with `accepted`, the text report prints `accepted: <reaso
 suppressed in source:
 
 ```ts
-import { classify, createModule } from '@tupik/core';
+import { createModule } from '@tupik/core';
 import { acceptAudit } from '@tupik/openapi';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const SignUp = classify(z.object({ email: z.string(), password: z.string() }), { email: 'pii', password: 'secret' });
+const SignUp = s.object({ email: s.string().pii(), password: s.string().secret() });
 
 createModule('/auth').post('/sign-up', {
   access: 'public',
@@ -2617,20 +2621,17 @@ export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('se
   .notFound(pages.notFound);
 ```
 
-Schemas are any Standard Schema. The examples in this file use Zod; the builders of `@tupik/schema/builders`
-(`s.object({ id: s.string() })`, with `.secret()` and `.pii()` on a field) do the same with no validator library,
-and are what the `create-tupik` themes use.
+The examples in this file build their schemas with `@tupik/schema/builders` (`import * as s`), a small closed set
+with no validator library behind it, and what the `create-tupik` themes use. Schemas are any Standard Schema v1, so
+Zod, Valibot and others work the same way: use one where a field needs a `refine` or a `transform`, which the builders
+leave out.
 
 ```tsx
 // src/pages/users/[id].tsx
-import { classify } from '@tupik/core';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const Props = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string(), passwordHash: z.string() }),
-  { email: 'pii', passwordHash: 'secret' },
-);
+const Props = s.object({ id: s.string(), name: s.string(), email: s.string().pii(), passwordHash: s.string().secret() });
 
 export default definePage({
   access: 'authenticated',
@@ -2672,9 +2673,11 @@ definePage({
 ```
 
 - A page **without** `load` is static; it must not declare `props`.
-- `props` uses any **Standard Schema v1** (Zod, Valibot, …); pass `schemaConverter` for schemas without JSON Schema.
-- Cutting: undeclared fields are dropped; `secret` fields are removed; `classify(schema, { field: 'pii' | 'secret' })`
-  marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
+- `props` uses any **Standard Schema v1** (the builders, Zod, Valibot, …); pass `schemaConverter` for schemas without
+  JSON Schema.
+- Cutting: undeclared fields are dropped; `secret` fields are removed. `.secret()` and `.pii()` on a builder field
+  mark it, and so does `classify(schema, { field: 'pii' | 'secret' })` from `@tupik/core` for any schema. `dev: true`
+  validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
 ### Page cache
@@ -3009,7 +3012,7 @@ export default defineLayout(Main, {
 ## Forms
 
 ```tsx
-const SignIn = classify(z.object({ email: z.email(), password: z.string().min(8) }), { password: 'secret' });
+const SignIn = s.object({ email: s.string({ format: 'email' }), password: s.string({ min: 8 }).secret() });
 
 export default definePage({
   access: 'public',
@@ -3201,7 +3204,7 @@ The locale reaches the code in three places:
 ```tsx
 export default definePage({
   access: 'public',
-  props: z.object({ text: z.string() }),
+  props: s.object({ text: s.string() }),
   load: (ctx) => ({ text: TEXT[ctx.params.locale as 'en' | 'pt'] }), // loaders and actions: a route parameter
   component: ({ text, locale }) => <h1 lang={locale}>{text}</h1>, // components: the `locale` prop
 });
@@ -3287,7 +3290,7 @@ the props it received with their data class (`pii`, `health`, …) and the top-l
 
 ```ts
 export const posts = defineCollection({
-  schema: classify(z.object({ title: z.string(), date: z.string(), reviewer: z.string() }), { reviewer: 'secret' }),
+  schema: s.object({ title: s.string(), date: s.string(), reviewer: s.string().secret() }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
 posts.all(); // [{ slug, data, body, html, toc }]; posts.get('hello')
@@ -3409,7 +3412,7 @@ navigation or anything else that is not a document. Each entry is `{ slug, data 
 import { checkReferences, defineCollection, defineData } from '@tupik/pages/content';
 
 export const authors = defineData({
-  schema: z.object({ name: z.string(), url: z.string().optional() }), // optional: any Standard Schema
+  schema: s.object({ name: s.string(), url: s.string().optional() }), // optional: any Standard Schema
   files: import.meta.glob('./data/authors/*.json', { eager: true, import: 'default' }),
 });
 authors.all(); // [{ slug, data }], sorted by slug; authors.get('ana')
@@ -3675,7 +3678,7 @@ import rehypeStringify from 'rehype-stringify';
 import { remarkPronunciation } from './remark-pronunciation.js'; // your plugin, takes { words: Record<string, string> }
 
 export const lessons = defineCollection({
-  schema, // pronuncia: z.record(z.string(), z.string()) among its fields
+  schema, // pronuncia: s.record(s.string()) among its fields
   files,
   render: (body, { data }) => ({
     html: String(
@@ -4187,7 +4190,8 @@ MIT
 [Standard Schema v1](https://standardschema.dev) integration for **Tupik**: validate route input with any
 compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json`
 responses, and compile fast JSON serializers. The main module bundles no validator; the `@tupik/schema/builders`
-subpath is an opt-in, small set of schema builders for projects that do not want a validator library.
+subpath is a small set of schema builders, the recommended path for a project that does not want to bring a
+validator library.
 
 Documentation: [tupik.org/docs/schema](https://tupik.org/docs/schema/)
 
@@ -4198,6 +4202,24 @@ npm install @tupik/schema @tupik/core
 ```
 
 ## Usage
+
+The shortest path is the builders: typed schemas with nothing else to install (see [Builders](#builders-opt-in)).
+
+```ts
+import { createModule } from '@tupik/core';
+import * as s from '@tupik/schema/builders';
+
+const NewTodo = s.object({ title: s.string({ min: 1, max: 200 }), done: s.boolean().default(false) });
+type NewTodo = s.Infer<typeof NewTodo>; // { title: string; done: boolean }
+
+createModule('/todos').post('/', {
+  access: 'authenticated',
+  schema: { body: NewTodo },
+  handler: (ctx) => ctx.status(201).json(ctx.body), // an invalid body is a 400 problem+json before the handler
+});
+```
+
+The main module works with a schema of any library:
 
 ```ts
 import { isStandardSchema, validateSchema } from '@tupik/schema';
@@ -4280,7 +4302,9 @@ Every node is a synchronous Standard Schema v1 (vendor `tupik`) that exposes its
 - `format: 'url'` accepts `http:` and `https:` URLs.
 - There is no `.extend()`: spread the entries, `s.object({ ...Summary.entries, html: s.string() })`.
 - A field may be any synchronous Standard Schema, so a Zod schema with a transform can live inside an `s.object`
-  and a project can move one file at a time. A field that validates asynchronously throws.
+  and a project can move one file at a time. A field that validates asynchronously throws. A field of another
+  library is never listed as `required` in the JSON Schema of the object (the builders do not run it to find out):
+  when the OpenAPI document or the route contract must say it is required, keep that whole object in its library.
 - Validation stops collecting after 100 issues.
 
 Not included, on purpose: `transform`, `pipe`, asynchronous `refine`, `discriminatedUnion`, `lazy`, `tuple`,
@@ -4312,10 +4336,10 @@ npm install -D @tupik/testing
 
 ```ts
 import { createApp, createModule } from '@tupik/core';
+import * as s from '@tupik/schema/builders';
 import { createTestApp } from '@tupik/testing';
-import { z } from 'zod';
 
-const TodoInput = z.object({ title: z.string().min(1) });
+const TodoInput = s.object({ title: s.string({ min: 1 }) });
 
 const app = createApp().register(
   createModule('/todos').post('/', {
@@ -5225,9 +5249,9 @@ The same `hono` export runs on Cloudflare Workers, Bun or Deno. The module expor
 
 import { createApp, createModule } from '@tupik/core';
 import { honoAuthenticate, toHono } from '@tupik/hono';
+import * as s from '@tupik/schema/builders';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { z } from 'zod';
 
 export interface User {
   id: string;
@@ -5252,12 +5276,12 @@ const INVOICES = [
   { id: 'inv-2', ownerId: 'bia', totalCents: 4_500 },
 ] as const satisfies readonly { id: string; ownerId: string; totalCents: number }[];
 
-const Invoice = z.object({ id: z.string(), totalCents: z.number() });
+const Invoice = s.object({ id: s.string(), totalCents: s.number() });
 
 // The route moved to Tupik: `owner` turns someone else's invoice into a 404 (BOLA).
 const invoices = createModule('/invoices').get('/:id', {
   access: { owner: (ctx) => INVOICES.find((invoice) => invoice.id === ctx.params.id)?.ownerId },
-  schema: { params: z.object({ id: z.string().max(32) }), response: { 200: Invoice } },
+  schema: { params: s.object({ id: s.string({ max: 32 }) }), response: { 200: Invoice } },
   handler: (ctx) => INVOICES.find((invoice) => invoice.id === ctx.params.id),
 });
 
@@ -5303,8 +5327,8 @@ pnpm start          # REST on http://127.0.0.1:3000, MCP on POST /mcp
 pnpm check
 ```
 
-Classes live on the field schemas, so the list route's `z.array(Patient)` drops the same fields without a
-`classify` of its own (the same holds for `.extend`, `.pick`, `.partial`, nesting and unions).
+Classes live on the field schemas, so the list route's `s.array(Patient)` drops the same fields without a
+`classify` of its own (the same holds for a spread of `Patient.entries`, nesting and unions).
 
 ## Audit
 
@@ -5317,7 +5341,7 @@ they are authenticated and owner checked. Record purpose and legal basis with `t
 
 import { classify, createApp, createModule } from '@tupik/core';
 import { createMcpServer } from '@tupik/mcp';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Doctor {
   id: string;
@@ -5329,9 +5353,10 @@ declare module '@tupik/core' {
   }
 }
 
-// The classes live on the fields, so `z.array(Patient)` below (and any `.extend`/`.pick`) keeps them.
-const Patient = classify(z.object({ id: z.string(), name: z.string(), email: z.string(), diagnosis: z.string() }), { email: 'pii', diagnosis: 'health' });
-type Patient = z.infer<typeof Patient>;
+// The classes live on the fields, so `s.array(Patient)` below (and a spread of `Patient.entries`) keeps them.
+// `.pii()` and `.secret()` are builder methods; `health` is set with `classify`.
+const Patient = s.object({ id: s.string(), name: s.string(), email: s.string().pii(), diagnosis: classify(s.string(), 'health') });
+type Patient = s.Infer<typeof Patient>;
 
 const PATIENTS: readonly (Patient & { doctorId: string })[] = [
   { id: 'p1', name: 'Ana', email: 'ana@example.com', diagnosis: 'asthma', doctorId: 'dr-costa' },
@@ -5343,14 +5368,14 @@ const PATIENTS: readonly (Patient & { doctorId: string })[] = [
 const DOCTORS = new Set(['dr-costa', 'dr-lima']);
 
 const findPatient = (id: string) => PATIENTS.find((patient) => patient.id === id);
-const PatientParams = z.object({ id: z.string().max(32) });
+const PatientParams = s.object({ id: s.string({ max: 32 }) });
 const ownedPatient = { owner: (ctx: { params: { id: string } }) => findPatient(ctx.params.id)?.doctorId };
 
 const patients = createModule('/patients')
   .get('/', {
     access: 'authenticated',
     tags: ['mcp'],
-    schema: { response: { 200: z.array(Patient) } },
+    schema: { response: { 200: s.array(Patient) } },
     handler: (ctx) => PATIENTS.filter((patient) => patient.doctorId === ctx.principal.id),
   })
   .get('/:id', {
@@ -5419,7 +5444,7 @@ declares `access: { owner }` instead (see `mcp-server` and `saas-workers-d1`).
 <!-- source: examples/minimal/src/app.ts -->
 
 import { createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface User {
   id: string;
@@ -5432,8 +5457,8 @@ declare module '@tupik/core' {
   }
 }
 
-const Book = z.object({ id: z.string(), title: z.string(), author: z.string() });
-type Book = z.infer<typeof Book>;
+const Book = s.object({ id: s.string(), title: s.string(), author: s.string() });
+type Book = s.Infer<typeof Book>;
 
 const BOOKS: readonly Book[] = [
   { id: 'b1', title: 'Dom Casmurro', author: 'Machado de Assis' },
@@ -5453,11 +5478,11 @@ const errors = defineErrors({
 
 const catalog = createModule('/books', { access: 'public' })
   .get('/', {
-    schema: { query: z.object({ author: z.string().max(100).optional() }), response: { 200: z.array(Book) } },
+    schema: { query: s.object({ author: s.string({ max: 100 }).optional() }), response: { 200: s.array(Book) } },
     handler: (ctx) => BOOKS.filter((book) => ctx.query.author === undefined || book.author === ctx.query.author),
   })
   .get('/:id', {
-    schema: { params: z.object({ id: z.string().max(20) }), response: { 200: Book } },
+    schema: { params: s.object({ id: s.string({ max: 20 }) }), response: { 200: Book } },
     errors: [errors.BOOK_NOT_FOUND],
     handler: (ctx) => BOOKS.find((book) => book.id === ctx.params.id) ?? ctx.fail('BOOK_NOT_FOUND'),
   });
@@ -5596,6 +5621,7 @@ findings`.
 import { createApp, createModule } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
 import { upgradeWebSocket } from '@tupik/node';
+import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 import { createHub } from './hub.js';
 import type { ChatEvent, Hub } from './hub.js';
@@ -5618,6 +5644,7 @@ export function userOf(request: Request): User | null {
   return token === undefined ? null : (USERS_BY_BEARER[token] ?? null);
 }
 
+// Zod for the message text and the body that holds it: `trim()` changes the value, and the builders never transform.
 export const MessageText = z.string().trim().min(1).max(500);
 
 const encoder = new TextEncoder();
@@ -5636,7 +5663,7 @@ export function createRealtimeApp(options: RealtimeOptions = {}) {
   const realtime = createModule('', { access: 'authenticated' })
     // Server-Sent Events: replays what the client missed (`Last-Event-ID`), then streams live events.
     .get('/events', {
-      schema: { headers: z.object({ 'last-event-id': z.coerce.number().int().min(0).default(0) }) },
+      schema: { headers: s.object({ 'last-event-id': s.number({ coerce: true, int: true, min: 0, max: Number.MAX_SAFE_INTEGER }).default(0) }) },
       handler: (ctx) => {
         let unsubscribe = (): void => {};
         const stream = new ReadableStream<Uint8Array>({
@@ -5887,7 +5914,7 @@ import { createApp, createModule } from '@tupik/core';
 import type { TupikContext } from '@tupik/core';
 import { apiKey, idempotency, rateLimit, webhookSignature } from '@tupik/middleware';
 import type { ApiKeyRecord, TtlStore } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Merchant {
   id: string;
@@ -5916,9 +5943,9 @@ export interface WebhooksConfig {
   onEvent: (event: WebhookEvent) => void | Promise<void>;
 }
 
-const GithubHeaders = z.object({ 'x-github-event': z.string().max(64), 'x-github-delivery': z.string().max(64) });
-const StripeEvent = z.object({ id: z.string().max(255), type: z.string().max(255) });
-const RefundRequest = z.object({ orderId: z.string().max(64), amountCents: z.number().int().positive() });
+const GithubHeaders = s.object({ 'x-github-event': s.string({ max: 64 }), 'x-github-delivery': s.string({ max: 64 }) });
+const StripeEvent = s.object({ id: s.string({ max: 255 }), type: s.string({ max: 255 }) });
+const RefundRequest = s.object({ orderId: s.string({ max: 64 }), amountCents: s.number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }) });
 
 export function createWebhooksApp(config: WebhooksConfig) {
   const github = createModule('/webhooks/github', { access: 'public' })

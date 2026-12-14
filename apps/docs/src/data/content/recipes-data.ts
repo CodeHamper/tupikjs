@@ -73,6 +73,10 @@ const validators: ContentGuide = {
         'Zod, Valibot and ArkType implement Standard Schema v1, so they go straight into <code>schema: { body, query, params, headers, response }</code>. <code>ctx.body</code> gets the output type of the schema. Without a <code>params</code> schema, <code>ctx.params</code> is a <code>Record&lt;string, string&gt;</code>.',
         'Zod, Valibot e ArkType implementam Standard Schema v1, então entram direto em <code>schema: { body, query, params, headers, response }</code>. O <code>ctx.body</code> recebe o tipo de saída do schema. Sem schema de <code>params</code>, <code>ctx.params</code> é um <code>Record&lt;string, string&gt;</code>.',
       ),
+      p(
+        'A project with no validator library does not need this recipe: the builders of <code>@tupik/schema/builders</code> (<code>s.object</code>, <code>s.string</code>, <code>.pii()</code>, <code>.secret()</code>) are Standard Schema too, expose their own JSON Schema and need no converter. Use Zod or Valibot for schemas you already have, and where a field needs a <code>refine</code> or a <code>transform</code>, which the builders leave out.',
+        'Um projeto sem biblioteca de validação não precisa desta receita: os builders do <code>@tupik/schema/builders</code> (<code>s.object</code>, <code>s.string</code>, <code>.pii()</code>, <code>.secret()</code>) também são Standard Schema, expõem o próprio JSON Schema e dispensam conversor. Use Zod ou Valibot para os schemas que você já tem e onde um campo precisa de <code>refine</code> ou <code>transform</code>, que os builders deixam de fora.',
+      ),
     ),
     section(
       l('Classify the fields', 'Classificar os campos'),
@@ -84,8 +88,8 @@ const validators: ContentGuide = {
     section(
       l('JSON Schema', 'JSON Schema'),
       p(
-        'Response shaping (<code>response: \'strip\'</code>, the default) needs the field list of the response schema. Tupik first reads the JSON Schema the schema exposes itself (a <code>jsonSchema</code> property or Standard JSON Schema in <code>~standard.jsonSchema</code>, which Zod 4 has), then <code>createApp({ schemaConverter })</code>. For a schema with neither, pass <code>classify(schema, classes, { fields: [...] })</code>.',
-        'O corte da resposta (<code>response: \'strip\'</code>, o padrão) precisa da lista de campos do schema de resposta. O Tupik lê primeiro o JSON Schema que o próprio schema expõe (uma propriedade <code>jsonSchema</code> ou Standard JSON Schema em <code>~standard.jsonSchema</code>, que o Zod 4 tem) e depois o <code>createApp({ schemaConverter })</code>. Para um schema sem nenhum dos dois, passe <code>classify(schema, classes, { fields: [...] })</code>.',
+        'Response shaping (<code>response: \'strip\'</code>, the default) needs the field list of the response schema. Tupik first reads the JSON Schema the schema exposes itself (a <code>jsonSchema</code> property or Standard JSON Schema in <code>~standard.jsonSchema</code>, which Zod 4 and the builders have), then <code>createApp({ schemaConverter })</code>. For a schema with neither, pass <code>classify(schema, classes, { fields: [...] })</code>.',
+        'O corte da resposta (<code>response: \'strip\'</code>, o padrão) precisa da lista de campos do schema de resposta. O Tupik lê primeiro o JSON Schema que o próprio schema expõe (uma propriedade <code>jsonSchema</code> ou Standard JSON Schema em <code>~standard.jsonSchema</code>, que o Zod 4 e os builders têm) e depois o <code>createApp({ schemaConverter })</code>. Para um schema sem nenhum dos dois, passe <code>classify(schema, classes, { fields: [...] })</code>.',
       ),
       p(
         '<code>generateOpenApiDocument</code> uses its <code>schemaConverter</code> first and the schema\'s own JSON Schema otherwise. Without either it throws (<code>onMissingConverter: \'warn\'</code> emits <code>{}</code> instead). When you mix libraries, pick the converter by <code>~standard.vendor</code>, as below.',

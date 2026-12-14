@@ -36,8 +36,8 @@ export const performanceGuide: ContentGuide = {
     section(
       l('Synchronous validation and precompiled validators', 'Validação síncrona e validadores pré-compilados'),
       p(
-        'When every <code>~standard.validate</code> returns synchronously, validation runs without an <code>await</code>. Zod, Valibot and ArkType are already Standard Schema. For validators compiled ahead of time, <code>@tupik/schema</code> has thin adapters that do not depend on the libraries:',
-        'Quando todo <code>~standard.validate</code> devolve de forma síncrona, a validação roda sem <code>await</code>. Zod, Valibot e ArkType já são Standard Schema. Para validadores compilados antes, o <code>@tupik/schema</code> tem adaptadores finos que não dependem das bibliotecas:',
+        'When every <code>~standard.validate</code> returns synchronously, validation runs without an <code>await</code>. The builders of <code>@tupik/schema/builders</code> always validate synchronously; Zod, Valibot and ArkType are already Standard Schema. For validators compiled ahead of time, <code>@tupik/schema</code> has thin adapters that do not depend on the libraries:',
+        'Quando todo <code>~standard.validate</code> devolve de forma síncrona, a validação roda sem <code>await</code>. Os builders do <code>@tupik/schema/builders</code> sempre validam de forma síncrona; Zod, Valibot e ArkType já são Standard Schema. Para validadores compilados antes, o <code>@tupik/schema</code> tem adaptadores finos que não dependem das bibliotecas:',
       ),
       code(precompiled, 'items.ts'),
       p(

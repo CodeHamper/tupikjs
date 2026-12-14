@@ -49,7 +49,9 @@ the route does not compile and `register` throws. Handlers may return a `Respons
 or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`/`ctx.setCookie`/`ctx.fail`.
 
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
-`noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare `schema: { params: z.object({ id: z.string() }) }` to get a validated `string`.
+`noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
+`schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
+such as Zod or Valibot) to get a validated `string`.
 
 ## Security notes
 
@@ -75,26 +77,27 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 ## Data classes
 
 `classify` marks how sensitive a field is. The class lives on the field schema, not on the object, so every schema
-built from it keeps it: `z.array(User)`, `.extend()`, `.pick()`, `.omit()`, `.partial()`, `.optional()`, nesting,
-unions, intersections and pipes (Zod 4 and Valibot). A JSON Schema node may carry `'x-data-class': 'pii'` (also behind
-a local `$ref`).
+built from it keeps it: an array, a spread of the entries, `.optional()`, nesting and unions with the builders of
+`@tupik/schema/builders`; `z.array(User)`, `.extend()`, `.pick()`, `.omit()`, `.partial()`, intersections and pipes
+with Zod 4 and Valibot. A JSON Schema node may carry `'x-data-class': 'pii'` (also behind a local `$ref`).
 
 ```ts
 import { classify, schemaDataClasses } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const User = classify(z.object({ id: z.string(), email: z.string(), passwordHash: z.string() }), {
-  email: 'pii',
-  passwordHash: 'secret',
-});
-const PublicUser = User.omit({ passwordHash: true });
-schemaDataClasses(z.array(PublicUser)); // { pii: ['email'] }
+// The builders mark a field with `.pii()` and `.secret()`, which call `classify` for you.
+const User = s.object({ id: s.string(), email: s.string().pii(), passwordHash: s.string().secret() });
+const PublicUser = s.object({ id: User.entries.id, email: User.entries.email });
+schemaDataClasses(s.array(PublicUser)); // { pii: ['email'] }
 
-// One field, marked directly.
-const Contact = z.object({ name: z.string(), phone: classify(z.string(), 'pii') });
+// One field, marked directly: the way to set `health`, and to mark a field of any other library.
+const Chart = s.object({ name: s.string(), diagnosis: classify(s.string(), 'health') });
 ```
 
-Dictionaries are walked too: Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
+`classify` takes any Standard Schema v1, so a schema from a validator library is marked by field name:
+`classify(z.object({ email: z.string(), passwordHash: z.string() }), { email: 'pii', passwordHash: 'secret' })`.
+
+Dictionaries are walked too: the builders' `s.record`, Zod `z.record`, `z.map`, `z.set`, `z.object().catchall()`, Valibot `v.record`, `v.map`,
 `v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
 segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
 
