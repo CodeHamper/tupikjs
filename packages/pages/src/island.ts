@@ -1,6 +1,7 @@
 import { createContext, h } from 'preact';
 import type { ComponentType, FunctionComponent } from 'preact';
 import { useContext } from 'preact/hooks';
+import type { IslandUse } from './audit.js';
 
 /** Tag that wraps an island in the HTML; `display: contents` keeps it out of the layout. */
 export const ISLAND_TAG = 'tupik-island';
@@ -30,16 +31,22 @@ const RenderingIsland = createContext<string | undefined>(undefined);
 
 /** Collects the islands one render produced, so a page without any ships no JavaScript. */
 let collector: Set<string> | undefined;
+/** Every island of that render with its props, in render order, for the audit of what reaches the browser. */
+let uses: IslandUse[] | undefined;
 
-/** Runs `render` and returns its output with the names of the islands it rendered. */
-export function collectIslands<T>(render: () => T): { result: T; islands: ReadonlySet<string> } {
+/** Runs `render` and returns its output with the names of the islands it rendered and the props each one took. */
+export function collectIslands<T>(render: () => T): { result: T; islands: ReadonlySet<string>; uses: readonly IslandUse[] } {
   const previous = collector;
+  const previousUses = uses;
   const islands = new Set<string>();
+  const rendered: IslandUse[] = [];
   collector = islands;
+  uses = rendered;
   try {
-    return { result: render(), islands };
+    return { result: render(), islands, uses: rendered };
   } finally {
     collector = previous;
+    uses = previousUses;
   }
 }
 
@@ -64,6 +71,7 @@ export function island<P extends object>(name: string, component: ComponentType<
       throw new Error(`island "${name}" is rendered inside island "${outer}"; nested islands cannot hydrate, render "${name}" next to it or use its plain component`);
     }
     collector?.add(name);
+    uses?.push({ name, props });
     const attributes = { 'data-island': name, 'data-props': serializeProps(name, props), ...timing };
     // Client-only: the component never runs here, so it may read `window` at render; the client mounts it.
     if (hydrate === 'only') return h(ISLAND_TAG, attributes);

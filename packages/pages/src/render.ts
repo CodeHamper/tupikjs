@@ -1,6 +1,7 @@
 import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { renderToString } from 'preact-render-to-string';
+import type { IslandUse } from './audit.js';
 import { collectIslands, ISLAND_TAG } from './island.js';
 import { speculationRules } from './prefetch.js';
 import type { Prefetch, PrefetchRules } from './prefetch.js';
@@ -380,6 +381,8 @@ export interface RenderOptions {
   readonly head?: string;
   /** HTML added at the end of the body (the dev overlay). */
   readonly after?: string;
+  /** Receives the islands the render produced, with the props each one serialized. */
+  readonly onIslands?: (uses: readonly IslandUse[]) => void;
 }
 
 /**
@@ -403,7 +406,8 @@ export function navigationHead(options: {
 
 /** Full HTML of one page; scripts that hydrate islands only when the page rendered one. */
 export function renderPage(component: ComponentType<never>, props: unknown, options: RenderOptions): string {
-  const { result: body, islands } = collectIslands(() => renderToString(h(component, props as never)));
+  const { result: body, islands, uses } = collectIslands(() => renderToString(h(component, props as never)));
+  options.onIslands?.(uses);
   const { assets } = options;
   const scripts = [...(assets.always ?? []), ...(islands.size > 0 ? (assets.scripts ?? []) : [])];
   const { lang, htmlAttrs } = htmlAttributes(options.lang, options.pageHead?.htmlAttrs);

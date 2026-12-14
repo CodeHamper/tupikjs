@@ -3,13 +3,25 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isRunnableDevEnvironment, normalizePath } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
+import { auditManifest, describeClassified } from './audit.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
 import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
-import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
+import {
+  auditRenders,
+  clearPrerender,
+  collectAuditRoutes,
+  collectBuildFiles,
+  collectPrerenderPaths,
+  hasNotFoundPage,
+  htmlFilesLayout,
+  setAuditMode,
+} from './prerender-registry.js';
 import type { BuildFilePage, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
+
+export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute } from './audit.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -55,6 +67,22 @@ export interface TupikPagesOptions {
    * not touched.
    */
   readonly routeTypes?: boolean | RouteTypesOptions;
+  /**
+   * The audit of what pages show. Every build that prerenders writes `<outDir>/tupik-pages.json`: per page route, its
+   * `access` rule, the data classes of its props, the forms it takes and the islands the build rendered. The options
+   * here turn findings into errors.
+   */
+  readonly audit?: AuditOptions;
+}
+
+export interface AuditOptions {
+  /**
+   * Fail when a props field classified `pii` or `health` is passed to an island: island props are written into the
+   * HTML as public JSON. The build fails after the prerender, listing every case; the dev server answers such a page
+   * with a 500 that names the island and the field. Default false: the manifest lists the cases and nothing fails.
+   * Only rendered pages are checked: at build time the prerendered ones, in dev every page you open.
+   */
+  readonly failOnClassifiedIslandProps?: boolean;
 }
 
 /** Where `routeTypes` reads the pages and writes the declaration file; paths are relative to the Vite root. */
@@ -110,6 +138,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   }
 
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
+  const failOnClassifiedIslandProps = options.audit?.failOnClassifiedIslandProps === true;
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -182,7 +211,13 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             }
             await builder.build(client);
             await builder.build(server);
-            if (prerender) await writePrerendered(resolve(root, outDir), prerenderConcurrency, (message) => server.config.logger.info(message));
+            if (prerender) {
+              await writePrerendered(resolve(root, outDir), {
+                concurrency: prerenderConcurrency,
+                log: (message) => server.config.logger.info(message),
+                failOnClassifiedIslandProps,
+              });
+            }
           },
         },
       };
@@ -213,6 +248,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     configureServer(server) {
       // A fresh memo per dev server: the settings of the collections may differ from the last run.
       if (options.renderMemo !== false) enableRenderMemo();
+      // The page renders of this process read the mode: a classified value passed to an island fails that render.
+      setAuditMode(failOnClassifiedIslandProps ? 'fail' : 'off');
       if (routeTypesSettings !== undefined) {
         const settings = routeTypesSettings;
         const pagesDir = resolve(server.config.root, settings.pages) + sep;
@@ -314,12 +351,33 @@ async function writeRouteTypes(root: string, settings: RouteTypesSettings): Prom
 /** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
 let imports = 0;
 
+interface PrerenderSettings {
+  readonly concurrency: number;
+  readonly log: (message: string) => void;
+  readonly failOnClassifiedIslandProps: boolean;
+}
+
+/** The audit manifest, next to the client and server folders: it describes the site and is not part of it. */
+export const AUDIT_FILE = 'tupik-pages.json';
+
 /**
  * Imports the built server entry, renders the pages it registered for prerender and writes each one to the client
- * folder as soon as it is rendered: only the path and the file name of a written page are kept.
+ * folder as soon as it is rendered: only the path and the file name of a written page are kept. Then writes the
+ * audit manifest of what was built.
  */
-async function writePrerendered(out: string, concurrency: number, log: (message: string) => void): Promise<void> {
+async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
+  const { concurrency, log } = settings;
   clearPrerender();
+  // Before the import: `createPages` only keeps its routes for the audit while a build records.
+  setAuditMode('record');
+  try {
+    await prerenderAndAudit(out, settings, concurrency, log);
+  } finally {
+    setAuditMode('off');
+  }
+}
+
+async function prerenderAndAudit(out: string, settings: PrerenderSettings, concurrency: number, log: (message: string) => void): Promise<void> {
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
   const paths = await collectPrerenderPaths();
   const notFound = hasNotFoundPage();
@@ -344,11 +402,23 @@ async function writePrerendered(out: string, concurrency: number, log: (message:
     }
   }
   const extra = collectBuildFiles(pages);
-  if (pages.length + extra.length === 0) return;
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
   const count = pages.length + extra.length;
-  log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
+  if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
+
+  const renders = auditRenders();
+  await mkdir(out, { recursive: true });
+  await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(collectAuditRoutes(), renders), null, 2) + '\n');
+  if (settings.failOnClassifiedIslandProps) {
+    const found = [...new Set(renders.flatMap(describeClassified))];
+    if (found.length > 0) {
+      throw new Error(
+        `tupik-pages: island props are public JSON in the HTML, and a classified field reaches one ` +
+          `(see ${AUDIT_FILE}; pass only the fields the island needs):\n  ${found.join('\n  ')}`,
+      );
+    }
+  }
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

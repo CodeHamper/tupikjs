@@ -1174,6 +1174,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 | `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
+| `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -1220,6 +1221,41 @@ Limits:
   `target: 'workers'` everything is already bundled.
 - An interactive React component still has to be wrapped in `island()`; island props stay plain JSON, without children.
 - A package that imports React internals, or checks `React.version` for 19-only APIs, may fail. Test each library.
+
+### Audit manifest (`audit`)
+
+Every build that prerenders also writes `dist/tupik-pages.json`, next to `client` and `server` (it describes the
+site and is not served). One entry per page route:
+
+```json
+{
+  "path": "/account",
+  "file": "/pages/account.tsx",
+  "access": "authenticated",
+  "methods": ["GET", "POST"],
+  "classes": { "pii": ["email"], "secret": ["passwordHash"] },
+  "forms": [{ "action": null, "method": "POST", "access": "authenticated", "classes": { "secret": ["password"] } }],
+  "prerendered": 0
+}
+```
+
+- `access` is the rule in the words of the dev panel; `classes` are the data classes of the `props` schema (a
+  `secret` field is listed and never rendered); `forms` lists `action` (`null`) and each named action with the
+  classes of its input.
+- `prerendered` counts the pages of the route the build rendered. A rendered route also has `islands`: each island
+  on its pages, with the classified props fields it received (`{ "prop": "label", "field": "email", "class": "pii" }`).
+  A route the build did not render has no `islands` key: its islands are not known.
+- The file has no dates and a stable order, so it can be committed or compared in CI.
+
+Island props are public JSON in the HTML. `tupikPages({ audit: { failOnClassifiedIslandProps: true } })` fails when
+a props field classified `pii` or `health` is passed to an island: the build lists every case after the prerender,
+and the dev server answers such a page with a 500 that names the island and the field.
+
+- A value is followed by what it is: a string equal to a classified value counts under any prop; a number or a
+  boolean counts only under a prop with the name of its field. A value changed on the way (an email in lowercase,
+  a name inside a sentence) is not found.
+- Only rendered pages are checked: prerendered pages at build time, and in dev each page you open. A production
+  server does not run the check.
 
 ## Deployment
 

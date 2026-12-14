@@ -8,7 +8,7 @@ import { isPage } from './page.js';
 import type { Page, PageContext } from './page.js';
 import { canonicalPath } from './prerender.js';
 import type { HtmlFiles, PrerenderTarget, StaticPaths } from './prerender.js';
-import { registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender-registry.js';
+import { registerAuditRoutes, registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender-registry.js';
 import { localePath, localePrefix, resolveI18n } from './i18n.js';
 import type { I18nOptions, ResolvedI18n } from './i18n.js';
 import { headersFile, isHtmlResponse, validateHeaders, withDefaultHeaders } from './headers.js';
@@ -27,7 +27,7 @@ import {
 import type { Prefetch, PrefetchRules } from './prefetch.js';
 import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
 import type { PageRoute } from './routes.js';
-import { PageNotFound, pageHandlers } from './serve.js';
+import { PageNotFound, auditRoute, pageHandlers } from './serve.js';
 import type { PageHandlers, PageLocale, ServeSettings } from './serve.js';
 import { sitemapFile, validateSitemapCallbacks, validateSitemapOrigin } from './sitemap.js';
 
@@ -260,7 +260,15 @@ export function createPages(options: PagesOptions): PagesModule {
     const page = pageOf(options.pages[file], file);
     const wildcard = route.pattern.includes('*');
     const wildcardParam = wildcard ? route.pattern.slice(route.pattern.indexOf('*') + 1) : undefined;
-    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings, wildcardParam, localeOf.get(route));
+    const handlers = pageHandlers(
+      page,
+      file,
+      layoutsFor(relativeTo(file, root) ?? file, special.layouts),
+      settings,
+      wildcardParam,
+      localeOf.get(route),
+      route.urlPattern,
+    );
     return { route, page, handlers };
   };
   const registerPage = ({ route, page, handlers }: RouteEntry): void => {
@@ -315,6 +323,9 @@ export function createPages(options: PagesOptions): PagesModule {
     }
   }
   registerPrerender(prerender, trailingSlash);
+  registerAuditRoutes(() =>
+    [...groups.values()].flat().map(({ route, page }) => auditRoute(page, route.file, route.urlPattern, localeOf.get(route)?.code)),
+  );
 
   module.onError(async (error, ctx) => {
     const html = wantsHtml(ctx.req);
