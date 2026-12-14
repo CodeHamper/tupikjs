@@ -5,6 +5,8 @@ import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLAT
 import type { ExampleName, TemplateName } from './templates.js';
 import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_TEMPLATE, PAGES_THEMES, renderPages } from './pages-starter/index.js';
 import type { PagesTheme } from './pages-starter/index.js';
+import { isMigrationSource, MIGRATION_FILE, MIGRATION_SOURCES, MIGRATION_THEME, renderMigration } from './migrate/index.js';
+import type { MigrationSource } from './migrate/index.js';
 
 export { EXAMPLES, TEMPLATES } from './templates.js';
 export type { ExampleName, TemplateName } from './templates.js';
@@ -38,6 +40,7 @@ export interface CliOptions {
   template?: string;
   example?: string;
   theme?: string;
+  from?: string;
   force: boolean;
   help: boolean;
   version: boolean;
@@ -59,6 +62,8 @@ Options:
   --theme <name>         pages theme: ${PAGES_THEMES.join(' | ')} (default ${DEFAULT_PAGES_THEME}; implies --template pages)
   --example <name>       complete example app: ${EXAMPLES.join(' | ')} (implies the Node.js
                          runtime; orthogonal to --template, which may only be node or omitted)
+  --from <name>          migration scaffold: ${MIGRATION_SOURCES.join(' | ')} (the pages starter plus MIGRATION.md, a playbook
+                         with TODO items; default theme ${MIGRATION_THEME}; no source file is read or converted)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
@@ -70,6 +75,7 @@ Examples:
   npx create-tupik edge-api -t workers
   npx create-tupik chat --example realtime
   npx create-tupik site --template pages --theme blog
+  npx create-tupik site --from astro
 `;
 
 export function parseArgs(argv: readonly string[]): CliOptions {
@@ -95,6 +101,11 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
       options.theme = value;
     } else if (arg.startsWith('--theme=')) options.theme = arg.slice('--theme='.length);
+    else if (arg === '--from') {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
+      options.from = value;
+    } else if (arg.startsWith('--from=')) options.from = arg.slice('--from='.length);
     else if (arg.startsWith('-')) throw new CliError('Unknown option: ' + arg);
     else if (options.dir === undefined) options.dir = arg;
     else throw new CliError('Unexpected argument: ' + arg);
@@ -130,8 +141,27 @@ function assertTheme(value: string): PagesTheme {
   return value;
 }
 
+function assertFrom(value: string): MigrationSource {
+  if (!isMigrationSource(value)) {
+    throw new CliError('Invalid --from "' + value + '". Use one of: ' + MIGRATION_SOURCES.join(', '));
+  }
+  return value;
+}
+
+/** `--from` scaffolds the Pages starter: it implies `--template pages` and conflicts with any other template or `--example`. */
+function resolveFrom(options: CliOptions): MigrationSource | undefined {
+  if (options.from === undefined) return undefined;
+  const source = assertFrom(options.from);
+  if (options.example !== undefined) throw new CliError('--from ' + source + ' scaffolds the pages template; --example conflicts');
+  if (options.template !== undefined && options.template !== PAGES_TEMPLATE) {
+    throw new CliError('--from ' + source + ' scaffolds the pages template; --template ' + options.template + ' conflicts');
+  }
+  return source;
+}
+
 /** `--theme` belongs to the Pages starter: it implies `--template pages` and conflicts with any other template or `--example`. */
 function resolveTemplate(options: CliOptions): string | undefined {
+  if (options.from !== undefined && options.theme === undefined) return PAGES_TEMPLATE;
   if (options.theme === undefined) return options.template;
   assertTheme(options.theme);
   if (options.example !== undefined) throw new CliError('--theme applies to --template pages; --example conflicts');
@@ -167,7 +197,8 @@ interface Prompted {
 /** Ask for whatever is missing (the theme only for the pages template). Lines are read through one buffered iterator so piped input is not lost. */
 async function prompt(options: CliOptions, io: CliIO, templateFlag: string | undefined): Promise<Prompted> {
   const example = options.example === undefined ? undefined : assertExample(options.example);
-  const theme = options.theme === undefined ? undefined : assertTheme(options.theme);
+  // A migration scaffold has a theme of its own, so it never asks for one.
+  const theme = options.theme === undefined ? (options.from === undefined ? undefined : MIGRATION_THEME) : assertTheme(options.theme);
   const pagesNeedsTheme = templateFlag === PAGES_TEMPLATE && theme === undefined;
   if (options.dir !== undefined && !pagesNeedsTheme && (example !== undefined || templateFlag !== undefined)) {
     if (example !== undefined) assertExampleFitsTemplate(example, templateFlag);
@@ -220,6 +251,7 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
       io.stdout.write(VERSION + '\n');
       return 0;
     }
+    const from = resolveFrom(options);
     const templateFlag = resolveTemplate(options);
     if (templateFlag !== undefined) assertTemplate(templateFlag);
     if (options.example !== undefined) assertExampleFitsTemplate(assertExample(options.example), templateFlag);
@@ -235,7 +267,9 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
       example !== undefined
         ? renderExample(example, name)
         : template === PAGES_TEMPLATE
-          ? renderPages(theme ?? DEFAULT_PAGES_THEME, name)
+          ? from !== undefined
+            ? renderMigration(from, theme ?? MIGRATION_THEME, name)
+            : renderPages(theme ?? DEFAULT_PAGES_THEME, name)
           : renderTemplate(template, name);
     for (const [file, contents] of Object.entries(files)) {
       const path = join(target, file);
@@ -245,8 +279,10 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
 
     const shown = relative(io.cwd, target) || '.';
     io.stdout.write(
-      'Created ' + (example !== undefined ? example + ' example' : template === PAGES_TEMPLATE ? 'pages app (' + (theme ?? DEFAULT_PAGES_THEME) + ' theme)' : template + ' app') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
-        (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n',
+      'Created ' + (example !== undefined ? example + ' example' : template === PAGES_TEMPLATE ? 'pages app (' + (theme ?? DEFAULT_PAGES_THEME) + ' theme)' : template + ' app') +
+        (from !== undefined ? ' for a migration from ' + from : '') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
+        (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n' +
+        (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : ''),
     );
     return 0;
   } catch (error) {
