@@ -4,7 +4,7 @@ import { extractFootnotes, footnoteSection } from './markdown/footnotes.js';
 import { allowedElements, closeAll } from './markdown/html.js';
 import { extractReferences } from './markdown/references.js';
 
-export type { InlineTransformContext, LinkAttributes, MarkdownDocument, MarkdownHeading, MarkdownLink, MarkdownOptions } from './markdown/context.js';
+export type { ImageAttributes, InlineTransformContext, LinkAttributes, MarkdownDocument, MarkdownHeading, MarkdownImage, MarkdownLink, MarkdownOptions } from './markdown/context.js';
 export { mapText } from './markdown/inline.js';
 export type { SlugStyle } from './markdown/slug.js';
 
@@ -22,6 +22,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
     smartDashes: options?.smartypants === true || (typeof options?.smartypants === 'object' && options.smartypants.dashes !== false),
     transformInline: options?.transformInline,
     linkAttributes: options?.linkAttributes,
+    image: options?.image,
     transform: { path: options?.path, slug: options?.slug, heading: false, seen: new Set() },
     toc: [],
     ids: { taken: new Set(), next: new Map() },

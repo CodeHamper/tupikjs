@@ -1,6 +1,6 @@
 import { escapeHtml } from '../render.js';
 import { safeHref } from '../url.js';
-import type { LinkAttributes, RenderContext } from './context.js';
+import type { ImageAttributes, LinkAttributes, RenderContext } from './context.js';
 import { decodeEntity, ENTITY, entities } from './entities.js';
 import { safeTag, TAG, withoutComments } from './html.js';
 import { referenceKey } from './references.js';
@@ -181,9 +181,54 @@ function attributeText(context: RenderContext, value: string): string {
   return escapeHtml(plainValue(context, value));
 }
 
+/** One `srcset` candidate after its URL: nothing, a width (`640w`) or a density (`2x`, `1.5x`). */
+const SRCSET_DESCRIPTOR = /^(?:\d+w|\d+(?:\.\d+)?x)$/;
+
+/** True when every candidate of a `srcset` is a URL the renderer would accept as an image `src`, with a valid descriptor. */
+function safeSrcset(value: string): boolean {
+  return value.split(',').every((candidate) => {
+    const parts = candidate.trim().split(/\s+/);
+    const url = parts[0] ?? '';
+    if (url === '' || parts.length > 2 || url.startsWith('#') || /^mailto:/i.test(url) || safeHref(url) === undefined) return false;
+    return parts[1] === undefined || SRCSET_DESCRIPTOR.test(parts[1]);
+  });
+}
+
+/**
+ * The attributes `image` returned, as escaped HTML in a fixed order. Only `width`, `height`, `srcset`, `sizes`,
+ * `class` and `loading` are read: the sizes only as positive whole numbers, `srcset` only when every candidate URL
+ * passes the same check as `src`, the rest only as strings.
+ */
+function imageAttributes(attributes: ImageAttributes | undefined): { readonly extra: string; readonly eager: boolean } {
+  if (typeof attributes !== 'object' || attributes === null) return { extra: '', eager: false };
+  const size = (value: unknown): number | undefined => (typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined);
+  const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+  let extra = '';
+  const width = size(attributes.width);
+  if (width !== undefined) extra += ` width="${width}"`;
+  const height = size(attributes.height);
+  if (height !== undefined) extra += ` height="${height}"`;
+  const srcset = text(attributes.srcset);
+  if (srcset !== undefined && safeSrcset(srcset)) extra += ` srcset="${escapeHtml(srcset)}"`;
+  const sizes = text(attributes.sizes);
+  if (sizes !== undefined) extra += ` sizes="${escapeHtml(sizes)}"`;
+  const klass = text(attributes.class);
+  if (klass !== undefined) extra += ` class="${escapeHtml(klass)}"`;
+  return { extra, eager: attributes.loading === 'eager' };
+}
+
 function image(context: RenderContext, src: string, alt: string, title: string | undefined): string {
   const titleAttribute = title === undefined ? '' : ` title="${attributeText(context, title)}"`;
-  return `<img src="${escapeHtml(src)}" alt="${attributeText(context, alt)}" loading="lazy" decoding="async"${titleAttribute}>`;
+  const { extra, eager } =
+    context.image === undefined
+      ? { extra: '', eager: false }
+      : imageAttributes(
+          context.image(
+            { src, alt: plainValue(context, alt), ...(title === undefined ? {} : { title: plainValue(context, title) }) },
+            { ...context.transform },
+          ),
+        );
+  return `<img src="${escapeHtml(src)}" alt="${attributeText(context, alt)}"${extra} loading="${eager ? 'eager' : 'lazy'}" decoding="async"${titleAttribute}>`;
 }
 
 /** A link or image; an unsafe URL leaves only the text. */

@@ -7,7 +7,16 @@ import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markd
 export { parseDocument } from './frontmatter.js';
 export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontmatter.js';
 export { mapText, renderMarkdown, renderMarkdownWithToc } from './markdown.js';
-export type { InlineTransformContext, LinkAttributes, MarkdownDocument, MarkdownHeading, MarkdownLink, MarkdownOptions } from './markdown.js';
+export type {
+  ImageAttributes,
+  InlineTransformContext,
+  LinkAttributes,
+  MarkdownDocument,
+  MarkdownHeading,
+  MarkdownImage,
+  MarkdownLink,
+  MarkdownOptions,
+} from './markdown.js';
 
 /** One content file: its slug (from the file name, or as the `slug` option says), the frontmatter after schema and cut, the Markdown body and its HTML. */
 export interface Entry<TData> {

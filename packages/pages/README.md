@@ -655,6 +655,21 @@ const html = renderMarkdown(body, {
 });
 ```
 
+`image` adds attributes to the images written as `![alt](url)` or `![alt][label]`, so a Markdown image can carry
+its intrinsic size and not shift the page while it loads. It gets `{ src, alt, title? }` and the same second argument
+as `transformInline`, and returns any of `width`, `height`, `srcset`, `sizes`, `class` and `loading: 'eager'`, or
+`undefined`. The list is closed and every value is escaped: `width` and `height` are written only as positive whole
+numbers, and a `srcset` with a candidate URL that `src` would refuse (`javascript:`, `data:`, `//host`) is dropped
+whole. The renderer reads no file: the sizes come from a table you build, by hand or with
+[`@tupik/pages/images`](#local-image-sizes-tupikpagesimages).
+
+```ts
+const sizes: Record<string, { width: number; height: number }> = { '/img/hero.png': { width: 1280, height: 720 } };
+
+const html = renderMarkdown(body, { image: ({ src }) => sizes[src] });
+// <img src="/img/hero.png" alt="..." width="1280" height="720" loading="lazy" decoding="async">
+```
+
 Emphasis pairs across the lines of one paragraph and around links (`**see [the docs](/docs) here**`), as in
 CommonMark; a `*`, `_` or `~~` next to a space on its inner side is text, so `2 * 3` never opens emphasis. An allowed
 HTML tag (the `html` option) still ends an emphasis run: `**a <kbd>b</kbd> c**` stays as written.
