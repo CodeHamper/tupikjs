@@ -1231,3 +1231,100 @@ Build with `tupikPages({ target: 'workers' })`, then:
 ## License
 
 MIT
+
+## Recipe: run next to a legacy server (Astro, Next) during a migration
+
+Moving a site page by page does not need a second domain or a rule per path in the CDN. Put the Tupik app in front,
+let it answer every request one of its routes matches, and send the rest to the server you are migrating from.
+`app.matches(request)` is the test: it is true when a route answers that method and path, so nothing has to keep a
+list of migrated URLs in sync with the pages folder.
+
+```ts
+// server.ts (Node.js)
+import { serve } from '@tupik/node';
+import { withStatic } from '@tupik/pages/node';
+import app from './dist/server/server.mjs';
+
+const LEGACY = 'http://127.0.0.1:4321'; // the Astro or Next server, reachable only from this machine
+
+// Headers that describe one connection, not the message: they are never forwarded.
+const HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
+
+async function legacy(request: Request): Promise<Response> {
+  const from = new URL(request.url);
+  const headers = new Headers(request.headers);
+  for (const name of [...HOP, 'host']) headers.delete(name);
+  // Replace, never append: a value the client sent must not reach the legacy server as if the proxy wrote it.
+  headers.set('x-forwarded-host', from.host);
+  headers.set('x-forwarded-proto', from.protocol.slice(0, -1));
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const response = await fetch(new URL(from.pathname + from.search, LEGACY), {
+    method: request.method,
+    headers,
+    redirect: 'manual', // a redirect of the legacy server goes to the browser, it is not followed here
+    signal: request.signal,
+    ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
+  });
+  const out = new Headers(response.headers);
+  // `fetch` already decoded the body, so the encoding and the length of the original no longer describe it.
+  for (const name of [...HOP, 'content-encoding', 'content-length']) out.delete(name);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: out });
+}
+
+const site = {
+  fetch: async (request: Request): Promise<Response> => (app.matches(request) ? app.fetch(request) : legacy(request)),
+};
+
+serve(withStatic(site, { dir: 'dist/client' }), { port: 3000 });
+```
+
+The order is: a built file in `dist/client`, then a Tupik route, then the legacy server. Migrating a page is adding
+its file under `pages/`; from the next deploy that URL stops reaching the legacy server.
+
+**When it fits.** A large site that moves over weeks, where both servers can run side by side and share one public
+origin. For a small site, or one whose pages all depend on the same client-side state, moving everything at once is
+less work than keeping two servers alive.
+
+**What to check before trusting it:**
+
+- **Match is method and path.** A `POST` to a path where Tupik only has the `GET` page does not match and goes to the
+  legacy server. Migrate a page together with its form (`action`), or the post lands on a server that no longer
+  renders that page.
+- **404.** Unknown URLs never reach the Tupik fallback, so `pages/_404` renders only for `notFound()` in a loader or an
+  action; every other 404 is the legacy one. Do not fall through to the legacy server on a Tupik 404: the body may be
+  read already, and the loader has run.
+- **Cookies.** Both servers see the same `Cookie` header and both can `Set-Cookie` on the same origin. The session
+  must be readable by both (same secret, same format) or be owned by one of them, and two cookies with one name and
+  different `Path` or `Domain` will not replace each other. Copying `Headers` keeps each `Set-Cookie` as its own
+  line; do not rebuild the headers from a plain object, which joins them.
+- **Host and scheme.** The legacy server sees `127.0.0.1:4321`. Tell it to trust `X-Forwarded-Host` and
+  `X-Forwarded-Proto` from this proxy only, or its absolute URLs, redirects and `Secure` cookies come out wrong. The
+  same applies to Tupik form posts behind your own proxy: see `createPages({ origins })`.
+- **Client address.** If the legacy server rate-limits or logs by IP, forward the address your own edge gives you.
+  Do not pass on an `X-Forwarded-For` you did not write.
+- **Headers on both sides.** `createPages({ headers })` covers only what Tupik renders. A `Content-Security-Policy`
+  on migrated pages and none on the legacy ones is two policies on one origin: set them in both, or in the proxy.
+- **Streaming.** The response body is passed through as a stream, so a streamed legacy page (React Suspense, Astro
+  streaming) arrives in chunks, as long as nothing in front buffers it. Compression is the catch: `fetch` decodes
+  the legacy body and the snippet sends it on uncompressed. Compress at the edge, or send
+  `accept-encoding: identity` to the legacy server and compress once in front.
+- **Caching.** A page that moved keeps its URL and changes its HTML. Purge the CDN for that path on the deploy, and
+  compare `Cache-Control` between the two servers (see the page `cache` option).
+- **Assets.** Both builds may write to `/assets/` or `/_astro/`, `/_next/`. `withStatic` answers first for files in
+  `dist/client`; everything else under those prefixes must still reach the legacy server, and no file name may exist
+  in both.
+
+**Limits.**
+
+- **No WebSocket or other `Upgrade`.** `fetch` cannot proxy a connection upgrade. A legacy dev server with HMR, or a
+  page that opens a WebSocket to its own origin, needs a real reverse proxy (nginx, Caddy, the CDN) for that path.
+- **The snippet is Node.** On Cloudflare Workers the same shape works with a `fetch` to the legacy origin, but a
+  Worker cannot reach `127.0.0.1`: the legacy server needs a public or tunnelled address, and its own protection.
+- **Two servers, two deploys.** Client-side navigation of the legacy app (the Next router, Astro view transitions)
+  does not know which URLs moved. A link from a legacy page to a migrated one must be a full page load; a prefetch
+  of route data for a migrated path fails on the legacy side.
+- **One more hop.** Every legacy request pays a local `fetch`, and its body is decoded and copied. That is fine for a
+  migration and a poor permanent design.
+- **It is a recipe, not an API.** The package ships no proxy: timeouts, retries, error pages for a legacy server
+  that is down (the `fetch` rejects, and the app answers 500 unless you catch it) and request size limits are yours
+  to decide.
