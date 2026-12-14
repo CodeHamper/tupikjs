@@ -1,0 +1,20 @@
+{
+  "name": "pages-bench-tupik",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@tupik/core": "link:../../../../packages/core",
+    "@tupik/pages": "link:../../../../packages/pages",
+    "@tupik/schema": "link:../../../../packages/schema",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
+  }
+}

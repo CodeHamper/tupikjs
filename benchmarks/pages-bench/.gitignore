@@ -1,0 +1,5 @@
+# Written by the builds and by run.mjs; never committed.
+.next/
+out/
+next-env.d.ts
+results.json

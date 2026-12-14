@@ -1,0 +1,24 @@
+---
+import { getCollection, getEntry, render } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+
+const home = await getEntry('pages', 'home');
+if (home === undefined) throw new Error('content/pages/home.md is missing');
+const { Content } = await render(home);
+const posts = (await getCollection('posts')).toSorted((a, b) => a.id.localeCompare(b.id));
+---
+
+<Layout title={home.data.title} description={home.data.excerpt}>
+  <h1>{home.data.title}</h1>
+  <div><Content /></div>
+  <ul class="post-list">
+    {
+      posts.map((post) => (
+        <li>
+          <a href={`/posts/${post.id}`}>{post.data.title}</a> <time datetime={post.data.date}>{post.data.date}</time>
+          <p>{post.data.excerpt}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Layout>
