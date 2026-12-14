@@ -10,6 +10,7 @@
     "bench": "pnpm --filter benchmarks bench",
     "bench:ci": "pnpm --filter benchmarks bench:ci",
     "bench:body": "pnpm --filter benchmarks bench:body",
+    "bench:pages": "node benchmarks/pages-bench/run.mjs",
     "bench:types": "node benchmarks/types/run.mjs",
     "bench:types:matrix": "node benchmarks/types/run.mjs --shape single-module --handler object --no-client && node benchmarks/types/run.mjs --handler object",
     "test:types-fixture": "node --test benchmarks/types/run.test.mjs",
