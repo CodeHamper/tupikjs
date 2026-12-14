@@ -27,7 +27,7 @@ function fail(file: string, line: number, message: string): never {
  * any syntax error, duplicate keys, explicit tags (`!!binary`, `!custom`), keys that are not strings, the key
  * `__proto__`, `.inf` and `.nan`, more than MAX_ALIASES aliases, and a top level that is not a map.
  */
-function parseYamlMap(text: string, file: string): Record<string, FrontmatterValue> {
+function checkedYaml(text: string, file: string, firstLine: number, keys: string): { readonly doc: ReturnType<typeof parseYaml>; readonly lineAt: (offset: number | undefined) => number } {
   const lines = new LineCounter();
   const doc = parseYaml(text, {
     schema: 'core',
@@ -37,7 +37,7 @@ function parseYamlMap(text: string, file: string): Record<string, FrontmatterVal
     prettyErrors: false,
     lineCounter: lines,
   });
-  const lineAt = (offset: number | undefined): number => FIRST_LINE + lines.linePos(offset ?? 0).line - 1;
+  const lineAt = (offset: number | undefined): number => firstLine + lines.linePos(offset ?? 0).line - 1;
   const [problem] = doc.errors;
   if (problem !== undefined) fail(file, lineAt(problem.pos[0]), problem.message);
   const [warning] = doc.warnings;
@@ -54,11 +54,16 @@ function parseYamlMap(text: string, file: string): Record<string, FrontmatterVal
     Pair(_key, pair) {
       const key = pair.key;
       const start = isNode(key) ? key.range?.[0] : undefined;
-      if (!isScalar(key) || typeof key.value !== 'string') fail(file, lineAt(start), 'frontmatter keys must be strings');
+      if (!isScalar(key) || typeof key.value !== 'string') fail(file, lineAt(start), `${keys} must be strings`);
       if (key.value === '__proto__') fail(file, lineAt(start), 'key "__proto__" is not allowed');
     },
   });
 
+  return { doc, lineAt };
+}
+
+function parseYamlMap(text: string, file: string): Record<string, FrontmatterValue> {
+  const { doc, lineAt } = checkedYaml(text, file, FIRST_LINE, 'frontmatter keys');
   if (doc.contents === null) return {};
   if (!isMap(doc.contents)) fail(file, lineAt(doc.contents.range?.[0]), 'the frontmatter must be a map of "key: value" fields');
   let value: unknown;
@@ -81,6 +86,23 @@ function plainValue(value: unknown, file: string): FrontmatterValue {
   if (Array.isArray(value)) return value.map((item: unknown) => plainValue(item, file));
   if (value instanceof Map) return plainMap(value, file);
   throw new Error(`${file}: unsupported frontmatter value`);
+}
+
+/**
+ * Parses a whole YAML file (a data file, not a frontmatter block) under the same rules as the frontmatter: YAML 1.2
+ * core, no tags, no duplicate or non-string keys, no `.inf`/`.nan`, bounded aliases. The top level may be a map, a
+ * list or a scalar; errors carry the file and the line.
+ */
+export function parseYamlData(text: string, file: string): FrontmatterValue {
+  const { doc } = checkedYaml(text.replace(/^\uFEFF/, ''), file, 1, 'keys');
+  if (doc.contents === null) return null;
+  let value: unknown;
+  try {
+    value = doc.toJS({ maxAliasCount: MAX_ALIASES, mapAsMap: true });
+  } catch (error) {
+    fail(file, 1, error instanceof Error ? error.message : String(error));
+  }
+  return plainValue(value, file);
 }
 
 /**

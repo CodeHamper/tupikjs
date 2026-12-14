@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { renderMarkdown, renderMarkdownWithToc } from '../content.js';
+import { mapText, renderMarkdown, renderMarkdownWithToc } from '../content.js';
 import type { InlineTransformContext, MarkdownOptions } from '../content.js';
 
 describe('Markdown tables', () => {
@@ -209,6 +209,53 @@ describe('Markdown smartypants', () => {
   });
 });
 
+describe('Markdown emphasis', () => {
+  it('pairs strong, emphasis and strikethrough across a line break of the same paragraph', () => {
+    expect(renderMarkdown('**bold\nstill bold** end')).toBe('<p><strong>bold\nstill bold</strong> end</p>');
+    expect(renderMarkdown('*em\nstill em* end')).toBe('<p><em>em\nstill em</em> end</p>');
+    expect(renderMarkdown('__bold\nstill bold__ and _em\nstill em_')).toBe('<p><strong>bold\nstill bold</strong> and <em>em\nstill em</em></p>');
+    expect(renderMarkdown('~~gone\nstill gone~~')).toBe('<p><del>gone\nstill gone</del></p>');
+    expect(renderMarkdown('***both\nlines***')).toBe('<p><em><strong>both\nlines</strong></em></p>');
+  });
+
+  it('never pairs across a paragraph break', () => {
+    expect(renderMarkdown('**open\n\nclose**')).toBe('<p>**open</p>\n<p>close**</p>');
+  });
+
+  it('pairs around a link, a reference link, an autolink and a bare URL', () => {
+    expect(renderMarkdown('**veja [x](y) aqui**')).toBe('<p><strong>veja <a href="y">x</a> aqui</strong></p>');
+    expect(renderMarkdown('*veja [x](y) aqui*')).toBe('<p><em>veja <a href="y">x</a> aqui</em></p>');
+    expect(renderMarkdown('**see [x][r] here**\n\n[r]: /y')).toBe('<p><strong>see <a href="/y">x</a> here</strong></p>');
+    expect(renderMarkdown('**see <https://a.dev> here**')).toBe('<p><strong>see <a href="https://a.dev">https://a.dev</a> here</strong></p>');
+    expect(renderMarkdown('**see https://a.dev here**')).toBe('<p><strong>see <a href="https://a.dev">https://a.dev</a> here</strong></p>');
+    expect(renderMarkdown('**a [x](y) b [z](w) c**')).toBe('<p><strong>a <a href="y">x</a> b <a href="w">z</a> c</strong></p>');
+  });
+
+  it('keeps emphasis inside a link label, alone or inside outer emphasis', () => {
+    expect(renderMarkdown('[**texto**](url)')).toBe('<p><a href="url"><strong>texto</strong></a></p>');
+    expect(renderMarkdown('*a [**b**](u) c*')).toBe('<p><em>a <a href="u"><strong>b</strong></a> c</em></p>');
+    expect(renderMarkdown('**a [`code`](u) b**')).toBe('<p><strong>a <a href="u"><code>code</code></a> b</strong></p>');
+  });
+
+  it('does not let emphasis cross a link boundary', () => {
+    expect(renderMarkdown('[*a](u) b*')).toBe('<p><a href="u">*a</a> b*</p>');
+  });
+
+  it('leaves asterisks next to a space as text, so stray ones never pair across lines', () => {
+    expect(renderMarkdown('2 * 3\nand 4 * 5')).toBe('<p>2 * 3\nand 4 * 5</p>');
+    expect(renderMarkdown('a* note\nand b* note')).toBe('<p>a* note\nand b* note</p>');
+  });
+
+  it('keeps an image and a footnote reference working inside emphasis', () => {
+    expect(renderMarkdown('**a ![alt](/i.png) b**')).toBe('<p><strong>a <img src="/i.png" alt="alt" loading="lazy" decoding="async"> b</strong></p>');
+    expect(renderMarkdown('**a[^n] b**\n\n[^n]: note')).toContain('<strong>a<sup><a href="#fn-n" id="fnref-n" data-footnote-ref>1</a></sup> b</strong>');
+  });
+
+  it('educates quotes around a link by the text on both sides', () => {
+    expect(renderMarkdown('"[x](y)"', { smartypants: true })).toBe('<p>“<a href="y">x</a>”</p>');
+  });
+});
+
 describe('Markdown transformInline', () => {
   const linkify = (source: string): string => source.replace(/\bTupik\b/g, '[Tupik](/framework/)');
 
@@ -323,5 +370,129 @@ describe('Markdown transformInline context', () => {
 
     expect(renderMarkdown(source, { path: 'a/b.md', slug: 'b' })).toBe(renderMarkdown(source));
     expect(renderMarkdownWithToc(source, { path: 'a/b.md', slug: 'b' })).toEqual(renderMarkdownWithToc(source));
+  });
+});
+
+describe('Markdown linkAttributes', () => {
+  it('adds the returned attributes after href and title, in a fixed order', () => {
+    const html = renderMarkdown('[docs](https://tupik.org "Home")', {
+      linkAttributes: () => ({ hreflang: 'en', rel: 'nofollow', target: '_blank', class: 'ext' }),
+    });
+
+    expect(html).toBe('<p><a href="https://tupik.org" title="Home" class="ext" target="_blank" rel="nofollow noopener" hreflang="en">docs</a></p>');
+  });
+
+  it('tells the callback the href, the title as plain text and whether the link leaves the site', () => {
+    const seen: { href: string; title?: string; external: boolean }[] = [];
+    renderMarkdown('[a](https://a.dev "T `x`") [b](/b) [c](#c) [d](./d) [e](mailto:a@b.co) [f](HTTP://f.dev)', {
+      linkAttributes: (link) => void seen.push(link),
+    });
+
+    expect(seen).toEqual([
+      { href: 'https://a.dev', title: 'T x', external: true },
+      { href: '/b', external: false },
+      { href: '#c', external: false },
+      { href: './d', external: false },
+      { href: 'mailto:a@b.co', external: false },
+      { href: 'HTTP://f.dev', external: true },
+    ]);
+  });
+
+  it('always puts noopener in rel when target is emitted, once', () => {
+    const withRel = (rel: string | undefined): string =>
+      renderMarkdown('[x](https://a.dev)', { linkAttributes: () => (rel === undefined ? { target: '_blank' } : { target: '_blank', rel }) });
+
+    expect(withRel(undefined)).toBe('<p><a href="https://a.dev" target="_blank" rel="noopener">x</a></p>');
+    expect(withRel('noreferrer')).toBe('<p><a href="https://a.dev" target="_blank" rel="noreferrer noopener">x</a></p>');
+    expect(withRel('NoOpener noreferrer')).toBe('<p><a href="https://a.dev" target="_blank" rel="NoOpener noreferrer">x</a></p>');
+    expect(renderMarkdown('[x](/a)', { linkAttributes: () => ({ rel: 'nofollow' }) })).toBe('<p><a href="/a" rel="nofollow">x</a></p>');
+  });
+
+  it('escapes every value and ignores anything outside the closed list', () => {
+    const hostile = (): { class: string } => ({ class: 'a" onclick="x', target: '_top', onclick: 'x()', style: 'x', href: 'javascript:x' }) as { class: string };
+
+    expect(renderMarkdown('[x](/a)', { linkAttributes: hostile })).toBe('<p><a href="/a" class="a&#34; onclick=&#34;x">x</a></p>');
+    expect(renderMarkdown('[x](/a)', { linkAttributes: () => ({ class: 7 }) as unknown as { class: string } })).toBe('<p><a href="/a">x</a></p>');
+  });
+
+  it('leaves the link as it was when the callback returns undefined', () => {
+    expect(renderMarkdown('[x](/a "t")', { linkAttributes: () => undefined })).toBe('<p><a href="/a" title="t">x</a></p>');
+  });
+
+  it('applies to inline and reference links only: not to autolinks, bare URLs, images or footnotes', () => {
+    const html = renderMarkdown('[a](/a) [b][r] <https://c.dev> https://d.dev ![e](/e.png) f[^n]\n\n[r]: /b\n\n[^n]: note', {
+      linkAttributes: () => ({ class: 'k' }),
+    });
+
+    expect(html.match(/class="k"/g)).toHaveLength(2);
+    expect(html).toContain('<a href="/a" class="k">a</a>');
+    expect(html).toContain('<a href="/b" class="k">b</a>');
+    expect(html).toContain('<a href="https://c.dev">https://c.dev</a>');
+    expect(html).toContain('<a href="https://d.dev">https://d.dev</a>');
+  });
+
+  it('passes the same context transformInline gets', () => {
+    const calls: [string, boolean, string | undefined, string | undefined][] = [];
+    renderMarkdown('# [h](/h)\n\n[p](/p)', {
+      path: 'a/b.md',
+      slug: 'b',
+      linkAttributes: (link, context) => void calls.push([link.href, context.heading, context.path, context.slug]),
+    });
+
+    expect(calls).toEqual([
+      ['/h', true, 'a/b.md', 'b'],
+      ['/p', false, 'a/b.md', 'b'],
+    ]);
+  });
+});
+
+describe('mapText', () => {
+  const upper = (text: string): string => text.toUpperCase();
+  const codeMark = `${String.fromCharCode(0xe0f0)}0${String.fromCharCode(0xe0f1)}`;
+  const escapedStar = String.fromCharCode(0xe000 + '*'.charCodeAt(0));
+
+  it('transforms plain text', () => {
+    expect(mapText('plain text', upper)).toBe('PLAIN TEXT');
+  });
+
+  it('leaves inline links, images and reference links intact', () => {
+    expect(mapText('a [b c](/d "e") f', upper)).toBe('A [b c](/d "e") F');
+    expect(mapText('a ![b](/c.png) d', upper)).toBe('A ![b](/c.png) D');
+    expect(mapText('a [b][c] d [e][] f [g] h[^i]', upper)).toBe('A [b][c] D [e][] F [g] H[^i]');
+    expect(mapText('see [Rust](/wiki/Rust_(language)) now', upper)).toBe('SEE [Rust](/wiki/Rust_(language)) NOW');
+  });
+
+  it('leaves inline HTML tags, autolinks and bare URLs intact', () => {
+    expect(mapText('a <abbr title="b c">d</abbr> e', upper)).toBe('A <abbr title="b c">D</abbr> E');
+    expect(mapText('a <https://b.dev/c> d https://e.dev/f g www.h.dev.', upper)).toBe('A <https://b.dev/c> D https://e.dev/f G www.h.dev.');
+  });
+
+  it('leaves code span marks and escaped punctuation intact', () => {
+    expect(mapText(`a ${codeMark} b${escapedStar}c`, upper)).toBe(`A ${codeMark} B${escapedStar}C`);
+    expect(mapText('a `b` c ``d`e`` f ' + '\\*g', upper)).toBe('A `b` C ``d`e`` F ' + '\\*G');
+  });
+
+  it('hands emphasis markers to the callback as text and keeps what it returns as Markdown source', () => {
+    const runs: string[] = [];
+    const out = mapText('**a** *b* [c](/d) ~~e~~', (text) => (runs.push(text), text));
+
+    expect(out).toBe('**a** *b* [c](/d) ~~e~~');
+    expect(runs).toEqual(['**a** *b* ', ' ~~e~~']);
+  });
+
+  it('never calls the callback with an empty run', () => {
+    const runs: string[] = [];
+    mapText('[a](/b)[c](/d)', (text) => (runs.push(text), text));
+
+    expect(runs).toEqual([]);
+  });
+
+  it('works as a transformInline that links terms outside links, code and tags', () => {
+    const linkify = (source: string): string => mapText(source, (text) => text.replace(/\bTupik\b/g, '[Tupik](/framework/)'));
+    const html = renderMarkdown('**Tupik** and `Tupik` and [Tupik docs](/docs) and <abbr title="Tupik">T</abbr>.', { html: ['abbr'], transformInline: linkify });
+
+    expect(html).toBe(
+      '<p><strong><a href="/framework/">Tupik</a></strong> and <code>Tupik</code> and <a href="/docs">Tupik docs</a> and <abbr title="Tupik">T</abbr>.</p>',
+    );
   });
 });

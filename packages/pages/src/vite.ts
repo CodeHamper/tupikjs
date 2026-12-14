@@ -1,13 +1,15 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isRunnableDevEnvironment } from 'vite';
+import { isRunnableDevEnvironment, normalizePath } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { assertDistinctFiles, renderNotFound, renderStatic } from './prerender.js';
+import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
 import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
-import type { StaticFile } from './prerender.js';
+import type { BuildFilePage, StaticFile } from './prerender.js';
+import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
+import { routeTypes } from './route-types.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -23,7 +25,64 @@ export interface TupikPagesOptions {
    * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
    */
   readonly prerender?: boolean;
+  /**
+   * How many pages the prerender renders at once (default 1, one after the other). Each file is written as soon
+   * as it is rendered, so the build holds at most this many pages in memory. A higher number helps when loaders
+   * wait on I/O (an API, a database); the loaders of different pages then run interleaved.
+   */
+  readonly prerenderConcurrency?: number;
+  /**
+   * Dev server only: keep the HTML of every content file whose content did not change, so editing one Markdown
+   * file of a large collection renders that file and not the whole collection (default true). The memo is keyed by
+   * the content of each file and the settings of its collection, kept while only Markdown files change and dropped
+   * when any other file changes. A collection with a custom `render` or a callback in `markdown` takes part only
+   * with a `cacheKey`. A build never uses it.
+   */
+  readonly renderMemo?: boolean;
+  /**
+   * Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`, so a component library written for
+   * React renders through Preact, on the server and in islands. Default false: no alias is added. The alias only
+   * reaches code Vite bundles: with `target: 'node'`, list the React packages in `ssr.noExternal`; `workers`
+   * already bundles everything. `preact/compat` covers the classic React API (hooks, context, refs, portals,
+   * `forwardRef`, `memo`); a library that needs Server Components, streaming or data-fetching Suspense does not work.
+   */
+  readonly reactCompat?: boolean;
+  /**
+   * Write a declaration file with the routes of the page files, so `href` from `@tupik/pages` only takes a route
+   * that exists and checks its parameters. Default false: nothing is written. `true` reads the `.tsx` files of
+   * `src/pages` and writes `src/tupik-routes.d.ts`; see `RouteTypesOptions`. The file is written when a build or
+   * the dev server starts, and again in dev when a page file is added or removed; a file that would not change is
+   * not touched.
+   */
+  readonly routeTypes?: boolean | RouteTypesOptions;
 }
+
+/** Where `routeTypes` reads the pages and writes the declaration file; paths are relative to the Vite root. */
+export interface RouteTypesOptions {
+  /** The pages folder (default `src/pages`). */
+  readonly pages?: string;
+  /** The declaration file to write (default `src/tupik-routes.d.ts`). Keep it inside the `include` of the tsconfig. */
+  readonly file?: string;
+  /** Extensions of the page files, the ones the `import.meta.glob` of the app matches (default `['.tsx']`). */
+  readonly extensions?: readonly string[];
+}
+
+/**
+ * `react*` ids and the `preact` entry that stands for each, matched as whole ids so `react-router` keeps its name.
+ * Every replacement is in the export map of preact 10.
+ */
+const REACT_COMPAT_ALIAS: readonly { readonly find: RegExp; readonly replacement: string }[] = [
+  { find: /^react$/, replacement: 'preact/compat' },
+  { find: /^react-dom$/, replacement: 'preact/compat' },
+  { find: /^react-dom\/client$/, replacement: 'preact/compat/client' },
+  { find: /^react-dom\/server$/, replacement: 'preact/compat/server' },
+  { find: /^react-dom\/test-utils$/, replacement: 'preact/test-utils' },
+  { find: /^react\/jsx-runtime$/, replacement: 'preact/compat/jsx-runtime' },
+  { find: /^react\/jsx-dev-runtime$/, replacement: 'preact/compat/jsx-dev-runtime' },
+];
+
+/** Content files: a change to one keeps the render memo, since each render is keyed by the content of its file. */
+const MARKDOWN_FILE = /\.(?:md|markdown)$/i;
 
 /** The assets module the server entry imports: `virtual:tupik-pages/assets`. */
 const VIRTUAL_ID = 'virtual:tupik-pages/assets';
@@ -45,10 +104,19 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   const outDir = options.outDir ?? 'dist';
   const target = options.target ?? 'node';
   const prerender = options.prerender ?? target === 'node';
+  const prerenderConcurrency = options.prerenderConcurrency ?? 1;
+  if (typeof prerenderConcurrency !== 'number' || !Number.isSafeInteger(prerenderConcurrency) || prerenderConcurrency < 1) {
+    throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
+  }
+
+  const routeTypesSettings = resolveRouteTypes(options.routeTypes);
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
   let base = '/';
+
+  /** The write of this build or dev server start: the client and the server environment share one. */
+  let routeTypesWritten: Promise<void> | undefined;
 
   /** The dev asset URLs: the Vite client on every page, the hydrating client entry on island pages. */
   const devAssets = (): PageAssets => ({
@@ -94,7 +162,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
         // Pages are served by the server entry: no SPA fallback rewriting URLs to /index.html.
         appType: 'custom',
         oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-        resolve: { dedupe: ['preact'] },
+        resolve: { dedupe: ['preact'], ...(options.reactCompat === true ? { alias: REACT_COMPAT_ALIAS.map((entry) => ({ ...entry })) } : {}) },
         environments: {
           client: {
             build: {
@@ -114,7 +182,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             }
             await builder.build(client);
             await builder.build(server);
-            if (prerender) await writePrerendered(resolve(root, outDir), (message) => server.config.logger.info(message));
+            if (prerender) await writePrerendered(resolve(root, outDir), prerenderConcurrency, (message) => server.config.logger.info(message));
           },
         },
       };
@@ -124,6 +192,12 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
       root = config.root;
       base = config.base;
       command = config.command;
+    },
+
+    buildStart() {
+      if (routeTypesSettings === undefined) return undefined;
+      routeTypesWritten ??= writeRouteTypes(root, routeTypesSettings);
+      return routeTypesWritten;
     },
 
     resolveId(source) {
@@ -137,6 +211,22 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     },
 
     configureServer(server) {
+      // A fresh memo per dev server: the settings of the collections may differ from the last run.
+      if (options.renderMemo !== false) enableRenderMemo();
+      if (routeTypesSettings !== undefined) {
+        const settings = routeTypesSettings;
+        const pagesDir = resolve(server.config.root, settings.pages) + sep;
+        // One scan at a time, each after the last: the file on disk ends as the pages folder is.
+        let last: Promise<void> = Promise.resolve();
+        const refresh = (file: string): void => {
+          if (!resolve(file).startsWith(pagesDir) || !settings.extensions.some((extension) => file.endsWith(extension))) return;
+          last = last
+            .then(() => writeRouteTypes(server.config.root, settings))
+            .catch((error: unknown) => server.config.logger.error(`[tupik-pages] ${error instanceof Error ? error.message : String(error)}`));
+        };
+        server.watcher.on('add', refresh);
+        server.watcher.on('unlink', refresh);
+      }
       return () => {
         server.middlewares.use(async (req, res) => {
           try {
@@ -168,6 +258,10 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
 
     hotUpdate(options) {
       if (this.environment.name !== 'ssr') return;
+      // The declaration file this plugin writes: no module imports it, and the page that changed already reloads.
+      if (routeTypesSettings !== undefined && normalizePath(options.file) === normalizePath(resolve(root, routeTypesSettings.file))) return;
+      // Code may change how every file renders; a Markdown file only changes its own render, which the memo keys by content.
+      if (!MARKDOWN_FILE.test(options.file)) clearRenderMemo();
       const client = options.server.environments.client;
       // A file the client also serves is handled by the normal client HMR; the server re-imports on
       // the next request either way. Everything else only exists on the server, so reload the page.
@@ -178,31 +272,83 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   return [plugin];
 }
 
+interface RouteTypesSettings {
+  readonly pages: string;
+  readonly file: string;
+  readonly extensions: readonly string[];
+}
+
+function resolveRouteTypes(option: boolean | RouteTypesOptions | undefined): RouteTypesSettings | undefined {
+  if (option === undefined || option === false) return undefined;
+  const given = option === true ? {} : option;
+  const file = given.file ?? 'src/tupik-routes.d.ts';
+  if (!/\.d\.[cm]?ts$/.test(file)) throw new Error('tupik-pages: `routeTypes.file` must end in .d.ts');
+  const extensions = given.extensions ?? ['.tsx'];
+  if (!Array.isArray(extensions) || extensions.length === 0 || extensions.some((extension) => typeof extension !== 'string' || !/^\.[^/\\]+$/.test(extension))) {
+    throw new Error('tupik-pages: `routeTypes.extensions` must be a list such as [".tsx"]');
+  }
+  return { pages: given.pages ?? 'src/pages', file, extensions: [...extensions] };
+}
+
+/** Reads the page files of the pages folder and writes their routes, unless the file already says the same. */
+async function writeRouteTypes(root: string, settings: RouteTypesSettings): Promise<void> {
+  let found: string[];
+  try {
+    found = await readdir(resolve(root, settings.pages), { recursive: true });
+  } catch {
+    throw new Error(`tupik-pages: \`routeTypes\` found no pages folder at ${settings.pages}; set \`routeTypes.pages\``);
+  }
+  const files = found
+    .filter((file) => settings.extensions.some((extension) => file.endsWith(extension)))
+    .map((file) => '/pages/' + file.split(sep).join('/'))
+    // The order of a folder listing depends on the file system; a sorted list names the same two files in an error.
+    .sort();
+  const source = routeTypes(files, '/pages/');
+  const target = resolve(root, settings.file);
+  const current = await readFile(target, 'utf8').catch(() => undefined);
+  if (current === source) return;
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, source);
+}
+
 /** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
 let imports = 0;
 
-/** Imports the built server entry, renders the pages it registered for prerender and writes them to the client folder. */
-async function writePrerendered(out: string, log: (message: string) => void): Promise<void> {
+/**
+ * Imports the built server entry, renders the pages it registered for prerender and writes each one to the client
+ * folder as soon as it is rendered: only the path and the file name of a written page are kept.
+ */
+async function writePrerendered(out: string, concurrency: number, log: (message: string) => void): Promise<void> {
   clearPrerender();
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
   const paths = await collectPrerenderPaths();
   const notFound = hasNotFoundPage();
-  const files: StaticFile[] = [];
-  const handler = mod.default;
-  if (paths.length > 0 || notFound) {
-    if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
-    files.push(...(await renderStatic((request) => handler.fetch(request), paths, undefined, htmlFilesLayout())));
-    if (notFound) files.push(await renderNotFound((request) => handler.fetch(request)));
-  }
-  files.push(...collectBuildFiles(files));
-  if (files.length === 0) return;
-  assertDistinctFiles(files);
-  for (const file of files) {
+  const layout = htmlFilesLayout();
+  const write = async (file: StaticFile): Promise<void> => {
     const target = resolve(out, 'client', file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
+  };
+  const pages: BuildFilePage[] = [];
+  const handler = mod.default;
+  if (paths.length > 0 || notFound) {
+    if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
+    // The output file of a path is known before it is rendered: a clash stops the build before anything is written.
+    assertDistinctFiles(paths.map((path) => ({ path, file: outputFile(path, layout) })));
+    pages.push(...(await renderStaticEach((request) => handler.fetch(request), paths, { htmlFiles: layout, concurrency, write })));
+    if (notFound) {
+      const file = await renderNotFound((request) => handler.fetch(request));
+      assertDistinctFiles([...pages, file]);
+      await write(file);
+      pages.push({ path: file.path, file: file.file });
+    }
   }
-  log(`tupik-pages: prerendered ${files.length} page${files.length === 1 ? '' : 's'}`);
+  const extra = collectBuildFiles(pages);
+  if (pages.length + extra.length === 0) return;
+  assertDistinctFiles([...pages, ...extra]);
+  for (const file of extra) await write(file);
+  const count = pages.length + extra.length;
+  log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

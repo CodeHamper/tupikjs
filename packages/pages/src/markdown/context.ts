@@ -33,9 +33,29 @@ export interface MarkdownOptions {
    * is parsed under the same safety rules as the original. Calls run in document order, footnote bodies last.
    * The optional second argument tells which document and which kind of source this is; see
    * `InlineTransformContext`. Link syntax (`[text](url)`, `[text][label]`) and inline HTML are still in the
-   * source: a transform that must not touch them has to skip them itself.
+   * source: a transform that must not touch them has to skip them itself, or wrap its work in `mapText`, which
+   * hands it only the text outside links, HTML tags and placeholders.
    */
   readonly transformInline?: (source: string, context: InlineTransformContext) => string;
+  /**
+   * Extra attributes for the links the parser builds from `[text](url)` and `[text][label]`; autolinks, bare URLs,
+   * images and footnote links never reach it. Called once per link, in document order, with the link as it will
+   * be written (`href` after the URL safety check, `title` as plain text) and the same context `transformInline`
+   * gets. Return `undefined` to leave the link as it is. Only the four attributes of `LinkAttributes` are read,
+   * anything else in the returned object is ignored, and every value is escaped. `target` is emitted only as
+   * `_blank`, and then `rel` always carries `noopener`.
+   */
+  readonly linkAttributes?: (link: MarkdownLink, context: InlineTransformContext) => LinkAttributes | undefined;
+  /**
+   * Extra attributes for the images written as `![alt](url)` and `![alt][label]`: the intrinsic size (so the page
+   * does not shift while the image loads), a `srcset` and a class. Called once per image, in document order, with
+   * the image as it will be written (`src` after the URL safety check, `alt` and `title` as plain text) and the
+   * same context `transformInline` gets. Return `undefined` to leave the image as it is. Only the attributes of
+   * `ImageAttributes` are read, anything else in the returned object is ignored, and every value is escaped.
+   * `width` and `height` are written only as positive whole numbers, and a `srcset` with a candidate URL that
+   * `src` would not accept is dropped whole. The renderer does no I/O: the sizes come from a table you build.
+   */
+  readonly image?: (image: MarkdownImage, context: InlineTransformContext) => ImageAttributes | undefined;
   /**
    * File path of the document, handed to `transformInline` as `context.path`. `defineCollection` sets it to the
    * key of each file in `files`. It changes nothing in the output by itself.
@@ -45,7 +65,50 @@ export interface MarkdownOptions {
   readonly slug?: string;
 }
 
-/** Second argument of `transformInline`: the document being rendered and the kind of inline source. */
+/** A link handed to `linkAttributes`. */
+export interface MarkdownLink {
+  /** The destination as written in the HTML: it already passed the URL safety check. */
+  readonly href: string;
+  /** The link title as plain text, when the link has one. */
+  readonly title?: string;
+  /** True for an absolute `http://` or `https://` URL. A path, a `#fragment` and `mailto:` are not external. */
+  readonly external: boolean;
+}
+
+/** What `linkAttributes` may add to an `<a>`: a closed list, each value escaped. */
+export interface LinkAttributes {
+  readonly class?: string;
+  /** Only `_blank`; `rel` then gets `noopener` when it does not have it. */
+  readonly target?: '_blank';
+  readonly rel?: string;
+  readonly hreflang?: string;
+}
+
+/** An image handed to the `image` option. */
+export interface MarkdownImage {
+  /** The source as written in the HTML: it already passed the URL safety check. */
+  readonly src: string;
+  /** The alternative text as plain text. */
+  readonly alt: string;
+  /** The image title as plain text, when the image has one. */
+  readonly title?: string;
+}
+
+/** What the `image` option may add to an `<img>`: a closed list, each value checked and escaped. */
+export interface ImageAttributes {
+  /** Intrinsic width in pixels: a positive whole number. */
+  readonly width?: number;
+  /** Intrinsic height in pixels: a positive whole number. */
+  readonly height?: number;
+  /** Candidates as `url`, `url 640w` or `url 2x`, separated by commas; each URL must be http(s) or a path. */
+  readonly srcset?: string;
+  readonly sizes?: string;
+  readonly class?: string;
+  /** Only `eager`, for an image above the fold; the default stays `lazy`. */
+  readonly loading?: 'eager';
+}
+
+/** Second argument of `transformInline`, `linkAttributes` and `image`: the document being rendered and the kind of inline source. */
 export interface InlineTransformContext {
   /** `MarkdownOptions.path`: in a collection, the file's key in `files` (as given, not resolved). */
   readonly path: string | undefined;
@@ -85,7 +148,11 @@ export interface RenderContext {
   readonly smartDashes: boolean;
   /** Inline-source rewrite before link parsing, when the caller supplied one. */
   readonly transformInline: ((source: string, context: InlineTransformContext) => string) | undefined;
-  /** What `transformInline` receives; `heading` is flipped while a heading renders. */
+  /** Extra attributes for parser-built links, when the caller supplied the callback. */
+  readonly linkAttributes: ((link: MarkdownLink, context: InlineTransformContext) => LinkAttributes | undefined) | undefined;
+  /** Extra attributes for images, when the caller supplied the callback. */
+  readonly image: ((image: MarkdownImage, context: InlineTransformContext) => ImageAttributes | undefined) | undefined;
+  /** What `transformInline` and `linkAttributes` receive; `heading` is flipped while a heading renders. */
   readonly transform: { readonly path: string | undefined; readonly slug: string | undefined; heading: boolean; readonly seen: Set<string> };
   readonly toc: MarkdownHeading[];
   readonly ids: SlugState;
@@ -98,6 +165,8 @@ export interface RenderContext {
   readonly referenced: Map<string, { readonly number: number; count: number }>;
   /** Code spans of the inline text being rendered, held out while emphasis and links run around them. */
   readonly codes: string[];
+  /** Links, images and bare-URL anchors of the inline text being rendered, held out while emphasis runs around them. */
+  readonly held: string[];
 }
 
 /** Deeper blockquotes and lists stay as text: each level is one recursion. */

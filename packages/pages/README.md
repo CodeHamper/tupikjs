@@ -5,8 +5,8 @@ cut to the declared `props` schema: undeclared fields are dropped and `secret` d
 (`pii`/`health` are rendered but auditable). A Vite plugin wires the client, and deployment targets Node or
 Cloudflare Workers.
 
-> **Not published yet.** `@tupik/pages` is a private workspace package while the MVP settles; the commands below are
-> what installing it will look like once it ships.
+> **Published on npm as `@tupik/pages`.** The package is in `0.x`: a minor release may change the API while the MVP
+> settles, and the [CHANGELOG](CHANGELOG.md) lists every change.
 
 ## Install
 
@@ -92,6 +92,33 @@ definePage({
   marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
+### Page cache
+
+```ts
+export default definePage({
+  access: 'public',
+  cache: { maxAge: 300, staleWhileRevalidate: 3600 }, // seconds
+  props: Post,
+  load: (ctx) => posts.get(ctx.params.slug),
+  component: PostPage,
+});
+// Cache-Control: public, max-age=300, stale-while-revalidate=3600
+```
+
+- `cache: { maxAge, staleWhileRevalidate? }` sends `Cache-Control: public, max-age=<maxAge>` on the rendered page,
+  with `stale-while-revalidate=<n>` when it is set. Both are whole seconds from zero up; `definePage` refuses others.
+  Without the option a page sends no `Cache-Control` of its own.
+- **Only a page with `access: 'public'` sends it.** Every other rule (`'authenticated'`, optional auth, a custom
+  rule) ignores the option and sends no header: that HTML belongs to one caller, and a shared cache must not keep it.
+- A public page can still read the request. If its loader looks at a cookie or a header to change the HTML, do not
+  set `cache`: the first visitor's version would be served to everyone.
+- The header goes on the page as a GET renders it with status 200. It is left out when the loader returns a
+  `Response` (a redirect), when the loader sets `Cache-Control` itself (its value is kept), when the response sets a
+  cookie, on `_404`/`_500`, on every answer to a form post, and in `dev`.
+- It wins over a `Cache-Control` in `createPages({ headers })`, which still covers the pages without `cache`.
+- A prerendered page is a file: the static host decides its headers (see `_headers`), and `cache` applies only where
+  the app renders the page on request.
+
 ## Page head and `<html>`
 
 ```ts
@@ -101,9 +128,14 @@ export default definePage({
     description: 'Server-rendered pages with Preact.',
     canonical: 'https://tupik.org/pages',
     alternates: [{ hreflang: 'pt-BR', href: 'https://tupik.org/pt/pages' }],
-    meta: [{ property: 'og:type', content: 'website' }],
+    meta: [
+      { property: 'og:type', content: 'website' },
+      { name: 'theme-color', content: '#0a0f1c', media: '(prefers-color-scheme: dark)' },
+    ],
     styles: ['/pages.css'],
     htmlAttrs: { lang: 'pt-BR', 'data-theme': 'dark' },
+    bodyAttrs: { class: 'docs' },
+    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Tupik', url: 'https://tupik.org' },
   },
   component: Page,
 });
@@ -111,9 +143,15 @@ export default definePage({
 ```
 
 - `description`, `canonical`, `alternates` and `meta` become meta and link tags in the head. `meta` accepts
-  `{ name, content }` or `{ property, content }`.
+  `{ name, content }` or `{ property, content }`, each with an optional `media` query; a later head replaces a tag
+  only when the name (or property) and the `media` both match, so a light and a dark `theme-color` coexist.
 - `styles` adds a `<link rel="stylesheet">` after the global `assets.styles`.
-- `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`.
+- `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`. `bodyAttrs` go on `<body>` under the
+  same rules, and a later head wins per attribute.
+- `jsonLd` takes one object or an array and writes one `<script type="application/ld+json">` per object; heads
+  accumulate them, global first. It is a data block, which the browser never runs, so it is allowed in a page or
+  layout head; every `<` is escaped (`\u003c`), so a value cannot close the tag. The value must be a plain object
+  that `JSON.stringify` can carry.
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
   with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
   `preload` and a `stylesheet` for one URL are different links.
@@ -123,7 +161,8 @@ export default definePage({
 - Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
   event handler would run as script); `definePage` rejects others, and a function result is validated when the page
   renders.
-- A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs`.
+- A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs` and `DocumentParts.bodyAttrs`
+  (write `<body${parts.bodyAttrs}>`; one that ignores `bodyAttrs` drops them).
 
 ## Global head and `<html>` attributes
 
@@ -237,6 +276,81 @@ the router pattern (`[slug]`, `[slug].md`, `[slug].pt-BR.md`) are dispatched to 
 and the bare parameter last; a value that matches none answers 404. The parameter the page receives has the literal
 affixes removed. An extension path keeps its shape and never gains a trailing slash.
 
+## Typed links (`href`)
+
+```ts
+import { href } from '@tupik/pages';
+
+href('/blog/:slug', { slug: 'hello world' }); // '/blog/hello%20world'
+href('/docs/*path', { path: 'guide/install' }); // '/docs/guide/install' (a wildcard keeps its slashes)
+href('/docs/:slug.md', { slug: 'intro' }); // '/docs/intro.md'
+href('/about'); // '/about'
+
+href('/blog/:slug'); // compile error: `slug` is missing
+href('/blog/:slug', { slug: 'a', id: 'b' }); // compile error: `id` is not a parameter of the pattern
+```
+
+`href(pattern, params)` fills a route pattern, the one in the right column of the table above, and encodes each
+value. The parameter names are read from the literal pattern by the type system (`PatternParams<'/users/:id'>` is
+`{ id: string }`), so a missing, misspelled or extra parameter does not compile. At run time a missing or empty
+value and a `.` or `..` value throw, as in `fillPattern`.
+
+On its own `href` accepts any string as the pattern. To also refuse a route that does not exist, let the Vite plugin
+write the routes of the app:
+
+```ts
+// vite.config.ts
+tupikPages({ routeTypes: true });
+```
+
+It reads the `.tsx` files of `src/pages` and writes `src/tupik-routes.d.ts`, with the routes sorted:
+
+```ts
+export type RoutePattern =
+  | '/'
+  | '/blog/:slug'
+  | '/docs/*path';
+
+export interface RouteParams {
+  readonly '/': Record<never, never>;
+  readonly '/blog/:slug': { readonly slug: string };
+  readonly '/docs/*path': { readonly path: string };
+}
+
+declare module '@tupik/pages' {
+  interface RegisteredRoutes extends RouteParams {}
+}
+```
+
+With that file in the `include` of the tsconfig, `href('/blgo/:slug', ...)` is a compile error everywhere, and
+`RoutePattern` and `RouteParams` can be imported for your own helpers
+(`import type { RoutePattern } from './tupik-routes.js'`). The file is written when a build or the dev server
+starts and again in dev when a page file is added or removed; a file that would not change is not touched. Commit
+it, so `tsc` passes on a checkout that has not run Vite yet.
+
+| `routeTypes` option | Default | Purpose |
+| --- | --- | --- |
+| `pages` | `'src/pages'` | The pages folder, relative to the Vite root. |
+| `file` | `'src/tupik-routes.d.ts'` | The declaration file to write; it must end in `.d.ts`. |
+| `extensions` | `['.tsx']` | Extensions of the page files: list the ones your `import.meta.glob` matches. |
+
+Without Vite, `routeTypes(files, root)` from `@tupik/pages` returns the same text for the keys of the pages glob.
+
+What it does not do:
+
+- **Locales.** The patterns have no locale: with `i18n` each one is served under every locale prefix, and `href`
+  gives the address in the default locale when it is not prefixed. Add the locale with `localePath`:
+  `localePath(href('/blog/:slug', { slug }), 'pt', i18n)` is `/pt/blog/...`. `locale` is not a parameter of `href`.
+- **Trailing slash.** The result is the filled pattern. With `trailingSlash: 'always'`, wrap it in
+  `canonicalPath(href(...), 'always')`, or let the redirect of the app add the slash.
+- **Only page files.** Routes registered on the app by hand, `redirects` and `staticPaths` are not in the generated
+  file. The scan goes by folder and extension, so it lists a `.tsx` file of the pages folder that your glob leaves
+  out, and misses a route when `createPages({ root })` and the `pages` option point at different folders.
+- **Loose values.** A pattern typed as `string` is not checked. An extra parameter is refused in an object literal
+  only, which is how TypeScript checks excess properties; at run time an extra one is ignored. A name used twice in
+  a pattern (`/a/:id/b/:id`) is one parameter, filled in both places. Values are strings: convert a number yourself.
+- `ctx.params` in loaders and actions keeps its type; the generated file does not change any request.
+
 ## Islands
 
 ```tsx
@@ -248,7 +362,7 @@ export default island('Counter', function Counter() {
   const [n, setN] = useState(0);
   return <button onClick={() => setN(n + 1)}>{n}</button>;
 });
-// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media', media? })
+// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media' | 'only', media? })
 ```
 
 ```tsx
@@ -264,6 +378,11 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 
 - SSR output plus a small hydration call; **pages without islands ship no island JavaScript** (only `assets.always`).
 - Island props must be plain JSON; `children` cannot be passed; secrets are already cut before props reach an island.
+- `hydrate: 'only'` is the client-only island (Astro's `client:only`): the server writes
+  `<tupik-island data-island="Chart" data-props="{...}" data-hydrate="only"></tupik-island>` and never runs the
+  component, so it may read `window` or `localStorage` at render; the client mounts it as soon as its module loads.
+  The props are serialized the same way. The wrapper is empty until then: reserve its space in CSS (the tag is
+  `display: contents`, so size a parent) if the page must not shift.
 - Islands cannot nest: an island rendered inside another throws on the server, because each one hydrates as its own
   root. Render the inner one next to it, or use its plain component (`Inner.component`) inside the outer island.
 - A lazy island module that fails to load is logged with `console.warn` and its island stays static; the others still
@@ -335,6 +454,45 @@ export default definePage({
   re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
 
+### Named actions
+
+A page with more than one form declares `actions`, and each form posts to the page URL with `?action=<name>`:
+
+```tsx
+export default definePage({
+  access: 'authenticated',
+  props: Notes,
+  load: (ctx) => notes.list(ctx),
+  actions: {
+    save: { input: SaveNote, handle: (ctx, { title }) => notes.save(ctx, title) },
+    remove: { input: RemoveNote, handle: (ctx, { id }) => notes.remove(ctx, id) },
+  },
+  component: ({ items, form }) => (
+    <>
+      <form method="post" action="?action=save">…{form?.action === 'save' ? form.errors.title?.[0] : null}…</form>
+      {items.map((note) => (
+        <form method="post" action="?action=remove">
+          <input type="hidden" name="id" value={note.id} />
+          <button>Remove</button>
+        </form>
+      ))}
+    </>
+  ),
+});
+```
+
+- Each named action is a `PageAction` (`input`, `handle`) with everything above: the same-origin check, the media
+  type and size limits, the validation with its own `input`, and the same results from `handle`. The fields of each
+  `handle` are typed from the `input` of that action.
+- A rejected post renders the page again with `form.action` set to the name, so the page knows which form to fill.
+  A handled one answers **303** to the page URL without the `action` parameter (the rest of the query is kept).
+- A name the page does not declare answers **404** `{ code: 'UNKNOWN_ACTION' }` before the body is read; so does a
+  repeated `?action=`. Names use letters, digits, `_` and `-`.
+- `action` and `actions` can live on one page: a post without `?action=` runs `action`. With `actions` alone, a post
+  without `?action=` is a 404 as well. A page with only `action` never reads the parameter.
+- Every action of a page is the same POST route, so they share **one** `access` rule (each defaults to the page
+  `access`); `createPages` throws when two of them differ. For a finer rule per action, check the caller in `handle`.
+
 ## Navigation
 
 `createPages({ viewTransitions: true, prefetch: 'hover' | 'eager' })` adds `@view-transition { navigation: auto }` and
@@ -370,6 +528,22 @@ pages can be prerendered. On by default for `target: 'node'`; set `tupikPages({ 
 the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are exported for custom pipelines.
 A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
 every path before it fetches, so a path with a `..` segment never reaches the app.
+
+Each file is written as soon as it is rendered, so the build does not hold the whole site in memory, and two paths
+that would write the same file stop the build before anything is rendered. Pages render one after the other by
+default; `tupikPages({ prerenderConcurrency: 8 })` renders up to that many at once, which helps when loaders wait on
+I/O (the render itself is synchronous). The loaders of different pages then run interleaved, so they must not share
+mutable state. For a custom pipeline, `renderStatic(fetch, paths, origin, htmlFiles, { concurrency })` returns every
+file, and `renderStaticEach` hands each one to a `write` callback and keeps only `{ path, file }`:
+
+```ts
+import { collectPrerenderPaths, renderStaticEach } from '@tupik/pages';
+
+const pages = await renderStaticEach((request) => app.fetch(request), await collectPrerenderPaths(), {
+  concurrency: 8,
+  write: (file) => writeFile(join('out', file.file), file.body), // awaited before that slot takes the next path
+});
+```
 
 ## Static files and `404.html`
 
@@ -419,13 +593,65 @@ const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' });
   write the same file (`/` and `/index` in the `'file'` layout) fail the build with the two paths named, instead of one
   overwriting the other.
 
+## Locales (`i18n`)
+
+```ts
+import { createPages, localePath } from '@tupik/pages';
+import type { I18nOptions } from '@tupik/pages';
+
+export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
+
+createPages({ pages, i18n });
+// pages/about.tsx      → /about (en) and /pt/about (pt)
+// pages/blog/[slug].tsx → /blog/:slug and /pt/blog/:slug
+```
+
+Every page file is served once per locale: the default locale at its own path and the others under their code.
+`prefixDefault: true` prefixes the default too (`/en/about`), and `/` then redirects (308) to it. The page files stay
+where they are: a file inside a folder named as a locale (`pages/pt/about.tsx`) or with a `[locale]` parameter
+throws at startup. Without `i18n` nothing changes.
+
+The locale reaches the code in three places:
+
+```tsx
+export default definePage({
+  access: 'public',
+  props: z.object({ text: z.string() }),
+  load: (ctx) => ({ text: TEXT[ctx.params.locale as 'en' | 'pt'] }), // loaders and actions: a route parameter
+  component: ({ text, locale }) => <h1 lang={locale}>{text}</h1>, // components: the `locale` prop
+});
+// layouts: defineLayout(({ children, page }) => <a href={localePath(page.path, 'pt', i18n)}>Português</a>)
+```
+
+- `<html lang>` is the locale; a page `htmlAttrs.lang` still wins.
+- `localePath(path, locale, i18n)` gives the address of a path in a locale: `localePath('/about', 'pt', i18n)` is
+  `/pt/about`, and a path that already has a locale has it replaced, so `localePath(page.path, other, i18n)` is the
+  link of a language switcher. The query and the fragment are kept.
+- A page **without parameters** links its other locales in the head: one `<link rel="alternate" hreflang>` per
+  locale and `x-default` for the default one. The links are absolute with `i18n.origin` (or `sitemap.origin`) and
+  paths otherwise. A page with parameters gets none, because a slug may not exist in every locale: declare its
+  `alternates` in the page `head`, with `localePath`. A page or layout head that declares `alternates` replaces the
+  automatic ones.
+- `prerender: true` writes every locale. A `prerender` function is called per locale and each parameter set is
+  rendered in all of them; a set with `locale` (`{ locale: 'pt', slug: 'ola' }`) is rendered only there.
+- `_404` renders in the locale its address starts with, and in the default locale otherwise. The static build
+  writes one `404.html`, in the default locale.
+- Content collections do not know about locales: keep one collection per locale, or a `lang` field in the
+  frontmatter, and pick the entries in the loader with `ctx.params.locale`.
+- Not included: locale detection from `Accept-Language`, a redirect from `/en/about` to `/about` when the default is
+  not prefixed (it answers 404), translated URL segments and per-locale domains.
+
 ## Redirects and sitemap
 
 ```ts
 const pages = createPages({
   pages,
   redirects: { '/old': '/new', '/docs': 'https://tupik.org/guides' },
-  sitemap: { origin: 'https://tupik.org' },
+  sitemap: {
+    origin: 'https://tupik.org',
+    lastmod: (path) => posts.get(path.replace('/posts/', ''))?.data.date, // optional
+    exclude: (path) => path.startsWith('/drafts/'), // optional
+  },
 });
 ```
 
@@ -434,6 +660,9 @@ const pages = createPages({
   Pages and Netlify read it before the app.
 - `sitemap.xml` lists every prerendered page as an absolute URL, in a stable order. Files with an extension and
   `404.html` are left out.
+- `sitemap.exclude(path)` returns true to leave a path out. `sitemap.lastmod(path)` returns a W3C date
+  (`2026-01-31` or `2026-01-31T12:00:00Z`) written as `<lastmod>`, or `undefined` for none; another value fails the
+  build with the path. Without them the file is the same as before.
 - Origins and destinations are validated: a path starts with `/`, a destination may also be an absolute `https://`
   URL, and nothing may contain spaces. `sitemap.origin` is an `https://` origin without a trailing slash or path.
 
@@ -488,6 +717,139 @@ is parsed once at startup and a bad one fails with its name. `body` is the Markd
 silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
 `'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
 `unknownFields: 'error'` to fail the build as well.
+
+`files` takes the glob result as it is: its values are typed `unknown`, and one that is not a string (a glob without
+`query: '?raw'`, or without `eager: true`) throws at startup with the file and the type received. The slug is the
+file name by default, so `guide/intro.md` and `api/intro.md` collide and throw. For content in subfolders, take the
+slug from the path:
+
+```ts
+const docs = defineCollection({
+  schema,
+  files: import.meta.glob('./content/docs/**/*.md', { eager: true, query: '?raw', import: 'default' }),
+  slug: 'path', // 'basename' (default) | 'path' | (file, data) => string
+  base: './content/docs', // removed before the slug is taken; only with 'path'
+});
+docs.get('guide/intro'); // ./content/docs/guide/intro.md
+```
+
+A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `./` or `../`; a file outside `base`
+throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
+`(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
+
+### Asynchronous render (`defineCollectionAsync`)
+
+`defineCollection` is synchronous, so its `render` must return at once. A renderer that loads grammars or themes
+before it can answer (Shiki, a unified pipeline with async plugins) goes through `defineCollectionAsync`: the same
+options, with a `render` that may return a promise, and a promise of the same collection.
+
+```ts
+import { defineCollectionAsync } from '@tupik/pages/content';
+import { codeToHtml } from 'shiki';
+
+export const posts = await defineCollectionAsync({
+  schema,
+  files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
+  render: async (body) => myMarkdown(body, { highlight: (code, lang) => codeToHtml(code, { lang, theme: 'nord' }) }),
+});
+posts.all(); // the same Collection: every entry already has its html and toc
+```
+
+- Await it once, where the collection is declared (top-level `await`, which Vite, Node and Workers modules take).
+  Pages, loaders, `prerender` functions and the static build then read finished entries: nothing downstream becomes
+  asynchronous, and `entry.html` is a string in the fetch handler and in the prerender alike.
+- Entries render one at a time, in the order of `files`. A render that throws or rejects fails with the file name,
+  and a result that is not a string or `{ html, toc }` is refused the same way.
+- A schema that validates asynchronously is accepted here (`defineCollection` refuses it).
+- Without `render` the result is the same as `defineCollection`, entry for entry; `defineCollection` itself did not
+  change. On Workers the work runs at module start, inside the startup limit: prefer prerendering content pages.
+
+### MDX (compiled by your build)
+
+`@tupik/pages` has no MDX compiler, and it does not need one: `files` also takes a component module,
+`{ default: Component, frontmatter? }`, which is what an MDX plugin emits. The compiler is a dependency of your site.
+
+```sh
+npm install --save-dev @mdx-js/rollup
+```
+
+```ts
+// vite.config.ts
+import mdx from '@mdx-js/rollup';
+
+export default defineConfig({
+  // `jsxImportSource: 'preact'` makes the compiled file call Preact. `mdExtensions: []` keeps the plugin away from
+  // `.md`: by default it compiles those too, and a `?raw` import would then return a component, not the text.
+  plugins: [mdx({ jsxImportSource: 'preact', mdExtensions: [] }), tupikPages()],
+});
+```
+
+```ts
+export const docs = defineCollection({
+  schema,
+  files: {
+    ...import.meta.glob('./docs/*.md', { eager: true, query: '?raw', import: 'default' }),
+    ...import.meta.glob('./docs/*.mdx', { eager: true }), // whole modules: no `query`, no `import`
+  },
+});
+```
+
+```mdx
+export const frontmatter = { title: 'MDX content', date: '2026-12-13' };
+
+# {props.data.title}
+
+<Counter start={3} />
+```
+
+- The `frontmatter` export is validated and cut by `schema` like YAML frontmatter (`draft`, `unknownFields` and
+  `secret` included). MDX reads a `---` block only with `remark-frontmatter` and `remark-mdx-frontmatter`; the plain
+  `export const frontmatter` needs no plugin.
+- The entry has `Content`, a component that renders the file with `data` and `slug` as props, plus the props you
+  pass (`<Content components={{ h2: Heading }} />`). Only component entries have it.
+- Such an entry has no Markdown source: `html` and `body` are `''` and `toc` is `[]`. `render` and `markdown` never
+  run for it, and nothing sanitizes it: MDX is code, so compile only files you trust.
+- A component is not JSON, so it cannot go through page `props`. Send the slug in the props and read
+  `docs.get(slug)?.Content` inside the page component. Islands used in the file hydrate as anywhere else.
+- The detection is a function as the default export; any other object in `files` is still refused.
+
+The `docs` theme of `create-tupik` has a working page (`src/content/docs/mdx-content.mdx`).
+
+### Data collections and references (`defineData`, `checkReferences`)
+
+`defineData` is `defineCollection` without the Markdown: one JSON or YAML file per entry, for authors, tags,
+navigation or anything else that is not a document. Each entry is `{ slug, data }`.
+
+```ts
+import { checkReferences, defineCollection, defineData } from '@tupik/pages/content';
+
+export const authors = defineData({
+  schema: z.object({ name: z.string(), url: z.string().optional() }), // optional: any Standard Schema
+  files: import.meta.glob('./data/authors/*.json', { eager: true, import: 'default' }),
+});
+authors.all(); // [{ slug, data }], sorted by slug; authors.get('ana')
+
+checkReferences({
+  name: 'posts',
+  collection: posts,
+  references: { author: { name: 'authors', to: authors }, 'meta.reviewers': { name: 'authors', to: authors } },
+});
+// content: posts "hello": field "author" references "carl", which is not an entry of authors
+```
+
+- A value of `files` is the parsed content of the file, an object or an array, which is what the glob gives for
+  `.json` with `import: 'default'`. The raw text of a `.json`, `.yaml` or `.yml` file (`query: '?raw'`) is parsed
+  here, YAML under the frontmatter rules (YAML 1.2 core, no tags, no duplicate keys). Anything else throws at startup
+  with the file and the type received. Vite does not parse YAML itself, so load `.yaml` with `query: '?raw'`.
+- There is no schema builder. `schema` takes any Standard Schema and `data` is what it returns; without it `data` is
+  `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
+  to undeclared fields, and page props are still cut before they render.
+- `slug` and `base` work as in `defineCollection`; the extension dropped is `.json`, `.yaml` or `.yml`.
+- `checkReferences` takes a field (a key or a dotted path) to the collection its value must name. The value is a slug
+  or a list of slugs; an absent field is skipped, so the schema says whether it is required. It works on any
+  collection, Markdown or data, and a collection may reference itself. Every broken reference is listed in one
+  error. Call it once, next to the collections, so a typo fails the build. A reference to a draft that the
+  collection left out is broken.
 
 The built-in renderer covers CommonMark and the GFM extensions: `#` and underlined (`===`, `---`) headings, paragraphs
 with hard breaks, emphasis, `~~strikethrough~~`, inline, fenced (backticks or tildes) and indented code, links, images,
@@ -571,7 +933,8 @@ returned source is parsed under the same safety rules.
 The transform also gets a second argument: `path` and `slug` of the document (the `path`/`slug` options, or the
 file's key in `files` and its slug inside `defineCollection`), `heading` (true for a heading's text) and `seen`, a
 `Set` that lives for one document, for linking only the first mention. Calls run in document order. Existing
-links and inline HTML are still in the source, so skip them if they must stay as written:
+links and inline HTML are still in the source, so skip them if they must stay as written, or let `mapText` do it
+(below):
 
 ```ts
 import { defineCollection } from '@tupik/pages/content';
@@ -587,6 +950,85 @@ const events = defineCollection({
   },
 });
 ```
+
+`mapText(source, fn)` applies `fn` only to the text outside links and images (`[text](url)`, `[text][label]` and
+any other bracketed label), footnote references, autolinks and bare URLs, HTML tags, code spans and the private-use
+placeholders, and returns the source with everything else byte-identical. `fn` returns text, not HTML: the result
+goes back into the Markdown source and is parsed and escaped like the rest, so it may add Markdown such as a link.
+Emphasis markers (`**`, `*`, `_`, `~~`) are part of the text `fn` receives and must be returned; when a link sits
+inside `**bold**`, the two sides arrive in separate calls. The text between an opening and a closing HTML tag is
+handed to `fn` like any other.
+
+`linkAttributes` adds attributes to the links written as `[text](url)` or `[text][label]`. It gets
+`{ href, title?, external }` (`external` is true for an absolute `http(s)` URL) and the same second argument as
+`transformInline`, and returns any of `class`, `target: '_blank'`, `rel` and `hreflang`, or `undefined`. The list is
+closed, every value is escaped, and `rel` always carries `noopener` when `target` is written. Autolinks, bare URLs,
+images and footnote links never reach it.
+
+```ts
+import { mapText, renderMarkdown } from '@tupik/pages/content';
+
+const glossary = new Map([['router', '/terms/router'], ['island', '/terms/island']]);
+const terms = new RegExp(`\\b(${[...glossary.keys()].join('|')})\\b`, 'g');
+
+const html = renderMarkdown(body, {
+  transformInline: (source, { heading }) =>
+    heading ? source : mapText(source, (text) => text.replace(terms, (term) => `[${term}](${glossary.get(term)})`)),
+  linkAttributes: ({ href, external }) =>
+    external ? { target: '_blank', rel: 'noreferrer' } : href.startsWith('/terms/') ? { class: 'term' } : undefined,
+});
+```
+
+`image` adds attributes to the images written as `![alt](url)` or `![alt][label]`, so a Markdown image can carry
+its intrinsic size and not shift the page while it loads. It gets `{ src, alt, title? }` and the same second argument
+as `transformInline`, and returns any of `width`, `height`, `srcset`, `sizes`, `class` and `loading: 'eager'`, or
+`undefined`. The list is closed and every value is escaped: `width` and `height` are written only as positive whole
+numbers, and a `srcset` with a candidate URL that `src` would refuse (`javascript:`, `data:`, `//host`) is dropped
+whole. The renderer reads no file: the sizes come from a table you build, by hand or with
+[`@tupik/pages/images`](#local-image-sizes-tupikpagesimages).
+
+```ts
+const sizes: Record<string, { width: number; height: number }> = { '/img/hero.png': { width: 1280, height: 720 } };
+
+const html = renderMarkdown(body, { image: ({ src }) => sizes[src] });
+// <img src="/img/hero.png" alt="..." width="1280" height="720" loading="lazy" decoding="async">
+```
+
+Emphasis pairs across the lines of one paragraph and around links (`**see [the docs](/docs) here**`), as in
+CommonMark; a `*`, `_` or `~~` next to a space on its inner side is text, so `2 * 3` never opens emphasis. An allowed
+HTML tag (the `html` option) still ends an emphasis run: `**a <kbd>b</kbd> c**` stays as written.
+
+## Feeds (`@tupik/pages/feed`)
+
+`rssFeed` returns an RSS 2.0 document as a string. Every text and URL is escaped for XML. Items keep the order given.
+
+```ts
+import { rssFeed, RSS_CONTENT_TYPE } from '@tupik/pages/feed';
+
+const feeds = createModule().get('/rss.xml', {
+  access: 'public',
+  handler: () =>
+    new Response(
+      rssFeed({
+        title: 'Tupik blog',
+        link: 'https://tupik.org/',
+        description: 'Notes on the framework.',
+        language: 'en', // optional
+        items: posts.all().map((post) => ({
+          title: post.data.title,
+          link: `https://tupik.org/posts/${post.slug}`,
+          description: post.data.description, // optional, plain text
+          date: post.data.date, // optional: '2026-01-31' (midnight UTC), an ISO date and time, or a Date
+        })),
+      }),
+      { headers: { 'Content-Type': RSS_CONTENT_TYPE } },
+    ),
+});
+```
+
+Links must be absolute `http(s)` URLs, because a feed is read outside the site; a relative link or a date that cannot
+be read throws with the item's title. `guid` defaults to the link; pass your own for an id that is not a URL. List
+`/rss.xml` in `staticPaths` to write the file in a static build.
 
 ## Your own Markdown pipeline (remark, rehype)
 
@@ -675,6 +1117,48 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 `width` and `height` are required (no layout shift); lazy unless `priority`; `widths` + `loader` (`cloudflareImages`,
 `queryLoader` or your own) write a `srcset`.
 
+### Local image sizes (`@tupik/pages/images`)
+
+`Image` and the Markdown `image` option need the size of each image, and neither reads a file. This entry does, at
+build time, with [`sharp`](https://sharp.pixelplumbing.com): the intrinsic `width` and `height` of every image in a
+folder and, when asked, narrower copies with their `srcset`. `sharp` is an **optional peer**: nothing else in
+`@tupik/pages` needs it, and without it this entry throws with the command that installs it.
+
+```sh
+npm install --save-dev sharp
+```
+
+```ts
+// vite.config.ts
+import { tupikImages } from '@tupik/pages/images';
+
+export default defineConfig({
+  plugins: [tupikPages(), tupikImages({ widths: [480, 960] })], // scans the Vite `public` folder
+});
+```
+
+```ts
+import images from 'virtual:tupik-pages/images'; // { '/img/hero.png': { width, height, srcset? }, ... }
+
+export const posts = defineCollection({ schema, files, markdown: { image: ({ src }) => images[src] } });
+// <img src="/img/hero.png" alt="..." width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, ..." ...>
+```
+
+- It is build-only. `sharp` runs in the Vite process (build and dev server); the app imports plain JSON, so the
+  server bundle and a Worker never load it. Types for the virtual module come with `@tupik/pages/virtual`.
+- The keys are the URLs of the files (`public/img/hero.png` is `/img/hero.png`; `base` changes the prefix), with
+  each path segment percent-encoded. An image the manifest does not know is left as it is.
+- Without `widths` only sizes are read. With `widths`, each image gets one copy per width smaller than its own, in
+  `public/_tupik-images/` (`variants` renames it; add it to `.gitignore`), in the original format or in `format`
+  (`'webp'`, `'avif'`). A copy newer than its source is kept, so only changed images are processed again. SVG and
+  GIF are measured and never resized; a JPEG turned by EXIF orientation reports the size the browser shows.
+- In dev the manifest is read again when an image is added, changed or removed.
+- `imageManifest({ dir, base?, include?, widths?, variants?, format? })` is the function behind the plugin, for a
+  script or another bundler. It takes `sharp` (an injectable `SharpLike`) for a test or another build of the library.
+- Limits: only files in the scanned folder, not images imported from `src/` through Vite's asset pipeline (their
+  hashed URLs are not in the manifest), and no remote images. The copies are written into the public folder, not
+  generated on request.
+
 ## Vite plugin
 
 `tupikPages(options?)` → `Plugin[]`, imported from `@tupik/pages/vite`.
@@ -686,6 +1170,10 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
 | `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
+| `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
+| `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
+| `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -694,6 +1182,44 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 - **Virtual module:** `virtual:tupik-pages/assets` default-exports `PageAssets`. Types: `@tupik/pages/virtual`
   (`types: ["@tupik/pages/virtual", "vite/client"]`). `PageAssets { scripts?, always?, styles? }`.
 - `PageAssets` can be passed manually to `createPages({ assets })`; tests can bypass Vite entirely.
+
+### Render memo in dev (`renderMemo`)
+
+Editing one Markdown file makes Vite evaluate the module that declares its collection again, and `defineCollection`
+renders every file. With a few hundred files that is the wait after each save. The dev server keeps a memo: the HTML
+and the table of contents of each file, keyed by a hash of its content (the content itself is compared on a hit)
+and by the settings of its collection. A file that did not change is not rendered again.
+
+- It is on in `vite` dev and never in a build, a preview or production: `defineCollection` only reads it when the
+  dev server turned it on. `tupikPages({ renderMemo: false })` turns it off.
+- It is kept while only `.md`/`.markdown` files change and dropped whole when any other file changes, because code
+  can change how every file renders.
+- A collection that uses the built-in renderer with plain options (`headingIds`, `html`, `slugs`, `highlight`,
+  `smartypants`) is memoized as it is: those options are part of the key.
+- A collection with a custom `render`, or with `transformInline`, `linkAttributes` or `image`, is **not** memoized
+  unless it sets `cacheKey`, a string that stands for everything those functions read besides the file:
+  `defineCollection({ ..., cacheKey: 'glossary-' + glossaryVersion })`. The frontmatter handed to `render` is part
+  of the key already. If a function reads other content files (a glossary built from the entries), derive the key
+  from them, or leave it out and render everything.
+- Entries from component modules (MDX) are not memoized: the compiler already caches them.
+
+### React libraries (`reactCompat`)
+
+`tupikPages({ reactCompat: true })` adds `resolve.alias` entries so that `react`, `react-dom`, `react-dom/client`,
+`react-dom/server`, `react-dom/test-utils`, `react/jsx-runtime` and `react/jsx-dev-runtime` resolve to
+`preact/compat` (the ids are matched whole: `react-router` keeps its name). A component library written for React
+then renders through Preact, on the server and inside islands. Without the flag nothing changes.
+
+Limits:
+
+- It is `preact/compat`, not React: hooks, context, refs, portals, `forwardRef`, `memo` and `lazy` work. **React
+  Server Components, streaming SSR and Suspense for data fetching do not**, so a library that needs them (or the
+  Next.js runtime: `next/*`, server actions) does not run. Pages still render with one `renderToString`.
+- The alias reaches only the code Vite bundles. With `target: 'node'`, dependencies are external in the server
+  build, so list the React packages you use in `ssr.noExternal` (`environments.ssr.resolve.noExternal`); with
+  `target: 'workers'` everything is already bundled.
+- An interactive React component still has to be wrapped in `island()`; island props stay plain JSON, without children.
+- A package that imports React internals, or checks `React.version` for 19-only APIs, may fail. Test each library.
 
 ## Deployment
 
@@ -735,32 +1261,40 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
+| `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
-| `prerenderPaths` / `renderStatic` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
-| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `markdown` options and a `toc` per entry. |
+| `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry; MDX modules give `Content`. |
+| `defineCollectionAsync` (`@tupik/pages/content`) | The same, for a `render` that returns a promise. |
+| `defineData` / `checkReferences` (`@tupik/pages/content`) | JSON/YAML collections, and a check that reference fields name existing entries. |
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
+| `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
+| `rssFeed(options)` / `RSS_CONTENT_TYPE` (`@tupik/pages/feed`) | RSS 2.0 feed as a string. |
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
+| `tupikImages(options)` / `imageManifest(options)` (`@tupik/pages/images`) | Build only, with `sharp`: sizes of local images and `srcset` copies; `virtual:tupik-pages/images`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
+| `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
+| `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
 
-- **One form per page** (its `action`); no server actions, no API routes inside `pages`.
-- **Preact** (not React); no streaming SSR/Suspense; whole-page `renderToString`.
+- Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
+- **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
 - **No client-side router**: view transitions run between full page loads.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.
-- No `_app`/`_document` file conventions beyond `document`, no i18n routing; `Image` builds URLs, it does not resize files.
+- No `_app`/`_document` file conventions beyond `document`. `i18n` prefixes routes by locale, without language detection or translated URL segments. `Image` builds URLs and `@tupik/pages/images` writes fixed-width copies at build time; nothing resizes on request.
 - Data-class **cutting** strips secrets from rendered props; `pii`/`health` are marked for auditing, not hidden.
 
 ## Versioning and stability
@@ -775,3 +1309,99 @@ Build with `tupikPages({ target: 'workers' })`, then:
 ## License
 
 MIT
+
+## Recipe: run Tupik next to a legacy server during a migration
+
+Moving a site page by page does not need a second domain or a rule per path in the CDN. Put the Tupik app in front,
+let it answer every request one of its routes matches, and send the rest to the server you are migrating from.
+`app.matches(request)` is the test: it is true when a route answers that method and path, so nothing has to keep a
+list of migrated URLs in sync with the pages folder.
+
+```ts
+// server.ts (Node.js)
+import { serve } from '@tupik/node';
+import { withStatic } from '@tupik/pages/node';
+import app from './dist/server/server.mjs';
+
+const LEGACY = 'http://127.0.0.1:4321'; // the legacy server, reachable only from this machine
+
+// Headers that describe one connection, not the message: they are never forwarded.
+const HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
+
+async function legacy(request: Request): Promise<Response> {
+  const from = new URL(request.url);
+  const headers = new Headers(request.headers);
+  for (const name of [...HOP, 'host']) headers.delete(name);
+  // Replace, never append: a value the client sent must not reach the legacy server as if the proxy wrote it.
+  headers.set('x-forwarded-host', from.host);
+  headers.set('x-forwarded-proto', from.protocol.slice(0, -1));
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const response = await fetch(new URL(from.pathname + from.search, LEGACY), {
+    method: request.method,
+    headers,
+    redirect: 'manual', // a redirect of the legacy server goes to the browser, it is not followed here
+    signal: request.signal,
+    ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
+  });
+  const out = new Headers(response.headers);
+  // `fetch` already decoded the body, so the encoding and the length of the original no longer describe it.
+  for (const name of [...HOP, 'content-encoding', 'content-length']) out.delete(name);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: out });
+}
+
+const site = {
+  fetch: async (request: Request): Promise<Response> => (app.matches(request) ? app.fetch(request) : legacy(request)),
+};
+
+serve(withStatic(site, { dir: 'dist/client' }), { port: 3000 });
+```
+
+The order is: a built file in `dist/client`, then a Tupik route, then the legacy server. Migrating a page is adding
+its file under `pages/`; from the next deploy that URL stops reaching the legacy server.
+
+**When it fits.** A large site that moves over weeks, where both servers can run side by side and share one public
+origin. For a small site, or one whose pages all depend on the same client-side state, moving everything at once is
+less work than keeping two servers alive.
+
+**What to check before trusting it:**
+
+- **Match is method and path.** A `POST` to a path where Tupik only has the `GET` page does not match and goes to the
+  legacy server. Migrate a page together with its form (`action`), or the post lands on a server that no longer
+  renders that page.
+- **404.** Unknown URLs never reach the Tupik fallback, so `pages/_404` renders only for `notFound()` in a loader or an
+  action; every other 404 is the legacy one. Do not fall through to the legacy server on a Tupik 404: the body may be
+  read already, and the loader has run.
+- **Cookies.** Both servers see the same `Cookie` header and both can `Set-Cookie` on the same origin. The session
+  must be readable by both (same secret, same format) or be owned by one of them, and two cookies with one name and
+  different `Path` or `Domain` will not replace each other. Copying `Headers` keeps each `Set-Cookie` as its own
+  line; do not rebuild the headers from a plain object, which joins them.
+- **Host and scheme.** The legacy server sees `127.0.0.1:4321`. Tell it to trust `X-Forwarded-Host` and
+  `X-Forwarded-Proto` from this proxy only, or its absolute URLs, redirects and `Secure` cookies come out wrong. The
+  same applies to Tupik form posts behind your own proxy: see `createPages({ origins })`.
+- **Client address.** If the legacy server rate-limits or logs by IP, forward the address your own edge gives you.
+  Do not pass on an `X-Forwarded-For` you did not write.
+- **Headers on both sides.** `createPages({ headers })` covers only what Tupik renders. A `Content-Security-Policy`
+  on migrated pages and none on the legacy ones is two policies on one origin: set them in both, or in the proxy.
+- **Streaming.** The response body is passed through as a stream, so a legacy page streamed by its framework arrives in chunks, as long as nothing in front buffers it. Compression is the catch: `fetch` decodes
+  the legacy body and the snippet sends it on uncompressed. Compress at the edge, or send
+  `accept-encoding: identity` to the legacy server and compress once in front.
+- **Caching.** A page that moved keeps its URL and changes its HTML. Purge the CDN for that path on the deploy, and
+  compare `Cache-Control` between the two servers (see the page `cache` option).
+- **Assets.** Both builds may write to `/assets/` or `/_astro/`, `/_next/`. `withStatic` answers first for files in
+  `dist/client`; everything else under those prefixes must still reach the legacy server, and no file name may exist
+  in both.
+
+**Limits.**
+
+- **No WebSocket or other `Upgrade`.** `fetch` cannot proxy a connection upgrade. A legacy dev server with HMR, or a
+  page that opens a WebSocket to its own origin, needs a real reverse proxy (nginx, Caddy, the CDN) for that path.
+- **The snippet is Node.** On Cloudflare Workers the same shape works with a `fetch` to the legacy origin, but a
+  Worker cannot reach `127.0.0.1`: the legacy server needs a public or tunnelled address, and its own protection.
+- **Two servers, two deploys.** Client-side navigation of the legacy app
+  does not know which URLs moved. A link from a legacy page to a migrated one must be a full page load; a prefetch
+  of route data for a migrated path fails on the legacy side.
+- **One more hop.** Every legacy request pays a local `fetch`, and its body is decoded and copied. That is fine for a
+  migration and a poor permanent design.
+- **It is a recipe, not an API.** The package ships no proxy: timeouts, retries, request size limits and the answer
+  for a legacy server that is down are yours to decide. When it is down the `fetch` in `legacy` rejects: catch it
+  there and answer 502.

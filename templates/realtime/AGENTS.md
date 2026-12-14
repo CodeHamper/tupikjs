@@ -36,6 +36,14 @@ Rules for coding agents (and people) working on this Tupik API. They come from t
 | `npm run audit` | `tupik audit`: security report of the routes; fails on errors |
 | `npm run routes` | Every route with its access rule, auth level, sensitive data and tags |
 | `npm run request -- GET /path` | Calls the app in process and prints `{ status, headers, body }` as JSON; add `--header "name: value"` and `--body '{...}'`. Use it to check a route instead of starting a server |
+## Migrating an existing app
+
+When this project replaces routes or pages of another app (Next.js, Astro, Express, Hono), move it gradually: keep the
+old app deployed, record a golden list of its URLs with the status and body each one must keep, port **one route
+family per pull request** and compare it against that list before the next one. Never rewrite everything in one
+change, and keep every public URL or declare a redirect for it. The mapping tables (Astro → Tupik, Next.js → Tupik)
+and the step-by-step plan are in the migration guide: https://tupik.org/docs/migration/
+
 ## Before you finish
 
 Run these and fix every finding before calling the change done:

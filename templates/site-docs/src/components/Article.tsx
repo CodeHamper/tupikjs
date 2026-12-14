@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import Helpful from '../islands/Helpful.js';
 import type { DocLink } from '../content/collection.js';
 import { Breadcrumbs } from './Breadcrumbs.js';
@@ -12,6 +13,8 @@ export interface ArticleProps {
   readonly updated: string;
   /** Rendered body. The built-in renderer escapes raw HTML, so this is safe to insert. */
   readonly html: string;
+  /** The body of an MDX page, already a component; when present it replaces `html`. */
+  readonly children?: ComponentChildren;
   readonly editHref: string;
   readonly prev: DocLink | null;
   readonly next: DocLink | null;
@@ -20,7 +23,7 @@ export interface ArticleProps {
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 
 /** The article: breadcrumbs, heading, the rendered body, feedback, then the previous and next pages. */
-export function Article({ slug, title, description, section, updated, html, editHref, prev, next }: ArticleProps) {
+export function Article({ slug, title, description, section, updated, html, children, editHref, prev, next }: ArticleProps) {
   return (
     <article class="stack stack-lg min-w-0 lg:col-span-3 xl:col-span-2">
       <Breadcrumbs crumbs={[{ label: 'Docs', href: '/' }, { label: section }, { label: title }]} />
@@ -33,7 +36,7 @@ export function Article({ slug, title, description, section, updated, html, edit
           <a href={editHref}>Edit this page</a>
         </p>
       </header>
-      <div class="prose" dangerouslySetInnerHTML={{ __html: html }} />
+      {children === undefined ? <div class="prose" dangerouslySetInnerHTML={{ __html: html }} /> : <div class="prose">{children}</div>}
       <Helpful slug={slug} editHref={editHref} />
       <DocNav prev={prev} next={next} />
     </article>

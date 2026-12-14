@@ -30,14 +30,31 @@ export interface InlineScript {
   readonly inline: string;
 }
 
-/** `<head>` tags and `<html>` attributes of one page. */
+/** One `<meta>` tag, by `name` or by `property`; `media` limits it to a media query, as two `theme-color` tags need. */
+export type MetaTag = ({ readonly name: string; readonly content: string } | { readonly property: string; readonly content: string }) & {
+  readonly media?: string;
+};
+
+/** `<head>` tags and `<html>` and `<body>` attributes of one page. */
 export interface PageHead {
   readonly description?: string;
   readonly canonical?: string;
   readonly alternates?: readonly { readonly hreflang: string; readonly href: string }[];
-  readonly meta?: readonly ({ readonly name: string; readonly content: string } | { readonly property: string; readonly content: string })[];
+  /** A later head replaces a tag with the same `name` (or `property`) and the same `media`. */
+  readonly meta?: readonly MetaTag[];
   readonly styles?: readonly string[];
   readonly htmlAttrs?: Readonly<Record<string, string>>;
+  /**
+   * Attributes of `<body>`, such as `{ class: 'dark' }`, under the same rules as `htmlAttrs`: lowercase names, string
+   * values, no event handler. A custom `document` writes them from `DocumentParts.bodyAttrs`.
+   */
+  readonly bodyAttrs?: Readonly<Record<string, string>>;
+  /**
+   * Structured data (schema.org), written as one `<script type="application/ld+json">` per object, in any head. It
+   * is a data block, not code: the browser never runs it, and every `<` is escaped so a value cannot close the tag.
+   * Heads accumulate their objects, outermost first.
+   */
+  readonly jsonLd?: object | readonly object[];
   readonly links?: readonly {
     readonly rel: string;
     readonly href: string;
@@ -72,6 +89,8 @@ export interface DocumentParts {
   readonly body: string;
   /** `<html>` attributes, already escaped, including `lang`. */
   readonly htmlAttrs: string;
+  /** `<body>` attributes, already escaped, each with its leading space; empty when no head sets `bodyAttrs`. */
+  readonly bodyAttrs: string;
 }
 
 /** Escapes text for HTML content and attribute values. */
@@ -81,17 +100,51 @@ export function escapeHtml(value: string): string {
 
 const HTML_ATTR_NAME = /^[a-z][a-z0-9-]*$/;
 
-export function assertHtmlAttrs(value: unknown, label: string): asserts value is Readonly<Record<string, string>> | undefined {
+/** Checks `htmlAttrs` or `bodyAttrs` (`option`) of the `<html>` or `<body>` element. */
+function assertAttrs(value: unknown, label: string, option: 'htmlAttrs' | 'bodyAttrs'): asserts value is Readonly<Record<string, string>> | undefined {
   if (value === undefined) return;
-  if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`htmlAttrs\` must be an object`);
+  const element = option === 'htmlAttrs' ? '<html>' : '<body>';
+  if (typeof value !== 'object' || value === null) throw new TypeError(`${label}: \`${option}\` must be an object`);
   for (const [name, attr] of Object.entries(value)) {
     if (/^on/i.test(name)) {
-      throw new TypeError(`${label}: <html> attribute "${name}" is an event handler, which would run as inline script`);
+      throw new TypeError(`${label}: ${element} attribute "${name}" is an event handler, which would run as inline script`);
     }
     if (!HTML_ATTR_NAME.test(name)) {
-      throw new TypeError(`${label}: invalid <html> attribute name "${name}"; use lowercase letters, digits and dashes`);
+      throw new TypeError(`${label}: invalid ${element} attribute name "${name}"; use lowercase letters, digits and dashes`);
     }
-    if (typeof attr !== 'string') throw new TypeError(`${label}: <html> attribute "${name}" must be a string`);
+    if (typeof attr !== 'string') throw new TypeError(`${label}: ${element} attribute "${name}" must be a string`);
+  }
+}
+
+export function assertHtmlAttrs(value: unknown, label: string): asserts value is Readonly<Record<string, string>> | undefined {
+  assertAttrs(value, label, 'htmlAttrs');
+}
+
+/** The objects of a `jsonLd` value, in order. */
+function jsonLdItems(value: object | readonly object[] | undefined): readonly object[] {
+  return value === undefined ? [] : Array.isArray(value) ? (value as readonly object[]) : [value];
+}
+
+/** One JSON-LD object as the text of its data block: `<` escaped, so it cannot close the script or open a comment. */
+function jsonLdText(item: object): string | undefined {
+  const json: string | undefined = JSON.stringify(item);
+  return json === undefined ? undefined : json.replace(/</g, '\\u003c');
+}
+
+function assertJsonLd(value: unknown, label: string): void {
+  if (value === undefined) return;
+  const plainObject = (item: unknown): boolean => typeof item === 'object' && item !== null && !Array.isArray(item);
+  if (!(Array.isArray(value) ? value.every(plainObject) : plainObject(value))) {
+    throw new TypeError(`${label}: \`jsonLd\` must be an object or an array of objects`);
+  }
+  for (const item of jsonLdItems(value as object | readonly object[])) {
+    let text: string | undefined;
+    try {
+      text = jsonLdText(item);
+    } catch {
+      text = undefined;
+    }
+    if (text === undefined) throw new TypeError(`${label}: \`jsonLd\` could not be serialized as JSON`);
   }
 }
 
@@ -148,6 +201,7 @@ export function validatePageHead(value: unknown, label: string, scope: HeadScope
       if (typeof key !== 'string' || typeof meta.content !== 'string') {
         throw new TypeError(`${label}: every meta tag needs a string \`name\` or \`property\`, and \`content\``);
       }
+      if (meta.media !== undefined && typeof meta.media !== 'string') throw new TypeError(`${label}: meta \`media\` must be a string`);
     }
   }
   if (head.links !== undefined) {
@@ -172,6 +226,16 @@ export function validatePageHead(value: unknown, label: string, scope: HeadScope
     for (const script of head.scripts) validateScript(script, label, scope);
   }
   assertHtmlAttrs(head.htmlAttrs, label);
+  assertAttrs(head.bodyAttrs, label, 'bodyAttrs');
+  assertJsonLd(head.jsonLd, label);
+}
+
+/** The escaped `<body>` attributes of one page, each with its leading space. */
+export function bodyAttributes(attrs: Readonly<Record<string, string>> | undefined): string {
+  assertAttrs(attrs, 'pages', 'bodyAttrs');
+  return Object.entries(attrs ?? {})
+    .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
+    .join('');
 }
 
 /** The escaped `<html>` attributes of one page; a page `lang` wins over the site language. */
@@ -196,7 +260,7 @@ function pageHeadTags(head: GlobalHead | undefined): string {
   }
   for (const meta of head.meta ?? []) {
     const key = 'name' in meta ? `name="${escapeHtml(meta.name)}"` : `property="${escapeHtml(meta.property)}"`;
-    tags += `<meta ${key} content="${escapeHtml(meta.content)}">`;
+    tags += `<meta ${key} content="${escapeHtml(meta.content)}"${meta.media === undefined ? '' : ` media="${escapeHtml(meta.media)}"`}>`;
   }
   for (const link of head.links ?? []) {
     let tag = `<link rel="${escapeHtml(link.rel)}" href="${escapeHtml(link.href)}"`;
@@ -220,6 +284,7 @@ function pageHeadTags(head: GlobalHead | undefined): string {
       tags += tag + '></script>';
     }
   }
+  for (const item of jsonLdItems(head.jsonLd)) tags += `<script type="application/ld+json">${jsonLdText(item) ?? 'null'}</script>`;
   return tags;
 }
 
@@ -234,10 +299,14 @@ export function mergePageHeads(...heads: readonly (GlobalHead | undefined)[]): G
     meta?: Array<NonNullable<PageHead['meta']>[number]>;
     styles?: string[];
     htmlAttrs?: Record<string, string>;
+    bodyAttrs?: Record<string, string>;
+    jsonLd?: object[];
     links?: Array<NonNullable<PageHead['links']>[number]>;
     scripts?: NonNullable<GlobalHead['scripts']>;
   } = {};
   const htmlAttrs: Record<string, string> = {};
+  const bodyAttrs: Record<string, string> = {};
+  const jsonLd: object[] = [];
   const alternates: Array<NonNullable<PageHead['alternates']>[number]> = [];
   const meta: Array<NonNullable<PageHead['meta']>[number]> = [];
   const metaAt = new Map<string, number>();
@@ -250,9 +319,11 @@ export function mergePageHeads(...heads: readonly (GlobalHead | undefined)[]): G
     if (head.description !== undefined) merged.description = head.description;
     if (head.canonical !== undefined) merged.canonical = head.canonical;
     if (head.htmlAttrs !== undefined) Object.assign(htmlAttrs, head.htmlAttrs);
+    if (head.bodyAttrs !== undefined) Object.assign(bodyAttrs, head.bodyAttrs);
+    jsonLd.push(...jsonLdItems(head.jsonLd));
     alternates.push(...(head.alternates ?? []));
     for (const item of head.meta ?? []) {
-      const key = 'name' in item ? `name:${item.name}` : `property:${item.property}`;
+      const key = `${'name' in item ? `name:${item.name}` : `property:${item.property}`}\u0000${item.media ?? ''}`;
       const at = metaAt.get(key);
       if (at === undefined) {
         metaAt.set(key, meta.length);
@@ -279,6 +350,8 @@ export function mergePageHeads(...heads: readonly (GlobalHead | undefined)[]): G
     }
   }
   if (Object.keys(htmlAttrs).length > 0) merged.htmlAttrs = htmlAttrs;
+  if (Object.keys(bodyAttrs).length > 0) merged.bodyAttrs = bodyAttrs;
+  if (jsonLd.length > 0) merged.jsonLd = jsonLd;
   if (alternates.length > 0) merged.alternates = alternates;
   if (meta.length > 0) merged.meta = meta;
   if (styles.length > 0) merged.styles = styles;
@@ -292,7 +365,7 @@ export function defaultDocument(parts: DocumentParts): string {
   return (
     `<!doctype html><html${parts.htmlAttrs}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(parts.title)}</title>` +
-    `<style>${ISLAND_TAG}{display:contents}</style>${parts.head}</head><body>${parts.body}</body></html>`
+    `<style>${ISLAND_TAG}{display:contents}</style>${parts.head}</head><body${parts.bodyAttrs}>${parts.body}</body></html>`
   );
 }
 
@@ -301,7 +374,7 @@ export interface RenderOptions {
   readonly lang: string;
   readonly assets: PageAssets;
   readonly document: (parts: DocumentParts) => string;
-  /** Page-specific tags and `<html>` attributes. */
+  /** Page-specific tags and `<html>` and `<body>` attributes. */
   readonly pageHead?: GlobalHead;
   /** Extra tags for the head, already escaped (view transitions, speculation rules). */
   readonly head?: string;
@@ -339,5 +412,6 @@ export function renderPage(component: ComponentType<never>, props: unknown, opti
     pageHeadTags(options.pageHead) +
     scripts.map((src) => `<script type="module" src="${escapeHtml(src)}"></script>`).join('') +
     (options.head ?? '');
-  return options.document({ lang, title: options.title, head, body: body + (options.after ?? ''), htmlAttrs });
+  const bodyAttrs = bodyAttributes(options.pageHead?.bodyAttrs);
+  return options.document({ lang, title: options.title, head, body: body + (options.after ?? ''), htmlAttrs, bodyAttrs });
 }

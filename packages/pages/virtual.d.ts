@@ -4,3 +4,10 @@ declare module 'virtual:tupik-pages/assets' {
   const assets: PageAssets;
   export default assets;
 }
+
+declare module 'virtual:tupik-pages/images' {
+  import type { ImageManifest } from './dist/images.js';
+
+  const images: ImageManifest;
+  export default images;
+}

@@ -7,8 +7,11 @@ export const ISLAND_TAG = 'tupik-island';
 
 const NAME = /^[A-Za-z][\w-]*$/;
 
-/** When an island hydrates: at once (`load`), when the browser is idle, when it scrolls into view, or when a media query matches. */
-export type Hydrate = 'load' | 'idle' | 'visible' | 'media';
+/**
+ * When an island hydrates: at once (`load`), when the browser is idle, when it scrolls into view, or when a media
+ * query matches. `only` skips the server: the HTML carries an empty wrapper and the client mounts the component.
+ */
+export type Hydrate = 'load' | 'idle' | 'visible' | 'media' | 'only';
 
 export interface IslandOptions {
   /** Default `load`. */
@@ -20,7 +23,7 @@ export interface IslandOptions {
 /** Island component, as `island` returns it: renders the wrapper on the server, the plain component on the client. */
 export type Island<P> = FunctionComponent<P> & { readonly islandName: string; readonly component: ComponentType<P> };
 
-const STRATEGIES: readonly Hydrate[] = ['load', 'idle', 'visible', 'media'];
+const STRATEGIES: readonly Hydrate[] = ['load', 'idle', 'visible', 'media', 'only'];
 
 /** Name of the island being rendered on the server, so a nested one can be refused. */
 const RenderingIsland = createContext<string | undefined>(undefined);
@@ -42,8 +45,9 @@ export function collectIslands<T>(render: () => T): { result: T; islands: Readon
 
 /**
  * Marks a component as an island: the server renders it to HTML and writes its props next to it; the client
- * (`hydrateIslands`) loads `islands/<name>` and hydrates only that element, when `options.hydrate` says. Props must
- * be plain JSON: they are public, the same as anything else in the page.
+ * (`hydrateIslands`) loads `islands/<name>` and hydrates only that element, when `options.hydrate` says. With
+ * `hydrate: 'only'` the server writes the wrapper and the props but never runs the component. Props must be plain
+ * JSON: they are public, the same as anything else in the page.
  */
 export function island<P extends object>(name: string, component: ComponentType<P>, options: IslandOptions = {}): Island<P> {
   if (!NAME.test(name)) throw new TypeError(`island: "${name}" is not a valid island name (letters, digits, - and _)`);
@@ -60,11 +64,10 @@ export function island<P extends object>(name: string, component: ComponentType<
       throw new Error(`island "${name}" is rendered inside island "${outer}"; nested islands cannot hydrate, render "${name}" next to it or use its plain component`);
     }
     collector?.add(name);
-    return h(
-      RenderingIsland.Provider,
-      { value: name },
-      h(ISLAND_TAG, { 'data-island': name, 'data-props': serializeProps(name, props), ...timing }, h(component, props)),
-    );
+    const attributes = { 'data-island': name, 'data-props': serializeProps(name, props), ...timing };
+    // Client-only: the component never runs here, so it may read `window` at render; the client mounts it.
+    if (hydrate === 'only') return h(ISLAND_TAG, attributes);
+    return h(RenderingIsland.Provider, { value: name }, h(ISLAND_TAG, attributes, h(component, props)));
   }) as Island<P>;
   Object.defineProperties(wrapper, {
     islandName: { value: name },
