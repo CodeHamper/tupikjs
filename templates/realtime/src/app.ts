@@ -1,6 +1,7 @@
 import { createApp, createModule } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
 import { upgradeWebSocket } from '@tupik/node';
+import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 import { createHub } from './hub.js';
 import type { ChatEvent, Hub } from './hub.js';
@@ -23,6 +24,7 @@ export function userOf(request: Request): User | null {
   return token === undefined ? null : (USERS_BY_BEARER[token] ?? null);
 }
 
+// Zod for the message text and the body that holds it: `trim()` changes the value, and the builders never transform.
 export const MessageText = z.string().trim().min(1).max(500);
 
 const encoder = new TextEncoder();
@@ -41,7 +43,7 @@ export function createRealtimeApp(options: RealtimeOptions = {}) {
   const realtime = createModule('', { access: 'authenticated' })
     // Server-Sent Events: replays what the client missed (`Last-Event-ID`), then streams live events.
     .get('/events', {
-      schema: { headers: z.object({ 'last-event-id': z.coerce.number().int().min(0).default(0) }) },
+      schema: { headers: s.object({ 'last-event-id': s.number({ coerce: true, int: true, min: 0, max: Number.MAX_SAFE_INTEGER }).default(0) }) },
       handler: (ctx) => {
         let unsubscribe = (): void => {};
         const stream = new ReadableStream<Uint8Array>({

@@ -24,7 +24,7 @@
     "@tupik/core": "^1.5.7",
     "@tupik/mcp": "^1.5.7",
     "@tupik/node": "^1.5.7",
-    "zod": "^4.6.7"
+    "@tupik/schema": "^1.5.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

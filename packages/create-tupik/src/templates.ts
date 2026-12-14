@@ -280,7 +280,7 @@ const TEMPLATE_CONTRACT_BASELINE = `{
 const EXAMPLE_FILES: Readonly<Record<ExampleName, Readonly<Record<string, string>>>> = {
   "minimal": {
     "src/app.ts": `import { createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface User {
   id: string;
@@ -293,8 +293,8 @@ declare module '@tupik/core' {
   }
 }
 
-const Book = z.object({ id: z.string(), title: z.string(), author: z.string() });
-type Book = z.infer<typeof Book>;
+const Book = s.object({ id: s.string(), title: s.string(), author: s.string() });
+type Book = s.Infer<typeof Book>;
 
 const BOOKS: readonly Book[] = [
   { id: 'b1', title: 'Dom Casmurro', author: 'Machado de Assis' },
@@ -314,11 +314,11 @@ const errors = defineErrors({
 
 const catalog = createModule('/books', { access: 'public' })
   .get('/', {
-    schema: { query: z.object({ author: z.string().max(100).optional() }), response: { 200: z.array(Book) } },
+    schema: { query: s.object({ author: s.string({ max: 100 }).optional() }), response: { 200: s.array(Book) } },
     handler: (ctx) => BOOKS.filter((book) => ctx.query.author === undefined || book.author === ctx.query.author),
   })
   .get('/:id', {
-    schema: { params: z.object({ id: z.string().max(20) }), response: { 200: Book } },
+    schema: { params: s.object({ id: s.string({ max: 20 }) }), response: { 200: Book } },
     errors: [errors.BOOK_NOT_FOUND],
     handler: (ctx) => BOOKS.find((book) => book.id === ctx.params.id) ?? ctx.fail('BOOK_NOT_FOUND'),
   });
@@ -459,7 +459,7 @@ describe('minimal example', () => {
 import type { TupikContext } from '@tupik/core';
 import { apiKey, idempotency, rateLimit, webhookSignature } from '@tupik/middleware';
 import type { ApiKeyRecord, TtlStore } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Merchant {
   id: string;
@@ -488,9 +488,9 @@ export interface WebhooksConfig {
   onEvent: (event: WebhookEvent) => void | Promise<void>;
 }
 
-const GithubHeaders = z.object({ 'x-github-event': z.string().max(64), 'x-github-delivery': z.string().max(64) });
-const StripeEvent = z.object({ id: z.string().max(255), type: z.string().max(255) });
-const RefundRequest = z.object({ orderId: z.string().max(64), amountCents: z.number().int().positive() });
+const GithubHeaders = s.object({ 'x-github-event': s.string({ max: 64 }), 'x-github-delivery': s.string({ max: 64 }) });
+const StripeEvent = s.object({ id: s.string({ max: 255 }), type: s.string({ max: 255 }) });
+const RefundRequest = s.object({ orderId: s.string({ max: 64 }), amountCents: s.number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }) });
 
 export function createWebhooksApp(config: WebhooksConfig) {
   const github = createModule('/webhooks/github', { access: 'public' })
@@ -754,6 +754,7 @@ describe('POST /refunds with Idempotency-Key', () => {
     "src/app.ts": `import { createApp, createModule } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
 import { upgradeWebSocket } from '@tupik/node';
+import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 import { createHub } from './hub.js';
 import type { ChatEvent, Hub } from './hub.js';
@@ -776,6 +777,7 @@ export function userOf(request: Request): User | null {
   return token === undefined ? null : (USERS_BY_BEARER[token] ?? null);
 }
 
+// Zod for the message text and the body that holds it: \`trim()\` changes the value, and the builders never transform.
 export const MessageText = z.string().trim().min(1).max(500);
 
 const encoder = new TextEncoder();
@@ -794,7 +796,7 @@ export function createRealtimeApp(options: RealtimeOptions = {}) {
   const realtime = createModule('', { access: 'authenticated' })
     // Server-Sent Events: replays what the client missed (\`Last-Event-ID\`), then streams live events.
     .get('/events', {
-      schema: { headers: z.object({ 'last-event-id': z.coerce.number().int().min(0).default(0) }) },
+      schema: { headers: s.object({ 'last-event-id': s.number({ coerce: true, int: true, min: 0, max: Number.MAX_SAFE_INTEGER }).default(0) }) },
       handler: (ctx) => {
         let unsubscribe = (): void => {};
         const stream = new ReadableStream<Uint8Array>({
@@ -1084,7 +1086,7 @@ describe('WebSocket', () => {
   "mcp-server": {
     "src/app.ts": `import { classify, createApp, createModule } from '@tupik/core';
 import { createMcpServer } from '@tupik/mcp';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Doctor {
   id: string;
@@ -1096,9 +1098,10 @@ declare module '@tupik/core' {
   }
 }
 
-// The classes live on the fields, so \`z.array(Patient)\` below (and any \`.extend\`/\`.pick\`) keeps them.
-const Patient = classify(z.object({ id: z.string(), name: z.string(), email: z.string(), diagnosis: z.string() }), { email: 'pii', diagnosis: 'health' });
-type Patient = z.infer<typeof Patient>;
+// The classes live on the fields, so \`s.array(Patient)\` below (and a spread of \`Patient.entries\`) keeps them.
+// \`.pii()\` and \`.secret()\` are builder methods; \`health\` is set with \`classify\`.
+const Patient = s.object({ id: s.string(), name: s.string(), email: s.string().pii(), diagnosis: classify(s.string(), 'health') });
+type Patient = s.Infer<typeof Patient>;
 
 const PATIENTS: readonly (Patient & { doctorId: string })[] = [
   { id: 'p1', name: 'Ana', email: 'ana@example.com', diagnosis: 'asthma', doctorId: 'dr-costa' },
@@ -1110,14 +1113,14 @@ const PATIENTS: readonly (Patient & { doctorId: string })[] = [
 const DOCTORS = new Set(['dr-costa', 'dr-lima']);
 
 const findPatient = (id: string) => PATIENTS.find((patient) => patient.id === id);
-const PatientParams = z.object({ id: z.string().max(32) });
+const PatientParams = s.object({ id: s.string({ max: 32 }) });
 const ownedPatient = { owner: (ctx: { params: { id: string } }) => findPatient(ctx.params.id)?.doctorId };
 
 const patients = createModule('/patients')
   .get('/', {
     access: 'authenticated',
     tags: ['mcp'],
-    schema: { response: { 200: z.array(Patient) } },
+    schema: { response: { 200: s.array(Patient) } },
     handler: (ctx) => PATIENTS.filter((patient) => patient.doctorId === ctx.principal.id),
   })
   .get('/:id', {
@@ -1307,25 +1310,26 @@ const EXAMPLE_SPECS: Readonly<Record<ExampleName, ExampleSpec>> = {
   minimal: {
     description: 'Smallest useful Tupik API on Node.js: public routes, one authenticated route, typed errors.',
     auditModule: './src/app.ts',
-    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, zod: '^4.6.7' },
+    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, '@tupik/schema': TUPIK_RANGE },
     devDependencies: {},
   },
   webhooks: {
     description: 'Signed GitHub and Stripe webhooks with delivery dedup, and an Idempotency-Key API route.',
     auditModule: './test/support.ts',
-    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/env': TUPIK_RANGE, '@tupik/middleware': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, zod: '^4.6.7' },
+    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/env': TUPIK_RANGE, '@tupik/middleware': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, '@tupik/schema': TUPIK_RANGE },
     devDependencies: {},
   },
   realtime: {
     description: 'Server-Sent Events with Last-Event-ID resume and native WebSocket on Node.js, consumed by the reconnecting Tupik client.',
     auditModule: './src/app.ts',
-    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/middleware': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, zod: '^4.6.7' },
+    // zod stays for the one schema that trims its value (the builders never transform).
+    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/middleware': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, '@tupik/schema': TUPIK_RANGE, zod: '^4.6.7' },
     devDependencies: { '@tupik/client': TUPIK_RANGE },
   },
   'mcp-server': {
     description: 'MCP server from the route contract: tagged routes become tools, access applies and health data never reaches the model.',
     auditModule: './src/app.ts',
-    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/mcp': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, zod: '^4.6.7' },
+    dependencies: { '@tupik/core': TUPIK_RANGE, '@tupik/mcp': TUPIK_RANGE, '@tupik/node': TUPIK_RANGE, '@tupik/schema': TUPIK_RANGE },
     devDependencies: {},
   },
 };

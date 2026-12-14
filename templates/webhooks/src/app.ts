@@ -2,7 +2,7 @@ import { createApp, createModule } from '@tupik/core';
 import type { TupikContext } from '@tupik/core';
 import { apiKey, idempotency, rateLimit, webhookSignature } from '@tupik/middleware';
 import type { ApiKeyRecord, TtlStore } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Merchant {
   id: string;
@@ -31,9 +31,9 @@ export interface WebhooksConfig {
   onEvent: (event: WebhookEvent) => void | Promise<void>;
 }
 
-const GithubHeaders = z.object({ 'x-github-event': z.string().max(64), 'x-github-delivery': z.string().max(64) });
-const StripeEvent = z.object({ id: z.string().max(255), type: z.string().max(255) });
-const RefundRequest = z.object({ orderId: z.string().max(64), amountCents: z.number().int().positive() });
+const GithubHeaders = s.object({ 'x-github-event': s.string({ max: 64 }), 'x-github-delivery': s.string({ max: 64 }) });
+const StripeEvent = s.object({ id: s.string({ max: 255 }), type: s.string({ max: 255 }) });
+const RefundRequest = s.object({ orderId: s.string({ max: 64 }), amountCents: s.number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }) });
 
 export function createWebhooksApp(config: WebhooksConfig) {
   const github = createModule('/webhooks/github', { access: 'public' })
