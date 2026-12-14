@@ -532,6 +532,33 @@ A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `
 throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
 `(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
 
+### Asynchronous render (`defineCollectionAsync`)
+
+`defineCollection` is synchronous, so its `render` must return at once. A renderer that loads grammars or themes
+before it can answer (Shiki, a unified pipeline with async plugins) goes through `defineCollectionAsync`: the same
+options, with a `render` that may return a promise, and a promise of the same collection.
+
+```ts
+import { defineCollectionAsync } from '@tupik/pages/content';
+import { codeToHtml } from 'shiki';
+
+export const posts = await defineCollectionAsync({
+  schema,
+  files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
+  render: async (body) => myMarkdown(body, { highlight: (code, lang) => codeToHtml(code, { lang, theme: 'nord' }) }),
+});
+posts.all(); // the same Collection: every entry already has its html and toc
+```
+
+- Await it once, where the collection is declared (top-level `await`, which Vite, Node and Workers modules take).
+  Pages, loaders, `prerender` functions and the static build then read finished entries: nothing downstream becomes
+  asynchronous, and `entry.html` is a string in the fetch handler and in the prerender alike.
+- Entries render one at a time, in the order of `files`. A render that throws or rejects fails with the file name,
+  and a result that is not a string or `{ html, toc }` is refused the same way.
+- A schema that validates asynchronously is accepted here (`defineCollection` refuses it).
+- Without `render` the result is the same as `defineCollection`, entry for entry; `defineCollection` itself did not
+  change. On Workers the work runs at module start, inside the startup limit: prefer prerendering content pages.
+
 ### Data collections and references (`defineData`, `checkReferences`)
 
 `defineData` is `defineCollection` without the Markdown: one JSON or YAML file per entry, for authors, tags,

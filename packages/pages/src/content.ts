@@ -122,13 +122,8 @@ function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
   return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
 }
 
-/**
- * Declares a content collection from Markdown files with frontmatter. Each entry's frontmatter is validated by
- * `schema` and cut to it exactly like page props: undeclared fields are dropped, `secret` fields never leave.
- * Everything is parsed once, here, so a bad file fails at startup with its name.
- */
-export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
-  const render = options.render;
+/** What both collection builders share: the checks made once and the steps of one file, in order. */
+function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<CollectionOptions<TSchema>, 'render'>) {
   const dev = options.dev ?? false;
   const unknownFields = options.unknownFields ?? (dev ? 'error' : 'strip');
   const shaper = compileResponseShaper(
@@ -145,41 +140,117 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
   // Over every file, drafts included, so the check does not depend on the order of the files.
   const slugs = new Set<string>();
   const slugOf = slugResolver('content', MARKDOWN_EXTENSIONS, options.slug, options.base);
+  return {
+    entries,
+    /** Frontmatter, body and slug of one file; undefined for a draft the collection leaves out. */
+    parse(file: string, source: unknown): { readonly data: Record<string, unknown>; readonly body: string; readonly slug: string } | undefined {
+      if (typeof source !== 'string') {
+        throw new Error(
+          `content: "${file}" must be the text of the file (a string), got ${typeName(source)}; ` +
+            "load the files with import.meta.glob(pattern, { query: '?raw', import: 'default', eager: true })",
+        );
+      }
+      const { data, body } = parseDocument(source, file);
+      const slug = slugOf(file, data);
+      if (slugs.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
+      slugs.add(slug);
+      if (data['draft'] === true && options.drafts !== true) return undefined;
+      return { data, body, slug };
+    },
+    /** The validated frontmatter cut to the schema. */
+    cut(file: string, data: Record<string, unknown>, result: StandardSchemaV1.Result<unknown>): OutputOf<TSchema> {
+      if (result.issues !== undefined) throw new Error(`${file}: frontmatter does not match the schema (${issueText(result.issues)})`);
+      let cut: unknown;
+      try {
+        cut = shaper(result.value, 200);
+      } catch (error) {
+        throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      }
+      if (unknownFields === 'error') {
+        const [key] = undeclaredKeys(data, cut, options.schema);
+        if (key !== undefined) throw new Error(`${file}: frontmatter field "${key}" is not declared in the schema (declare it, or set unknownFields: 'strip' to cut it)`);
+      }
+      return cut as OutputOf<TSchema>;
+    },
+    collection(): Collection<OutputOf<TSchema>> {
+      const sorted = [...entries.values()].sort(compareEntries);
+      return {
+        all: () => [...sorted],
+        get: (slug) => entries.get(slug),
+      };
+    },
+  };
+}
+
+/**
+ * Declares a content collection from Markdown files with frontmatter. Each entry's frontmatter is validated by
+ * `schema` and cut to it exactly like page props: undeclared fields are dropped, `secret` fields never leave.
+ * Everything is parsed once, here, so a bad file fails at startup with its name.
+ */
+export function defineCollection<TSchema extends StandardSchemaV1>(options: CollectionOptions<TSchema>): Collection<OutputOf<TSchema>> {
+  const render = options.render;
+  const plan = collectionPlan(options);
   for (const [file, source] of Object.entries(options.files)) {
-    if (typeof source !== 'string') {
-      throw new Error(
-        `content: "${file}" must be the text of the file (a string), got ${typeName(source)}; ` +
-          "load the files with import.meta.glob(pattern, { query: '?raw', import: 'default', eager: true })",
-      );
-    }
-    const { data, body } = parseDocument(source, file);
-    const slug = slugOf(file, data);
-    if (slugs.has(slug)) throw new Error(`content: "${file}" has the same slug "${slug}" as another file`);
-    slugs.add(slug);
-    if (data['draft'] === true && options.drafts !== true) continue;
+    const parsed = plan.parse(file, source);
+    if (parsed === undefined) continue;
+    const { data, body, slug } = parsed;
     const result = options.schema['~standard'].validate(data);
     if (result instanceof Promise) throw new Error(`${file}: the schema validates asynchronously; use a synchronous schema`);
-    if (result.issues !== undefined) throw new Error(`${file}: frontmatter does not match the schema (${issueText(result.issues)})`);
-    let cut: unknown;
-    try {
-      cut = shaper(result.value, 200);
-    } catch (error) {
-      throw new Error(`${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-    }
-    if (unknownFields === 'error') {
-      const [key] = undeclaredKeys(data, cut, options.schema);
-      if (key !== undefined) throw new Error(`${file}: frontmatter field "${key}" is not declared in the schema (declare it, or set unknownFields: 'strip' to cut it)`);
-    }
-    const entryData = cut as OutputOf<TSchema>;
+    const entryData = plan.cut(file, data, result);
     const document =
       render !== undefined
         ? customDocument(render(body, { slug, data: entryData }))
         : renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
-    entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
+    plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
   }
-  const sorted = [...entries.values()].sort(compareEntries);
-  return {
-    all: () => [...sorted],
-    get: (slug) => entries.get(slug),
-  };
+  return plan.collection();
+}
+
+/** `CollectionOptions` with a `render` that may be asynchronous. */
+export interface CollectionAsyncOptions<TSchema extends StandardSchemaV1> extends Omit<CollectionOptions<TSchema>, 'render'> {
+  /**
+   * Body to HTML, now or later: return a string, `{ html, toc }`, or a promise of either, so a renderer that loads
+   * grammars or themes (Shiki, a unified pipeline) fits. It must sanitize its own output. Entries are rendered one
+   * at a time, in the order of `files`.
+   */
+  readonly render?: (body: string, context: RenderContext<OutputOf<TSchema>>) => CustomRender | Promise<CustomRender>;
+}
+
+/** A custom renderer's output as a document, refusing anything that is not HTML with the file that produced it. */
+function checkedDocument(file: string, value: unknown): MarkdownDocument {
+  const html = typeof value === 'string' ? value : typeof value === 'object' && value !== null ? (value as { html?: unknown }).html : undefined;
+  if (typeof html !== 'string') throw new Error(`${file}: \`render\` must return a string or { html, toc }, got ${typeName(value)}`);
+  return customDocument(value as CustomRender);
+}
+
+/**
+ * `defineCollection` for a `render` that returns a promise: the same options, the same entries and the same errors,
+ * in a promise that settles when every entry has its HTML. Await it once where the collection is declared
+ * (`export const posts = await defineCollectionAsync({ ... })`), so pages and the static build only ever see finished
+ * entries. A schema that validates asynchronously is accepted here too. Without `render` the result equals
+ * `defineCollection`.
+ */
+export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(options: CollectionAsyncOptions<TSchema>): Promise<Collection<OutputOf<TSchema>>> {
+  const render = options.render;
+  const plan = collectionPlan(options);
+  for (const [file, source] of Object.entries(options.files)) {
+    const parsed = plan.parse(file, source);
+    if (parsed === undefined) continue;
+    const { data, body, slug } = parsed;
+    const entryData = plan.cut(file, data, await options.schema['~standard'].validate(data));
+    let document: MarkdownDocument;
+    if (render === undefined) {
+      document = renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
+    } else {
+      let rendered: unknown;
+      try {
+        rendered = await render(body, { slug, data: entryData });
+      } catch (error) {
+        throw new Error(`${file}: render failed (${error instanceof Error ? error.message : String(error)})`, { cause: error });
+      }
+      document = checkedDocument(file, rendered);
+    }
+    plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
+  }
+  return plan.collection();
 }
