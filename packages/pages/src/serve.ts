@@ -9,6 +9,8 @@ import { overlayHtml } from './overlay.js';
 import { mergePageHeads, renderPage, validatePageHead } from './render.js';
 import { canonicalPath } from './prerender.js';
 import type { DocumentParts, GlobalHead, PageAssets, PageHead } from './render.js';
+import { localeOfPath } from './i18n.js';
+import type { ResolvedI18n } from './i18n.js';
 
 /** Settings shared by every page of one `createPages`. */
 export interface ServeSettings {
@@ -24,6 +26,15 @@ export interface ServeSettings {
   readonly formLimit: number;
   readonly origins: readonly string[];
   readonly schemaConverter: SchemaConverter | undefined;
+  /** Set with `createPages({ i18n })`. */
+  readonly i18n?: ResolvedI18n;
+}
+
+/** The locale one route serves, fixed when the route is registered. */
+export interface PageLocale {
+  readonly code: string;
+  /** `hreflang` links to the same page in every locale; only for a route without parameters. */
+  readonly alternates?: NonNullable<PageHead['alternates']>;
 }
 
 /** Handlers of one page file: the GET that renders it and, with an `action`, the POST that takes its form. */
@@ -33,7 +44,14 @@ export interface PageHandlers {
 }
 
 /** Builds the handlers of one page: loader, cut to `props`, layouts, document, dev overlay, form action. */
-export function pageHandlers(page: Page, file: string, layouts: readonly Layout[], settings: ServeSettings, wildcard?: string): PageHandlers {
+export function pageHandlers(
+  page: Page,
+  file: string,
+  layouts: readonly Layout[],
+  settings: ServeSettings,
+  wildcard?: string,
+  pageLocale?: PageLocale,
+): PageHandlers {
   const { dev } = settings;
   if ((page.load === undefined) !== (page.props === undefined)) {
     throw new Error(`pages: "${file}" must declare both \`load\` and \`props\`, or neither`);
@@ -63,9 +81,21 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
     return value;
   };
 
+  /**
+   * The parameters as the loader and the action see them, written back to the context. With i18n they carry `locale`:
+   * the one of the route, or for an error page the one the address starts with (the default when it has none).
+   */
+  const prepare = (ctx: PageContext): { readonly params: Record<string, string>; readonly locale: string | undefined } => {
+    const normalized = normalizeParams(ctx.params as Record<string, string>, ctx.req.url, wildcard);
+    const i18n = settings.i18n;
+    const locale = pageLocale?.code ?? (i18n === undefined ? undefined : (localeOfPath(new URL(ctx.req.url).pathname, i18n) ?? i18n.defaultLocale));
+    const params = locale === undefined ? normalized : { ...normalized, locale };
+    (ctx as { params: Record<string, string> }).params = params;
+    return { params, locale };
+  };
+
   const render = async (ctx: PageContext, status = 200, form?: FormState): Promise<Response> => {
-    const normalizedParams = normalizeParams(ctx.params as Record<string, string>, ctx.req.url, wildcard);
-    (ctx as { params: Record<string, string> }).params = normalizedParams;
+    const { params: normalizedParams, locale } = prepare(ctx);
     let props: Record<string, unknown> = {};
     let returned: readonly string[] = [];
     if (page.load !== undefined && shaper !== undefined) {
@@ -80,14 +110,24 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
         ? overlayHtml({ file, access: page.access, actionAccess: page.action?.access ?? (page.action ? page.access : undefined), classes, kept, cut: returned.filter((key) => !kept.includes(key)) })
         : '';
     const title = titleOf(props);
-    const layoutPage: LayoutPage = { title, path: canonicalPath(new URL(ctx.req.url).pathname, settings.trailingSlash ?? 'never'), params: normalizedParams, props };
+    const layoutPage: LayoutPage = {
+      title,
+      path: canonicalPath(new URL(ctx.req.url).pathname, settings.trailingSlash ?? 'never'),
+      params: normalizedParams,
+      props,
+      ...(locale === undefined ? {} : { locale }),
+    };
     const component = withLayouts(page.component as ComponentType<object>, layouts, layoutPage);
     const pageHead = headOf(props);
     const layoutHeads = layouts.map((layout) => layoutHead(layout, layoutPage));
-    const mergedHead = mergePageHeads(settings.globalHead, ...layoutHeads, pageHead);
-    const html = renderPage(component as never, form === undefined ? props : { ...props, form }, {
+    // The links to the other locales of this page, unless a layout or the page declares its own.
+    const declared = [...layoutHeads, pageHead].some((head) => head?.alternates !== undefined);
+    const localeHead: PageHead | undefined = pageLocale?.alternates === undefined || declared ? undefined : { alternates: pageLocale.alternates };
+    const mergedHead = mergePageHeads(settings.globalHead, localeHead, ...layoutHeads, pageHead);
+    const componentProps = { ...(locale === undefined ? {} : { locale }), ...props, ...(form === undefined ? {} : { form }) };
+    const html = renderPage(component as never, componentProps, {
       title,
-      lang: settings.lang,
+      lang: locale ?? settings.lang,
       assets: settings.assets,
       document: settings.document,
       ...(mergedHead === undefined ? {} : { pageHead: mergedHead }),
@@ -104,6 +144,7 @@ export function pageHandlers(page: Page, file: string, layouts: readonly Layout[
     ? render
     : (_ctx, status, form) => Promise.resolve(Response.json({ code: 'INVALID_FORM', errors: form.errors }, { status }));
   const post = async (ctx: PageContext): Promise<Response> => {
+    prepare(ctx);
     const request = ctx.req as Request;
     assertSameOrigin(request, settings.origins);
     const fields = await readForm(request, settings.formLimit);

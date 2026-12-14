@@ -452,6 +452,54 @@ const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' });
   write the same file (`/` and `/index` in the `'file'` layout) fail the build with the two paths named, instead of one
   overwriting the other.
 
+## Locales (`i18n`)
+
+```ts
+import { createPages, localePath } from '@tupik/pages';
+import type { I18nOptions } from '@tupik/pages';
+
+export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
+
+createPages({ pages, i18n });
+// pages/about.tsx      → /about (en) and /pt/about (pt)
+// pages/blog/[slug].tsx → /blog/:slug and /pt/blog/:slug
+```
+
+Every page file is served once per locale: the default locale at its own path and the others under their code.
+`prefixDefault: true` prefixes the default too (`/en/about`), and `/` then redirects (308) to it. The page files stay
+where they are: a file inside a folder named as a locale (`pages/pt/about.tsx`) or with a `[locale]` parameter
+throws at startup. Without `i18n` nothing changes.
+
+The locale reaches the code in three places:
+
+```tsx
+export default definePage({
+  access: 'public',
+  props: z.object({ text: z.string() }),
+  load: (ctx) => ({ text: TEXT[ctx.params.locale as 'en' | 'pt'] }), // loaders and actions: a route parameter
+  component: ({ text, locale }) => <h1 lang={locale}>{text}</h1>, // components: the `locale` prop
+});
+// layouts: defineLayout(({ children, page }) => <a href={localePath(page.path, 'pt', i18n)}>Português</a>)
+```
+
+- `<html lang>` is the locale; a page `htmlAttrs.lang` still wins.
+- `localePath(path, locale, i18n)` gives the address of a path in a locale: `localePath('/about', 'pt', i18n)` is
+  `/pt/about`, and a path that already has a locale has it replaced, so `localePath(page.path, other, i18n)` is the
+  link of a language switcher. The query and the fragment are kept.
+- A page **without parameters** links its other locales in the head: one `<link rel="alternate" hreflang>` per
+  locale and `x-default` for the default one. The links are absolute with `i18n.origin` (or `sitemap.origin`) and
+  paths otherwise. A page with parameters gets none, because a slug may not exist in every locale: declare its
+  `alternates` in the page `head`, with `localePath`. A page or layout head that declares `alternates` replaces the
+  automatic ones.
+- `prerender: true` writes every locale. A `prerender` function is called per locale and each parameter set is
+  rendered in all of them; a set with `locale` (`{ locale: 'pt', slug: 'ola' }`) is rendered only there.
+- `_404` renders in the locale its address starts with, and in the default locale otherwise. The static build
+  writes one `404.html`, in the default locale.
+- Content collections do not know about locales: keep one collection per locale, or a `lang` field in the
+  frontmatter, and pick the entries in the loader with `ctx.params.locale`.
+- Not included: locale detection from `Accept-Language`, a redirect from `/en/about` to `/about` when the default is
+  not prefixed (it answers 404), translated URL segments and per-locale domains.
+
 ## Redirects and sitemap
 
 ```ts

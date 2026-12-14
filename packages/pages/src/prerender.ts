@@ -6,6 +6,8 @@ export interface PrerenderTarget {
   /** URL shape with literal affixes (defaults to `pattern`). */
   readonly urlPattern?: string;
   readonly prerender: Prerender;
+  /** With i18n: the locale this route serves. A parameter set that names another `locale` is not rendered here. */
+  readonly locale?: string;
 }
 
 /** One file of the static build. */
@@ -50,7 +52,7 @@ export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 
 /** URL paths of the targets: a page without parameters is its pattern; a dynamic one, its pattern filled per set. */
 export async function prerenderPaths(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): Promise<string[]> {
   const paths: string[] = [];
-  for (const { pattern, urlPattern, prerender } of targets) {
+  for (const { pattern, urlPattern, prerender, locale } of targets) {
     if (prerender === false) continue;
     const url = urlPattern ?? pattern;
     const dynamic = /[:*]/.test(url);
@@ -59,7 +61,10 @@ export async function prerenderPaths(targets: readonly PrerenderTarget[], traili
       paths.push(canonicalPath(url, trailingSlash));
       continue;
     }
-    for (const params of await prerender()) paths.push(canonicalPath(fillPattern(url, params), trailingSlash));
+    for (const params of await prerender()) {
+      if (locale !== undefined && params['locale'] !== undefined && params['locale'] !== locale) continue;
+      paths.push(canonicalPath(fillPattern(url, params), trailingSlash));
+    }
   }
   return paths;
 }

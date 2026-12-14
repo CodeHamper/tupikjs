@@ -33,6 +33,8 @@ export interface FormState {
 export interface PageExtras {
   /** Set when the page is rendered again after a rejected form post. */
   readonly form?: FormState;
+  /** With `createPages({ i18n })`: the locale the page is rendered in. A prop of the same name from the loader wins. */
+  readonly locale?: string;
 }
 
 const ACTION_ERROR = Symbol.for('tupik.pages.actionError');
@@ -157,6 +159,8 @@ export interface LayoutPage {
   readonly params: Record<string, string>;
   /** Loader output after the props schema cut; `{}` for a page without data. */
   readonly props: Record<string, unknown>;
+  /** With `createPages({ i18n })`: the locale the page is rendered in. Absent without i18n. */
+  readonly locale?: string;
 }
 
 /** Props of a layout component. */

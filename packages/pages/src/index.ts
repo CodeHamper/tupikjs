@@ -9,6 +9,8 @@ import type { Page, PageContext } from './page.js';
 import { canonicalPath } from './prerender.js';
 import type { HtmlFiles, PrerenderTarget, StaticPaths } from './prerender.js';
 import { registerBuildFiles, registerHtmlFiles, registerNotFoundPage, registerPrerender, registerStaticPaths } from './prerender-registry.js';
+import { localePath, localePrefix, resolveI18n } from './i18n.js';
+import type { I18nOptions, ResolvedI18n } from './i18n.js';
 import { headersFile, isHtmlResponse, validateHeaders, withDefaultHeaders } from './headers.js';
 import type { Header } from './headers.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
@@ -26,10 +28,12 @@ import type { Prefetch, PrefetchRules } from './prefetch.js';
 import { isPureRoute, pageRoutes, relativeTo } from './routes.js';
 import type { PageRoute } from './routes.js';
 import { PageNotFound, pageHandlers } from './serve.js';
-import type { PageHandlers, ServeSettings } from './serve.js';
+import type { PageHandlers, PageLocale, ServeSettings } from './serve.js';
 import { sitemapFile, validateSitemapCallbacks, validateSitemapOrigin } from './sitemap.js';
 
 export { notFound } from './serve.js';
+export { localePath } from './i18n.js';
+export type { I18nOptions } from './i18n.js';
 export { actionError, defineLayout, definePage, isActionError, isLayout, isPage } from './page.js';
 export type {
   ActionError,
@@ -115,6 +119,13 @@ export interface PagesOptions {
   readonly redirects?: Readonly<Record<string, string>>;
   /** Write `sitemap.xml` with every prerendered page. */
   readonly sitemap?: PagesSitemapOptions;
+  /**
+   * Serve every page once per locale: the default locale at its own path (`/about`) and the others under their code
+   * (`/pt/about`). The locale reaches loaders and actions as `ctx.params.locale`, page components as the `locale`
+   * prop and layouts as `page.locale`; it is the document language, and a page without parameters links its other
+   * locales with `hreflang`. Without this option nothing changes. See `I18nOptions` and `localePath`.
+   */
+  readonly i18n?: I18nOptions;
 }
 
 /** Sitemap generation for the static build. */
@@ -162,6 +173,9 @@ export function createPages(options: PagesOptions): PagesModule {
       : undefined;
   // One check covers the head and both sources of <html> attributes: validatePageHead checks htmlAttrs too.
   if (globalHead !== undefined) validatePageHead(globalHead, 'createPages', 'global');
+  // Validated here so the alternates can use it; the sitemap block below reuses the result.
+  const sitemapOrigin = options.sitemap === undefined ? undefined : validateSitemapOrigin(options.sitemap.origin);
+  const i18n: ResolvedI18n | undefined = options.i18n === undefined ? undefined : resolveI18n(options.i18n, sitemapOrigin);
   const settings: ServeSettings = {
     dev: options.dev ?? false,
     overlay: options.overlay ?? options.dev ?? false,
@@ -175,6 +189,7 @@ export function createPages(options: PagesOptions): PagesModule {
     schemaConverter: options.schemaConverter,
     trailingSlash,
     ...(globalHead === undefined ? {} : { globalHead }),
+    ...(i18n === undefined ? {} : { i18n }),
   };
   const siteHeaders = validateHeaders(options.headers ?? {});
   validatePrefetch(options.prefetch, options.prefetchRules, siteHeaders);
@@ -194,7 +209,10 @@ export function createPages(options: PagesOptions): PagesModule {
   if (options.staticPaths !== undefined) registerStaticPaths(options.staticPaths);
   const module = createModule();
   const prerender: PrerenderTarget[] = [];
-  const routes = pageRoutes(Object.keys(options.pages), root);
+  const fileRoutes = pageRoutes(Object.keys(options.pages), root);
+  // With i18n each file is one route per locale, the default locale first; the locale of a route is fixed here.
+  const localeOf = new Map<PageRoute, PageLocale>();
+  const routes = i18n === undefined ? fileRoutes : localizedRoutes(fileRoutes, i18n, trailingSlash, localeOf);
   // One hook covers every response of the module: pages, actions, redirects and the error pages.
   module.onSend((_ctx, response) => withHeaders(response));
   if (documentHeaders.length > 0) registerBuildFiles(() => [headersFile(documentHeaders)]);
@@ -207,8 +225,12 @@ export function createPages(options: PagesOptions): PagesModule {
     registerBuildFiles(() => [speculationRulesFile(headerPrefetch)]);
   }
 
-  if (options.redirects !== undefined) {
-    const entries = validateRedirects(options.redirects);
+  // With every locale prefixed nothing is served at `/`: it goes to the default locale, unless a redirect says otherwise.
+  const rootRedirect: Readonly<Record<string, string>> =
+    i18n !== undefined && i18n.prefixDefault ? { '/': canonicalPath(`/${i18n.defaultLocale}`, trailingSlash) } : {};
+  const redirects = options.redirects === undefined && i18n?.prefixDefault !== true ? undefined : { ...rootRedirect, ...(options.redirects ?? {}) };
+  if (redirects !== undefined) {
+    const entries = validateRedirects(redirects);
     for (const { from } of entries) {
       const page = routes.find((route) => route.pattern === from);
       if (page !== undefined) throw new Error(`pages: redirect "${from}" has the same path as the page ${page.file}`);
@@ -220,8 +242,8 @@ export function createPages(options: PagesOptions): PagesModule {
     }
     if (entries.length > 0) registerBuildFiles(() => [redirectsFile(entries)]);
   }
-  if (options.sitemap !== undefined) {
-    const origin = validateSitemapOrigin(options.sitemap.origin);
+  if (options.sitemap !== undefined && sitemapOrigin !== undefined) {
+    const origin = sitemapOrigin;
     validateSitemapCallbacks(options.sitemap);
     const { lastmod, exclude } = options.sitemap;
     registerBuildFiles((pages) => [sitemapFile(origin, pages, { lastmod, exclude })]);
@@ -232,7 +254,7 @@ export function createPages(options: PagesOptions): PagesModule {
     const page = pageOf(options.pages[file], file);
     const wildcard = route.pattern.includes('*');
     const wildcardParam = wildcard ? route.pattern.slice(route.pattern.indexOf('*') + 1) : undefined;
-    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings, wildcardParam);
+    const handlers = pageHandlers(page, file, layoutsFor(relativeTo(file, root) ?? file, special.layouts), settings, wildcardParam, localeOf.get(route));
     return { route, page, handlers };
   };
   const registerPage = ({ route, page, handlers }: RouteEntry): void => {
@@ -281,7 +303,8 @@ export function createPages(options: PagesOptions): PagesModule {
     else registerAffixGroup({ module, entries: group, trailingSlash, canonicalRedirect: (ctx) => canonicalRedirect(ctx, trailingSlash) });
     for (const { route, page } of group) {
       if (page.prerender !== undefined && page.prerender !== false) {
-        prerender.push({ pattern: route.pattern, urlPattern: route.urlPattern, prerender: page.prerender });
+        const locale = localeOf.get(route)?.code;
+        prerender.push({ pattern: route.pattern, urlPattern: route.urlPattern, prerender: page.prerender, ...(locale === undefined ? {} : { locale }) });
       }
     }
   }
@@ -308,6 +331,47 @@ export function createPages(options: PagesOptions): PagesModule {
         : Response.json({ code: 'NOT_FOUND', message: 'Route not found' }, { status: 404 }),
     );
   return Object.assign(module as unknown as ModuleBuilder, { notFound: notFound as never });
+}
+
+/**
+ * One route per file and locale, the default locale first, each with its URL prefix. Records the locale of every
+ * route in `localeOf`, with the `hreflang` links of a route without parameters. Refuses a file whose path already
+ * starts with a locale, or that has its own `locale` parameter: both would fight the prefix.
+ */
+function localizedRoutes(
+  routes: readonly PageRoute[],
+  i18n: ResolvedI18n,
+  trailingSlash: 'always' | 'never',
+  localeOf: Map<PageRoute, PageLocale>,
+): PageRoute[] {
+  for (const route of routes) {
+    if (/[:*]locale(?![\w$])/.test(route.pattern)) throw new Error(`pages: "${route.file}" has a parameter named "locale", which i18n sets itself`);
+    const first = route.pattern.split('/')[1] ?? '';
+    const clash = i18n.locales.find((locale) => locale.toLowerCase() === first.toLowerCase());
+    if (clash !== undefined) {
+      throw new Error(
+        `pages: "${route.file}" starts with the locale "${clash}"; with i18n every page is served under each locale, so keep the file outside a locale folder`,
+      );
+    }
+  }
+  const ordered = [i18n.defaultLocale, ...i18n.locales.filter((locale) => locale !== i18n.defaultLocale)];
+  const prefixed = (pattern: string, locale: string): string => {
+    const prefix = localePrefix(locale, i18n);
+    return pattern === '/' ? prefix || '/' : prefix + pattern;
+  };
+  const out: PageRoute[] = [];
+  for (const code of ordered) {
+    for (const route of routes) {
+      const localized: PageRoute = { ...route, pattern: prefixed(route.pattern, code), urlPattern: prefixed(route.urlPattern, code) };
+      const href = (locale: string): string => i18n.origin + canonicalPath(localePath(route.urlPattern, locale, i18n), trailingSlash);
+      const alternates = /[:*]/.test(route.urlPattern)
+        ? undefined
+        : [...i18n.locales.map((locale) => ({ hreflang: locale, href: href(locale) })), { hreflang: 'x-default', href: href(i18n.defaultLocale) }];
+      localeOf.set(localized, alternates === undefined ? { code } : { code, alternates });
+      out.push(localized);
+    }
+  }
+  return out;
 }
 
 /** `Name: message` of a thrown value, with the stack when `withStack`; never its other properties. */
