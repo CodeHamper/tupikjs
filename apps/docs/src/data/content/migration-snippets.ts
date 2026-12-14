@@ -17,13 +17,13 @@ if (broken.length > 0) throw new Error('URLs that changed:\\n' + broken.join('\\
 
 export const collectionSnippet = `// src/content/docs.ts
 import { defineCollection, mapText } from '@tupik/pages/content';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 const glossary = new Map([['router', '/terms/router'], ['island', '/terms/island']]);
 const terms = /\\b(router|island)\\b/g;
 
 export const docs = defineCollection({
-  schema: z.object({ title: z.string(), date: z.string() }), // «dates stay strings: z.string() or z.coerce.date()|datas continuam strings: z.string() ou z.coerce.date()»
+  schema: s.object({ title: s.string(), date: s.string() }), // «dates stay strings: s.string({ format: 'date' }), or z.coerce.date() with Zod|datas continuam strings: s.string({ format: 'date' }), ou z.coerce.date() com Zod»
   files: import.meta.glob('./docs/**/*.md', { eager: true, query: '?raw', import: 'default' }), // «no cast needed|sem cast»
   slug: 'path', // «docs/guide/intro.md and docs/api/intro.md no longer collide|docs/guide/intro.md e docs/api/intro.md não colidem mais»
   base: './docs',
@@ -106,17 +106,17 @@ export async function middleware(request: Request, next: () => Promise<Response>
 export const dataSnippet = `// src/content/collections.ts
 import { checkReferences, defineCollectionAsync, defineData } from '@tupik/pages/content';
 import images from 'virtual:tupik-pages/images'; // «sizes read by tupikImages() in vite.config.ts|dimensões lidas pelo tupikImages() no vite.config.ts»
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 // «one JSON or YAML file per entry: { slug, data }|um arquivo JSON ou YAML por entrada: { slug, data }»
 export const authors = defineData({
-  schema: z.object({ name: z.string() }),
+  schema: s.object({ name: s.string() }),
   files: import.meta.glob('./authors/*.json', { eager: true, import: 'default' }),
 });
 
 // «an async render (Shiki, unified) is awaited here, once|um render assíncrono (Shiki, unified) é aguardado aqui, uma vez»
 export const posts = await defineCollectionAsync({
-  schema: z.object({ title: z.string(), date: z.string(), author: z.string() }),
+  schema: s.object({ title: s.string(), date: s.string(), author: s.string() }),
   files: {
     ...import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
     ...import.meta.glob('./posts/*.mdx', { eager: true }), // «compiled by @mdx-js/rollup: the entry has Content|compilado pelo @mdx-js/rollup: a entrada tem Content»

@@ -18,10 +18,10 @@ export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('se
 
 export const userPage = `import { classify } from '@tupik/core';
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders'; // «the builders are the default; any Standard Schema, Zod included, works too|os builders são o padrão; qualquer Standard Schema, incluindo Zod, também funciona»
 
 const Props = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string(), passwordHash: z.string() }),
+  s.object({ id: s.string(), name: s.string(), email: s.string(), passwordHash: s.string() }),
   { email: 'pii', passwordHash: 'secret' },
 );
 
@@ -70,9 +70,9 @@ export const workers = `{
 
 export const actionSnippet = `import { classify } from '@tupik/core';
 import { actionError, definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const SignIn = classify(z.object({ email: z.email(), password: z.string().min(8) }), { password: 'secret' });
+const SignIn = classify(s.object({ email: s.string({ format: 'email' }), password: s.string({ min: 8 }) }), { password: 'secret' });
 
 export default definePage({
   access: 'public',
@@ -126,10 +126,10 @@ export const prerenderSnippet = `export default definePage({
 
 export const contentSnippet = `import { classify } from '@tupik/core';
 import { defineCollection } from '@tupik/pages/content';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export const posts = defineCollection({
-  schema: classify(z.object({ title: z.string(), date: z.string(), reviewer: z.string() }), { reviewer: 'secret' }),
+  schema: classify(s.object({ title: s.string(), date: s.string(), reviewer: s.string() }), { reviewer: 'secret' }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
 
@@ -148,7 +148,7 @@ import rehypeStringify from 'rehype-stringify';
 import { remarkPronunciation } from './remark-pronunciation'; // «your plugin|seu plugin»
 
 export const lessons = defineCollection({
-  schema, // «declares pronunciation: z.record(z.string(), z.string())|declara pronunciation: z.record(z.string(), z.string())»
+  schema, // «declares pronunciation: s.record(s.string())|declara pronunciation: s.record(s.string())»
   files,
   unknownFields: 'error',
   render: (body, { data }) =>

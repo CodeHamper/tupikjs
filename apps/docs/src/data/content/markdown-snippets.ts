@@ -12,10 +12,10 @@ const { html, toc } = renderMarkdownWithToc(lesson, {
 toc; // «[{ depth: 2, id: 'exercise', text: 'Exercise' }, ...]|[{ depth: 2, id: 'exercicio', text: 'Exercício' }, ...]»`;
 
 export const collectionSnippet = `import { defineCollection } from '@tupik/pages/content';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export const lessons = defineCollection({
-  schema: z.object({ title: z.string(), order: z.number() }),
+  schema: s.object({ title: s.string(), order: s.number() }),
   files: import.meta.glob('./lessons/*.md', { eager: true, query: '?raw', import: 'default' }),
   markdown: { html: ['details', 'summary'], slugs: 'github', highlight: true },
 });
