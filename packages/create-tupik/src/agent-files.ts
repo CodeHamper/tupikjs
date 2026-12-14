@@ -4,6 +4,8 @@ import type { FileMap } from './templates.js';
 /** Where the Agent Skill lands in the generated project (Claude Code and other Agent Skills readers). */
 export const SKILL_DIR = '.claude/skills/tupik';
 export const SKILL_PATH = `${SKILL_DIR}/SKILL.md`;
+/** The migration guide on the site, linked from the playbook paragraph of AGENTS.md. */
+export const MIGRATION_GUIDE = 'https://tupik.org/docs/migration/';
 
 /**
  * The skill has one source: `skills/tupik/` at the root of the framework
@@ -60,6 +62,14 @@ ${section(skill, 'Non-negotiable rules')}
 | \`npm run routes\` | Every route with its access rule, auth level, sensitive data and tags |
 | \`npm run request -- GET /path\` | Calls the app in process and prints \`{ status, headers, body }\` as JSON; add \`--header "name: value"\` and \`--body '{...}'\`. Use it to check a route instead of starting a server |
 ${withDataMap ? '| `npm run data-map` | Personal data map (LGPD/GDPR) in `docs/data-map.md` |\n' : ''}\
+## Migrating an existing app
+
+When this project replaces routes or pages of another app (Next.js, Astro, Express, Hono), move it gradually: keep the
+old app deployed, record a golden list of its URLs with the status and body each one must keep, port **one route
+family per pull request** and compare it against that list before the next one. Never rewrite everything in one
+change, and keep every public URL or declare a redirect for it. The mapping tables (Astro → Tupik, Next.js → Tupik)
+and the step-by-step plan are in the migration guide: ${MIGRATION_GUIDE}
+
 ## Before you finish
 
 ${section(skill, 'Before you finish')}

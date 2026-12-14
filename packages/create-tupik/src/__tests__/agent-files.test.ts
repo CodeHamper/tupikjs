@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { agentFiles, readSkill, section, SKILL_DIR, SKILL_PATH } from '../agent-files.js';
+import { agentFiles, MIGRATION_GUIDE, readSkill, section, SKILL_DIR, SKILL_PATH } from '../agent-files.js';
 import { renderTemplate, TEMPLATES } from '../templates.js';
 
 const source = new URL('../../../../skills/tupik/', import.meta.url);
@@ -22,6 +22,15 @@ describe('agent files', () => {
     expect(agents).toContain(section(skill, 'Before you finish'));
     expect(agents).toContain(SKILL_PATH);
     expect(agents).not.toMatch(/\]\(references\//); // skill-relative links would break at the project root
+  });
+
+  it('carries the migration playbook, with a link to the guide, before the final checklist', () => {
+    const agents = agentFiles('demo', 'Node.js')['AGENTS.md'] ?? '';
+    expect(MIGRATION_GUIDE).toBe('https://tupik.org/docs/migration/');
+    expect(agents).toContain('## Migrating an existing app');
+    expect(agents).toContain('one route\nfamily per pull request');
+    expect(agents).toContain(MIGRATION_GUIDE);
+    expect(agents.indexOf('## Migrating an existing app')).toBeLessThan(agents.indexOf('## Before you finish'));
   });
 
   it('links every skill file from llms.txt', () => {
