@@ -740,6 +740,31 @@ A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `
 throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
 `(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
 
+### llms files (`llms`)
+
+Two options together make the build write plain-text copies of a collection: `llms` on the collection records each
+entry (drafts left out), and `llms` on the plugin writes the files to `dist/client` after the prerender. Either one
+alone writes nothing.
+
+```ts
+export const docs = defineCollection({ schema, files, slug: 'path', base: './content/docs', llms: true });
+export const posts = defineCollection({ schema: postSchema, files: postFiles, llms: { base: 'blog' } });
+// vite.config.ts
+tupikPages({ llms: true });
+```
+
+- `llms.txt`: one line per entry, sorted by link: `- <title or slug> <link>`, then ` — <description>` when there is one.
+- `llms-full.txt`: per entry, in the same order, the title (or slug), the link, the description when there is one,
+  a blank line and the Markdown body; a `---` line between entries.
+- `llms/<base>/<slug>.md` per entry: `# <title or slug>`, `> <link>`, the description when there is one, and the
+  body. A collection without a base writes `llms/<slug>.md`.
+- Title and description are `data.title` and `data.description` when they are strings, read after the schema cut.
+- The link is a best guess, `/<base>/<slug>`, and nothing checks that a page answers there. The base is the last
+  segment of the collection's `base` (`docs` above), or `llms: { base }` when the collection is served under
+  another prefix.
+- A slug or base with a `..` segment, a leading slash or a backslash fails the build naming it, as do two entries
+  with the same link and a page or `staticPaths` file that already writes one of these files.
+
 ### Asynchronous render (`defineCollectionAsync`)
 
 `defineCollection` is synchronous, so its `render` must return at once. A renderer that loads grammars or themes
@@ -1200,6 +1225,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
+| `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).

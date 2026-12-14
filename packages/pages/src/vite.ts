@@ -7,6 +7,7 @@ import { auditManifest, describeClassified } from './audit.js';
 import type { AuditRoute } from './audit.js';
 import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from './build-report.js';
 import type { PageBudgets, PageLinks } from './build-report.js';
+import { clearLlms, llmsEntries, llmsFiles } from './llms.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
 import { assertDistinctFiles, checkLinks, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
@@ -98,6 +99,13 @@ export interface TupikPagesOptions {
    * a failed check writes no page; without it each file is written as soon as it is rendered.
    */
   readonly checkLinks?: boolean;
+  /**
+   * After the prerender, write the llms files of the collections declared with `llms` (`defineCollection({ llms })`)
+   * to `<outDir>/client`: `llms.txt` (one line per entry), `llms-full.txt` (every body) and one
+   * `llms/<base>/<slug>.md` per entry. Nothing is written when no collection recorded an entry. A page or a
+   * `staticPaths` file with the same output path fails the build. Default false.
+   */
+  readonly llms?: boolean;
 }
 
 export interface AuditOptions {
@@ -250,6 +258,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 failOnClassifiedIslandProps,
                 budgets,
                 checkLinks: options.checkLinks === true,
+                llms: options.llms === true,
                 base,
                 staticSite: target === 'static',
               });
@@ -394,6 +403,8 @@ interface PrerenderSettings {
   readonly budgets: PageBudgets;
   /** Keep every file in memory, check the internal links, and only then write. */
   readonly checkLinks: boolean;
+  /** Write the llms files of the collections that recorded entries. */
+  readonly llms: boolean;
   /** The public base path of the site, which the URLs in the HTML start with. */
   readonly base: string;
   /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
@@ -411,6 +422,7 @@ export const AUDIT_FILE = 'tupik-pages.json';
 async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
   const { concurrency, log } = settings;
   clearPrerender();
+  clearLlms();
   // Before the import: `createPages` only keeps its routes for the audit while a build records.
   setAuditMode('record');
   try {
@@ -456,10 +468,18 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const extra = collectBuildFiles(pages);
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
+  let llmsCount = 0;
+  if (settings.llms) {
+    const llms = llmsFiles(llmsEntries());
+    assertDistinctFiles([...pages, ...extra, ...llms]);
+    for (const file of llms) await write(file);
+    llmsCount = llms.length;
+  }
   if (settings.checkLinks) {
     checkLinks(held, { base: settings.base, routes: routes.filter((route) => !route.prerender).map((route) => route.path) });
     for (const file of held) await store(file);
   }
+  if (llmsCount > 0) log(`tupik-pages: wrote ${llmsCount} llms file${llmsCount === 1 ? '' : 's'}`);
   const count = pages.length + extra.length;
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 

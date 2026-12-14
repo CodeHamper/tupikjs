@@ -4,6 +4,8 @@ import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { issueText, slugResolver, typeName } from './collection-files.js';
 import { parseDocument } from './frontmatter.js';
+import { plainPath, registerLlmsEntries } from './llms.js';
+import type { LlmsEntry } from './llms.js';
 import { renderMarkdownWithToc } from './markdown.js';
 import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 import { memoGet, memoSet, renderMemoEnabled } from './render-memo.js';
@@ -12,6 +14,8 @@ import type { MemoKey } from './render-memo.js';
 export { checkReferences, defineData } from './data.js';
 export type { DataCollection, DataEntry, DataOptions, ReferenceCheck, ReferenceTarget } from './data.js';
 export { parseDocument } from './frontmatter.js';
+export { llmsFiles } from './llms.js';
+export type { LlmsEntry } from './llms.js';
 export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontmatter.js';
 export { mapText, renderMarkdown, renderMarkdownWithToc } from './markdown.js';
 export type {
@@ -65,6 +69,16 @@ export interface MarkdownEntryContext<TData> {
   readonly data: TData;
   /** The entry's key in `files`, as given (not resolved). */
   readonly path: string;
+}
+
+/** How a collection with `llms` names itself in the llms files. */
+export interface CollectionLlmsOptions {
+  /**
+   * Path segments the links of the entries start with, which also name the folder of the collection under `llms/`:
+   * `'blog'` gives the link `/blog/<slug>` and the file `llms/blog/<slug>.md`. Slashes at either end are dropped.
+   * Default: the last segment of the collection's `base` when it has one, otherwise nothing.
+   */
+  readonly base?: string;
 }
 
 export interface CollectionOptions<TSchema extends StandardSchemaV1> {
@@ -125,6 +139,16 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
    * file renders again. Without callbacks the memo needs no key. No effect in a build or in production.
    */
   readonly cacheKey?: string;
+  /**
+   * Record each entry (slug, `data.title` and `data.description` when they are strings, and the Markdown body) for
+   * the llms files: `llms.txt`, `llms-full.txt` and `llms/<base>/<slug>.md`. Only has an effect in a build with
+   * `tupikPages({ llms: true })`, which writes the files after the prerender; alone it writes nothing. Drafts the
+   * collection leaves out are not recorded, and title and description come from the data after the schema cut, so
+   * a field the schema does not declare, or a `secret` one, never reaches a file. The link of an entry is a best
+   * guess, `/<base>/<slug>`: set `llms: { base: 'blog' }` when the collection is served under another prefix.
+   * Default false.
+   */
+  readonly llms?: boolean | CollectionLlmsOptions;
 }
 
 /** Top-level frontmatter keys the schema does not declare: the cut dropped them and they are not `secret` (that field keeps its own rule). */
@@ -227,6 +251,19 @@ function memoKey(settings: string | undefined, file: string, slug: string, body:
   return { slot: [settings, file, slug, extra].join('\u0000'), source: body };
 }
 
+/** The base of the llms records of a collection, checked once: undefined when `llms` is off. */
+function llmsBase<TSchema extends StandardSchemaV1>(options: Omit<CollectionOptions<TSchema>, 'render'>): { readonly base?: string } | undefined {
+  const llms = options.llms;
+  if (llms === undefined || llms === false) return undefined;
+  if (llms !== true && llms.base !== undefined) {
+    const base = typeof llms.base === 'string' ? llms.base.replace(/^\/+|\/+$/g, '') : '';
+    if (base === '' || !plainPath(base)) throw new Error('content: `llms.base` must be plain path segments such as "blog" or "docs/v2"');
+    return { base };
+  }
+  const folder = options.base?.split(/[/\\]/).filter((segment) => segment !== '' && segment !== '.' && segment !== '..').pop();
+  return folder === undefined ? {} : { base: folder };
+}
+
 /** What both collection builders share: the checks made once and the steps of one file, in order. */
 function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<CollectionOptions<TSchema>, 'render'>) {
   const dev = options.dev ?? false;
@@ -245,8 +282,23 @@ function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<Collecti
   // Over every file, drafts included, so the check does not depend on the order of the files.
   const slugs = new Set<string>();
   const slugOf = slugResolver('content', MARKDOWN_EXTENSIONS, options.slug, options.base);
+  const llms = llmsBase(options);
+  const records: LlmsEntry[] = [];
+  /** Keeps what the llms files need of an entry; `data` is already cut to the schema. */
+  const record = (slug: string, data: unknown, body: string): void => {
+    if (llms === undefined) return;
+    const { title, description } = (typeof data === 'object' && data !== null ? data : {}) as { title?: unknown; description?: unknown };
+    records.push({
+      ...llms,
+      slug,
+      ...(typeof title === 'string' ? { title } : {}),
+      ...(typeof description === 'string' ? { description } : {}),
+      body,
+    });
+  };
   return {
     entries,
+    record,
     /** Frontmatter, body and slug of one file (and the component of a component module); undefined for a draft the collection leaves out. */
     parse(file: string, source: unknown): ParsedFile | undefined {
       const component = componentModule(source);
@@ -267,6 +319,7 @@ function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<Collecti
     setComponent(slug: string, data: OutputOf<TSchema>, component: ComponentType<Record<string, unknown>>): void {
       const Content = (props: Record<string, unknown>) => h(component, { data, slug, ...props });
       entries.set(slug, { slug, data, body: '', html: '', toc: [], Content });
+      record(slug, data, '');
     },
     /** The validated frontmatter cut to the schema. */
     cut(file: string, data: Record<string, unknown>, result: StandardSchemaV1.Result<unknown>): OutputOf<TSchema> {
@@ -284,6 +337,7 @@ function collectionPlan<TSchema extends StandardSchemaV1>(options: Omit<Collecti
       return cut as OutputOf<TSchema>;
     },
     collection(): Collection<OutputOf<TSchema>> {
+      registerLlmsEntries(records);
       const sorted = [...entries.values()].sort(compareEntries);
       return {
         all: () => [...sorted],
@@ -323,6 +377,7 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
       if (key !== undefined) memoSet(key, document);
     }
     plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
+    plan.record(slug, entryData, body);
   }
   return plan.collection();
 }
@@ -381,6 +436,7 @@ export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(op
     }
     if (key !== undefined) memoSet(key, document);
     plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
+    plan.record(slug, entryData, body);
   }
   return plan.collection();
 }
