@@ -13,3 +13,9 @@ check is also exported from `@tupik/pages` as `checkLinks(files, options?)`.
 `llms/<base>/<slug>.md` per entry. Both options are off by default, and either one alone writes nothing.
 `llms: { base }` on the collection sets the prefix of its links; `llmsFiles(entries)` is exported from
 `@tupik/pages/content`.
+
+`islandNameOf` gives an island in a subfolder a name of its own: `islands/admin/UserTable.tsx` is `admin-UserTable`,
+while a file directly in `islands/` keeps its file name; `hydrateIslands` rejects when two files derive the same name,
+naming both. An app that already globs subfolders must pass the prefixed name to `island()`: until then the island
+stays static and the console names it. `tupikPages({ preloadIslands: true })` writes a `<link rel="modulepreload">`
+into each prerendered page for the chunks of its islands and what they import; off by default.

@@ -10,7 +10,7 @@ import type { PageBudgets, PageLinks } from './build-report.js';
 import { clearLlms, llmsEntries, llmsFiles } from './llms.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { assertDistinctFiles, checkLinks, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
+import { assertDistinctFiles, checkLinks, islandPreloads, islandsOf, outputFile, renderNotFound, renderStaticEach, withBase, withModulePreloads } from './prerender.js';
 import {
   auditRenders,
   clearPrerender,
@@ -21,7 +21,7 @@ import {
   htmlFilesLayout,
   setAuditMode,
 } from './prerender-registry.js';
-import type { BuildFilePage, StaticFile } from './prerender.js';
+import type { BuildFilePage, ClientManifest, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
 
@@ -106,6 +106,16 @@ export interface TupikPagesOptions {
    * `staticPaths` file with the same output path fails the build. Default false.
    */
   readonly llms?: boolean;
+  /**
+   * Write a `<link rel="modulepreload">` into each prerendered page for the chunks of the islands that page renders:
+   * the chunk of each island and the chunks it imports statically, each once, in the order the page uses them, right
+   * before `</head>`. The browser then fetches them while it parses the page, instead of after the client entry ran.
+   * An island that hydrates late (`idle`, `visible`, `media`) is preloaded too. The chunks come from the client
+   * manifest, so only a build writes the links (not the dev server, nor a page rendered per request), and an island
+   * without a chunk of its own (an eager glob) adds none. A page with islands and no `</head>` (a custom `document`)
+   * fails the build, naming the page. Default false: the pages are written exactly as without the option.
+   */
+  readonly preloadIslands?: boolean;
 }
 
 export interface AuditOptions {
@@ -259,6 +269,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 budgets,
                 checkLinks: options.checkLinks === true,
                 llms: options.llms === true,
+                preloadIslands: options.preloadIslands === true,
                 base,
                 staticSite: target === 'static',
               });
@@ -405,6 +416,8 @@ interface PrerenderSettings {
   readonly checkLinks: boolean;
   /** Write the llms files of the collections that recorded entries. */
   readonly llms: boolean;
+  /** Write the modulepreload links of the island chunks into each page. */
+  readonly preloadIslands: boolean;
   /** The public base path of the site, which the URLs in the HTML start with. */
   readonly base: string;
   /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
@@ -450,7 +463,16 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   };
   // With `checkLinks` nothing is written until the links were checked: the files wait here, in the order they arrived.
   const held: StaticFile[] = [];
-  const write = settings.checkLinks ? (file: StaticFile): void => void held.push(file) : store;
+  const keep = settings.checkLinks ? (file: StaticFile): void => void held.push(file) : store;
+  let write = keep;
+  if (settings.preloadIslands) {
+    const manifest = await readClientManifest(client);
+    write = (file) => {
+      if (typeof file.body !== 'string' || !file.contentType.includes('text/html')) return keep(file);
+      const hrefs = islandPreloads(manifest, islandsOf(file.body), settings.base);
+      return keep({ ...file, body: withModulePreloads(file.body, hrefs, file.path) });
+    };
+  }
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
   if (paths.length > 0 || notFound) {
@@ -514,6 +536,16 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   }
 }
 
+/** The client manifest of the build, for `preloadIslands`: without it no island chunk can be named. */
+async function readClientManifest(client: string): Promise<ClientManifest> {
+  try {
+    return JSON.parse(await readFile(resolve(client, '.vite', 'manifest.json'), 'utf8')) as ClientManifest;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`tupik-pages: \`preloadIslands\` could not read the client manifest (${reason})`);
+  }
+}
+
 /** Refuses a site that cannot be served as files: a page rendered per request, or one that takes a form post. */
 function assertStaticSite(routes: readonly AuditRoute[]): void {
   const list = (found: readonly AuditRoute[]): string => found.map((route) => `\n  ${route.path} (${route.file})`).join('');
@@ -526,12 +558,6 @@ function assertStaticSite(routes: readonly AuditRoute[]): void {
       (posting.length === 0 ? '' : `\nthese pages take a form post (\`action\`), which needs a server:${list(posting)}`) +
       '\nprerender them (and move the forms to an API), or build with `target: "node"` or `"workers"`',
   );
-}
-
-/** `base` and a root-relative path joined with exactly one slash between them. */
-function withBase(base: string, path: string): string {
-  const head = base.endsWith('/') ? base : base + '/';
-  return head + path.replace(/^\//, '');
 }
 
 /** A configured entry as a root-relative path, without a leading `./` or `/`. */

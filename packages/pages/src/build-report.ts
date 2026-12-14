@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import type { Manifest } from 'vite';
+import { islandNameOf } from './island-name.js';
 
 /** Most bytes one page may send, per kind. A kind left out has no limit. */
 export interface PageBudgets {
@@ -34,6 +35,9 @@ const attribute = (tag: string, name: string): string | undefined => {
   const value = match?.[1] ?? match?.[2];
   return value?.replace(/&amp;/g, '&');
 };
+
+/** A script source file: the chunk of an island comes from one. */
+const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
 /** The scripts, stylesheets and islands of an HTML document. */
 export function pageLinks(path: string, html: string): PageLinks {
@@ -75,7 +79,8 @@ function localFile(url: string, base: string, client: string): string | undefine
 /**
  * Measures every page: the HTML as written, and the files its links load from the client folder. With the client
  * manifest of Vite, a script also counts what it imports and the styles of those chunks, and each island on the page
- * counts its own chunk, found by file name (`islands/Counter.tsx` for the island `Counter`). A file of another origin
+ * counts its own chunk, found by the name its source file derives (`islandNameOf`: `islands/Counter.tsx` for `Counter`,
+ * `islands/admin/UserTable.tsx` for `admin-UserTable`). A file of another origin
  * is not counted.
  */
 export async function measurePages(pages: readonly PageLinks[], client: string, base: string): Promise<PageBytes[]> {
@@ -126,8 +131,7 @@ export async function measurePages(pages: readonly PageLinks[], client: string, 
     // Islands load through a dynamic import of the client entry, so their chunks are not in its static imports.
     if (scripts.size > 0) {
       for (const name of page.islands) {
-        const source = new RegExp(`(?:^|/)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.[cm]?[jt]sx?$`);
-        for (const chunk of chunks) if (chunk.src !== undefined && source.test(chunk.src)) add(resolve(client, chunk.file));
+        for (const chunk of chunks) if (chunk.src !== undefined && SOURCE_FILE.test(chunk.src) && islandNameOf(chunk.src) === name) add(resolve(client, chunk.file));
       }
     }
     measured.push({ path: page.path, html: page.html, css: await total(styles), js: await total(scripts) });

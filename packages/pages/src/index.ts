@@ -69,9 +69,9 @@ export { href } from './href.js';
 export type { HrefPattern, PatternParams, RegisteredRoutes } from './href.js';
 export { routeTypes } from './route-types.js';
 export type { PageRoute } from './routes.js';
-export { canonicalPath, checkLinks, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic, renderStaticEach } from './prerender.js';
+export { canonicalPath, checkLinks, fileOf, fillPattern, islandPreloads, prerenderPaths, renderNotFound, renderStatic, renderStaticEach, withModulePreloads } from './prerender.js';
 export { collectPrerenderPaths } from './prerender-registry.js';
-export type { BuildFilePage, CheckLinksOptions, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
+export type { BuildFilePage, CheckLinksOptions, ClientManifest, ClientManifestChunk, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */

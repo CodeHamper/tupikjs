@@ -392,6 +392,23 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
   hydrate. Overlapping `hydrateIslands` calls hydrate each element once.
 - `assets.scripts` (client entry) is added only to pages that rendered an island; `styles` always; `always` always.
 
+The client finds the module of an island by the name its file derives (`islandNameOf`), which must be the name given
+to `island()`. A file directly in `islands/` is its name without the extension: `islands/Counter.tsx` is `Counter`.
+With a glob that also matches subfolders (`import.meta.glob('./islands/**/*.tsx')`), a file in a subfolder is
+prefixed with its folders, joined by `-`: `islands/admin/UserTable.tsx` is `admin-UserTable`, so two files with the
+same name in different folders stay apart. Characters a name cannot have are dropped (`Chart.client.tsx` is
+`Chartclient`), and a name that would not start with a letter gets the prefix `island-` (`islands/3d/Viewer.tsx` is
+`island-3d-Viewer`). Two files that derive the same name make `hydrateIslands` reject, naming both:
+`tupik-pages: duplicate island name "admin-Table" (./islands/admin/Table.tsx, ./islands/admin-Table.tsx); rename one of the files`.
+
+`tupikPages({ preloadIslands: true })` writes a `<link rel="modulepreload">` into each prerendered page for the
+chunks of the islands that page renders: the chunk of each island and the chunks it imports, each once, in the order
+the page uses them, right before `</head>`. The browser fetches them while it parses the page, instead of after the
+client entry ran. Off by default, and the pages are then written exactly as before. Only a build writes the links
+(they come from the client manifest), an island of an eager glob has no chunk of its own to preload, and a page with
+islands and no `</head>` (a custom `document`) fails the build, naming the page. The list is exported from
+`@tupik/pages` as `islandPreloads(manifest, islands, base?)`.
+
 ## Layouts and error pages
 
 ```tsx
@@ -1225,6 +1242,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
+| `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
@@ -1324,7 +1342,8 @@ A page without islands shows `0 B` of JavaScript: it loads no script.
 
 - `html` is the document as written. `css` and `js` are the files of `dist/client` the document links, measured on
   disk and not compressed. With the client manifest, a script also counts the chunks it imports and their styles,
-  and each island on the page counts its own chunk, found by file name (`islands/Counter.tsx` for `Counter`).
+  and each island on the page counts its own chunk, found by the name its file derives (`islands/Counter.tsx` for
+  `Counter`, `islands/admin/UserTable.tsx` for `admin-UserTable`).
 - A file of another origin (a CDN script, a font service) is not counted.
 
 `tupikPages({ budgets: { js: 30_000, css: 20_000, html: 100_000 } })` fails the build when a prerendered page is

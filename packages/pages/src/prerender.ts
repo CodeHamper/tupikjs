@@ -1,3 +1,4 @@
+import { islandNameOf } from './island-name.js';
 import type { Prerender } from './page.js';
 
 /** A page to render at build time: its route and its `prerender` setting. */
@@ -393,4 +394,74 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
   const lines = broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href)).map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
   throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+}
+
+/** The part of a chunk of the Vite client manifest (`.vite/manifest.json`) that `islandPreloads` reads. */
+export interface ClientManifestChunk {
+  /** The built file, relative to the client folder. */
+  readonly file: string;
+  /** The source file of the chunk, relative to the Vite root. */
+  readonly src?: string;
+  readonly isEntry?: boolean;
+  /** True for a chunk loaded with `import()`, as every module of a lazy `import.meta.glob` is. */
+  readonly isDynamicEntry?: boolean;
+  /** Manifest keys of the chunks this one imports statically. */
+  readonly imports?: readonly string[];
+}
+
+/** The Vite client manifest, as far as `islandPreloads` reads it. */
+export type ClientManifest = Readonly<Record<string, ClientManifestChunk>>;
+
+/** `base` and a root-relative path joined with exactly one slash between them. */
+export function withBase(base: string, path: string): string {
+  const head = base.endsWith('/') ? base : base + '/';
+  return head + path.replace(/^\//, '');
+}
+
+/**
+ * URLs of the chunks the islands named in `islands` load, each starting with `base`: the chunk of each island and
+ * every chunk it imports statically, through the imports of those. Each URL is listed once, in the order of first
+ * use. A page that preloads them does not wait for the client entry to run before it starts to fetch its islands.
+ *
+ * The chunk of an island is the dynamic entry (`isDynamicEntry`) whose source file derives the name of the island,
+ * by the same `islandNameOf` the client uses: `src/islands/admin/UserTable.tsx` is `admin-UserTable`. Left out: an
+ * island without a chunk (an eager glob puts it in the entry), a name two dynamic entries derive (either could be
+ * the island), the dynamic imports of a chunk (other islands, loaded only on demand) and an entry chunk with what
+ * only it imports (the page already loads the client entry as a script).
+ */
+export function islandPreloads(manifest: ClientManifest, islands: Iterable<string>, base = '/'): string[] {
+  const chunkOf = new Map<string, ClientManifestChunk | undefined>();
+  for (const [key, chunk] of Object.entries(manifest)) {
+    if (chunk.isDynamicEntry !== true) continue;
+    const name = islandNameOf(chunk.src ?? key);
+    chunkOf.set(name, chunkOf.has(name) ? undefined : chunk);
+  }
+  const files = new Set<string>();
+  const add = (chunk: ClientManifestChunk | undefined): void => {
+    if (chunk === undefined || chunk.isEntry === true || files.has(chunk.file)) return;
+    files.add(chunk.file);
+    for (const key of chunk.imports ?? []) add(manifest[key]);
+  };
+  for (const name of islands) add(chunkOf.get(name));
+  return [...files].map((file) => withBase(base, file));
+}
+
+const ISLAND_ELEMENT = /<tupik-island\s+data-island="([^"]+)"/g;
+
+/** Names of the islands a rendered document holds, each once, in the order they appear. */
+export function islandsOf(html: string): string[] {
+  return [...new Set([...html.matchAll(ISLAND_ELEMENT)].map((match) => match[1] ?? ''))];
+}
+
+/**
+ * `html` with one `<link rel="modulepreload">` per href, each once and in the order given, right before the first
+ * `</head>`. Without hrefs the document is returned as it is; with hrefs and no `</head>` it throws, naming `path`:
+ * there is no head to write the links into.
+ */
+export function withModulePreloads(html: string, hrefs: readonly string[], path: string): string {
+  const links = [...new Set(hrefs)].map((href) => `<link rel="modulepreload" href="${href.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`).join('');
+  if (links === '') return html;
+  const at = html.search(/<\/head\s*>/i);
+  if (at === -1) throw new Error(`tupik-pages: \`preloadIslands\` found no </head> in ${path} to write the modulepreload links before`);
+  return html.slice(0, at) + links + html.slice(at);
 }
