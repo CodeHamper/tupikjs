@@ -63,6 +63,8 @@ export type { DocumentParts, GlobalHead, InlineScript, MetaTag, PageAssets, Page
 export type { Prefetch, PrefetchRules } from './prefetch.js';
 export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
+export { href } from './href.js';
+export type { HrefPattern, PatternParams, RegisteredRoutes } from './href.js';
 export type { PageRoute } from './routes.js';
 export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic, renderStaticEach } from './prerender.js';
 export { collectPrerenderPaths } from './prerender-registry.js';

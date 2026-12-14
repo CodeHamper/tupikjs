@@ -71,10 +71,15 @@ export async function prerenderPaths(targets: readonly PrerenderTarget[], traili
 
 /** `/users/:id` with `{ id: '7' }` → `/users/7`; a wildcard keeps its slashes and encodes each segment. */
 export function fillPattern(pattern: string, params: Readonly<Record<string, string>>): string {
+  return fill(pattern, params, 'prerender');
+}
+
+/** Fills a pattern on behalf of `caller`, which names the errors. */
+export function fill(pattern: string, params: Readonly<Record<string, string>>, caller: string): string {
   return pattern.replace(/([:*])([A-Za-z_$][\w$]*)/g, (_, kind: string, name: string) => {
     const value = params[name];
-    if (value === undefined || value === '') throw new Error(`pages: prerender of ${pattern} is missing "${name}"`);
-    if (value === '.' || value === '..') throw new Error(`pages: prerender of ${pattern} refuses "${name}" set to "${value}"`);
+    if (value === undefined || value === '') throw new Error(`pages: ${caller} of ${pattern} is missing "${name}"`);
+    if (value === '.' || value === '..') throw new Error(`pages: ${caller} of ${pattern} refuses "${name}" set to "${value}"`);
     return kind === '*' ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value);
   });
 }
