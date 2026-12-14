@@ -3700,18 +3700,22 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 | Export | Purpose |
 | --- | --- |
-| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
+| `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
+| `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
-| `prerenderPaths` / `renderStatic` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
-| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry. |
+| `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry; MDX modules give `Content`. |
+| `defineCollectionAsync` (`@tupik/pages/content`) | The same, for a `render` that returns a promise. |
+| `defineData` / `checkReferences` (`@tupik/pages/content`) | JSON/YAML collections, and a check that reference fields name existing entries. |
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
 | `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
 | `rssFeed(options)` / `RSS_CONTENT_TYPE` (`@tupik/pages/feed`) | RSS 2.0 feed as a string. |
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
+| `tupikImages(options)` / `imageManifest(options)` (`@tupik/pages/images`) | Build only, with `sharp`: sizes of local images and `srcset` copies; `virtual:tupik-pages/images`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
@@ -3727,7 +3731,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.
-- No `_app`/`_document` file conventions beyond `document`, no i18n routing; `Image` builds URLs, it does not resize files.
+- No `_app`/`_document` file conventions beyond `document`. `i18n` prefixes routes by locale, without language detection or translated URL segments. `Image` builds URLs and `@tupik/pages/images` writes fixed-width copies at build time; nothing resizes on request.
 - Data-class **cutting** strips secrets from rendered props; `pii`/`health` are marked for auditing, not hidden.
 
 ## Versioning and stability
