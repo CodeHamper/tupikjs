@@ -1,7 +1,7 @@
 {
   "name": "@tupik/schema",
   "version": "1.5.7",
-  "description": "Standard Schema v1 validation for Tupik: route input validation, RFC 9457 problem details and a compiled JSON serializer.",
+  "description": "Standard Schema v1 validation for Tupik: route input validation, RFC 9457 problem details, a compiled JSON serializer and opt-in schema builders.",
   "license": "MIT",
   "keywords": [
     "tupik",
@@ -33,6 +33,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs"
+    },
+    "./builders": {
+      "types": "./dist/builders.d.ts",
+      "import": "./dist/builders.mjs"
     }
   },
   "scripts": {
