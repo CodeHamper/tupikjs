@@ -145,9 +145,15 @@ const SOURCE_NAME: Readonly<Record<MigrationSource, string>> = { astro: 'Astro' 
 /**
  * Every file of a migration scaffold, in memory: the Pages starter of `theme` as it is, the playbook
  * (`MIGRATION.md`) and a pointer to it at the end of the README. Nothing is read from the project being replaced.
+ * `render` is a parameter so the missing-README fallback stays testable; production renders the starter.
  */
-export function renderMigration(source: MigrationSource, theme: PagesTheme, name: string): FileMap {
-  const files = renderPages(theme, name);
+export function renderMigration(
+  source: MigrationSource,
+  theme: PagesTheme,
+  name: string,
+  render: (theme: PagesTheme, name: string) => FileMap = renderPages,
+): FileMap {
+  const files = render(theme, name);
   const readme = files['README.md'] ?? '';
   return {
     ...files,

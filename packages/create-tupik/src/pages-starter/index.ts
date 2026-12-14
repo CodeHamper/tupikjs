@@ -165,12 +165,17 @@ export function startersDir(from: string = dirname(fileURLToPath(import.meta.url
   }
 }
 
+/** Name order of the starter walk, so the FileMap comes out deterministic whatever order the directory returns. */
+export function compareNames(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Every file under `folder` as a FileMap keyed by `/`-separated path, in sorted order, with the brand filled in. */
 function readStarter(folder: string, brand: string): FileMap {
   const escaped = JSON.stringify(brand).slice(1, -1);
   const files: Record<string, string> = {};
   const walk = (dir: string): void => {
-    const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+    const entries = readdirSync(dir, { withFileTypes: true }).sort((x, y) => compareNames(x.name, y.name));
     for (const entry of entries) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);

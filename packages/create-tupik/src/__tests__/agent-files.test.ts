@@ -1,6 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { agentFiles, MIGRATION_GUIDE, readSkill, section, SKILL_DIR, SKILL_PATH } from '../agent-files.js';
+import { agentFiles, MIGRATION_GUIDE, readSkill, section, skillRoot, SKILL_DIR, SKILL_PATH } from '../agent-files.js';
 import { renderTemplate, TEMPLATES } from '../templates.js';
 
 const source = new URL('../../../../skills/tupik/', import.meta.url);
@@ -58,5 +61,28 @@ describe('agent files', () => {
     expect(() => agentFiles('demo', 'Node.js', {})).toThrow(/no SKILL.md/);
     expect(section('## A\none\n## B\ntwo\n', 'A')).toBe('one');
     expect(section('## A\none\n## B\ntwo\n', 'B')).toBe('two');
+  });
+
+  it('skillRoot takes the first root that holds SKILL.md and throws when none does', () => {
+    const missing = new URL('./does-not-exist/', import.meta.url);
+    expect(skillRoot([missing, source])).toBe(source);
+    expect(() => skillRoot([])).toThrow(/skill is missing/);
+    expect(() => skillRoot([missing])).toThrow(/skill is missing/);
+  });
+
+  it('readSkill works without a references folder and skips entries that are not Markdown', () => {
+    const root = mkdtempSync(join(tmpdir(), 'create-tupik-skill-'));
+    try {
+      writeFileSync(join(root, 'SKILL.md'), '# Skill\n');
+      const url = pathToFileURL(root + '/');
+      expect(readSkill(url)).toEqual({ 'SKILL.md': '# Skill\n' });
+
+      mkdirSync(join(root, 'references'));
+      writeFileSync(join(root, 'references', 'a.md'), 'A\n');
+      writeFileSync(join(root, 'references', 'notes.txt'), 'not a reference\n');
+      expect(readSkill(url)).toEqual({ 'SKILL.md': '# Skill\n', 'references/a.md': 'A\n' });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -2,7 +2,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLATES } from './templates.js';
-import type { ExampleName, TemplateName } from './templates.js';
+import type { ExampleName, FileMap, TemplateName } from './templates.js';
 import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_TEMPLATE, PAGES_THEMES, renderPages } from './pages-starter/index.js';
 import type { PagesTheme } from './pages-starter/index.js';
 import { isMigrationSource, MIGRATION_FILE, MIGRATION_SOURCES, MIGRATION_THEME, renderMigration } from './migrate/index.js';
@@ -239,6 +239,53 @@ async function isEmptyDir(path: string): Promise<boolean> {
   }
 }
 
+/**
+ * The files of a scaffold, in memory. `prompt` already resolves a theme for the pages template, so the
+ * defaults here only fire for a direct caller that leaves `theme` out, and they stay unit-testable.
+ */
+export function scaffoldFiles(
+  example: ExampleName | undefined,
+  template: TemplateChoice,
+  from: MigrationSource | undefined,
+  theme: PagesTheme | undefined,
+  name: string,
+): FileMap {
+  return example !== undefined
+    ? renderExample(example, name)
+    : template === PAGES_TEMPLATE
+      ? from !== undefined
+        ? renderMigration(from, theme ?? MIGRATION_THEME, name)
+        : renderPages(theme ?? DEFAULT_PAGES_THEME, name)
+      : renderTemplate(template, name);
+}
+
+/** The line the CLI prints after writing a scaffold, with the next steps for its template. */
+export function createdMessage(
+  example: ExampleName | undefined,
+  template: TemplateChoice,
+  from: MigrationSource | undefined,
+  theme: PagesTheme | undefined,
+  shown: string,
+): string {
+  return (
+    'Created ' +
+    (example !== undefined
+      ? example + ' example'
+      : template === PAGES_TEMPLATE
+        ? 'pages app (' + (theme ?? (from !== undefined ? MIGRATION_THEME : DEFAULT_PAGES_THEME)) + ' theme)'
+        : template + ' app') +
+    (from !== undefined ? ' for a migration from ' + from : '') +
+    ' in ' +
+    shown +
+    '\n\nNext steps:\n  cd ' +
+    shown +
+    '\n  ' +
+    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') +
+    '\n' +
+    (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : '')
+  );
+}
+
 /** Run the CLI and return the process exit code. Never calls `process.exit`. */
 export async function run(argv: readonly string[], io: CliIO): Promise<number> {
   try {
@@ -263,14 +310,7 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
     }
 
     const name = toPackageName(target);
-    const files =
-      example !== undefined
-        ? renderExample(example, name)
-        : template === PAGES_TEMPLATE
-          ? from !== undefined
-            ? renderMigration(from, theme ?? MIGRATION_THEME, name)
-            : renderPages(theme ?? DEFAULT_PAGES_THEME, name)
-          : renderTemplate(template, name);
+    const files = scaffoldFiles(example, template, from, theme, name);
     for (const [file, contents] of Object.entries(files)) {
       const path = join(target, file);
       await mkdir(dirname(path), { recursive: true });
@@ -278,12 +318,7 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
     }
 
     const shown = relative(io.cwd, target) || '.';
-    io.stdout.write(
-      'Created ' + (example !== undefined ? example + ' example' : template === PAGES_TEMPLATE ? 'pages app (' + (theme ?? DEFAULT_PAGES_THEME) + ' theme)' : template + ' app') +
-        (from !== undefined ? ' for a migration from ' + from : '') + ' in ' + shown + '\n\nNext steps:\n  cd ' + shown + '\n  ' +
-        (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') + '\n' +
-        (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : ''),
-    );
+    io.stdout.write(createdMessage(example, template, from, theme, shown));
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

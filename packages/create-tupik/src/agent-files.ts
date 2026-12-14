@@ -15,8 +15,9 @@ export const MIGRATION_GUIDE = 'https://tupik.org/docs/migration/';
  */
 const SKILL_SOURCES = [new URL('./skill/', import.meta.url), new URL('../../../skills/tupik/', import.meta.url)];
 
-function skillRoot(): URL {
-  const root = SKILL_SOURCES.find((candidate) => existsSync(new URL('SKILL.md', candidate)));
+/** The first candidate that holds `SKILL.md`. The candidates are a parameter so a package without the skill stays testable. */
+export function skillRoot(candidates: readonly URL[] = SKILL_SOURCES): URL {
+  const root = candidates.find((candidate) => existsSync(new URL('SKILL.md', candidate)));
   if (root === undefined) throw new Error('create-tupik: the Tupik skill is missing from the package; reinstall create-tupik');
   return root;
 }

@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HELP, parseArgs, run } from '../cli.js';
+import { createdMessage, HELP, parseArgs, run, scaffoldFiles } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { MIGRATION_FILE, MIGRATION_SOURCES, renderMigration } from '../migrate/index.js';
-import { renderPages } from '../pages-starter/index.js';
+import { MIGRATION_FILE, MIGRATION_SOURCES, MIGRATION_THEME, renderMigration } from '../migrate/index.js';
+import { DEFAULT_PAGES_THEME, renderPages } from '../pages-starter/index.js';
 
 function capture(cwd: string, answers: readonly string[] = []): { io: CliIO; out: () => string; err: () => string } {
   let out = '';
@@ -182,5 +182,30 @@ describe('create-tupik --from astro', () => {
 
     expect(Object.keys(files).sort()).toEqual([...Object.keys(renderPages('blog', 'site')), MIGRATION_FILE].sort());
     expect(files[MIGRATION_FILE]).toContain('`blog` theme');
+  });
+
+  it('falls back to an empty README when the starter has none', () => {
+    const files = renderMigration('astro', 'blog', 'site', () => ({}));
+
+    expect(files[MIGRATION_FILE]).toBeDefined();
+    expect(files['README.md']).toContain('## Migrating from Astro');
+  });
+
+  it('defaults the pages theme for direct scaffoldFiles callers', () => {
+    expect(Object.keys(scaffoldFiles(undefined, 'pages', undefined, undefined, 'site')).sort()).toEqual(
+      Object.keys(renderPages(DEFAULT_PAGES_THEME, 'site')).sort(),
+    );
+    expect(Object.keys(scaffoldFiles(undefined, 'pages', 'astro', undefined, 'site')).sort()).toEqual(
+      Object.keys(renderMigration('astro', MIGRATION_THEME, 'site')).sort(),
+    );
+  });
+
+  it('defaults the pages theme in the created message', () => {
+    expect(createdMessage(undefined, 'pages', undefined, undefined, 'site')).toContain(
+      `Created pages app (${DEFAULT_PAGES_THEME} theme) in site`,
+    );
+    expect(createdMessage(undefined, 'pages', 'astro', undefined, 'site')).toContain(
+      `Created pages app (${MIGRATION_THEME} theme) for a migration from astro in site`,
+    );
   });
 });

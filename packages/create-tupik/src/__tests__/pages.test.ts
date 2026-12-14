@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HELP, parseArgs, run } from '../cli.js';
 import type { CliIO } from '../cli.js';
-import { DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages, startersDir } from '../pages-starter/index.js';
+import { compareNames, DEFAULT_PAGES_THEME, PAGES_RANGE, PAGES_THEMES, UI_RANGE, renderPages, startersDir } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import { TUPIK_RANGE } from '../templates.js';
 
@@ -221,5 +221,11 @@ describe('pages starter sources', () => {
 
   it('exposes a default theme', () => {
     expect(PAGES_THEMES).toContain(DEFAULT_PAGES_THEME);
+  });
+
+  it('orders names for the starter listing', () => {
+    expect(compareNames('a', 'b')).toBe(-1);
+    expect(compareNames('a', 'a')).toBe(0);
+    expect(compareNames('b', 'a')).toBe(1);
   });
 });
