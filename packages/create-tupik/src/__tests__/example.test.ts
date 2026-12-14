@@ -101,6 +101,18 @@ describe('create-tupik --example', () => {
     expect(tsconfig.compilerOptions.types).toEqual(['node']);
   });
 
+  it.each(EXAMPLES)('--example %s builds its schemas with @tupik/schema/builders', (example: ExampleName) => {
+    const files = renderExample(example, 'demo-app');
+    const pkg = JSON.parse(files['package.json'] ?? '{}') as { dependencies: Record<string, string> };
+    // @tupik/schema is in the fixed group with @tupik/core: the schema builders ship with it, not with zod.
+    expect(pkg.dependencies['@tupik/schema']).toBe(TUPIK_RANGE);
+    expect(files['src/app.ts']).toContain("import * as s from '@tupik/schema/builders';");
+    // realtime trims the message text, which the builders (they never transform) cannot do: zod stays for it.
+    const usesZod = example === 'realtime';
+    expect(pkg.dependencies['zod'] !== undefined).toBe(usesZod);
+    expect((files['src/app.ts'] ?? '').includes("from 'zod'")).toBe(usesZod);
+  });
+
   it('accepts --example together with --template node (orthogonal, same runtime)', async () => {
     const c = capture(cwd);
     expect(await run(['m', '--example', 'minimal', '--template', 'node'], c.io)).toBe(0);

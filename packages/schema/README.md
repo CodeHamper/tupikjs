@@ -3,7 +3,8 @@
 [Standard Schema v1](https://standardschema.dev) integration for **Tupik**: validate route input with any
 compliant library (Zod, Valibot, ArkType and others), turn failures into RFC 9457 `application/problem+json`
 responses, and compile fast JSON serializers. The main module bundles no validator; the `@tupik/schema/builders`
-subpath is an opt-in, small set of schema builders for projects that do not want a validator library.
+subpath is a small set of schema builders, the recommended path for a project that does not want to bring a
+validator library.
 
 Documentation: [tupik.org/docs/schema](https://tupik.org/docs/schema/)
 
@@ -14,6 +15,24 @@ npm install @tupik/schema @tupik/core
 ```
 
 ## Usage
+
+The shortest path is the builders: typed schemas with nothing else to install (see [Builders](#builders-opt-in)).
+
+```ts
+import { createModule } from '@tupik/core';
+import * as s from '@tupik/schema/builders';
+
+const NewTodo = s.object({ title: s.string({ min: 1, max: 200 }), done: s.boolean().default(false) });
+type NewTodo = s.Infer<typeof NewTodo>; // { title: string; done: boolean }
+
+createModule('/todos').post('/', {
+  access: 'authenticated',
+  schema: { body: NewTodo },
+  handler: (ctx) => ctx.status(201).json(ctx.body), // an invalid body is a 400 problem+json before the handler
+});
+```
+
+The main module works with a schema of any library:
 
 ```ts
 import { isStandardSchema, validateSchema } from '@tupik/schema';
@@ -96,7 +115,9 @@ Every node is a synchronous Standard Schema v1 (vendor `tupik`) that exposes its
 - `format: 'url'` accepts `http:` and `https:` URLs.
 - There is no `.extend()`: spread the entries, `s.object({ ...Summary.entries, html: s.string() })`.
 - A field may be any synchronous Standard Schema, so a Zod schema with a transform can live inside an `s.object`
-  and a project can move one file at a time. A field that validates asynchronously throws.
+  and a project can move one file at a time. A field that validates asynchronously throws. A field of another
+  library is never listed as `required` in the JSON Schema of the object (the builders do not run it to find out):
+  when the OpenAPI document or the route contract must say it is required, keep that whole object in its library.
 - Validation stops collecting after 100 issues.
 
 Not included, on purpose: `transform`, `pipe`, asynchronous `refine`, `discriminatedUnion`, `lazy`, `tuple`,

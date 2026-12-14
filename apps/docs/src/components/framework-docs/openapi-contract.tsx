@@ -2,10 +2,10 @@ import { CodeBlock } from '../../components/shell/CodeBlock.js';
 import { T } from '../../components/shell/T.js';
 import { P } from './prose.js';
 
-const contract = `import { z } from 'zod';
+const contract = `import * as s from '@tupik/schema/builders'; // «or any Standard Schema: Zod, Valibot...|ou qualquer Standard Schema: Zod, Valibot...»
 
-const User = z.object({ id: z.string(), name: z.string() });
-const NewUser = z.object({ name: z.string() });
+const User = s.object({ id: s.string(), name: s.string() });
+const NewUser = s.object({ name: s.string() });
 
 export const users = createModule('/users').post('/', {
   access: 'authenticated',

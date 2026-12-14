@@ -87,6 +87,7 @@ const options: ts.CompilerOptions = {
   typeRoots: [join(monorepo, 'node_modules/@types')],
   baseUrl: monorepo,
   paths: {
+    '@tupik/schema/builders': ['packages/schema/src/builders.ts'],
     '@tupik/*': ['packages/*/src/index.ts'],
     // Zod 4 API (the current major); the workspace ships it under zod/v4.
     zod: [zodTypes],

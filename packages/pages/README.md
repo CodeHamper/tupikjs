@@ -36,20 +36,17 @@ export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('se
   .notFound(pages.notFound);
 ```
 
-Schemas are any Standard Schema. The examples in this file use Zod; the builders of `@tupik/schema/builders`
-(`s.object({ id: s.string() })`, with `.secret()` and `.pii()` on a field) do the same with no validator library,
-and are what the `create-tupik` themes use.
+The examples in this file build their schemas with `@tupik/schema/builders` (`import * as s`), a small closed set
+with no validator library behind it, and what the `create-tupik` themes use. Schemas are any Standard Schema v1, so
+Zod, Valibot and others work the same way: use one where a field needs a `refine` or a `transform`, which the builders
+leave out.
 
 ```tsx
 // src/pages/users/[id].tsx
-import { classify } from '@tupik/core';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const Props = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string(), passwordHash: z.string() }),
-  { email: 'pii', passwordHash: 'secret' },
-);
+const Props = s.object({ id: s.string(), name: s.string(), email: s.string().pii(), passwordHash: s.string().secret() });
 
 export default definePage({
   access: 'authenticated',
@@ -91,9 +88,11 @@ definePage({
 ```
 
 - A page **without** `load` is static; it must not declare `props`.
-- `props` uses any **Standard Schema v1** (Zod, Valibot, …); pass `schemaConverter` for schemas without JSON Schema.
-- Cutting: undeclared fields are dropped; `secret` fields are removed; `classify(schema, { field: 'pii' | 'secret' })`
-  marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
+- `props` uses any **Standard Schema v1** (the builders, Zod, Valibot, …); pass `schemaConverter` for schemas without
+  JSON Schema.
+- Cutting: undeclared fields are dropped; `secret` fields are removed. `.secret()` and `.pii()` on a builder field
+  mark it, and so does `classify(schema, { field: 'pii' | 'secret' })` from `@tupik/core` for any schema. `dev: true`
+  validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
 ### Page cache
@@ -428,7 +427,7 @@ export default defineLayout(Main, {
 ## Forms
 
 ```tsx
-const SignIn = classify(z.object({ email: z.email(), password: z.string().min(8) }), { password: 'secret' });
+const SignIn = s.object({ email: s.string({ format: 'email' }), password: s.string({ min: 8 }).secret() });
 
 export default definePage({
   access: 'public',
@@ -620,7 +619,7 @@ The locale reaches the code in three places:
 ```tsx
 export default definePage({
   access: 'public',
-  props: z.object({ text: z.string() }),
+  props: s.object({ text: s.string() }),
   load: (ctx) => ({ text: TEXT[ctx.params.locale as 'en' | 'pt'] }), // loaders and actions: a route parameter
   component: ({ text, locale }) => <h1 lang={locale}>{text}</h1>, // components: the `locale` prop
 });
@@ -706,7 +705,7 @@ the props it received with their data class (`pii`, `health`, …) and the top-l
 
 ```ts
 export const posts = defineCollection({
-  schema: classify(z.object({ title: z.string(), date: z.string(), reviewer: z.string() }), { reviewer: 'secret' }),
+  schema: s.object({ title: s.string(), date: s.string(), reviewer: s.string().secret() }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
 posts.all(); // [{ slug, data, body, html, toc }]; posts.get('hello')
@@ -828,7 +827,7 @@ navigation or anything else that is not a document. Each entry is `{ slug, data 
 import { checkReferences, defineCollection, defineData } from '@tupik/pages/content';
 
 export const authors = defineData({
-  schema: z.object({ name: z.string(), url: z.string().optional() }), // optional: any Standard Schema
+  schema: s.object({ name: s.string(), url: s.string().optional() }), // optional: any Standard Schema
   files: import.meta.glob('./data/authors/*.json', { eager: true, import: 'default' }),
 });
 authors.all(); // [{ slug, data }], sorted by slug; authors.get('ana')
@@ -1094,7 +1093,7 @@ import rehypeStringify from 'rehype-stringify';
 import { remarkPronunciation } from './remark-pronunciation.js'; // your plugin, takes { words: Record<string, string> }
 
 export const lessons = defineCollection({
-  schema, // pronuncia: z.record(z.string(), z.string()) among its fields
+  schema, // pronuncia: s.record(s.string()) among its fields
   files,
   render: (body, { data }) => ({
     html: String(

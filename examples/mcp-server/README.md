@@ -18,8 +18,8 @@ pnpm start          # REST on http://127.0.0.1:3000, MCP on POST /mcp
 pnpm check
 ```
 
-Classes live on the field schemas, so the list route's `z.array(Patient)` drops the same fields without a
-`classify` of its own (the same holds for `.extend`, `.pick`, `.partial`, nesting and unions).
+Classes live on the field schemas, so the list route's `s.array(Patient)` drops the same fields without a
+`classify` of its own (the same holds for a spread of `Patient.entries`, nesting and unions).
 
 ## Audit
 

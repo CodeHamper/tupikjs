@@ -2,6 +2,7 @@ import { classify, createModule } from '@tupik/core';
 import { z } from 'zod';
 import type { Services } from './context.js';
 
+// Zod for the patient schemas: `trim()` changes the name, and the builders never transform.
 // Classes live on the field schemas: `Patient` (extend) and `PatientList` (array) keep them without another classify.
 const NewPatient = classify(z.object({ name: z.string().trim().min(1).max(200), email: z.email().max(254), diagnosis: z.string().min(1).max(2000) }), {
   email: 'pii',

@@ -57,7 +57,7 @@ const user = await tracing.span('db.find-user', async (span) => {
 });`;
 
 export const together = `import { createApp, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { createLogger, createMemoryStorage, createRuntimeTracer, namespaced } from '@tupik/infra';
 
 const log = createLogger({ base: { service: 'users' } });
@@ -66,7 +66,7 @@ const cache = namespaced(createMemoryStorage(), 'users');
 
 const users = createModule('/users').get('/:id', {
   access: 'public',
-  schema: { params: z.object({ id: z.string() }) }, // «typed id|id tipado»
+  schema: { params: s.object({ id: s.string() }) }, // «typed id|id tipado»
   handler: (ctx) =>
     tracing.span('users.get', async () => {
       const hit = await cache.get<{ id: string }>(ctx.params.id);

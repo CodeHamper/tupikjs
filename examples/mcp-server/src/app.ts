@@ -1,6 +1,6 @@
 import { classify, createApp, createModule } from '@tupik/core';
 import { createMcpServer } from '@tupik/mcp';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface Doctor {
   id: string;
@@ -12,9 +12,10 @@ declare module '@tupik/core' {
   }
 }
 
-// The classes live on the fields, so `z.array(Patient)` below (and any `.extend`/`.pick`) keeps them.
-const Patient = classify(z.object({ id: z.string(), name: z.string(), email: z.string(), diagnosis: z.string() }), { email: 'pii', diagnosis: 'health' });
-type Patient = z.infer<typeof Patient>;
+// The classes live on the fields, so `s.array(Patient)` below (and a spread of `Patient.entries`) keeps them.
+// `.pii()` and `.secret()` are builder methods; `health` is set with `classify`.
+const Patient = s.object({ id: s.string(), name: s.string(), email: s.string().pii(), diagnosis: classify(s.string(), 'health') });
+type Patient = s.Infer<typeof Patient>;
 
 const PATIENTS: readonly (Patient & { doctorId: string })[] = [
   { id: 'p1', name: 'Ana', email: 'ana@example.com', diagnosis: 'asthma', doctorId: 'dr-costa' },
@@ -26,14 +27,14 @@ const PATIENTS: readonly (Patient & { doctorId: string })[] = [
 const DOCTORS = new Set(['dr-costa', 'dr-lima']);
 
 const findPatient = (id: string) => PATIENTS.find((patient) => patient.id === id);
-const PatientParams = z.object({ id: z.string().max(32) });
+const PatientParams = s.object({ id: s.string({ max: 32 }) });
 const ownedPatient = { owner: (ctx: { params: { id: string } }) => findPatient(ctx.params.id)?.doctorId };
 
 const patients = createModule('/patients')
   .get('/', {
     access: 'authenticated',
     tags: ['mcp'],
-    schema: { response: { 200: z.array(Patient) } },
+    schema: { response: { 200: s.array(Patient) } },
     handler: (ctx) => PATIENTS.filter((patient) => patient.doctorId === ctx.principal.id),
   })
   .get('/:id', {

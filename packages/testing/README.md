@@ -15,10 +15,10 @@ npm install -D @tupik/testing
 
 ```ts
 import { createApp, createModule } from '@tupik/core';
+import * as s from '@tupik/schema/builders';
 import { createTestApp } from '@tupik/testing';
-import { z } from 'zod';
 
-const TodoInput = z.object({ title: z.string().min(1) });
+const TodoInput = s.object({ title: s.string({ min: 1 }) });
 
 const app = createApp().register(
   createModule('/todos').post('/', {
