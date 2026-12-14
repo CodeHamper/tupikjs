@@ -9,7 +9,7 @@ import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from 
 import type { PageBudgets, PageLinks } from './build-report.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
+import { assertDistinctFiles, checkLinks, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
 import {
   auditRenders,
   clearPrerender,
@@ -87,6 +87,17 @@ export interface TupikPagesOptions {
    * build prints the bytes of every route with or without budgets. Default: no limit.
    */
   readonly budgets?: PageBudgets;
+  /**
+   * Fail the build when a prerendered page links to a page or to an `id` that the build did not write. Checked: every
+   * `href` that starts with `/` or `#`; a page is found by its path (with or without the trailing slash) or by its
+   * output file, and a fragment must be an `id` of the page it points at. The error lists each `page -> href` once.
+   * Not checked: other origins and schemes (`https:`, `mailto:`, `tel:`, `data:`, `javascript:`, `//host`), relative
+   * links, links to a file with an extension other than `.html` or `.md` (assets), and the fragment of a link to a
+   * page rendered per request. A link to an app route that is not a page (an API route) is reported as missing.
+   * Default false. Cost: every prerendered file is kept in memory until the check passes, and only then written, so
+   * a failed check writes no page; without it each file is written as soon as it is rendered.
+   */
+  readonly checkLinks?: boolean;
 }
 
 export interface AuditOptions {
@@ -238,6 +249,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 log: (message) => server.config.logger.info(message),
                 failOnClassifiedIslandProps,
                 budgets,
+                checkLinks: options.checkLinks === true,
                 base,
                 staticSite: target === 'static',
               });
@@ -380,6 +392,8 @@ interface PrerenderSettings {
   readonly log: (message: string) => void;
   readonly failOnClassifiedIslandProps: boolean;
   readonly budgets: PageBudgets;
+  /** Keep every file in memory, check the internal links, and only then write. */
+  readonly checkLinks: boolean;
   /** The public base path of the site, which the URLs in the HTML start with. */
   readonly base: string;
   /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
@@ -416,12 +430,15 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const layout = htmlFilesLayout();
   const client = resolve(out, 'client');
   const documents: PageLinks[] = [];
-  const write = async (file: StaticFile): Promise<void> => {
+  const store = async (file: StaticFile): Promise<void> => {
     const target = resolve(client, file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
     if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
   };
+  // With `checkLinks` nothing is written until the links were checked: the files wait here, in the order they arrived.
+  const held: StaticFile[] = [];
+  const write = settings.checkLinks ? (file: StaticFile): void => void held.push(file) : store;
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
   if (paths.length > 0 || notFound) {
@@ -439,6 +456,10 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const extra = collectBuildFiles(pages);
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
+  if (settings.checkLinks) {
+    checkLinks(held, { base: settings.base, routes: routes.filter((route) => !route.prerender).map((route) => route.path) });
+    for (const file of held) await store(file);
+  }
   const count = pages.length + extra.length;
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 

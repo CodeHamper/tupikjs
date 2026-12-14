@@ -1199,6 +1199,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 | `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
+| `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -1310,6 +1311,27 @@ tupik-pages: over the budget (`budgets`, bytes not compressed):
 
 Each budget is a whole number of bytes for one page; a kind left out has no limit, and `js: 0` allows only pages
 without islands. Pages the build does not render (no `prerender`) are not measured.
+
+### Internal links (`checkLinks`)
+
+`tupikPages({ checkLinks: true })` reads the prerendered HTML and fails the build when an `href` that starts with `/`
+or `#` has no target: the page must be a file of the build (found by its path, with or without the trailing slash,
+or by its output file) and a fragment must be an `id` of the page it points at. Each `page -> href` is listed once:
+
+```text
+tupik-pages: broken internal links (`checkLinks`):
+  /blog/hello -> #instal (no id "instal" on /blog/hello)
+  /blog/hello -> /docs/setup#node (no id "node" on /docs/setup)
+  /pricing -> /plans (no such page)
+```
+
+- Not checked: other origins and schemes (`https:`, `mailto:`, `tel:`, `data:`, `javascript:`, `//host`), relative
+  links, and links to a file with an extension other than `.html` or `.md` (`.css`, `.png`, `.xml`, ...). The query
+  string is dropped; `#` and `#top` always pass.
+- A link to a page rendered per request (no `prerender`) passes when it matches the route, and its fragment is not
+  checked. A link to an app route that is not a page (an API route) is reported as missing.
+- Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
+  writes no page. Without the option each file is written as soon as it is rendered.
 
 ## Deployment
 

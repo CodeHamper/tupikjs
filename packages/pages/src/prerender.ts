@@ -262,3 +262,135 @@ export async function renderNotFound(
   const file = await readStatic(response, NOT_FOUND_PROBE, false, 'directory', 404);
   return { ...file, path: '/404.html', file: '404.html' };
 }
+
+/** What `checkLinks` knows about the site besides the files it is given. */
+export interface CheckLinksOptions {
+  /** The public base path of the site (`/docs/`): a link under it is taken as a link to the path after it. Default `/`. */
+  readonly base?: string;
+  /**
+   * URL patterns of the pages rendered per request (`/users/:id`, `/files/*rest`). A link that matches one is
+   * accepted, and its fragment is not checked: that page has no file to read the ids from.
+   */
+  readonly routes?: readonly string[];
+}
+
+/** What a link points at: the path that names it in an error and, for an HTML page, the ids of its elements. */
+interface LinkTarget {
+  readonly path: string;
+  readonly ids: ReadonlySet<string> | undefined;
+}
+
+const ENTITIES: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
+
+/** The text of an attribute value: named entities an HTML serializer writes, and numeric ones. */
+function decodeEntities(value: string): string {
+  return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
+    if (name !== undefined) return ENTITIES[name.toLowerCase()] ?? whole;
+    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+/** Percent-decoded when the text is well formed, as written otherwise. */
+function decodePercent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** A comment, a whole `script` or `style` element (their text is not markup), or an opening tag with its attributes. */
+const MARKUP = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<([a-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+/** The `id` and `href` attributes of the tags of a document, read without building a tree. */
+function idsAndLinks(html: string): { readonly ids: Set<string>; readonly hrefs: string[] } {
+  const ids = new Set<string>();
+  const hrefs: string[] = [];
+  for (const [, raw, tag, attributes] of html.matchAll(MARKUP)) {
+    if (raw !== undefined || tag === undefined || attributes === undefined) continue;
+    for (const [, name, double, single, bare] of attributes.matchAll(ATTRIBUTE)) {
+      const value = double ?? single ?? bare;
+      if (name === undefined || value === undefined) continue;
+      const attribute = name.toLowerCase();
+      if (attribute === 'id') ids.add(decodeEntities(value));
+      // `<base href>` is not a link, it is the address the relative ones resolve against.
+      else if (attribute === 'href' && tag.toLowerCase() !== 'base') hrefs.push(decodeEntities(value).trim());
+    }
+  }
+  return { ids, hrefs };
+}
+
+/** The form two spellings of one page share: percent-decoded, without the trailing slash. */
+function linkKey(path: string): string {
+  return canonicalPath(decodePercent(path), 'never');
+}
+
+/** A route pattern as an expression over a `linkKey`: `:name` is one segment, `*name` is the rest of the path. */
+function routeMatcher(pattern: string): RegExp {
+  const source = canonicalPath(pattern, 'never')
+    .split(/([:*][A-Za-z_$][\w$]*)/)
+    .map((part, index) => (index % 2 === 0 ? part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : part.startsWith('*') ? '.+' : '[^/]+'))
+    .join('');
+  return new RegExp(`^${source}$`);
+}
+
+/**
+ * Checks the internal links of the rendered files: every `href` that starts with `/` or `#` must name a file of the
+ * build and, when it carries a fragment, an `id` of that page. Throws one error that lists each `page -> href` once,
+ * sorted, saying whether the page or the id is missing; returns when every link has a target.
+ *
+ * A page is found by its path under either trailing slash policy, or by its output file (`/about/index.html`, or
+ * `/about.html` in the `file` layout). The query string is dropped, and `#` and `#top` are the top of any document.
+ * Not checked: another origin or scheme (`https:`, `mailto:`, `tel:`, `data:`, `javascript:`, `//host`), a relative
+ * link (`guide`, `../guide`, `?page=2`), a link whose last segment has an extension other than `.html` or `.md`
+ * (an asset: `.css`, `.png`, `.xml`), and the fragment of a link to a file that is not HTML. Only `text/html` files
+ * are read for links and ids; comments and the text of `script` and `style` are skipped.
+ */
+export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): void {
+  const base = options.base !== undefined && options.base.startsWith('/') ? options.base.replace(/\/+$/, '') : '';
+  const routes = (options.routes ?? []).map(routeMatcher);
+  const targets = new Map<string, LinkTarget>();
+  const documents: { readonly path: string; readonly ids: ReadonlySet<string>; readonly hrefs: readonly string[] }[] = [];
+  for (const { path, file, body, contentType } of pages) {
+    const document = typeof body === 'string' && contentType.includes('text/html') ? idsAndLinks(body) : undefined;
+    const target: LinkTarget = { path, ids: document?.ids };
+    targets.set(linkKey(path), target);
+    targets.set(linkKey('/' + file), target);
+    if (document !== undefined) documents.push({ path, ...document });
+  }
+
+  /** Why the link has no target, or undefined when it has one or is not checked. */
+  const problem = (own: LinkTarget, href: string): string | undefined => {
+    if (!/^(?:#|\/(?![/\\]))/.test(href)) return undefined;
+    const hashAt = href.indexOf('#');
+    const fragment = hashAt === -1 ? '' : decodePercent(href.slice(hashAt + 1));
+    let path = (hashAt === -1 ? href : href.slice(0, hashAt)).split('?')[0] ?? '';
+    let target = own;
+    if (path !== '') {
+      if (base !== '' && (path === base || path.startsWith(base + '/'))) path = path.slice(base.length) || '/';
+      const extension = /\.([^/.]+)\/?$/.exec(path)?.[1]?.toLowerCase();
+      if (extension !== undefined && extension !== 'html' && extension !== 'md') return undefined;
+      const key = linkKey(path);
+      const found = targets.get(key);
+      if (found === undefined) return routes.some((route) => route.test(key)) ? undefined : 'no such page';
+      target = found;
+    }
+    if (fragment === '' || fragment.toLowerCase() === 'top' || target.ids === undefined || target.ids.has(fragment)) return undefined;
+    return `no id "${fragment}" on ${target.path}`;
+  };
+
+  const broken: { readonly from: string; readonly href: string; readonly reason: string }[] = [];
+  for (const { path, ids, hrefs } of documents) {
+    const own: LinkTarget = { path, ids };
+    for (const href of new Set(hrefs)) {
+      const reason = problem(own, href);
+      if (reason !== undefined) broken.push({ from: path, href, reason });
+    }
+  }
+  if (broken.length === 0) return;
+  const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+  const lines = broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href)).map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
+  throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+}
