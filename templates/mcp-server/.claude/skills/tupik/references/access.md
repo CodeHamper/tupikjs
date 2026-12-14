@@ -64,7 +64,7 @@ Three correct shapes:
 
 ```ts compile
 import { createApp, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -73,7 +73,7 @@ declare module '@tupik/core' {
 
 interface Doc { id: string; ownerId: string; title: string }
 const docs = new Map<string, Doc>();
-const Params = z.object({ id: z.string().min(1).max(64) });
+const Params = s.object({ id: s.string({ min: 1, max: 64 }) });
 
 const documents = createModule('/docs')
   // 1. owner rule: 404 for anyone but the owner, before the handler runs.

@@ -28,7 +28,7 @@ createModule('/reports').get('/', { access: 'authenticated', handler: () => [] }
 
 ```ts compile
 import { createApp, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -36,7 +36,7 @@ declare module '@tupik/core' {
 }
 
 const invoices = new Map<string, { id: string; ownerId: string; total: number }>();
-const schema = { params: z.object({ id: z.string().max(64) }) };
+const schema = { params: s.object({ id: s.string({ max: 64 }) }) };
 
 // wrong: compiles and runs, and anyone on the internet reads every invoice. tupik audit lists it as public.
 const leaky = createModule('/invoices').get('/:id', { access: 'public', schema, handler: (ctx) => invoices.get(ctx.params.id) });
@@ -57,14 +57,14 @@ When a test gets 401, fix the credentials of the test (`principals` in `generate
 
 ```ts compile
 import { createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
   interface TupikRegister { principal: User }
 }
 
-const schema = { params: z.object({ id: z.string().max(64) }) };
+const schema = { params: s.object({ id: s.string({ max: 64 }) }) };
 const files = new Map<string, { ownerId: string; name: string }>();
 
 // wrong: any signed-in user reads any file by changing the id (BOLA). tupik audit: id-without-owner;
@@ -98,7 +98,7 @@ export const fixed = createModule('/comments').use(limit).post('/', { access: 'a
 
 ```ts compile
 import { createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 const Errors = defineErrors({ EMAIL_TAKEN: { status: 409, title: 'E-mail already registered' } });
 const taken = new Set<string>();
@@ -116,7 +116,7 @@ export const wrong = createModule('/sign-up').post('/', {
 // fix: schema for the body, catalog for the error.
 export const fixed = createModule('/sign-up').post('/', {
   access: 'public',
-  schema: { body: z.object({ email: z.email().max(254), password: z.string().min(12).max(256) }) },
+  schema: { body: s.object({ email: s.string({ format: 'email', max: 254 }), password: s.string({ min: 12, max: 256 }) }) },
   errors: [Errors.EMAIL_TAKEN],
   handler: (ctx) => {
     if (taken.has(ctx.body.email)) return ctx.fail('EMAIL_TAKEN');
@@ -187,7 +187,7 @@ export const secretLength = env.JWT_SECRET.length;
 
 ```ts compile
 import { classify, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -201,7 +201,7 @@ const rows = new Map<string, UserRow>();
 export const wrong = createModule('/me').get('/', { access: 'authenticated', handler: (ctx) => rows.get(ctx.principal.id) });
 
 // fix: a response schema; undeclared fields are cut and classified fields are tracked.
-const Me = classify(z.object({ id: z.string(), name: z.string(), email: z.string() }), { name: 'pii', email: 'pii' });
+const Me = classify(s.object({ id: s.string(), name: s.string(), email: s.string() }), { name: 'pii', email: 'pii' });
 export const fixed = createModule('/me').get('/', {
   access: 'authenticated',
   schema: { response: { 200: Me } },

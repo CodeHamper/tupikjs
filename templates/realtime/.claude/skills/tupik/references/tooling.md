@@ -45,7 +45,7 @@ record owned by `owner`:
 import { createApp, createModule } from '@tupik/core';
 import { fuzz, generateAccessTests } from '@tupik/testing';
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -61,7 +61,7 @@ const app = createApp({
 }).register(
   createModule('/notes').get('/:id', {
     access: { owner: (ctx) => notes.get(ctx.params.id)?.ownerId },
-    schema: { params: z.object({ id: z.string().max(64) }) },
+    schema: { params: s.object({ id: s.string({ max: 64 }) }) },
     handler: (ctx) => notes.get(ctx.params.id),
   }),
 );
@@ -92,9 +92,9 @@ source). There is no global switch.
 ```ts compile
 import { classify, createModule } from '@tupik/core';
 import { acceptAudit } from '@tupik/openapi';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const Credentials = classify(z.object({ email: z.email().max(254), password: z.string().min(12).max(1024) }), { email: 'pii', password: 'secret' });
+const Credentials = classify(s.object({ email: s.string({ format: 'email', max: 254 }), password: s.string({ min: 12, max: 1024 }) }), { email: 'pii', password: 'secret' });
 
 export const auth = createModule('/auth', { access: 'public' }).post('/login', {
   tags: [acceptAudit('public-sensitive-data', 'sign-in must be public and receive the e-mail; rate limited per IP')],

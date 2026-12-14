@@ -13,11 +13,12 @@ Rules for coding agents (and people) working on this Tupik API. They come from t
    `access: { owner: (ctx) => ownerIdOf(ctx.params.id) }` (anyone else gets 404) or scopes the query by
    `ctx.principal.id` / the tenant. Never trust an id from the request alone.
 4. **Validate every input.** Give `schema.body`, `schema.query` and `schema.params` a Standard Schema
-   (Zod, Valibot, ArkType, `@tupik/schema` adapters). Never read `ctx.req.json()` by hand.
+   (the builders of `@tupik/schema/builders`, or Zod, Valibot, ArkType, the `@tupik/schema` adapters). Never
+   read `ctx.req.json()` by hand.
 5. **Declare the response and classify sensitive fields.** `schema.response[status]` plus
    `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })`. Undeclared fields
-   are cut; `secret` fields never leave the API. The classes live on the fields: `z.array(schema)`,
-   `.extend()`, `.pick()` and nesting keep them.
+   are cut; `secret` fields never leave the API. The classes live on the fields: `s.array(schema)`,
+   a spread of `schema.entries` and nesting keep them (as do `.extend()` and `.pick()` in Zod).
 6. **Errors come from the catalog.** Declare codes once with `defineErrors`, list them in the route
    `errors` and raise them with `return ctx.fail('CODE')`. Do not build error JSON by hand.
 7. **Rate limit writes and sign-in.** `rateLimit({ windowMs, limit, trust })` with `trust: 'cloudflare'` or
