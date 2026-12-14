@@ -976,6 +976,48 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 `width` and `height` are required (no layout shift); lazy unless `priority`; `widths` + `loader` (`cloudflareImages`,
 `queryLoader` or your own) write a `srcset`.
 
+### Local image sizes (`@tupik/pages/images`)
+
+`Image` and the Markdown `image` option need the size of each image, and neither reads a file. This entry does, at
+build time, with [`sharp`](https://sharp.pixelplumbing.com): the intrinsic `width` and `height` of every image in a
+folder and, when asked, narrower copies with their `srcset`. `sharp` is an **optional peer**: nothing else in
+`@tupik/pages` needs it, and without it this entry throws with the command that installs it.
+
+```sh
+npm install --save-dev sharp
+```
+
+```ts
+// vite.config.ts
+import { tupikImages } from '@tupik/pages/images';
+
+export default defineConfig({
+  plugins: [tupikPages(), tupikImages({ widths: [480, 960] })], // scans the Vite `public` folder
+});
+```
+
+```ts
+import images from 'virtual:tupik-pages/images'; // { '/img/hero.png': { width, height, srcset? }, ... }
+
+export const posts = defineCollection({ schema, files, markdown: { image: ({ src }) => images[src] } });
+// <img src="/img/hero.png" alt="..." width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, ..." ...>
+```
+
+- It is build-only. `sharp` runs in the Vite process (build and dev server); the app imports plain JSON, so the
+  server bundle and a Worker never load it. Types for the virtual module come with `@tupik/pages/virtual`.
+- The keys are the URLs of the files (`public/img/hero.png` is `/img/hero.png`; `base` changes the prefix), with
+  each path segment percent-encoded. An image the manifest does not know is left as it is.
+- Without `widths` only sizes are read. With `widths`, each image gets one copy per width smaller than its own, in
+  `public/_tupik-images/` (`variants` renames it; add it to `.gitignore`), in the original format or in `format`
+  (`'webp'`, `'avif'`). A copy newer than its source is kept, so only changed images are processed again. SVG and
+  GIF are measured and never resized; a JPEG turned by EXIF orientation reports the size the browser shows.
+- In dev the manifest is read again when an image is added, changed or removed.
+- `imageManifest({ dir, base?, include?, widths?, variants?, format? })` is the function behind the plugin, for a
+  script or another bundler. It takes `sharp` (an injectable `SharpLike`) for a test or another build of the library.
+- Limits: only files in the scanned folder, not images imported from `src/` through Vite's asset pipeline (their
+  hashed URLs are not in the manifest), and no remote images. The copies are written into the public folder, not
+  generated on request.
+
 ## Vite plugin
 
 `tupikPages(options?)` → `Plugin[]`, imported from `@tupik/pages/vite`.
