@@ -3,7 +3,7 @@
 "create-tupik": patch
 ---
 
-Second batch for sites coming from Astro and Next.js: data and MDX in collections, an asynchronous render, images,
+Second batch for sites moving to Tupik: data and MDX in collections, an asynchronous render, images,
 routes per locale and a faster build and dev loop.
 
 **Collections**
@@ -60,6 +60,6 @@ routes per locale and a faster build and dev loop.
 **create-tupik**
 
 - `--from astro`: writes the Pages starter (the `blog` theme unless `--theme` says otherwise) and `MIGRATION.md`, a
-  playbook that maps Astro collections, pages, islands and images to Tupik Pages with `TODO(migration)` items. It
-  does not read the Astro project and converts no file.
+  playbook that maps the source project's collections, pages, islands and images to Tupik Pages with
+  `TODO(migration)` items. It does not read the source project and converts no file.
 - The `docs` theme has one MDX page, compiled by `@mdx-js/rollup` (a dev dependency of the generated site).

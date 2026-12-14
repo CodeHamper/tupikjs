@@ -44,7 +44,7 @@ The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.
 | `docs` | A documentation site: sidebar, article, previous/next links, a feedback island and one MDX page. |
 | `dashboard` | An app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings. |
 
-### Migrating from Astro (`--from astro`)
+### Migration scaffold (`--from astro`)
 
 ```bash
 npx create-tupik site --from astro            # the blog theme
@@ -56,10 +56,10 @@ collections to `defineCollection`, pages and `getStaticPaths` to `definePage` an
 to islands and `astro:assets` to `@tupik/pages/image`, with a `TODO(migration)` checkbox for each piece of work. The
 generated README links it.
 
-The flag does not read the Astro project and converts nothing: there is no `.astro` transpiler, and no source file is
+The flag does not read the source project and converts nothing: there is no transpiler, and no source file is
 parsed. The starter runs as generated, and you replace its content and pages following the playbook. It implies
 `--template pages`, takes `--theme`, conflicts with `--example` and with any other template, and refuses a non-empty
-directory without `--force`, like every template. Run it in a new folder next to the Astro project, not inside it.
+directory without `--force`, like every template. Run it in a new folder next to the source project, not inside it.
 
 Requires Node.js 22.12 or later.
 

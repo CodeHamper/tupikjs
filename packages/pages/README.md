@@ -1310,7 +1310,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 MIT
 
-## Recipe: run next to a legacy server (Astro, Next) during a migration
+## Recipe: run Tupik next to a legacy server during a migration
 
 Moving a site page by page does not need a second domain or a rule per path in the CDN. Put the Tupik app in front,
 let it answer every request one of its routes matches, and send the rest to the server you are migrating from.
@@ -1323,7 +1323,7 @@ import { serve } from '@tupik/node';
 import { withStatic } from '@tupik/pages/node';
 import app from './dist/server/server.mjs';
 
-const LEGACY = 'http://127.0.0.1:4321'; // the Astro or Next server, reachable only from this machine
+const LEGACY = 'http://127.0.0.1:4321'; // the legacy server, reachable only from this machine
 
 // Headers that describe one connection, not the message: they are never forwarded.
 const HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
@@ -1382,8 +1382,7 @@ less work than keeping two servers alive.
   Do not pass on an `X-Forwarded-For` you did not write.
 - **Headers on both sides.** `createPages({ headers })` covers only what Tupik renders. A `Content-Security-Policy`
   on migrated pages and none on the legacy ones is two policies on one origin: set them in both, or in the proxy.
-- **Streaming.** The response body is passed through as a stream, so a streamed legacy page (React Suspense, Astro
-  streaming) arrives in chunks, as long as nothing in front buffers it. Compression is the catch: `fetch` decodes
+- **Streaming.** The response body is passed through as a stream, so a legacy page streamed by its framework arrives in chunks, as long as nothing in front buffers it. Compression is the catch: `fetch` decodes
   the legacy body and the snippet sends it on uncompressed. Compress at the edge, or send
   `accept-encoding: identity` to the legacy server and compress once in front.
 - **Caching.** A page that moved keeps its URL and changes its HTML. Purge the CDN for that path on the deploy, and
@@ -1398,7 +1397,7 @@ less work than keeping two servers alive.
   page that opens a WebSocket to its own origin, needs a real reverse proxy (nginx, Caddy, the CDN) for that path.
 - **The snippet is Node.** On Cloudflare Workers the same shape works with a `fetch` to the legacy origin, but a
   Worker cannot reach `127.0.0.1`: the legacy server needs a public or tunnelled address, and its own protection.
-- **Two servers, two deploys.** Client-side navigation of the legacy app (the Next router, Astro view transitions)
+- **Two servers, two deploys.** Client-side navigation of the legacy app
   does not know which URLs moved. A link from a legacy page to a migrated one must be a full page load; a prefetch
   of route data for a migrated path fails on the legacy side.
 - **One more hop.** Every legacy request pays a local `fetch`, and its body is decoded and copied. That is fine for a

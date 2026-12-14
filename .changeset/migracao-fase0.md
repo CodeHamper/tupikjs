@@ -3,7 +3,7 @@
 "create-tupik": patch
 ---
 
-Migration quick wins for sites coming from Astro and Next.js.
+Migration quick wins for sites coming from existing frameworks.
 
 **Markdown**
 
