@@ -1,5 +1,126 @@
 # @tupik/pages
 
+## 0.5.0
+
+### Minor Changes
+
+- ee78cf5: Migration quick wins for sites coming from existing frameworks.
+  
+  **Markdown**
+  
+  - Fix: emphasis now pairs across the line breaks of one paragraph and around links, as in CommonMark.
+    `**bold over\ntwo lines**` and `**see [the docs](/docs) here**` used to stay as literal asterisks. A `*`, `_` or
+    `~~` next to whitespace on its inner side is text, so `2 * 3` never opens emphasis. Scans stay linear.
+  - `linkAttributes` option: add `class`, `target: '_blank'`, `rel` and `hreflang` to the links written as
+    `[text](url)` or `[text][label]`. The list is closed, values are escaped, and `rel` always carries `noopener`
+    with `target`.
+  - `mapText(source, fn)` from `@tupik/pages/content`: apply a function to the text of an inline source, outside
+    links, HTML tags, code spans and placeholders. Made for `transformInline`.
+  
+  **Collections**
+  
+  - `slug: 'path'` (with `base`) or a function, so `docs/guide/intro.md` and `docs/api/intro.md` no longer collide.
+    The default stays `'basename'`.
+  - `files` is typed `Record<string, unknown>`, as `import.meta.glob` returns it, and a value that is not a string
+    throws with the file and the type received.
+  
+  **Head, sitemap and feed**
+  
+  - `PageHead`: `media` on `meta` tags, `bodyAttrs` (validated like `htmlAttrs`) and `jsonLd`, written as
+    `<script type="application/ld+json">` with `<` escaped. `DocumentParts` gains `bodyAttrs`; a custom `document`
+    writes it as `<body${parts.bodyAttrs}>`. A later head now replaces a `meta` tag only when the name and the `media`
+    both match.
+  - `sitemap`: `lastmod(path)` and `exclude(path)`.
+  - New entry `@tupik/pages/feed` with `rssFeed` (RSS 2.0) and `RSS_CONTENT_TYPE`.
+  
+  **Vite plugin**
+  
+  - `tupikPages({ reactCompat: true })` resolves `react`, `react-dom` and the React JSX runtimes to `preact/compat`.
+    Off by default. Server Components, streaming and Suspense for data do not work.
+  
+  **create-tupik**
+  
+  - The generated `AGENTS.md` has a short migration playbook that links the migration guide, and the README lists
+    the `dashboard` theme.
+- ee78cf5: Second batch for sites moving to Tupik: data and MDX in collections, an asynchronous render, images,
+  routes per locale and a faster build and dev loop.
+  
+  **Collections**
+  
+  - `defineCollectionAsync`: the options of `defineCollection` with a `render` that may return a promise (Shiki, a
+    unified pipeline), in a promise of the same collection. Await it once where it is declared. A schema that
+    validates asynchronously is accepted there. `defineCollection` did not change.
+  - `defineData`: a collection of JSON or YAML files, one entry per file, `{ slug, data }`, validated by any Standard
+    Schema or left as loaded. A value that is not an object, an array or their JSON/YAML text throws with the file.
+  - `checkReferences`: checks that a field (a key or a dotted path, a slug or a list of slugs) names an entry of
+    another collection, and lists every broken reference with its collection, entry and field.
+  - MDX without a compiler in the package: `files` also takes a component module, `{ default: Component, frontmatter }`,
+    as `@mdx-js/rollup` emits. The `frontmatter` export goes through the schema and the entry has `Content`. Such an
+    entry has empty `html` and `body` and no `toc`. `.mdx` is dropped from the slug, like `.md`.
+  - `cacheKey`: lets a collection with a custom `render` or a Markdown callback take part in the dev render memo.
+  
+  **Markdown**
+  
+  - `image` option: `width`, `height`, `srcset`, `sizes`, `class` and `loading: 'eager'` on Markdown images, from a
+    callback that gets `{ src, alt, title? }`. The list is closed and every value is checked and escaped; a `srcset`
+    with a URL that `src` would refuse is dropped. Without the option the output is the same as before.
+  
+  **Islands**
+  
+  - `hydrate: 'only'`: the server writes the wrapper and the props and never runs the component; the client mounts
+    it. The equivalent of `client:only`.
+  
+  **Images**
+  
+  - New entry `@tupik/pages/images` (build only): `imageManifest` reads the intrinsic size of the images in a folder
+    and, with `widths`, writes narrower copies and their `srcset`; `tupikImages()` is the Vite plugin that serves the
+    result as `virtual:tupik-pages/images`. It uses `sharp`, a new **optional** peer dependency: nothing else needs
+    it, and without it this entry throws with the install command.
+  
+  **Routes per locale**
+  
+  - `createPages({ i18n: { locales, defaultLocale, prefixDefault?, origin? } })` serves every page once per locale
+    (`/about`, `/pt/about`). The locale is `ctx.params.locale`, the `locale` prop of the page component and
+    `page.locale` in layouts, and it is the document language. A page without parameters links its other locales
+    with `hreflang` (and `x-default`). `localePath(path, locale, i18n)` builds the address of a path in a locale.
+    Without `i18n` nothing changes.
+  
+  **Build and dev**
+  
+  - The prerender writes each file as soon as it is rendered, so the build no longer holds the whole site in memory,
+    and two paths with the same output file stop it before anything is rendered.
+    `tupikPages({ prerenderConcurrency })` renders several pages at once (default 1). `renderStatic` takes
+    `{ concurrency }`, and the new `renderStaticEach` hands each file to a `write` callback.
+  - Dev render memo: the dev server keeps the HTML of every content file whose content did not change, so editing one
+    Markdown file no longer renders the whole collection. Keyed by the content of each file and the settings of its
+    collection; dropped when a file that is not Markdown changes. `tupikPages({ renderMemo: false })` turns it off. A
+    build never uses it.
+  
+  **create-tupik**
+  
+  - `--from astro`: writes the Pages starter (the `blog` theme unless `--theme` says otherwise) and `MIGRATION.md`, a
+    playbook that maps the source project's collections, pages, islands and images to Tupik Pages with
+    `TODO(migration)` items. It does not read the source project and converts no file.
+  - The `docs` theme has one MDX page, compiled by `@mdx-js/rollup` (a dev dependency of the generated site).
+- ee78cf5: Named actions, a declarative page cache and typed links.
+  
+  - `definePage({ actions: { save, remove } })`: several forms on one page. A form POST to the page URL with
+    `?action=<name>` runs that action, with the same checks and results as `action`. A rejected post renders the page
+    with `form.action` set to the name, a handled one redirects to the page URL without the parameter, and a name the
+    page does not declare answers 404 `UNKNOWN_ACTION`. Every action of a page shares one `access` rule. A page with
+    only `action` behaves as before and never reads the parameter.
+  - `definePage({ cache: { maxAge, staleWhileRevalidate? } })`: sends `Cache-Control: public, max-age=...` on the
+    rendered page. Only a page with `access: 'public'` sends it; any other access rule ignores the option. Without the
+    option no header is added.
+  - `href(pattern, params)`: the address of a route with its parameters checked at compile time, and
+    `tupikPages({ routeTypes: true })`, which writes `src/tupik-routes.d.ts` with the routes of the page files so `href`
+    only takes a route that exists. Routing and `ctx.params` do not change.
+  - README: a recipe for running a Tupik app in front of a legacy server during a migration.
+
+### Patch Changes
+
+- @tupik/core@1.5.7
+
 ## 0.4.0
 
 ### Minor Changes

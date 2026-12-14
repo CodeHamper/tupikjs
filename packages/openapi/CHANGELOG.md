@@ -1,5 +1,11 @@
 # @tupik/openapi
 
+## 1.5.7
+
+### Patch Changes
+
+- @tupik/core@1.5.7
+
 ## 1.5.6
 
 ### Patch Changes
