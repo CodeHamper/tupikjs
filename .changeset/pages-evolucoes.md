@@ -19,3 +19,7 @@ while a file directly in `islands/` keeps its file name; `hydrateIslands` reject
 naming both. An app that already globs subfolders must pass the prefixed name to `island()`: until then the island
 stays static and the console names it. `tupikPages({ preloadIslands: true })` writes a `<link rel="modulepreload">`
 into each prerendered page for the chunks of its islands and what they import; off by default.
+
+`fieldProps(schema, field)` reads the input attributes of a form field (`type`, `required`, length, range, `pattern`,
+`options`) from the JSON Schema of the schema, and `enhanceForms(root, schema)` validates the forms in the browser
+before the post, marking the invalid fields; the action still validates on the server.

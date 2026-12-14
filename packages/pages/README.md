@@ -474,6 +474,45 @@ export default definePage({
   re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
 
+### Fields and feedback from the schema (`fieldProps`, `enhanceForms`)
+
+The schema of the action can also fill the attributes of each control and check the fields in the browser before the
+post:
+
+```tsx
+import { fieldProps } from '@tupik/pages';
+
+const Field = ({ field, label }: { field: string; label: string }) => (
+  <label>
+    {label}
+    <input {...fieldProps(SignIn, field)} />
+    <span data-error-for={field} />
+  </label>
+);
+// fieldProps(SignIn, 'password') -> { name: 'password', type: 'text', required: true, minLength: 8 }
+```
+
+```ts
+// src/client.ts
+import { enhanceForms } from '@tupik/pages';
+import { SignIn } from './schemas';
+
+enhanceForms(document, SignIn);
+```
+
+- `fieldProps(schema, field)` reads the JSON Schema of the schema: `type` (`text`, `email`, `url`, `date`,
+  `datetime-local`, `number`, `checkbox`, or `select` with `options` for an enum of strings), `required`,
+  `minLength`, `maxLength`, `pattern`, `min`, `max` and `step`. An attribute the schema does not state is left out.
+  A field the schema does not have, or one no single control holds (an array, a union, a `$ref`), throws an error
+  that names it. Spread your own `type` after it where the schema cannot tell (`type="password"`).
+- `enhanceForms(root, schema, { onSubmit?, onErrors? })` validates each `<form>` under `root` on submit. Invalid
+  fields stop the post: the control gets `aria-invalid` and `aria-describedby`, the first message goes, as text, into
+  the `data-error-for` element of the field (or a `<span data-field-error>` created after the control), and the
+  first invalid control takes focus. Valid fields post as always; nothing is fetched. It returns a function that
+  removes the listeners.
+- Both only give feedback before the post. The `input` of the action still validates on the server, and a form
+  without the script works the same.
+
 ### Named actions
 
 A page with more than one form declares `actions`, and each form posts to the page URL with `?action=<name>`:
@@ -1436,6 +1475,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
+| `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
 | `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
