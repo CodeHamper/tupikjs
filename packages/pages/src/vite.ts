@@ -1,7 +1,7 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isRunnableDevEnvironment } from 'vite';
+import { isRunnableDevEnvironment, normalizePath } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
@@ -9,6 +9,7 @@ import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } fro
 import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
 import type { BuildFilePage, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
+import { routeTypes } from './route-types.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -46,6 +47,24 @@ export interface TupikPagesOptions {
    * `forwardRef`, `memo`); a library that needs Server Components, streaming or data-fetching Suspense does not work.
    */
   readonly reactCompat?: boolean;
+  /**
+   * Write a declaration file with the routes of the page files, so `href` from `@tupik/pages` only takes a route
+   * that exists and checks its parameters. Default false: nothing is written. `true` reads the `.tsx` files of
+   * `src/pages` and writes `src/tupik-routes.d.ts`; see `RouteTypesOptions`. The file is written when a build or
+   * the dev server starts, and again in dev when a page file is added or removed; a file that would not change is
+   * not touched.
+   */
+  readonly routeTypes?: boolean | RouteTypesOptions;
+}
+
+/** Where `routeTypes` reads the pages and writes the declaration file; paths are relative to the Vite root. */
+export interface RouteTypesOptions {
+  /** The pages folder (default `src/pages`). */
+  readonly pages?: string;
+  /** The declaration file to write (default `src/tupik-routes.d.ts`). Keep it inside the `include` of the tsconfig. */
+  readonly file?: string;
+  /** Extensions of the page files, the ones the `import.meta.glob` of the app matches (default `['.tsx']`). */
+  readonly extensions?: readonly string[];
 }
 
 /**
@@ -90,9 +109,14 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
   }
 
+  const routeTypesSettings = resolveRouteTypes(options.routeTypes);
+
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
   let base = '/';
+
+  /** The write of this build or dev server start: the client and the server environment share one. */
+  let routeTypesWritten: Promise<void> | undefined;
 
   /** The dev asset URLs: the Vite client on every page, the hydrating client entry on island pages. */
   const devAssets = (): PageAssets => ({
@@ -170,6 +194,12 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
       command = config.command;
     },
 
+    buildStart() {
+      if (routeTypesSettings === undefined) return undefined;
+      routeTypesWritten ??= writeRouteTypes(root, routeTypesSettings);
+      return routeTypesWritten;
+    },
+
     resolveId(source) {
       return source === VIRTUAL_ID ? RESOLVED_ID : undefined;
     },
@@ -183,6 +213,20 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     configureServer(server) {
       // A fresh memo per dev server: the settings of the collections may differ from the last run.
       if (options.renderMemo !== false) enableRenderMemo();
+      if (routeTypesSettings !== undefined) {
+        const settings = routeTypesSettings;
+        const pagesDir = resolve(server.config.root, settings.pages) + sep;
+        // One scan at a time, each after the last: the file on disk ends as the pages folder is.
+        let last: Promise<void> = Promise.resolve();
+        const refresh = (file: string): void => {
+          if (!resolve(file).startsWith(pagesDir) || !settings.extensions.some((extension) => file.endsWith(extension))) return;
+          last = last
+            .then(() => writeRouteTypes(server.config.root, settings))
+            .catch((error: unknown) => server.config.logger.error(`[tupik-pages] ${error instanceof Error ? error.message : String(error)}`));
+        };
+        server.watcher.on('add', refresh);
+        server.watcher.on('unlink', refresh);
+      }
       return () => {
         server.middlewares.use(async (req, res) => {
           try {
@@ -214,6 +258,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
 
     hotUpdate(options) {
       if (this.environment.name !== 'ssr') return;
+      // The declaration file this plugin writes: no module imports it, and the page that changed already reloads.
+      if (routeTypesSettings !== undefined && normalizePath(options.file) === normalizePath(resolve(root, routeTypesSettings.file))) return;
       // Code may change how every file renders; a Markdown file only changes its own render, which the memo keys by content.
       if (!MARKDOWN_FILE.test(options.file)) clearRenderMemo();
       const client = options.server.environments.client;
@@ -224,6 +270,45 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     },
   };
   return [plugin];
+}
+
+interface RouteTypesSettings {
+  readonly pages: string;
+  readonly file: string;
+  readonly extensions: readonly string[];
+}
+
+function resolveRouteTypes(option: boolean | RouteTypesOptions | undefined): RouteTypesSettings | undefined {
+  if (option === undefined || option === false) return undefined;
+  const given = option === true ? {} : option;
+  const file = given.file ?? 'src/tupik-routes.d.ts';
+  if (!/\.d\.[cm]?ts$/.test(file)) throw new Error('tupik-pages: `routeTypes.file` must end in .d.ts');
+  const extensions = given.extensions ?? ['.tsx'];
+  if (!Array.isArray(extensions) || extensions.length === 0 || extensions.some((extension) => typeof extension !== 'string' || !/^\.[^/\\]+$/.test(extension))) {
+    throw new Error('tupik-pages: `routeTypes.extensions` must be a list such as [".tsx"]');
+  }
+  return { pages: given.pages ?? 'src/pages', file, extensions: [...extensions] };
+}
+
+/** Reads the page files of the pages folder and writes their routes, unless the file already says the same. */
+async function writeRouteTypes(root: string, settings: RouteTypesSettings): Promise<void> {
+  let found: string[];
+  try {
+    found = await readdir(resolve(root, settings.pages), { recursive: true });
+  } catch {
+    throw new Error(`tupik-pages: \`routeTypes\` found no pages folder at ${settings.pages}; set \`routeTypes.pages\``);
+  }
+  const files = found
+    .filter((file) => settings.extensions.some((extension) => file.endsWith(extension)))
+    .map((file) => '/pages/' + file.split(sep).join('/'))
+    // The order of a folder listing depends on the file system; a sorted list names the same two files in an error.
+    .sort();
+  const source = routeTypes(files, '/pages/');
+  const target = resolve(root, settings.file);
+  const current = await readFile(target, 'utf8').catch(() => undefined);
+  if (current === source) return;
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, source);
 }
 
 /** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
