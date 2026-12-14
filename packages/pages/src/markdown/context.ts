@@ -57,6 +57,15 @@ export interface MarkdownOptions {
    */
   readonly image?: (image: MarkdownImage, context: InlineTransformContext) => ImageAttributes | undefined;
   /**
+   * Replace an inline code span with your own HTML, called once per span in document order with the code as
+   * written (backticks removed, nothing escaped yet) and the same context `transformInline` gets. Return
+   * `undefined` to keep the default `<code>…</code>`. The returned string is inserted verbatim: it is trusted
+   * HTML, like a custom `render`, so escape the code text yourself when you write it. Fenced and indented code
+   * blocks never reach it. The plain text of a transformed span (heading ids, the toc, link titles and image
+   * alt text) is the code text as written, without the hook's own markup or words.
+   */
+  readonly transformCodeSpan?: (code: string, context: InlineTransformContext) => string | undefined;
+  /**
    * File path of the document, handed to `transformInline` as `context.path`. `defineCollection` sets it to the
    * key of each file in `files`. It changes nothing in the output by itself.
    */
@@ -108,7 +117,7 @@ export interface ImageAttributes {
   readonly loading?: 'eager';
 }
 
-/** Second argument of `transformInline`, `linkAttributes` and `image`: the document being rendered and the kind of inline source. */
+/** Second argument of `transformInline`, `linkAttributes`, `image` and `transformCodeSpan`: the document being rendered and the kind of inline source. */
 export interface InlineTransformContext {
   /** `MarkdownOptions.path`: in a collection, the file's key in `files` (as given, not resolved). */
   readonly path: string | undefined;
@@ -152,6 +161,8 @@ export interface RenderContext {
   readonly linkAttributes: ((link: MarkdownLink, context: InlineTransformContext) => LinkAttributes | undefined) | undefined;
   /** Extra attributes for images, when the caller supplied the callback. */
   readonly image: ((image: MarkdownImage, context: InlineTransformContext) => ImageAttributes | undefined) | undefined;
+  /** Replacement HTML for inline code spans, when the caller supplied the callback. */
+  readonly transformCodeSpan: ((code: string, context: InlineTransformContext) => string | undefined) | undefined;
   /** What `transformInline` and `linkAttributes` receive; `heading` is flipped while a heading renders. */
   readonly transform: { readonly path: string | undefined; readonly slug: string | undefined; heading: boolean; readonly seen: Set<string> };
   readonly toc: MarkdownHeading[];
@@ -165,6 +176,8 @@ export interface RenderContext {
   readonly referenced: Map<string, { readonly number: number; count: number }>;
   /** Code spans of the inline text being rendered, held out while emphasis and links run around them. */
   readonly codes: string[];
+  /** The same code spans as written (backticks removed): their plain text, for attributes and titles. */
+  readonly codeTexts: string[];
   /** Links, images and bare-URL anchors of the inline text being rendered, held out while emphasis runs around them. */
   readonly held: string[];
 }
