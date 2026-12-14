@@ -128,6 +128,10 @@ export const docs: readonly DocPage[] = [
     'Expose chosen routes to AI agents with the same access rules and no personal data by default.',
     'Exponha rotas escolhidas a agentes de IA com as mesmas regras de acesso e sem dado pessoal por padrão.',
   ), false),
+  page('guides', 12, 'migration', l('Migrating from Astro or Next.js', 'Migrar do Astro ou do Next.js'), l(
+    'What maps from Astro and Next.js to Tupik Pages, what does not, and how to move one route family at a time.',
+    'O que tem equivalente do Astro e do Next.js no Tupik Pages, o que não tem, e como migrar uma família de rotas por vez.',
+  ), false),
   {
     order: 9,
     slug: 'middleware',
