@@ -73,11 +73,11 @@ function packageJson(name: string, theme: PagesTheme): string {
       '@tupik/core': TUPIK_RANGE,
       '@tupik/node': TUPIK_RANGE,
       '@tupik/pages': PAGES_RANGE,
+      '@tupik/schema': TUPIK_RANGE,
       '@tupik/ui': UI_RANGE,
       '@tupik/ui-blocks': UI_RANGE,
       ...Object.fromEntries(THEME_UI_PACKAGES[theme].map((pkg) => [pkg, UI_RANGE])),
       preact: '^10.27.0',
-      zod: '^4.6.7',
     },
     devDependencies: {
       // The docs theme has one MDX page; the compiler is a build dependency of the site, not of @tupik/pages.

@@ -1,19 +1,19 @@
 import { classify } from '@tupik/core';
 import { defineCollection } from '@tupik/pages/content';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { SECTIONS } from '../config.js';
 import type { Section } from '../config.js';
 import { renderDoc } from './render.js';
 
 /** Frontmatter of every file in `src/content/docs`. `internalNotes` is secret: it never reaches a page, a feed or the search index. */
 export const DocSchema = classify(
-  z.object({
-    title: z.string(),
-    description: z.string(),
-    section: z.enum(SECTIONS),
-    order: z.number().int(),
-    updated: z.string(),
-    internalNotes: z.string(),
+  s.object({
+    title: s.string(),
+    description: s.string(),
+    section: s.enum(SECTIONS),
+    order: s.number({ int: true }),
+    updated: s.string(),
+    internalNotes: s.string(),
   }),
   { internalNotes: 'secret' },
 );

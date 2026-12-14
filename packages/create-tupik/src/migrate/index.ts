@@ -52,7 +52,7 @@ you want it, with \`defineCollection\` from \`@tupik/pages/content\`; the starte
 | Astro | Tupik Pages |
 | --- | --- |
 | \`defineCollection({ loader: glob({ pattern: '**/*.md', base: './src/content/blog' }), schema })\` | \`defineCollection({ schema, files: import.meta.glob('./blog/**/*.md', { eager: true, query: '?raw', import: 'default' }), slug: 'path', base: './blog' })\` |
-| \`schema: z.object({ ... })\` from \`astro:content\` | The same object with \`zod\` (any Standard Schema). Undeclared fields are cut; mark private ones \`secret\` with \`classify\` |
+| \`schema: z.object({ ... })\` from \`astro:content\` | The same object built with \`s.object({ ... })\` from \`@tupik/schema/builders\` (\`s.string\`, \`s.number\`, \`s.enum\`, ...). Zod also works: any Standard Schema does. Undeclared fields are cut; mark private ones \`secret\` with \`classify\` |
 | \`getCollection('blog')\` | \`posts.all()\` (synchronous; newest first by \`date\`, else by slug) |
 | \`getEntry('blog', id)\` | \`posts.get(slug)\` |
 | \`entry.id\` | \`entry.slug\` (the file name, or the path with \`slug: 'path'\`) |

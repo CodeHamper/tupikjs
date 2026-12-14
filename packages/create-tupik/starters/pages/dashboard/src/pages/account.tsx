@@ -1,6 +1,6 @@
 import { classify } from '@tupik/core';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { ACCOUNT, SESSIONS } from '../data/account.js';
 import { Layout } from '../components/Layout.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -9,7 +9,7 @@ import { AccountDetails } from '../components/account/AccountDetails.js';
 
 // `email` is pii (rendered but auditable); `apiKey` is secret: the schema cuts it before the component sees it.
 const AccountProps = classify(
-  z.object({ name: z.string(), email: z.string(), plan: z.string(), workspace: z.string(), apiKey: z.string() }),
+  s.object({ name: s.string(), email: s.string(), plan: s.string(), workspace: s.string(), apiKey: s.string() }),
   { email: 'pii', apiKey: 'secret' },
 );
 

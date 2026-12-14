@@ -1,10 +1,10 @@
 import { classify } from '@tupik/core';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AuthLayout } from '../components/AuthLayout.js';
 import { SIGN_IN_COOKIE } from '../session.js';
 
-const SignIn = classify(z.object({ email: z.email(), password: z.string().min(8) }), { password: 'secret' });
+const SignIn = classify(s.object({ email: s.string({ format: 'email' }), password: s.string({ min: 8 }) }), { password: 'secret' });
 
 export default definePage({
   access: 'public',

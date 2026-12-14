@@ -1,40 +1,41 @@
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AUTHORS } from '../data/authors.js';
 import { posts } from '../content/posts.js';
 
 type Entry = ReturnType<typeof posts.all>[number];
 
-export const PostLinkSchema = z.object({ slug: z.string(), title: z.string() });
+export const PostLinkSchema = s.object({ slug: s.string(), title: s.string() });
 
-export const PostSummarySchema = z.object({
-  slug: z.string(),
-  title: z.string(),
-  description: z.string(),
-  date: z.string(),
-  tags: z.array(z.string()),
-  cover: z.string(),
-  coverAlt: z.string(),
-  authorName: z.string(),
-  readingMinutes: z.number(),
+export const PostSummarySchema = s.object({
+  slug: s.string(),
+  title: s.string(),
+  description: s.string(),
+  date: s.string(),
+  tags: s.array(s.string()),
+  cover: s.string(),
+  coverAlt: s.string(),
+  authorName: s.string(),
+  readingMinutes: s.number(),
 });
 
-export type PostSummary = z.infer<typeof PostSummarySchema>;
-export type PostLink = z.infer<typeof PostLinkSchema>;
+export type PostSummary = s.Infer<typeof PostSummarySchema>;
+export type PostLink = s.Infer<typeof PostLinkSchema>;
 
 /** Everything the post page shows. `authorEmail` is pii and `authorNote` secret: the page cuts them by its `classify`. */
-export const PostDetailSchema = PostSummarySchema.extend({
-  html: z.string(),
-  toc: z.array(z.object({ depth: z.number(), id: z.string(), text: z.string() })),
-  authorRole: z.string(),
-  authorBio: z.string(),
-  authorEmail: z.string(),
-  authorNote: z.string(),
+export const PostDetailSchema = s.object({
+  ...PostSummarySchema.entries,
+  html: s.string(),
+  toc: s.array(s.object({ depth: s.number(), id: s.string(), text: s.string() })),
+  authorRole: s.string(),
+  authorBio: s.string(),
+  authorEmail: s.string(),
+  authorNote: s.string(),
   previous: PostLinkSchema.nullable(),
   next: PostLinkSchema.nullable(),
-  related: z.array(PostSummarySchema),
+  related: s.array(PostSummarySchema),
 });
 
-export type PostDetail = z.infer<typeof PostDetailSchema>;
+export type PostDetail = s.Infer<typeof PostDetailSchema>;
 
 /** Minutes to read at about 220 words per minute, never less than one. */
 export function readingMinutes(body: string): number {

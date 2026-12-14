@@ -80,7 +80,7 @@ describe('pages-preact example', () => {
     const invalid = await post('name=Ana&email=nope&message=hi');
     expect(invalid.status).toBe(422);
     const html = await invalid.text();
-    expect(html).toContain('Use a valid email');
+    expect(html).toContain('must be an email address');
     expect(html).toContain('value="Ana"');
     const valid = await post('name=Ana&email=ana%40example.com&message=Hello%20there%20Tupik');
     expect(valid.status).toBe(303);

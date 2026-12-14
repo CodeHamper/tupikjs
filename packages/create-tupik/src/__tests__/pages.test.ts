@@ -208,6 +208,9 @@ describe('pages starter sources', () => {
     };
     expect(Object.keys(pkg.scripts)).toEqual(expect.arrayContaining(['dev', 'build', 'start', 'test']));
     expect(pkg.dependencies['@tupik/core']).toBe(TUPIK_RANGE);
+    // @tupik/schema is in the fixed group with @tupik/core: the schema builders ship with it, not with zod.
+    expect(pkg.dependencies['@tupik/schema']).toBe(TUPIK_RANGE);
+    expect(pkg.dependencies['zod']).toBeUndefined();
     for (const [name, range] of [['pages', PAGES_RANGE], ['ui', UI_RANGE], ['ui-blocks', UI_RANGE]] as const) {
       const workspace = JSON.parse(await readFile(new URL('../../../' + name + '/package.json', import.meta.url), 'utf8')) as { version: string };
       expect(pkg.dependencies['@tupik/' + name]).toBe('^' + workspace.version);

@@ -1,11 +1,12 @@
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { AuthLayout } from '../components/AuthLayout.js';
 import { ACCOUNT } from '../data/account.js';
 import { SIGN_IN_COOKIE } from '../session.js';
 import ToastButton from '../islands/ToastButton.js';
 
-const VerifyCode = z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the six digits') });
+// `check` returns the message to show; `pattern` alone would say "does not match the expected format".
+const VerifyCode = s.object({ code: s.string({ check: (value) => (/^\d{6}$/.test(value) ? undefined : 'Enter the six digits') }) });
 
 export default definePage({
   access: 'public',
