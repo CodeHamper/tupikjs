@@ -373,6 +373,69 @@ describe('Markdown transformInline context', () => {
   });
 });
 
+describe('Markdown transformCodeSpan', () => {
+  it('replaces an inline code span with the returned HTML', () => {
+    const pronounce = (code: string): string => `<span class="ing-frase"><code>${code}</code><span class="ing-som">[${code}]</span></span>`;
+
+    expect(renderMarkdown('Say `run` now.', { transformCodeSpan: pronounce })).toBe(
+      '<p>Say <span class="ing-frase"><code>run</code><span class="ing-som">[run]</span></span> now.</p>',
+    );
+  });
+
+  it('hands the raw code text to the callback and keeps the default span on undefined', () => {
+    const seen: string[] = [];
+    const html = renderMarkdown('`<x>` and `y`', {
+      transformCodeSpan: (code) => {
+        seen.push(code);
+        return code === 'y' ? undefined : `<b>${code}</b>`;
+      },
+    });
+
+    expect(seen).toEqual(['<x>', 'y']);
+    expect(html).toBe('<p><b><x></b> and <code>y</code></p>');
+  });
+
+  it('passes the document context and marks code spans in headings', () => {
+    const calls: [string, boolean, string | undefined, string | undefined][] = [];
+
+    renderMarkdown('# `run`\n\n`run`', {
+      path: 'content/licoes/run.md',
+      slug: 'run',
+      transformCodeSpan: (code, context) => {
+        calls.push([code, context.heading, context.path, context.slug]);
+        return undefined;
+      },
+    });
+
+    expect(calls).toEqual([
+      ['run', true, 'content/licoes/run.md', 'run'],
+      ['run', false, 'content/licoes/run.md', 'run'],
+    ]);
+  });
+
+  it('does not run inside fenced code blocks', () => {
+    let count = 0;
+    const html = renderMarkdown('```\nrun\n```\n\n`run`', {
+      transformCodeSpan: () => {
+        count += 1;
+        return undefined;
+      },
+    });
+
+    expect(count).toBe(1);
+    expect(html).toContain('run');
+  });
+
+  it('keeps the plain text of a transformed span as text in attributes and the toc', () => {
+    const options = { transformCodeSpan: (code: string): string => `<span><code>${code}</code><span>!</span></span>` };
+
+    expect(renderMarkdown('![`x`](/i.png)', options)).toBe('<p><img src="/i.png" alt="x" loading="lazy" decoding="async"></p>');
+    const doc = renderMarkdownWithToc('# Say `run`', options);
+    expect(doc.toc[0]?.text).toBe('Say run');
+    expect(doc.html).toContain('<span><code>run</code><span>!</span></span>');
+  });
+});
+
 describe('Markdown linkAttributes', () => {
   it('adds the returned attributes after href and title, in a fixed order', () => {
     const html = renderMarkdown('[docs](https://tupik.org "Home")', {

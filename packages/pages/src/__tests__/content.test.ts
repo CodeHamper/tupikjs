@@ -367,6 +367,32 @@ describe('collection Markdown options', () => {
     expect(entry?.toc).toEqual([{ depth: 1, id: 'intro', text: 'Intro' }]);
   });
 
+  it('takes the markdown options from the entry when markdown is a function', () => {
+    const schema = schemaOf({ title: { type: 'string' }, pronuncia: { type: 'object' } }, (value) =>
+      typeof value['title'] === 'string' ? undefined : 'Required',
+    );
+    const calls: { slug: string; path: string; title: unknown }[] = [];
+    const lessons = defineCollection({
+      schema,
+      files: { 'licoes/run.md': '---\ntitle: Run\npronuncia:\n  run: RÂN\n---\nSay `run` and `walk` now.' },
+      markdown: ({ slug, data, path }) => {
+        calls.push({ slug, path, title: data['title'] });
+        const dictionary = (data['pronuncia'] ?? {}) as Record<string, string>;
+        return {
+          transformCodeSpan: (code) => {
+            const som = dictionary[code];
+            return som === undefined ? undefined : `<span class="ing-frase"><code>${code}</code><span class="ing-som">${som}</span></span>`;
+          },
+        };
+      },
+    });
+
+    expect(calls).toEqual([{ slug: 'run', path: 'licoes/run.md', title: 'Run' }]);
+    expect(lessons.get('run')?.html).toBe(
+      '<p>Say <span class="ing-frase"><code>run</code><span class="ing-som">RÂN</span></span> and <code>walk</code> now.</p>',
+    );
+  });
+
   it('leaves the toc empty with a custom renderer that returns a string', () => {
     const posts = defineCollection({
       schema: postSchema,

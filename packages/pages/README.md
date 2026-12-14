@@ -962,6 +962,26 @@ Emphasis markers (`**`, `*`, `_`, `~~`) are part of the text `fn` receives and m
 inside `**bold**`, the two sides arrive in separate calls. The text between an opening and a closing HTML tag is
 handed to `fn` like any other.
 
+`transformCodeSpan` reaches the code spans themselves, which `transformInline` cannot: it is called once per
+inline code span with the code as written (backticks removed, nothing escaped yet) and the same second argument,
+and the string it returns replaces the whole `<code>…</code>` verbatim. That HTML is trusted, like a custom
+`render`, so escape the code text yourself when you write it; `undefined` keeps the default span, and fenced or
+indented code blocks never reach it. When a collection's options depend on the entry, `markdown` can be a
+function of `{ slug, data, path }` instead of an options object, resolved once per entry:
+
+```ts
+const lessons = defineCollection({
+  schema,
+  files: import.meta.glob('./content/lessons/*.md', { query: '?raw', import: 'default', eager: true }),
+  markdown: ({ data }) => ({
+    transformCodeSpan: (code) => {
+      const som = data.pronunciation[code];
+      return som === undefined ? undefined : `<span class="word"><code>${code}</code><span class="sound">${som}</span></span>`;
+    },
+  }),
+});
+```
+
 `linkAttributes` adds attributes to the links written as `[text](url)` or `[text][label]`. It gets
 `{ href, title?, external }` (`external` is true for an absolute `http(s)` URL) and the same second argument as
 `transformInline`, and returns any of `class`, `target: '_blank'`, `rel` and `hreflang`, or `undefined`. The list is
@@ -1201,7 +1221,7 @@ and by the settings of its collection. A file that did not change is not rendere
   can change how every file renders.
 - A collection that uses the built-in renderer with plain options (`headingIds`, `html`, `slugs`, `highlight`,
   `smartypants`) is memoized as it is: those options are part of the key.
-- A collection with a custom `render`, or with `transformInline`, `linkAttributes` or `image`, is **not** memoized
+- A collection with a custom `render`, or with `transformInline`, `linkAttributes`, `image`, `transformCodeSpan` or a `markdown` function, is **not** memoized
   unless it sets `cacheKey`, a string that stands for everything those functions read besides the file:
   `defineCollection({ ..., cacheKey: 'glossary-' + glossaryVersion })`. The frontmatter handed to `render` is part
   of the key already. If a function reads other content files (a glossary built from the entries), derive the key

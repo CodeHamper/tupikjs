@@ -58,6 +58,15 @@ export interface RenderContext<TData> {
   readonly data: TData;
 }
 
+/** The argument of a `markdown` function: the entry's slug, its validated `data` and its key in `files`. */
+export interface MarkdownEntryContext<TData> {
+  readonly slug: string;
+  /** Validated, with defaults applied, cut to the schema: the same `data` the entry carries (`secret` fields absent). */
+  readonly data: TData;
+  /** The entry's key in `files`, as given (not resolved). */
+  readonly path: string;
+}
+
 export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /** Frontmatter schema. Only the fields it declares reach `data`; `secret` fields never do. */
   readonly schema: TSchema;
@@ -102,14 +111,16 @@ export interface CollectionOptions<TSchema extends StandardSchemaV1> {
   /**
    * Options for the built-in Markdown renderer; a custom `render` ignores them. Heading ids default to on here, and
    * `path` and `slug` are set per entry (the file's key in `files` and its slug), so `transformInline` sees them.
+   * Or a function of the entry (`{ slug, data, path }`), resolved once per entry, so the options can come from
+   * the frontmatter itself.
    */
-  readonly markdown?: MarkdownOptions;
+  readonly markdown?: MarkdownOptions | ((entry: MarkdownEntryContext<OutputOf<TSchema>>) => MarkdownOptions);
   /** Standard Schema to JSON Schema, when the schema does not expose one (same option as `createApp`). */
   readonly schemaConverter?: SchemaConverter;
   /**
    * Only read by the dev server's render memo (`tupikPages({ renderMemo })`), which keeps the HTML of a file whose
    * content did not change. A collection with a custom `render`, or with a callback in `markdown`
-   * (`transformInline`, `linkAttributes`, `image`), is not memoized unless it sets this: a string that stands for
+   * (`transformInline`, `linkAttributes`, `image`, `transformCodeSpan`, or a `markdown` function), is not memoized unless it sets this: a string that stands for
    * everything the callbacks read besides the file itself (a glossary version, for instance). Change it and every
    * file renders again. Without callbacks the memo needs no key. No effect in a build or in production.
    */
@@ -171,10 +182,17 @@ function exportedFrontmatter(file: string, value: unknown): Record<string, unkno
  * that are plain data. Undefined when the memo is off, or when the render depends on a function and no `cacheKey`
  * vouches for it.
  */
-function memoSettings(options: Omit<CollectionOptions<StandardSchemaV1>, 'render'>, customRender: boolean): string | undefined {
+function memoSettings<TSchema extends StandardSchemaV1>(options: Omit<CollectionOptions<TSchema>, 'render'>, customRender: boolean): string | undefined {
   if (!renderMemoEnabled()) return undefined;
-  const markdown = options.markdown ?? {};
-  const callbacks = customRender || markdown.transformInline !== undefined || markdown.linkAttributes !== undefined || markdown.image !== undefined;
+  const markdownOption = options.markdown;
+  const markdown = typeof markdownOption === 'function' ? {} : (markdownOption ?? {});
+  const callbacks =
+    customRender ||
+    typeof markdownOption === 'function' ||
+    markdown.transformInline !== undefined ||
+    markdown.linkAttributes !== undefined ||
+    markdown.image !== undefined ||
+    markdown.transformCodeSpan !== undefined;
   if (callbacks && options.cacheKey === undefined) return undefined;
   return JSON.stringify([
     options.cacheKey ?? null,
@@ -185,6 +203,14 @@ function memoSettings(options: Omit<CollectionOptions<StandardSchemaV1>, 'render
     markdown.highlight ?? null,
     markdown.smartypants ?? null,
   ]);
+}
+
+/** The Markdown options of one entry: a function of the entry, or the options as they are. */
+function markdownFor<TData>(
+  markdown: MarkdownOptions | ((entry: MarkdownEntryContext<TData>) => MarkdownOptions) | undefined,
+  entry: MarkdownEntryContext<TData>,
+): MarkdownOptions {
+  return typeof markdown === 'function' ? markdown(entry) : (markdown ?? {});
 }
 
 /** The memo key of one file: a custom render also reads the entry data, so that is part of the slot. */
@@ -293,7 +319,7 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
       document =
         render !== undefined
           ? customDocument(render(body, { slug, data: entryData }))
-          : renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
+          : renderMarkdownWithToc(body, { ...markdownFor(options.markdown, { slug, data: entryData, path: file }), path: file, slug });
       if (key !== undefined) memoSet(key, document);
     }
     plan.entries.set(slug, { slug, data: entryData, body, html: document.html, toc: document.toc });
@@ -343,7 +369,7 @@ export async function defineCollectionAsync<TSchema extends StandardSchemaV1>(op
     if (document !== undefined) {
       // Memoized by the dev server: the content and the settings of this file did not change.
     } else if (render === undefined) {
-      document = renderMarkdownWithToc(body, { ...options.markdown, path: file, slug });
+      document = renderMarkdownWithToc(body, { ...markdownFor(options.markdown, { slug, data: entryData, path: file }), path: file, slug });
     } else {
       let rendered: unknown;
       try {

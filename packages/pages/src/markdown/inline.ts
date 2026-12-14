@@ -48,11 +48,7 @@ function unescaped(value: string): string {
 
 /** A value as plain text: code spans back to their text, escapes undone. For URLs and attributes, never markup. */
 function plainValue(context: RenderContext, value: string): string {
-  return unescaped(value.replace(HELD_MARK, '').replace(CODE_MARK, (_m, index: string) => plainCode(context.codes[Number(index)] ?? '')));
-}
-
-function plainCode(html: string): string {
-  return html.slice('<code>'.length, -'</code>'.length).replace(/&#(\d+);/g, (_m, code: string) => String.fromCharCode(Number(code)));
+  return unescaped(value.replace(HELD_MARK, '').replace(CODE_MARK, (_m, index: string) => context.codeTexts[Number(index)] ?? ''));
 }
 
 /** `safeHref` on the URL as the browser will read it. */
@@ -298,9 +294,14 @@ function tags(context: RenderContext, value: string): string {
 export function inline(context: RenderContext, value: string): string {
   const codes = context.codes;
   codes.length = 0;
+  context.codeTexts.length = 0;
   context.held.length = 0;
   const marked = value.replace(CODE, (_m, a: string | undefined, b: string | undefined) => {
-    codes.push(`<code>${escapeHtml((a ?? b) as string)}</code>`);
+    const code = (a ?? b) as string;
+    const replaced =
+      context.transformCodeSpan === undefined ? undefined : context.transformCodeSpan(code, { ...context.transform });
+    codes.push(typeof replaced === 'string' ? replaced : `<code>${escapeHtml(code)}</code>`);
+    context.codeTexts.push(code);
     return `\uE0F0${codes.length - 1}\uE0F1`;
   });
   const escaped = withoutComments(marked).replace(ESCAPABLE, (_m, char: string) => String.fromCharCode(0xe000 + char.charCodeAt(0)));

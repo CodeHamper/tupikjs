@@ -23,6 +23,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
     transformInline: options?.transformInline,
     linkAttributes: options?.linkAttributes,
     image: options?.image,
+    transformCodeSpan: options?.transformCodeSpan,
     transform: { path: options?.path, slug: options?.slug, heading: false, seen: new Set() },
     toc: [],
     ids: { taken: new Set(), next: new Map() },
@@ -31,6 +32,7 @@ function render(source: string, options: MarkdownOptions | undefined): MarkdownD
     footnotes,
     referenced: new Map(),
     codes: [],
+    codeTexts: [],
     held: [],
   };
   const body = blocks(lines, context) + closeAll(context.html);
