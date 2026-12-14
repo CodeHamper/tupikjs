@@ -1,6 +1,6 @@
 ---
 "@tupik/pages": minor
-"create-tupik": minor
+"create-tupik": patch
 ---
 
 Second batch for sites coming from Astro and Next.js: data and MDX in collections, an asynchronous render, images,
