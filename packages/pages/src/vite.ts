@@ -5,9 +5,9 @@ import { isRunnableDevEnvironment } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { assertDistinctFiles, renderNotFound, renderStatic } from './prerender.js';
+import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
 import { clearPrerender, collectBuildFiles, collectPrerenderPaths, hasNotFoundPage, htmlFilesLayout } from './prerender-registry.js';
-import type { StaticFile } from './prerender.js';
+import type { BuildFilePage, StaticFile } from './prerender.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -23,6 +23,12 @@ export interface TupikPagesOptions {
    * for `node`; for `workers`, turn it on when the server bundle also loads in Node.
    */
   readonly prerender?: boolean;
+  /**
+   * How many pages the prerender renders at once (default 1, one after the other). Each file is written as soon
+   * as it is rendered, so the build holds at most this many pages in memory. A higher number helps when loaders
+   * wait on I/O (an API, a database); the loaders of different pages then run interleaved.
+   */
+  readonly prerenderConcurrency?: number;
   /**
    * Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`, so a component library written for
    * React renders through Preact, on the server and in islands. Default false: no alias is added. The alias only
@@ -67,6 +73,10 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   const outDir = options.outDir ?? 'dist';
   const target = options.target ?? 'node';
   const prerender = options.prerender ?? target === 'node';
+  const prerenderConcurrency = options.prerenderConcurrency ?? 1;
+  if (typeof prerenderConcurrency !== 'number' || !Number.isSafeInteger(prerenderConcurrency) || prerenderConcurrency < 1) {
+    throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
+  }
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -136,7 +146,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             }
             await builder.build(client);
             await builder.build(server);
-            if (prerender) await writePrerendered(resolve(root, outDir), (message) => server.config.logger.info(message));
+            if (prerender) await writePrerendered(resolve(root, outDir), prerenderConcurrency, (message) => server.config.logger.info(message));
           },
         },
       };
@@ -203,28 +213,41 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
 /** Import counter: a new query makes Node load a rebuilt server entry instead of its cached copy. */
 let imports = 0;
 
-/** Imports the built server entry, renders the pages it registered for prerender and writes them to the client folder. */
-async function writePrerendered(out: string, log: (message: string) => void): Promise<void> {
+/**
+ * Imports the built server entry, renders the pages it registered for prerender and writes each one to the client
+ * folder as soon as it is rendered: only the path and the file name of a written page are kept.
+ */
+async function writePrerendered(out: string, concurrency: number, log: (message: string) => void): Promise<void> {
   clearPrerender();
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
   const paths = await collectPrerenderPaths();
   const notFound = hasNotFoundPage();
-  const files: StaticFile[] = [];
-  const handler = mod.default;
-  if (paths.length > 0 || notFound) {
-    if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
-    files.push(...(await renderStatic((request) => handler.fetch(request), paths, undefined, htmlFilesLayout())));
-    if (notFound) files.push(await renderNotFound((request) => handler.fetch(request)));
-  }
-  files.push(...collectBuildFiles(files));
-  if (files.length === 0) return;
-  assertDistinctFiles(files);
-  for (const file of files) {
+  const layout = htmlFilesLayout();
+  const write = async (file: StaticFile): Promise<void> => {
     const target = resolve(out, 'client', file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
+  };
+  const pages: BuildFilePage[] = [];
+  const handler = mod.default;
+  if (paths.length > 0 || notFound) {
+    if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
+    // The output file of a path is known before it is rendered: a clash stops the build before anything is written.
+    assertDistinctFiles(paths.map((path) => ({ path, file: outputFile(path, layout) })));
+    pages.push(...(await renderStaticEach((request) => handler.fetch(request), paths, { htmlFiles: layout, concurrency, write })));
+    if (notFound) {
+      const file = await renderNotFound((request) => handler.fetch(request));
+      assertDistinctFiles([...pages, file]);
+      await write(file);
+      pages.push({ path: file.path, file: file.file });
+    }
   }
-  log(`tupik-pages: prerendered ${files.length} page${files.length === 1 ? '' : 's'}`);
+  const extra = collectBuildFiles(pages);
+  if (pages.length + extra.length === 0) return;
+  assertDistinctFiles([...pages, ...extra]);
+  for (const file of extra) await write(file);
+  const count = pages.length + extra.length;
+  log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

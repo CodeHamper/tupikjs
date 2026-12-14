@@ -388,6 +388,22 @@ the bundle also loads in Node. `prerenderPaths`, `renderStatic` and `fileOf` are
 A parameter value of `.` or `..` (or an empty one) is refused while filling the URL, and `renderStatic` validates
 every path before it fetches, so a path with a `..` segment never reaches the app.
 
+Each file is written as soon as it is rendered, so the build does not hold the whole site in memory, and two paths
+that would write the same file stop the build before anything is rendered. Pages render one after the other by
+default; `tupikPages({ prerenderConcurrency: 8 })` renders up to that many at once, which helps when loaders wait on
+I/O (the render itself is synchronous). The loaders of different pages then run interleaved, so they must not share
+mutable state. For a custom pipeline, `renderStatic(fetch, paths, origin, htmlFiles, { concurrency })` returns every
+file, and `renderStaticEach` hands each one to a `write` callback and keeps only `{ path, file }`:
+
+```ts
+import { collectPrerenderPaths, renderStaticEach } from '@tupik/pages';
+
+const pages = await renderStaticEach((request) => app.fetch(request), await collectPrerenderPaths(), {
+  concurrency: 8,
+  write: (file) => writeFile(join('out', file.file), file.body), // awaited before that slot takes the next path
+});
+```
+
 ## Static files and `404.html`
 
 `createPages({ staticPaths })` adds paths produced by ordinary app routes to the static build:
@@ -923,6 +939,7 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
 | `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`

@@ -57,9 +57,9 @@ export type { Prefetch, PrefetchRules } from './prefetch.js';
 export type { Header } from './headers.js';
 export { fileToPattern, pageRoutes } from './routes.js';
 export type { PageRoute } from './routes.js';
-export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic } from './prerender.js';
+export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic, renderStaticEach } from './prerender.js';
 export { collectPrerenderPaths } from './prerender-registry.js';
-export type { HtmlFiles, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
+export type { BuildFilePage, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */
