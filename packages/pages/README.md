@@ -5,8 +5,8 @@ cut to the declared `props` schema: undeclared fields are dropped and `secret` d
 (`pii`/`health` are rendered but auditable). A Vite plugin wires the client, and deployment targets Node or
 Cloudflare Workers.
 
-> **Not published yet.** `@tupik/pages` is a private workspace package while the MVP settles; the commands below are
-> what installing it will look like once it ships.
+> **Published on npm as `@tupik/pages`.** The package is in `0.x`: a minor release may change the API while the MVP
+> settles, and the [CHANGELOG](CHANGELOG.md) lists every change.
 
 ## Install
 
@@ -101,9 +101,14 @@ export default definePage({
     description: 'Server-rendered pages with Preact.',
     canonical: 'https://tupik.org/pages',
     alternates: [{ hreflang: 'pt-BR', href: 'https://tupik.org/pt/pages' }],
-    meta: [{ property: 'og:type', content: 'website' }],
+    meta: [
+      { property: 'og:type', content: 'website' },
+      { name: 'theme-color', content: '#0a0f1c', media: '(prefers-color-scheme: dark)' },
+    ],
     styles: ['/pages.css'],
     htmlAttrs: { lang: 'pt-BR', 'data-theme': 'dark' },
+    bodyAttrs: { class: 'docs' },
+    jsonLd: { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Tupik', url: 'https://tupik.org' },
   },
   component: Page,
 });
@@ -111,9 +116,15 @@ export default definePage({
 ```
 
 - `description`, `canonical`, `alternates` and `meta` become meta and link tags in the head. `meta` accepts
-  `{ name, content }` or `{ property, content }`.
+  `{ name, content }` or `{ property, content }`, each with an optional `media` query; a later head replaces a tag
+  only when the name (or property) and the `media` both match, so a light and a dark `theme-color` coexist.
 - `styles` adds a `<link rel="stylesheet">` after the global `assets.styles`.
-- `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`.
+- `htmlAttrs` go on `<html>`; a `lang` there wins over `createPages({ lang })`. `bodyAttrs` go on `<body>` under the
+  same rules, and a later head wins per attribute.
+- `jsonLd` takes one object or an array and writes one `<script type="application/ld+json">` per object; heads
+  accumulate them, global first. It is a data block, which the browser never runs, so it is allowed in a page or
+  layout head; every `<` is escaped (`\u003c`), so a value cannot close the tag. The value must be a plain object
+  that `JSON.stringify` can carry.
 - `links` adds `<link>` tags (favicon, font preload, manifest): `{ rel, href, type?, as?, crossorigin?, sizes?, media? }`,
   with `rel` validated `/^[a-z][a-z0-9 -]*$/`. Two links are the same only when both `rel` and `href` match, so a
   `preload` and a `stylesheet` for one URL are different links.
@@ -123,7 +134,8 @@ export default definePage({
 - Every value is escaped. Attribute names must match `/^[a-z][a-z0-9-]*$/` and may not start with `on` (an inline
   event handler would run as script); `definePage` rejects others, and a function result is validated when the page
   renders.
-- A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs`.
+- A custom `document` receives the escaped attributes as `DocumentParts.htmlAttrs` and `DocumentParts.bodyAttrs`
+  (write `<body${parts.bodyAttrs}>`; one that ignores `bodyAttrs` drops them).
 
 ## Global head and `<html>` attributes
 
@@ -425,7 +437,11 @@ const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' });
 const pages = createPages({
   pages,
   redirects: { '/old': '/new', '/docs': 'https://tupik.org/guides' },
-  sitemap: { origin: 'https://tupik.org' },
+  sitemap: {
+    origin: 'https://tupik.org',
+    lastmod: (path) => posts.get(path.replace('/posts/', ''))?.data.date, // optional
+    exclude: (path) => path.startsWith('/drafts/'), // optional
+  },
 });
 ```
 
@@ -434,6 +450,9 @@ const pages = createPages({
   Pages and Netlify read it before the app.
 - `sitemap.xml` lists every prerendered page as an absolute URL, in a stable order. Files with an extension and
   `404.html` are left out.
+- `sitemap.exclude(path)` returns true to leave a path out. `sitemap.lastmod(path)` returns a W3C date
+  (`2026-01-31` or `2026-01-31T12:00:00Z`) written as `<lastmod>`, or `undefined` for none; another value fails the
+  build with the path. Without them the file is the same as before.
 - Origins and destinations are validated: a path starts with `/`, a destination may also be an absolute `https://`
   URL, and nothing may contain spaces. `sitemap.origin` is an `https://` origin without a trailing slash or path.
 
@@ -488,6 +507,25 @@ is parsed once at startup and a bad one fails with its name. `body` is the Markd
 silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
 `'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
 `unknownFields: 'error'` to fail the build as well.
+
+`files` takes the glob result as it is: its values are typed `unknown`, and one that is not a string (a glob without
+`query: '?raw'`, or without `eager: true`) throws at startup with the file and the type received. The slug is the
+file name by default, so `guide/intro.md` and `api/intro.md` collide and throw. For content in subfolders, take the
+slug from the path:
+
+```ts
+const docs = defineCollection({
+  schema,
+  files: import.meta.glob('./content/docs/**/*.md', { eager: true, query: '?raw', import: 'default' }),
+  slug: 'path', // 'basename' (default) | 'path' | (file, data) => string
+  base: './content/docs', // removed before the slug is taken; only with 'path'
+});
+docs.get('guide/intro'); // ./content/docs/guide/intro.md
+```
+
+A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `./` or `../`; a file outside `base`
+throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
+`(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
 
 The built-in renderer covers CommonMark and the GFM extensions: `#` and underlined (`===`, `---`) headings, paragraphs
 with hard breaks, emphasis, `~~strikethrough~~`, inline, fenced (backticks or tildes) and indented code, links, images,
@@ -571,7 +609,8 @@ returned source is parsed under the same safety rules.
 The transform also gets a second argument: `path` and `slug` of the document (the `path`/`slug` options, or the
 file's key in `files` and its slug inside `defineCollection`), `heading` (true for a heading's text) and `seen`, a
 `Set` that lives for one document, for linking only the first mention. Calls run in document order. Existing
-links and inline HTML are still in the source, so skip them if they must stay as written:
+links and inline HTML are still in the source, so skip them if they must stay as written, or let `mapText` do it
+(below):
 
 ```ts
 import { defineCollection } from '@tupik/pages/content';
@@ -587,6 +626,70 @@ const events = defineCollection({
   },
 });
 ```
+
+`mapText(source, fn)` applies `fn` only to the text outside links and images (`[text](url)`, `[text][label]` and
+any other bracketed label), footnote references, autolinks and bare URLs, HTML tags, code spans and the private-use
+placeholders, and returns the source with everything else byte-identical. `fn` returns text, not HTML: the result
+goes back into the Markdown source and is parsed and escaped like the rest, so it may add Markdown such as a link.
+Emphasis markers (`**`, `*`, `_`, `~~`) are part of the text `fn` receives and must be returned; when a link sits
+inside `**bold**`, the two sides arrive in separate calls. The text between an opening and a closing HTML tag is
+handed to `fn` like any other.
+
+`linkAttributes` adds attributes to the links written as `[text](url)` or `[text][label]`. It gets
+`{ href, title?, external }` (`external` is true for an absolute `http(s)` URL) and the same second argument as
+`transformInline`, and returns any of `class`, `target: '_blank'`, `rel` and `hreflang`, or `undefined`. The list is
+closed, every value is escaped, and `rel` always carries `noopener` when `target` is written. Autolinks, bare URLs,
+images and footnote links never reach it.
+
+```ts
+import { mapText, renderMarkdown } from '@tupik/pages/content';
+
+const glossary = new Map([['router', '/terms/router'], ['island', '/terms/island']]);
+const terms = new RegExp(`\\b(${[...glossary.keys()].join('|')})\\b`, 'g');
+
+const html = renderMarkdown(body, {
+  transformInline: (source, { heading }) =>
+    heading ? source : mapText(source, (text) => text.replace(terms, (term) => `[${term}](${glossary.get(term)})`)),
+  linkAttributes: ({ href, external }) =>
+    external ? { target: '_blank', rel: 'noreferrer' } : href.startsWith('/terms/') ? { class: 'term' } : undefined,
+});
+```
+
+Emphasis pairs across the lines of one paragraph and around links (`**see [the docs](/docs) here**`), as in
+CommonMark; a `*`, `_` or `~~` next to a space on its inner side is text, so `2 * 3` never opens emphasis. An allowed
+HTML tag (the `html` option) still ends an emphasis run: `**a <kbd>b</kbd> c**` stays as written.
+
+## Feeds (`@tupik/pages/feed`)
+
+`rssFeed` returns an RSS 2.0 document as a string. Every text and URL is escaped for XML. Items keep the order given.
+
+```ts
+import { rssFeed, RSS_CONTENT_TYPE } from '@tupik/pages/feed';
+
+const feeds = createModule().get('/rss.xml', {
+  access: 'public',
+  handler: () =>
+    new Response(
+      rssFeed({
+        title: 'Tupik blog',
+        link: 'https://tupik.org/',
+        description: 'Notes on the framework.',
+        language: 'en', // optional
+        items: posts.all().map((post) => ({
+          title: post.data.title,
+          link: `https://tupik.org/posts/${post.slug}`,
+          description: post.data.description, // optional, plain text
+          date: post.data.date, // optional: '2026-01-31' (midnight UTC), an ISO date and time, or a Date
+        })),
+      }),
+      { headers: { 'Content-Type': RSS_CONTENT_TYPE } },
+    ),
+});
+```
+
+Links must be absolute `http(s)` URLs, because a feed is read outside the site; a relative link or a date that cannot
+be read throws with the item's title. `guid` defaults to the link; pass your own for an id that is not a URL. List
+`/rss.xml` in `staticPaths` to write the file in a static build.
 
 ## Your own Markdown pipeline (remark, rehype)
 
@@ -686,6 +789,7 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 | `outDir` | `'dist'` | Build output; client → `dist/client`, server → `dist/server/server.mjs`. |
 | `target` | `'node'` | `'node'` or `'workers'` server build. |
 | `prerender` | `target === 'node'` | Write `prerender` pages, `staticPaths` files, `_redirects`, `_headers`, `speculation-rules.json`, `sitemap.xml` and `404.html` to `dist/client` after the build. |
+| `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -694,6 +798,24 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 - **Virtual module:** `virtual:tupik-pages/assets` default-exports `PageAssets`. Types: `@tupik/pages/virtual`
   (`types: ["@tupik/pages/virtual", "vite/client"]`). `PageAssets { scripts?, always?, styles? }`.
 - `PageAssets` can be passed manually to `createPages({ assets })`; tests can bypass Vite entirely.
+
+### React libraries (`reactCompat`)
+
+`tupikPages({ reactCompat: true })` adds `resolve.alias` entries so that `react`, `react-dom`, `react-dom/client`,
+`react-dom/server`, `react-dom/test-utils`, `react/jsx-runtime` and `react/jsx-dev-runtime` resolve to
+`preact/compat` (the ids are matched whole: `react-router` keeps its name). A component library written for React
+then renders through Preact, on the server and inside islands. Without the flag nothing changes.
+
+Limits:
+
+- It is `preact/compat`, not React: hooks, context, refs, portals, `forwardRef`, `memo` and `lazy` work. **React
+  Server Components, streaming SSR and Suspense for data fetching do not**, so a library that needs them (or the
+  Next.js runtime: `next/*`, server actions) does not run. Pages still render with one `renderToString`.
+- The alias reaches only the code Vite bundles. With `target: 'node'`, dependencies are external in the server
+  build, so list the React packages you use in `ssr.noExternal` (`environments.ssr.resolve.noExternal`); with
+  `target: 'workers'` everything is already bundled.
+- An interactive React component still has to be wrapped in `island()`; island props stay plain JSON, without children.
+- A package that imports React internals, or checks `React.version` for 19-only APIs, may fail. Test each library.
 
 ## Deployment
 
@@ -742,8 +864,10 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
 | `prerenderPaths` / `renderStatic` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
-| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `markdown` options and a `toc` per entry. |
+| `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry. |
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
+| `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
+| `rssFeed(options)` / `RSS_CONTENT_TYPE` (`@tupik/pages/feed`) | RSS 2.0 feed as a string. |
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
@@ -755,7 +879,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 ## Limits of the MVP
 
 - **One form per page** (its `action`); no server actions, no API routes inside `pages`.
-- **Preact** (not React); no streaming SSR/Suspense; whole-page `renderToString`.
+- **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
 - **No client-side router**: view transitions run between full page loads.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
