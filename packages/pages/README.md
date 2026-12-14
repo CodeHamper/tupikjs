@@ -36,6 +36,10 @@ export const app = createApp({ authenticate: (ctx) => findSession(ctx.cookie('se
   .notFound(pages.notFound);
 ```
 
+Schemas are any Standard Schema. The examples in this file use Zod; the builders of `@tupik/schema/builders`
+(`s.object({ id: s.string() })`, with `.secret()` and `.pii()` on a field) do the same with no validator library,
+and are what the `create-tupik` themes use.
+
 ```tsx
 // src/pages/users/[id].tsx
 import { classify } from '@tupik/core';
@@ -841,8 +845,8 @@ checkReferences({
   `.json` with `import: 'default'`. The raw text of a `.json`, `.yaml` or `.yml` file (`query: '?raw'`) is parsed
   here, YAML under the frontmatter rules (YAML 1.2 core, no tags, no duplicate keys). Anything else throws at startup
   with the file and the type received. Vite does not parse YAML itself, so load `.yaml` with `query: '?raw'`.
-- There is no schema builder. `schema` takes any Standard Schema and `data` is what it returns; without it `data` is
-  `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
+- `defineData` infers no schema of its own. `schema` takes any Standard Schema and `data` is what it returns;
+  without it `data` is `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
   to undeclared fields, and page props are still cut before they render.
 - `slug` and `base` work as in `defineCollection`; the extension dropped is `.json`, `.yaml` or `.yml`.
 - `checkReferences` takes a field (a key or a dotted path) to the collection its value must name. The value is a slug
