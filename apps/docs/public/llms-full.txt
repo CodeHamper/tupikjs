@@ -2673,6 +2673,33 @@ definePage({
   marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
+### Page cache
+
+```ts
+export default definePage({
+  access: 'public',
+  cache: { maxAge: 300, staleWhileRevalidate: 3600 }, // seconds
+  props: Post,
+  load: (ctx) => posts.get(ctx.params.slug),
+  component: PostPage,
+});
+// Cache-Control: public, max-age=300, stale-while-revalidate=3600
+```
+
+- `cache: { maxAge, staleWhileRevalidate? }` sends `Cache-Control: public, max-age=<maxAge>` on the rendered page,
+  with `stale-while-revalidate=<n>` when it is set. Both are whole seconds from zero up; `definePage` refuses others.
+  Without the option a page sends no `Cache-Control` of its own.
+- **Only a page with `access: 'public'` sends it.** Every other rule (`'authenticated'`, optional auth, a custom
+  rule) ignores the option and sends no header: that HTML belongs to one caller, and a shared cache must not keep it.
+- A public page can still read the request. If its loader looks at a cookie or a header to change the HTML, do not
+  set `cache`: the first visitor's version would be served to everyone.
+- The header goes on the page as a GET renders it with status 200. It is left out when the loader returns a
+  `Response` (a redirect), when the loader sets `Cache-Control` itself (its value is kept), when the response sets a
+  cookie, on `_404`/`_500`, on every answer to a form post, and in `dev`.
+- It wins over a `Cache-Control` in `createPages({ headers })`, which still covers the pages without `cache`.
+- A prerendered page is a file: the static host decides its headers (see `_headers`), and `cache` applies only where
+  the app renders the page on request.
+
 ## Page head and `<html>`
 
 ```ts
@@ -2830,6 +2857,81 @@ the router pattern (`[slug]`, `[slug].md`, `[slug].pt-BR.md`) are dispatched to 
 and the bare parameter last; a value that matches none answers 404. The parameter the page receives has the literal
 affixes removed. An extension path keeps its shape and never gains a trailing slash.
 
+## Typed links (`href`)
+
+```ts
+import { href } from '@tupik/pages';
+
+href('/blog/:slug', { slug: 'hello world' }); // '/blog/hello%20world'
+href('/docs/*path', { path: 'guide/install' }); // '/docs/guide/install' (a wildcard keeps its slashes)
+href('/docs/:slug.md', { slug: 'intro' }); // '/docs/intro.md'
+href('/about'); // '/about'
+
+href('/blog/:slug'); // compile error: `slug` is missing
+href('/blog/:slug', { slug: 'a', id: 'b' }); // compile error: `id` is not a parameter of the pattern
+```
+
+`href(pattern, params)` fills a route pattern, the one in the right column of the table above, and encodes each
+value. The parameter names are read from the literal pattern by the type system (`PatternParams<'/users/:id'>` is
+`{ id: string }`), so a missing, misspelled or extra parameter does not compile. At run time a missing or empty
+value and a `.` or `..` value throw, as in `fillPattern`.
+
+On its own `href` accepts any string as the pattern. To also refuse a route that does not exist, let the Vite plugin
+write the routes of the app:
+
+```ts
+// vite.config.ts
+tupikPages({ routeTypes: true });
+```
+
+It reads the `.tsx` files of `src/pages` and writes `src/tupik-routes.d.ts`, with the routes sorted:
+
+```ts
+export type RoutePattern =
+  | '/'
+  | '/blog/:slug'
+  | '/docs/*path';
+
+export interface RouteParams {
+  readonly '/': Record<never, never>;
+  readonly '/blog/:slug': { readonly slug: string };
+  readonly '/docs/*path': { readonly path: string };
+}
+
+declare module '@tupik/pages' {
+  interface RegisteredRoutes extends RouteParams {}
+}
+```
+
+With that file in the `include` of the tsconfig, `href('/blgo/:slug', ...)` is a compile error everywhere, and
+`RoutePattern` and `RouteParams` can be imported for your own helpers
+(`import type { RoutePattern } from './tupik-routes.js'`). The file is written when a build or the dev server
+starts and again in dev when a page file is added or removed; a file that would not change is not touched. Commit
+it, so `tsc` passes on a checkout that has not run Vite yet.
+
+| `routeTypes` option | Default | Purpose |
+| --- | --- | --- |
+| `pages` | `'src/pages'` | The pages folder, relative to the Vite root. |
+| `file` | `'src/tupik-routes.d.ts'` | The declaration file to write; it must end in `.d.ts`. |
+| `extensions` | `['.tsx']` | Extensions of the page files: list the ones your `import.meta.glob` matches. |
+
+Without Vite, `routeTypes(files, root)` from `@tupik/pages` returns the same text for the keys of the pages glob.
+
+What it does not do:
+
+- **Locales.** The patterns have no locale: with `i18n` each one is served under every locale prefix, and `href`
+  gives the address in the default locale when it is not prefixed. Add the locale with `localePath`:
+  `localePath(href('/blog/:slug', { slug }), 'pt', i18n)` is `/pt/blog/...`. `locale` is not a parameter of `href`.
+- **Trailing slash.** The result is the filled pattern. With `trailingSlash: 'always'`, wrap it in
+  `canonicalPath(href(...), 'always')`, or let the redirect of the app add the slash.
+- **Only page files.** Routes registered on the app by hand, `redirects` and `staticPaths` are not in the generated
+  file. The scan goes by folder and extension, so it lists a `.tsx` file of the pages folder that your glob leaves
+  out, and misses a route when `createPages({ root })` and the `pages` option point at different folders.
+- **Loose values.** A pattern typed as `string` is not checked. An extra parameter is refused in an object literal
+  only, which is how TypeScript checks excess properties; at run time an extra one is ignored. A name used twice in
+  a pattern (`/a/:id/b/:id`) is one parameter, filled in both places. Values are strings: convert a number yourself.
+- `ctx.params` in loaders and actions keeps its type; the generated file does not change any request.
+
 ## Islands
 
 ```tsx
@@ -2932,6 +3034,45 @@ export default definePage({
   refuse. The same rule, a public page, or an authenticated page with an action that requires a principal still
   re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
+
+### Named actions
+
+A page with more than one form declares `actions`, and each form posts to the page URL with `?action=<name>`:
+
+```tsx
+export default definePage({
+  access: 'authenticated',
+  props: Notes,
+  load: (ctx) => notes.list(ctx),
+  actions: {
+    save: { input: SaveNote, handle: (ctx, { title }) => notes.save(ctx, title) },
+    remove: { input: RemoveNote, handle: (ctx, { id }) => notes.remove(ctx, id) },
+  },
+  component: ({ items, form }) => (
+    <>
+      <form method="post" action="?action=save">…{form?.action === 'save' ? form.errors.title?.[0] : null}…</form>
+      {items.map((note) => (
+        <form method="post" action="?action=remove">
+          <input type="hidden" name="id" value={note.id} />
+          <button>Remove</button>
+        </form>
+      ))}
+    </>
+  ),
+});
+```
+
+- Each named action is a `PageAction` (`input`, `handle`) with everything above: the same-origin check, the media
+  type and size limits, the validation with its own `input`, and the same results from `handle`. The fields of each
+  `handle` are typed from the `input` of that action.
+- A rejected post renders the page again with `form.action` set to the name, so the page knows which form to fill.
+  A handled one answers **303** to the page URL without the `action` parameter (the rest of the query is kept).
+- A name the page does not declare answers **404** `{ code: 'UNKNOWN_ACTION' }` before the body is read; so does a
+  repeated `?action=`. Names use letters, digits, `_` and `-`.
+- `action` and `actions` can live on one page: a post without `?action=` runs `action`. With `actions` alone, a post
+  without `?action=` is a 404 as well. A page with only `action` never reads the parameter.
+- Every action of a page is the same POST route, so they share **one** `access` rule (each defaults to the page
+  `access`); `createPages` throws when two of them differ. For a finer rule per action, check the caller in `handle`.
 
 ## Navigation
 
@@ -3613,6 +3754,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `prerenderConcurrency` | `1` | Pages the prerender renders at once; each file is written as it is rendered. |
 | `renderMemo` | `true` | Dev only: keep the HTML of content files that did not change (see below). |
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
+| `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -3702,7 +3844,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
@@ -3719,13 +3861,15 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
+| `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
+| `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
 
-- **One form per page** (its `action`); no server actions, no API routes inside `pages`.
+- Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
 - **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
 - **No client-side router**: view transitions run between full page loads.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
@@ -3746,6 +3890,103 @@ Build with `tupikPages({ target: 'workers' })`, then:
 ## License
 
 MIT
+
+## Recipe: run next to a legacy server (Astro, Next) during a migration
+
+Moving a site page by page does not need a second domain or a rule per path in the CDN. Put the Tupik app in front,
+let it answer every request one of its routes matches, and send the rest to the server you are migrating from.
+`app.matches(request)` is the test: it is true when a route answers that method and path, so nothing has to keep a
+list of migrated URLs in sync with the pages folder.
+
+```ts
+// server.ts (Node.js)
+import { serve } from '@tupik/node';
+import { withStatic } from '@tupik/pages/node';
+import app from './dist/server/server.mjs';
+
+const LEGACY = 'http://127.0.0.1:4321'; // the Astro or Next server, reachable only from this machine
+
+// Headers that describe one connection, not the message: they are never forwarded.
+const HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
+
+async function legacy(request: Request): Promise<Response> {
+  const from = new URL(request.url);
+  const headers = new Headers(request.headers);
+  for (const name of [...HOP, 'host']) headers.delete(name);
+  // Replace, never append: a value the client sent must not reach the legacy server as if the proxy wrote it.
+  headers.set('x-forwarded-host', from.host);
+  headers.set('x-forwarded-proto', from.protocol.slice(0, -1));
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const response = await fetch(new URL(from.pathname + from.search, LEGACY), {
+    method: request.method,
+    headers,
+    redirect: 'manual', // a redirect of the legacy server goes to the browser, it is not followed here
+    signal: request.signal,
+    ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
+  });
+  const out = new Headers(response.headers);
+  // `fetch` already decoded the body, so the encoding and the length of the original no longer describe it.
+  for (const name of [...HOP, 'content-encoding', 'content-length']) out.delete(name);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers: out });
+}
+
+const site = {
+  fetch: async (request: Request): Promise<Response> => (app.matches(request) ? app.fetch(request) : legacy(request)),
+};
+
+serve(withStatic(site, { dir: 'dist/client' }), { port: 3000 });
+```
+
+The order is: a built file in `dist/client`, then a Tupik route, then the legacy server. Migrating a page is adding
+its file under `pages/`; from the next deploy that URL stops reaching the legacy server.
+
+**When it fits.** A large site that moves over weeks, where both servers can run side by side and share one public
+origin. For a small site, or one whose pages all depend on the same client-side state, moving everything at once is
+less work than keeping two servers alive.
+
+**What to check before trusting it:**
+
+- **Match is method and path.** A `POST` to a path where Tupik only has the `GET` page does not match and goes to the
+  legacy server. Migrate a page together with its form (`action`), or the post lands on a server that no longer
+  renders that page.
+- **404.** Unknown URLs never reach the Tupik fallback, so `pages/_404` renders only for `notFound()` in a loader or an
+  action; every other 404 is the legacy one. Do not fall through to the legacy server on a Tupik 404: the body may be
+  read already, and the loader has run.
+- **Cookies.** Both servers see the same `Cookie` header and both can `Set-Cookie` on the same origin. The session
+  must be readable by both (same secret, same format) or be owned by one of them, and two cookies with one name and
+  different `Path` or `Domain` will not replace each other. Copying `Headers` keeps each `Set-Cookie` as its own
+  line; do not rebuild the headers from a plain object, which joins them.
+- **Host and scheme.** The legacy server sees `127.0.0.1:4321`. Tell it to trust `X-Forwarded-Host` and
+  `X-Forwarded-Proto` from this proxy only, or its absolute URLs, redirects and `Secure` cookies come out wrong. The
+  same applies to Tupik form posts behind your own proxy: see `createPages({ origins })`.
+- **Client address.** If the legacy server rate-limits or logs by IP, forward the address your own edge gives you.
+  Do not pass on an `X-Forwarded-For` you did not write.
+- **Headers on both sides.** `createPages({ headers })` covers only what Tupik renders. A `Content-Security-Policy`
+  on migrated pages and none on the legacy ones is two policies on one origin: set them in both, or in the proxy.
+- **Streaming.** The response body is passed through as a stream, so a streamed legacy page (React Suspense, Astro
+  streaming) arrives in chunks, as long as nothing in front buffers it. Compression is the catch: `fetch` decodes
+  the legacy body and the snippet sends it on uncompressed. Compress at the edge, or send
+  `accept-encoding: identity` to the legacy server and compress once in front.
+- **Caching.** A page that moved keeps its URL and changes its HTML. Purge the CDN for that path on the deploy, and
+  compare `Cache-Control` between the two servers (see the page `cache` option).
+- **Assets.** Both builds may write to `/assets/` or `/_astro/`, `/_next/`. `withStatic` answers first for files in
+  `dist/client`; everything else under those prefixes must still reach the legacy server, and no file name may exist
+  in both.
+
+**Limits.**
+
+- **No WebSocket or other `Upgrade`.** `fetch` cannot proxy a connection upgrade. A legacy dev server with HMR, or a
+  page that opens a WebSocket to its own origin, needs a real reverse proxy (nginx, Caddy, the CDN) for that path.
+- **The snippet is Node.** On Cloudflare Workers the same shape works with a `fetch` to the legacy origin, but a
+  Worker cannot reach `127.0.0.1`: the legacy server needs a public or tunnelled address, and its own protection.
+- **Two servers, two deploys.** Client-side navigation of the legacy app (the Next router, Astro view transitions)
+  does not know which URLs moved. A link from a legacy page to a migrated one must be a full page load; a prefetch
+  of route data for a migrated path fails on the legacy side.
+- **One more hop.** Every legacy request pays a local `fetch`, and its body is decoded and copied. That is fine for a
+  migration and a poor permanent design.
+- **It is a recipe, not an API.** The package ships no proxy: timeouts, retries, request size limits and the answer
+  for a legacy server that is down are yours to decide. When it is down the `fetch` in `legacy` rejects: catch it
+  there and answer 502.
 
 ---
 
