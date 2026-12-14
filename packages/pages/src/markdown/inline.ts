@@ -83,23 +83,38 @@ function wrap(tag: string, match: string, inner: string): string {
   return `<${tag}>${inner}</${tag}>`;
 }
 
-/** Spans `educated` must leave byte-identical: footnote references, held links and escaped-punctuation placeholders. */
-const PROTECTED = /(\[\^[^\]]+\]|\uE0F2\d+\uE0F3|[\uE000-\uE0FF][\s\S])/g;
+/**
+ * Spans `educated` must leave byte-identical: footnote references, code span and held-link marks (each one whole, so
+ * the text right after it is still educated) and an escaped-punctuation placeholder with the character after it.
+ */
+const PROTECTED = /(\[\^[^\]]+\]|\d+|\d+|[-][\s\S])/g;
+/** What a quote opens after: nothing, whitespace, an opening bracket, a dash or another opening quote. */
+const OPENS_AFTER = /[\s(\[{<—–“‘]/;
 
-/** Smartypants on one plain segment: ellipsis and dashes first, then quotes by context (`before` is the character ahead of the segment). */
+/**
+ * The character that decides which way a quote faces: the last one of `text`, looking past emphasis markers. In
+ * `**"a"**` the quote opens as it would without the `**`; in `"so *is*"` it closes, because the `*` follows a letter.
+ */
+function quoteContext(text: string): string {
+  let index = text.length - 1;
+  while (index >= 0 && (text.charAt(index) === '*' || text.charAt(index) === '_')) index -= 1;
+  return text.charAt(index);
+}
+
+/** Smartypants on one plain segment: ellipsis and dashes first, then quotes by context (`before` is the text ahead of the segment). */
 function smartQuotes(context: RenderContext, value: string, before: string): string {
   let out = value.replaceAll('...', '…');
   if (context.smartDashes) out = out.replaceAll('---', '—').replaceAll('--', '–');
-  let result = '';
+  let result = before;
   for (let index = 0; index < out.length; index += 1) {
     const char = out.charAt(index);
     if (char === '"') {
-      const prev = result === '' ? before : result.charAt(result.length - 1);
-      result += prev === '' || /[\s(\[{<—–“‘]/.test(prev) ? '“' : '”';
+      const prev = quoteContext(result);
+      result += prev === '' || OPENS_AFTER.test(prev) ? '“' : '”';
     } else if (char === "'") {
-      const prev = result === '' ? before : result.charAt(result.length - 1);
+      const prev = quoteContext(result);
       const next = out.charAt(index + 1);
-      result += /[\p{L}\p{N}]/u.test(prev) || /\p{N}/u.test(next) ? '’' : prev === '' || /[\s(\[{<—–“‘]/.test(prev) ? '‘' : '’';
+      result += /[\p{L}\p{N}]/u.test(prev) || /\p{N}/u.test(next) ? '’' : prev === '' || OPENS_AFTER.test(prev) ? '‘' : '’';
     } else {
       result += char;
     }
@@ -110,11 +125,9 @@ function smartQuotes(context: RenderContext, value: string, before: string): str
 /** Educated prose text; a no-op unless smartypants is on. Code spans and URLs never reach this. */
 function educated(context: RenderContext, value: string): string {
   if (!context.smartypants) return value;
-  let before = '';
   let out = '';
   for (const [index, part] of value.split(PROTECTED).entries()) {
-    out += index % 2 === 1 ? part : smartQuotes(context, part, before);
-    if (part !== '') before = part.charAt(part.length - 1);
+    out = index % 2 === 1 ? out + part : smartQuotes(context, part, out);
   }
   return out;
 }

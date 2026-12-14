@@ -1028,7 +1028,8 @@ optional `title`.
 
 `smartypants` and `transformInline` cover the two jobs that used to force a remark pipeline. `smartypants: true`
 educates quotes, dashes and ellipses in prose (`{ dashes: false }` keeps `--`/`---` as written); code spans, URLs,
-link destinations and footnote labels are never touched. `transformInline` rewrites each inline source after code
+link destinations and footnote labels are never touched (the text right after a code span is still educated).
+`transformInline` rewrites each inline source after code
 spans are extracted and before links are parsed, so a term can be linkified by returning Markdown:
 
 ```ts

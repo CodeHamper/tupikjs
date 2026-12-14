@@ -27,3 +27,6 @@ before the post, marking the invalid fields; the action still validates on the s
 `reportErrors({ dsn })`, from `@tupik/pages/client` and the index, posts the uncaught errors and the unhandled
 rejections of the page to an error collector, as the JSON event of the common error SDKs, authenticated by the public
 key of the DSN; nothing is installed unless it is called, and `errorEndpoint(dsn, endpoint?)` gives the address.
+
+Fix `smartypants` so quotes, dashes and ellipses right after a code span, and quotes right after an emphasis opener,
+are educated.
