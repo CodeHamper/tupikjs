@@ -1,9 +1,12 @@
 import { compileResponseShaper, schemaDataClasses } from '@tupik/core';
 import type { SchemaConverter, StandardSchemaV1 } from '@tupik/core';
+import { issueText, slugResolver, typeName } from './collection-files.js';
 import { parseDocument } from './frontmatter.js';
 import { renderMarkdownWithToc } from './markdown.js';
 import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 
+export { checkReferences, defineData } from './data.js';
+export type { DataCollection, DataEntry, DataOptions, ReferenceCheck, ReferenceTarget } from './data.js';
 export { parseDocument } from './frontmatter.js';
 export type { FrontmatterMap, FrontmatterValue, ParsedDocument } from './frontmatter.js';
 export { mapText, renderMarkdown, renderMarkdownWithToc } from './markdown.js';
@@ -106,50 +109,7 @@ function customDocument(value: CustomRender): MarkdownDocument {
 
 type OutputOf<T extends StandardSchemaV1> = T extends StandardSchemaV1<unknown, infer O> ? O : never;
 
-const FILE_NAME = /([^/\\]+?)(?:\.(?:md|markdown))?$/i;
-const EXTENSION = /\.(?:md|markdown)$/i;
-
-/** A path with `/` separators and without empty, `.` or `..` segments, so it never starts with `/` or climbs out. */
-function cleanPath(path: string): string {
-  return path
-    .split(/[/\\]/)
-    .filter((segment) => segment !== '' && segment !== '.' && segment !== '..')
-    .join('/');
-}
-
-/** What a value of `files` is, for the error that rejects it. */
-function typeName(value: unknown): string {
-  return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
-}
-
-/** The function that names each entry, from the `slug` and `base` options (checked once, before any file). */
-function slugResolver(slug: CollectionOptions<StandardSchemaV1>['slug'], base: string | undefined): (file: string, data: unknown) => string {
-  if (base !== undefined && slug !== 'path') throw new Error("content: `base` only applies with slug: 'path'");
-  if (slug === undefined || slug === 'basename') return (file) => (FILE_NAME.exec(file) as RegExpExecArray)[1] as string;
-  if (typeof slug === 'function') {
-    return (file, data) => {
-      const value: unknown = slug(file, data);
-      if (typeof value !== 'string' || value === '') {
-        throw new Error(`content: "${file}": the \`slug\` function must return a non-empty string, got ${typeof value === 'string' ? '""' : typeName(value)}`);
-      }
-      return value;
-    };
-  }
-  if (slug !== 'path') throw new Error("content: `slug` must be 'basename', 'path' or a function");
-  const prefix = base === undefined ? '' : cleanPath(base);
-  return (file) => {
-    const path = cleanPath(file);
-    if (prefix === '') return path.replace(EXTENSION, '');
-    if (!path.startsWith(`${prefix}/`)) throw new Error(`content: "${file}" is not under base "${base as string}"`);
-    return path.slice(prefix.length + 1).replace(EXTENSION, '');
-  };
-}
-
-function issueText(issues: readonly StandardSchemaV1.Issue[]): string {
-  return issues
-    .map((issue) => (issue.path ?? []).map((part) => String(typeof part === 'object' ? part.key : part)).join('.') + ': ' + issue.message)
-    .join('; ');
-}
+const MARKDOWN_EXTENSIONS = ['md', 'markdown'] as const;
 
 function compareEntries(a: Entry<unknown>, b: Entry<unknown>): number {
   const dateOf = (entry: Entry<unknown>): string | undefined => {
@@ -184,7 +144,7 @@ export function defineCollection<TSchema extends StandardSchemaV1>(options: Coll
   const entries = new Map<string, Entry<OutputOf<TSchema>>>();
   // Over every file, drafts included, so the check does not depend on the order of the files.
   const slugs = new Set<string>();
-  const slugOf = slugResolver(options.slug, options.base);
+  const slugOf = slugResolver('content', MARKDOWN_EXTENSIONS, options.slug, options.base);
   for (const [file, source] of Object.entries(options.files)) {
     if (typeof source !== 'string') {
       throw new Error(

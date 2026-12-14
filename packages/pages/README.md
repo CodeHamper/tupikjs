@@ -532,6 +532,42 @@ A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `
 throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
 `(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
 
+### Data collections and references (`defineData`, `checkReferences`)
+
+`defineData` is `defineCollection` without the Markdown: one JSON or YAML file per entry, for authors, tags,
+navigation or anything else that is not a document. Each entry is `{ slug, data }`.
+
+```ts
+import { checkReferences, defineCollection, defineData } from '@tupik/pages/content';
+
+export const authors = defineData({
+  schema: z.object({ name: z.string(), url: z.string().optional() }), // optional: any Standard Schema
+  files: import.meta.glob('./data/authors/*.json', { eager: true, import: 'default' }),
+});
+authors.all(); // [{ slug, data }], sorted by slug; authors.get('ana')
+
+checkReferences({
+  name: 'posts',
+  collection: posts,
+  references: { author: { name: 'authors', to: authors }, 'meta.reviewers': { name: 'authors', to: authors } },
+});
+// content: posts "hello": field "author" references "carl", which is not an entry of authors
+```
+
+- A value of `files` is the parsed content of the file, an object or an array, which is what the glob gives for
+  `.json` with `import: 'default'`. The raw text of a `.json`, `.yaml` or `.yml` file (`query: '?raw'`) is parsed
+  here, YAML under the frontmatter rules (YAML 1.2 core, no tags, no duplicate keys). Anything else throws at startup
+  with the file and the type received. Vite does not parse YAML itself, so load `.yaml` with `query: '?raw'`.
+- There is no schema builder. `schema` takes any Standard Schema and `data` is what it returns; without it `data` is
+  `unknown`, as loaded. The data is not cut to the schema as frontmatter is: the schema library decides what happens
+  to undeclared fields, and page props are still cut before they render.
+- `slug` and `base` work as in `defineCollection`; the extension dropped is `.json`, `.yaml` or `.yml`.
+- `checkReferences` takes a field (a key or a dotted path) to the collection its value must name. The value is a slug
+  or a list of slugs; an absent field is skipped, so the schema says whether it is required. It works on any
+  collection, Markdown or data, and a collection may reference itself. Every broken reference is listed in one
+  error. Call it once, next to the collections, so a typo fails the build. A reference to a draft that the
+  collection left out is broken.
+
 The built-in renderer covers CommonMark and the GFM extensions: `#` and underlined (`===`, `---`) headings, paragraphs
 with hard breaks, emphasis, `~~strikethrough~~`, inline, fenced (backticks or tildes) and indented code, links, images,
 reference links (`[text][label]` plus `[label]: url`), `<https://...>` and bare URLs, backslash escapes, entities
