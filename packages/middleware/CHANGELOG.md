@@ -1,5 +1,11 @@
 # @tupik/middleware
 
+## 1.6.0
+
+### Patch Changes
+
+- @tupik/core@1.6.0
+
 ## 1.5.7
 
 ### Patch Changes
