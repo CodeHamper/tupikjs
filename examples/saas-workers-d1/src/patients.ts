@@ -1,10 +1,6 @@
 import { classify, createModule } from '@tupik/core';
-import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 import type { Services } from './context.js';
-
-/** The builders have no `uuid` format: an RFC 9562 UUID (versions 1 to 8, nil and max) is a pattern. */
-const UUID = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
 
 // Zod for the patient schemas: `trim()` changes the name, and the builders never transform.
 // Classes live on the field schemas: `Patient` (extend) and `PatientList` (array) keep them without another classify.
@@ -14,7 +10,7 @@ const NewPatient = classify(z.object({ name: z.string().trim().min(1).max(200), 
 });
 const Patient = NewPatient.extend({ id: z.string() });
 const PatientList = z.array(Patient);
-const PatientParams = s.object({ id: s.string({ max: 36, pattern: UUID }) });
+const PatientParams = z.object({ id: z.uuid() });
 
 type Patient = z.infer<typeof Patient>;
 type StoreHolder = { rawStore: Map<string, unknown> };

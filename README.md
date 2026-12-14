@@ -47,7 +47,7 @@ to fail the build or the startup instead of depending on review.
 
 ```ts compile
 import { createApp, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User {
   id: string;
@@ -69,7 +69,7 @@ const notesModule = createModule('/notes')
   .get('/:id', {
     // Only the owner gets the note; everyone else gets 404.
     access: { owner: (ctx) => notes.get(ctx.params.id)?.ownerId },
-    schema: { params: z.object({ id: z.string().max(64) }) },
+    schema: { params: s.object({ id: s.string({ max: 64 }) }) },
     handler: (ctx) => notes.get(ctx.params.id),
   });
 
