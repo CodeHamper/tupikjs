@@ -92,6 +92,33 @@ definePage({
   marks fields. `dev: true` validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
+### Page cache
+
+```ts
+export default definePage({
+  access: 'public',
+  cache: { maxAge: 300, staleWhileRevalidate: 3600 }, // seconds
+  props: Post,
+  load: (ctx) => posts.get(ctx.params.slug),
+  component: PostPage,
+});
+// Cache-Control: public, max-age=300, stale-while-revalidate=3600
+```
+
+- `cache: { maxAge, staleWhileRevalidate? }` sends `Cache-Control: public, max-age=<maxAge>` on the rendered page,
+  with `stale-while-revalidate=<n>` when it is set. Both are whole seconds from zero up; `definePage` refuses others.
+  Without the option a page sends no `Cache-Control` of its own.
+- **Only a page with `access: 'public'` sends it.** Every other rule (`'authenticated'`, optional auth, a custom
+  rule) ignores the option and sends no header: that HTML belongs to one caller, and a shared cache must not keep it.
+- A public page can still read the request. If its loader looks at a cookie or a header to change the HTML, do not
+  set `cache`: the first visitor's version would be served to everyone.
+- The header goes on the page as a GET renders it with status 200. It is left out when the loader returns a
+  `Response` (a redirect), when the loader sets `Cache-Control` itself (its value is kept), when the response sets a
+  cookie, on `_404`/`_500`, on every answer to a form post, and in `dev`.
+- It wins over a `Cache-Control` in `createPages({ headers })`, which still covers the pages without `cache`.
+- A prerendered page is a file: the static host decides its headers (see `_headers`), and `cache` applies only where
+  the app renders the page on request.
+
 ## Page head and `<html>`
 
 ```ts
@@ -1160,7 +1187,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `prerender`, `head`). |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |

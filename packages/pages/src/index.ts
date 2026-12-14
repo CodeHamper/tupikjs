@@ -48,6 +48,7 @@ export type {
   Page,
   PageAction,
   PageActions,
+  PageCache,
   PageContext,
   PageDefinition,
   PageExtras,

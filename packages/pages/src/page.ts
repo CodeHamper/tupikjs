@@ -88,6 +88,17 @@ export type PageActions<TInputs extends ActionInputs = ActionInputs> = { readonl
 /** Static generation: `true` for a page without parameters, or the parameter sets of a dynamic page. */
 export type Prerender = boolean | (() => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>);
 
+/**
+ * How long a shared cache (browser, CDN) may keep the rendered page. Only a page with `access: 'public'` sends the
+ * header: every other page ignores the option, since its HTML belongs to one caller.
+ */
+export interface PageCache {
+  /** Seconds the response stays fresh: `max-age`. A whole number from zero up. */
+  readonly maxAge: number;
+  /** Seconds a cache may serve the stale response while it fetches a new one: `stale-while-revalidate`. */
+  readonly staleWhileRevalidate?: number;
+}
+
 interface PageBase {
   /** Who may open the page. Checked before the loader runs, like any Tupik route. */
   readonly access: Access<Record<string, unknown>, never, unknown>;
@@ -97,6 +108,8 @@ interface PageBase {
   readonly head?: PageHead | ((props: never) => PageHead);
   /** Render to a static HTML file at build time (public pages only). */
   readonly prerender?: Prerender;
+  /** `Cache-Control: public, max-age=...` on the rendered page; ignored unless `access` is `'public'`. See `PageCache`. */
+  readonly cache?: PageCache;
 }
 
 /** A page with data: the loader output passes through `props`, which keeps only declared fields and drops `secret` ones. */
@@ -159,11 +172,27 @@ export function definePage(page: PageDefinition): Page {
     throw new TypeError('definePage: `action` needs an `input` schema and a `handle` function');
   }
   if (page.actions !== undefined) validateActions(page.actions);
+  if (page.cache !== undefined) validateCache(page.cache);
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }
   if (page.head !== undefined && typeof page.head !== 'function') validatePageHead(page.head, 'definePage', 'page');
   return Object.freeze({ ...page, [PAGE]: true as const });
+}
+
+function validateCache(cache: unknown): void {
+  if (typeof cache !== 'object' || cache === null) {
+    throw new TypeError('definePage: `cache` must be an object such as { maxAge: 300 }');
+  }
+  const { maxAge, staleWhileRevalidate } = cache as { readonly maxAge?: unknown; readonly staleWhileRevalidate?: unknown };
+  if (!isSeconds(maxAge)) throw new TypeError('definePage: `cache.maxAge` must be a whole number of seconds, zero or more');
+  if (staleWhileRevalidate !== undefined && !isSeconds(staleWhileRevalidate)) {
+    throw new TypeError('definePage: `cache.staleWhileRevalidate` must be a whole number of seconds, zero or more');
+  }
+}
+
+function isSeconds(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 /** A name that needs no escaping in `?action=<name>`. */

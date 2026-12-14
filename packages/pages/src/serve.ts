@@ -98,6 +98,7 @@ export function pageHandlers(
     return { params, locale };
   };
   const postAccess = sharedActionAccess(page, file);
+  const cacheControl = publicCacheControl(page, dev);
 
   const render = async (ctx: PageContext, status = 200, form?: FormState): Promise<Response> => {
     const { params: normalizedParams, locale } = prepare(ctx);
@@ -139,6 +140,8 @@ export function pageHandlers(
       head: settings.head,
       after,
     });
+    // Only the page itself, as a GET rendered it: not an error page, not the form state of a rejected post.
+    if (cacheControl !== undefined && status === 200 && form === undefined && cacheable(ctx)) ctx.header('cache-control', cacheControl);
     return ctx.status(status).html(html);
   };
 
@@ -177,6 +180,25 @@ export function pageHandlers(
     return ctx.redirect(url.pathname.replace(/^\/+/, '/') + search, 303);
   };
   return { render, post, postAccess };
+}
+
+/**
+ * The `Cache-Control` of a page with `cache`, or undefined when it sends none. `'public'` is the one access rule that
+ * lets every caller in without looking at who they are, so it is the only one whose HTML a shared cache may keep; any
+ * other rule (authenticated, optional auth, a custom one) ignores the option. Off in dev, where a cached page would
+ * hide an edit.
+ */
+function publicCacheControl(page: Page, dev: boolean): string | undefined {
+  const cache = page.cache;
+  if (cache === undefined || page.access !== 'public' || dev) return undefined;
+  const swr = cache.staleWhileRevalidate;
+  return `public, max-age=${cache.maxAge}` + (swr === undefined ? '' : `, stale-while-revalidate=${swr}`);
+}
+
+/** False when the loader already chose a `Cache-Control`, or set a cookie: that response is for one visitor. */
+function cacheable(ctx: PageContext): boolean {
+  const headers = ctx.resHeaders;
+  return !headers.has('cache-control') && !headers.has('set-cookie');
 }
 
 /**
