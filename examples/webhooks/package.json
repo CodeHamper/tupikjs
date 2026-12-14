@@ -22,7 +22,7 @@
     "@tupik/env": "workspace:^",
     "@tupik/middleware": "workspace:^",
     "@tupik/node": "workspace:^",
-    "zod": "^4.6.7"
+    "@tupik/schema": "workspace:^"
   },
   "devDependencies": {
     "@tupik/lint": "workspace:^",

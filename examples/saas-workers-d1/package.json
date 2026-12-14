@@ -22,6 +22,7 @@
     "@tupik/middleware": "workspace:^",
     "@tupik/openapi": "workspace:^",
     "@tupik/password": "workspace:^",
+    "@tupik/schema": "workspace:^",
     "zod": "^4.6.7"
   },
   "devDependencies": {

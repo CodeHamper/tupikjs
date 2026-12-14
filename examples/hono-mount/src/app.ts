@@ -1,8 +1,8 @@
 import { createApp, createModule } from '@tupik/core';
 import { honoAuthenticate, toHono } from '@tupik/hono';
+import * as s from '@tupik/schema/builders';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { z } from 'zod';
 
 export interface User {
   id: string;
@@ -27,12 +27,12 @@ const INVOICES = [
   { id: 'inv-2', ownerId: 'bia', totalCents: 4_500 },
 ] as const satisfies readonly { id: string; ownerId: string; totalCents: number }[];
 
-const Invoice = z.object({ id: z.string(), totalCents: z.number() });
+const Invoice = s.object({ id: s.string(), totalCents: s.number() });
 
 // The route moved to Tupik: `owner` turns someone else's invoice into a 404 (BOLA).
 const invoices = createModule('/invoices').get('/:id', {
   access: { owner: (ctx) => INVOICES.find((invoice) => invoice.id === ctx.params.id)?.ownerId },
-  schema: { params: z.object({ id: z.string().max(32) }), response: { 200: Invoice } },
+  schema: { params: s.object({ id: s.string({ max: 32 }) }), response: { 200: Invoice } },
   handler: (ctx) => INVOICES.find((invoice) => invoice.id === ctx.params.id),
 });
 

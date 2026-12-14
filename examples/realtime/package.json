@@ -21,6 +21,7 @@
     "@tupik/core": "workspace:^",
     "@tupik/middleware": "workspace:^",
     "@tupik/node": "workspace:^",
+    "@tupik/schema": "workspace:^",
     "zod": "^4.6.7"
   },
   "devDependencies": {

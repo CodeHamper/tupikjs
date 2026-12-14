@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { errors } from './context.js';
 import type { Services } from './context.js';
 
+// Zod for both schemas: `SignUp` trims `name` and `workspace` (the builders never transform) and extends `Credentials`.
 const Credentials = classify(z.object({ email: z.email().max(254), password: z.string().min(12).max(1024) }), { email: 'pii', password: 'secret' });
 // `extend` keeps the classes of `email` and `password` (they live on the field schemas).
 const SignUp = classify(Credentials.extend({ name: z.string().trim().min(1).max(100), workspace: z.string().trim().min(1).max(100) }), { name: 'pii' });

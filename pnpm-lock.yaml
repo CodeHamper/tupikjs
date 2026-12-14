@@ -127,12 +127,12 @@ importers:
       '@tupik/hono':
         specifier: workspace:^
         version: link:../../packages/hono
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
       hono:
         specifier: ^4.13.23
         version: 4.13.23
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@tupik/lint':
         specifier: workspace:^
@@ -167,9 +167,9 @@ importers:
       '@tupik/node':
         specifier: workspace:^
         version: link:../../packages/node
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
     devDependencies:
       '@tupik/lint':
         specifier: workspace:^
@@ -201,9 +201,9 @@ importers:
       '@tupik/node':
         specifier: workspace:^
         version: link:../../packages/node
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
     devDependencies:
       '@tupik/lint':
         specifier: workspace:^
@@ -278,6 +278,9 @@ importers:
       '@tupik/node':
         specifier: workspace:^
         version: link:../../packages/node
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -324,6 +327,9 @@ importers:
       '@tupik/password':
         specifier: workspace:^
         version: link:../../packages/password
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -367,9 +373,9 @@ importers:
       '@tupik/node':
         specifier: workspace:^
         version: link:../../packages/node
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
+      '@tupik/schema':
+        specifier: workspace:^
+        version: link:../../packages/schema
     devDependencies:
       '@tupik/lint':
         specifier: workspace:^

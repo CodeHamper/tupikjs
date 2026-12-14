@@ -1,5 +1,5 @@
 import { createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 export interface User {
   id: string;
@@ -12,8 +12,8 @@ declare module '@tupik/core' {
   }
 }
 
-const Book = z.object({ id: z.string(), title: z.string(), author: z.string() });
-type Book = z.infer<typeof Book>;
+const Book = s.object({ id: s.string(), title: s.string(), author: s.string() });
+type Book = s.Infer<typeof Book>;
 
 const BOOKS: readonly Book[] = [
   { id: 'b1', title: 'Dom Casmurro', author: 'Machado de Assis' },
@@ -33,11 +33,11 @@ const errors = defineErrors({
 
 const catalog = createModule('/books', { access: 'public' })
   .get('/', {
-    schema: { query: z.object({ author: z.string().max(100).optional() }), response: { 200: z.array(Book) } },
+    schema: { query: s.object({ author: s.string({ max: 100 }).optional() }), response: { 200: s.array(Book) } },
     handler: (ctx) => BOOKS.filter((book) => ctx.query.author === undefined || book.author === ctx.query.author),
   })
   .get('/:id', {
-    schema: { params: z.object({ id: z.string().max(20) }), response: { 200: Book } },
+    schema: { params: s.object({ id: s.string({ max: 20 }) }), response: { 200: Book } },
     errors: [errors.BOOK_NOT_FOUND],
     handler: (ctx) => BOOKS.find((book) => book.id === ctx.params.id) ?? ctx.fail('BOOK_NOT_FOUND'),
   });
