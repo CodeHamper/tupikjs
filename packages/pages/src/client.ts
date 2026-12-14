@@ -1,4 +1,4 @@
-import { h, hydrate } from 'preact';
+import { h, hydrate, render } from 'preact';
 import type { ComponentType } from 'preact';
 import { ISLAND_TAG } from './island.js';
 
@@ -12,8 +12,9 @@ export function islandNameOf(file: string): string {
 
 /**
  * Hydrates every `<tupik-island>` under `root` with the island module of the same name, loading only the islands
- * the page uses. Islands marked `idle`, `visible` or `media` load their module and hydrate when that moment comes.
- * Resolves with the number of islands hydrated now (`load`); the deferred ones follow on their own.
+ * the page uses. Islands marked `idle`, `visible` or `media` load their module and hydrate when that moment comes;
+ * one marked `only` was not rendered on the server and is mounted at once. Resolves with the number of islands
+ * hydrated or mounted now (`load`, `only`); the deferred ones follow on their own.
  */
 export async function hydrateIslands(modules: IslandModules, root: ParentNode = document): Promise<number> {
   const byName = new Map(Object.entries(modules).map(([file, mod]) => [islandNameOf(file), mod]));
@@ -22,7 +23,8 @@ export async function hydrateIslands(modules: IslandModules, root: ParentNode = 
     elements.map((element) => {
       const run = (): Promise<number> => hydrateOne(element, byName);
       const strategy = element.dataset.hydrate ?? 'load';
-      if (strategy === 'load') return run();
+      // A client-only island has no server HTML to wait behind: it mounts at once, like `load`.
+      if (strategy === 'load' || strategy === 'only') return run();
       schedule(element, strategy, () => void run());
       return 0;
     }),
@@ -103,7 +105,9 @@ async function hydrateWith(element: HTMLElement, name: string, entry: unknown): 
     console.warn(`[tupik] island "${name}" has unreadable data-props; it stays static`);
     return 0;
   }
-  hydrate(h(component, props), element);
+  // A client-only island arrives empty: there is nothing to hydrate, so the component is mounted.
+  if (element.dataset.hydrate === 'only') render(h(component, props), element);
+  else hydrate(h(component, props), element);
   element.dataset.hydrated = '';
   return 1;
 }

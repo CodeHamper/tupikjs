@@ -260,7 +260,7 @@ export default island('Counter', function Counter() {
   const [n, setN] = useState(0);
   return <button onClick={() => setN(n + 1)}>{n}</button>;
 });
-// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media', media? })
+// island(name, Component, { hydrate: 'load' | 'idle' | 'visible' | 'media' | 'only', media? })
 ```
 
 ```tsx
@@ -276,6 +276,11 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
 
 - SSR output plus a small hydration call; **pages without islands ship no island JavaScript** (only `assets.always`).
 - Island props must be plain JSON; `children` cannot be passed; secrets are already cut before props reach an island.
+- `hydrate: 'only'` is the client-only island (Astro's `client:only`): the server writes
+  `<tupik-island data-island="Chart" data-props="{...}" data-hydrate="only"></tupik-island>` and never runs the
+  component, so it may read `window` or `localStorage` at render; the client mounts it as soon as its module loads.
+  The props are serialized the same way. The wrapper is empty until then: reserve its space in CSS (the tag is
+  `display: contents`, so size a parent) if the page must not shift.
 - Islands cannot nest: an island rendered inside another throws on the server, because each one hydrates as its own
   root. Render the inner one next to it, or use its plain component (`Inner.component`) inside the outer island.
 - A lazy island module that fails to load is logged with `console.warn` and its island stays static; the others still
