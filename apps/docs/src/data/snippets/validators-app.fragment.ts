@@ -4,7 +4,7 @@ import { toJsonSchema } from '@valibot/to-json-schema';
 import * as v from 'valibot';
 import { z } from 'zod';
 
-// «Zod 4 schema with classified fields|schema Zod 4 com campos classificados»
+// «zod stays here: this recipe is about third-party validators. Zod 4 schema with classified fields|o zod fica aqui: esta receita é sobre validadores de terceiros. Schema Zod 4 com campos classificados»
 const Patient = classify(
   z.object({ id: z.string(), name: z.string(), email: z.string().email(), diagnosis: z.string() }),
   { email: 'pii', diagnosis: 'health' },

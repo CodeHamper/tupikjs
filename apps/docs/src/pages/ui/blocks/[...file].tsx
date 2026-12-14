@@ -1,8 +1,8 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { BLOCKS, fileResponse } from '../../../lib/ui-assets.js';
 
-const BlockProps = z.object({ file: z.string() });
+const BlockProps = s.object({ file: s.string() });
 
 /** Block documents of `@tupik/ui-blocks` under `/ui/blocks/`. */
 export default definePage({

@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
 import { createApp, createModule } from '@tupik/core';
 import { toHono, tupikHandler } from '@tupik/hono';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 const users = createModule('/users')
   .access('public')
-  .get('/:id', { schema: { params: z.object({ id: z.string() }) }, handler: (ctx) => ({ id: ctx.params.id }) });
+  .get('/:id', { schema: { params: s.object({ id: s.string() }) }, handler: (ctx) => ({ id: ctx.params.id }) });
 
 const v2 = createApp().register(users);
 

@@ -52,7 +52,7 @@ export function collectIslands<T>(render: () => T): { result: T; islands: Readon
 
 /**
  * Marks a component as an island: the server renders it to HTML and writes its props next to it; the client
- * (`hydrateIslands`) loads `islands/<name>` and hydrates only that element, when `options.hydrate` says. With
+ * (`hydrateIslands`) loads the module whose file derives `name` (`islandNameOf`) and hydrates only that element, when `options.hydrate` says. With
  * `hydrate: 'only'` the server writes the wrapper and the props but never runs the component. Props must be plain
  * JSON: they are public, the same as anything else in the page.
  */

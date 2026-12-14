@@ -109,12 +109,12 @@ export const showcasePoints: readonly Localized[] = [
 
 /** Exemplo da home, conferido com tsc (strict, noUncheckedIndexedAccess) contra packages/core/src. */
 export const homeExample = `import { classify, createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { db, sessions } from './store'; // «your data layer|sua camada de dados»
 
 // «diagnosis is health data: logs, traces and MCP tools hide it|diagnosis é dado de saúde: logs, traces e MCP escondem»
 const Note = classify(
-  z.object({ id: z.string(), title: z.string(), diagnosis: z.string() }),
+  s.object({ id: s.string(), title: s.string(), diagnosis: s.string() }),
   { diagnosis: 'health' },
 );
 
@@ -126,7 +126,7 @@ const errors = defineErrors({
 const notes = createModule('/notes').get('/:id', {
   // «only the owner reads it; anyone else gets 404|só o dono lê; qualquer outro recebe 404»
   access: { owner: async (ctx) => (await db.note(ctx.params.id))?.ownerId },
-  schema: { params: z.object({ id: z.string() }), response: { 200: Note } },
+  schema: { params: s.object({ id: s.string() }), response: { 200: Note } },
   errors: [errors.NOTE_GONE, errors.NOTE_LOCKED],
   handler: async (ctx) => {
     const note = await db.note(ctx.params.id);

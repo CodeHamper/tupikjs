@@ -207,6 +207,32 @@ describe('Markdown smartypants', () => {
     expect(note).toContain('href="#fn-a--b"');
     expect(note).toContain('data-footnote-ref');
   });
+
+  it('educates an ellipsis and a closing quote right after a code span', () => {
+    expect(renderMarkdown('Wait `thirty`... ok', { smartypants: true })).toBe('<p>Wait <code>thirty</code>… ok</p>');
+    expect(renderMarkdown('"use `fifteen`"', { smartypants: true })).toBe('<p>“use <code>fifteen</code>”</p>');
+    expect(renderMarkdown('`a`-- b `c`--- d', { smartypants: true })).toBe('<p><code>a</code>– b <code>c</code>— d</p>');
+    expect(renderMarkdown('`"x"...`...', { smartypants: true })).toBe('<p><code>&#34;x&#34;...</code>…</p>');
+  });
+
+  it('opens a quote right after an emphasis opener', () => {
+    expect(renderMarkdown('**"quoted" text**', { smartypants: true })).toBe('<p><strong>“quoted” text</strong></p>');
+    expect(renderMarkdown('say *"a"* and _\'b\'_ and __"c"__', { smartypants: true })).toBe(
+      '<p>say <em>“a”</em> and <em>‘b’</em> and <strong>“c”</strong></p>',
+    );
+    expect(renderMarkdown('("*a*")', { smartypants: true })).toBe('<p>(“<em>a</em>”)</p>');
+  });
+
+  it('still closes a quote right after an emphasis closer', () => {
+    expect(renderMarkdown('"this is *important*" and \'so is **this**\'', { smartypants: true })).toBe(
+      '<p>“this is <em>important</em>” and ‘so is <strong>this</strong>’</p>',
+    );
+    expect(renderMarkdown("the *dog*'s bone", { smartypants: true })).toBe('<p>the <em>dog</em>’s bone</p>');
+  });
+
+  it('keeps an escaped character and the one after it as written', () => {
+    expect(renderMarkdown(String.raw`\"a" and \...`, { smartypants: true })).toBe('<p>&#34;a” and ...</p>');
+  });
 });
 
 describe('Markdown emphasis', () => {

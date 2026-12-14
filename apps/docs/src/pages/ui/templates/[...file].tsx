@@ -1,8 +1,8 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { TEMPLATES, fileResponse } from '../../../lib/ui-assets.js';
 
-const TemplateProps = z.object({ file: z.string() });
+const TemplateProps = s.object({ file: s.string() });
 
 /** Template documents of `@tupik/ui-blocks` under `/ui/templates/`. */
 export default definePage({

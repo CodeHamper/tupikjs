@@ -5,7 +5,7 @@ import { D1SessionStore, session } from '@tupik/middleware';
 import { and, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 // «the Worker refuses to run without these|o Worker não roda sem eles»
 const env = defineEnv({ DB: binding.d1<D1Database>(), CSRF_SECRET: secret({ minLength: 32 }) });
@@ -29,7 +29,7 @@ const sessions = session<User>({ store: new D1SessionStore({ database: (bindings
 const db = (ctx: Parameters<typeof getEnv>[0]) => drizzle(getEnv<Vars>(ctx).DB);
 
 const notesModule = createModule('/notes').get('/:id', {
-  schema: { params: z.object({ id: z.string() }) },
+  schema: { params: s.object({ id: s.string() }) },
   // «owner rule: someone else's note answers 404|regra de dono: a nota de outro responde 404»
   access: {
     owner: async (ctx) => {

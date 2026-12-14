@@ -7,9 +7,10 @@ import { auditManifest, describeClassified } from './audit.js';
 import type { AuditRoute } from './audit.js';
 import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from './build-report.js';
 import type { PageBudgets, PageLinks } from './build-report.js';
+import { clearLlms, llmsEntries, llmsFiles } from './llms.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
-import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
+import { assertDistinctFiles, checkLinks, islandPreloads, islandsOf, outputFile, renderNotFound, renderStaticEach, withBase, withModulePreloads } from './prerender.js';
 import {
   auditRenders,
   clearPrerender,
@@ -20,7 +21,7 @@ import {
   htmlFilesLayout,
   setAuditMode,
 } from './prerender-registry.js';
-import type { BuildFilePage, StaticFile } from './prerender.js';
+import type { BuildFilePage, ClientManifest, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
 
@@ -87,6 +88,34 @@ export interface TupikPagesOptions {
    * build prints the bytes of every route with or without budgets. Default: no limit.
    */
   readonly budgets?: PageBudgets;
+  /**
+   * Fail the build when a prerendered page links to a page or to an `id` that the build did not write. Checked: every
+   * `href` that starts with `/` or `#`; a page is found by its path (with or without the trailing slash) or by its
+   * output file, and a fragment must be an `id` of the page it points at. The error lists each `page -> href` once.
+   * Not checked: other origins and schemes (`https:`, `mailto:`, `tel:`, `data:`, `javascript:`, `//host`), relative
+   * links, links to a file with an extension other than `.html` or `.md` (assets), and the fragment of a link to a
+   * page rendered per request. A link to an app route that is not a page (an API route) is reported as missing.
+   * Default false. Cost: every prerendered file is kept in memory until the check passes, and only then written, so
+   * a failed check writes no page; without it each file is written as soon as it is rendered.
+   */
+  readonly checkLinks?: boolean;
+  /**
+   * After the prerender, write the llms files of the collections declared with `llms` (`defineCollection({ llms })`)
+   * to `<outDir>/client`: `llms.txt` (one line per entry), `llms-full.txt` (every body) and one
+   * `llms/<base>/<slug>.md` per entry. Nothing is written when no collection recorded an entry. A page or a
+   * `staticPaths` file with the same output path fails the build. Default false.
+   */
+  readonly llms?: boolean;
+  /**
+   * Write a `<link rel="modulepreload">` into each prerendered page for the chunks of the islands that page renders:
+   * the chunk of each island and the chunks it imports statically, each once, in the order the page uses them, right
+   * before `</head>`. The browser then fetches them while it parses the page, instead of after the client entry ran.
+   * An island that hydrates late (`idle`, `visible`, `media`) is preloaded too. The chunks come from the client
+   * manifest, so only a build writes the links (not the dev server, nor a page rendered per request), and an island
+   * without a chunk of its own (an eager glob) adds none. A page with islands and no `</head>` (a custom `document`)
+   * fails the build, naming the page. Default false: the pages are written exactly as without the option.
+   */
+  readonly preloadIslands?: boolean;
 }
 
 export interface AuditOptions {
@@ -238,6 +267,9 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 log: (message) => server.config.logger.info(message),
                 failOnClassifiedIslandProps,
                 budgets,
+                checkLinks: options.checkLinks === true,
+                llms: options.llms === true,
+                preloadIslands: options.preloadIslands === true,
                 base,
                 staticSite: target === 'static',
               });
@@ -380,6 +412,12 @@ interface PrerenderSettings {
   readonly log: (message: string) => void;
   readonly failOnClassifiedIslandProps: boolean;
   readonly budgets: PageBudgets;
+  /** Keep every file in memory, check the internal links, and only then write. */
+  readonly checkLinks: boolean;
+  /** Write the llms files of the collections that recorded entries. */
+  readonly llms: boolean;
+  /** Write the modulepreload links of the island chunks into each page. */
+  readonly preloadIslands: boolean;
   /** The public base path of the site, which the URLs in the HTML start with. */
   readonly base: string;
   /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
@@ -397,6 +435,7 @@ export const AUDIT_FILE = 'tupik-pages.json';
 async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
   const { concurrency, log } = settings;
   clearPrerender();
+  clearLlms();
   // Before the import: `createPages` only keeps its routes for the audit while a build records.
   setAuditMode('record');
   try {
@@ -416,12 +455,24 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const layout = htmlFilesLayout();
   const client = resolve(out, 'client');
   const documents: PageLinks[] = [];
-  const write = async (file: StaticFile): Promise<void> => {
+  const store = async (file: StaticFile): Promise<void> => {
     const target = resolve(client, file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
     if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
   };
+  // With `checkLinks` nothing is written until the links were checked: the files wait here, in the order they arrived.
+  const held: StaticFile[] = [];
+  const keep = settings.checkLinks ? (file: StaticFile): void => void held.push(file) : store;
+  let write = keep;
+  if (settings.preloadIslands) {
+    const manifest = await readClientManifest(client);
+    write = (file) => {
+      if (typeof file.body !== 'string' || !file.contentType.includes('text/html')) return keep(file);
+      const hrefs = islandPreloads(manifest, islandsOf(file.body), settings.base);
+      return keep({ ...file, body: withModulePreloads(file.body, hrefs, file.path) });
+    };
+  }
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
   if (paths.length > 0 || notFound) {
@@ -439,6 +490,18 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const extra = collectBuildFiles(pages);
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
+  let llmsCount = 0;
+  if (settings.llms) {
+    const llms = llmsFiles(llmsEntries());
+    assertDistinctFiles([...pages, ...extra, ...llms]);
+    for (const file of llms) await write(file);
+    llmsCount = llms.length;
+  }
+  if (settings.checkLinks) {
+    checkLinks(held, { base: settings.base, routes: routes.filter((route) => !route.prerender).map((route) => route.path) });
+    for (const file of held) await store(file);
+  }
+  if (llmsCount > 0) log(`tupik-pages: wrote ${llmsCount} llms file${llmsCount === 1 ? '' : 's'}`);
   const count = pages.length + extra.length;
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 
@@ -473,6 +536,16 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   }
 }
 
+/** The client manifest of the build, for `preloadIslands`: without it no island chunk can be named. */
+async function readClientManifest(client: string): Promise<ClientManifest> {
+  try {
+    return JSON.parse(await readFile(resolve(client, '.vite', 'manifest.json'), 'utf8')) as ClientManifest;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`tupik-pages: \`preloadIslands\` could not read the client manifest (${reason})`);
+  }
+}
+
 /** Refuses a site that cannot be served as files: a page rendered per request, or one that takes a form post. */
 function assertStaticSite(routes: readonly AuditRoute[]): void {
   const list = (found: readonly AuditRoute[]): string => found.map((route) => `\n  ${route.path} (${route.file})`).join('');
@@ -485,12 +558,6 @@ function assertStaticSite(routes: readonly AuditRoute[]): void {
       (posting.length === 0 ? '' : `\nthese pages take a form post (\`action\`), which needs a server:${list(posting)}`) +
       '\nprerender them (and move the forms to an API), or build with `target: "node"` or `"workers"`',
   );
-}
-
-/** `base` and a root-relative path joined with exactly one slash between them. */
-function withBase(base: string, path: string): string {
-  const head = base.endsWith('/') ? base : base + '/';
-  return head + path.replace(/^\//, '');
 }
 
 /** A configured entry as a root-relative path, without a leading `./` or `/`. */

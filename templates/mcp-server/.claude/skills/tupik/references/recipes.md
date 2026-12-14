@@ -8,7 +8,7 @@ visible; swap it for your database and keep the filters.
 ```ts compile
 import { classify, createApp, createModule, defineErrors } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -18,10 +18,14 @@ declare module '@tupik/core' {
 interface TaskRow { id: string; ownerId: string; title: string; notes: string; done: boolean }
 const tasks = new Map<string, TaskRow>();
 
-const Task = classify(z.object({ id: z.string(), title: z.string(), notes: z.string(), done: z.boolean() }), { notes: 'pii' });
-const TaskInput = z.object({ title: z.string().min(1).max(200), notes: z.string().max(5_000).default(''), done: z.boolean().default(false) });
-const TaskParams = z.object({ id: z.string().uuid() });
-const ListQuery = z.object({ done: z.enum(['true', 'false']).optional() });
+const Task = classify(s.object({ id: s.string(), title: s.string(), notes: s.string(), done: s.boolean() }), { notes: 'pii' });
+const title = s.string({ min: 1, max: 200 });
+const notes = s.string({ max: 5_000 });
+const TaskInput = s.object({ title, notes: notes.default(''), done: s.boolean().default(false) });
+const TaskPatch = s.object({ title: title.optional(), notes: notes.optional(), done: s.boolean().optional() });
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TaskParams = s.object({ id: s.string({ max: 36, pattern: UUID }) });
+const ListQuery = s.object({ done: s.enum(['true', 'false']).optional() });
 const Errors = defineErrors({ TASK_NOT_FOUND: { status: 404, title: 'Task not found' } });
 
 const ownerOf = (id: string): string | undefined => tasks.get(id)?.ownerId;
@@ -31,7 +35,7 @@ const taskModule = createModule('/tasks')
   .use(rateLimit({ windowMs: 60_000, limit: 120, trust: 'cloudflare' }))
   .get('/', {
     access: 'authenticated',
-    schema: { query: ListQuery, response: { 200: z.array(Task) } },
+    schema: { query: ListQuery, response: { 200: s.array(Task) } },
     handler: (ctx) =>
       [...tasks.values()].filter(
         (task) => task.ownerId === ctx.principal.id && (ctx.query.done === undefined || String(task.done) === ctx.query.done),
@@ -50,7 +54,7 @@ const taskModule = createModule('/tasks')
   .access({ owner: (ctx) => ownerOf(String(ctx.params['id'])) })
   .get('/:id', { schema: { params: TaskParams, response: { 200: Task } }, handler: (ctx) => tasks.get(ctx.params.id) })
   .patch('/:id', {
-    schema: { params: TaskParams, body: TaskInput.partial(), response: { 200: Task } },
+    schema: { params: TaskParams, body: TaskPatch, response: { 200: Task } },
     errors: [Errors.TASK_NOT_FOUND],
     handler: (ctx) => {
       const task = tasks.get(ctx.params.id);
@@ -69,7 +73,6 @@ const taskModule = createModule('/tasks')
 
 export const app = createApp({
   authenticate: (): User | null => null, // see "Session and CSRF"
-  schemaConverter: (schema) => (schema instanceof z.ZodType ? z.toJSONSchema(schema) : undefined),
 }).register(taskModule);
 ```
 
@@ -85,7 +88,7 @@ import { createApp, createModule, defineErrors } from '@tupik/core';
 import { defineEnv, secret } from '@tupik/env';
 import { csrf, MemorySessionStore, rateLimit, session } from '@tupik/middleware';
 import { hashPassword, needsRehash, verifyPassword } from '@tupik/password';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -101,7 +104,7 @@ const DUMMY_HASH = await hashPassword(crypto.randomUUID());
 
 const sessions = session<{ signedInAt: number }>({ store: new MemorySessionStore() }); // D1SessionStore / KVSessionStore in production
 const Errors = defineErrors({ INVALID_CREDENTIALS: { status: 401, title: 'Invalid e-mail or password' } });
-const Credentials = z.object({ email: z.email().max(254), password: z.string().min(12).max(256) });
+const Credentials = s.object({ email: s.string({ format: 'email', max: 254 }), password: s.string({ min: 12, max: 256 }) });
 
 const auth = createModule('/auth')
   .use(rateLimit({ windowMs: 15 * 60_000, limit: 10, trust: 'cloudflare' }))
@@ -153,7 +156,7 @@ query by the tenant id.
 ```ts compile
 import { createApp, createModule, defineErrors } from '@tupik/core';
 import { MemorySessionStore, session, tenant } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -184,7 +187,7 @@ const projectModule = createModule('/projects')
   })
   .get('/:id', {
     access: 'authenticated',
-    schema: { params: z.object({ id: z.string().max(64) }) },
+    schema: { params: s.object({ id: s.string({ max: 64 }) }) },
     errors: [Errors.PROJECT_NOT_FOUND],
     handler: (ctx) => {
       const project = projects.get(ctx.params.id);
@@ -195,7 +198,7 @@ const projectModule = createModule('/projects')
   })
   .delete('/:id', {
     access: (ctx) => workspaces.get(ctx)?.role === 'owner',
-    schema: { params: z.object({ id: z.string().max(64) }) },
+    schema: { params: s.object({ id: s.string({ max: 64 }) }) },
     handler: (ctx) => {
       const project = projects.get(ctx.params.id);
       if (project?.workspaceId === workspaces.get(ctx)?.id) projects.delete(ctx.params.id);
@@ -224,6 +227,7 @@ credential. `idempotency` makes client retries of a `POST` safe: the first respo
 import { createApp, createModule } from '@tupik/core';
 import { defineEnv, secret } from '@tupik/env';
 import { idempotency, MemoryTtlStore, rateLimit, webhookSignature } from '@tupik/middleware';
+import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 
 interface User { id: string }
@@ -232,7 +236,8 @@ declare module '@tupik/core' {
 }
 
 const env = defineEnv({ STRIPE_WEBHOOK_SECRET: secret({ minLength: 16 }) }).parse();
-const StripeEvent = z.object({ id: z.string().max(255), type: z.string().max(255), data: z.object({ object: z.record(z.string(), z.unknown()) }) });
+// zod stays for `data`: an open payload (values of any type) is outside the builders.
+const StripeEvent = s.object({ id: s.string({ max: 255 }), type: s.string({ max: 255 }), data: z.object({ object: z.record(z.string(), z.unknown()) }) });
 
 const webhooks = createModule('/webhooks')
   .use(rateLimit({ windowMs: 60_000, limit: 600, trust: 'cloudflare' }))
@@ -250,7 +255,7 @@ const payments = createModule('/payments')
   .use(idempotency({ store: new MemoryTtlStore(), principal: (ctx) => userIdOf(ctx.req), required: true }))
   .post('/', {
     access: 'authenticated',
-    schema: { body: z.object({ amountCents: z.number().int().positive().max(10_000_000) }) },
+    schema: { body: s.object({ amountCents: s.number({ int: true, min: 1, max: 10_000_000 }) }) },
     handler: (ctx) => ctx.status(201).json({ charged: ctx.body.amountCents, by: ctx.principal.id }),
   });
 
@@ -276,7 +281,7 @@ import type { ExecutionContextLike } from '@tupik/core';
 import { getEnv } from '@tupik/edge';
 import { binding, defineEnv, secret, withEnv } from '@tupik/env';
 import type { InferEnv } from '@tupik/env';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 // In a Worker, use D1Database from @cloudflare/workers-types instead of this slice.
 interface D1Database {
@@ -306,7 +311,7 @@ const notes = createModule('/notes')
       owner: async (ctx) =>
         (await db(ctx).prepare('SELECT owner_id FROM notes WHERE id = ?').bind(ctx.params.id).first<{ owner_id: string }>())?.owner_id,
     },
-    schema: { params: z.object({ id: z.string().max(64) }) },
+    schema: { params: s.object({ id: s.string({ max: 64 }) }) },
     handler: async (ctx) => (await db(ctx).prepare('SELECT id, title FROM notes WHERE id = ?').bind(ctx.params.id).first<NoteRow>()) ?? undefined,
   });
 
@@ -328,31 +333,30 @@ CPU budget, `light` fits the free plan (see the package README).
 import { createTypedClient } from '@tupik/client';
 import { classify, createApp, createModule, defineErrors } from '@tupik/core';
 import { generateOpenApiDocument } from '@tupik/openapi';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
   interface TupikRegister { principal: User }
 }
 
-// One converter for the engine and the generator; `{}` (any) for a schema that is not Zod.
-const toJsonSchema = (schema: unknown) => (schema instanceof z.ZodType ? z.toJSONSchema(schema) : {});
-const Note = classify(z.object({ id: z.string(), title: z.string() }), {});
+// The builders carry their JSON Schema: the engine and the generator need no `schemaConverter`. With a library
+// that does not expose one, pass the same converter to `createApp` and to `generateOpenApiDocument`.
+const Note = classify(s.object({ id: s.string(), title: s.string() }), {});
 const Errors = defineErrors({ NOTE_ARCHIVED: { status: 410, title: 'The note is archived' } });
 
 const notes = createModule('/notes').get('/:id', {
   access: { owner: () => 'u1' },
-  schema: { params: z.object({ id: z.string().max(64) }), response: { 200: Note } },
+  schema: { params: s.object({ id: s.string({ max: 64 }) }), response: { 200: Note } },
   errors: [Errors.NOTE_ARCHIVED],
   handler: (ctx) => ({ id: ctx.params.id, title: 'Hello' }),
 });
 
-export const app = createApp({ authenticate: (): User | null => null, schemaConverter: toJsonSchema }).register(notes);
+export const app = createApp({ authenticate: (): User | null => null }).register(notes);
 
 // Served by a public route or written at build time: security, x-access, x-data-class and problems per route.
 export const openapi = generateOpenApiDocument(app, {
   info: { title: 'Notes API', version: '1.0.0' },
-  schemaConverter: toJsonSchema,
   securitySchemes: { session: { type: 'apiKey', in: 'cookie', name: '__Host-tupik_session' } },
 });
 

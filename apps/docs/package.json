@@ -10,8 +10,9 @@
     "test": "vitest run && node --test test/fetch-downloads.test.mjs test/prebuild-downloads.test.mjs"
   },
   "dependencies": {
-    "@tupik/core": "^1.5.5",
+    "@tupik/core": "^1.6.0",
     "@tupik/pages": "^0.2.5",
+    "@tupik/schema": "^1.6.0",
     "@tupik/ui": "^0.1.6",
     "@tupik/ui-blocks": "^0.1.6",
     "@tupik/ui-charts": "^0.1.6",

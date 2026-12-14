@@ -392,6 +392,52 @@ hydrateIslands(import.meta.glob('./islands/*.tsx')); // module per island name; 
   hydrate. Overlapping `hydrateIslands` calls hydrate each element once.
 - `assets.scripts` (client entry) is added only to pages that rendered an island; `styles` always; `always` always.
 
+The client finds the module of an island by the name its file derives (`islandNameOf`), which must be the name given
+to `island()`. A file directly in `islands/` is its name without the extension: `islands/Counter.tsx` is `Counter`.
+With a glob that also matches subfolders (`import.meta.glob('./islands/**/*.tsx')`), a file in a subfolder is
+prefixed with its folders, joined by `-`: `islands/admin/UserTable.tsx` is `admin-UserTable`, so two files with the
+same name in different folders stay apart. Characters a name cannot have are dropped (`Chart.client.tsx` is
+`Chartclient`), and a name that would not start with a letter gets the prefix `island-` (`islands/3d/Viewer.tsx` is
+`island-3d-Viewer`). Two files that derive the same name make `hydrateIslands` reject, naming both:
+`tupik-pages: duplicate island name "admin-Table" (./islands/admin/Table.tsx, ./islands/admin-Table.tsx); rename one of the files`.
+
+`tupikPages({ preloadIslands: true })` writes a `<link rel="modulepreload">` into each prerendered page for the
+chunks of the islands that page renders: the chunk of each island and the chunks it imports, each once, in the order
+the page uses them, right before `</head>`. The browser fetches them while it parses the page, instead of after the
+client entry ran. Off by default, and the pages are then written exactly as before. Only a build writes the links
+(they come from the client manifest), an island of an eager glob has no chunk of its own to preload, and a page with
+islands and no `</head>` (a custom `document`) fails the build, naming the page. The list is exported from
+`@tupik/pages` as `islandPreloads(manifest, islands, base?)`.
+
+### Reporting browser errors (`reportErrors`)
+
+`reportErrors` posts the uncaught errors and the unhandled promise rejections of the page to an error collector that
+accepts the JSON event of the common error SDKs. It is opt-in: call it from the client entry only when the build has
+a DSN.
+
+```ts
+// src/client.ts
+import { hydrateIslands, reportErrors } from '@tupik/pages/client';
+
+const dsn = import.meta.env.PUBLIC_ERROS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
+if (dsn) reportErrors({ dsn });
+
+hydrateIslands(import.meta.glob('./islands/*.tsx'));
+```
+
+- The key in a DSN is public by design: it is made to live in the browser, and the collector limits the rate per
+  key and revokes it by rotation. Reading it from a build variable lets you rotate it without a commit. With Vite,
+  add `PUBLIC_` to `envPrefix` (or name the variable `VITE_…`) so that it reaches the client.
+- Without the variable the helper is never called: no listener, no request. `reportErrors({ dsn, enabled: false })`
+  and a call on the server do nothing too. A malformed DSN throws a `TypeError` that names the expected format.
+- Each event is one `POST` to `<host>/api/<projectId>/store/?sentry_key=<key>`, sent without credentials, with the
+  address of the page, the message and `tags.source`; the stack goes as the string the browser gave, in
+  `extra.stacktrace`. No cookies, headers or DOM content are read. An address or a message may still hold personal
+  data: whether to report from a page is your call.
+- A failed request is dropped, without a retry, and never breaks the page. The same message from the same source
+  within two seconds is sent once. `endpoint` replaces the base address (a relay or a self-hosted collector), and
+  the returned function removes the two listeners.
+
 ## Layouts and error pages
 
 ```tsx
@@ -456,6 +502,45 @@ export default definePage({
   refuse. The same rule, a public page, or an authenticated page with an action that requires a principal still
   re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
+
+### Fields and feedback from the schema (`fieldProps`, `enhanceForms`)
+
+The schema of the action can also fill the attributes of each control and check the fields in the browser before the
+post:
+
+```tsx
+import { fieldProps } from '@tupik/pages';
+
+const Field = ({ field, label }: { field: string; label: string }) => (
+  <label>
+    {label}
+    <input {...fieldProps(SignIn, field)} />
+    <span data-error-for={field} />
+  </label>
+);
+// fieldProps(SignIn, 'password') -> { name: 'password', type: 'text', required: true, minLength: 8 }
+```
+
+```ts
+// src/client.ts
+import { enhanceForms } from '@tupik/pages';
+import { SignIn } from './schemas';
+
+enhanceForms(document, SignIn);
+```
+
+- `fieldProps(schema, field)` reads the JSON Schema of the schema: `type` (`text`, `email`, `url`, `date`,
+  `datetime-local`, `number`, `checkbox`, or `select` with `options` for an enum of strings), `required`,
+  `minLength`, `maxLength`, `pattern`, `min`, `max` and `step`. An attribute the schema does not state is left out.
+  A field the schema does not have, or one no single control holds (an array, a union, a `$ref`), throws an error
+  that names it. Spread your own `type` after it where the schema cannot tell (`type="password"`).
+- `enhanceForms(root, schema, { onSubmit?, onErrors? })` validates each `<form>` under `root` on submit. Invalid
+  fields stop the post: the control gets `aria-invalid` and `aria-describedby`, the first message goes, as text, into
+  the `data-error-for` element of the field (or a `<span data-field-error>` created after the control), and the
+  first invalid control takes focus. Valid fields post as always; nothing is fetched. It returns a function that
+  removes the listeners.
+- Both only give feedback before the post. The `input` of the action still validates on the server, and a form
+  without the script works the same.
 
 ### Named actions
 
@@ -740,6 +825,31 @@ A `'path'` slug has no extension, uses `/`, and never starts with `/` or holds `
 throws. A function gets the key and the frontmatter as parsed, before the schema, and returns the slug (for example
 `(file, data) => data.lang + '/' + data.id`). Two files with the same slug are always an error.
 
+### llms files (`llms`)
+
+Two options together make the build write plain-text copies of a collection: `llms` on the collection records each
+entry (drafts left out), and `llms` on the plugin writes the files to `dist/client` after the prerender. Either one
+alone writes nothing.
+
+```ts
+export const docs = defineCollection({ schema, files, slug: 'path', base: './content/docs', llms: true });
+export const posts = defineCollection({ schema: postSchema, files: postFiles, llms: { base: 'blog' } });
+// vite.config.ts
+tupikPages({ llms: true });
+```
+
+- `llms.txt`: one line per entry, sorted by link: `- <title or slug> <link>`, then ` — <description>` when there is one.
+- `llms-full.txt`: per entry, in the same order, the title (or slug), the link, the description when there is one,
+  a blank line and the Markdown body; a `---` line between entries.
+- `llms/<base>/<slug>.md` per entry: `# <title or slug>`, `> <link>`, the description when there is one, and the
+  body. A collection without a base writes `llms/<slug>.md`.
+- Title and description are `data.title` and `data.description` when they are strings, read after the schema cut.
+- The link is a best guess, `/<base>/<slug>`, and nothing checks that a page answers there. The base is the last
+  segment of the collection's `base` (`docs` above), or `llms: { base }` when the collection is served under
+  another prefix.
+- A slug or base with a `..` segment, a leading slash or a backslash fails the build naming it, as do two entries
+  with the same link and a page or `staticPaths` file that already writes one of these files.
+
 ### Asynchronous render (`defineCollectionAsync`)
 
 `defineCollection` is synchronous, so its `render` must return at once. A renderer that loads grammars or themes
@@ -918,7 +1028,8 @@ optional `title`.
 
 `smartypants` and `transformInline` cover the two jobs that used to force a remark pipeline. `smartypants: true`
 educates quotes, dashes and ellipses in prose (`{ dashes: false }` keeps `--`/`---` as written); code spans, URLs,
-link destinations and footnote labels are never touched. `transformInline` rewrites each inline source after code
+link destinations and footnote labels are never touched (the text right after a code span is still educated).
+`transformInline` rewrites each inline source after code
 spans are extracted and before links are parsed, so a term can be linkified by returning Markdown:
 
 ```ts
@@ -1199,6 +1310,9 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 | `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
+| `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
+| `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
+| `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -1297,7 +1411,8 @@ A page without islands shows `0 B` of JavaScript: it loads no script.
 
 - `html` is the document as written. `css` and `js` are the files of `dist/client` the document links, measured on
   disk and not compressed. With the client manifest, a script also counts the chunks it imports and their styles,
-  and each island on the page counts its own chunk, found by file name (`islands/Counter.tsx` for `Counter`).
+  and each island on the page counts its own chunk, found by the name its file derives (`islands/Counter.tsx` for
+  `Counter`, `islands/admin/UserTable.tsx` for `admin-UserTable`).
 - A file of another origin (a CDN script, a font service) is not counted.
 
 `tupikPages({ budgets: { js: 30_000, css: 20_000, html: 100_000 } })` fails the build when a prerendered page is
@@ -1310,6 +1425,27 @@ tupik-pages: over the budget (`budgets`, bytes not compressed):
 
 Each budget is a whole number of bytes for one page; a kind left out has no limit, and `js: 0` allows only pages
 without islands. Pages the build does not render (no `prerender`) are not measured.
+
+### Internal links (`checkLinks`)
+
+`tupikPages({ checkLinks: true })` reads the prerendered HTML and fails the build when an `href` that starts with `/`
+or `#` has no target: the page must be a file of the build (found by its path, with or without the trailing slash,
+or by its output file) and a fragment must be an `id` of the page it points at. Each `page -> href` is listed once:
+
+```text
+tupik-pages: broken internal links (`checkLinks`):
+  /blog/hello -> #instal (no id "instal" on /blog/hello)
+  /blog/hello -> /docs/setup#node (no id "node" on /docs/setup)
+  /pricing -> /plans (no such page)
+```
+
+- Not checked: other origins and schemes (`https:`, `mailto:`, `tel:`, `data:`, `javascript:`, `//host`), relative
+  links, and links to a file with an extension other than `.html` or `.md` (`.css`, `.png`, `.xml`, ...). The query
+  string is dropped; `#` and `#top` always pass.
+- A link to a page rendered per request (no `prerender`) passes when it matches the route, and its fragment is not
+  checked. A link to an app route that is not a page (an API route) is reported as missing.
+- Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
+  writes no page. Without the option each file is written as soon as it is rendered.
 
 ## Deployment
 
@@ -1369,6 +1505,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
+| `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
 | `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
@@ -1381,6 +1518,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
 | `tupikImages(options)` / `imageManifest(options)` (`@tupik/pages/images`) | Build only, with `sharp`: sizes of local images and `srcset` copies; `virtual:tupik-pages/images`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
+| `reportErrors(options)` / `errorEndpoint(dsn, endpoint?)` (`@tupik/pages/client`, also the index) | Opt-in report of browser errors to a collector, by a public DSN; `ReportErrorsOptions`. |
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |

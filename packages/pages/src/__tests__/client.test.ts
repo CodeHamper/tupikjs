@@ -29,6 +29,78 @@ describe('hydrateIslands', () => {
     expect(islandNameOf('Counter.mjs')).toBe('Counter');
   });
 
+  it('keeps the file name for an island directly in the islands folder', () => {
+    expect(islandNameOf('./islands/Counter.tsx')).toBe('Counter');
+    expect(islandNameOf('/src/islands/Counter.tsx')).toBe('Counter');
+    expect(islandNameOf('src/islands/nav-menu.tsx')).toBe('nav-menu');
+  });
+
+  it('prefixes an island in a subfolder with its folders, joined by a hyphen', () => {
+    expect(islandNameOf('./islands/admin/UserTable.tsx')).toBe('admin-UserTable');
+    expect(islandNameOf('src/islands/admin/users/Table.tsx')).toBe('admin-users-Table');
+    // The last `islands` folder of the path is the one that counts.
+    expect(islandNameOf('./islands/shop/islands/Cart.tsx')).toBe('Cart');
+    // A file called `islands` is a file, not the folder.
+    expect(islandNameOf('./widgets/islands.tsx')).toBe('islands');
+  });
+
+  it('keeps only the file name when the path has no islands folder', () => {
+    expect(islandNameOf('./widgets/admin/UserTable.tsx')).toBe('UserTable');
+    expect(islandNameOf('UserTable.tsx')).toBe('UserTable');
+  });
+
+  it('drops the characters an island name cannot have', () => {
+    expect(islandNameOf('./islands/Chart.client.tsx')).toBe('Chartclient');
+    expect(islandNameOf('./islands/my widgets/Date Picker.tsx')).toBe('mywidgets-DatePicker');
+    // A folder with nothing left adds no hyphen.
+    expect(islandNameOf('./islands/(group)/..../Tabs.tsx')).toBe('group-Tabs');
+  });
+
+  it('prefixes a name that would not start with a letter', () => {
+    expect(islandNameOf('./islands/3d/Viewer.tsx')).toBe('island-3d-Viewer');
+    expect(islandNameOf('./islands/_Draft.tsx')).toBe('island-_Draft');
+    expect(islandNameOf('./widgets/404.tsx')).toBe('island-404');
+  });
+
+  it('derives names that island() accepts', () => {
+    for (const file of ['./islands/admin/UserTable.tsx', './islands/3d/Viewer.tsx', './islands/my widgets/Date Picker.tsx', './islands/_Draft.tsx']) {
+      expect(() => island(islandNameOf(file), () => null)).not.toThrow();
+    }
+  });
+
+  it('hydrates an island of a subfolder from a module with a nested key', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    const Table = () => null;
+    const Flat = () => null;
+    const nested = vi.fn(async () => ({ default: island('admin-UserTable', Table) }));
+    const tableElement = fakeElement('admin-UserTable', '{"rows":3}');
+    const flatElement = fakeElement('UserTable', '{}');
+
+    const count = await hydrateIslands(
+      { './islands/admin/UserTable.tsx': nested, './islands/UserTable.tsx': { default: island('UserTable', Flat) } },
+      fakeRoot([tableElement, flatElement]),
+    );
+
+    expect(count).toBe(2);
+    expect(nested).toHaveBeenCalledOnce();
+    expect(hydrate).toHaveBeenCalledWith(expect.objectContaining({ type: Table, props: { rows: 3 } }), tableElement);
+    expect(hydrate).toHaveBeenCalledWith(expect.objectContaining({ type: Flat }), flatElement);
+  });
+
+  it('refuses two files that derive the same island name, naming both', async () => {
+    const hydrate = vi.mocked(preact.hydrate);
+    hydrate.mockClear();
+    const first = vi.fn(async () => ({ default: island('admin-Table', () => null) }));
+    const modules = { './islands/admin/Table.tsx': first, './islands/admin-Table.tsx': { default: island('admin-Table', () => null) } };
+
+    await expect(hydrateIslands(modules, fakeRoot([fakeElement('admin-Table', '{}')]))).rejects.toThrow(
+      'tupik-pages: duplicate island name "admin-Table" (./islands/admin/Table.tsx, ./islands/admin-Table.tsx); rename one of the files',
+    );
+    expect(first).not.toHaveBeenCalled();
+    expect(hydrate).not.toHaveBeenCalled();
+  });
+
   it('loads used lazy modules, hydrates eager modules and leaves unknown islands static', async () => {
     const hydrate = vi.mocked(preact.hydrate);
     hydrate.mockClear();

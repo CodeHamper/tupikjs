@@ -1,12 +1,14 @@
 import { createApp, createModule } from '@tupik/core';
 import { D1TtlStore, idempotency, rateLimit, webhookSignature } from '@tupik/middleware';
+import * as s from '@tupik/schema/builders';
 import { z } from 'zod';
 import { auth, payments } from './services';
 
 // «run D1TtlStore.schema() once as a migration|rode D1TtlStore.schema() uma vez como migration»
 const seen = new D1TtlStore({ database: (env) => (env as Env).DB });
 
-const Event = z.object({ id: z.string(), type: z.string(), data: z.unknown() });
+// «zod stays for data: an open payload (any value) is outside the builders|o zod fica em data: payload aberto (qualquer valor) está fora dos builders»
+const Event = s.object({ id: s.string(), type: s.string(), data: z.unknown() });
 
 const webhooks = createModule('/webhooks')
   .use(
@@ -37,7 +39,7 @@ const api = createModule('/payments')
   )
   .post('/', {
     access: 'authenticated',
-    schema: { body: z.object({ amount: z.number().int().positive() }) },
+    schema: { body: s.object({ amount: s.number({ int: true, min: 1 }) }) },
     handler: async (ctx) => ctx.status(201).json(await payments.create(ctx.principal.id, ctx.body.amount)),
   });
 

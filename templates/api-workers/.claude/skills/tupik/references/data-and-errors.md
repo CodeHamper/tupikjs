@@ -2,25 +2,25 @@
 
 ## Validation
 
-`schema` takes any Standard Schema v1 validator (Zod, Valibot, ArkType, or `fromAjv`/`fromTypeBox`/`fromTypia`
-from `@tupik/schema` for precompiled validators). The engine validates `body`, `query`, `params` and `headers`
+`schema` takes any Standard Schema v1 validator: the builders of `@tupik/schema/builders` (used below), Zod,
+Valibot, ArkType, or `fromAjv`/`fromTypeBox`/`fromTypia` from `@tupik/schema` for precompiled validators. The engine validates `body`, `query`, `params` and `headers`
 before the handler and answers `400 application/problem+json` with JSON Pointer paths on failure. The handler
 reads the typed output: `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`.
 
 - Header schemas see lower-case names (`'x-api-key'`).
 - Bodies above `createApp({ bodyLimit })` (default 1 MiB) get 413.
 - A validator that throws is a 500 with a generic body, never its message.
-- Bound every string and array (`.max(...)`): the fuzzer sends 64 KiB strings.
+- Bound every string and array (`max`): the fuzzer sends 64 KiB strings.
 
 ## Data classes
 
 `classify(schema, classes, options?)` records how sensitive each field is. The class is stored on the
-field's schema, so every schema built from a classified one keeps it: `z.array(Patient)`, `Patient.extend()`,
-`.pick()`, `.partial()`, `.optional()`, nesting (`z.object({ patient: Patient })`) and unions, in Zod 4 and
-Valibot. Classify once; do not classify the derived schemas again. Paths use dots and see through arrays
+field's schema, so every schema built from a classified one keeps it: `s.array(Patient)`, a spread of
+`Patient.entries`, `.optional()`, nesting (`s.object({ patient: Patient })`) and unions with the builders;
+`z.array(Patient)`, `Patient.extend()`, `.pick()` and `.partial()` in Zod 4, and the same in Valibot. Classify once; do not classify the derived schemas again. Paths use dots and see through arrays
 (`'items.label'`).
 
-- One field: `email: classify(z.email(), 'pii')`.
+- One field: `email: s.string({ format: 'email' }).pii()`, or `classify(z.email(), 'pii')` for another library.
 - Plain JSON Schema: `'x-data-class': 'pii'` on the property (also behind `$ref`).
 - A field schema instance shared by two fields carries its class in both (it fails closed). An opaque schema
   (no walkable fields) keeps the classes on the classified object only: classify what you actually use.
@@ -43,7 +43,7 @@ Valibot. Classify once; do not classify the derived schemas again. Paths use dot
 
 ```ts compile
 import { classify, createApp, createModule } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string }
 declare module '@tupik/core' {
@@ -51,12 +51,12 @@ declare module '@tupik/core' {
 }
 
 const Patient = classify(
-  z.object({
-    id: z.string(),
-    name: z.string(),
-    email: z.string(),
-    diagnosis: z.string(),
-    passwordHash: z.string(),
+  s.object({
+    id: s.string(),
+    name: s.string(),
+    email: s.string(),
+    diagnosis: s.string(),
+    passwordHash: s.string(),
   }),
   { name: 'pii', email: 'pii', diagnosis: 'health', passwordHash: 'secret' },
 );
@@ -66,7 +66,7 @@ const patients = new Map<string, PatientRow>();
 
 const module = createModule('/patients').get('/:id', {
   access: { owner: (ctx) => patients.get(ctx.params.id)?.doctorId },
-  schema: { params: z.object({ id: z.string().max(64) }), response: { 200: Patient } },
+  schema: { params: s.object({ id: s.string({ max: 64 }) }), response: { 200: Patient } },
   // doctorId is cut (not declared); passwordHash is removed (secret).
   handler: (ctx) => patients.get(ctx.params.id),
 });
@@ -74,7 +74,6 @@ const module = createModule('/patients').get('/:id', {
 export const app = createApp({
   authenticate: (): User | null => null,
   dev: process.env['NODE_ENV'] !== 'production',
-  schemaConverter: (schema) => (schema instanceof z.ZodType ? z.toJSONSchema(schema) : undefined),
 }).register(module);
 ```
 
@@ -85,7 +84,7 @@ warning in production and throws in `dev`, so it is a safety net, not the design
 
 ```ts compile
 import { createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User { id: string; verified: boolean }
 declare module '@tupik/core' {
@@ -100,7 +99,7 @@ export const Errors = defineErrors({
 
 const projects = createModule('/projects').post('/', {
   access: 'authenticated',
-  schema: { body: z.object({ name: z.string().min(1).max(100) }) },
+  schema: { body: s.object({ name: s.string({ min: 1, max: 100 }) }) },
   errors: [Errors.EMAIL_NOT_VERIFIED, Errors.PLAN_LIMIT_REACHED],
   handler: (ctx) => {
     if (!ctx.principal.verified) return ctx.fail('EMAIL_NOT_VERIFIED');

@@ -1,23 +1,38 @@
 import { h, hydrate, render } from 'preact';
 import type { ComponentType } from 'preact';
 import { ISLAND_TAG } from './island.js';
+import { islandNameOf } from './island-name.js';
 
-/** Island modules, from `import.meta.glob('./islands/*.tsx')` (lazy) or with `{ eager: true }`. */
+export { islandNameOf };
+export { errorEndpoint, reportErrors } from './error-report.js';
+export type { ReportErrorsOptions } from './error-report.js';
+
+/**
+ * Island modules, from `import.meta.glob('./islands/*.tsx')` (lazy) or with `{ eager: true }`. A glob that also
+ * matches subfolders works too: a file in a subfolder is named with its folders (see `islandNameOf`).
+ */
 export type IslandModules = Readonly<Record<string, unknown>>;
-
-/** Name of an island module from its file: `./islands/Counter.tsx` → `Counter`. */
-export function islandNameOf(file: string): string {
-  return (file.split('/').pop() ?? file).replace(/\.[^.]+$/, '');
-}
 
 /**
  * Hydrates every `<tupik-island>` under `root` with the island module of the same name, loading only the islands
  * the page uses. Islands marked `idle`, `visible` or `media` load their module and hydrate when that moment comes;
  * one marked `only` was not rendered on the server and is mounted at once. Resolves with the number of islands
  * hydrated or mounted now (`load`, `only`); the deferred ones follow on their own.
+ *
+ * The name of a module is derived from its key by `islandNameOf`: `./islands/Counter.tsx` is `Counter`,
+ * `./islands/admin/UserTable.tsx` is `admin-UserTable`. Two keys that derive the same name reject with an error that
+ * names both files, before any island is hydrated: one would otherwise replace the other without a trace.
  */
 export async function hydrateIslands(modules: IslandModules, root: ParentNode = document): Promise<number> {
-  const byName = new Map(Object.entries(modules).map(([file, mod]) => [islandNameOf(file), mod]));
+  const byName = new Map<string, unknown>();
+  const fileOf = new Map<string, string>();
+  for (const [file, mod] of Object.entries(modules)) {
+    const name = islandNameOf(file);
+    const other = fileOf.get(name);
+    if (other !== undefined) throw new Error(`tupik-pages: duplicate island name "${name}" (${other}, ${file}); rename one of the files`);
+    fileOf.set(name, file);
+    byName.set(name, mod);
+  }
   const elements = [...root.querySelectorAll<HTMLElement>(`${ISLAND_TAG}[data-island]:not([data-hydrated])`)];
   const done = await Promise.all(
     elements.map((element) => {

@@ -58,6 +58,10 @@ export type {
 } from './page.js';
 export { island, serializeProps, ISLAND_TAG } from './island.js';
 export type { Hydrate, Island, IslandOptions } from './island.js';
+export { enhanceForms, fieldProps } from './form.js';
+export type { EnhanceFormsOptions, FieldProps } from './form.js';
+export { errorEndpoint, reportErrors } from './error-report.js';
+export type { ReportErrorsOptions } from './error-report.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
 export type { DocumentParts, GlobalHead, InlineScript, MetaTag, PageAssets, PageHead, RenderOptions, ScriptFile } from './render.js';
 // `RenderOptions.onIslands` hands these over.
@@ -69,9 +73,9 @@ export { href } from './href.js';
 export type { HrefPattern, PatternParams, RegisteredRoutes } from './href.js';
 export { routeTypes } from './route-types.js';
 export type { PageRoute } from './routes.js';
-export { canonicalPath, fileOf, fillPattern, prerenderPaths, renderNotFound, renderStatic, renderStaticEach } from './prerender.js';
+export { canonicalPath, checkLinks, fileOf, fillPattern, islandPreloads, prerenderPaths, renderNotFound, renderStatic, renderStaticEach, withModulePreloads } from './prerender.js';
 export { collectPrerenderPaths } from './prerender-registry.js';
-export type { BuildFilePage, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
+export type { BuildFilePage, CheckLinksOptions, ClientManifest, ClientManifestChunk, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
 
 export interface PagesOptions {
   /** Page modules, usually `import.meta.glob('./pages/**\/*.tsx', { eager: true })`. */

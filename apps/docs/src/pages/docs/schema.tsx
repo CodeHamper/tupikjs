@@ -5,13 +5,13 @@ import { P } from '../../components/framework-docs/prose.js';
 import { defineFrameworkDocPage } from '../../components/framework-docs/page.js';
 
 const routeCode = `import { createApp, createModule } from '@tupik/core';
-import { z } from 'zod'; // «any Standard Schema v1 library (Zod, Valibot, ArkType…)|qualquer lib Standard Schema v1 (Zod, Valibot, ArkType…)»
+import * as s from '@tupik/schema/builders'; // «or any Standard Schema v1 library (Zod, Valibot, ArkType…)|ou qualquer lib Standard Schema v1 (Zod, Valibot, ArkType…)»
 
 const users = createModule('/users').post('/', {
   access: 'public',
   schema: {
-    body: z.object({ name: z.string().min(1) }),
-    response: { 201: z.object({ name: z.string() }) },
+    body: s.object({ name: s.string({ min: 1 }) }),
+    response: { 201: s.object({ name: s.string() }) },
   },
   handler: (ctx) => ctx.status(201).json({ name: ctx.body.name }),
 });

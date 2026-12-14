@@ -34,11 +34,12 @@ that true. Code that breaks them may still compile; it is still wrong.
    `access: { owner: (ctx) => ownerIdOf(ctx.params.id) }` (anyone else gets 404) or scopes the query by
    `ctx.principal.id` / the tenant. Never trust an id from the request alone.
 4. **Validate every input.** Give `schema.body`, `schema.query` and `schema.params` a Standard Schema
-   (Zod, Valibot, ArkType, `@tupik/schema` adapters). Never read `ctx.req.json()` by hand.
+   (the builders of `@tupik/schema/builders`, or Zod, Valibot, ArkType, the `@tupik/schema` adapters). Never
+   read `ctx.req.json()` by hand.
 5. **Declare the response and classify sensitive fields.** `schema.response[status]` plus
    `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })`. Undeclared fields
-   are cut; `secret` fields never leave the API. The classes live on the fields: `z.array(schema)`,
-   `.extend()`, `.pick()` and nesting keep them.
+   are cut; `secret` fields never leave the API. The classes live on the fields: `s.array(schema)`,
+   a spread of `schema.entries` and nesting keep them (as do `.extend()` and `.pick()` in Zod).
 6. **Errors come from the catalog.** Declare codes once with `defineErrors`, list them in the route
    `errors` and raise them with `return ctx.fail('CODE')`. Do not build error JSON by hand.
 7. **Rate limit writes and sign-in.** `rateLimit({ windowMs, limit, trust })` with `trust: 'cloudflare'` or
@@ -54,7 +55,7 @@ that true. Code that breaks them may still compile; it is still wrong.
 ```ts compile
 import { classify, createApp, createModule, defineErrors } from '@tupik/core';
 import { rateLimit } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 interface User {
   id: string;
@@ -69,9 +70,12 @@ declare module '@tupik/core' {
 interface NoteRow { id: string; ownerId: string; title: string; text: string; locked: boolean }
 const notes = new Map<string, NoteRow>();
 
-const Note = classify(z.object({ id: z.string(), title: z.string(), text: z.string() }), { text: 'pii' });
-const NoteInput = z.object({ title: z.string().min(1).max(200), text: z.string().max(10_000) });
-const NoteParams = z.object({ id: z.string().min(1).max(64) });
+const Note = classify(s.object({ id: s.string(), title: s.string(), text: s.string() }), { text: 'pii' });
+const title = s.string({ min: 1, max: 200 });
+const text = s.string({ max: 10_000 });
+const NoteInput = s.object({ title, text });
+const NotePatch = s.object({ title: title.optional(), text: text.optional() });
+const NoteParams = s.object({ id: s.string({ min: 1, max: 64 }) });
 const Errors = defineErrors({
   NOTE_NOT_FOUND: { status: 404, title: 'Note not found' },
   NOTE_LOCKED: { status: 409, title: 'The note is locked' },
@@ -92,7 +96,7 @@ const notesModule = createModule('/notes')
   })
   .patch('/:id', {
     access: { owner: (ctx) => notes.get(ctx.params.id)?.ownerId },
-    schema: { params: NoteParams, body: NoteInput.partial(), response: { 200: Note } },
+    schema: { params: NoteParams, body: NotePatch, response: { 200: Note } },
     errors: [Errors.NOTE_NOT_FOUND, Errors.NOTE_LOCKED],
     handler: (ctx) => {
       const note = notes.get(ctx.params.id);
@@ -105,12 +109,12 @@ const notesModule = createModule('/notes')
 
 export const app = createApp({
   authenticate: (ctx): User | null => (ctx.req.headers.get('authorization') === 'Bearer demo' ? { id: 'u1' } : null),
-  schemaConverter: (schema) => (schema instanceof z.ZodType ? z.toJSONSchema(schema) : undefined),
 }).register(health, notesModule);
 ```
 
-`schemaConverter` lets the engine learn the fields of a Zod response schema so it can cut the rest. Without a
-converter (or a schema that exposes JSON Schema), list the fields: `classify(schema, classes, { fields: [...] })`.
+The builders expose their JSON Schema, so the engine knows the fields of `Note` and cuts the rest. A schema of
+another library that does not expose one needs `createApp({ schemaConverter })`, or the list of fields:
+`classify(schema, classes, { fields: [...] })`.
 
 ## Recipes
 

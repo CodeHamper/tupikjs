@@ -9,6 +9,7 @@ import { pageHead } from '../../lib/head.js';
 import { isDocPage } from '../../lib/doc-data.js';
 
 /** The docs layout reads `page.props.doc`, so every hand-written page carries its entry. */
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const DocProps = classify(
   z.object({
     doc: z.custom<DocPage>(isDocPage),
