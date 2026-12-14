@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { isRunnableDevEnvironment, normalizePath } from 'vite';
 import type { EnvironmentOptions, Manifest, Plugin, ResolvedConfig } from 'vite';
 import { auditManifest, describeClassified } from './audit.js';
+import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from './build-report.js';
+import type { PageBudgets, PageLinks } from './build-report.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
 import { assertDistinctFiles, outputFile, renderNotFound, renderStaticEach } from './prerender.js';
@@ -21,6 +23,7 @@ import type { BuildFilePage, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
 
+export type { PageBudgets } from './build-report.js';
 export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute } from './audit.js';
 
 export interface TupikPagesOptions {
@@ -73,6 +76,12 @@ export interface TupikPagesOptions {
    * here turn findings into errors.
    */
   readonly audit?: AuditOptions;
+  /**
+   * Most bytes one prerendered page may send, per kind: `{ html, css, js }`, each a whole number of bytes on disk
+   * (not compressed). The build fails after the prerender when a page is over, naming the page and the kind. The
+   * build prints the bytes of every route with or without budgets. Default: no limit.
+   */
+  readonly budgets?: PageBudgets;
 }
 
 export interface AuditOptions {
@@ -139,6 +148,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
 
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
   const failOnClassifiedIslandProps = options.audit?.failOnClassifiedIslandProps === true;
+  const budgets = checkedBudgets(options.budgets);
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -216,6 +226,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 concurrency: prerenderConcurrency,
                 log: (message) => server.config.logger.info(message),
                 failOnClassifiedIslandProps,
+                budgets,
+                base,
               });
             }
           },
@@ -355,6 +367,9 @@ interface PrerenderSettings {
   readonly concurrency: number;
   readonly log: (message: string) => void;
   readonly failOnClassifiedIslandProps: boolean;
+  readonly budgets: PageBudgets;
+  /** The public base path of the site, which the URLs in the HTML start with. */
+  readonly base: string;
 }
 
 /** The audit manifest, next to the client and server folders: it describes the site and is not part of it. */
@@ -362,8 +377,8 @@ export const AUDIT_FILE = 'tupik-pages.json';
 
 /**
  * Imports the built server entry, renders the pages it registered for prerender and writes each one to the client
- * folder as soon as it is rendered: only the path and the file name of a written page are kept. Then writes the
- * audit manifest of what was built.
+ * folder as soon as it is rendered: only the path, the file name and the links of a written page are kept. Then
+ * writes the audit manifest of what was built, prints the bytes of every route and checks the budgets.
  */
 async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
   const { concurrency, log } = settings;
@@ -382,10 +397,13 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const paths = await collectPrerenderPaths();
   const notFound = hasNotFoundPage();
   const layout = htmlFilesLayout();
+  const client = resolve(out, 'client');
+  const documents: PageLinks[] = [];
   const write = async (file: StaticFile): Promise<void> => {
-    const target = resolve(out, 'client', file.file);
+    const target = resolve(client, file.file);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
+    if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
   };
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
@@ -410,6 +428,16 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const renders = auditRenders();
   await mkdir(out, { recursive: true });
   await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(collectAuditRoutes(), renders), null, 2) + '\n');
+
+  const patterns = new Map(renders.map((render) => [render.path, render.pattern]));
+  const routeOf = (path: string): string | undefined => patterns.get(path);
+  // Sorted by path: with a concurrency above 1 the pages are written in the order they finish.
+  const measured = await measurePages(
+    [...documents].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    client,
+    settings.base,
+  );
+  if (measured.length > 0) log(bytesTable(measured, routeOf));
   if (settings.failOnClassifiedIslandProps) {
     const found = [...new Set(renders.flatMap(describeClassified))];
     if (found.length > 0) {
@@ -419,6 +447,8 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
       );
     }
   }
+  const over = overBudget(measured, settings.budgets, routeOf);
+  if (over.length > 0) throw new Error(`tupik-pages: over the budget (\`budgets\`, bytes not compressed):\n  ${over.join('\n  ')}`);
 }
 
 /** `base` and a root-relative path joined with exactly one slash between them. */

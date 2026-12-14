@@ -1175,6 +1175,7 @@ export const posts = defineCollection({ schema, files, markdown: { image: ({ src
 | `reactCompat` | `false` | Resolve `react`, `react-dom` and the React JSX runtimes to `preact/compat`. |
 | `routeTypes` | `false` | Write `src/tupik-routes.d.ts` with the routes of the page files, for `href` (see [Typed links](#typed-links-href)). |
 | `audit` | `{}` | Turn findings of the audit manifest into errors (see [Audit manifest](#audit-manifest-audit)). |
+| `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
   (honoring `base`).
@@ -1256,6 +1257,36 @@ and the dev server answers such a page with a 500 that names the island and the 
   a name inside a sentence) is not found.
 - Only rendered pages are checked: prerendered pages at build time, and in dev each page you open. A production
   server does not run the check.
+
+### Bytes per route and budgets (`budgets`)
+
+After the prerender the build prints what each route sends, taking the largest page of a route with parameters:
+
+```text
+tupik-pages: bytes per route (not compressed; the largest page of each route)
+  route        pages       html        css         js
+  /                1     2.1 kB     6.4 kB        0 B
+  /blog/:slug     42     9.8 kB     6.4 kB        0 B
+  /pricing         1     3.0 kB     6.4 kB    14.2 kB
+```
+
+A page without islands shows `0 B` of JavaScript: it loads no script.
+
+- `html` is the document as written. `css` and `js` are the files of `dist/client` the document links, measured on
+  disk and not compressed. With the client manifest, a script also counts the chunks it imports and their styles,
+  and each island on the page counts its own chunk, found by file name (`islands/Counter.tsx` for `Counter`).
+- A file of another origin (a CDN script, a font service) is not counted.
+
+`tupikPages({ budgets: { js: 30_000, css: 20_000, html: 100_000 } })` fails the build when a prerendered page is
+over a budget, naming the page, its route and the kind:
+
+```text
+tupik-pages: over the budget (`budgets`, bytes not compressed):
+  /pricing: js is 34120 B, over the budget of 30000 B
+```
+
+Each budget is a whole number of bytes for one page; a kind left out has no limit, and `js: 0` allows only pages
+without islands. Pages the build does not render (no `prerender`) are not measured.
 
 ## Deployment
 
