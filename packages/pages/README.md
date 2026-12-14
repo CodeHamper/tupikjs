@@ -1325,6 +1325,6 @@ less work than keeping two servers alive.
   of route data for a migrated path fails on the legacy side.
 - **One more hop.** Every legacy request pays a local `fetch`, and its body is decoded and copied. That is fine for a
   migration and a poor permanent design.
-- **It is a recipe, not an API.** The package ships no proxy: timeouts, retries, error pages for a legacy server
-  that is down (the `fetch` rejects, and the app answers 500 unless you catch it) and request size limits are yours
-  to decide.
+- **It is a recipe, not an API.** The package ships no proxy: timeouts, retries, request size limits and the answer
+  for a legacy server that is down are yours to decide. When it is down the `fetch` in `legacy` rejects: catch it
+  there and answer 502.
