@@ -233,9 +233,11 @@ class Node {
   }
 
   wrap(kind: SchemaKind, accepted: unknown, spec?: Partial<Spec>, replace?: () => unknown): Node {
-    return this.with({
+    // A new node, not a copy: a wrapper has `wrapped` and none of the structure of what it wraps.
+    return new Node({
       kind,
       run: (value, path, issues) => (value === accepted ? (replace === undefined ? value : replace()) : this.run(value, path, issues)),
+      json: this.json,
       wrapped: this,
       ...spec,
     });

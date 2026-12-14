@@ -275,6 +275,16 @@ describe('@tupik/schema/builders: modifiers', () => {
     expect(schema.wrapped.kind).toBe('string');
   });
 
+  it('a wrapper carries wrapped and none of the structure of the node it wraps', () => {
+    const list = s.array(s.string());
+    const wrapper = list.optional().nullable().default(null);
+    expect(Object.keys(wrapper).sort()).toEqual(['json', 'kind', 'run', 'wrapped', '~standard']);
+    expect(wrapper.wrapped.wrapped.wrapped).toBe(list);
+    // A copy of the same kind (check, secret, pii) keeps it.
+    expect(s.object({ a: s.string() }).secret().entries.a.kind).toBe('string');
+    expect(schemaDataClasses(s.object({ tags: s.array(s.object({ label: s.string().pii() })).optional() }))).toEqual({ pii: ['tags.label'] });
+  });
+
   it('nullable accepts null, not undefined', () => {
     const schema = s.string().nullable();
     expect(valueOf(schema, null)).toBeNull();
