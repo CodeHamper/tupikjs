@@ -1,6 +1,6 @@
 import { classify, createApp, createModule } from '@tupik/core';
 import { createMcpServer } from '@tupik/mcp';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { auth, db } from './services';
 
 type Doctor = { id: string };
@@ -11,7 +11,7 @@ declare module '@tupik/core' {
 }
 
 const Patient = classify(
-  z.object({ id: z.string(), name: z.string(), email: z.string(), diagnosis: z.string() }),
+  s.object({ id: s.string(), name: s.string(), email: s.string(), diagnosis: s.string() }),
   { email: 'pii', diagnosis: 'health' },
 );
 
@@ -19,7 +19,7 @@ const clinic = createModule()
   .get('/patients/:id', {
     access: { owner: async (ctx) => (await db.patient(ctx.params.id))?.doctorId },
     tags: ['mcp'], // «opt-in: only tagged routes become tools|opt-in: só rotas marcadas viram ferramentas»
-    schema: { params: z.object({ id: z.string() }), response: { 200: Patient } },
+    schema: { params: s.object({ id: s.string() }), response: { 200: Patient } },
     handler: (ctx) => db.patient(ctx.params.id),
   })
   .get('/appointments', {

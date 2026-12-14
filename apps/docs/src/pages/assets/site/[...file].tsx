@@ -1,10 +1,10 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { stringParam } from '../../../lib/params.js';
 import { SITE_CSS } from '../../../lib/site-assets.js';
 import { fileResponse } from '../../../lib/ui-assets.js';
 
-const SiteAssetProps = z.object({ file: z.string() });
+const SiteAssetProps = s.object({ file: s.string() });
 
 /** Site stylesheets under `/assets/site/`, served as files instead of a global bundle. */
 export default definePage({

@@ -8,6 +8,7 @@ import { UiBlocks } from '../../../components/ui-docs/UiBlocks.js';
 import { UiDocShell } from '../../../components/ui-docs/UiDocShell.js';
 import { pageHead } from '../../../lib/head.js';
 
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const UiDocProps = classify(
   z.object({
     slug: z.string(),

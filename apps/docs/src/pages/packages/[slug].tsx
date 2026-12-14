@@ -6,6 +6,7 @@ import { findPackageLanding, packageLandings, packagePath, type PackageLanding }
 import { PackageLandingPage } from '../../components/packages/PackageLandingPage.js';
 import { pageHead } from '../../lib/head.js';
 
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const PackageProps = classify(
   z.object({
     landing: z.custom<PackageLanding>((value) => typeof value === 'object' && value !== null),

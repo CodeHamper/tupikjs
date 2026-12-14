@@ -1,8 +1,8 @@
 import { classify, createModule } from '@tupik/core';
 import { acceptAudit } from '@tupik/openapi';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
-const SignUp = classify(z.object({ email: z.string(), password: z.string() }), { email: 'pii', password: 'secret' });
+const SignUp = classify(s.object({ email: s.string(), password: s.string() }), { email: 'pii', password: 'secret' });
 
 createModule('/auth').post('/sign-up', {
   access: 'public',

@@ -13,6 +13,7 @@ import { DocPage as DocArticle } from '../../../components/shell/DocPage.js';
 import { pageHead } from '../../../lib/head.js';
 import { stringParam } from '../../../lib/params.js';
 
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const MiddlewareProps = classify(
   z.object({
     path: z.string(),

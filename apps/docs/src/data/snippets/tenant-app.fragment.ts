@@ -1,6 +1,6 @@
 import { createApp, createModule } from '@tupik/core';
 import { getTenantId, tenant } from '@tupik/middleware';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { auth, db } from './services';
 
 type User = { id: string };
@@ -38,11 +38,11 @@ const projects = createModule('/projects')
     handler: (ctx) => db.projects(tenantId(ctx)),
   })
   .get('/:id', {
-    schema: { params: z.object({ id: z.string() }) },
+    schema: { params: s.object({ id: s.string() }) },
     handler: async (ctx) => (await db.project(tenantId(ctx), ctx.params.id)) ?? ctx.status(404).json({ code: 'NOT_FOUND' }),
   })
   .delete('/:id', {
-    schema: { params: z.object({ id: z.string() }) },
+    schema: { params: s.object({ id: s.string() }) },
     access: isOwner,
     handler: async (ctx) => {
       await db.deleteProject(tenantId(ctx), ctx.params.id);

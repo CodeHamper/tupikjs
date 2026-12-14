@@ -7,6 +7,7 @@ import { l } from '@site-data/i18n';
 import { Overview } from '../../../components/middleware/Overview.js';
 import { pageHead } from '../../../lib/head.js';
 
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const OverviewProps = classify(
   z.object({
     doc: z.custom<DocPage>((value) => typeof value === 'object' && value !== null),

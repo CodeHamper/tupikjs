@@ -1,11 +1,11 @@
 import { classify, createApp, createModule, defineErrors } from '@tupik/core';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 type User = { id: string; role: 'admin' | 'member' };
 
 // «pii: personal data, health: sensitive data, secret: never leaves the API|pii: dado pessoal, health: dado sensível, secret: nunca sai da API»
 const MedicalRecord = classify(
-  z.object({ id: z.string(), patientId: z.string(), diagnosis: z.string() }),
+  s.object({ id: s.string(), patientId: s.string(), diagnosis: s.string() }),
   { patientId: 'pii', diagnosis: 'health' },
 );
 
@@ -14,7 +14,7 @@ const errors = defineErrors({
 });
 
 const records = createModule('/records').get('/:id', {
-  schema: { params: z.object({ id: z.string() }), response: { 200: MedicalRecord } },
+  schema: { params: s.object({ id: s.string() }), response: { 200: MedicalRecord } },
   // «only the owner reads it; anyone else gets 404|só o dono lê; qualquer outro recebe 404»
   access: { owner: async (ctx) => (await db.record(ctx.params.id))?.ownerId },
   errors: [errors.RECORD_LOCKED],

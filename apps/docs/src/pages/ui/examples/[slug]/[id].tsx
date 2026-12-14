@@ -1,10 +1,10 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { uiDocs } from '@site-data/ui';
 import { allIframeExamples, findIframeExample } from '../../../../components/ui-docs/examples.js';
 import { exampleDocument } from '../../../../components/ui-docs/example-page.js';
 
-const ExampleProps = z.object({ slug: z.string(), id: z.string() });
+const ExampleProps = s.object({ slug: s.string(), id: s.string() });
 
 export default definePage({
   access: 'public',

@@ -1,5 +1,5 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { ogCards, ogImagePath } from '@site-data/og';
 import { renderOgImage } from '../../lib/og/render.js';
 
@@ -9,7 +9,7 @@ const CARDS = new Map(ogCards.map((card) => [ogImagePath(card.path), card]));
 /** Every page of the site has a 1200x630 PNG, generated at build time from `staticPaths`. */
 export default definePage({
   access: 'public',
-  props: z.object({}),
+  props: s.object({}),
   prerender: false,
   load: async (ctx) => {
     const card = CARDS.get(new URL(ctx.req.url).pathname);

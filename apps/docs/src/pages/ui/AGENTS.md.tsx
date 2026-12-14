@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { definePage } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 
 const require = createRequire(import.meta.url);
 
@@ -10,7 +10,7 @@ const AGENTS = readFileSync(require.resolve('@tupik/ui/agents'), 'utf8');
 
 export default definePage({
   access: 'public',
-  props: z.object({}),
+  props: s.object({}),
   prerender: false,
   load: () => new Response(AGENTS, { headers: { 'content-type': 'text/markdown; charset=utf-8' } }),
   component: () => null,

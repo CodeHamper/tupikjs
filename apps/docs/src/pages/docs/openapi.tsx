@@ -49,6 +49,7 @@ const output = `{
   "components": { "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } } }
 }`;
 
+// zod stays here: the snippet shows a schemaConverter for a third-party validator
 const converter = `import { z } from 'zod';
 import { generateOpenApiDocument, type SchemaConverter } from '@tupik/openapi';
 

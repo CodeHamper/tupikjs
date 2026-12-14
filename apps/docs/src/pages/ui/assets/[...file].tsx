@@ -1,8 +1,8 @@
 import { definePage, notFound } from '@tupik/pages';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { ASSET_BODIES, fileResponse } from '../../../lib/ui-assets.js';
 
-const AssetProps = z.object({ file: z.string() });
+const AssetProps = s.object({ file: s.string() });
 
 /** `@tupik/ui*` package files under `/ui/assets/`: CSS, JS, the icon sprite and the class list. */
 export default definePage({

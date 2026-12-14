@@ -12,6 +12,7 @@ import { pageHead } from '../../lib/head.js';
 import { isDocPage } from '../../lib/doc-data.js';
 import { stringParam } from '../../lib/params.js';
 
+// zod stays here: z.custom (a typed guard over a data object) is outside the builders
 const DocsProps = classify(
   z.object({
     path: z.string(),

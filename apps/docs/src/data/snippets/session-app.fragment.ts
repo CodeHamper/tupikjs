@@ -1,7 +1,7 @@
 import { createApp, createModule } from '@tupik/core';
 import { csrf, D1SessionStore, rateLimit, session } from '@tupik/middleware';
 import { verifyPassword } from '@tupik/password';
-import { z } from 'zod';
+import * as s from '@tupik/schema/builders';
 import { users } from './users';
 
 type User = { id: string; role: 'admin' | 'member' };
@@ -25,7 +25,7 @@ const app = createApp({
   .use(sessions)
   .use(csrf({ secret: CSRF_SECRET, session: sessions, origins: ['https://app.example.com'] }));
 
-const Login = z.object({ email: z.string().email(), password: z.string().min(1) });
+const Login = s.object({ email: s.string({ format: 'email' }), password: s.string({ min: 1 }) });
 
 const auth = createModule('/auth')
   .use(rateLimit({ windowMs: 60_000, limit: 10, trust: 'cloudflare' }))
