@@ -15,18 +15,26 @@ interface MemoStore {
 
 const STORE = Symbol.for('tupik.pages.renderMemo');
 
+/**
+ * The slot on `globalThis` that holds the memo. `as unknown as`: `globalThis` has no index signature for symbols, and
+ * the slot has to be shared by every copy of this module the dev server evaluates, which a module variable is not.
+ */
+function slot(): Record<symbol, MemoStore | undefined> {
+  return globalThis as unknown as Record<symbol, MemoStore | undefined>;
+}
+
 function store(): MemoStore | undefined {
-  return (globalThis as unknown as Record<symbol, MemoStore | undefined>)[STORE];
+  return slot()[STORE];
 }
 
 /** Turns the memo on, empty. */
 export function enableRenderMemo(): void {
-  (globalThis as unknown as Record<symbol, MemoStore | undefined>)[STORE] = { entries: new Map(), hits: 0, misses: 0 };
+  slot()[STORE] = { entries: new Map(), hits: 0, misses: 0 };
 }
 
 /** Turns the memo off and drops what it held. */
 export function disableRenderMemo(): void {
-  delete (globalThis as unknown as Record<symbol, MemoStore | undefined>)[STORE];
+  delete slot()[STORE];
 }
 
 /** Drops every memoized render and keeps the memo on: for a change that may alter how files render. */
