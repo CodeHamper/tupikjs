@@ -27,6 +27,8 @@ export interface FormState {
   readonly errors: Readonly<Record<string, readonly string[]>>;
   /** The submitted text fields, to fill the form again. Fields the input schema marks `secret` are never echoed. */
   readonly values: Readonly<Record<string, string>>;
+  /** Name of the rejected action when it is one of the page `actions`; absent for the single `action`. */
+  readonly action?: string;
 }
 
 /** Extra props every page component receives besides its data. */
@@ -73,6 +75,16 @@ export interface PageAction<TInput extends StandardSchemaV1 = StandardSchemaV1> 
   handle(ctx: PageContext, input: OutputOf<TInput>): Response | ActionError | void | Promise<Response | ActionError | void>;
 }
 
+/** Input schemas of the named actions of a page, by action name. */
+export type ActionInputs = Readonly<Record<string, StandardSchemaV1>>;
+
+/**
+ * Several forms on one page, by name: a POST to the page URL with `?action=<name>` runs that action, with the same
+ * checks and the same results as `action`. Every action of a page shares one `access` rule, because they share the
+ * POST route; a rejected post renders the page again with `form.action` set to the name.
+ */
+export type PageActions<TInputs extends ActionInputs = ActionInputs> = { readonly [K in keyof TInputs]: PageAction<TInputs[K]> };
+
 /** Static generation: `true` for a page without parameters, or the parameter sets of a dynamic page. */
 export type Prerender = boolean | (() => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>);
 
@@ -88,9 +100,15 @@ interface PageBase {
 }
 
 /** A page with data: the loader output passes through `props`, which keeps only declared fields and drops `secret` ones. */
-export interface DataPage<TSchema extends StandardSchemaV1, TInput extends StandardSchemaV1 = StandardSchemaV1> extends PageBase {
+export interface DataPage<
+  TSchema extends StandardSchemaV1,
+  TInput extends StandardSchemaV1 = StandardSchemaV1,
+  TActions extends ActionInputs = ActionInputs,
+> extends PageBase {
   /** Form posted to this page; see `PageAction`. */
   readonly action?: PageAction<TInput>;
+  /** Named forms posted to this page with `?action=<name>`; see `PageActions`. */
+  readonly actions?: PageActions<TActions>;
   readonly props: TSchema;
   readonly load: (ctx: PageContext) => LoaderResult<InputOf<TSchema>> | Promise<LoaderResult<InputOf<TSchema>>>;
   readonly component: ComponentType<PageProps<TSchema> & PageExtras>;
@@ -99,9 +117,11 @@ export interface DataPage<TSchema extends StandardSchemaV1, TInput extends Stand
 }
 
 /** A page without data: nothing to cut, so no props schema. */
-export interface StaticPage<TInput extends StandardSchemaV1 = StandardSchemaV1> extends PageBase {
+export interface StaticPage<TInput extends StandardSchemaV1 = StandardSchemaV1, TActions extends ActionInputs = ActionInputs> extends PageBase {
   /** Form posted to this page; see `PageAction`. */
   readonly action?: PageAction<TInput>;
+  /** Named forms posted to this page with `?action=<name>`; see `PageActions`. */
+  readonly actions?: PageActions<TActions>;
   readonly props?: undefined;
   readonly load?: undefined;
   readonly component: ComponentType<PageExtras>;
@@ -120,10 +140,14 @@ export type Page<T extends PageDefinition = PageDefinition> = T & { readonly [PA
  * Declares a page. `access` is required; a page that loads data must declare `props`, the schema its loader output
  * is cut to before the component (and any island) sees it.
  */
-export function definePage<TSchema extends StandardSchemaV1, TInput extends StandardSchemaV1 = StandardSchemaV1>(
-  page: DataPage<TSchema, TInput>,
-): Page<DataPage<TSchema, TInput>>;
-export function definePage<TInput extends StandardSchemaV1 = StandardSchemaV1>(page: StaticPage<TInput>): Page<StaticPage<TInput>>;
+export function definePage<
+  TSchema extends StandardSchemaV1,
+  TInput extends StandardSchemaV1 = StandardSchemaV1,
+  TActions extends ActionInputs = ActionInputs,
+>(page: DataPage<TSchema, TInput, TActions>): Page<DataPage<TSchema, TInput, TActions>>;
+export function definePage<TInput extends StandardSchemaV1 = StandardSchemaV1, TActions extends ActionInputs = ActionInputs>(
+  page: StaticPage<TInput, TActions>,
+): Page<StaticPage<TInput, TActions>>;
 export function definePage(page: PageDefinition): Page {
   if (page === null || typeof page !== 'object') throw new TypeError('definePage: pass the page definition object');
   if (page.access === undefined) throw new TypeError('definePage: `access` is required (use "public" for an open page)');
@@ -134,11 +158,32 @@ export function definePage(page: PageDefinition): Page {
   if (page.action !== undefined && (typeof page.action.handle !== 'function' || page.action.input === undefined)) {
     throw new TypeError('definePage: `action` needs an `input` schema and a `handle` function');
   }
+  if (page.actions !== undefined) validateActions(page.actions);
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }
   if (page.head !== undefined && typeof page.head !== 'function') validatePageHead(page.head, 'definePage', 'page');
   return Object.freeze({ ...page, [PAGE]: true as const });
+}
+
+/** A name that needs no escaping in `?action=<name>`. */
+const ACTION_NAME = /^[A-Za-z0-9_-]+$/;
+
+function validateActions(actions: unknown): void {
+  if (typeof actions !== 'object' || actions === null || Array.isArray(actions)) {
+    throw new TypeError('definePage: `actions` must be an object of named actions, such as { save: { input, handle } }');
+  }
+  const entries = Object.entries(actions as Record<string, unknown>);
+  if (entries.length === 0) throw new TypeError('definePage: `actions` needs at least one named action');
+  for (const [name, action] of entries) {
+    if (!ACTION_NAME.test(name)) {
+      throw new TypeError(`definePage: "${name}" is not a valid action name; use letters, digits, _ and -`);
+    }
+    const candidate = action as { readonly input?: unknown; readonly handle?: unknown } | null;
+    if (typeof candidate !== 'object' || candidate === null || typeof candidate.handle !== 'function' || candidate.input === undefined) {
+      throw new TypeError(`definePage: the action "${name}" needs an \`input\` schema and a \`handle\` function`);
+    }
+  }
 }
 
 /** True for a value `definePage` returned. */

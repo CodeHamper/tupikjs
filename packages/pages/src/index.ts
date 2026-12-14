@@ -37,6 +37,7 @@ export type { I18nOptions } from './i18n.js';
 export { actionError, defineLayout, definePage, isActionError, isLayout, isPage } from './page.js';
 export type {
   ActionError,
+  ActionInputs,
   DataPage,
   FormState,
   Layout,
@@ -46,6 +47,7 @@ export type {
   LoaderResult,
   Page,
   PageAction,
+  PageActions,
   PageContext,
   PageDefinition,
   PageExtras,
@@ -151,7 +153,7 @@ export type PagesModule = ModuleBuilder & {
 /**
  * Turns page files into a Tupik module. Each page is a GET route that runs its `access` rule, then the loader, whose
  * output is cut to the `props` schema (undeclared fields dropped, `secret` fields never rendered) before the
- * component sees it. A page with an `action` also takes a form POST. `_layout` files wrap the pages of their folder;
+ * component sees it. A page with an `action` (or named `actions`) also takes a form POST. `_layout` files wrap the pages of their folder;
  * `_404` and `_500` render errors. Register it on your app: `app.register(pages).notFound(pages.notFound)`.
  */
 export function createPages(options: PagesOptions): PagesModule {
@@ -286,7 +288,7 @@ export function createPages(options: PagesOptions): PagesModule {
     }
     if (handlers.post !== undefined) {
       const post = (ctx: PageContext): Response | Promise<Response> => canonicalRedirect(ctx, trailingSlash) ?? handlers.post!(ctx);
-      module.post(canonicalPattern, { access: page.action?.access ?? page.access, handler: post } as never);
+      module.post(canonicalPattern, { access: handlers.postAccess ?? page.access, handler: post } as never);
     }
   };
   const groups = new Map<string, RouteEntry[]>();

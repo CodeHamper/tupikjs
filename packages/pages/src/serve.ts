@@ -1,9 +1,9 @@
-import { compileResponseShaper, schemaDataClasses } from '@tupik/core';
-import type { ClassPaths, SchemaConverter } from '@tupik/core';
+import { HttpError, compileResponseShaper, schemaDataClasses } from '@tupik/core';
+import type { Access, ClassPaths, SchemaConverter } from '@tupik/core';
 import type { ComponentType } from 'preact';
 import { actionCoversPageAccess, assertSameOrigin, echoValues, readForm, validateForm } from './action.js';
 import { withLayouts } from './layouts.js';
-import type { Layout, LayoutPage, Page, PageContext, FormState } from './page.js';
+import type { Layout, LayoutPage, Page, PageAction, PageContext, FormState } from './page.js';
 import { isActionError, layoutHead } from './page.js';
 import { overlayHtml } from './overlay.js';
 import { mergePageHeads, renderPage, validatePageHead } from './render.js';
@@ -41,7 +41,11 @@ export interface PageLocale {
 export interface PageHandlers {
   readonly render: (ctx: PageContext, status?: number, form?: FormState) => Promise<Response>;
   readonly post?: (ctx: PageContext) => Promise<Response>;
+  /** The one `access` rule of the POST route, shared by `action` and every named action. Set together with `post`. */
+  readonly postAccess?: PageAccess;
 }
+
+type PageAccess = Access<Record<string, unknown>, never, unknown>;
 
 /** Builds the handlers of one page: loader, cut to `props`, layouts, document, dev overlay, form action. */
 export function pageHandlers(
@@ -93,6 +97,7 @@ export function pageHandlers(
     (ctx as { params: Record<string, string> }).params = params;
     return { params, locale };
   };
+  const postAccess = sharedActionAccess(page, file);
 
   const render = async (ctx: PageContext, status = 200, form?: FormState): Promise<Response> => {
     const { params: normalizedParams, locale } = prepare(ctx);
@@ -107,7 +112,7 @@ export function pageHandlers(
     const kept = Object.keys(props);
     const after =
       settings.overlay
-        ? overlayHtml({ file, access: page.access, actionAccess: page.action?.access ?? (page.action ? page.access : undefined), classes, kept, cut: returned.filter((key) => !kept.includes(key)) })
+        ? overlayHtml({ file, access: page.access, actionAccess: postAccess, classes, kept, cut: returned.filter((key) => !kept.includes(key)) })
         : '';
     const title = titleOf(props);
     const layoutPage: LayoutPage = {
@@ -138,27 +143,84 @@ export function pageHandlers(
   };
 
   const action = page.action;
-  if (action === undefined) return { render };
+  const named = page.actions;
+  if (postAccess === undefined) return { render };
   // A looser action access must not show the page (and its loader data) to a caller the page itself would refuse.
-  const rejected: (ctx: PageContext, status: number, form: FormState) => Promise<Response> = actionCoversPageAccess(page.access, action.access)
+  const rejected: (ctx: PageContext, status: number, form: FormState) => Promise<Response> = actionCoversPageAccess(page.access, postAccess)
     ? render
     : (_ctx, status, form) => Promise.resolve(Response.json({ code: 'INVALID_FORM', errors: form.errors }, { status }));
   const post = async (ctx: PageContext): Promise<Response> => {
     prepare(ctx);
     const request = ctx.req as Request;
     assertSameOrigin(request, settings.origins);
-    const fields = await readForm(request, settings.formLimit);
-    const values = (): Record<string, string> => echoValues(action.input, fields);
-    const checked = await validateForm(action.input, fields);
-    if ('errors' in checked) return rejected(ctx, 422, { errors: checked.errors, values: values() });
-    const result = await action.handle(ctx, checked.value as never);
-    if (result instanceof Response) return result;
-    if (isActionError(result)) return rejected(ctx, result.status, { errors: result.errors, values: values() });
-    // Post, redirect, get: a reload does not post the form again.
     const url = new URL(request.url);
-    return ctx.redirect(url.pathname.replace(/^\/+/, '/') + url.search, 303);
+    // Without `actions` the query is not read at all: the single action takes every post, as it always did.
+    const name = named === undefined ? undefined : requestedAction(url);
+    const selected = name === undefined ? action : named !== undefined && Object.hasOwn(named, name) ? named[name] : undefined;
+    if (selected === undefined) {
+      await request.body?.cancel();
+      throw unknownAction(name);
+    }
+    const fields = await readForm(request, settings.formLimit);
+    const state = (errors: FormState['errors']): FormState => ({
+      ...(name === undefined ? {} : { action: name }),
+      errors,
+      values: echoValues(selected.input, fields),
+    });
+    const checked = await validateForm(selected.input, fields);
+    if ('errors' in checked) return rejected(ctx, 422, state(checked.errors));
+    const result = await selected.handle(ctx, checked.value as never);
+    if (result instanceof Response) return result;
+    if (isActionError(result)) return rejected(ctx, result.status, state(result.errors));
+    // Post, redirect, get: a reload does not post the form again. The page URL of a named action has no `action`.
+    const search = name === undefined ? url.search : withoutActionParam(url.search);
+    return ctx.redirect(url.pathname.replace(/^\/+/, '/') + search, 303);
   };
-  return { render, post };
+  return { render, post, postAccess };
+}
+
+/**
+ * The `access` of the POST route: `action` and the named `actions` are one route, so they must share one rule (each
+ * defaults to the page `access`). Undefined for a page that takes no post.
+ */
+function sharedActionAccess(page: Page, file: string): PageAccess | undefined {
+  const declared: (readonly [string, PageAction])[] = [];
+  if (page.action !== undefined) declared.push(['the page `action`', page.action]);
+  for (const [name, action] of Object.entries(page.actions ?? {})) declared.push([`"${name}"`, action]);
+  const first = declared[0];
+  if (first === undefined) return undefined;
+  const access = first[1].access ?? page.access;
+  for (const [label, action] of declared) {
+    if ((action.access ?? page.access) !== access) {
+      throw new Error(
+        `pages: "${file}" has actions with different rules: ${label} must use the same \`access\` as ${first[0]}, ` +
+          'because every action of a page is the same POST route (check the caller inside `handle` for a finer rule)',
+      );
+    }
+  }
+  return access;
+}
+
+/** The value of `?action=`: undefined when absent, and a name no page can declare when it is repeated. */
+function requestedAction(url: URL): string | undefined {
+  const names = url.searchParams.getAll('action');
+  return names.length > 1 ? '' : names[0];
+}
+
+function unknownAction(name: string | undefined): HttpError {
+  return new HttpError(
+    name === undefined ? 'Not Found: this page takes a form post only with ?action=<name>' : 'Not Found: this page has no action with that name',
+    { status: 404, code: 'UNKNOWN_ACTION' },
+  );
+}
+
+/** The query string without its `action` parameter, every other pair kept as it was written. */
+function withoutActionParam(search: string): string {
+  const kept = search
+    .slice(1)
+    .split('&')
+    .filter((pair) => pair !== '' && new URLSearchParams(pair).keys().next().value !== 'action');
+  return kept.length === 0 ? '' : '?' + kept.join('&');
 }
 
 /** Strips a single trailing slash from the wildcard parameter of a canonical URL that ends with `/`. */

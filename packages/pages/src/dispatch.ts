@@ -58,9 +58,9 @@ export function registerAffixGroup(options: AffixGroupOptions): void {
   const postEntries = entries.filter((entry) => entry.handlers.post !== undefined);
   const firstPost = postEntries[0];
   if (firstPost === undefined) return;
-  const postAccess = firstPost.page.action?.access ?? firstPost.page.access;
+  const postAccess = firstPost.handlers.postAccess ?? firstPost.page.access;
   for (const entry of postEntries) {
-    const entryAccess = entry.page.action?.access ?? entry.page.access;
+    const entryAccess = entry.handlers.postAccess ?? entry.page.access;
     if (entryAccess !== postAccess) {
       throw new Error(
         `pages: ${pattern} is served by actions with different \`access\` rules; "${entry.route.file}" must match "${firstPost.route.file}"`,

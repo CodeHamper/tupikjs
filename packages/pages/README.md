@@ -352,6 +352,45 @@ export default definePage({
   re-render the page.
 - With cookie sessions, add the `csrf` middleware from `@tupik/middleware` as well.
 
+### Named actions
+
+A page with more than one form declares `actions`, and each form posts to the page URL with `?action=<name>`:
+
+```tsx
+export default definePage({
+  access: 'authenticated',
+  props: Notes,
+  load: (ctx) => notes.list(ctx),
+  actions: {
+    save: { input: SaveNote, handle: (ctx, { title }) => notes.save(ctx, title) },
+    remove: { input: RemoveNote, handle: (ctx, { id }) => notes.remove(ctx, id) },
+  },
+  component: ({ items, form }) => (
+    <>
+      <form method="post" action="?action=save">…{form?.action === 'save' ? form.errors.title?.[0] : null}…</form>
+      {items.map((note) => (
+        <form method="post" action="?action=remove">
+          <input type="hidden" name="id" value={note.id} />
+          <button>Remove</button>
+        </form>
+      ))}
+    </>
+  ),
+});
+```
+
+- Each named action is a `PageAction` (`input`, `handle`) with everything above: the same-origin check, the media
+  type and size limits, the validation with its own `input`, and the same results from `handle`. The fields of each
+  `handle` are typed from the `input` of that action.
+- A rejected post renders the page again with `form.action` set to the name, so the page knows which form to fill.
+  A handled one answers **303** to the page URL without the `action` parameter (the rest of the query is kept).
+- A name the page does not declare answers **404** `{ code: 'UNKNOWN_ACTION' }` before the body is read; so does a
+  repeated `?action=`. Names use letters, digits, `_` and `-`.
+- `action` and `actions` can live on one page: a post without `?action=` runs `action`. With `actions` alone, a post
+  without `?action=` is a 404 as well. A page with only `action` never reads the parameter.
+- Every action of a page is the same POST route, so they share **one** `access` rule (each defaults to the page
+  `access`); `createPages` throws when two of them differ. For a finer rule per action, check the caller in `handle`.
+
 ## Navigation
 
 `createPages({ viewTransitions: true, prefetch: 'hover' | 'eager' })` adds `@view-transition { navigation: auto }` and
@@ -1121,7 +1160,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `prerender`, `head`). |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `prerender`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
@@ -1144,7 +1183,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 ## Limits of the MVP
 
-- **One form per page** (its `action`); no server actions, no API routes inside `pages`.
+- Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
 - **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
 - **No client-side router**: view transitions run between full page loads.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
