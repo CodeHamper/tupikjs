@@ -11,6 +11,7 @@ export type NavKey =
   | 'ui'
   | 'packages'
   | 'metrics'
+  | 'benchmarks'
   | 'components'
   | 'motion'
   | 'charts'
@@ -37,6 +38,7 @@ export const DOCS_LINKS: readonly NavLink[] = [
   { ...PACKAGES, group: 'product' },
   { href: '/docs/', key: 'docs', label: l('Docs', 'Docs'), group: 'site' },
   { href: '/metrics/', key: 'metrics', label: l('Metrics', 'Métricas'), group: 'site' },
+  { href: '/benchmarks/', key: 'benchmarks', label: l('Benchmarks', 'Benchmarks'), group: 'site' },
   GITHUB,
 ];
 
@@ -62,6 +64,7 @@ const DOCS_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }
   { prefix: '/ui', key: 'ui' },
   { prefix: '/docs', key: 'docs' },
   { prefix: '/metrics', key: 'metrics' },
+  { prefix: '/benchmarks', key: 'benchmarks' },
 ];
 
 const SHOWCASE_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }[] = [

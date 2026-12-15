@@ -1,0 +1,53 @@
+/* Página /benchmarks/: reusa o hero, os painéis e a tabela de /metrics/ (metrics.css); aqui só o que é dela. */
+
+.benchmarks-table {
+  min-width: 62rem;
+}
+
+.benchmarks-table tbody th {
+  white-space: nowrap;
+}
+
+.benchmarks-table__tool {
+  display: block;
+  font-weight: 600;
+}
+
+.benchmarks-table__versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.75rem;
+  margin-top: 0.2rem;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
+  font-weight: 400;
+}
+
+.benchmarks-table__total {
+  font-weight: 600;
+}
+
+.benchmarks-list {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 56rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--tk-fg-muted);
+  line-height: 1.7;
+}
+
+.benchmarks-list--notes {
+  margin-top: 1.4rem;
+  font-size: 0.88rem;
+}
+
+.benchmarks-list li::marker {
+  color: var(--tk-primary);
+}
+
+.benchmarks-page__readme {
+  max-width: 56rem;
+  margin: 1.6rem 0 0;
+  line-height: 1.7;
+}

@@ -66,6 +66,7 @@ const LANDING_STYLES: readonly string[] = [
 const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
   '/': [...LANDING_STYLES, `${SITE_CSS_BASE}/hero-scene.css`],
   '/framework/': LANDING_STYLES,
+  '/benchmarks/': [`${SITE_CSS_BASE}/benchmarks.css`],
   '/pages/': [...LANDING_STYLES, `${SITE_CSS_BASE}/pages-home.css`],
   '/examples/': [...LANDING_STYLES, `${SITE_CSS_BASE}/examples.css`, `${SITE_CSS_BASE}/examples-cards.css`],
   '/packages/create-tupik/': [
