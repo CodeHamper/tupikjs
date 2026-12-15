@@ -18,14 +18,44 @@ const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 const INDENTED = /^(?: {4}|\t)/;
 const COMMENT_START = /^ {0,3}<!--/;
 
+/** Visible text of a rendered heading: tags dropped, entities decoded (smartypants and transforms already applied). */
+function visibleText(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+/**
+ * TOC text of a rendered heading. A transformed code span contributes its raw code text, not the
+ * decoration its HTML carries (as the plain-text paths do via `codeTexts`): swap each transformed
+ * span back to its escaped code text before reading the visible text.
+ */
+function tocText(context: RenderContext, html: string): string {
+  let out = html;
+  if (context.transformCodeSpan !== undefined) {
+    context.codes.forEach((spanHtml, i) => {
+      const raw = context.codeTexts[i] ?? '';
+      if (spanHtml !== `<code>${escapeHtml(raw)}</code>`) out = out.replace(spanHtml, escapeHtml(raw));
+    });
+  }
+  return visibleText(out);
+}
+
 function heading(context: RenderContext, level: number, text: string): string {
   const content = plain(text);
   const id = uniqueSlug(content, context.slugs, context.ids);
-  context.toc.push({ depth: level, id, text: content });
   const attribute = context.headingIds ? ` id="${escapeHtml(id)}"` : '';
   context.transform.heading = true;
   const html = inline(context, text);
   context.transform.heading = false;
+  context.toc.push({ depth: level, id, text: tocText(context, html) });
   return `<h${level}${attribute}>${html}</h${level}>`;
 }
 

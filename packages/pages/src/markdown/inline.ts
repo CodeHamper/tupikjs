@@ -31,6 +31,18 @@ const FOOTNOTE_REF = /\[\^([^\]\s\uE0F0]{1,100})\]/g;
 const ESCAPABLE = /\\([!-/:-@[-`{-~])/g;
 /** Escaped punctuation rides as a private-use character, so emphasis and links never see it. */
 const ESCAPED = /[-]/g;
+/** Marker for an escaped backtick, held out of code-span extraction because the backtick itself would delimit. */
+const ESCAPED_BACKTICK = '\uE0F5';
+
+/** Protects `\`` after an odd-length backslash run, so code extraction cannot open a span on it. */
+function protectEscapedBackticks(value: string): string {
+  return value.replace(/\\`+/g, (match: string, offset: number, whole: string) => {
+    let before = 0;
+    for (let i = offset - 1; i >= 0 && whole.charAt(i) === '\\'; i -= 1) before += 1;
+    return before % 2 === 0 ? ESCAPED_BACKTICK.repeat(match.length - 1) : match;
+  });
+}
+
 /** A code span held out of the text: `\uE0F0` + its index + `\uE0F1`, so `**\`x\`**` is still bold. */
 const CODE_MARK = /\uE0F0(\d+)\uE0F1/g;
 /**
@@ -43,7 +55,9 @@ export const HARD_BREAK = '';
 
 /** The real characters behind escaped punctuation: a URL is checked as the browser will read it. */
 function unescaped(value: string): string {
-  return value.replace(ESCAPED, (char) => String.fromCharCode(char.charCodeAt(0) - 0xe000));
+  return value
+    .replace(ESCAPED, (char) => String.fromCharCode(char.charCodeAt(0) - 0xe000))
+    .replaceAll(ESCAPED_BACKTICK, '`');
 }
 
 /** A value as plain text: code spans back to their text, escapes undone. For URLs and attributes, never markup. */
@@ -309,7 +323,7 @@ export function inline(context: RenderContext, value: string): string {
   codes.length = 0;
   context.codeTexts.length = 0;
   context.held.length = 0;
-  const marked = value.replace(CODE, (_m, a: string | undefined, b: string | undefined) => {
+  const marked = protectEscapedBackticks(value).replace(CODE, (_m, a: string | undefined, b: string | undefined) => {
     const code = (a ?? b) as string;
     const replaced =
       context.transformCodeSpan === undefined ? undefined : context.transformCodeSpan(code, { ...context.transform });
@@ -322,6 +336,7 @@ export function inline(context: RenderContext, value: string): string {
   return restore(context, tags(context, prepared))
     .replace(CODE_MARK, (_m, index: string) => codes[Number(index)] ?? '')
     .replace(ESCAPED, (char) => escapeHtml(unescaped(char)))
+    .replaceAll(ESCAPED_BACKTICK, '`')
     .replaceAll(HARD_BREAK, '<br>');
 }
 
@@ -362,7 +377,7 @@ export function mapText(source: string, fn: (text: string) => string): string {
 
 /** Plain text of inline Markdown, used for heading ids and the table of contents. */
 export function plain(value: string): string {
-  return value
+  return protectEscapedBackticks(value)
     .replace(CODE, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(PLAIN_IMAGE, '$1')
     .replace(PLAIN_LINK, '$1')
@@ -372,5 +387,6 @@ export function plain(value: string): string {
     .replace(EM, (_m, a: string | undefined, b: string | undefined) => a ?? b ?? '')
     .replace(STRIKE, '$1')
     .replace(ESCAPABLE, '$1')
+    .replaceAll(ESCAPED_BACKTICK, '`')
     .replace(ENTITY, (match, hex: string | undefined, decimal: string | undefined, name: string | undefined) => decodeEntity(hex, decimal, name) ?? match);
 }
