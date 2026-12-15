@@ -7,10 +7,10 @@ const OG_PATHS = ogCards.map((card) => ogImagePath(card.path));
 const UI_LLMS_PATHS = ['/ui/llms.txt', '/ui/llms-full.txt', '/ui/AGENTS.md'] as const;
 
 /**
- * Static routes owned by the extras phase: metrics, the Open Graph images and the UI llms files.
+ * Static routes owned by the extras phase: metrics, benchmarks, the Open Graph images and the UI llms files.
  * The UI Markdown twins come from their own routes, and the root /llms.txt and /llms-full.txt are
  * build copies of scripts/build-llms.mjs, not app routes.
  */
 export function paths(): readonly string[] {
-  return ['/metrics/', ...OG_PATHS, ...UI_LLMS_PATHS];
+  return ['/metrics/', '/benchmarks/', ...OG_PATHS, ...UI_LLMS_PATHS];
 }
