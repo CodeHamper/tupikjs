@@ -647,7 +647,8 @@ app.get('/llms.txt', () => new Response('...'));
 
 - A path with an extension is fetched from the app and written as bytes at the same path, with any content type
   (`/llms.txt`, `/og/home.png`, `/docs/readme.md`).
-- A path without an extension must answer `200 text/html` and is written as `<path>/index.html`.
+- A path without an extension answering `200 text/html` is written as `<path>/index.html`; answering any other
+  content type is written as bytes at its own path, as in `/_headers`.
 - When the app has `_404`, the build also writes `404.html` by requesting an unknown path and accepting only a
   404 HTML response.
 - `StaticFile` is `{ path, file, body, contentType }`; `body` is a `string` for HTML and a `Uint8Array` for other

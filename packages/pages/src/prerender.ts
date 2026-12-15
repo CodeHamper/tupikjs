@@ -125,7 +125,10 @@ function isAssetPath(path: string): boolean {
   return /\.[^/]+$/.test(path);
 }
 
-/** Reads a 200 response as a static file: bytes at its own path for an asset, text under `index.html` for a page. */
+/**
+ * Reads a 200 response as a static file: bytes at its own path for an asset (or an extensionless non-HTML
+ * response, as in `/_headers`), text under `index.html` for a page.
+ */
 async function readStatic(response: Response, path: string, asset: boolean, htmlFiles: HtmlFiles, expectedStatus = 200): Promise<StaticFile> {
   const type = response.headers.get('content-type') ?? '';
   if (response.status !== expectedStatus) {
@@ -133,6 +136,15 @@ async function readStatic(response: Response, path: string, asset: boolean, html
     throw new Error(`pages: prerender of ${path} answered ${response.status} ${type}; expected ${expectedStatus}`);
   }
   if (asset) {
+    return {
+      path,
+      file: cleanPath(path),
+      body: new Uint8Array(await response.arrayBuffer()),
+      contentType: type || 'application/octet-stream',
+    };
+  }
+  // An extensionless path answering non-HTML is a file of its own (as in `/_headers`), not a page.
+  if (!type.includes('text/html') && expectedStatus === 200) {
     return {
       path,
       file: cleanPath(path),
