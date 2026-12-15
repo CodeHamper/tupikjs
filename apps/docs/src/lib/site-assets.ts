@@ -1,6 +1,7 @@
 import baseCss from '../styles/base.css?raw';
 import docsCss from '../styles/docs.css?raw';
 import metricsCss from '../styles/metrics.css?raw';
+import benchmarksCss from '../styles/benchmarks.css?raw';
 import landingCss from '../styles/landing.css?raw';
 import pagesHomeCss from '../styles/pages-home.css?raw';
 import examplesCardsCss from '../styles/examples-cards.css?raw';
@@ -27,6 +28,7 @@ export const SITE_CSS: Readonly<Record<string, AssetBody>> = {
   'base.css': css(baseCss),
   'docs.css': css(docsCss),
   'metrics.css': css(metricsCss),
+  'benchmarks.css': css(benchmarksCss),
   'landing.css': css(landingCss),
   'pages-home.css': css(pagesHomeCss),
   'examples.css': css(examplesCss),

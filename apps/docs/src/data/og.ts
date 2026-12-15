@@ -51,6 +51,13 @@ export const ogCards: readonly OgCard[] = [
     label: 'Metrics',
   },
   {
+    path: '/benchmarks/',
+    eyebrow: '$ node benchmarks/pages-bench/run.mjs',
+    title: 'The same site, three build tools.',
+    subtitle: 'Build times and output bytes for one 52-page site built by Tupik Pages, Astro and Next.js, with the method in the repository.',
+    label: 'Benchmarks',
+  },
+  {
     path: '/pages/',
     eyebrow: '$ npm install @tupik/pages',
     title: 'Pages that answer to the route. Secrets never reach the HTML.',
