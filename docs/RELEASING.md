@@ -75,8 +75,9 @@ Rules:
 Public version, with the level of verification of each runtime: [tupik.org/docs/support](https://tupik.org/docs/support/).
 
 Node.js **22.12+** and **24** (CI matrix) for the published packages and for the site (`apps/docs`, never
-published), which is also the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`
-(smoke-tested outside CI). Do not use Node 24-only APIs (the floor is 22.12).
+published), which is also the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`:
+the `runtime-smoke` CI job runs the `api-bun` template on Bun and the `api-workers` template on workerd (`wrangler dev
+--local`) and sends real requests to them (`scripts/templates/smoke.mjs`); the job is not a required check yet. Do not use Node 24-only APIs (the floor is 22.12).
 
 ## Release procedure (CI)
 
@@ -218,6 +219,9 @@ Required status checks (job names of `.github/workflows/ci.yml`, as GitHub shows
 - `examples (Node 22)`
 - `examples (Node 24)`
 - `changeset` (runs on pull requests only, which is where branch protection evaluates it)
+
+Not required yet: `runtime-smoke (node)`, `runtime-smoke (bun)` and `runtime-smoke (workers)`, added on 2026-12-15. The
+comment on the job in `ci.yml` has the date to make them required if they stay green.
 
 Renaming a job removes it from the protection silently; the comment at the top of `ci.yml` says so.
 

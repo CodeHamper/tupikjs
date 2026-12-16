@@ -25,6 +25,7 @@
     "llms:check": "node scripts/build-llms.mjs --check",
     "templates:sync": "node scripts/templates/sync.mjs",
     "templates:check": "node scripts/templates/sync.mjs --check",
+    "test:smoke": "node --test scripts/templates/smoke.test.mjs",
     "test:llms": "node --test scripts/build-llms.test.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version",
