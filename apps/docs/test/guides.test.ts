@@ -105,6 +105,39 @@ describe('content guides', () => {
     expect(count('data-parity="untested"')).toBe(cells.filter((result) => result === 'untested').length);
   });
 
+  it('marks the @tupik/pages version each Markdown option arrived in', async () => {
+    const html = await (await get('/docs/markdown/')).text();
+    const since = (option: string, version: string) => `<td><code>${option}</code></td><td>${version}</td>`;
+    expect(html).toContain(since('html', '0.2.7'));
+    expect(html).toContain(since('slugs', '0.2.7'));
+    expect(html).toContain(since('highlight', '0.2.8'));
+    expect(html).toContain(since('headingIds', '0.1.0'));
+    expect(html).toContain(since('smartypants', '0.3.0'));
+    expect(html).toContain(since('transformInline', '0.3.0'));
+    expect(html).toContain('<td><code>transformInline</code> context</td><td>0.4.0</td>');
+    expect(html).toContain(since('transformCodeSpan', '0.6.0'));
+    expect(html).toContain('<td><code>path</code> / <code>slug</code></td><td>0.4.0</td>');
+  });
+
+  it('marks the @tupik/pages version each Vite plugin option arrived in', async () => {
+    const html = await (await get('/docs/pages/')).text();
+    const since = (option: string, version: string) => `<td><code>${option}</code></td><td>${version}</td>`;
+    for (const [option, version] of [
+      ['prerenderConcurrency', '0.5.0'],
+      ['renderMemo', '0.5.0'],
+      ['reactCompat', '0.5.0'],
+      ['routeTypes', '0.5.0'],
+      ['audit', '0.6.0'],
+      ['budgets', '0.6.0'],
+      ['checkLinks', '0.7.0'],
+      ['llms', '0.7.0'],
+      ['preloadIslands', '0.7.0'],
+    ] as const) {
+      expect(html).toContain(since(option, version));
+    }
+    expect(html).toContain('<code>static</code> (0.6.0)');
+  });
+
   it('dates the migration notes by the release that shipped them', async () => {
     const html = await (await get('/docs/migration/')).text();
     expect(html).not.toContain('release that follows 0.4.0');
