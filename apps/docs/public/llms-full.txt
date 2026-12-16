@@ -4155,6 +4155,9 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - A patch release (0.2.1 to 0.2.2) never breaks a documented API.
 - A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
 - Version 1.0 comes when `createPages`, `definePage` and `defineCollection` are stable. From then on their options and return types change only in a major release.
+- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](api-surface.json) and
+  checked in CI after the build (`pnpm pages:surface`). A pull request that adds, renames or removes an export updates
+  the snapshot on purpose, in the same pull request (`pnpm pages:surface:update`), so the change is seen in review.
 
 ## License
 

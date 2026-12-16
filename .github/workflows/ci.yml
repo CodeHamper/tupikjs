@@ -76,6 +76,9 @@ jobs:
         run: pnpm templates:check
       - run: pnpm typecheck
       - run: pnpm build
+      # Reads packages/pages/dist, so it runs after the build. An intended change refreshes the snapshot in the same PR.
+      - name: Pages public surface matches packages/pages/api-surface.json
+        run: node --test scripts/check-pages-surface.test.mjs && node scripts/check-pages-surface.mjs --check
       # One run, with the coverage thresholds of vitest.config.ts (the suite is not run twice).
       - name: Tests with coverage
         run: pnpm test:coverage
