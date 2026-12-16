@@ -8,6 +8,7 @@ import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
 import { byteLimit } from './limits.js';
+import { drainOnSignals, shutdownTimeoutOf } from './shutdown.js';
 import { BODYLESS_METHODS, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
 import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
 import type { LiveWebSocket } from './websocket.js';
@@ -62,6 +63,15 @@ export interface ServeOptions extends ClusterOptions {
    * `'upgrade'` listener is attached to the server (e.g. the `ws` library).
    */
   webSocket?: boolean;
+  /**
+   * Drain on `SIGTERM`/`SIGINT`: stop accepting connections, let requests in
+   * flight finish (up to `shutdownTimeout`, then drop them), close the server
+   * and end the process with the same signal, unless the application has its
+   * own listener for it. A second signal ends the process at once. The
+   * listeners are removed when the server closes. Default true; with
+   * `workers`, the primary process handles the signals instead.
+   */
+  gracefulShutdown?: boolean;
 }
 
 export interface ToWebRequestOptions {
@@ -106,13 +116,14 @@ export function serve(app: NodeApp, options?: ServeOptions): Server;
 export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeCluster {
   // Validated up front: a bad limit fails at startup instead of on every request (or not at all).
   bodyLimitOf(options);
+  const shutdownTimeout = shutdownTimeoutOf(options.shutdownTimeout);
   const hostname = options.hostname ?? '127.0.0.1';
   const port = options.port ?? 0;
   const clustered = options.workers !== undefined;
   const reusePort = clustered && (options.reusePort ?? reusePortSupported());
   if (clustered && cluster.isPrimary) {
     const count = workerCount(options.workers ?? 1);
-    return serveCluster(count, { port, hostname, reusePort, shutdownTimeout: options.shutdownTimeout ?? 10_000 });
+    return serveCluster(count, { port, hostname, reusePort, shutdownTimeout });
   }
   const server = createServer((req, res) => {
     void handleRequest(app, req, res, options);
@@ -122,6 +133,7 @@ export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeC
   if (options.keepAliveTimeout !== undefined) server.keepAliveTimeout = options.keepAliveTimeout;
   if (options.webSocket !== false) acceptUpgrades(server, app, options);
   if (clustered) joinCluster(server);
+  else if (options.gracefulShutdown !== false) drainOnSignals(server, shutdownTimeout);
   // `exclusive`: each worker owns its SO_REUSEPORT socket instead of the primary's shared one.
   server.listen(reusePort ? { port: workerPort(port), host: hostname, reusePort, exclusive: true } : { port: workerPort(port), host: hostname });
   return server;

@@ -75,7 +75,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 
 | Export | Purpose |
 | --- | --- |
-| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket? })` | Starts a `node:http` server; returns the `Server` |
+| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server; returns the `Server` |
 | `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
@@ -87,6 +87,22 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
+
+## Graceful shutdown
+
+On `SIGTERM` or `SIGINT`, `serve` stops accepting connections, lets the requests in flight finish and closes each
+keep-alive socket as soon as it is idle (a plain `server.close()` waits for `keepAliveTimeout` on the sockets that
+were busy). Open WebSockets get a 1001 close.
+
+- `shutdownTimeout` (ms, default 10 000) bounds the wait; what is still running after it is dropped. It must be a
+  number `>= 0` (`Infinity` waits without a limit); `NaN` or a negative value throws a `RangeError` at startup.
+- When the servers of the process are drained, the process ends with the same signal, as it would without a listener,
+  even if timers or connection pools are still open. If your code has its own listener for the signal, it decides when
+  to exit and nothing is sent.
+- A second signal while draining ends the process at once.
+- The listeners (one per signal, shared by every server of the process) are removed when the server closes.
+- `gracefulShutdown: false` registers nothing. With `workers`, the primary process handles the signals and the option
+  does not apply.
 
 ## License
 

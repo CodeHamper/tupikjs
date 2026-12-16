@@ -116,6 +116,32 @@ export default defineFrameworkDocPage({
       />
       <CodeBlock code={workersCode} label="server.ts" />
 
+      <h2>
+        <T en="Graceful shutdown" pt="Encerramento gracioso" />
+      </h2>
+      <P
+        en={
+          <>
+            On <code>SIGTERM</code> or <code>SIGINT</code>, <code>serve</code> stops accepting connections, lets the
+            requests in flight finish and closes each keep-alive socket as soon as it is idle. What is still running
+            after <code>shutdownTimeout</code> (10 s) is dropped. The process then ends with the same signal, unless
+            your code has its own listener for it, which then decides when to exit. A second signal ends the process
+            at once. <code>gracefulShutdown: false</code> turns this off, and the listeners are removed when the
+            server closes.
+          </>
+        }
+        pt={
+          <>
+            Ao receber <code>SIGTERM</code> ou <code>SIGINT</code>, o <code>serve</code> para de aceitar conexões,
+            deixa as requisições em andamento terminarem e fecha cada socket keep-alive assim que fica ocioso. O que
+            ainda estiver rodando depois de <code>shutdownTimeout</code> (10 s) é derrubado. Em seguida o processo
+            termina com o mesmo sinal, a não ser que o seu código tenha o próprio listener para ele, que então decide
+            quando sair. Um segundo sinal encerra o processo na hora. <code>gracefulShutdown: false</code> desliga
+            esse comportamento, e os listeners são removidos quando o servidor fecha.
+          </>
+        }
+      />
+
       <NodeWebSocketSection />
 
       <h2>Fast-path</h2>
