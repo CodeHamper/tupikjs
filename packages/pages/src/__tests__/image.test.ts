@@ -1,8 +1,9 @@
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import { describe, expect, it } from 'vitest';
-import { cloudflareImages, Image, queryLoader } from '../image.js';
-import type { ImageProps } from '../image.js';
+import { cloudflareImages, fromManifest, Image, queryLoader } from '../image.js';
+import type { ImageManifest, ImageProps } from '../image.js';
+import type { ImageManifest as BuildImageManifest } from '../images.js';
 
 const base: ImageProps = { src: '/a.jpg', alt: 'A cat', width: 640, height: 480 };
 const render = (props: Partial<ImageProps>): string => renderToString(h(Image, { ...base, ...props }));
@@ -69,5 +70,78 @@ describe('loaders', () => {
   it('queryLoader adds the width and keeps existing queries and fragments', () => {
     expect(queryLoader()('/a.jpg', 320)).toBe('/a.jpg?w=320');
     expect(queryLoader('width')('/a.jpg?v=2#x', 320)).toBe('/a.jpg?v=2&width=320#x');
+  });
+});
+
+// The shape `virtual:tupik-pages/images` default-exports, as `imageManifest` writes it.
+const manifest: ImageManifest = {
+  '/img/hero.png': {
+    width: 1200,
+    height: 600,
+    srcset: '/_tupik-images/img/hero-480w.png 480w, /_tupik-images/img/hero-960w.png 960w, /img/hero.png 1200w',
+  },
+  '/img/logo.svg': { width: 64, height: 64 },
+  '/img/my%20photo.jpg': { width: 800, height: 533, srcset: '/_tupik-images/img/my%20photo-480w.jpg 480w, /img/my%20photo.jpg 800w' },
+};
+
+describe('Image with the images manifest', () => {
+  const image = fromManifest(manifest);
+
+  it('writes the srcset of the manifest as it is, with its size and the sizes prop', () => {
+    const html = renderToString(h(Image, { ...image('/img/hero.png'), alt: 'Hero', sizes: '100vw' }));
+
+    expect(html).toBe(
+      '<img src="/img/hero.png" alt="Hero" width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, /_tupik-images/img/hero-960w.png 960w, /img/hero.png 1200w" sizes="100vw" loading="lazy" decoding="async"/>',
+    );
+  });
+
+  it('gives src, width, height and srcset, and no srcset when the entry has none', () => {
+    expect(image('/img/hero.png')).toEqual({ src: '/img/hero.png', ...manifest['/img/hero.png'] });
+    expect(image('/img/logo.svg')).toEqual({ src: '/img/logo.svg', width: 64, height: 64 });
+    const html = renderToString(h(Image, { ...image('/img/logo.svg'), alt: 'Logo', sizes: '64px' }));
+    expect(html).toBe('<img src="/img/logo.svg" alt="Logo" width="64" height="64" loading="lazy" decoding="async"/>');
+  });
+
+  it('takes the key as the manifest writes it, percent-encoded', () => {
+    expect(renderToString(h(Image, { ...image('/img/my%20photo.jpg'), alt: 'Me' }))).toContain(
+      'srcset="/_tupik-images/img/my%20photo-480w.jpg 480w, /img/my%20photo.jpg 800w"',
+    );
+  });
+
+  it('throws naming the key and some known keys when the image is not in the manifest', () => {
+    expect(() => image('/img/missing.png')).toThrow(
+      'Image: "/img/missing.png" is not in the images manifest (keys are site paths such as "/img/hero.png", "/img/logo.svg", "/img/my%20photo.jpg")',
+    );
+    expect(() => fromManifest({})('/a.png')).toThrow('Image: "/a.png" is not in the images manifest (it is empty)');
+  });
+
+  it('accepts the manifest type of @tupik/pages/images', () => {
+    const built: BuildImageManifest = manifest;
+    expect(fromManifest(built)('/img/logo.svg').width).toBe(64);
+  });
+});
+
+describe('Image srcset prop', () => {
+  it('writes a ready srcset with sizes', () => {
+    expect(render({ srcset: '/a-320.jpg 320w, /a.jpg 640w', sizes: '50vw' })).toBe(
+      '<img src="/a.jpg" alt="A cat" width="640" height="480" srcset="/a-320.jpg 320w, /a.jpg 640w" sizes="50vw" loading="lazy" decoding="async"/>',
+    );
+  });
+
+  it('keeps sizes out without a srcset, as before', () => {
+    expect(render({ sizes: '50vw' })).toBe('<img src="/a.jpg" alt="A cat" width="640" height="480" loading="lazy" decoding="async"/>');
+  });
+
+  it('refuses srcset together with widths', () => {
+    expect(() => render({ srcset: '/a.jpg 640w', widths: [320], loader: queryLoader() })).toThrow('either `srcset` or `widths`');
+  });
+
+  it('refuses an empty candidate', () => {
+    expect(() => render({ srcset: '' })).toThrow('`srcset` has an empty candidate');
+    expect(() => render({ srcset: '/a.jpg 640w,' })).toThrow('`srcset` has an empty candidate');
+  });
+
+  it('refuses a candidate URL that could run script', () => {
+    expect(() => render({ srcset: '/a.jpg 320w, javascript:alert(1) 640w' })).toThrow('refusing unsafe src');
   });
 });

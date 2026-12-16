@@ -2,15 +2,10 @@ import { mkdir, readdir, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
-/** What the manifest holds for one image: its intrinsic size, and a `srcset` when narrower files were written. */
-export interface ImageSize {
-  readonly width: number;
-  readonly height: number;
-  readonly srcset?: string;
-}
+import type { ImageManifest, ImageSize } from './image.js';
 
-/** Image URL to its size, sorted by URL. Plain JSON: the build computes it, the app only reads it. */
-export type ImageManifest = Readonly<Record<string, ImageSize>>;
+// Declared next to `Image`, which reads them at runtime through `fromManifest`; this build-only entry keeps exporting them.
+export type { ImageManifest, ImageSize };
 
 /** The part of an image pipeline this module uses; `sharp` fits it. */
 export interface SharpImage {
