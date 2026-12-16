@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { contentGuides } from '@site-data/content';
 import { docs, docsIndexMeta } from '@site-data/docs';
+import { runtimeParity } from '@site-data/content/runtime-parity.generated';
 import { createSite } from '../src/site.js';
 import docsIndexPage from '../src/pages/docs/index.js';
 import docsPage from '../src/pages/docs/[...path].js';
@@ -85,6 +86,23 @@ describe('content guides', () => {
       expect(html).toContain(runtime);
     }
     expect(html).toContain('href="https://github.com/CodeHamper/tupikjs/security/advisories/new"');
+  });
+
+  it('renders the runtime parity table from the generated smoke results', async () => {
+    const html = await (await get('/docs/support/')).text();
+    expect(html).toContain('Runtime parity');
+    expect(html).toContain('Paridade entre runtimes');
+    expect(html).toContain(runtimeParity.recordedOn);
+    for (const runtime of runtimeParity.runtimes) {
+      expect(html).toContain(runtime.version ?? runtime.name);
+      if (runtime.template) expect(html).toContain(`<code>${runtime.template}</code>`);
+    }
+    for (const item of runtimeParity.cases) expect(html).toContain(item.label.en);
+    const cells = runtimeParity.runtimes.flatMap((runtime) => runtime.results);
+    const count = (marker: string) => html.split(marker).length - 1;
+    expect(count('data-parity="ok"')).toBe(cells.filter((result) => result === 'ok').length);
+    expect(count('data-parity="failed"')).toBe(cells.filter((result) => result === 'failed').length);
+    expect(count('data-parity="untested"')).toBe(cells.filter((result) => result === 'untested').length);
   });
 
   it('dates the migration notes by the release that shipped them', async () => {

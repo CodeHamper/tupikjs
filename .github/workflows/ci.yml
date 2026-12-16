@@ -68,6 +68,9 @@ jobs:
       # Before the build: the docs build regenerates llms.txt, so checking after it would always pass.
       - name: llms.txt is up to date
         run: pnpm llms:check && pnpm test:llms
+      # The runtime parity table of /docs/support/ is generated from scripts/templates/smoke-results.json.
+      - name: Runtime parity table is up to date
+        run: node scripts/templates/smoke-table.mjs --check && pnpm test:smoke
       # The generator builds create-tupik, so this check compares against the CLI source in this commit.
       - name: Templates are up to date
         run: pnpm templates:check

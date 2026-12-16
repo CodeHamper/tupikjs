@@ -1,5 +1,6 @@
 import { l } from '../i18n';
-import { list, note, p, section, table, type ContentGuide, type GuideSection } from '../guide-blocks';
+import { list, note, p, section, table, type Cell, type ContentGuide, type GuideSection } from '../guide-blocks';
+import { runtimeParity, type ParityResult } from './runtime-parity.generated';
 
 /**
  * Política pública de suporte e estabilidade. Fonte das regras: docs/RELEASING.md (1.x e mecânica de release),
@@ -98,17 +99,17 @@ const runtimes = section(
     [
       l('Node.js 22.12+ and 24', 'Node.js 22.12+ e 24'),
       '<code>@tupik/node</code>',
-      l('Supported. The whole test suite, with coverage thresholds, and the example apps run in CI on Node 22 and 24 for every push. 22.12 is the floor of <code>engines</code>.', 'Suportado. A suíte de testes inteira, com limites de cobertura, e os apps de exemplo rodam no CI em Node 22 e 24 a cada push. 22.12 é o piso do <code>engines</code>.'),
+      l('Supported. The whole test suite, with coverage thresholds, and the example apps run in CI on Node 22 and 24 for every push, and the <code>api-node</code> template answers the smoke cases below. 22.12 is the floor of <code>engines</code>.', 'Suportado. A suíte de testes inteira, com limites de cobertura, e os apps de exemplo rodam no CI em Node 22 e 24 a cada push, e o template <code>api-node</code> responde aos casos de smoke abaixo. 22.12 é o piso do <code>engines</code>.'),
     ],
     [
       'Bun',
       '<code>@tupik/bun</code>',
-      l('Supported. Smoke-tested by hand, outside CI.', 'Suportado. Smoke test manual, fora do CI.'),
+      l('Supported. On every push, CI starts the <code>api-bun</code> template with <code>bun run</code> and sends it the smoke cases below. That job is not a required check yet.', 'Suportado. A cada push, o CI sobe o template <code>api-bun</code> com <code>bun run</code> e envia a ele os casos de smoke abaixo. Esse job ainda não é obrigatório.'),
     ],
     [
       'Cloudflare Workers',
       '<code>@tupik/edge</code>',
-      l('Supported. Runs in production; smoke-tested by hand, outside CI.', 'Suportado. Roda em produção; smoke test manual, fora do CI.'),
+      l('Supported. Runs in production. On every push, CI starts the <code>api-workers</code> template on workerd, the Workers runtime, with <code>wrangler dev --local</code> and sends it the smoke cases below; that job is not a required check yet. The deployed platform itself is checked by hand.', 'Suportado. Roda em produção. A cada push, o CI sobe o template <code>api-workers</code> no workerd, o runtime do Workers, com <code>wrangler dev --local</code> e envia a ele os casos de smoke abaixo; esse job ainda não é obrigatório. A plataforma publicada em si é conferida à mão.'),
     ],
     [
       'Deno',
@@ -132,6 +133,37 @@ const runtimes = section(
   ),
 );
 
+const PARITY_TEXT: Record<ParityResult, { en: string; pt: string }> = {
+  ok: { en: 'ok', pt: 'ok' },
+  failed: { en: 'failed', pt: 'falhou' },
+  untested: { en: 'not tested', pt: 'não testado' },
+};
+
+/** One result cell; the text of both languages sits inside one marker so each cell is counted once. */
+function parityCell(result: ParityResult): Cell {
+  const text = PARITY_TEXT[result];
+  return `<span data-parity="${result}"><span lang="en">${text.en}</span><span lang="pt-BR">${text.pt}</span></span>`;
+}
+
+/** Tabela gerada de scripts/templates/smoke-results.json por scripts/templates/smoke-table.mjs; nada aqui é digitado à mão. */
+const parity = section(
+  l('Runtime parity', 'Paridade entre runtimes'),
+  p(
+    `The same smoke cases, sent to the API templates running on each runtime, as last recorded on ${runtimeParity.recordedOn}. The table is generated from the committed results (<code>scripts/templates/smoke-results.json</code>); a runtime with no smoke run shows <em>not tested</em>.`,
+    `Os mesmos casos de smoke, enviados aos templates de API rodando em cada runtime, como registrados por último em ${runtimeParity.recordedOn}. A tabela é gerada dos resultados versionados (<code>scripts/templates/smoke-results.json</code>); um runtime sem execução de smoke aparece como <em>não testado</em>.`,
+  ),
+  table(
+    l('Smoke cases per runtime', 'Casos de smoke por runtime'),
+    [l('Runtime', 'Runtime'), ...runtimeParity.cases.map((item) => l(item.label.en, item.label.pt))],
+    runtimeParity.runtimes.map((runtime): readonly Cell[] => [
+      runtime.template === null
+        ? runtime.name
+        : `${runtime.name}<br><small>${runtime.version ?? ''} · <code>${runtime.template}</code></small>`,
+      ...runtime.results.map(parityCell),
+    ]),
+  ),
+);
+
 const releases = section(
   l('Releases and where to report', 'Versões e onde reportar'),
   list(
@@ -150,8 +182,8 @@ const releases = section(
   ),
 );
 
-/** Seções da página de suporte; a tabela de paridade de runtimes entra depois de `runtimes`. */
-const sections: readonly GuideSection[] = [core, zeroX, runtimes, releases];
+/** Seções da página de suporte, na ordem da página. */
+const sections: readonly GuideSection[] = [core, zeroX, runtimes, parity, releases];
 
 export const supportGuide: ContentGuide = {
   slug: 'support',
