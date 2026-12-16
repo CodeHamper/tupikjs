@@ -41,6 +41,11 @@ fails until they are updated in the same commit.
 
 ## Semver policy (1.x)
 
+The public policy is the support and stability page of the site, [tupik.org/docs/support](https://tupik.org/docs/support/)
+(source: `apps/docs/src/data/content/support.ts`): semver for 1.x, the rules for the packages on 0.x, the runtime matrix
+and where to report. It is the source for users; this section and "Supported runtimes" below restate it for
+maintainers. A change to either one updates the page in the same pull request.
+
 Tupik has been stable since `1.0.0` (2026-12-02). Caret ranges (`^1.0.0`) accept every `1.x` release, so a minor or a
 patch must never break a consumer:
 
@@ -66,6 +71,8 @@ Rules:
    (`pnpm contract:snapshot`) in the same PR.
 
 ## Supported runtimes
+
+Public version, with the level of verification of each runtime: [tupik.org/docs/support](https://tupik.org/docs/support/).
 
 Node.js **22.12+** and **24** (CI matrix) for the published packages and for the site (`apps/docs`, never
 published), which is also the root `engines` floor. Bun and Cloudflare Workers through `@tupik/bun` / `@tupik/edge`

@@ -74,6 +74,25 @@ describe('content guides', () => {
     expect(html).toContain('transformInline');
     expect(html).toContain('Educa aspas, travessões e reticências na prosa');
   });
+
+  it('publishes the support policy in the reference group, with the 0.x rules and the runtime matrix', async () => {
+    expect(docs.find((entry) => entry.slug === 'support')?.section).toBe('reference');
+    const html = await (await get('/docs/support/')).text();
+    expect(html).toContain('Core packages: semver on 1.x');
+    expect(html).toContain('Pacotes ainda na 0.x');
+    expect(html).toContain('<strong>A minor (0.7 to 0.8) may break.</strong>');
+    for (const runtime of ['Node.js 22.12+ and 24', 'Bun', 'Cloudflare Workers', 'Deno', 'Fastly Compute']) {
+      expect(html).toContain(runtime);
+    }
+    expect(html).toContain('href="https://github.com/CodeHamper/tupikjs/security/advisories/new"');
+  });
+
+  it('dates the migration notes by the release that shipped them', async () => {
+    const html = await (await get('/docs/migration/')).text();
+    expect(html).not.toContain('release that follows 0.4.0');
+    expect(html).toContain('arrived in <code>@tupik/pages</code> 0.3.0');
+    expect(html).toContain('arrived in 0.5.0');
+  });
 });
 
 describe('guides static routes', () => {
