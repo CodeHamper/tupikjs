@@ -2266,7 +2266,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup; presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay; 422 on a different body or query string, 409 while running; `principal` may be async |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
@@ -2442,7 +2442,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 
 | Export | Purpose |
 | --- | --- |
-| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket? })` | Starts a `node:http` server; returns the `Server` |
+| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server; returns the `Server` |
 | `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
@@ -2454,6 +2454,22 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
+
+## Graceful shutdown
+
+On `SIGTERM` or `SIGINT`, `serve` stops accepting connections, lets the requests in flight finish and closes each
+keep-alive socket as soon as it is idle (a plain `server.close()` waits for `keepAliveTimeout` on the sockets that
+were busy). Open WebSockets get a 1001 close.
+
+- `shutdownTimeout` (ms, default 10 000) bounds the wait; what is still running after it is dropped. It must be a
+  number `>= 0` (`Infinity` waits without a limit); `NaN` or a negative value throws a `RangeError` at startup.
+- When the servers of the process are drained, the process ends with the same signal, as it would without a listener,
+  even if timers or connection pools are still open. If your code has its own listener for the signal, it decides when
+  to exit and nothing is sent.
+- A second signal while draining ends the process at once.
+- The listeners (one per signal, shared by every server of the process) are removed when the server closes.
+- `gracefulShutdown: false` registers nothing. With `workers`, the primary process handles the signals and the option
+  does not apply.
 
 ## License
 
@@ -4552,6 +4568,8 @@ await t.close();
 | `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
 | `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--format json`) |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
+| `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
+| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
 
 ### Authorization tests and fuzzing
 
@@ -4583,6 +4601,36 @@ otherwise; body-shape and prototype-pollution attacks always run, the rest is sa
 answers 403 on writes before `access` gives its 401. With it, the generated tests, the fuzzer and `tupik-fuzz --principals`
 (`{ owner, other, anonymous? }` in the JSON file) send those values and still check for the 401. A principal's values
 win over a fixture's.
+
+### Contract suites for adapters
+
+When you write an adapter for one of the storage interfaces (over Redis, a SQL table, a remote key/value service),
+run the contract against it. Each function returns cases to register with your test runner; a case creates its own
+adapter and rejects with a message that names the rule and what the adapter answered.
+
+```ts
+import { storageContract, ttlStoreContract } from '@tupik/testing';
+
+// The adapter takes a clock: expiry is checked without waiting.
+for (const c of storageContract({ create: (now) => new MyStorage({ now }) })) it(c.name, c.run);
+
+// The backend has its own clock: really wait, with a short TTL.
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 200 })) it(c.name, c.run);
+```
+
+- `create(now)` must return a new, empty adapter each time (a fresh table, a unique key prefix).
+- `ttlMs` (default 1000) is an even integer `>= 2`; a case lets `1.5 * ttlMs` pass at most, and checks entries at half
+  the TTL and after it, never at the exact instant of expiry.
+- `storageContract`: a missing key reads as `undefined`, values come back equal, `delete` answers whether a live
+  entry was removed, an entry without `ttlMs` does not expire, one with `ttlMs` does, `set` replaces the expiry along
+  with the value, `clear` empties the storage, and `keys()` (when the adapter has it) lists live keys by prefix.
+- `ttlStoreContract`: `add` stores only on an absent or expired key, answers whether it stored and neither replaces
+  nor extends a live value; `set` replaces the value and starts a new TTL; `delete` on a missing key is not an error;
+  several concurrent `add` calls for one key have exactly one winner. `atomicAdd: false` leaves that last case out for
+  a backend without a conditional write: such a store can run a request twice under `idempotency`.
+
+The package describes the interfaces structurally and does not depend on the packages that define them.
 
 ## License
 
