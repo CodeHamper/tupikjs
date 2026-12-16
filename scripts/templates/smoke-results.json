@@ -1,0 +1,100 @@
+{
+  "recordedOn": "2026-12-15",
+  "versions": {
+    "node": "Node.js 24.21.0",
+    "bun": "Bun 1.4.5",
+    "workers": "workerd 1.20261208.1 (wrangler 4.173.1)"
+  },
+  "results": [
+    {
+      "runtime": "node",
+      "case": "root",
+      "ok": true
+    },
+    {
+      "runtime": "node",
+      "case": "param",
+      "ok": true
+    },
+    {
+      "runtime": "node",
+      "case": "param-encoded",
+      "ok": true
+    },
+    {
+      "runtime": "node",
+      "case": "not-found",
+      "ok": true
+    },
+    {
+      "runtime": "node",
+      "case": "method-not-allowed",
+      "ok": true
+    },
+    {
+      "runtime": "node",
+      "case": "unauthenticated",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "root",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "param",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "param-encoded",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "not-found",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "method-not-allowed",
+      "ok": true
+    },
+    {
+      "runtime": "bun",
+      "case": "unauthenticated",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "root",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "param",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "param-encoded",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "not-found",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "method-not-allowed",
+      "ok": true
+    },
+    {
+      "runtime": "workers",
+      "case": "unauthenticated",
+      "ok": true
+    }
+  ]
+}

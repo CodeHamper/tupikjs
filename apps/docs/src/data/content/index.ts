@@ -6,6 +6,7 @@ import { packagesGuides } from './packages';
 import { pagesGuides } from './pages';
 import { recipesGuides } from './recipes';
 import { securityGuides } from './security';
+import { supportGuide } from './support';
 
 /** Todos os guias escritos como dados, servidos pelas rotas de /docs. */
-export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides];
+export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides, supportGuide];

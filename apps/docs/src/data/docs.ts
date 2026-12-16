@@ -298,6 +298,10 @@ export const docs: readonly DocPage[] = [
     'Public exports of every @tupik/* package, read from each src/index.ts.',
     'Exports públicos de todos os pacotes @tupik/*, lidos de cada src/index.ts.',
   )),
+  page('reference', 2, 'support', l('Support and stability', 'Suporte e estabilidade'), l(
+    'Semver for the 1.x core, the rules for packages on 0.x, the runtimes and how each is verified, releases and where to report.',
+    'Semver para o núcleo 1.x, as regras dos pacotes na 0.x, os runtimes e como cada um é verificado, versões e onde reportar.',
+  )),
 ];
 
 /** Entradas de topo do footer; filhos de middleware usam footer: false. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { contentGuides } from '@site-data/content';
 import { docs, docsIndexMeta } from '@site-data/docs';
+import { runtimeParity } from '@site-data/content/runtime-parity.generated';
 import { createSite } from '../src/site.js';
 import docsIndexPage from '../src/pages/docs/index.js';
 import docsPage from '../src/pages/docs/[...path].js';
@@ -73,6 +74,75 @@ describe('content guides', () => {
     expect(html).toContain('smartypants');
     expect(html).toContain('transformInline');
     expect(html).toContain('Educa aspas, travessões e reticências na prosa');
+  });
+
+  it('publishes the support policy in the reference group, with the 0.x rules and the runtime matrix', async () => {
+    expect(docs.find((entry) => entry.slug === 'support')?.section).toBe('reference');
+    const html = await (await get('/docs/support/')).text();
+    expect(html).toContain('Core packages: semver on 1.x');
+    expect(html).toContain('Pacotes ainda na 0.x');
+    expect(html).toContain('<strong>A minor (0.7 to 0.8) may break.</strong>');
+    for (const runtime of ['Node.js 22.12+ and 24', 'Bun', 'Cloudflare Workers', 'Deno', 'Fastly Compute']) {
+      expect(html).toContain(runtime);
+    }
+    expect(html).toContain('href="https://github.com/CodeHamper/tupikjs/security/advisories/new"');
+  });
+
+  it('renders the runtime parity table from the generated smoke results', async () => {
+    const html = await (await get('/docs/support/')).text();
+    expect(html).toContain('Runtime parity');
+    expect(html).toContain('Paridade entre runtimes');
+    expect(html).toContain(runtimeParity.recordedOn);
+    for (const runtime of runtimeParity.runtimes) {
+      expect(html).toContain(runtime.version ?? runtime.name);
+      if (runtime.template) expect(html).toContain(`<code>${runtime.template}</code>`);
+    }
+    for (const item of runtimeParity.cases) expect(html).toContain(item.label.en);
+    const cells = runtimeParity.runtimes.flatMap((runtime) => runtime.results);
+    const count = (marker: string) => html.split(marker).length - 1;
+    expect(count('data-parity="ok"')).toBe(cells.filter((result) => result === 'ok').length);
+    expect(count('data-parity="failed"')).toBe(cells.filter((result) => result === 'failed').length);
+    expect(count('data-parity="untested"')).toBe(cells.filter((result) => result === 'untested').length);
+  });
+
+  it('marks the @tupik/pages version each Markdown option arrived in', async () => {
+    const html = await (await get('/docs/markdown/')).text();
+    const since = (option: string, version: string) => `<td><code>${option}</code></td><td>${version}</td>`;
+    expect(html).toContain(since('html', '0.2.7'));
+    expect(html).toContain(since('slugs', '0.2.7'));
+    expect(html).toContain(since('highlight', '0.2.8'));
+    expect(html).toContain(since('headingIds', '0.1.0'));
+    expect(html).toContain(since('smartypants', '0.3.0'));
+    expect(html).toContain(since('transformInline', '0.3.0'));
+    expect(html).toContain('<td><code>transformInline</code> context</td><td>0.4.0</td>');
+    expect(html).toContain(since('transformCodeSpan', '0.6.0'));
+    expect(html).toContain('<td><code>path</code> / <code>slug</code></td><td>0.4.0</td>');
+  });
+
+  it('marks the @tupik/pages version each Vite plugin option arrived in', async () => {
+    const html = await (await get('/docs/pages/')).text();
+    const since = (option: string, version: string) => `<td><code>${option}</code></td><td>${version}</td>`;
+    for (const [option, version] of [
+      ['prerenderConcurrency', '0.5.0'],
+      ['renderMemo', '0.5.0'],
+      ['reactCompat', '0.5.0'],
+      ['routeTypes', '0.5.0'],
+      ['audit', '0.6.0'],
+      ['budgets', '0.6.0'],
+      ['checkLinks', '0.7.0'],
+      ['llms', '0.7.0'],
+      ['preloadIslands', '0.7.0'],
+    ] as const) {
+      expect(html).toContain(since(option, version));
+    }
+    expect(html).toContain('<code>static</code> (0.6.0)');
+  });
+
+  it('dates the migration notes by the release that shipped them', async () => {
+    const html = await (await get('/docs/migration/')).text();
+    expect(html).not.toContain('release that follows 0.4.0');
+    expect(html).toContain('arrived in <code>@tupik/pages</code> 0.3.0');
+    expect(html).toContain('arrived in 0.5.0');
   });
 });
 

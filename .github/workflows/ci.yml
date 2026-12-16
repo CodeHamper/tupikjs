@@ -68,11 +68,17 @@ jobs:
       # Before the build: the docs build regenerates llms.txt, so checking after it would always pass.
       - name: llms.txt is up to date
         run: pnpm llms:check && pnpm test:llms
+      # The runtime parity table of /docs/support/ is generated from scripts/templates/smoke-results.json.
+      - name: Runtime parity table is up to date
+        run: node scripts/templates/smoke-table.mjs --check && pnpm test:smoke
       # The generator builds create-tupik, so this check compares against the CLI source in this commit.
       - name: Templates are up to date
         run: pnpm templates:check
       - run: pnpm typecheck
       - run: pnpm build
+      # Reads packages/pages/dist, so it runs after the build. An intended change refreshes the snapshot in the same PR.
+      - name: Pages public surface matches packages/pages/api-surface.json
+        run: node --test scripts/check-pages-surface.test.mjs && node scripts/check-pages-surface.mjs --check
       # One run, with the coverage thresholds of vitest.config.ts (the suite is not run twice).
       - name: Tests with coverage
         run: pnpm test:coverage
@@ -248,3 +254,75 @@ jobs:
           npm install --no-audit --no-fund
           npm run typecheck --if-present
           npm run build --if-present
+
+  runtime-smoke:
+    # Runs the API templates on their own runtimes and sends real requests to them (scripts/templates/smoke.mjs):
+    # GET /, a route parameter (plain and percent-encoded), 404, 405 with Allow, and 401 on an authenticated route.
+    # Any failed case fails the job. The results are uploaded as smoke-<runtime>.json, [{ runtime, case, ok, detail? }].
+    # NOT a required check yet (started 2026-12-15): add `runtime-smoke (bun)`, `runtime-smoke (workers)` and
+    # `runtime-smoke (node)` to the branch protection of main (docs/RELEASING.md) on 2026-12-29 if it stayed green.
+    name: runtime-smoke (${{ matrix.runtime }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runtime: node
+            template: api-node
+            base: http://127.0.0.1:3000
+            # The template's `start` script: node dist/index.js after `npm run build`.
+            serve: node dist/index.js
+          - runtime: bun
+            template: api-bun
+            base: http://127.0.0.1:3000
+            # The template's `start` script.
+            serve: bun run src/index.ts
+          - runtime: workers
+            template: api-workers
+            # wrangler.jsonc sets no dev port, so wrangler dev listens on its default, 8787. Local mode runs workerd.
+            base: http://127.0.0.1:8787
+            serve: npx wrangler dev --local --ip 127.0.0.1 --port 8787
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      # Bun from its npm package at an exact version, the one @types/bun of the template follows.
+      - name: Install Bun
+        if: matrix.runtime == 'bun'
+        run: npm install -g bun@1.4.5 && bun --version
+      - name: Smoke script self-test
+        run: node --test scripts/templates/smoke.test.mjs
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter="./packages/*"
+      # Same as the templates job: the template installs the packages built from this commit.
+      - run: pnpm -r --filter "./packages/*" pack --pack-destination "$RUNNER_TEMP/tupik-packs"
+      - run: node scripts/templates/use-local-packs.mjs "templates/${{ matrix.template }}" "$RUNNER_TEMP/tupik-packs"
+      - name: Install and build ${{ matrix.template }}
+        working-directory: templates/${{ matrix.template }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build --if-present
+      # The script starts the server, waits for it, runs the cases and stops the whole process group.
+      - name: Smoke ${{ matrix.template }} on ${{ matrix.runtime }}
+        env:
+          PORT: '3000'
+        run: >-
+          node scripts/templates/smoke.mjs --runtime ${{ matrix.runtime }} --base ${{ matrix.base }}
+          --cwd templates/${{ matrix.template }} --out "$RUNNER_TEMP/smoke/smoke-${{ matrix.runtime }}.json"
+          -- ${{ matrix.serve }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: smoke-${{ matrix.runtime }}
+          path: ${{ runner.temp }}/smoke/smoke-${{ matrix.runtime }}.json
+          if-no-files-found: error
