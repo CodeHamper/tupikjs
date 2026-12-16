@@ -16,6 +16,8 @@ export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Reco
    * May be async, e.g. `async (ctx) => (await ctx.getPrincipal())?.id`.
    */
   principal?: (ctx: IdempotencyContext<TDeps>) => Awaitable<string | undefined>;
+  /** Request header that carries the key, matched case-insensitively. Default `Idempotency-Key`. */
+  header?: string;
   /** How long a response is replayed. Default 24 h. */
   ttlMs?: number;
   /** Methods covered. Default `POST` and `PATCH`. */
@@ -41,7 +43,9 @@ interface Done {
 
 type Entry = Pending | Done;
 
-const HEADER = 'idempotency-key';
+const DEFAULT_HEADER = 'Idempotency-Key';
+/** A header field name (RFC 9110 token). */
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const KEY = /^[\x21-\x7e]{1,255}$/;
 /** Never replayed: a cookie belongs to the response that set it. */
 const NOT_REPLAYED: ReadonlySet<string> = new Set(['set-cookie', 'content-length', 'date']);
@@ -64,7 +68,8 @@ function replay(entry: Done): Response {
 }
 
 /**
- * `Idempotency-Key` support for unsafe methods (default `POST`, `PATCH`).
+ * `Idempotency-Key` support for unsafe methods (default `POST`, `PATCH`;
+ * `methods` adds others, `header` reads the key from another header).
  * The first response per key + principal + route (status, headers except
  * `set-cookie`, body) is stored and replayed with `idempotent-replayed:
  * true`. Reusing a key with another body or query string answers `422
@@ -80,16 +85,18 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
   const ttlMs = optionalNumber('idempotency', 'ttlMs', options.ttlMs, 86_400_000);
   const maxBytes = optionalNumber('idempotency', 'maxBytes', options.maxBytes, 1_048_576);
   const required = options.required === true;
+  const header = options.header ?? DEFAULT_HEADER;
+  if (typeof header !== 'string' || !HEADER_NAME.test(header)) throw new TypeError('idempotency: header must be a header name');
   const methods = new Set((options.methods ?? DEFAULT_METHODS).map((method) => method.toUpperCase()));
 
   return async (ctx, next) => {
     const method = ctx.req.method.toUpperCase();
     if (!methods.has(method)) return next();
-    const key = ctx.req.headers.get(HEADER);
+    const key = ctx.req.headers.get(header);
     if (key === null) {
-      return required ? problem(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required') : next();
+      return required ? problem(400, 'IDEMPOTENCY_KEY_REQUIRED', header + ' header is required') : next();
     }
-    if (!KEY.test(key)) return problem(400, 'IDEMPOTENCY_KEY_INVALID', 'Idempotency-Key must be 1-255 visible ASCII characters');
+    if (!KEY.test(key)) return problem(400, 'IDEMPOTENCY_KEY_INVALID', header + ' must be 1-255 visible ASCII characters');
     const body = await readRawBody(ctx, maxBytes);
     if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
 

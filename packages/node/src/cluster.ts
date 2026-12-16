@@ -39,7 +39,10 @@ export interface ClusterOptions {
    * shares one listening socket.
    */
   reusePort?: boolean;
-  /** Grace period (ms) for in-flight requests on shutdown before workers are killed. Default 10 000. */
+  /**
+   * Grace period (ms) for in-flight requests on shutdown, before their connections are dropped (with `workers`:
+   * before workers are killed). A number >= 0; `Infinity` waits without a limit. Default 10 000.
+   */
   shutdownTimeout?: number;
 }
 
@@ -174,7 +177,8 @@ export function serveCluster(
       [...workers].map(async (worker) => {
         if (worker.isDead()) return;
         const exited = once(worker, 'exit');
-        const timer = setTimeout(() => worker.kill('SIGKILL'), options.shutdownTimeout);
+        // `setTimeout` cannot hold Infinity (it would fire at once): no timer means no limit.
+        const timer = Number.isFinite(options.shutdownTimeout) ? setTimeout(() => worker.kill('SIGKILL'), options.shutdownTimeout) : undefined;
         worker.disconnect();
         await exited;
         clearTimeout(timer);
