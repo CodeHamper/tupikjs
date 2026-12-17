@@ -585,3 +585,31 @@ describe('mapText', () => {
     );
   });
 });
+
+describe('Markdown escaped backticks and rendered TOC text', () => {
+  it('an escaped backtick is literal text, never a code-span delimiter', () => {
+    expect(renderMarkdown('Use \\`code\\` here.')).toBe('<p>Use `code` here.</p>');
+  });
+
+  it('an escaped backslash before a backtick still opens a code span', () => {
+    expect(renderMarkdown('\\\\`code`')).toBe('<p>\\<code>code</code></p>');
+  });
+
+  it('an escaped backtick in a heading is literal in the TOC text', () => {
+    const toc = renderMarkdownWithToc('# Use \\`code\\` literally').toc;
+
+    expect(toc[0]?.text).toBe('Use `code` literally');
+  });
+
+  it('the TOC text is the rendered heading text (smartypants quotes, emphasis and links resolved)', () => {
+    const toc = renderMarkdownWithToc('# "Quoted" and *Em* [Link](/x) `code`', { smartypants: true }).toc;
+
+    expect(toc[0]?.text).toBe('“Quoted” and Em Link code');
+  });
+
+  it('the TOC text keeps straight quotes when smartypants is off', () => {
+    const toc = renderMarkdownWithToc('# "Quoted" and *Em* [Link](/x) `code`').toc;
+
+    expect(toc[0]?.text).toBe('"Quoted" and Em Link code');
+  });
+});

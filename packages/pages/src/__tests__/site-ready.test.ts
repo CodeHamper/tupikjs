@@ -169,8 +169,14 @@ describe('static files', () => {
     expect(files[3]?.body).toBe('<h1>About</h1>');
   });
 
-  it('still rejects a path without extension that does not answer HTML', async () => {
-    await expect(renderStatic(fetch, ['/feed'])).rejects.toThrow(/only a 200 HTML page can be a static file/);
+  it('writes a non-HTML response at a path without extension as a file (_headers style)', async () => {
+    const files = await renderStatic(fetch, ['/feed']);
+
+    expect(files).toHaveLength(1);
+    expect(files[0]?.path).toBe('/feed');
+    expect(files[0]?.file).toBe('feed');
+    expect(files[0]?.contentType).toBe('text/plain');
+    expect(new TextDecoder().decode(files[0]?.body as Uint8Array)).toBe('feed');
   });
 
   it('falls back to octet-stream for an asset without a content type', async () => {
