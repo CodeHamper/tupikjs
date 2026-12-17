@@ -1,4 +1,4 @@
-/* Formulários. Estado de erro por aria-invalid="true", sem classe extra. */
+/* Formulários. Estado de erro por aria-invalid="true" (ou :user-invalid nativo), sem classe extra; a mensagem usa `.field-error` ou os marcadores que `enhanceForms` cria (`[data-field-error]`, `[data-error-for]`). */
 .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 40rem) { .field-row { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
@@ -11,7 +11,8 @@
 }
 .label-optional { margin-left: 0.25rem; font-weight: 400; color: var(--tk-fg-subtle); }
 .hint { font-size: var(--tk-fs-xs); line-height: 1.1rem; color: var(--tk-fg-muted); }
-.field-error { font-size: var(--tk-fs-xs); line-height: 1.1rem; font-weight: 500; color: var(--tk-danger); }
+.field-error, [data-field-error], [data-error-for] { font-size: var(--tk-fs-xs); line-height: 1.1rem; font-weight: 500; color: var(--tk-danger); }
+.field-error:empty, [data-field-error]:empty, [data-error-for]:empty { display: none; }
 
 .input, .select, .textarea {
   --input-border: var(--tk-border-strong);
@@ -34,7 +35,9 @@
   box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 20%, transparent), var(--tk-shadow-xs);
 }
 .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] { --input-border: var(--tk-danger); }
-.input[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
+.input[aria-invalid="true"]:focus, .select[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
+.input:user-invalid, .select:user-invalid, .textarea:user-invalid { --input-border: var(--tk-danger); }
+.input:user-invalid:focus, .select:user-invalid:focus, .textarea:user-invalid:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
 .input:disabled, .select:disabled, .textarea:disabled { opacity: 0.6; cursor: not-allowed; background: var(--tk-surface-2); }
 .input[readonly] { background: var(--tk-surface-2); }
 
