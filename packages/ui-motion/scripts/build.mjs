@@ -7,7 +7,7 @@
 //
 //   node scripts/build.mjs
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { minify } from '../../../scripts/css-minify.mjs';
@@ -50,14 +50,24 @@ export async function buildMotion() {
   };
 }
 
+/**
+ * Grava via arquivo temporário + rename: builds concorrentes (dois arquivos de teste chamam `build()` em
+ * paralelo) nunca expõem um destino truncado a quem lê.
+ */
+async function writeAtomic(file, data) {
+  const temp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  await writeFile(temp, data);
+  await rename(temp, file);
+}
+
 export async function build() {
   const out = await buildMotion();
   await mkdir(dist, { recursive: true });
-  await writeFile(path.join(dist, 'motion.css'), out.css);
-  await writeFile(path.join(dist, 'motion.min.css'), out.minCss);
-  await writeFile(path.join(dist, 'view-transitions.css'), out.view);
-  await writeFile(path.join(dist, 'view-transitions.min.css'), out.minView);
-  await writeFile(path.join(dist, 'motion.js'), out.js);
+  await writeAtomic(path.join(dist, 'motion.css'), out.css);
+  await writeAtomic(path.join(dist, 'motion.min.css'), out.minCss);
+  await writeAtomic(path.join(dist, 'view-transitions.css'), out.view);
+  await writeAtomic(path.join(dist, 'view-transitions.min.css'), out.minView);
+  await writeAtomic(path.join(dist, 'motion.js'), out.js);
   return out;
 }
 
