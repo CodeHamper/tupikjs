@@ -49,7 +49,7 @@ import { StartSteps } from '../components/landing/StartSteps.js';
  */
 function Home() {
   return (
-    <>
+    <div class="home-main">
       <LandingHero
         layout="split"
         pill={homeHero.pill}
@@ -84,6 +84,7 @@ function Home() {
         more={clientShowcase.more}
         id="client"
         muted
+        reverse
       />
       <CatalogGrid heading={ecosystemHeading} items={ecosystem} more={ecosystemMore} id="ecosystem" />
       <StartSteps heading={startHeading} steps={startSteps} more={startMore} id="start" />
@@ -99,7 +100,7 @@ function Home() {
       <CatalogGrid heading={migrationHeading} items={migrationPaths} more={migrationMore} id="migration" muted />
       <FaqList heading={faqHeading} items={faqs} id="faq" />
       <CtaBand title={homeCta.title} lead={homeCta.lead} primary={homeCta.primary} secondary={homeCta.secondary} />
-    </>
+    </div>
   );
 }
 
