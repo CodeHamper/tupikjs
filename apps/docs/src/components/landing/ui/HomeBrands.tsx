@@ -18,10 +18,13 @@ const TEXT = {
   progress: l('Collected this month', 'Recebido no mês'),
 };
 
+/** Shades of the active brand, drawn as a decorative ramp above the sample card. */
+const RAMP = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
+
 /** Theme switcher and invoice card, rendered with the real UI components. */
 export function HomeBrands() {
   return (
-    <section class="section bg-dots">
+    <section class="section bg-dots ui-home-brands">
       <div class="container split">
         <div class="stack stack-lg" data-motion="fade-up">
           <p class="eyebrow">
@@ -54,7 +57,12 @@ export function HomeBrands() {
           </div>
           <code class="ui-home-brand-code">{TEXT.code}</code>
         </div>
-        <div class="stack" data-motion="fade-up" data-motion-delay="150">
+        <div class="stack ui-home-brand-stage" data-motion="fade-up" data-motion-delay="150">
+          <div class="ui-home-ramp" aria-hidden="true">
+            {RAMP.map((shade) => (
+              <i style={`--shade: var(--tk-brand-${shade})`} key={shade} />
+            ))}
+          </div>
           <div class="card card-elevated">
             <div class="card-header">
               <h3 class="card-title">

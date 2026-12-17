@@ -6,7 +6,7 @@ import { T } from '../../shell/T.js';
 /** The product shot in the hero: a dashboard built with Tupik UI components. */
 export function ProductShot() {
   return (
-    <div class="screenshot">
+    <div class="screenshot ui-home-stage">
       <div class="card card-flat border-beam ui-home-window">
         <div class="browser-bar" aria-hidden="true">
           <i />

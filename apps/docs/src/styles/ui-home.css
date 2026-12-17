@@ -72,3 +72,293 @@
   border-top: 1px solid var(--tk-border);
 }
 
+
+/* ==========================================================================
+   Desenho da página (/ui/): palco do produto, painel de números, bento com
+   arte por cartão, palco de marca, manifesto de arquivos e galeria.
+   Tudo sob .ui-home; cor só por tokens (--tk-*) e pela família (--family-*).
+   ========================================================================== */
+
+/* ---------- herói ---------- */
+.ui-home .landing-hero.hero-center { padding-bottom: clamp(2rem, 4vw, 3rem); }
+.ui-home .hero-center .landing-title {
+  max-width: 15ch;
+  font-size: clamp(2.75rem, 1.4rem + 6vw, 5.75rem);
+  line-height: 0.98;
+}
+.ui-home .hero-center .lead { max-width: 40rem; margin-inline: auto; }
+
+/* Palco: moldura dupla em volta da vitrine e um halo na cor da família por trás. */
+.ui-home-stage {
+  position: relative;
+  padding: clamp(0.35rem, 1vw, 0.75rem);
+  border: 1px solid var(--family-line);
+  border-radius: calc(var(--tk-radius-2xl) + 0.75rem);
+  background: color-mix(in oklch, var(--tk-surface) 60%, transparent);
+  box-shadow: var(--tk-shadow-xl);
+}
+.ui-home-stage::before {
+  content: '';
+  position: absolute;
+  inset: -12% 4% 35%;
+  z-index: -1;
+  background: radial-gradient(50% 55% at 50% 45%, var(--family-glow), transparent 72%);
+  filter: blur(36px);
+  pointer-events: none;
+}
+/* ---------- números: um painel só, com divisórias ---------- */
+.ui-home .landing-facts { padding-block: clamp(1.5rem, 4vw, 3rem) 0; border-block: 0; }
+.ui-home .landing-facts-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-border);
+  box-shadow: var(--tk-shadow-sm);
+  text-align: left;
+}
+@media (min-width: 56rem) {
+  .ui-home .landing-facts-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.ui-home .landing-facts .metric {
+  position: relative;
+  gap: 0.75rem;
+  padding: clamp(1.1rem, 2.6vw, 1.85rem);
+  background: var(--tk-surface);
+}
+.ui-home .landing-facts .metric::before {
+  content: '';
+  width: 1.75rem;
+  height: 2px;
+  border-radius: var(--tk-radius-full);
+  background: var(--family-accent);
+}
+.ui-home .landing-facts .metric > strong {
+  font-family: var(--tk-font-mono);
+  font-size: clamp(2.5rem, 1.6rem + 3.4vw, 4.25rem);
+  letter-spacing: -0.06em;
+}
+
+/* ---------- bento ---------- */
+.ui-home .landing-benefit {
+  overflow: hidden;
+  border-radius: var(--tk-radius-2xl);
+  background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 70%, var(--tk-canvas)));
+}
+.ui-home .landing-benefit:hover { border-color: var(--family-line); }
+.ui-home .landing-benefit .icon-box {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.ui-home .landing-benefit .card-title { font-size: var(--tk-fs-lg); }
+@media (min-width: 48rem) {
+  .ui-home .bento { grid-auto-rows: minmax(11.5rem, auto); }
+  .ui-home .bento > [data-benefit='components'] { grid-row: span 2; }
+  .ui-home .bento > [data-benefit='tokens'],
+  .ui-home .bento > [data-benefit='blocks'] { grid-column: span 3; }
+  .ui-home [data-benefit='components'] .card-title { font-size: var(--tk-fs-2xl); letter-spacing: -0.02em; }
+  .ui-home [data-benefit='components'] .card-description { max-width: 34rem; font-size: var(--tk-fs-base); }
+}
+/* A amostra de componentes vira o pé do cartão largo, sobre a malha de pontos. */
+.ui-home .landing-benefit .landing-preview {
+  justify-content: center;
+  min-height: 7rem;
+  margin-top: auto;
+  padding: 1.5rem 1rem;
+  border-style: solid;
+  border-radius: var(--tk-radius-xl);
+  background:
+    radial-gradient(circle, var(--tk-border-strong) 1px, transparent 1.5px) 0 0 / 1rem 1rem,
+    var(--tk-canvas);
+}
+.ui-home [data-benefit='components'] .card-body { height: 100%; }
+
+/* Arte de canto: um desenho mínimo do que o cartão entrega, só com gradientes. */
+.ui-home .landing-benefit:not([data-benefit='components'])::before {
+  content: '';
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 6.5rem;
+  height: 2.5rem;
+  pointer-events: none;
+}
+.ui-home [data-benefit='charts']::before {
+  background:
+    linear-gradient(var(--family-line), var(--family-line)) 0% 100% / 12% 35% no-repeat,
+    linear-gradient(var(--family-line), var(--family-line)) 22% 100% / 12% 55% no-repeat,
+    linear-gradient(var(--family-line), var(--family-line)) 44% 100% / 12% 45% no-repeat,
+    linear-gradient(var(--family-accent), var(--family-accent)) 66% 100% / 12% 80% no-repeat,
+    linear-gradient(var(--family-line), var(--family-line)) 88% 100% / 12% 62% no-repeat,
+    linear-gradient(var(--family-accent), var(--family-accent)) 100% 100% / 12% 100% no-repeat;
+}
+.ui-home [data-benefit='motion']::before {
+  background:
+    radial-gradient(circle closest-side, color-mix(in oklch, var(--family-accent) 18%, transparent) 96%, transparent) 0% 50% / 2.5rem 2.5rem no-repeat,
+    radial-gradient(circle closest-side, color-mix(in oklch, var(--family-accent) 40%, transparent) 96%, transparent) 40% 50% / 2.5rem 2.5rem no-repeat,
+    radial-gradient(circle closest-side, color-mix(in oklch, var(--family-accent) 68%, transparent) 96%, transparent) 75% 50% / 2.5rem 2.5rem no-repeat,
+    radial-gradient(circle closest-side, var(--family-accent) 96%, transparent) 100% 50% / 2.5rem 2.5rem no-repeat;
+}
+/* A escala acompanha a marca escolhida mais abaixo na página. */
+.ui-home [data-benefit='tokens']::before {
+  width: 9rem;
+  height: 1.75rem;
+  border-radius: var(--tk-radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--tk-brand-200) 0 14.3%,
+    var(--tk-brand-300) 0 28.6%,
+    var(--tk-brand-400) 0 42.9%,
+    var(--tk-brand-500) 0 57.2%,
+    var(--tk-brand-600) 0 71.5%,
+    var(--tk-brand-700) 0 85.8%,
+    var(--tk-brand-800) 0
+  );
+  box-shadow: inset 0 0 0 1px var(--tk-border);
+}
+.ui-home [data-benefit='blocks']::before {
+  width: 7.5rem;
+  background:
+    linear-gradient(var(--family-accent), var(--family-accent)) 0 0 / 100% 18% no-repeat,
+    linear-gradient(var(--family-line), var(--family-line)) 0 100% / 30% 68% no-repeat,
+    linear-gradient(var(--family-soft), var(--family-soft)) 100% 100% / 66% 68% no-repeat;
+  border-radius: var(--tk-radius-xs);
+}
+
+/* ---------- marca: palco com a escala de tons ---------- */
+.ui-home-brands .split { align-items: center; gap: clamp(2rem, 5vw, 4.5rem); }
+.ui-home-brand-stage {
+  position: relative;
+  gap: 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-3xl);
+  background:
+    radial-gradient(90% 70% at 85% 0%, color-mix(in oklch, var(--tk-primary) 24%, transparent), transparent 70%),
+    var(--tk-surface-2);
+  box-shadow: var(--tk-shadow-lg);
+}
+.ui-home-ramp {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: var(--tk-radius-lg);
+  box-shadow: 0 0 0 1px var(--tk-border);
+}
+.ui-home-ramp > i { background: var(--shade); }
+@media (prefers-reduced-motion: no-preference) {
+  .ui-home-ramp > i { transition: background-color var(--tk-duration-slow) var(--tk-ease-out); }
+}
+.ui-home-brands .ui-home-brand-row { gap: 0.75rem; }
+.ui-home-brands .ui-home-brand-chip { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; }
+.ui-home-brands .ui-home-brand-dot { width: 1.15rem; height: 1.15rem; }
+.ui-home-brands .ui-home-brand-code {
+  max-width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-surface);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- agentes: os arquivos num manifesto só ---------- */
+.ui-home-agents .split { align-items: center; gap: clamp(2rem, 5vw, 4.5rem); }
+.ui-home-agents .ui-home-files {
+  gap: 0;
+  align-content: start;
+  align-self: center;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-lg);
+  counter-reset: agent-file;
+}
+.ui-home-agents .ui-home-files::before {
+  content: '';
+  height: 2.5rem;
+  border-bottom: 1px solid var(--tk-border);
+  background:
+    radial-gradient(circle at 1.1rem 50%, var(--tk-surface-3) 0 0.3rem, transparent 0.34rem),
+    radial-gradient(circle at 2.1rem 50%, var(--tk-surface-3) 0 0.3rem, transparent 0.34rem),
+    radial-gradient(circle at 3.1rem 50%, var(--tk-surface-3) 0 0.3rem, transparent 0.34rem),
+    var(--tk-surface-2);
+}
+.ui-home-agents .ui-home-files > li {
+  border: 0;
+  border-bottom: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  translate: none;
+  counter-increment: agent-file;
+}
+.ui-home-agents .ui-home-files > li:last-child { border-bottom: 0; }
+.ui-home-agents .ui-home-files > li:hover,
+.ui-home-agents .ui-home-files > li:has(.card-link:focus-visible) { background: var(--family-soft); }
+.ui-home-agents .ui-home-files > li:has(.card-link:focus-visible) { outline-offset: -2px; }
+.ui-home-agents .ui-home-files .card-body { flex-wrap: nowrap; padding: 1.1rem 1.25rem; }
+.ui-home-agents .ui-home-files .card-body > .stack { min-width: 0; }
+.ui-home-agents .ui-home-files .card-body::after {
+  content: counter(agent-file, decimal-leading-zero);
+  margin-left: auto;
+  color: var(--tk-fg-subtle);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+}
+.ui-home-agents .ui-home-files .icon-box {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+
+/* ---------- pacotes ---------- */
+.ui-home .grid-auto > .card { border-radius: var(--tk-radius-xl); }
+.ui-home .grid-auto > .card:first-child {
+  border-color: var(--family-line);
+  background: linear-gradient(160deg, var(--family-soft), transparent 65%), var(--tk-surface);
+}
+.ui-home .grid-auto .card-body { height: 100%; }
+.ui-home .grid-auto .landing-code {
+  display: block;
+  justify-self: stretch;
+  margin-top: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+}
+.ui-home .grid-auto .landing-code::before { content: '$ '; color: var(--family-text); }
+
+/* ---------- templates: galeria com dois destaques ---------- */
+.ui-home-gallery .template-card { overflow: hidden; border-radius: var(--tk-radius-xl); }
+.ui-home-gallery .template-card::before {
+  content: '';
+  flex: none;
+  height: 1.75rem;
+  border-bottom: 1px solid var(--tk-border);
+  background:
+    radial-gradient(circle at 0.9rem 50%, var(--tk-surface-3) 0 0.24rem, transparent 0.28rem),
+    radial-gradient(circle at 1.65rem 50%, var(--tk-surface-3) 0 0.24rem, transparent 0.28rem),
+    radial-gradient(circle at 2.4rem 50%, var(--tk-surface-3) 0 0.24rem, transparent 0.28rem),
+    var(--tk-surface-2);
+}
+.ui-home-gallery .template-card:hover { border-color: var(--family-line); }
+@media (min-width: 64rem) {
+  .ui-home-gallery .ui-home-templates { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ui-home-gallery .template-card { grid-column: span 2; }
+  .ui-home-gallery .template-card:nth-child(-n + 2) { grid-column: span 3; }
+}
+
+/* ---------- chamada final: a faixa segue a marca, com a grade de tokens por cima ---------- */
+.ui-home .cta-band-brand {
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--tk-on-primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--tk-on-primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 3.5rem 3.5rem;
+  background-position: center;
+}

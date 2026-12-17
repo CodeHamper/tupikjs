@@ -14,7 +14,7 @@ const TEXT = {
 export function HomeTemplates() {
   return (
     <>
-      <section class="section">
+      <section class="section ui-home-gallery">
         <div class="container container-wide stack stack-xl">
           <header class="section-header ui-home-templates-head" data-motion="fade-up">
             <div class="ui-home-templates-headtext">

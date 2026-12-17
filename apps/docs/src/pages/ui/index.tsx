@@ -15,7 +15,7 @@ import { ProductShot } from '../../components/landing/ui/ProductShot.js';
 
 function UiHome() {
   return (
-    <div class="ui-site">
+    <div class="ui-site ui-home">
       <LandingHero
         pill={hero.pill}
         title={hero.title}
