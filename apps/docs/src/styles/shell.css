@@ -506,9 +506,14 @@ html[data-lang='pt-BR'] [lang='en'] {
   font-size: var(--tk-fs-xs);
 }
 
+/* Links para fora do site (GitHub, npm, versões), logo depois das seções do site. */
+.site-footer__project ul.site-footer__external {
+  margin-top: 0.45rem;
+}
+
 .site-footer__status {
   display: flex;
-  white-space: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--tk-spacing) * 2);
   margin-top: 1.4rem;
