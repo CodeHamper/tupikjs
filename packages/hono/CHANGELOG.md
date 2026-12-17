@@ -1,5 +1,11 @@
 # @tupik/hono
 
+## 1.7.0
+
+### Patch Changes
+
+- @tupik/core@1.7.0
+
 ## 1.6.0
 
 ### Patch Changes
