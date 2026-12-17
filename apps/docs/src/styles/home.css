@@ -172,3 +172,493 @@ a.home-runtime:focus-visible {
 /* O bloco de código rola por dentro; sem isto ele alarga o cartão da etapa. */
 .home-step .card-body > * { min-width: 0; }
 .home-step-code { max-width: 100%; }
+
+/* ==========================================================================
+   Desenho da página (/): cena do herói num palco, trilho de runtimes, painel
+   de números, os três produtos ligados por uma linha, bento numerado, código
+   emoldurado, passos num trilho, prova em destaque e perguntas num painel só.
+   Tudo sob .home-main; cor só por tokens (--tk-*) e pela família (--family-*).
+   ========================================================================== */
+
+/* As três famílias que a home junta, no mesmo tom do acento do tema. */
+.home-main {
+  --home-framework: oklch(var(--family-accent-l, 0.5) 0.12 178);
+  --home-pages: oklch(var(--family-accent-l, 0.5) 0.14 300);
+  --home-ui: oklch(var(--family-accent-l, 0.5) 0.13 150);
+  --home-trio: linear-gradient(90deg, var(--home-framework), var(--home-pages), var(--home-ui));
+}
+
+/* ---------- herói ---------- */
+.home-main .landing-hero-split .landing-title { line-height: 1.02; }
+.home-main .landing-hero-visual { position: relative; isolation: isolate; }
+.home-main .landing-hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: 8% -4% -10%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(36px);
+  pointer-events: none;
+}
+/* A cena é a janela de cima; o filete junta as três cores da família. */
+.home-main .hero-scene {
+  width: 100%;
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-2xl);
+  box-shadow: var(--tk-shadow-xl);
+}
+.home-main .hero-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 2px;
+  background: var(--home-trio);
+}
+.home-main .hero-scene__bar { padding: 0.85rem 1.1rem; }
+.home-main .hero-scene__lines { gap: 0; padding: 0.5rem 1.25rem; }
+.home-main .hero-scene__line { padding-block: 0.8rem; border-bottom: 1px dashed var(--tk-border); }
+.home-main .hero-scene__line:last-child { border-bottom: 0; }
+.home-main .hero-scene__line--route .hero-scene__code { color: var(--family-text); }
+.home-main .hero-scene__status { margin-left: auto; }
+.home-main .hero-scene__card {
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-xl);
+  background: linear-gradient(160deg, var(--family-soft), transparent 60%), var(--tk-surface-2);
+}
+.home-main .landing-install { border-radius: var(--tk-radius-lg); }
+.home-main .landing-note {
+  padding-left: 0.85rem;
+  border-left: 2px solid var(--family-line);
+}
+
+/* ---------- onde roda: um trilho que liga os runtimes ---------- */
+.home-main .home-runtimes {
+  padding-block: 1.75rem;
+  border-top: 1px solid var(--tk-border);
+  background: color-mix(in oklch, var(--tk-surface) 55%, transparent);
+}
+.home-main .home-runtimes-inner { gap: 1rem 2rem; }
+.home-main .home-runtimes-label { display: inline-flex; align-items: center; gap: 0.6rem; }
+.home-main .home-runtimes-label::before {
+  content: '';
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--family-accent);
+  box-shadow: 0 0 0 4px var(--family-soft);
+}
+.home-main .home-runtimes-list { position: relative; isolation: isolate; gap: 0.5rem 0.9rem; }
+.home-main .home-runtimes-list::before {
+  content: '';
+  position: absolute;
+  inset: 50% 1rem auto;
+  z-index: -1;
+  height: 1px;
+  background: var(--family-line);
+}
+.home-main a.home-runtime {
+  gap: 0.5rem;
+  background: var(--tk-canvas);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+}
+.home-main a.home-runtime::before {
+  content: '';
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--family-accent);
+}
+.home-main a.home-runtime:hover,
+.home-main a.home-runtime:focus-visible {
+  border-color: var(--family-line);
+  background: color-mix(in oklch, var(--family-accent) 12%, var(--tk-canvas));
+}
+/* Em tela estreita os nomes quebram de linha e a linha que os liga perde o sentido. */
+@media (max-width: 48rem) {
+  .home-main .home-runtimes-list::before { display: none; }
+}
+
+/* ---------- números: um painel só, com divisórias ---------- */
+.home-main .landing-facts { padding-block: clamp(2rem, 5vw, 3.5rem); border-block: 0; }
+.home-main #numbers .landing-facts-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-border);
+  box-shadow: var(--tk-shadow-sm);
+  text-align: left;
+}
+@media (min-width: 64.01rem) {
+  .home-main #numbers .landing-facts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.home-main .landing-facts .metric {
+  position: relative;
+  gap: 0.6rem;
+  padding: clamp(1rem, 2.6vw, 1.85rem);
+  background: var(--tk-surface);
+}
+.home-main .landing-facts .metric::before {
+  content: '';
+  width: 1.75rem;
+  height: 2px;
+  border-radius: var(--tk-radius-full);
+  background: var(--family-accent);
+}
+.home-main .landing-facts .metric > strong {
+  font-family: var(--tk-font-mono);
+  font-size: clamp(1.9rem, 1.2rem + 3vw, 3.5rem);
+  letter-spacing: -0.06em;
+}
+.home-main .metric > .landing-fact-condition {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--tk-border);
+}
+
+/* ---------- produtos: três cartões, uma linha que os liga ---------- */
+.home-main .landing-product {
+  overflow: visible;
+  border-radius: var(--tk-radius-2xl);
+  background: linear-gradient(170deg, var(--family-soft), transparent 45%), var(--tk-surface);
+}
+.home-main .landing-product::before {
+  inset: -1px 1.5rem auto;
+  border-radius: var(--tk-radius-full);
+  background: var(--family-accent);
+}
+.home-main .landing-product:hover,
+.home-main .landing-product:has(.card-link:focus-visible) { border-color: var(--family-line); }
+.home-main .landing-product-body { padding: clamp(1.25rem, 2.5vw, 1.85rem); }
+.home-main .landing-product-name { font-size: var(--tk-fs-2xl); letter-spacing: -0.02em; }
+.home-main .landing-product .landing-points {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--tk-border);
+}
+.home-main .landing-product-install { border-radius: var(--tk-radius-lg); }
+@media (min-width: 64.01rem) {
+  .home-main .landing-products {
+    position: relative;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-top: 3rem;
+  }
+  /* A linha cruza as três cores; de cada nó desce um fio até o cartão. */
+  .home-main .landing-products::before {
+    content: '';
+    position: absolute;
+    top: 1rem;
+    left: calc((100% - 2.5rem) / 6);
+    right: calc((100% - 2.5rem) / 6);
+    height: 2px;
+    background: var(--home-trio);
+    opacity: 0.55;
+  }
+  .home-main .landing-product::after {
+    content: '';
+    position: absolute;
+    top: calc(-2.45rem + 1px);
+    left: calc(50% - 0.45rem);
+    width: 0.9rem;
+    height: calc(2.45rem - 1px);
+    background:
+      radial-gradient(circle at 50% 0.45rem, var(--family-accent) 0 0.38rem, transparent 0.44rem),
+      linear-gradient(var(--family-line), var(--family-line)) center / 2px 100% no-repeat;
+    pointer-events: none;
+  }
+}
+
+/* ---------- por que: bento numerado, com os dois cartões largos em destaque ---------- */
+.home-main .bento { counter-reset: home-reason; }
+.home-main .landing-benefit {
+  overflow: hidden;
+  border-radius: var(--tk-radius-2xl);
+  background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 70%, var(--tk-canvas)));
+  counter-increment: home-reason;
+}
+.home-main .landing-benefit:hover,
+.home-main .landing-benefit:has(.card-link:focus-visible) { border-color: var(--family-line); }
+.home-main .landing-benefit .card-body { height: 100%; padding: clamp(1.25rem, 2.5vw, 1.75rem); }
+.home-main .landing-benefit .card-body::after {
+  content: counter(home-reason, decimal-leading-zero);
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  color: var(--tk-fg-subtle);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  letter-spacing: 0.08em;
+}
+.home-main .landing-benefit .icon-box {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.home-main .landing-benefit .card-title { font-size: var(--tk-fs-lg); }
+.home-main .landing-benefit .landing-links {
+  padding-top: 1rem;
+  border-top: 1px dashed var(--tk-border);
+}
+/* Cartões largos: anéis de acesso no canto (segurança) e malha de pontos (agentes), só com gradientes. */
+.home-main .landing-benefit.bento-wide {
+  border-color: var(--family-line);
+  background: linear-gradient(150deg, var(--family-soft), transparent 55%), var(--tk-surface);
+}
+.home-main .landing-benefit.bento-wide::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 14rem;
+  height: 11rem;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(215deg, #000 10%, transparent 62%);
+  mask-image: linear-gradient(215deg, #000 10%, transparent 62%);
+}
+.home-main [data-benefit='secure']::before {
+  background: repeating-radial-gradient(circle at 100% 0, transparent 0 1.1rem, var(--family-line) 1.1rem calc(1.1rem + 1px));
+}
+.home-main [data-benefit='agents']::before {
+  background: radial-gradient(circle, var(--family-accent) 1px, transparent 1.5px) 0 0 / 0.9rem 0.9rem;
+}
+@media (min-width: 48rem) {
+  .home-main .landing-benefit.bento-wide .card-title { font-size: var(--tk-fs-2xl); letter-spacing: -0.02em; }
+  .home-main .landing-benefit.bento-wide .card-description { max-width: 40rem; font-size: var(--tk-fs-base); }
+}
+
+/* ---------- código em destaque ---------- */
+.home-main .landing-showcase-code { position: relative; isolation: isolate; }
+.home-main .landing-showcase-code::before {
+  content: '';
+  position: absolute;
+  inset: 10% 2% -5%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(36px);
+  pointer-events: none;
+}
+.home-main .landing-showcase-code .code-block {
+  margin-top: 0;
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-xl);
+  box-shadow: var(--tk-shadow-xl);
+}
+/* Cada ponto numa linha de painel. */
+.home-main .landing-showcase .landing-points { gap: 0.5rem; }
+.home-main .landing-showcase .landing-points li {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  background: var(--tk-surface);
+}
+.home-main .section-muted .landing-points li { background: var(--tk-canvas); }
+.home-main .landing-points .icon { color: var(--family-accent); }
+@media (min-width: 64.01rem) {
+  /* O texto acompanha a leitura do arquivo, que é mais alto que ele. */
+  .home-main #code .landing-showcase-copy { position: sticky; top: 6rem; }
+  .home-main #client .landing-showcase { align-items: center; }
+}
+
+/* ---------- ecossistema e migração: cartões com o comando no pé ---------- */
+.home-main .grid-auto > .card { overflow: hidden; border-radius: var(--tk-radius-xl); }
+.home-main .grid-auto > .card:hover,
+.home-main .grid-auto > .card:has(.card-link:focus-visible) { border-color: var(--family-line); }
+.home-main .grid-auto .card-body { height: 100%; }
+.home-main .grid-auto .landing-code {
+  display: block;
+  justify-self: stretch;
+  margin-top: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+}
+.home-main .section-muted .grid-auto .landing-code { background: var(--tk-surface-2); }
+.home-main #ecosystem .grid-auto { --gap: 1rem; }
+.home-main #ecosystem .card-link { font-size: var(--tk-fs-sm); }
+.home-main #ecosystem .card .cluster { flex-wrap: nowrap; }
+.home-main #ecosystem .grid-auto .landing-code::before { content: '$ '; color: var(--family-text); }
+.home-main #ecosystem .grid-auto > .card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(var(--family-accent), transparent 85%);
+  opacity: 0;
+}
+.home-main #ecosystem .grid-auto > .card:hover::before,
+.home-main #ecosystem .grid-auto > .card:has(.card-link:focus-visible)::before { opacity: 1; }
+@media (min-width: 48rem) {
+  .home-main #ecosystem .grid-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 76rem) {
+  .home-main #ecosystem .grid-auto { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* Migração: de onde se vem, em destaque; o selo diz para onde vai. */
+.home-main #migration .grid-auto > .card {
+  border-radius: var(--tk-radius-2xl);
+  background: linear-gradient(170deg, var(--family-soft), transparent 50%), var(--tk-surface);
+}
+.home-main #migration .card-body { padding: clamp(1.25rem, 2.5vw, 1.85rem); }
+.home-main #migration .card-link { font-family: var(--tk-font-sans, inherit); font-size: var(--tk-fs-xl); letter-spacing: -0.02em; }
+.home-main #migration .badge {
+  --badge-fg: var(--family-text);
+  border-color: var(--family-line);
+  font-family: var(--tk-font-mono);
+}
+@media (min-width: 64.01rem) {
+  .home-main #migration .grid-auto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- três passos num trilho ---------- */
+.home-main .home-step {
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-canvas);
+}
+.home-main .home-step .card-body { padding: clamp(1.25rem, 2.5vw, 1.75rem); }
+.home-main .home-step .landing-step-index {
+  color: color-mix(in oklch, var(--family-accent) 60%, transparent);
+  font-size: clamp(2.25rem, 1.6rem + 2vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.home-main .home-step .card-title { font-size: var(--tk-fs-xl); }
+.home-main .home-step-code { border-radius: var(--tk-radius-lg); }
+.home-main .home-step::before {
+  content: '';
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--family-accent);
+  border-radius: 50%;
+  background: var(--tk-surface);
+}
+.home-main .home-step:last-child::before {
+  background: var(--family-accent);
+  box-shadow: 0 0 0 5px var(--family-soft);
+}
+@media (min-width: 64.01rem) {
+  .home-main .home-steps { position: relative; padding-top: 2.5rem; }
+  .home-main .home-steps::before {
+    content: '';
+    position: absolute;
+    inset: 0.5rem 0 auto;
+    height: 2px;
+    background: var(--family-line);
+  }
+  .home-main .home-step::before { top: calc(-2.45rem + 1px); left: 1.75rem; }
+}
+@media (max-width: 64rem) {
+  .home-main .home-steps {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding-left: 1.75rem;
+    border-left: 2px solid var(--family-line);
+  }
+  .home-main .home-step::before { top: 1.9rem; left: calc(-1.75rem - 0.5rem - 1px); }
+}
+
+/* ---------- prova: a tabela num painel, com a linha do Tupik marcada ---------- */
+.home-main .home-proof {
+  border-radius: var(--tk-radius-2xl);
+  box-shadow: var(--tk-shadow-lg);
+}
+.home-main .home-proof-table thead th {
+  background: var(--tk-surface-2);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.home-main .home-proof-table tr[data-tool='tupik'] > * { background: var(--family-soft); }
+.home-main .home-proof-table tr[data-tool='tupik'] > th {
+  color: var(--family-text);
+  box-shadow: inset 3px 0 0 var(--family-accent);
+}
+.home-main .home-proof-condition {
+  background: var(--tk-surface-2);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  line-height: 1.7;
+}
+
+/* ---------- perguntas: um painel só, numerado ---------- */
+.home-main .home-faq {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-lg);
+  counter-reset: home-faq;
+}
+.home-main .home-faq-item {
+  border: 0;
+  border-bottom: 1px solid var(--tk-border);
+  border-radius: 0;
+  background: transparent;
+  counter-increment: home-faq;
+}
+.home-main .home-faq-item:last-child { border-bottom: 0; }
+.home-main .home-faq-item > summary {
+  justify-content: flex-start;
+  padding: 1.1rem 1.35rem;
+  border-radius: 0;
+}
+.home-main .home-faq-item > summary::before {
+  content: counter(home-faq, decimal-leading-zero);
+  flex: none;
+  color: var(--family-text);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  letter-spacing: 0.08em;
+}
+.home-main .home-faq-item > summary:hover,
+.home-main .home-faq-item[open] { background: var(--family-soft); }
+.home-main .home-faq-item > summary:focus-visible { outline-offset: -2px; }
+.home-main .home-faq-chevron { margin-left: auto; }
+.home-main .home-faq-item[open] .home-faq-chevron { color: var(--family-accent); }
+.home-main .home-faq-answer { padding: 0 1.35rem 1.25rem 3.6rem; }
+@media (max-width: 40rem) {
+  .home-main .home-faq-answer { padding-left: 1.35rem; }
+}
+
+/* ---------- chamada final: a faixa na cor da família, com as três cores na borda ---------- */
+.home-main .cta-band-brand {
+  --cta-ink: oklch(0.98 0.01 var(--family-h));
+  color: var(--cta-ink);
+  background:
+    linear-gradient(color-mix(in oklch, var(--cta-ink) 7%, transparent) 1px, transparent 1px) center / 3.5rem 3.5rem,
+    linear-gradient(90deg, color-mix(in oklch, var(--cta-ink) 7%, transparent) 1px, transparent 1px) center / 3.5rem 3.5rem,
+    linear-gradient(135deg, oklch(0.42 var(--family-c) var(--family-h)), oklch(0.26 var(--family-c) var(--family-h)));
+  border: 1px solid var(--family-line);
+}
+.home-main .cta-band-brand::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, oklch(0.78 0.12 178), oklch(0.78 0.14 300), oklch(0.78 0.13 150));
+}
+.home-main .cta-band-brand .lead { color: color-mix(in oklch, var(--cta-ink) 82%, transparent); }
+.home-main .cta-band-brand .btn-inverse {
+  --btn-bg: var(--cta-ink);
+  --btn-bg-hover: oklch(0.93 0.03 var(--family-h));
+  --btn-fg: oklch(0.26 var(--family-c) var(--family-h));
+}
+.home-main .cta-band-brand .landing-cta-ghost {
+  --btn-fg: var(--cta-ink);
+  border-color: color-mix(in oklch, var(--cta-ink) 45%, transparent);
+}
+.home-main .cta-band-brand :focus-visible { outline-color: var(--cta-ink); }
+.home-main .cta-band .hero-actions { justify-content: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-main #ecosystem .grid-auto > .card::before { transition: opacity var(--tk-duration) var(--tk-ease-out); }
+}

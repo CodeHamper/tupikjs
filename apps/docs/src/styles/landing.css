@@ -412,3 +412,9 @@
   }
 }
 
+
+/* Variante invertida: código à esquerda e texto à direita, só enquanto há duas colunas. */
+@media (min-width: 64.01rem) {
+  .landing-showcase-reverse { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .landing-showcase-reverse > .landing-showcase-code { order: -1; }
+}

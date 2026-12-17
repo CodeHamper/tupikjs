@@ -103,3 +103,305 @@
     transform: rotate(90deg);
   }
 }
+
+/* ==========================================================================
+   Desenho da página (/pages/): folhas empilhadas no herói, trilho das quatro
+   etapas, código em destaque, recursos numerados e os dois destinos do build.
+   Tudo sob .pages-home; cor só por tokens (--tk-*) e pela família (--family-*).
+   ========================================================================== */
+
+/* ---------- herói ---------- */
+.pages-home .landing-hero-split .landing-title {
+  font-size: clamp(2.6rem, 1.5rem + 4.4vw, 4.6rem);
+  line-height: 1;
+}
+.pages-home .landing-hero-visual { position: relative; isolation: isolate; }
+
+/* O diagrama é a folha de cima; duas folhas levemente giradas ficam por trás. */
+.pages-home .props-cut {
+  position: relative;
+  gap: 1.1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--family-line);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-xl);
+}
+.pages-home .props-cut::before,
+.pages-home .props-cut::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--tk-border);
+  border-radius: inherit;
+  background: var(--tk-surface-2);
+  pointer-events: none;
+}
+.pages-home .props-cut::before { rotate: -2.5deg; translate: -0.5rem 0.5rem; }
+.pages-home .props-cut::after { rotate: 2deg; translate: 0.55rem 0.9rem; opacity: 0.7; }
+@media (max-width: 40rem) {
+  .pages-home .props-cut::before { rotate: -1.5deg; translate: -0.2rem 0.4rem; }
+  .pages-home .props-cut::after { rotate: 1.2deg; translate: 0.2rem 0.7rem; }
+}
+
+.pages-home .props-cut__panel { background: var(--tk-surface-2); border-radius: var(--tk-radius-lg); }
+.pages-home .props-cut__panel[data-panel='html'] {
+  border-color: var(--family-line);
+  background: linear-gradient(180deg, var(--family-soft), transparent 55%), var(--tk-surface-2);
+}
+.pages-home .props-cut__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--tk-border);
+}
+.pages-home .props-cut__title::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tk-border-strong);
+}
+.pages-home .props-cut__panel[data-panel='html'] .props-cut__title::before { background: var(--family-accent); }
+.pages-home .props-cut__arrow {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--family-line);
+  border-radius: 50%;
+  background: var(--family-soft);
+  font-size: 1rem;
+  line-height: 1;
+}
+/* O campo secreto leva a hachura do corte; no HTML sobra só a vaga dele. */
+.pages-home .props-cut__field[data-class='secret'] {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklch, var(--tk-danger) 14%, transparent) 0 6px,
+    transparent 6px 12px
+  ), var(--tk-canvas);
+}
+.props-cut__gap {
+  min-height: 2.15rem;
+  border: 1px dashed var(--tk-border-strong);
+  border-radius: var(--tk-radius-sm);
+  background: repeating-linear-gradient(-45deg, var(--tk-border) 0 1px, transparent 1px 8px);
+  opacity: 0.7;
+}
+.pages-home .hero__caption {
+  padding-left: 0.85rem;
+  border-left: 2px solid var(--family-line);
+}
+
+/* ---------- as quatro etapas num trilho ---------- */
+.pages-home .landing-steps { gap: 0; }
+.pages-home .landing-step {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pages-home .landing-step::before {
+  content: '';
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--family-accent);
+  border-radius: 50%;
+  background: var(--tk-canvas);
+}
+.pages-home .landing-step[data-stage='cut']::before {
+  background: var(--family-accent);
+  box-shadow: 0 0 0 5px var(--family-soft);
+}
+.pages-home .landing-step .card-body { gap: 0.5rem; }
+.pages-home .landing-step-index {
+  color: color-mix(in oklch, var(--family-accent) 60%, transparent);
+  font-size: clamp(2.25rem, 1.6rem + 2vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+.pages-home .landing-step .card-title { font-size: var(--tk-fs-xl); }
+/* A etapa do corte é a que só o Pages tem: ganha o painel. */
+.pages-home .landing-step[data-stage='cut'] .card-body {
+  border: 1px solid var(--family-line);
+  border-radius: var(--tk-radius-xl);
+  background: var(--family-soft);
+}
+@media (min-width: 64.01rem) {
+  .pages-home .landing-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pages-home .landing-step { padding-top: 1.75rem; border-top: 2px solid var(--family-line); }
+  .pages-home .landing-step::before { top: -0.5rem; left: 1.5rem; }
+  .pages-home .landing-step .card-body { padding: 1.5rem; }
+}
+@media (max-width: 64rem) {
+  .pages-home .landing-steps { grid-template-columns: minmax(0, 1fr); max-width: 40rem; margin-inline: auto; }
+  .pages-home .landing-step { margin-left: 0.5rem; padding: 0 0 1.25rem 1.5rem; border-left: 2px solid var(--family-line); }
+  .pages-home .landing-step:last-child { padding-bottom: 0; }
+  .pages-home .landing-step::before { top: 1.6rem; left: -0.5rem; }
+  .pages-home .landing-step .card-body { padding: 1.1rem 1.25rem; }
+}
+
+/* ---------- código em destaque ---------- */
+.pages-home .landing-showcase { align-items: center; }
+.pages-home .landing-showcase-code { position: relative; }
+.pages-home .landing-showcase-code::before {
+  content: '';
+  position: absolute;
+  inset: 12% 2% -6%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(32px);
+  pointer-events: none;
+}
+.pages-home .landing-showcase-code .code-block {
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-xl);
+  box-shadow: var(--tk-shadow-xl);
+}
+
+/* Do arquivo à rota: o arquivo na cor da família, a rota ao lado. */
+.pages-home .table-wrap { border-radius: var(--tk-radius-xl); box-shadow: var(--tk-shadow-sm); }
+.pages-home .landing-routes td:first-child code {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.pages-home .landing-routes tbody tr:hover > td { background: var(--family-soft); }
+
+/* Pontos das ilhas, um por linha de painel. */
+.pages-home .landing-points { gap: 0.5rem; }
+.pages-home .landing-points li {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  background: var(--tk-surface);
+}
+.pages-home .landing-points .icon { color: var(--family-accent); }
+
+/* ---------- o que já vem junto: cartões numerados, ícone ao lado do texto ---------- */
+.pages-home .bento { counter-reset: page-feature; }
+.pages-home .landing-benefit {
+  overflow: hidden;
+  border-radius: var(--tk-radius-xl);
+  counter-increment: page-feature;
+}
+.pages-home .landing-benefit::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(var(--family-accent), transparent 85%);
+}
+.pages-home .landing-benefit:hover { border-color: var(--family-line); }
+.pages-home .landing-benefit .card-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 0.4rem 1rem;
+  padding: 1.5rem 1.5rem 1.5rem 1.75rem;
+}
+.pages-home .landing-benefit .card-body::after {
+  content: counter(page-feature, decimal-leading-zero);
+  position: absolute;
+  top: 1rem;
+  right: 1.1rem;
+  color: var(--tk-fg-subtle);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  letter-spacing: 0.08em;
+}
+.pages-home .landing-benefit .icon-box {
+  grid-row: span 2;
+  margin: 0;
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.pages-home .landing-benefit .card-title { padding-right: 2rem; font-size: var(--tk-fs-lg); }
+.pages-home .landing-benefit .card-title,
+.pages-home .landing-benefit .card-description { grid-column: 2; }
+
+/* ---------- deploy: um plugin que se divide em dois destinos ---------- */
+.pages-home #deploy .grid-auto > .card {
+  overflow: hidden;
+  border-radius: var(--tk-radius-2xl);
+  background: linear-gradient(170deg, var(--family-soft), transparent 55%), var(--tk-surface);
+}
+.pages-home #deploy .grid-auto > .card:hover { border-color: var(--family-line); }
+.pages-home #deploy .card-body { height: 100%; padding: clamp(1.25rem, 3vw, 2rem); }
+.pages-home #deploy .card-link { font-size: var(--tk-fs-xl); }
+.pages-home #deploy .landing-code {
+  display: block;
+  justify-self: stretch;
+  margin-top: auto;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+}
+@media (min-width: 48rem) {
+  .pages-home #deploy .grid-auto {
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 3.25rem;
+  }
+  /* Um nó no meio da linha, que abre para os dois cartões. */
+  .pages-home #deploy .grid-auto::before {
+    content: '';
+    position: absolute;
+    top: 1.25rem;
+    left: 25%;
+    right: 25%;
+    height: 2rem;
+    border: 2px solid var(--family-line);
+    border-bottom: 0;
+    border-radius: var(--tk-radius-xl) var(--tk-radius-xl) 0 0;
+  }
+  .pages-home #deploy .grid-auto::after {
+    content: '';
+    position: absolute;
+    top: calc(1.25rem + 1px - 0.45rem);
+    left: calc(50% - 0.45rem);
+    width: 0.9rem;
+    height: 0.9rem;
+    border: 2px solid var(--family-accent);
+    border-radius: 50%;
+    background: var(--family-accent);
+    box-shadow: 0 0 0 5px var(--family-soft);
+  }
+}
+
+/* ---------- chamada final na cor da família ---------- */
+.pages-home .cta-band-brand {
+  --cta-ink: oklch(0.98 0.01 var(--family-h));
+  color: var(--cta-ink);
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), oklch(1 0 0 / 0.08) 50%, transparent calc(50% + 0.5px)) 0 0 / 6rem 6rem,
+    linear-gradient(135deg, oklch(0.4 var(--family-c) var(--family-h)), oklch(0.26 var(--family-c) var(--family-h)));
+  border: 1px solid var(--family-line);
+}
+.pages-home .cta-band-brand .lead { color: color-mix(in oklch, var(--cta-ink) 82%, transparent); }
+.pages-home .cta-band-brand .btn-inverse {
+  --btn-bg: var(--cta-ink);
+  --btn-bg-hover: oklch(0.93 0.03 var(--family-h));
+  --btn-fg: oklch(0.26 var(--family-c) var(--family-h));
+}
+.pages-home .cta-band-brand .landing-cta-ghost {
+  --btn-fg: var(--cta-ink);
+  border-color: color-mix(in oklch, var(--cta-ink) 45%, transparent);
+}
+.pages-home .cta-band-brand :focus-visible { outline-color: var(--cta-ink); }
+
+/* Em tela estreita o nome do arquivo quebra, em vez de espremer a coluna da rota. */
+@media (max-width: 40rem) {
+  .pages-home .landing-routes th:first-child code,
+  .pages-home .landing-routes td:first-child code { white-space: normal; overflow-wrap: anywhere; }
+  .pages-home .landing-routes td:first-child { width: 46%; }
+}

@@ -237,3 +237,442 @@
   color: var(--tk-fg-muted);
   font-family: var(--tk-font-mono);
 }
+
+/* ==========================================================================
+   Desenho das landings de pacote (/packages/<slug>/): herói dividido com o
+   emblema do pacote, painel de números, palco da demonstração, diferenciais
+   numerados, código em destaque, comparação com a coluna do pacote e chamada
+   final na cor da família. Tudo sob .pkg-page; cor só por tokens (--tk-*) e
+   pela família (--family-*), que cada landing herda do seu grupo.
+   ========================================================================== */
+
+/* ---------- herói ---------- */
+.pkg-page .landing-hero-split .landing-title {
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 4.4rem);
+  line-height: 1;
+}
+.pkg-page .landing-hero-visual { position: relative; isolation: isolate; }
+.pkg-page .landing-hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: 6% 4% 0;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+/* Emblema: uma janela com o nome e a versão, o ícone do pacote no centro e os diferenciais em volta. */
+.pkg-emblem {
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--family-line);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-xl);
+}
+.pkg-emblem__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--tk-border);
+  background: var(--tk-surface-2);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+}
+.pkg-emblem__bar > i {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--tk-surface-3);
+}
+.pkg-emblem__name {
+  min-width: 0;
+  margin-left: 0.5rem;
+  overflow: hidden;
+  color: var(--tk-fg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pkg-emblem__version {
+  flex: none;
+  margin-left: auto;
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--tk-radius-full);
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.pkg-emblem__stage {
+  position: relative;
+  aspect-ratio: 5 / 4;
+  background:
+    radial-gradient(55% 55% at 50% 50%, var(--family-soft), transparent 75%),
+    radial-gradient(circle, var(--tk-border-strong) 1px, transparent 1.5px) 0 0 / 1.25rem 1.25rem,
+    var(--tk-canvas);
+}
+.pkg-emblem__links { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pkg-emblem__links line {
+  stroke: var(--family-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+.pkg-emblem__ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44%;
+  aspect-ratio: 1;
+  border: 1px solid var(--family-line);
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.pkg-emblem__ring-outer { width: 64%; border-style: dashed; opacity: 0.6; }
+.pkg-emblem__core,
+.pkg-emblem__node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+}
+.pkg-emblem__core {
+  top: 50%;
+  left: 50%;
+  width: clamp(4.5rem, 22%, 6.5rem);
+  aspect-ratio: 1;
+  border: 1px solid var(--family-line);
+  border-radius: var(--tk-radius-2xl);
+  color: var(--family-text);
+  background: linear-gradient(160deg, var(--family-soft), transparent 70%), var(--tk-surface);
+  box-shadow: 0 0 0 6px var(--family-soft), var(--tk-shadow-lg);
+}
+.pkg-emblem__core .icon { width: 46%; height: 46%; }
+.pkg-emblem__node {
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-lg);
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-sm);
+}
+.pkg-emblem__node:nth-child(odd) { color: var(--family-text); border-color: var(--family-line); }
+@media (prefers-reduced-motion: no-preference) {
+  .pkg-emblem__links line { animation: pkg-emblem-flow 2.4s linear infinite; }
+  @keyframes pkg-emblem-flow { to { stroke-dashoffset: -16; } }
+}
+@media (max-width: 64rem) {
+  .pkg-emblem { width: min(100%, 30rem); margin-inline: 0; }
+  .pkg-emblem__stage { aspect-ratio: 16 / 10; }
+}
+@media (max-width: 40rem) {
+  .pkg-emblem__stage { aspect-ratio: 4 / 3; }
+  .pkg-emblem__node { width: 2.15rem; height: 2.15rem; border-radius: var(--tk-radius-md); }
+}
+
+/* ---------- números: um painel só, com divisórias ---------- */
+.pkg-page .landing-facts { padding-block: 0 clamp(1.5rem, 4vw, 3rem); border-block: 0; }
+.pkg-page .landing-facts-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-border);
+  box-shadow: var(--tk-shadow-sm);
+  text-align: left;
+}
+@media (min-width: 56rem) {
+  .pkg-page .landing-facts-grid { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+}
+.pkg-page .landing-facts .metric {
+  position: relative;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.4vw, 1.75rem);
+  background: var(--tk-surface);
+}
+.pkg-page .landing-facts .metric::before {
+  content: '';
+  width: 1.75rem;
+  height: 2px;
+  border-radius: var(--tk-radius-full);
+  background: var(--family-accent);
+}
+.pkg-page .landing-facts .metric > strong {
+  font-family: var(--tk-font-mono);
+  font-size: clamp(1.75rem, 1.1rem + 2.6vw, 3.25rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- demonstração: a superfície vira um palco na cor da família ---------- */
+.pkg-demo-section { position: relative; isolation: isolate; }
+.pkg-demo-section > .container { position: relative; }
+.pkg-demo-section > .container::before {
+  content: '';
+  position: absolute;
+  inset: 22% 6% 4%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(48px);
+  pointer-events: none;
+}
+.pkg-page .pkg-demo {
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-2xl);
+  box-shadow: 0 0 0 6px color-mix(in oklch, var(--tk-surface) 55%, transparent), var(--tk-shadow-xl);
+}
+.pkg-page .pkg-demo .btn[aria-pressed='true'] {
+  color: var(--tk-canvas);
+  background: var(--family-text);
+  border-color: var(--family-text);
+}
+
+/* ---------- diferenciais: cartões numerados, ícone ao lado do texto ---------- */
+.pkg-page .bento { counter-reset: pkg-benefit; }
+.pkg-page .landing-benefit {
+  overflow: hidden;
+  border-radius: var(--tk-radius-xl);
+  counter-increment: pkg-benefit;
+}
+.pkg-page .landing-benefit::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--family-accent), transparent 80%);
+  opacity: 0.55;
+}
+.pkg-page .landing-benefit:hover { border-color: var(--family-line); }
+.pkg-page .landing-benefit:hover::before { opacity: 1; }
+.pkg-page .landing-benefit .card-body { position: relative; height: 100%; padding: 1.5rem; }
+.pkg-page .landing-benefit .card-body::after {
+  content: counter(pkg-benefit, decimal-leading-zero);
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  color: var(--tk-fg-subtle);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  letter-spacing: 0.08em;
+}
+.pkg-page .landing-benefit .icon-box {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.pkg-page .landing-benefit .card-title { font-size: var(--tk-fs-lg); }
+/* O cartão largo deita: ícone à esquerda, título e texto ao lado, fundo com o tom da família. */
+@media (min-width: 48rem) {
+  .pkg-page .landing-benefit.bento-wide { background: linear-gradient(120deg, var(--family-soft), transparent 55%), var(--tk-surface); }
+  .pkg-page .landing-benefit.bento-wide .card-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    gap: 0.4rem 1.1rem;
+  }
+  .pkg-page .landing-benefit.bento-wide .icon-box { grid-row: span 2; margin: 0; }
+  .pkg-page .landing-benefit.bento-wide .card-title { padding-right: 2rem; font-size: var(--tk-fs-xl); }
+  .pkg-page .landing-benefit.bento-wide .card-body > :not(.icon-box) { grid-column: 2; }
+}
+
+/* ---------- uso: código em destaque e pontos em linhas de painel ---------- */
+.pkg-page .landing-showcase { align-items: center; }
+.pkg-page .landing-showcase-code { position: relative; isolation: isolate; }
+.pkg-page .landing-showcase-code::before {
+  content: '';
+  position: absolute;
+  inset: 12% 2% -6%;
+  z-index: -1;
+  background: radial-gradient(closest-side, var(--family-glow), transparent);
+  filter: blur(32px);
+  pointer-events: none;
+}
+.pkg-page .landing-showcase-code .code-block {
+  border-color: var(--family-line);
+  border-radius: var(--tk-radius-xl);
+  box-shadow: var(--tk-shadow-xl);
+}
+.pkg-page .landing-points { gap: 0.5rem; }
+.pkg-page .landing-points li {
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  background: var(--tk-surface);
+}
+.pkg-page .landing-points .icon { color: var(--family-accent); }
+
+/* ---------- comparação: a coluna do pacote sobe como um painel ---------- */
+.pkg-page .comparison { padding: 0.25rem; }
+.pkg-page .comparison__table { border-radius: var(--tk-radius-2xl); box-shadow: var(--tk-shadow-sm); }
+.pkg-page .comparison__table thead > tr > * { padding-block: 1.1rem; background: var(--tk-surface-2); }
+.pkg-page .comparison__table thead > tr > :first-child { border-top-left-radius: var(--tk-radius-2xl); }
+.pkg-page .comparison__table thead > tr > :last-child { border-top-right-radius: var(--tk-radius-2xl); }
+.pkg-page .comparison__ours {
+  background: var(--family-soft);
+  border-inline: 1px solid var(--family-line);
+}
+.pkg-page .comparison__table thead th.comparison__ours {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 2px 0 var(--family-accent);
+}
+.pkg-page .comparison__table tbody tr:hover > th,
+.pkg-page .comparison__table tbody tr:hover > td:not(.comparison__ours) { background: color-mix(in oklch, var(--tk-fg) 3%, transparent); }
+.pkg-page .comparison__yes,
+.pkg-page .comparison__no {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+}
+.pkg-page .comparison__yes { background: color-mix(in oklch, var(--tk-success) 14%, transparent); }
+.pkg-page .comparison__no { background: color-mix(in oklch, var(--tk-fg) 6%, transparent); }
+.pkg-page .comparison__ours .comparison__yes {
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+
+/* ---------- catálogo (mais no grupo e o índice): cartão com o comando no pé ---------- */
+.pkg-page .grid-auto,
+.pkg-index .grid-auto { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.pkg-page .grid-auto > .card,
+.pkg-index .grid-auto > .card { overflow: hidden; border-radius: var(--tk-radius-xl); }
+.pkg-page .grid-auto > .card::before,
+.pkg-index .grid-auto > .card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(var(--family-accent, var(--tk-primary)), transparent 85%);
+  opacity: 0;
+}
+.pkg-page .grid-auto > .card:hover,
+.pkg-index .grid-auto > .card:hover { border-color: var(--family-line, var(--tk-border-strong)); }
+.pkg-page .grid-auto > .card:hover::before,
+.pkg-page .grid-auto > .card:focus-within::before,
+.pkg-index .grid-auto > .card:hover::before,
+.pkg-index .grid-auto > .card:focus-within::before { opacity: 1; }
+.pkg-page .grid-auto .card-body,
+.pkg-index .grid-auto .card-body { height: 100%; }
+.pkg-page .grid-auto .badge,
+.pkg-index .grid-auto .badge { font-family: var(--tk-font-mono); }
+.pkg-page .grid-auto .landing-code,
+.pkg-index .grid-auto .landing-code {
+  display: block;
+  justify-self: stretch;
+  margin-top: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-canvas);
+  color: var(--tk-fg);
+}
+.pkg-page .grid-auto .landing-code::before,
+.pkg-index .grid-auto .landing-code::before { content: '$ '; color: var(--family-text, var(--tk-fg-muted)); }
+
+/* ---------- chamada final na cor da família ---------- */
+.pkg-page .cta-band-brand {
+  --cta-ink: oklch(0.98 0.01 var(--family-h));
+  color: var(--cta-ink);
+  background:
+    radial-gradient(circle, oklch(1 0 0 / 0.1) 1px, transparent 1.5px) 0 0 / 1.5rem 1.5rem,
+    linear-gradient(135deg, oklch(0.4 var(--family-c) var(--family-h)), oklch(0.26 var(--family-c) var(--family-h)));
+  border: 1px solid var(--family-line);
+}
+.pkg-page .cta-band-brand .lead { color: color-mix(in oklch, var(--cta-ink) 82%, transparent); }
+.pkg-page .cta-band-brand .btn-inverse {
+  --btn-bg: var(--cta-ink);
+  --btn-bg-hover: oklch(0.93 0.03 var(--family-h));
+  --btn-fg: oklch(0.26 var(--family-c) var(--family-h));
+}
+.pkg-page .cta-band-brand .landing-cta-ghost {
+  --btn-fg: var(--cta-ink);
+  border-color: color-mix(in oklch, var(--cta-ink) 45%, transparent);
+}
+.pkg-page .cta-band-brand :focus-visible { outline-color: var(--cta-ink); }
+
+/* ==========================================================================
+   Índice (/packages/): os grupos num painel de atalhos e cada seção na cor da
+   família do grupo (data-family no atalho e na seção). Tudo sob .pkg-index.
+   ========================================================================== */
+.pkg-index .landing-hero.hero-center { padding-bottom: clamp(2rem, 4vw, 3rem); }
+.pkg-index .package-groups-nav { padding-bottom: clamp(1.5rem, 4vw, 3rem); }
+.pkg-index .package-groups-nav ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-2xl);
+  background: var(--tk-border);
+  box-shadow: var(--tk-shadow-sm);
+}
+@media (min-width: 56rem) {
+  .pkg-index .package-groups-nav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pkg-index .package-groups-nav li { display: grid; background: var(--tk-surface); }
+.pkg-index .package-groups-nav__link {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.6rem 0.75rem;
+  height: auto;
+  min-height: 0;
+  padding: clamp(1rem, 2.4vw, 1.6rem);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
+  font-weight: 600;
+  white-space: normal;
+}
+.pkg-index .package-groups-nav__link::before {
+  content: '';
+  grid-column: 1 / -1;
+  width: 1.75rem;
+  height: 2px;
+  border-radius: var(--tk-radius-full);
+  background: var(--family-accent);
+}
+.pkg-index .package-groups-nav__count {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--family-text);
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.pkg-index .package-groups-nav__title { grid-column: 1; grid-row: 3; color: var(--tk-fg-muted); }
+.pkg-index .package-groups-nav__arrow { grid-column: 2; grid-row: 2 / 4; color: var(--tk-fg-subtle); }
+.pkg-index .package-groups-nav__link:hover,
+.pkg-index .package-groups-nav__link:focus-visible { background: var(--family-soft); }
+.pkg-index .package-groups-nav__link:hover .package-groups-nav__arrow,
+.pkg-index .package-groups-nav__link:focus-visible .package-groups-nav__arrow { color: var(--family-text); }
+.pkg-index .package-groups-nav__link:focus-visible { outline: 2px solid var(--family-accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pkg-index .package-groups-nav__arrow { transition: translate var(--tk-duration-fast, 0.15s) var(--tk-ease-out, ease-out); }
+  .pkg-index .package-groups-nav__link:hover .package-groups-nav__arrow { translate: 0 3px; }
+}
+
+/* Cabeçalho de cada grupo: filete e rótulo na cor da família. */
+.pkg-index__group .section-header {
+  max-width: none;
+  padding-left: 1.1rem;
+  border-left: 3px solid var(--family-accent);
+}
+.pkg-index__group .section-header .eyebrow { color: var(--family-text); }
+.pkg-index__group .btn-link { color: var(--family-text); }

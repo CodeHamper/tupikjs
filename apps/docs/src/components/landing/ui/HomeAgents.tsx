@@ -19,7 +19,7 @@ const TEXT = {
 export function HomeAgents() {
   return (
     <>
-      <section class="section section-muted">
+      <section class="section section-muted ui-home-agents">
         <div class="container split">
           <div class="stack stack-lg" data-motion="fade-up">
             <p class="eyebrow">
