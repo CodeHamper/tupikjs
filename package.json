@@ -25,11 +25,14 @@
     "llms:check": "node scripts/build-llms.mjs --check",
     "templates:sync": "node scripts/templates/sync.mjs",
     "templates:check": "node scripts/templates/sync.mjs --check",
+    "test:smoke": "node --test scripts/templates/smoke.test.mjs scripts/templates/smoke-table.test.mjs",
     "test:llms": "node --test scripts/build-llms.test.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "turbo run build && changeset publish",
-    "size:core": "node scripts/check-core-size.mjs"
+    "size:core": "node scripts/check-core-size.mjs",
+    "pages:surface": "node scripts/check-pages-surface.mjs --check",
+    "pages:surface:update": "node scripts/check-pages-surface.mjs --update"
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",

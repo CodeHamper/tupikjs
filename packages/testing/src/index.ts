@@ -6,3 +6,5 @@ export type { AccessTestCase, AccessTestOptions } from './access-tests.js';
 export type { InspectableApp, InspectableRoute, PrincipalRequest, RouteFixture, RouteFixtures, TestPrincipals } from './routes.js';
 export { formatFuzzReport, fuzz } from './fuzz/index.js';
 export type { FuzzFailure, FuzzFailureReason, FuzzLogEntry, FuzzOptions, FuzzReport } from './fuzz/index.js';
+export { storageContract, ttlStoreContract } from './adapter-contracts.js';
+export type { AdapterContractCase, AdapterContractOptions, StorageAdapter, TtlStoreAdapter, TtlStoreContractOptions } from './adapter-contracts.js';

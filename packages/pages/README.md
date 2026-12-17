@@ -1250,7 +1250,8 @@ The plugins are your dependencies, not `@tupik/pages`'s. A string return works t
 ```
 
 `width` and `height` are required (no layout shift); lazy unless `priority`; `widths` + `loader` (`cloudflareImages`,
-`queryLoader` or your own) write a `srcset`.
+`queryLoader` or your own) write a `srcset`. `srcset` takes a ready one instead (not together with `widths`), written as
+it is after each candidate URL passes the same check as `src`. `sizes` is written only with a `srcset`.
 
 ### Local image sizes (`@tupik/pages/images`)
 
@@ -1278,6 +1279,22 @@ import images from 'virtual:tupik-pages/images'; // { '/img/hero.png': { width, 
 export const posts = defineCollection({ schema, files, markdown: { image: ({ src }) => images[src] } });
 // <img src="/img/hero.png" alt="..." width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, ..." ...>
 ```
+
+In a component, `fromManifest(images)` from `@tupik/pages/image` returns a lookup that gives `src`, `width`, `height`
+and the manifest's `srcset` of one image, to spread into `Image`:
+
+```tsx
+import images from 'virtual:tupik-pages/images';
+import { fromManifest, Image } from '@tupik/pages/image';
+
+const image = fromManifest(images);
+
+<Image {...image('/img/hero.png')} alt="…" sizes="(min-width: 960px) 960px, 100vw" priority />;
+// <img src="/img/hero.png" alt="…" width="1200" height="600" srcset="/_tupik-images/img/hero-480w.png 480w, …" sizes="…" ...>
+```
+
+A key the manifest does not have throws when it is looked up, naming the key and a few keys it does have. An entry
+without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 
 - It is build-only. `sharp` runs in the Vite process (build and dev server); the app imports plain JSON, so the
   server bundle and a Worker never load it. Types for the virtual module come with `@tupik/pages/virtual`.
@@ -1516,7 +1533,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
 | `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
 | `rssFeed(options)` / `RSS_CONTENT_TYPE` (`@tupik/pages/feed`) | RSS 2.0 feed as a string. |
-| `Image`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`. |
+| `Image`, `fromManifest`, `cloudflareImages`, `queryLoader` (`@tupik/pages/image`) | Images with fixed size and `srcset`, built by a loader or read from the images manifest. |
 | `tupikImages(options)` / `imageManifest(options)` (`@tupik/pages/images`) | Build only, with `sharp`: sizes of local images and `srcset` copies; `virtual:tupik-pages/images`. |
 | `hydrateIslands(modules, root?)` (`@tupik/pages/client`) | Hydrate `<tupik-island>` elements; `islandNameOf`. |
 | `reportErrors(options)` / `errorEndpoint(dsn, endpoint?)` (`@tupik/pages/client`, also the index) | Opt-in report of browser errors to a collector, by a public DSN; `ReportErrorsOptions`. |
@@ -1547,6 +1564,9 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - A patch release (0.2.1 to 0.2.2) never breaks a documented API.
 - A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
 - Version 1.0 comes when `createPages`, `definePage` and `defineCollection` are stable. From then on their options and return types change only in a major release.
+- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](api-surface.json) and
+  checked in CI after the build (`pnpm pages:surface`). A pull request that adds, renames or removes an export updates
+  the snapshot on purpose, in the same pull request (`pnpm pages:surface:update`), so the change is seen in review.
 
 ## License
 

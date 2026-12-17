@@ -62,7 +62,7 @@ export default {
     'duration-slow': '320ms',
 
     container: '72rem',
-    measure: '65ch',
+    measure: '68ch',
   },
 
   // Escala tipográfica: [tamanho, altura de linha].

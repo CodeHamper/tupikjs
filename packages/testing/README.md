@@ -46,6 +46,8 @@ await t.close();
 | `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
 | `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--format json`) |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
+| `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
+| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
 
 ### Authorization tests and fuzzing
 
@@ -77,6 +79,36 @@ otherwise; body-shape and prototype-pollution attacks always run, the rest is sa
 answers 403 on writes before `access` gives its 401. With it, the generated tests, the fuzzer and `tupik-fuzz --principals`
 (`{ owner, other, anonymous? }` in the JSON file) send those values and still check for the 401. A principal's values
 win over a fixture's.
+
+### Contract suites for adapters
+
+When you write an adapter for one of the storage interfaces (over Redis, a SQL table, a remote key/value service),
+run the contract against it. Each function returns cases to register with your test runner; a case creates its own
+adapter and rejects with a message that names the rule and what the adapter answered.
+
+```ts
+import { storageContract, ttlStoreContract } from '@tupik/testing';
+
+// The adapter takes a clock: expiry is checked without waiting.
+for (const c of storageContract({ create: (now) => new MyStorage({ now }) })) it(c.name, c.run);
+
+// The backend has its own clock: really wait, with a short TTL.
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 200 })) it(c.name, c.run);
+```
+
+- `create(now)` must return a new, empty adapter each time (a fresh table, a unique key prefix).
+- `ttlMs` (default 1000) is an even integer `>= 2`; a case lets `1.5 * ttlMs` pass at most, and checks entries at half
+  the TTL and after it, never at the exact instant of expiry.
+- `storageContract`: a missing key reads as `undefined`, values come back equal, `delete` answers whether a live
+  entry was removed, an entry without `ttlMs` does not expire, one with `ttlMs` does, `set` replaces the expiry along
+  with the value, `clear` empties the storage, and `keys()` (when the adapter has it) lists live keys by prefix.
+- `ttlStoreContract`: `add` stores only on an absent or expired key, answers whether it stored and neither replaces
+  nor extends a live value; `set` replaces the value and starts a new TTL; `delete` on a missing key is not an error;
+  several concurrent `add` calls for one key have exactly one winner. `atomicAdd: false` leaves that last case out for
+  a backend without a conditional write: such a store can run a request twice under `idempotency`.
+
+The package describes the interfaces structurally and does not depend on the packages that define them.
 
 ## License
 

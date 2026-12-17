@@ -192,4 +192,30 @@ describe('idempotency', () => {
     expect(missing.status).toBe(400);
     expect(await missing.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED' });
   });
+
+  it('reads the key from a custom header and ignores the default one', async () => {
+    const custom = harness(idempotency({ store: new MemoryTtlStore(), header: 'X-Request-Key' }), () => ({ at: Math.random() }));
+    const send = (headers: Record<string, string>) => custom.app.fetch(request('/', { method: 'POST', body: '{}', headers }));
+    const first = await (await send({ 'x-request-key': 'k1' })).json();
+    const again = await send({ 'X-Request-Key': 'k1' });
+    expect(again.headers.get('idempotent-replayed')).toBe('true');
+    expect(await again.json()).toEqual(first);
+    // The default header is just another header here: nothing is stored or replayed for it.
+    const plain = await send({ 'idempotency-key': 'k1' });
+    expect(plain.headers.get('idempotent-replayed')).toBeNull();
+    expect(await plain.json()).not.toEqual(first);
+
+    const required = harness(idempotency({ store: new MemoryTtlStore(), header: 'X-Request-Key', required: true }));
+    const missing = await required.app.fetch(request('/', { method: 'POST', headers: { 'idempotency-key': 'k1' } }));
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REQUIRED', title: 'X-Request-Key header is required' });
+    const invalid = await required.app.fetch(request('/', { method: 'POST', headers: { 'x-request-key': 'x'.repeat(300) } }));
+    expect(await invalid.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_INVALID', title: 'X-Request-Key must be 1-255 visible ASCII characters' });
+  });
+
+  it('rejects a header option that is not a header name', () => {
+    for (const header of ['', 'bad name', 'bad:name', 'ação']) {
+      expect(() => idempotency({ store: new MemoryTtlStore(), header })).toThrow(TypeError);
+    }
+  });
 });

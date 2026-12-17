@@ -30,7 +30,7 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - **Alinhamento**: à esquerda por padrão. Centralize só herói curto, cabeçalho de seção (`section-header-center`, do `@tupik/ui-blocks`) e chamada final.
 - **Conteúdo real**: textos específicos em português, números com formato brasileiro (R$ 1.200,00; 12/03/2026). Nada de lorem ipsum, "Título aqui", números redondos inventados ou emoji como ícone.
 - **Ícones**: SVG de traço com `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">`, nomes e caminhos no pacote `@tupik/ui-icons` (sprite em https://tupik.org/ui/assets/icons.svg, galeria em https://tupik.org/ui/docs/icons/).
-- **Estados**: onde há dados, desenhe vazio (`empty`), carregando (`skeleton`, `aria-busy="true"`) e erro (`alert-danger`, `aria-invalid="true"` + `field-error`).
+- **Estados**: onde há dados, desenhe vazio (`empty`), carregando (`skeleton`, `aria-busy="true"`) e erro (`alert-danger`, `aria-invalid="true"` + `field-error`; os marcadores `[data-field-error]`/`[data-error-for]` do `enhanceForms` já recebem o mesmo estilo).
 - **Estado por atributo, não por classe**: `aria-current="page"`, `aria-selected`, `aria-pressed`, `aria-invalid`, `aria-busy`, `disabled`, `data-trend="up|down"`.
 - **Responsivo**: escreva para 375px e acrescente `sm:`, `md:`, `lg:`, `xl:`. Tabelas dentro de `table-wrap`. Nada pode rolar na horizontal.
 - **Tema**: tudo precisa funcionar com `data-theme="dark"`; isso acontece sozinho se as regras de cor forem seguidas.
