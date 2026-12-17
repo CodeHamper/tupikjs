@@ -409,6 +409,100 @@ client entry ran. Off by default, and the pages are then written exactly as befo
 islands and no `</head>` (a custom `document`) fails the build, naming the page. The list is exported from
 `@tupik/pages` as `islandPreloads(manifest, islands, base?)`.
 
+### Islands that talk to each other
+
+Each island hydrates as its own root, so two islands share nothing through the component tree. They are still
+modules of one client bundle: a module both import is one instance in the page. Keep the shared state there.
+
+```ts
+// src/islands/cart-store.ts
+import { useEffect, useState } from 'preact/hooks';
+
+type Listener<T> = (value: T) => void;
+
+export function createStore<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<Listener<T>>();
+  return {
+    get: (): T => value,
+    set(next: T): void {
+      value = next;
+      for (const listener of listeners) listener(value);
+    },
+    subscribe(listener: Listener<T>): () => void {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+/** The value of a store. `initial` is what the server rendered: the first client render must give the same HTML. */
+export function useStore<T>(store: ReturnType<typeof createStore<T>>, initial: T): T {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    setValue(store.get()); // what changed before this island hydrated
+    return store.subscribe(setValue);
+  }, [store]);
+  return value;
+}
+
+export const cartCount = createStore(0);
+```
+
+```tsx
+// src/islands/AddToCart.tsx
+export default island('AddToCart', function AddToCart() {
+  return <button onClick={() => cartCount.set(cartCount.get() + 1)}>Add</button>;
+});
+
+// src/islands/CartBadge.tsx: the count of the server comes as a prop, later changes from the store
+export default island('CartBadge', function CartBadge({ count }: { count: number }) {
+  return <span>{useStore(cartCount, count)}</span>;
+});
+```
+
+A `CustomEvent` on `document` does the same without a shared import, and also reaches code that is not an island
+(a vanilla script of the page, an analytics snippet):
+
+```ts
+// src/islands/cart-events.ts
+const CART_CHANGED = 'shop:cart-changed'; // prefixed: event names are global to the page
+
+export interface CartChanged {
+  readonly count: number;
+}
+
+export function emitCartChanged(detail: CartChanged): void {
+  document.dispatchEvent(new CustomEvent<CartChanged>(CART_CHANGED, { detail }));
+}
+
+/** Subscribes, and returns the function that unsubscribes: call it from the cleanup of `useEffect`. */
+export function onCartChanged(listener: (detail: CartChanged) => void): () => void {
+  const handle = (event: Event): void => {
+    const detail: unknown = (event as CustomEvent<unknown>).detail;
+    // Any script of the page can dispatch this name: check the shape before using it.
+    if (typeof detail === 'object' && detail !== null && typeof (detail as CartChanged).count === 'number') listener(detail as CartChanged);
+  };
+  document.addEventListener(CART_CHANGED, handle);
+  return () => document.removeEventListener(CART_CHANGED, handle);
+}
+```
+
+- **Hydration order is not fixed.** An island marked `idle`, `visible` or `media` hydrates later, and one that never
+  scrolls into view never does. An event fired before an island subscribed is gone: that is why the store keeps the
+  current value and `useStore` reads it on mount. With events alone, keep the last value somewhere an island that
+  arrives late can read.
+- **The server has no store.** A module of the server is shared by every request, so never write to a store while
+  rendering on the server (only in an effect or an event handler). The first value comes from the page as props,
+  and the first client render must match the server HTML: `useStore` starts from the prop and reads the store only
+  after hydration.
+- **Global scope.** The store and the events live in the page: every island and every script of it can read and
+  write them, extensions included. Put nothing there that island props could not carry (they are public JSON too),
+  prefix event names, and treat `detail` as input.
+- **Navigation resets it.** Each page is a document: after a link is followed the module state starts again. State
+  that must survive goes to the server (a cookie, a session) or to `sessionStorage`, read in an effect.
+- An island of an eager glob and one of a lazy glob are still one bundle: the shared module is evaluated once.
+
 ### Reporting browser errors (`reportErrors`)
 
 `reportErrors` posts the uncaught errors and the unhandled promise rejections of the page to an error collector that

@@ -170,3 +170,66 @@ export const headersSnippet = `createPages({
     'X-Content-Type-Options': 'nosniff',
   },
 });`;
+
+export const islandStoreSnippet = `import { useEffect, useState } from 'preact/hooks';
+
+type Listener<T> = (value: T) => void;
+
+export function createStore<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<Listener<T>>();
+  return {
+    get: (): T => value,
+    set(next: T): void {
+      value = next;
+      for (const listener of listeners) listener(value);
+    },
+    subscribe(listener: Listener<T>): () => void {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+// «initial is what the server rendered: the first client render must give the same HTML|initial é o que o servidor renderizou: a primeira renderização no cliente precisa dar o mesmo HTML»
+export function useStore<T>(store: ReturnType<typeof createStore<T>>, initial: T): T {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    setValue(store.get()); // «what changed before this island hydrated|o que mudou antes de esta ilha hidratar»
+    return store.subscribe(setValue);
+  }, [store]);
+  return value;
+}
+
+export const cartCount = createStore(0);
+
+// «src/islands/AddToCart.tsx|src/islands/AddToCart.tsx»
+export default island('AddToCart', function AddToCart() {
+  return <button onClick={() => cartCount.set(cartCount.get() + 1)}>Add</button>;
+});
+
+// «src/islands/CartBadge.tsx: the count of the server comes as a prop|src/islands/CartBadge.tsx: a contagem do servidor vem como prop»
+export default island('CartBadge', function CartBadge({ count }: { count: number }) {
+  return <span>{useStore(cartCount, count)}</span>;
+});`;
+
+export const islandEventsSnippet = `const CART_CHANGED = 'shop:cart-changed'; // «prefixed: event names are global to the page|com prefixo: nomes de evento são globais na página»
+
+export interface CartChanged {
+  readonly count: number;
+}
+
+export function emitCartChanged(detail: CartChanged): void {
+  document.dispatchEvent(new CustomEvent<CartChanged>(CART_CHANGED, { detail }));
+}
+
+// «Returns the function that unsubscribes: call it from the cleanup of useEffect.|Devolve a função que cancela a inscrição: chame-a na limpeza do useEffect.»
+export function onCartChanged(listener: (detail: CartChanged) => void): () => void {
+  const handle = (event: Event): void => {
+    const detail: unknown = (event as CustomEvent<unknown>).detail;
+    // «Any script of the page can dispatch this name: check the shape first.|Qualquer script da página pode disparar esse nome: confira o formato antes.»
+    if (typeof detail === 'object' && detail !== null && typeof (detail as CartChanged).count === 'number') listener(detail as CartChanged);
+  };
+  document.addEventListener(CART_CHANGED, handle);
+  return () => document.removeEventListener(CART_CHANGED, handle);
+}`;
