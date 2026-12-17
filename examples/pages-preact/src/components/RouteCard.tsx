@@ -8,7 +8,7 @@ export interface RouteCardData {
 /** One card of the home route grid, with the route access rule as a badge. */
 export function RouteCard({ route }: { readonly route: RouteCardData }) {
   return (
-    <article class="card card-interactive">
+    <article class="card card-interactive ex-route">
       <div class="card-body stack stack-sm">
         <div class="cluster cluster-between">
           <h2 class="title">

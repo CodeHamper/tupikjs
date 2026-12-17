@@ -36,6 +36,11 @@ describe('pages-preact example', () => {
     expect(html).toContain('data-island="Counter"');
   });
 
+  it('keeps the hooks the example stylesheet styles', async () => {
+    const html = await (await makeApp().fetch(new Request('http://localhost/'))).text();
+    for (const hook of ['ex-main', 'ex-heading', 'ex-routes', 'ex-route', 'ex-stage']) expect(html, hook).toContain(hook);
+  });
+
   it('GET /users/1 without the demo cookie is 401', async () => {
     const res = await makeApp().fetch(new Request('http://localhost/users/1'));
     expect(res.status).toBe(401);

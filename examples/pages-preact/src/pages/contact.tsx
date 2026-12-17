@@ -86,7 +86,7 @@ export default definePage({
             </div>
           </div>
         )}
-        <form class="card" method="post">
+        <form class="card ex-stage" method="post">
           <div class="card-body stack">
             {FIELDS.map((field) => (
               <Field key={field.name} field={field} form={form} />
