@@ -1,11 +1,24 @@
 import { Fragment } from 'preact';
 import { T } from './T.js';
 import { Mascot } from './Mascot.js';
+import { LinksMenu } from './LinksMenu.js';
 import { PackagesMenu } from './PackagesMenu.js';
+import { NAV_MENU_SCRIPT } from './nav-menu-script.js';
 import DocsSearch from '../../islands/search-docs.js';
 import { VERSION } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
-import { activeFromPath, DOCS_LINKS, NAV_GROUPS, SHOWCASE_LINKS, type NavKey } from '@site-data/nav';
+import {
+  activeFromPath,
+  DOCS_LINKS,
+  HEADER_CTA,
+  NAV_GROUPS,
+  PANEL_FOOTERS,
+  PRODUCT_SECTIONS,
+  RESOURCE_SECTIONS,
+  SHOWCASE_LINKS,
+  type NavKey,
+  type NavLink,
+} from '@site-data/nav';
 import type { FamilyId } from '@site-data/families';
 
 export interface HeaderProps {
@@ -14,6 +27,22 @@ export interface HeaderProps {
   readonly path?: string;
   /** Família da página: pinta o item ativo do menu com a cor dela (ver styles/family.css). */
   readonly family?: FamilyId | undefined;
+}
+
+/** Painel de um item do menu: o catálogo de pacotes, ou as colunas de links de Produtos e Recursos. */
+function MenuItem({ link, active, path }: { readonly link: NavLink; readonly active: boolean; readonly path: string | undefined }) {
+  if (link.menu === 'packages') return <PackagesMenu label={link.label} href={link.href} active={active} path={path} />;
+  const products = link.menu === 'products';
+  return (
+    <LinksMenu
+      id={products ? 'products-menu' : 'resources-menu'}
+      label={link.label}
+      active={active}
+      path={path}
+      sections={products ? PRODUCT_SECTIONS : RESOURCE_SECTIONS}
+      footer={products ? PANEL_FOOTERS.products : PANEL_FOOTERS.resources}
+    />
+  );
 }
 
 export function Header({ context = 'docs', current, path, family }: HeaderProps) {
@@ -54,7 +83,7 @@ export function Header({ context = 'docs', current, path, family }: HeaderProps)
                   {index > 0 && <span class="site-nav__divider" aria-hidden="true" />}
                   {groupLinks.map((link) =>
                     link.menu ? (
-                      <PackagesMenu label={link.label} href={link.href} active={active === link.key} path={path} key={link.key} />
+                      <MenuItem link={link} active={active === link.key} path={path} key={link.key} />
                     ) : (
                       <a href={link.href} aria-current={active === link.key ? 'page' : undefined} key={link.key}>
                         <T en={link.label.en} pt={link.label.pt} />
@@ -66,6 +95,11 @@ export function Header({ context = 'docs', current, path, family }: HeaderProps)
             })}
           </nav>
           <DocsSearch />
+          {!showcase && (
+            <a class="site-cta" href={HEADER_CTA.href} aria-current={path === HEADER_CTA.href ? 'page' : undefined}>
+              <T en={HEADER_CTA.label.en} pt={HEADER_CTA.label.pt} />
+            </a>
+          )}
         </div>
 
         <div class="lang-switch" role="group" aria-label="Language" data-aria-en="Language" data-aria-pt="Idioma">
@@ -118,6 +152,7 @@ export function Header({ context = 'docs', current, path, family }: HeaderProps)
           </svg>
         </button>
       </div>
+      <script dangerouslySetInnerHTML={{ __html: NAV_MENU_SCRIPT }} />
       <script dangerouslySetInnerHTML={{ __html: HEADER_SCRIPT }} />
     </header>
   );

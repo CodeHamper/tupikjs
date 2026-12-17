@@ -12,6 +12,7 @@ import {
 } from '@site-data/framework';
 import { REPO_URL, VERSION } from '@site-data/site';
 import { pageHead } from '../../lib/head.js';
+import { softwareJsonLd } from '../../lib/structured-data.js';
 import { BenefitBento } from '../../components/landing/BenefitBento.js';
 import { CatalogGrid } from '../../components/landing/CatalogGrid.js';
 import { CodeShowcase } from '../../components/landing/CodeShowcase.js';
@@ -21,7 +22,10 @@ import { LandingHero } from '../../components/landing/LandingHero.js';
 import { RadixHero } from '../../components/landing/RadixHero.js';
 import { StepFlow } from '../../components/landing/StepFlow.js';
 
-const TITLE = l('Tupik framework: secure by construction', 'Framework Tupik: seguro por construção');
+const TITLE = l(
+  'Tupik framework: TypeScript APIs that are secure by construction',
+  'Tupik framework: APIs TypeScript seguras por construção',
+);
 const DESCRIPTION = l(
   'A TypeScript web framework where access is required, personal data has a class and audit, fuzz and lint run in CI. Node.js, Bun and Cloudflare Workers.',
   'Um framework web TypeScript em que o acesso é obrigatório, dado pessoal tem classe e auditoria, fuzz e lint rodam no CI. Node.js, Bun e Cloudflare Workers.',
@@ -166,6 +170,17 @@ export default definePage({
   access: 'public',
   prerender: true,
   title: TITLE.en,
-  head: pageHead({ title: TITLE, description: DESCRIPTION, path: '/framework/' }),
+  head: pageHead({
+    title: TITLE,
+    description: DESCRIPTION,
+    path: '/framework/',
+    jsonLd: softwareJsonLd({
+      path: '/framework/',
+      name: 'Tupik framework',
+      description: DESCRIPTION.en,
+      version: VERSION,
+      runtime: 'Node.js, Bun, Deno, Cloudflare Workers, Fastly Compute',
+    }),
+  }),
   component: Framework,
 });

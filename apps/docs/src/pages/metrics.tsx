@@ -108,9 +108,9 @@ function Metrics() {
 export default definePage({
   access: 'public',
   prerender: true,
-  title: 'Metrics · Tupik',
+  title: 'Tupik metrics: npm downloads of every package',
   head: pageHead({
-    title: l('Metrics · Tupik', 'Métricas · Tupik'),
+    title: l('Tupik metrics: npm downloads of every package', 'Métricas do Tupik: downloads no npm de cada pacote'),
     description: l(
       'Daily npm downloads for every public Tupik package, collected from the npm registry at every site build.',
       'Downloads diários no npm de todos os pacotes públicos do Tupik, coletados do registry a cada build do site.',

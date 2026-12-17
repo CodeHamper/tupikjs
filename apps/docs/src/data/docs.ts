@@ -34,11 +34,13 @@ export const docSections: readonly DocSection[] = [
 /** Título e descrição do índice /docs/ (página e imagem de compartilhamento). */
 export const docsIndexMeta = {
   title: l('Documentation', 'Documentação'),
+  /** Título da aba e dos resultados de busca. */
+  pageTitle: l('Tupik documentation: guides, recipes and API reference', 'Documentação do Tupik: guias, receitas e referência de API'),
   description: l(
     'Tupik documentation: start, security, guides and recipes, middleware, packages and the API reference.',
     'Documentação do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
   ),
-} as const satisfies { title: Localized; description: Localized };
+} as const satisfies { title: Localized; pageTitle: Localized; description: Localized };
 
 /** Atalho para declarar uma entrada; descrições curtas, sem travessão. */
 const page = (

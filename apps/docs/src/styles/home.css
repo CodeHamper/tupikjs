@@ -1,0 +1,174 @@
+/* Home (/): só o que as seções da landing não têm em landing.css. Cor e medidas vêm dos tokens --tk-*. */
+
+.home-center { justify-content: center; }
+
+/* Links discretos sob as ações do herói (GitHub, npm, templates). */
+.landing-hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 1rem;
+}
+
+/* ---------- onde roda ---------- */
+
+.home-runtimes { padding-block: 1.5rem; }
+.home-runtimes-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+}
+.home-runtimes-label {
+  margin: 0;
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.home-runtimes-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a.home-runtime {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-full);
+  background: var(--tk-surface);
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+a.home-runtime:hover,
+a.home-runtime:focus-visible {
+  border-color: var(--tk-primary);
+  color: var(--tk-primary);
+}
+
+/* ---------- três passos ---------- */
+
+.home-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-step { min-width: 0; }
+.home-step .card-body { height: 100%; }
+.home-step-code { margin-top: auto; border: 1px solid var(--tk-border); }
+.home-step-code pre { padding-block: 0.75rem; overflow-x: auto; }
+@media (max-width: 64rem) {
+  .home-steps { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- prova: tabela do benchmark ---------- */
+
+.home-proof { overflow: hidden; }
+.home-proof-scroll { border: 0; border-radius: 0; }
+.home-proof-table { width: 100%; font-variant-numeric: tabular-nums; }
+.home-proof-table th[scope='row'] { white-space: nowrap; }
+.home-proof-table tr[data-tool='tupik'] > * {
+  background: var(--tk-primary-soft);
+  font-weight: 600;
+}
+.home-proof-version {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  font-weight: 400;
+}
+.home-proof-condition {
+  margin: 0;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--tk-border);
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+}
+
+/* ---------- perguntas ---------- */
+
+.home-faq {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 48rem;
+  margin-inline: auto;
+  width: 100%;
+}
+.home-faq-item {
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  background: var(--tk-surface);
+}
+.home-faq-item > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: var(--tk-radius-lg);
+  cursor: pointer;
+  list-style: none;
+}
+.home-faq-item > summary::-webkit-details-marker { display: none; }
+.home-faq-item > summary:focus-visible {
+  outline: 2px solid var(--tk-ring);
+  outline-offset: 2px;
+}
+.home-faq-question {
+  margin: 0;
+  font-size: var(--tk-fs-base);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.home-faq-chevron { flex: none; color: var(--tk-fg-muted); }
+.home-faq-item[open] .home-faq-chevron { transform: rotate(180deg); }
+.home-faq-answer {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0 1.15rem 1.1rem;
+  color: var(--tk-fg-muted);
+}
+.home-faq-answer p { margin: 0; max-width: 62ch; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-faq-chevron { transition: transform var(--tk-duration) var(--tk-ease-out); }
+}
+
+/* Cabeçalho de linha da tabela: texto de célula, não o estilo de cabeçalho de coluna do Tupik UI. */
+.home-proof-table tbody th {
+  padding: 0.875rem 1rem 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--tk-border);
+  background: none;
+  color: var(--tk-fg);
+  font-size: var(--tk-fs-sm);
+  text-align: left;
+}
+.home-proof-table tbody tr:last-child th { border-bottom: 0; }
+
+/* Seis números: três por linha no desktop e dois no tablet, em vez de cinco e um sozinho. */
+@media (min-width: 40.01rem) {
+  #numbers .landing-facts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 64.01rem) {
+  #numbers .landing-facts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* O bloco de código rola por dentro; sem isto ele alarga o cartão da etapa. */
+.home-step .card-body > * { min-width: 0; }
+.home-step-code { max-width: 100%; }

@@ -31,3 +31,9 @@ export const menuTexts: Readonly<Record<string, Localized>> = {
   '@tupik/ui-blocks': l('Ready sections and full pages', 'Seções prontas e páginas inteiras'),
   '@tupik/ui-charts': l('Charts drawn from an HTML table', 'Gráficos a partir de uma tabela HTML'),
 };
+
+/** Título da landing de um pacote: o nome e o que ele faz, na linha curta do menu. */
+export function packageTitle(name: string): Localized {
+  const text = menuTexts[name];
+  return text ? l(`${name}: ${text.en} · Tupik`, `${name}: ${text.pt} · Tupik`) : l(`${name} · Tupik`, `${name} · Tupik`);
+}

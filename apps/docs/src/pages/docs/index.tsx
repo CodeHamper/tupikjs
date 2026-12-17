@@ -118,9 +118,9 @@ function DocsIndex() {
 export default definePage({
   access: 'public',
   prerender: true,
-  title: `${docsIndexMeta.title.en} · Tupik`,
+  title: docsIndexMeta.pageTitle.en,
   head: pageHead({
-    title: l(`${docsIndexMeta.title.en} · Tupik`, `${docsIndexMeta.title.pt} · Tupik`),
+    title: docsIndexMeta.pageTitle,
     description: docsIndexMeta.description,
     path: '/docs/',
   }),

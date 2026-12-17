@@ -1,60 +1,104 @@
 import { definePage } from '@tupik/pages';
-import { familyBenefits, familyFacts, familyHero, products } from '@site-data/family';
+import { products } from '@site-data/family';
+import { homeExample, showcasePoints } from '@site-data/framework';
+import {
+  benefitHeading,
+  buildRows,
+  clientExample,
+  clientShowcase,
+  ecosystem,
+  ecosystemHeading,
+  ecosystemMore,
+  faqHeading,
+  faqs,
+  homeBenefits,
+  homeCta,
+  homeFacts,
+  homeHero,
+  homeRuntimes,
+  migrationHeading,
+  migrationMore,
+  migrationPaths,
+  productHeading,
+  proof,
+  routeShowcase,
+  startHeading,
+  startMore,
+  startSteps,
+} from '@site-data/home';
 import { l } from '@site-data/i18n';
-import { REPO_URL, SITE_DESCRIPTION, SITE_TITLE } from '@site-data/site';
+import { SITE_DESCRIPTION, SITE_TITLE } from '@site-data/site';
 import { pageHead } from '../lib/head.js';
+import { homeJsonLd } from '../lib/structured-data.js';
 import { BenefitBento } from '../components/landing/BenefitBento.js';
+import { BuildProof } from '../components/landing/BuildProof.js';
+import { CatalogGrid } from '../components/landing/CatalogGrid.js';
+import { CodeShowcase } from '../components/landing/CodeShowcase.js';
 import { CtaBand } from '../components/landing/CtaBand.js';
 import { FactStrip } from '../components/landing/FactStrip.js';
+import { FaqList } from '../components/landing/FaqList.js';
 import { HeroScene } from '../components/landing/HeroScene.js';
 import { LandingHero } from '../components/landing/LandingHero.js';
 import { ProductCards } from '../components/landing/ProductCards.js';
+import { RuntimeStrip } from '../components/landing/RuntimeStrip.js';
+import { StartSteps } from '../components/landing/StartSteps.js';
 
-const PRODUCT_HEADING = {
-  eyebrow: l('The family', 'A família'),
-  title: l('Three tools, one set of rules.', 'Três ferramentas, um conjunto de regras.'),
-  lead: l(
-    'Each one works alone. Together they cover a web app from the API to the screen.',
-    'Cada uma funciona sozinha. Juntas, cobrem um app web da API à tela.',
-  ),
-};
-
-const BENEFIT_HEADING = {
-  eyebrow: l('Why Tupik', 'Por que Tupik'),
-  title: l('Built for code written fast, by people and by AI.', 'Feito para código escrito rápido, por pessoas e por IA.'),
-  lead: l(
-    'The parts that usually depend on someone remembering are decided by the framework.',
-    'O que normalmente depende de alguém lembrar fica decidido pelo framework.',
-  ),
-};
-
+/**
+ * Home: o que é o Tupik, onde roda, os números, os três produtos, por que escolher, o código, o ecossistema,
+ * como começar, a prova medida, a migração, as perguntas e a chamada final. Todo texto e número vem de data/home.ts.
+ */
 function Home() {
   return (
     <>
       <LandingHero
         layout="split"
-        pill={familyHero.pill}
-        title={familyHero.title}
-        accent={familyHero.accent}
-        lead={familyHero.lead}
-        primary={{ label: l('Choose where to start', 'Escolha por onde começar'), href: '#products' }}
-        secondary={{ label: l('Read the docs', 'Ler a documentação'), href: '/docs/' }}
-        install="npm create tupik@latest"
+        pill={homeHero.pill}
+        title={homeHero.title}
+        accent={homeHero.accent}
+        lead={homeHero.lead}
+        note={homeHero.note}
+        primary={homeHero.primary}
+        secondary={homeHero.secondary}
+        install={homeHero.install}
+        links={homeHero.links}
       >
         <HeroScene />
       </LandingHero>
-      <FactStrip facts={familyFacts} label={l('Facts', 'Números')} />
-      <ProductCards heading={PRODUCT_HEADING} products={products} id="products" />
-      <BenefitBento heading={BENEFIT_HEADING} items={familyBenefits} muted />
-      <CtaBand
-        title={l('Start with one. Add the others when you need them.', 'Comece com um. Some os outros quando precisar.')}
-        lead={l(
-          'A new project comes with the rules, the tests and the files your agent reads.',
-          'Um projeto novo já vem com as regras, os testes e os arquivos que o seu agente lê.',
-        )}
-        primary={{ label: l('Create a project', 'Criar um projeto'), href: '/docs/quickstart/' }}
-        secondary={{ label: l('See it on GitHub', 'Ver no GitHub'), href: REPO_URL }}
+      <RuntimeStrip label={l('One app, every runtime', 'Um app, todo runtime')} runtimes={homeRuntimes} />
+      <FactStrip facts={homeFacts} label={l('Tupik in numbers', 'O Tupik em números')} id="numbers" />
+      <ProductCards heading={productHeading} products={products} id="products" />
+      <BenefitBento heading={benefitHeading} items={homeBenefits} id="why" muted />
+      <CodeShowcase
+        heading={routeShowcase.heading}
+        points={showcasePoints}
+        code={homeExample}
+        label="server.ts"
+        more={routeShowcase.more}
+        id="code"
       />
+      <CodeShowcase
+        heading={clientShowcase.heading}
+        points={clientShowcase.points}
+        code={clientExample}
+        label="client.ts"
+        more={clientShowcase.more}
+        id="client"
+        muted
+      />
+      <CatalogGrid heading={ecosystemHeading} items={ecosystem} more={ecosystemMore} id="ecosystem" />
+      <StartSteps heading={startHeading} steps={startSteps} more={startMore} id="start" />
+      <BuildProof
+        heading={proof.heading}
+        caption={proof.caption}
+        columns={proof.columns}
+        rows={buildRows}
+        condition={proof.condition}
+        more={proof.more}
+        id="proof"
+      />
+      <CatalogGrid heading={migrationHeading} items={migrationPaths} more={migrationMore} id="migration" muted />
+      <FaqList heading={faqHeading} items={faqs} id="faq" />
+      <CtaBand title={homeCta.title} lead={homeCta.lead} primary={homeCta.primary} secondary={homeCta.secondary} />
     </>
   );
 }
@@ -63,6 +107,6 @@ export default definePage({
   access: 'public',
   prerender: true,
   title: SITE_TITLE.en,
-  head: pageHead({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' }),
+  head: pageHead({ title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/', jsonLd: homeJsonLd(faqs) }),
   component: Home,
 });

@@ -60,6 +60,11 @@ const NOTES: readonly Localized[] = [
   ),
 ];
 
+const TITLE = l(
+  'Tupik benchmarks: build time and output size, measured',
+  'Benchmarks do Tupik: tempo de build e tamanho da saída, medidos',
+);
+
 function Benchmarks() {
   return (
     <section class="metrics-page benchmarks-page" aria-labelledby="benchmarks-title">
@@ -181,9 +186,9 @@ function Benchmarks() {
 export default definePage({
   access: 'public',
   prerender: true,
-  title: 'Benchmarks · Tupik',
+  title: TITLE.en,
   head: pageHead({
-    title: l('Benchmarks · Tupik', 'Benchmarks · Tupik'),
+    title: TITLE,
     description: l(
       'The same 52-page site built by Tupik Pages, Astro and Next.js: build times and output bytes, with the method and the fixtures in the repository.',
       'O mesmo site de 52 páginas gerado por Tupik Pages, Astro e Next.js: tempos de build e bytes de saída, com o método e as fixtures no repositório.',

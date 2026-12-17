@@ -40,19 +40,19 @@ interface RouteCase {
 const ROUTES: readonly RouteCase[] = [
   {
     path: '/',
-    title: 'Tupik: secure TypeScript web framework',
-    en: ['From the route to the pixel.', 'Three tools, one set of rules.'],
-    pt: ['Da rota ao pixel.', 'Três ferramentas, um conjunto de regras.'],
+    title: 'Tupik: the TypeScript web framework that is secure by default',
+    en: ['The TypeScript web framework', 'that is secure by default.', 'Three products, one set of rules.'],
+    pt: ['O framework web TypeScript', 'seguro por padrão.', 'Três produtos, um conjunto de regras.'],
   },
   {
     path: '/framework/',
-    title: 'Tupik framework: secure by construction',
+    title: 'Tupik framework: TypeScript APIs that are secure by construction',
     en: ['Secure by construction.', 'One request, four checks'],
     pt: ['Seguro por construção.', 'Uma requisição, quatro checagens'],
   },
   {
     path: '/pages/',
-    title: 'Tupik Pages: server-rendered pages that answer to the route',
+    title: 'Tupik Pages: static sites, islands and server pages in TypeScript',
     en: ['Pages that answer to the route.', 'pages/users/[id].tsx'],
     pt: ['Páginas que respondem à rota.', 'Uma página é um arquivo'],
   },

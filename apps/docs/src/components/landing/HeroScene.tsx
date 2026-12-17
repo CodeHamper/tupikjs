@@ -46,9 +46,9 @@ export function HeroScene() {
           <p class="hero-scene__meta">
             <T en={SCENE_CARD.meta.en} pt={SCENE_CARD.meta.pt} />
           </p>
-          <h3 class="hero-scene__title">
+          <p class="hero-scene__title">
             <T en={SCENE_CARD.title.en} pt={SCENE_CARD.title.pt} />
-          </h3>
+          </p>
           <p class="hero-scene__body">
             <T en={SCENE_CARD.body.en} pt={SCENE_CARD.body.pt} />
           </p>

@@ -1,5 +1,6 @@
-/* Menu "Pacotes" do cabeçalho e coluna "packages/" do rodapé. Os dois saem de `catalogGroups`; cor e medidas
-   vêm dos tokens --tk-* (os dois temas). Os links do painel ficam dentro de .site-nav, então os seletores
+/* Painéis do cabeçalho (Produtos, Pacotes, Recursos), a chamada principal e a coluna "packages/" do rodapé.
+   Pacotes e rodapé saem de `catalogGroups`; Produtos e Recursos, de data/nav.ts. Cor e medidas vêm dos tokens
+   --tk-* (os dois temas). Os links do painel ficam dentro de .site-nav, então os seletores
    `.nav-menu__panel a.*` têm peso para sobrepor `.site-nav a` de shell.css. */
 
 /* ---------- botão ---------- */
@@ -75,6 +76,17 @@
   display: none;
 }
 
+/* Sem JavaScript o menu não ganha `data-state`: o painel fica fechado e abre com o foco (ou o ponteiro) dentro do
+   menu, então todo link segue alcançável. Com JavaScript quem manda é o atributo `hidden`. */
+.nav-menu:not([data-state]) .nav-menu__panel {
+  display: none;
+}
+
+.nav-menu:not([data-state]):focus-within .nav-menu__panel,
+.nav-menu:not([data-state]):hover .nav-menu__panel {
+  display: block;
+}
+
 .nav-menu__groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
@@ -99,6 +111,15 @@
   .nav-menu__group[data-group='ui'] { grid-area: ui; }
 }
 
+/* Produtos e Recursos: colunas iguais, uma por seção. */
+@media (min-width: 76.01rem) {
+  .nav-menu__groups--even {
+    grid-template-columns: repeat(var(--nav-columns, 3), minmax(0, 1fr));
+    grid-template-areas: none;
+    grid-template-rows: auto;
+  }
+}
+
 .nav-menu__group--wide {
   grid-column: span 2;
 }
@@ -112,7 +133,7 @@
   break-inside: avoid;
 }
 
-.nav-menu__panel a.nav-menu__title {
+.nav-menu__panel .nav-menu__title {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -145,13 +166,20 @@
 }
 
 /* Marca da família no título do grupo: a mesma cor do herói de Framework, Pages e UI. */
-.nav-menu__panel a.nav-menu__title::before {
+.nav-menu__panel .nav-menu__title::before {
   content: '';
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 2px;
   background: var(--family-mark, var(--tk-primary));
+}
+
+.nav-menu__lead {
+  margin: 0 0 0.5rem;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
+  line-height: 1.45;
 }
 
 .nav-menu__list {
@@ -189,6 +217,11 @@
   font-weight: 600;
 }
 
+/* Nome de página (não de pacote): fonte do texto, não a mono. */
+.nav-menu__name--plain {
+  font-family: var(--tk-font-sans);
+}
+
 .nav-menu__text {
   color: var(--tk-fg-muted);
   font-size: var(--tk-fs-xs);
@@ -220,6 +253,44 @@
   color: var(--tk-primary);
   font-family: var(--tk-font-mono);
   font-size: var(--tk-fs-xs);
+}
+
+/* A linha da vitrine (/ui/**) leva cinco links e três painéis: logo acima da largura do menu móvel, quem cede
+   espaço é a busca, não os rótulos (os em pt-BR são mais longos). */
+@media (min-width: 76.01rem) {
+  .site-header[data-context='showcase'] .docs-search {
+    min-width: 7.5rem;
+  }
+
+  .site-header[data-context='showcase'] .site-nav__divider {
+    margin-inline: 0.25rem;
+  }
+}
+
+/* ---------- chamada principal do cabeçalho ---------- */
+
+.site-header a.site-cta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--tk-radius-md);
+  background: var(--tk-primary);
+  color: var(--tk-on-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.site-header a.site-cta:hover {
+  filter: brightness(1.08);
+}
+
+.site-header a.site-cta:focus-visible {
+  outline: 2px solid var(--tk-ring);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -279,6 +350,17 @@
   .nav-menu__panel:not([hidden]) {
     animation: none;
   }
+
+  .nav-menu__lead {
+    display: none;
+  }
+
+  .site-header a.site-cta {
+    order: -1;
+    width: 100%;
+    padding: 0.7rem 1rem;
+    font-size: 1rem;
+  }
 }
 
 @media (max-width: 40rem) {
@@ -293,6 +375,7 @@
 
 @media (pointer: coarse) {
   .nav-menu__toggle,
+  .site-header a.site-cta,
   .nav-menu__panel a.nav-menu__item {
     min-height: 2.75rem;
   }

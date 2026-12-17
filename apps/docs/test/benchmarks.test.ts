@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { BENCHMARK, BENCHMARK_RESULTS } from '../src/data/benchmark-results.js';
-import { DOCS_LINKS, activeFromPath } from '../src/data/nav.js';
+import { DOCS_LINKS, RESOURCE_SECTIONS, activeFromPath } from '../src/data/nav.js';
 import { ogCards } from '../src/data/og.js';
 import { REPO_URL } from '../src/data/site.js';
 import { bilingual } from '../src/lib/numbers.js';
@@ -30,8 +30,8 @@ describe('benchmarks page', () => {
     const res = await get('/benchmarks/');
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('<title>Benchmarks · Tupik</title>');
-    expect(html).toContain('data-title-pt="Benchmarks · Tupik"');
+    expect(html).toContain('<title>Tupik benchmarks: build time and output size, measured</title>');
+    expect(html).toContain('data-title-pt="Benchmarks do Tupik: tempo de build e tamanho da saída, medidos"');
     expect(html).toContain('The same site, three build tools.');
     expect(html).toContain('O mesmo site, três ferramentas de build.');
     expect(html).toContain('rel="canonical" href="https://tupik.org/benchmarks/"');
@@ -82,22 +82,26 @@ describe('benchmarks page', () => {
 });
 
 describe('benchmarks navigation', () => {
-  it('sits in the site group of the header, right after Metrics', () => {
-    const site = DOCS_LINKS.filter((link) => link.group === 'site').map((link) => link.key);
-    expect(site.indexOf('benchmarks')).toBe(site.indexOf('metrics') + 1);
-    expect(DOCS_LINKS.find((link) => link.key === 'benchmarks')).toMatchObject({
-      href: '/benchmarks/',
-      label: { en: 'Benchmarks', pt: 'Benchmarks' },
+  it('sits in the Resources panel of the header, next to Metrics', () => {
+    const proof = RESOURCE_SECTIONS.find((section) => section.id === 'proof');
+    const hrefs = proof?.items.map((entry) => entry.href) ?? [];
+    expect(hrefs.indexOf('/metrics/')).toBe(hrefs.indexOf('/benchmarks/') + 1);
+    expect(proof?.items.find((entry) => entry.href === '/benchmarks/')).toMatchObject({
+      name: { en: 'Benchmarks', pt: 'Benchmarks' },
     });
+    expect(DOCS_LINKS.find((link) => link.key === 'resources')?.menu).toBe('resources');
   });
 
-  it('marks the header link as current on its own page and links it from the header', async () => {
-    expect(activeFromPath('/benchmarks/', false)).toBe('benchmarks');
+  it('marks the Resources menu and its link as current on its own page', async () => {
+    expect(activeFromPath('/benchmarks/', false)).toBe('resources');
     const html = await (await get('/benchmarks/')).text();
     const start = html.indexOf('<header class="site-header"');
     expect(start).toBeGreaterThanOrEqual(0);
     const header = html.slice(start, html.indexOf('</header>', start));
-    expect(header).toMatch(/<a[^>]*href="\/benchmarks\/"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/benchmarks\/"/);
+    expect(header).toMatch(/<button[^>]*aria-controls="resources-menu"[^>]*data-current="true"/);
+    const panel = header.slice(header.indexOf('id="resources-menu"'));
+    expect(panel).toMatch(/<a[^>]*href="\/benchmarks\/"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="\/benchmarks\/"/);
+    expect(header.match(/aria-current="page"/g)?.length).toBe(1);
   });
 
   it('is a static route with a share card', () => {

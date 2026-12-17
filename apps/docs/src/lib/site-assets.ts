@@ -12,6 +12,7 @@ import uiSiteCss from '../styles/ui-site.css?raw';
 import landingFixesCss from '../styles/landing-fixes.css?raw';
 import familyCss from '../styles/family.css?raw';
 import heroSceneCss from '../styles/hero-scene.css?raw';
+import homeCss from '../styles/home.css?raw';
 import type { AssetBody } from './ui-assets.js';
 
 /** Where the site stylesheets are served from, next to the packages' `/ui/assets/*`. */
@@ -39,6 +40,7 @@ export const SITE_CSS: Readonly<Record<string, AssetBody>> = {
   'landing-fixes.css': css(landingFixesCss),
   'family.css': css(familyCss),
   'hero-scene.css': css(heroSceneCss),
+  'home.css': css(homeCss),
 };
 
 /** Every served site stylesheet path. */

@@ -32,9 +32,9 @@ export const ogCards: readonly OgCard[] = [
   {
     path: '/',
     eyebrow: '$ npm create tupik@latest',
-    title: 'From the route to the pixel. Secure by default.',
-    subtitle: 'A TypeScript family for web apps: the Tupik framework, Tupik Pages and Tupik UI. Use one, or all three.',
-    label: 'Tupik family',
+    title: 'The TypeScript web framework that is secure by default.',
+    subtitle: 'Typed APIs with access rules in the route, static sites and a CSS design system. Zero-dependency core on every runtime.',
+    label: 'Open source · MIT',
   },
   {
     path: '/framework/',

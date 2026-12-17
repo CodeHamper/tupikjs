@@ -5,9 +5,13 @@ import { catalogGroups } from '@site-data/package-pages/catalog';
 import { CatalogGrid } from '../../components/landing/CatalogGrid.js';
 import { LandingHero } from '../../components/landing/LandingHero.js';
 import { PackageGroupNav } from '../../components/packages/PackageGroupNav.js';
+import { publicPackages } from '@site-data/packages';
 import { pageHead } from '../../lib/head.js';
 
-const TITLE = l('Tupik packages', 'Pacotes Tupik');
+const TITLE = l(
+  `Tupik packages: ${publicPackages.length} npm packages for TypeScript web apps`,
+  `Pacotes Tupik: ${publicPackages.length} pacotes npm para apps web em TypeScript`,
+);
 const DESCRIPTION = l(
   'Every Tupik package with its own page: what it does, what sets it apart and how to start.',
   'Cada pacote Tupik com a própria página: o que faz, o que tem de diferente e como começar.',

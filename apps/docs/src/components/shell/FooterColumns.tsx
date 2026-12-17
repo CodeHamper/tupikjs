@@ -1,6 +1,6 @@
 import { footerDocs } from '@site-data/docs';
-import { REPO_URL, SITE_URL, VERSION } from '@site-data/site';
-import { AGENT_LINKS, LEARN_LINKS, LinkList } from './FooterLinks.js';
+import { NPM_ORG_URL, RELEASES_URL, REPO_URL, VERSION } from '@site-data/site';
+import { AGENT_LINKS, LEARN_LINKS, LinkList, PROJECT_LINKS } from './FooterLinks.js';
 import { Mascot } from './Mascot.js';
 import { T } from './T.js';
 
@@ -131,24 +131,28 @@ export function FooterProject({ showcase }: FooterColumnProps) {
     );
   }
   return (
-    <div class="site-footer__project">
+    <nav class="site-footer__project" aria-label="Project" data-aria-en="Project" data-aria-pt="Projeto">
       <p class="site-footer__label">
         <T en="project/" pt="projeto/" />
       </p>
-      <ul>
-        <li>
-          <a href={SITE_URL + '/'}>tupik.org</a>
-        </li>
-        <li>
-          <a href="/examples/">
-            <T en="Examples" pt="Exemplos" />
-          </a>
-        </li>
+      <LinkList links={PROJECT_LINKS} />
+      <ul class="site-footer__external">
         <li>
           <a href={REPO_URL}>GitHub</a>{' '}
           <span class="site-footer__note">
             <T en="source code" pt="código-fonte" />
           </span>
+        </li>
+        <li>
+          <a href={NPM_ORG_URL}>npm</a>{' '}
+          <span class="site-footer__note">
+            <T en="every package" pt="todos os pacotes" />
+          </span>
+        </li>
+        <li>
+          <a href={RELEASES_URL}>
+            <T en="Releases" pt="Versões" />
+          </a>
         </li>
       </ul>
       <p class="site-footer__status">
@@ -156,6 +160,6 @@ export function FooterProject({ showcase }: FooterColumnProps) {
         <T en="Stable on npm" pt="Estável no npm" />
         <span class="site-footer__version">v{VERSION}</span>
       </p>
-    </div>
+    </nav>
   );
 }

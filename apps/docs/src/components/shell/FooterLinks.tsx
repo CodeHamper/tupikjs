@@ -21,6 +21,15 @@ export const AGENT_LINKS: readonly FooterLink[] = [
   { href: '/ui/assets/classes.txt', label: { en: 'All valid classes', pt: 'Todas as classes válidas' } },
 ];
 
+/** Site sections outside the guides: the pages a visitor looks for after the product pages. */
+export const PROJECT_LINKS: readonly FooterLink[] = [
+  { href: '/examples/', label: { en: 'Examples and templates', pt: 'Exemplos e templates' } },
+  { href: '/docs/migration/', label: { en: 'Migration guide', pt: 'Guia de migração' } },
+  { href: '/benchmarks/', label: { en: 'Benchmarks', pt: 'Benchmarks' } },
+  { href: '/metrics/', label: { en: 'Metrics', pt: 'Métricas' } },
+  { href: '/llms.txt', label: { en: 'llms.txt', pt: 'llms.txt' } },
+];
+
 /** A list of internal links with bilingual labels. */
 export function LinkList({ links }: { readonly links: readonly FooterLink[] }) {
   return (
