@@ -1976,9 +1976,9 @@ MIT
 
 Static analysis for **Tupik** handlers, built on the [Oxc](https://oxc.rs) parser (Rust, via `oxc-parser`).
 It catches the API data leaks that type checking does not: lookups by id without an owner check (BOLA), database
-rows returned as is, request data in logs and secrets written in the code. It also keeps a few project conventions: explicit extensions on relative imports,
-no decorators and no environment reads inside handlers. CLI for CI with text, JSON and
-SARIF (GitHub code scanning) output, plus a programmatic API.
+rows returned as is, request data in logs and secrets written in the code. It also keeps three conventions of a
+Tupik project: relative imports that name their file, no decorators and no environment reads inside handlers. CLI
+for CI with text, JSON and SARIF (GitHub code scanning) output, plus a programmatic API.
 
 Documentation: [tupik.org/docs/lint](https://tupik.org/docs/lint/)
 
@@ -2090,8 +2090,9 @@ URL, path or `ENV_NAME`) assigned to a name like `secret`, `token`, `apiKey`, `p
 ### `tupik/relative-import-extension` (warn)
 
 A relative `import`, `export ... from`, side-effect `import './x'` or `import('./x')` whose specifier has no file
-extension. Native ESM does not add one or look up an `index.js`, so the module is not found at runtime. Type-only
-imports count too, since TypeScript's `nodenext` resolution asks for the same. Bare specifiers (`@tupik/core`,
+extension. Native ESM does not add one or look up an `index.js`, so the module is not found when the code runs
+without a bundler (Node, Bun, a Worker built from plain modules). Type-only imports count too: TypeScript's
+`nodenext` resolution asks for the same. In an app where a bundler resolves every import, turn the rule `off`. Bare specifiers (`@tupik/core`,
 `node:fs`), specifiers with any extension (`./data.json`, `./icon.svg?raw`) and dynamic imports with a variable are not
 reported. A folder (`'.'`, `'..'`, `'./utils/'`) is reported with its `index.js` as the fix.
 

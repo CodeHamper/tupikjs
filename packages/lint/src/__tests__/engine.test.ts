@@ -39,6 +39,20 @@ describe('lintSource', () => {
     ]);
   });
 
+  it('turns the new rules off or sets their severity from the config', () => {
+    const source = `import helper from './helper';\n@Dec class Service {}\nconst url = process.env.URL;\nexport const r = createModule('/r').get('/:id', { handler: async () => process.env.X });`;
+    const config = parseConfig(
+      { rules: { 'tupik/relative-import-extension': 'off', 'tupik/no-decorators': 'error', 'tupik/no-process-env-in-handler': 'off' } },
+      'x',
+    );
+    expect(lintSource(source, { config }).map((d) => `${d.ruleId}:${d.severity}`)).toEqual(['tupik/no-decorators:error']);
+    expect(lintSource(source).map((d) => d.ruleId)).toEqual([
+      'tupik/relative-import-extension',
+      'tupik/no-decorators',
+      'tupik/no-process-env-in-handler',
+    ]);
+  });
+
   it('turns parse errors into diagnostics', () => {
     const [error] = lintSource('const = ;', { filename: 'bad.ts' });
     expect(error).toMatchObject({ ruleId: 'tupik/parse-error', severity: 'error', line: 1 });
@@ -133,5 +147,10 @@ describe('files and CLI', () => {
     let help = '';
     expect(await runLintCli(['--help'], { stdout: (text) => (help += text) })).toBe(0);
     expect(help).toContain('tupik/no-unscoped-lookup');
+    const width = Math.max(...RULES.map((rule) => rule.id.length)) + 2;
+    for (const rule of RULES) expect(help).toContain(`  ${rule.id.padEnd(width)} ${rule.defaultSeverity.padEnd(5)}  ${rule.description}`);
+    expect(help).toContain('tupik/relative-import-extension');
+    expect(help).toContain('tupik/no-decorators');
+    expect(help).toContain('tupik/no-process-env-in-handler');
   });
 });

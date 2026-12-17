@@ -76,8 +76,8 @@ export const apiToolPackages: readonly ApiPackage[] = [
     name: '@tupik/lint',
     id: 'lint',
     purpose: l(
-      'Security lint for handlers on the Oxc parser: lookups without owner (BOLA), raw rows in responses, request data in logs, hardcoded secrets. Text, JSON and SARIF output.',
-      'Lint de segurança dos handlers com o parser Oxc: consulta sem dono (BOLA), linha crua na resposta, dado da requisição no log, segredo no código. Saída texto, JSON e SARIF.',
+      'Security lint for handlers on the Oxc parser: lookups without owner (BOLA), raw rows in responses, request data in logs, hardcoded secrets, plus three project conventions (import extensions, no decorators, no env reads in handlers). Text, JSON and SARIF output.',
+      'Lint de segurança dos handlers com o parser Oxc: consulta sem dono (BOLA), linha crua na resposta, dado da requisição no log, segredo no código, mais três convenções de projeto (extensão nos imports, sem decorators, sem leitura de env no handler). Saída texto, JSON e SARIF.',
     ),
     exports: [
       { name: 'tupik-lint', kind: 'cli', sig: 'tupik-lint src [--format text | json | sarif] [--output file]', note: l('Exit 0 clean or warnings, 1 with an error, 2 on bad usage or config.', 'Saída 0 limpo ou só avisos, 1 com erro, 2 em uso ou configuração inválidos.') },
@@ -86,7 +86,7 @@ export const apiToolPackages: readonly ApiPackage[] = [
       { name: 'loadConfig / parseConfig', kind: 'function', sig: '(cwd, file?) => Promise<LintConfig> · (value, origin) => LintConfig', note: l('tupik-lint.config.json or package.json#tupikLint.', 'tupik-lint.config.json ou package.json#tupikLint.') },
       { name: 'runLintCli', kind: 'function', sig: '(argv: readonly string[], io?) => Promise<number>' },
       { name: 'formatText / formatJson / formatSarif / FORMATTERS', kind: 'function', sig: '(result: LintResult) => string' },
-      { name: 'RULES', kind: 'const', sig: 'readonly RuleDefinition[]', note: l('tupik/no-unscoped-lookup, tupik/no-raw-row-response, tupik/no-log-request-data, tupik/no-dynamic-key-write (warn) and tupik/no-hardcoded-secret (error).', 'tupik/no-unscoped-lookup, tupik/no-raw-row-response, tupik/no-log-request-data, tupik/no-dynamic-key-write (warn) e tupik/no-hardcoded-secret (error).') },
+      { name: 'RULES', kind: 'const', sig: 'readonly RuleDefinition[]', note: l('tupik/no-unscoped-lookup, tupik/no-raw-row-response, tupik/no-log-request-data, tupik/no-dynamic-key-write, tupik/relative-import-extension, tupik/no-decorators, tupik/no-process-env-in-handler (warn) and tupik/no-hardcoded-secret (error).', 'tupik/no-unscoped-lookup, tupik/no-raw-row-response, tupik/no-log-request-data, tupik/no-dynamic-key-write, tupik/relative-import-extension, tupik/no-decorators, tupik/no-process-env-in-handler (warn) e tupik/no-hardcoded-secret (error).') },
       { name: 'SECRET_PATTERNS / SOURCE_EXTENSIONS', kind: 'const', note: l('Known key formats; scanned file extensions (ts, tsx, mts, cts, js, jsx, mjs, cjs).', 'Formatos de chave conhecidos; extensões lidas (ts, tsx, mts, cts, js, jsx, mjs, cjs).') },
       { name: 'Diagnostic / LintConfig / LintResult / LintSourceOptions / LintFilesOptions / RuleDefinition / RuleContext / RuleId / Severity / RouteInfo / OutputFormat', kind: 'type', sig: "{ ruleId; severity; message; file; line; column } · { rules?; ignore? } · 'off' | 'warn' | 'error'" },
     ],
