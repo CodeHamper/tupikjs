@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { minify } from '../../../scripts/css-minify.mjs';
+import { loadManifest, manifestJson } from './manifest.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -420,6 +421,11 @@ export async function buildUi() {
   return { css, min, tokens, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, utilityCount: utilities.count };
 }
 
+/** O manifesto (dist/manifest.json): tokens, componentes e links, conferidos contra o CSS e o JS do pacote. */
+export async function buildManifestFile(tokens) {
+  return loadManifest({ tokensCss: tokens ?? (await buildUi()).tokens, components: COMPONENTS });
+}
+
 /** Um só script para quem usa: os comportamentos dos campos vão junto do ui.js. */
 export async function buildScript() {
   const read = (/** @type {string} */ f) => readFile(path.join(root, 'src', f), 'utf8');
@@ -439,6 +445,7 @@ async function build() {
   await writeFile(path.join(dist, 'ui.min.css'), min);
   await writeFile(path.join(dist, 'ui.js'), await buildScript());
   await writeFile(path.join(dist, 'classes.txt'), classesTxt);
+  await writeFile(path.join(dist, 'manifest.json'), manifestJson(await buildManifestFile(tokens)));
 
   const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
   const ms = (performance.now() - t0).toFixed(0);

@@ -4,9 +4,9 @@ import { docs } from '@site-data/docs';
 import { middlewareGuides } from '@site-data/middleware-guides';
 import { createSite } from '../src/site.js';
 import docsLayout from '../src/pages/docs/_layout.js';
-import docsPage from '../src/pages/docs/[...path].js';
+import docsPage from '../src/pages/docs/[slug].js';
 import middlewareIndexPage from '../src/pages/docs/middleware/index.js';
-import middlewarePage from '../src/pages/docs/middleware/[...path].js';
+import middlewarePage from '../src/pages/docs/middleware/[slug].js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
 import { paths } from '../src/static/middleware.js';
@@ -15,8 +15,8 @@ import { handWritten } from '../src/components/middleware/pages/index.js';
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
   '/pages/docs/middleware/index.tsx': middlewareIndexPage,
-  '/pages/docs/middleware/[...path].tsx': middlewarePage,
-  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/middleware/[slug].tsx': middlewarePage,
+  '/pages/docs/[slug].tsx': docsPage,
   '/pages/docs/_layout.tsx': docsLayout,
   '/pages/_layout.tsx': layout,
   '/pages/_404.tsx': notFoundPage,

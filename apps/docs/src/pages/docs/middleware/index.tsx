@@ -5,6 +5,7 @@ import { docs } from '@site-data/docs';
 import type { DocPage } from '@site-data/docs';
 import { l } from '@site-data/i18n';
 import { Overview } from '../../../components/middleware/Overview.js';
+import { docMdHref } from '../../../lib/doc-markdown.js';
 import { pageHead } from '../../../lib/head.js';
 
 // zod stays here: z.custom (a typed guard over a data object) is outside the builders
@@ -36,6 +37,7 @@ export default definePage({
       title: l(`${props.doc.title.en} · Tupik docs`, `${props.doc.title.pt} · Documentação Tupik`),
       description: props.doc.description,
       path: '/docs/middleware/',
+      markdown: docMdHref(props.doc.slug),
     }),
   component: OverviewPage,
 });

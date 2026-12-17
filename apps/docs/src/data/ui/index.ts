@@ -1,5 +1,6 @@
 import uiPackage from '@tupik/ui/package.json';
 import { l, type Localized } from '../i18n';
+import { contractSection } from './contract';
 import type { UiDocPage, UiGroup } from './types';
 
 export type { UiBlock, UiDocPage, UiGroup, UiGroupId, UiSection } from './types';
@@ -19,8 +20,14 @@ export const uiGroups: readonly UiGroup[] = [
 const modules = import.meta.glob<{ default: UiDocPage }>('./pages/*.ts', { eager: true });
 const groupOrder = new Map(uiGroups.map((g) => [g.id, g.order]));
 
+/** Páginas com componentes no manifesto do pacote ganham, no fim, a seção de contrato gerada dele. */
+function withContract(page: UiDocPage): UiDocPage {
+  const contract = contractSection(page.slug);
+  return contract === undefined ? page : { ...page, sections: [...page.sections, contract] };
+}
+
 export const uiDocs: readonly UiDocPage[] = Object.values(modules)
-  .map((m) => m.default)
+  .map((m) => withContract(m.default))
   .sort((a, b) => (groupOrder.get(a.group) ?? 0) - (groupOrder.get(b.group) ?? 0) || a.order - b.order);
 
 {

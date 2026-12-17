@@ -10,6 +10,7 @@ import { GuideSections } from '../../../components/GuideSections.js';
 import { GuideDoc } from '../../../components/middleware/GuideDoc.js';
 import { handWritten } from '../../../components/middleware/pages/index.js';
 import { DocPage as DocArticle } from '../../../components/shell/DocPage.js';
+import { docMdHref } from '../../../lib/doc-markdown.js';
 import { pageHead } from '../../../lib/head.js';
 import { stringParam } from '../../../lib/params.js';
 
@@ -43,11 +44,11 @@ export default definePage({
   access: 'public',
   props: MiddlewareProps,
   prerender: () => [
-    ...Object.keys(handWritten).map((path) => ({ path })),
-    ...middlewareGuides.map((guide) => ({ path: guide.slug })),
+    ...Object.keys(handWritten).map((slug) => ({ slug })),
+    ...middlewareGuides.map((guide) => ({ slug: guide.slug })),
   ],
   load: (ctx) => {
-    const path = stringParam(ctx, 'path').replace(/\/+$/, '');
+    const path = stringParam(ctx, 'slug').replace(/\/+$/, '');
     const doc = docs.find((entry) => entry.slug === `middleware/${path}`);
     if (!doc) return notFound();
 
@@ -62,6 +63,7 @@ export default definePage({
       title: l(`${props.doc.title.en} · Tupik docs`, `${props.doc.title.pt} · Documentação Tupik`),
       description: props.doc.description,
       path: `/docs/middleware/${props.path}/`,
+      markdown: docMdHref(props.doc.slug),
     }),
   component: MiddlewarePage,
 });

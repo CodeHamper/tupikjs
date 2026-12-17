@@ -1,0 +1,67 @@
+import { attr, l } from './helpers.mjs';
+
+const doc = 'menus-modals';
+
+export default [
+  {
+    id: 'dropdown', doc, base: ['.dropdown'], parts: ['dropdown-menu'], modifiers: ['dropdown-end', 'dropdown-up'],
+    name: l('Dropdown', 'Menu suspenso'),
+    description: l('A menu that opens from a button, built on `<details>` and `<summary>`: it works without JavaScript. `dropdown-end` aligns it to the end and `dropdown-up` opens it upwards.', 'Um menu que abre a partir de um botão, feito com `<details>` e `<summary>`: funciona sem JavaScript. `dropdown-end` alinha no fim e `dropdown-up` abre para cima.'),
+    attributes: [attr('open', 'details.dropdown', 'Native open state.', 'Estado aberto nativo.')],
+    script: true,
+    a11y: [
+      l('The `<summary>` is the native disclosure button: Enter or Space toggles it and its expanded state is announced.', 'O `<summary>` é o botão nativo de abrir: Enter ou Espaço alterna e o estado expandido é anunciado.'),
+      l('With `ui.js`: Escape closes it and returns focus to the `<summary>`; a click outside or on an item closes it; opening one closes the others.', 'Com o `ui.js`: Esc fecha e devolve o foco ao `<summary>`; clique fora ou num item fecha; abrir um fecha os outros.'),
+      l('It is a disclosure, not an ARIA menu: items are reached with Tab. For arrow-key navigation use the menu button (`[data-menu]`).', 'É um disclosure, não um menu ARIA: os itens são alcançados com Tab. Para navegar com setas use o botão de menu (`[data-menu]`).'),
+    ],
+    do: [l('Give an icon-only `<summary>` an `aria-label`.', 'Dê um `aria-label` ao `<summary>` só com ícone.')],
+    dont: [l('Do not use a dropdown for primary navigation.', 'Não use menu suspenso para navegação principal.')],
+  },
+  {
+    id: 'menu', doc, base: ['.menu'], parts: ['menu-item', 'menu-label', 'menu-divider'], variants: ['menu-item-danger'],
+    name: l('Menu', 'Menu'),
+    description: l('A vertical list of actions or links: the content of a dropdown, or a standing list for a settings sidebar.', 'Uma lista vertical de ações ou links: o conteúdo de um menu suspenso, ou uma lista fixa para a lateral de configurações.'),
+    attributes: [attr('aria-current="page"', '.menu .menu-item', 'The current page in a vertical menu.', 'A página atual num menu vertical.')],
+    a11y: [
+      l('Each `.menu-item` is an `<a>` or a `<button>`; hover and keyboard focus share the same highlight.', 'Cada `.menu-item` é um `<a>` ou um `<button>`; hover e foco do teclado dividem o mesmo destaque.'),
+      l('As navigation, wrap it in a `<nav>` with an `aria-label` and mark the current page with `aria-current="page"`.', 'Como navegação, envolva num `<nav>` com `aria-label` e marque a página atual com `aria-current="page"`.'),
+    ],
+    do: [l('Put destructive actions last, after a `.menu-divider`, with `menu-item-danger`.', 'Coloque ações destrutivas por último, depois de um `.menu-divider`, com `menu-item-danger`.')],
+    dont: [l('Do not rely on the red color alone for a destructive item; write the verb.', 'Não dependa só do vermelho num item destrutivo; escreva o verbo.')],
+  },
+  {
+    id: 'modal', doc, base: ['.modal'], sizes: ['modal-sm', 'modal-lg', 'modal-xl'],
+    parts: ['modal-header', 'modal-title', 'modal-description', 'modal-body', 'modal-footer'], variants: ['drawer'],
+    name: l('Modal and drawer', 'Modal e painel lateral'),
+    description: l('A dialog on the native `<dialog>` element, opened as a modal by `ui.js`. Adding `drawer` turns it into a side panel.', 'Um diálogo no elemento nativo `<dialog>`, aberto como modal pelo `ui.js`. Acrescentar `drawer` o transforma num painel lateral.'),
+    attributes: [
+      attr('open', 'dialog.modal', 'Native open state; the entrance transition reads it.', 'Estado aberto nativo; a transição de entrada lê esse atributo.'),
+      attr('data-open="<id>"', 'button', 'Opens the dialog with that `id` through `showModal()`.', 'Abre o diálogo com esse `id` por `showModal()`.'),
+      attr('data-close', 'dialog.modal button', 'Closes the dialog; its value becomes the dialog `returnValue`.', 'Fecha o diálogo; o valor vira o `returnValue` do diálogo.'),
+    ],
+    script: true,
+    a11y: [
+      l('`showModal()` gives the native behavior: focus moves into the dialog and is kept there, the rest of the page is inert, and Escape closes it.', '`showModal()` dá o comportamento nativo: o foco entra no diálogo e fica nele, o resto da página fica inerte, e Esc fecha.'),
+      l('A click on the backdrop closes it.', 'Clique no fundo escuro fecha.'),
+      l('Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`.', 'Nomeie o diálogo com `aria-labelledby` apontando para o `.modal-title`, e dê `aria-label` ao botão de fechar.'),
+      l('The open and close transitions are turned off under `prefers-reduced-motion`.', 'As transições de abrir e fechar são desligadas com `prefers-reduced-motion`.'),
+    ],
+    do: [l('Keep one primary action, in the `.modal-footer`.', 'Mantenha uma ação primária, no `.modal-footer`.')],
+    dont: [
+      l('Do not open a modal from inside another one.', 'Não abra um modal de dentro de outro.'),
+      l('Do not use a modal for a message that asks for no decision.', 'Não use modal para mensagem que não pede decisão.'),
+    ],
+  },
+  {
+    id: 'popover', doc, base: ['.popover'],
+    name: l('Popover', 'Popover'),
+    description: l('The card look for the native `popover` attribute: `<div popover class="popover">`, opened by a button with `popovertarget`. No JavaScript.', 'A aparência de cartão para o atributo nativo `popover`: `<div popover class="popover">`, aberto por um botão com `popovertarget`. Sem JavaScript.'),
+    a11y: [
+      l('Opening, light dismiss and Escape are the browser\'s popover behavior; the button is linked by `popovertarget`.', 'Abrir, fechar ao clicar fora e o Esc são o comportamento de popover do navegador; o botão é ligado por `popovertarget`.'),
+      l('It is not modal: the page behind stays interactive.', 'Não é modal: a página por trás continua interativa.'),
+      l('The entrance transition is turned off under `prefers-reduced-motion`.', 'A transição de entrada é desligada com `prefers-reduced-motion`.'),
+    ],
+    do: [l('Use it for a small form or extra detail next to its trigger.', 'Use para um formulário pequeno ou um detalhe extra ao lado do gatilho.')],
+    dont: [l('Do not hide essential information in it.', 'Não esconda informação essencial nele.')],
+  },
+];

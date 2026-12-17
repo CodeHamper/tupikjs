@@ -92,6 +92,8 @@ export function buildIndex(groups = sources()) {
     '## Docs',
     '',
     `- [Documentation](${SITE}/docs/): guides, middleware and API reference`,
+    `- [Documentation pages as Markdown](${SITE}/docs/llms.txt): every docs page has a \`.md\` twin, listed in this index`,
+    `- [Tupik UI index](${SITE}/ui/llms.txt): the design system docs, also as Markdown`,
     `- [Full text for language models](${SITE}/llms-full.txt): the skill, its references and every package README in one file`,
     '',
     '## Agent skill',

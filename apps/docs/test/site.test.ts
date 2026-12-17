@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { createSite } from '../src/site.js';
 import indexPage from '../src/pages/index.js';
-import docsPage from '../src/pages/docs/[...path].js';
+import docsPage from '../src/pages/docs/[slug].js';
 import uiDocPage from '../src/pages/ui/docs/[slug].js';
 import uiDocMarkdown from '../src/pages/ui/docs/[slug].md.js';
 import uiDocMarkdownPt from '../src/pages/ui/docs/[slug].pt-BR.md.js';
@@ -19,7 +19,7 @@ import notFoundPage from '../src/pages/_404.js';
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
   '/pages/index.tsx': indexPage,
-  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/[slug].tsx': docsPage,
   '/pages/docs/_layout.tsx': docsLayout,
   '/pages/ui/docs/[slug].tsx': uiDocPage,
   '/pages/ui/docs/[slug].md.tsx': uiDocMarkdown,

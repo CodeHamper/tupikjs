@@ -57,6 +57,7 @@ export function uiLlmsTxt(): string {
     '',
     `- [Every page in one file](${SITE_URL}/ui/llms-full.txt)`,
     `- [Rules for agents (AGENTS.md)](${SITE_URL}/ui/AGENTS.md)`,
+    `- [Manifest (JSON)](${SITE_URL}/ui/manifest.json): tokens, components with their classes, states, attributes, accessibility and usage rules`,
     `- [All valid classes](${SITE_URL}/ui/assets/classes.txt)`,
     `- [CSS](${SITE_URL}/ui/assets/ui.css) and [optional JS](${SITE_URL}/ui/assets/ui.js)`,
     '',
