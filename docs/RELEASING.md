@@ -104,10 +104,17 @@ Flow: **Version Packages pull request** (changesets/action).
    every ordinary push to `main`). Something missing: `pnpm typecheck`, `pnpm build`, `pnpm test`, then each
    missing package is packed with `pnpm pack` (rewrites `workspace:^`) and published with
    `npm publish <tarball> --access public --provenance` (`@tupik/core` first). The git tags (`<name>@<version>`)
-   are created by `changeset tag` and pushed only after a complete publish.
+   are created by `changeset tag` and pushed only after a complete publish. Then `.github/scripts/github-releases.mjs`
+   creates one GitHub Release for the train: one per line that got a new version and has no release covering it yet
+   (core fixed group, `@tupik/pages`, UI group, in that anchor priority). The notes come from each package's
+   `CHANGELOG.md` for that version, skipping packages whose entry only lists dependency bumps. The release is
+   anchored on the tag of the first uncovered line (for example `@tupik/core@1.7.0`) and carries a
+   `<!-- tupik-release:... -->` marker in the body.
 5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`, or "Re-run" in the Actions tab);
    it publishes only what is still missing. Tags are created on such a re-run too, so a run whose publish finished
-   but whose tag push failed is recovered by the re-run. `changeset tag` creates only the missing tags.
+   but whose tag push failed is recovered by the re-run. `changeset tag` creates only the missing tags, and the
+   GitHub Release step skips any line/version already named in an existing release body marker. A manual dispatch
+   from `main` also creates a missing release for the current versions (for example after a historical gap).
 6. A brand-new package (see "A new package") is reported as failed by the run that first finds it unpublished:
    `publish.mjs` lists it and the job exits 1, after publishing every other package.
 

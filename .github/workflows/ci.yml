@@ -71,6 +71,8 @@ jobs:
       # The runtime parity table of /docs/support/ is generated from scripts/templates/smoke-results.json.
       - name: Runtime parity table is up to date
         run: node scripts/templates/smoke-table.mjs --check && pnpm test:smoke
+      - name: GitHub release script self-test
+        run: pnpm test:releases
       # The generator builds create-tupik, so this check compares against the CLI source in this commit.
       - name: Templates are up to date
         run: pnpm templates:check

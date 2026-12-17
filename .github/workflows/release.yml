@@ -115,3 +115,13 @@ jobs:
           git config user.email "41898341+github-actions[bot]@users.noreply.github.com"
           pnpm exec changeset tag
           git push origin --tags
+
+      # One GitHub Release per published train, created from the package CHANGELOGs. The marker in the body makes
+      # it idempotent: reruns and manual dispatches only create lines that no release covers yet.
+      - name: GitHub release
+        if: >-
+          success() && steps.changesets.outputs.has-changesets == 'false' &&
+          (steps.check.outputs.pending == 'true' || github.event_name == 'workflow_dispatch' || github.run_attempt > 1)
+        run: node .github/scripts/github-releases.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
