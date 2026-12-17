@@ -1,5 +1,6 @@
 import { definePage } from '@tupik/pages';
 import { l } from '@site-data/i18n';
+import { PRODUCT_FAMILY_BY_GROUP } from '@site-data/families';
 import { PACKAGES_PATH } from '@site-data/package-pages';
 import { catalogGroups } from '@site-data/package-pages/catalog';
 import { CatalogGrid } from '../../components/landing/CatalogGrid.js';
@@ -19,7 +20,7 @@ const DESCRIPTION = l(
 
 function PackagesHome() {
   return (
-    <>
+    <div class="pkg-index">
       <LandingHero
         title={l('Pick the piece ', 'Escolha a peça ')}
         accent={l('you need.', 'que você precisa.')}
@@ -33,16 +34,17 @@ function PackagesHome() {
       />
       <PackageGroupNav groups={catalogGroups} />
       {catalogGroups.map(({ id, title, href, items }, index) => (
-        <CatalogGrid
-          key={id}
-          id={id}
-          muted={index % 2 === 1}
-          heading={{ eyebrow: l('Packages', 'Pacotes'), title }}
-          items={items}
-          more={[{ label: l(`More about ${title.en}`, `Mais sobre ${title.pt}`), href }]}
-        />
+        <div class="pkg-index__group" data-family={PRODUCT_FAMILY_BY_GROUP[id]} key={id}>
+          <CatalogGrid
+            id={id}
+            muted={index % 2 === 1}
+            heading={{ eyebrow: l('Packages', 'Pacotes'), title }}
+            items={items}
+            more={[{ label: l(`More about ${title.en}`, `Mais sobre ${title.pt}`), href }]}
+          />
+        </div>
       ))}
-    </>
+    </div>
   );
 }
 

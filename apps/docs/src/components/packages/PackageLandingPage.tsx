@@ -16,6 +16,7 @@ import { LandingHero } from '../landing/LandingHero.js';
 import { Section } from '../Section.js';
 import { SectionHeader } from '../SectionHeader.js';
 import { ComparisonTable } from './ComparisonTable.js';
+import { PackageEmblem } from './PackageEmblem.js';
 import { TemplatesPreview } from './TemplatesPreview.js';
 
 /** Demonstração de cada tipo: cada pacote escolhe a sua no próprio arquivo de dados. Cada ilha só carrega na página que a usa. */
@@ -40,8 +41,9 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
   const group = catalogGroupOf(landing.name);
   const related = group?.items.filter((item) => item.name !== landing.name) ?? [];
   return (
-    <>
+    <div class="pkg-page">
       <LandingHero
+        layout="split"
         pill={{ label: l(landing.name, landing.name), href: PACKAGES_PATH, badge: l('Package', 'Pacote') }}
         title={landing.title}
         accent={landing.accent}
@@ -49,10 +51,12 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         primary={landing.docs}
         secondary={{ label: l('Source on GitHub', 'Código no GitHub'), href: source }}
         install={landing.install}
-      />
+      >
+        <PackageEmblem name={landing.name} icon={landing.icon} parts={landing.benefits.items.map((item) => item.icon)} />
+      </LandingHero>
       <FactStrip facts={landing.facts} label={l(`${landing.name} in numbers`, `${landing.name} em números`)} />
       {landing.demo && (
-        <Section class="section" containerClass="container container-wide stack stack-xl" id="demo">
+        <Section class="section pkg-demo-section" containerClass="container container-wide stack stack-xl" id="demo">
           <SectionHeader center heading={landing.demo.heading} />
           {renderDemo(landing.demo)}
         </Section>
@@ -82,6 +86,6 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         primary={landing.docs}
         secondary={{ label: l('All packages', 'Todos os pacotes'), href: PACKAGES_PATH }}
       />
-    </>
+    </div>
   );
 }
