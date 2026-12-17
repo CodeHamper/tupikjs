@@ -46,6 +46,7 @@
     "Prefetch",
     "PrefetchRules",
     "Prerender",
+    "PrerenderKey",
     "PrerenderTarget",
     "RegisteredRoutes",
     "RenderOptions",
@@ -179,6 +180,8 @@
     "ClassifiedProp",
     "ManifestRoute",
     "PageBudgets",
+    "RouteBytes",
+    "RouteCache",
     "RouteTypesOptions",
     "TupikPagesOptions",
     "tupikPages"

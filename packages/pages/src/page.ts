@@ -89,6 +89,13 @@ export type PageActions<TInputs extends ActionInputs = ActionInputs> = { readonl
 export type Prerender = boolean | (() => readonly Record<string, string>[] | Promise<readonly Record<string, string>[]>);
 
 /**
+ * What an incremental build (`tupikPages({ incremental })`) compares to decide whether a prerendered page can be
+ * reused: a string that changes whenever what the page shows changes, or a function that gives it for one parameter
+ * set (with i18n, `locale` is among the parameters). Return `undefined` for a page that must always render.
+ */
+export type PrerenderKey = string | ((params: Readonly<Record<string, string>>) => string | undefined | Promise<string | undefined>);
+
+/**
  * How long a shared cache (browser, CDN) may keep the rendered page. Only a page with `access: 'public'` sends the
  * header: every other page ignores the option, since its HTML belongs to one caller.
  */
@@ -110,6 +117,14 @@ interface PageBase {
   readonly prerender?: Prerender;
   /** `Cache-Control: public, max-age=...` on the rendered page; ignored unless `access` is `'public'`. See `PageCache`. */
   readonly cache?: PageCache;
+  /**
+   * Only read by an incremental build (`tupikPages({ incremental })`), for a page with `prerender`: the build reuses
+   * the HTML it wrote last time while this key, the server bundle and the client assets stay the same, and does not
+   * run the loader. The key has to stand for everything the page shows that is not in the bundle: the data its
+   * loader reads (a content hash, an `updatedAt`, a revision id), and anything it takes from the environment or the
+   * clock. A page without it always renders. See `PrerenderKey`.
+   */
+  readonly prerenderKey?: PrerenderKey;
 }
 
 /** A page with data: the loader output passes through `props`, which keeps only declared fields and drops `secret` ones. */
@@ -173,6 +188,9 @@ export function definePage(page: PageDefinition): Page {
   }
   if (page.actions !== undefined) validateActions(page.actions);
   if (page.cache !== undefined) validateCache(page.cache);
+  if (page.prerenderKey !== undefined && typeof page.prerenderKey !== 'function' && (typeof page.prerenderKey !== 'string' || page.prerenderKey === '')) {
+    throw new TypeError('definePage: `prerenderKey` must be a string that is not empty, or a function that returns one for a parameter set');
+  }
   if (page.load !== undefined && page.props === undefined) {
     throw new TypeError('definePage: a page with `load` must declare `props`, the schema the loader output is cut to');
   }

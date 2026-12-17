@@ -1,12 +1,15 @@
+import { formRequest } from './forms.js';
 import { buildRequest } from './request.js';
 import { readResponse } from './response.js';
 import type {
   CreateTestAppOptions,
+  FormFields,
   InjectableApp,
   InjectBodyOptions,
   InjectOptions,
   InjectRequestOptions,
   InjectResponse,
+  SubmitFormOptions,
   TestApp,
 } from './types.js';
 
@@ -47,6 +50,8 @@ export function createTestApp<TApp extends InjectableApp>(
     delete: <T = unknown>(path: string, rest?: InjectRequestOptions) =>
       inject<T>({ ...rest, method: 'DELETE', path }),
     head: (path: string, rest?: InjectRequestOptions) => inject({ ...rest, method: 'HEAD', path }),
+    submitForm: <T = unknown>(path: string, fields: FormFields | FormData | URLSearchParams = {}, rest: SubmitFormOptions = {}) =>
+      inject<T>(formRequest(baseUrl, path, fields, rest)),
     close(): Promise<void> {
       closing ??= app.stop === undefined ? Promise.resolve() : app.stop();
       return closing;

@@ -113,6 +113,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
         ['<code>checkLinks</code>', '0.7.0', '<code>false</code>', l('Fail the build, before any page is written, when an internal link or anchor of a prerendered page has no target.', 'Falha o build, antes de gravar qualquer página, quando um link interno ou âncora de uma página pré-renderizada não tem destino.')],
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
+        ['<code>incremental</code>', '0.10.0', '<code>false</code>', l('Reuse the prerendered pages of the last build whose <code>prerenderKey</code> did not change; <code>true</code> or the path of the cache folder.', 'Reaproveita as páginas pré-renderizadas do último build cujo <code>prerenderKey</code> não mudou; <code>true</code> ou o caminho da pasta de cache.')],
       ],
     ),
     p(
@@ -122,6 +123,122 @@ export const pagesBuildSections: readonly GuideSection[] = [
     p(
       'In dev, <code>vite</code> answers every page through the server entry. <code>vite build</code> builds the client first, then the server, which reads the asset URLs from the client manifest through <code>virtual:tupik-pages/assets</code>.',
       'No dev, o <code>vite</code> responde cada página pela entrada do servidor. O <code>vite build</code> gera primeiro o cliente e depois o servidor, que lê as URLs dos assets do manifesto do cliente por <code>virtual:tupik-pages/assets</code>.',
+    ),
+  ),
+  section(
+    l('Route report', 'Relatório de rotas'),
+    p(
+      'Every build that prerenders writes <code>dist/tupik-pages.json</code>, next to <code>client</code> and <code>server</code>: it describes the site and is not served. One entry per page route says who may open it, how it is served and what the build measured:',
+      'Todo build que pré-renderiza grava <code>dist/tupik-pages.json</code>, ao lado de <code>client</code> e <code>server</code>: ele descreve o site e não é servido. Uma entrada por rota de página diz quem pode abrir, como ela é servida e o que o build mediu:',
+    ),
+    code(
+      `{
+  "path": "/blog/:slug",
+  "file": "/pages/blog/[slug].tsx",
+  "access": "public",
+  "methods": ["GET"],
+  "classes": {},
+  "forms": [],
+  "cache": { "maxAge": 300, "staleWhileRevalidate": 86400 },
+  "mode": "static",
+  "prerendered": 42,
+  "islands": [{ "name": "Counter", "classified": [] }],
+  "bytes": { "html": 18230, "css": 9120, "js": 20480 }
+}`,
+      'dist/tupik-pages.json',
+    ),
+    list(
+      l(
+        '<code>mode</code> is <code>static</code> for a page that declares <code>prerender</code> and <code>dynamic</code> for a page rendered per request; <code>prerendered</code> counts the pages of the route the build wrote.',
+        '<code>mode</code> é <code>static</code> para a página que declara <code>prerender</code> e <code>dynamic</code> para a renderizada por requisição; <code>prerendered</code> conta as páginas da rota que o build gravou.',
+      ),
+      l(
+        '<code>cache</code> is the page <code>cache</code> in seconds, listed only when the page sends it: a page that is not <code>access: \'public\'</code> sends no <code>Cache-Control</code> and has no <code>cache</code> key.',
+        '<code>cache</code> é o <code>cache</code> da página em segundos, listado só quando a página o envia: a página que não é <code>access: \'public\'</code> não manda <code>Cache-Control</code> e fica sem a chave <code>cache</code>.',
+      ),
+      l(
+        '<code>bytes</code> is the weight on disk, not compressed: for each of <code>html</code>, <code>css</code> and <code>js</code>, the largest page of the route, the same numbers as the table the build prints and <code>budgets</code> checks.',
+        '<code>bytes</code> é o peso em disco, sem compressão: para cada um de <code>html</code>, <code>css</code> e <code>js</code>, a maior página da rota, os mesmos números da tabela que o build imprime e que <code>budgets</code> confere.',
+      ),
+      l(
+        'A route the build did not render has no <code>islands</code> and no <code>bytes</code>: what was not measured is left out, never written as zero.',
+        'A rota que o build não renderizou fica sem <code>islands</code> e sem <code>bytes</code>: o que não foi medido fica de fora, nunca vira zero.',
+      ),
+      l(
+        'The file has no dates and a stable order. Commit it or compare it in CI: the diff of two builds shows a route that changed its access rule, stopped being static, lost its cache or grew.',
+        'O arquivo não tem datas e tem ordem estável. Faça commit dele ou compare no CI: o diff de dois builds mostra a rota que mudou de regra de acesso, deixou de ser estática, perdeu o cache ou cresceu.',
+      ),
+      l(
+        '<code>version</code> stays <code>1</code> while fields are only added (<code>mode</code>, <code>cache</code> and <code>bytes</code> came in 0.10.0), so a reader must accept keys it does not know.',
+        '<code>version</code> continua <code>1</code> enquanto os campos só são acrescentados (<code>mode</code>, <code>cache</code> e <code>bytes</code> vieram na 0.10.0), então quem lê precisa aceitar chaves que não conhece.',
+      ),
+    ),
+  ),
+  section(
+    l('Incremental builds', 'Build incremental'),
+    p(
+      'Off by default: every build renders every page. With <code>tupikPages({ incremental: true })</code> the build keeps the pages of the last one and reuses those that declare a key that did not change, without running their loader:',
+      'Desligado por padrão: todo build renderiza todas as páginas. Com <code>tupikPages({ incremental: true })</code> o build guarda as páginas do anterior e reaproveita as que declaram uma chave que não mudou, sem rodar o loader delas:',
+    ),
+    code(
+      `export default definePage({
+  access: 'public',
+  prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
+  // «Changes whenever what this page shows changes: a revision, an updatedAt, a content hash.|Muda sempre que o que a página mostra muda: uma revisão, um updatedAt, um hash do conteúdo.»
+  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  props: Post,
+  load: (ctx) => cms.post(ctx.params.slug),
+  component: PostPage,
+});`,
+      'src/pages/blog/[slug].tsx',
+    ),
+    p(
+      'A page is reused only when all three hold, and renders otherwise:',
+      'A página só é reaproveitada quando as três condições valem; senão, ela renderiza:',
+    ),
+    list(
+      l(
+        'It declares <code>prerenderKey</code> (a string, or a function of the parameter set) and the key is the one of the last build. A page without a key always renders; a path is never reused for its address alone.',
+        'Ela declara <code>prerenderKey</code> (uma string, ou uma função do conjunto de parâmetros) e a chave é a do último build. Página sem chave sempre renderiza; um caminho nunca é reaproveitado só pelo endereço.',
+      ),
+      l(
+        'The fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file, the version of <code>@tupik/pages</code>, the Node.js version and the base path.',
+        'A impressão digital do build é a mesma: todos os arquivos do bundle do servidor, o manifesto do cliente, o lock file, a versão do <code>@tupik/pages</code>, a versão do Node.js e o caminho base.',
+      ),
+      l(
+        'The stored page is intact: its hash matches the one written with it.',
+        'A página guardada está intacta: o hash dela confere com o que foi gravado junto.',
+      ),
+    ),
+    p(
+      'So a change to a page, a layout, a component, an option of <code>createPages</code>, the Markdown options of a collection or any content the bundle imports renders every page: content loaded with <code>import.meta.glob</code> is part of the bundle. The key decides page by page only for data read from outside the bundle, such as a file the loader reads, a CMS or a database.',
+      'Então mudar uma página, um layout, um componente, uma opção do <code>createPages</code>, as opções de Markdown de uma coleção ou qualquer conteúdo que o bundle importa renderiza todas as páginas: conteúdo carregado com <code>import.meta.glob</code> faz parte do bundle. A chave decide página a página só para dado lido de fora do bundle, como um arquivo que o loader lê, um CMS ou um banco.',
+    ),
+    list(
+      l(
+        'The key is all the build compares for that data: a page whose data changed under the same key keeps its old HTML. It must stand for everything the page shows, including lists of other entries and anything read from <code>process.env</code> or the clock. The environment is not in the fingerprint: use one cache folder per environment.',
+        'A chave é tudo o que o build compara para esse dado: a página cujo dado mudou sob a mesma chave fica com o HTML antigo. Ela precisa representar tudo o que a página mostra, inclusive listas de outras entradas e o que vier de <code>process.env</code> ou do relógio. O ambiente não entra na impressão digital: use uma pasta de cache por ambiente.',
+      ),
+      l(
+        'A dependency that changed without a change to the lock file is not seen. Delete the cache folder to render everything.',
+        'Dependência que mudou sem mudar o lock file não é percebida. Apague a pasta de cache para renderizar tudo.',
+      ),
+      l(
+        'Always produced again: <code>staticPaths</code> files, <code>404.html</code>, <code>_redirects</code>, <code>_headers</code>, <code>sitemap.xml</code> and the llms files. A reused page goes through <code>checkLinks</code>, <code>budgets</code>, the route report and <code>preloadIslands</code> with the same bytes as a rendered one.',
+        'Sempre gerados de novo: arquivos de <code>staticPaths</code>, <code>404.html</code>, <code>_redirects</code>, <code>_headers</code>, <code>sitemap.xml</code> e os arquivos llms. A página reaproveitada passa por <code>checkLinks</code>, <code>budgets</code>, o relatório de rotas e <code>preloadIslands</code> com os mesmos bytes de uma renderizada.',
+      ),
+      l(
+        'With <code>llms: true</code>, a build that reused a page and would write different llms files renders everything again. Declare collections at module level, not inside a loader.',
+        'Com <code>llms: true</code>, o build que reaproveitou uma página e gravaria arquivos llms diferentes renderiza tudo de novo. Declare as coleções no nível do módulo, não dentro de um loader.',
+      ),
+      l(
+        'The cache is <code>dist/.tupik-cache</code>, outside <code>client</code>, so it is not published; <code>incremental: \'.cache/pages\'</code> moves it, for a CI that restores a folder between runs. Restore it only from a build you trust: a stored page is written to the site as it is.',
+        'O cache fica em <code>dist/.tupik-cache</code>, fora de <code>client</code>, então não é publicado; <code>incremental: \'.cache/pages\'</code> muda o lugar, para um CI que restaura uma pasta entre execuções. Restaure só de um build em que você confia: a página guardada vai para o site como está.',
+      ),
+      l(
+        'A cache that is missing, damaged or from another fingerprint is ignored with one log line and the build renders everything. A build that fails keeps the cache of the last one that passed.',
+        'Cache ausente, danificado ou de outra impressão digital é ignorado com uma linha de log e o build renderiza tudo. O build que falha mantém o cache do último que passou.',
+      ),
     ),
   ),
   section(
@@ -140,6 +257,66 @@ export const pagesBuildSections: readonly GuideSection[] = [
     p(
       'Keep <code>html_handling: \'drop-trailing-slash\'</code> with the default <code>trailingSlash: \'never\'</code>. With <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> or <code>force-trailing-slash</code> instead. <code>_headers</code> and <code>_redirects</code> in <code>dist/client</code> apply only to static asset responses, not to responses the Worker renders.',
       'Mantenha <code>html_handling: \'drop-trailing-slash\'</code> com o padrão <code>trailingSlash: \'never\'</code>. Com <code>trailingSlash: \'always\'</code>, use <code>auto-trailing-slash</code> ou <code>force-trailing-slash</code>. Os <code>_headers</code> e <code>_redirects</code> em <code>dist/client</code> valem só para respostas de arquivos estáticos, não para respostas que o Worker renderiza.',
+    ),
+  ),
+  section(
+    l('One build for every environment', 'Um build para todos os ambientes'),
+    p(
+      'Promoting the build that staging tested, instead of building again for production, only works when nothing of the environment was written into it. Vite replaces <code>import.meta.env.X</code> with its value while it builds, in the client bundle and in the server bundle. Read what differs between environments when the app runs.',
+      'Promover o build que o staging testou, em vez de gerar outro para produção, só funciona quando nada do ambiente ficou gravado nele. O Vite troca <code>import.meta.env.X</code> pelo valor durante o build, no bundle do cliente e no do servidor. Leia o que muda entre ambientes quando o app roda.',
+    ),
+    code(
+      `import { createApp, createModule } from '@tupik/core';
+import { defineEnv, oneOf, publicEnv, secret, url } from '@tupik/env';
+import type { InferEnv } from '@tupik/env';
+
+export const definition = defineEnv({
+  API_URL: url(),
+  STAGE: oneOf(['staging', 'production']),
+  SESSION_SECRET: secret({ minLength: 32 }),
+});
+
+// «The only variables that leave the server. A secret listed here throws.|As únicas variáveis que saem do servidor. Um segredo listado aqui lança erro.»
+const PUBLIC = ['API_URL', 'STAGE'] as const;
+
+export function createSite(env: InferEnv<typeof definition>) {
+  const config = createModule().get('/config.json', {
+    access: 'public',
+    // «Answered per request from the running environment.|Respondido por requisição a partir do ambiente que está rodando.»
+    handler: (ctx) => ctx.header('cache-control', 'no-store').json(publicEnv(definition, env, PUBLIC)),
+  });
+  return createApp().register(config).register(pages).notFound(pages.notFound);
+}
+
+// «src/node.ts: the values of the machine that runs the build.|src/node.ts: os valores da máquina que roda o build.»
+serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });`,
+      'src/app.ts',
+    ),
+    list(
+      l(
+        'On the server, read the environment at startup (<code>definition.parse()</code> on Node.js and Bun) or per request (<code>withEnv</code> and <code>ctx.runtime.env</code> on Workers), never through <code>import.meta.env</code>.',
+        'No servidor, leia o ambiente na partida (<code>definition.parse()</code> no Node.js e no Bun) ou por requisição (<code>withEnv</code> e <code>ctx.runtime.env</code> no Workers), nunca por <code>import.meta.env</code>.',
+      ),
+      l(
+        'In the browser, a page rendered per request passes the values as props from its loader to its islands. A prerendered page is one HTML file for every environment, so its islands fetch <code>/config.json</code> once and share the promise.',
+        'No navegador, a página renderizada por requisição passa os valores como props do loader para as ilhas. A página pré-renderizada é um arquivo HTML só para todos os ambientes, então as ilhas dela buscam <code>/config.json</code> uma vez e compartilham a promise.',
+      ),
+      l(
+        '<a href="/docs/env/"><code>publicEnv</code></a> copies only the names listed and refuses a <code>secret()</code>, a binding and an undeclared name. What it returns is public: anyone can open <code>/config.json</code>. A publishable key belongs there; a token that grants anything does not.',
+        'O <a href="/docs/env/"><code>publicEnv</code></a> copia só os nomes listados e recusa um <code>secret()</code>, um binding e um nome não declarado. O que ele devolve é público: qualquer um abre <code>/config.json</code>. Uma chave publicável cabe ali; um token que dá acesso a algo, não.',
+      ),
+      l(
+        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> and <code>BASE_URL</code> describe the build itself and stay. Search the source for any other <code>import.meta.env.</code> before promoting: each one is a value frozen at build time.',
+        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> e <code>BASE_URL</code> descrevem o próprio build e ficam. Procure qualquer outro <code>import.meta.env.</code> no código antes de promover: cada um é um valor congelado no build.',
+      ),
+      l(
+        'What a prerendered page shows is frozen too: an absolute URL in the HTML (<code>sitemap.origin</code>, a canonical link, <code>hreflang</code>, an Open Graph image) is the one of the build. Give staging the public origin of production and keep it out of search engines at the host, render those pages per request, or accept one build per environment for them.',
+        'O que a página pré-renderizada mostra também fica congelado: uma URL absoluta no HTML (<code>sitemap.origin</code>, um link canônico, <code>hreflang</code>, uma imagem Open Graph) é a do build. Dê ao staging a origem pública de produção e deixe-o fora dos buscadores no host, renderize essas páginas por requisição, ou aceite um build por ambiente para elas.',
+      ),
+      l(
+        'With <code>target: \'static\'</code> there is no server to answer <code>/config.json</code>: serve that one file from the host, written by the deploy of each environment, or keep one build per environment.',
+        'Com <code>target: \'static\'</code> não há servidor para responder <code>/config.json</code>: sirva esse arquivo pelo host, gravado pelo deploy de cada ambiente, ou mantenha um build por ambiente.',
+      ),
     ),
   ),
   section(

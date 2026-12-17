@@ -246,6 +246,37 @@ const pages = createPages({
       ),
     ),
     section(
+      l('Islands that talk to each other', 'Ilhas que conversam entre si'),
+      p(
+        'Each island hydrates as its own root, so two islands share nothing through the component tree. They are still modules of one client bundle: a module both import is one instance in the page. Keep the shared state there, and give each island its first value as a prop.',
+        'Cada ilha hidrata como uma raiz própria, então duas ilhas não compartilham nada pela árvore de componentes. Mas elas são módulos do mesmo bundle do cliente: um módulo que as duas importam é uma instância só na página. Guarde ali o estado compartilhado, e dê a cada ilha o primeiro valor como prop.',
+      ),
+      code(snippet.islandStoreSnippet, 'src/islands/cart-store.ts'),
+      p(
+        'A <code>CustomEvent</code> on <code>document</code> does the same without a shared import, and also reaches code that is not an island, such as a vanilla script of the page:',
+        'Um <code>CustomEvent</code> no <code>document</code> faz o mesmo sem um import em comum, e também alcança código que não é ilha, como um script vanilla da página:',
+      ),
+      code(snippet.islandEventsSnippet, 'src/islands/cart-events.ts'),
+      list(
+        l(
+          '<strong>Hydration order is not fixed.</strong> An island marked <code>idle</code>, <code>visible</code> or <code>media</code> hydrates later, and an event fired before it subscribed is gone. The store keeps the current value and <code>useStore</code> reads it on mount; with events alone, keep the last value where a late island can read it.',
+          '<strong>A ordem de hidratação não é fixa.</strong> Uma ilha marcada <code>idle</code>, <code>visible</code> ou <code>media</code> hidrata depois, e o evento disparado antes de ela se inscrever se perde. O store guarda o valor atual e o <code>useStore</code> lê na montagem; só com eventos, guarde o último valor onde a ilha atrasada consiga ler.',
+        ),
+        l(
+          '<strong>The server has no store.</strong> A server module is shared by every request: never write to a store while rendering on the server, only in an effect or an event handler. The first client render must match the server HTML, so <code>useStore</code> starts from the prop.',
+          '<strong>O servidor não tem store.</strong> Um módulo do servidor é compartilhado por todas as requisições: nunca escreva num store durante a renderização no servidor, só num effect ou num handler de evento. A primeira renderização no cliente precisa bater com o HTML do servidor, então o <code>useStore</code> parte da prop.',
+        ),
+        l(
+          '<strong>Global scope.</strong> The store and the events live in the page: every island and every script of it can read and write them. Put nothing there that island props could not carry, prefix event names and treat <code>detail</code> as input.',
+          '<strong>Escopo global.</strong> O store e os eventos vivem na página: toda ilha e todo script dela podem ler e escrever. Não ponha ali nada que as props de uma ilha não pudessem carregar, use prefixo nos nomes de evento e trate o <code>detail</code> como entrada.',
+        ),
+        l(
+          '<strong>Navigation resets it.</strong> Each page is a document: state that must survive a link goes to the server (a cookie, a session) or to <code>sessionStorage</code>, read in an effect.',
+          '<strong>A navegação zera tudo.</strong> Cada página é um documento: o estado que precisa sobreviver a um link vai para o servidor (um cookie, uma sessão) ou para o <code>sessionStorage</code>, lido num effect.',
+        ),
+      ),
+    ),
+    section(
       l('Navigation', 'Navegação'),
       code(snippet.navigationSnippet, 'src/app.ts'),
       p(

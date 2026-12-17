@@ -1,7 +1,7 @@
 # @tupik/testing
 
-In-process TestKit for **Tupik** apps: inject requests through `app.fetch` without opening a socket, and
-assert route contracts (`schema.response`) and RFC 9457 problems. Web Standards only.
+In-process TestKit for **Tupik** apps: inject requests through `app.fetch` without opening a socket, post page
+forms, and assert route contracts (`schema.response`), redirects, rejected forms and RFC 9457 problems. Web Standards only.
 
 Documentation: [tupik.org/docs/security-testing](https://tupik.org/docs/security-testing/)
 
@@ -42,12 +42,53 @@ await t.close();
 | `expectContract(app, { method, path, request?, expect? })` | Sends the request and validates the body against `schema.response[status]` |
 | `expectProblem(response, { status?, type? })` | Asserts an `application/problem+json` response; takes a `Response` or the `InjectResponse` of `createTestApp` |
 | `expectValid(schema, value)` / `expectType<T>(value)` | Runtime and compile-time assertions |
+| `t.submitForm(path, fields?, { action?, multipart?, headers?, cookies?, query? })` | Posts a form to a page as a browser does (see [Page forms](#page-forms)) |
+| `expectRedirect(response, { status?, location? })` | Asserts a redirect (303 by default) and returns its `location` |
+| `expectFormErrors(response, { status?, errors?, values? })` | Asserts a rejected form post (422 by default): the page rendered again with the messages and the echoed values, or the `INVALID_FORM` JSON |
 | `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "no principal gets 401" and, for `owner` routes, "the owner is served" / "another principal gets 403/404" |
 | `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
 | `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--format json`) |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
+
+### Page forms
+
+A page of `@tupik/pages` takes its form as a POST to its own URL. `submitForm` builds that request, so a test reads
+like the form: the fields, the action name, and the two answers a form has.
+
+```ts
+import { createTestApp, expectFormErrors, expectRedirect } from '@tupik/testing';
+
+const t = createTestApp(app);
+
+// Handled: 303 to the page (post, redirect, get), or wherever `handle` redirects.
+const saved = await t.submitForm('/signup', { email: 'ana@example.com', password: 'correct horse', terms: true });
+const location = expectRedirect(saved, { location: '/welcome' });
+const welcome = await t.get(location, { cookies: { session: 'abc' } });
+
+// Rejected: 422 and the page rendered again with the messages and the submitted values.
+const rejected = await t.submitForm('/signup', { email: 'taken@example.com', password: 'correct horse' });
+await expectFormErrors(rejected, { errors: { email: 'This e-mail is already registered' }, values: { email: 'taken@example.com' } });
+
+// A named action of the page (`actions: { rename, remove }`) is `?action=<name>`.
+await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { session: 'abc' } });
+```
+
+- **Fields**: a plain object is posted urlencoded; `true` is a checked box (`on`), `false`, `null` and `undefined`
+  post nothing, a list posts the name once per item. A `Blob` among the fields, or `multipart: true`, posts
+  `multipart/form-data`. A `FormData` or `URLSearchParams` goes as it is.
+- **Headers**: `accept: text/html` and the `origin` of the test app, as a browser sends with a form of the site. A
+  header you pass wins: `headers: { origin: 'https://evil.example' }` checks that the page answers 403.
+- **`expectRedirect`**: the status must be 303 (or `status`) and `location`, when given, must match: a string as
+  written (an absolute location also by its path), or a `RegExp`. The error says what came instead.
+- **`expectFormErrors`**: the status must be 422 (or `status`, for `actionError(errors, status)`). With the page
+  rendered again, each message of `errors` must be in the text a visitor reads and each of `values` in the `value`
+  of the `<input>` (or the text of the `<textarea>`) of that name. A page decides its own markup, so the field a
+  message sits next to is not checked there, and a value echoed into another control (a `<select>`) is not read.
+  When the form takes callers the page would refuse, the answer is the JSON `{ code: 'INVALID_FORM', errors }`:
+  then the messages are compared field by field, and the result carries `errors`.
+- A field the input schema marks `secret` is never echoed: `expect(rejected.text).not.toContain(password)` holds.
 
 ### Authorization tests and fuzzing
 

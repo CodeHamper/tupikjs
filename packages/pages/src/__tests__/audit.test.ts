@@ -74,6 +74,11 @@ describe('audit manifest', () => {
         "routes": [
           {
             "access": "public",
+            "bytes": {
+              "css": 0,
+              "html": 323,
+              "js": 0,
+            },
             "classes": {},
             "file": "/pages/index.tsx",
             "forms": [],
@@ -86,6 +91,7 @@ describe('audit manifest', () => {
             "methods": [
               "GET",
             ],
+            "mode": "static",
             "path": "/",
             "prerendered": 1,
           },
@@ -123,11 +129,17 @@ describe('audit manifest', () => {
               "GET",
               "POST",
             ],
+            "mode": "dynamic",
             "path": "/account",
             "prerendered": 0,
           },
           {
             "access": "public",
+            "bytes": {
+              "css": 0,
+              "html": 237,
+              "js": 0,
+            },
             "classes": {},
             "file": "/pages/blog/[slug].tsx",
             "forms": [],
@@ -135,11 +147,17 @@ describe('audit manifest', () => {
             "methods": [
               "GET",
             ],
+            "mode": "static",
             "path": "/blog/:slug",
             "prerendered": 2,
           },
           {
             "access": "public",
+            "bytes": {
+              "css": 0,
+              "html": 336,
+              "js": 0,
+            },
             "classes": {
               "health": [
                 "age",
@@ -163,6 +181,7 @@ describe('audit manifest', () => {
             "methods": [
               "GET",
             ],
+            "mode": "static",
             "path": "/profile",
             "prerendered": 1,
           },
@@ -188,6 +207,7 @@ describe('audit manifest', () => {
               "GET",
               "POST",
             ],
+            "mode": "dynamic",
             "path": "/settings",
             "prerendered": 0,
           },
@@ -220,8 +240,8 @@ describe('audit manifest', () => {
     const failed = await buildSite({ audit: { failOnClassifiedIslandProps: true } }, { app: site(leakyProfile) }).catch((error: unknown) => error);
 
     expect(failed).toBeInstanceOf(Error);
-    const { out, remove } = failedOut(failed);
-    built = { out, logs: [], remove };
+    built = { ...failedOut(failed), logs: [] };
+    const { out } = built;
     const message = (failed as Error).message;
     expect(message).toContain('tupik-pages: island props are public JSON in the HTML, and a classified field reaches one');
     expect(message).toContain('/profile (/pages/profile.tsx): island "Avatar" receives the pii field "email" as prop "label"');
@@ -236,6 +256,55 @@ describe('audit manifest', () => {
     built = await buildSite({ audit: { failOnClassifiedIslandProps: true } }, { app: site(safeProfile) });
 
     expect(built.logs).toContain('tupik-pages: prerendered 4 pages');
+  });
+
+  it('adds the mode, the cache a public page sends and the bytes of the rendered pages', async () => {
+    const Clock = island('Clock', () => h('time', null, 'now'));
+    built = await buildSite(
+      {},
+      {
+        client: { 'assets/app.js': 'x'.repeat(120), 'assets/app.css': 'y'.repeat(30), 'assets/Clock.js': 'z'.repeat(50) },
+        manifest: {
+          'src/client.ts': { file: 'assets/app.js', src: 'src/client.ts', isEntry: true, css: ['assets/app.css'], dynamicImports: ['src/islands/Clock.tsx'] },
+          'src/islands/Clock.tsx': { file: 'assets/Clock.js', src: 'src/islands/Clock.tsx', isDynamicEntry: true },
+        },
+        app: () => {
+          const pages = createPages({
+            assets: { scripts: ['/assets/app.js'], styles: ['/assets/app.css'] },
+            pages: {
+              '/pages/index.tsx': definePage({ access: 'public', prerender: true, cache: { maxAge: 300 }, component: () => h('main', null, h(Clock, {})) }),
+              '/pages/blog/[slug].tsx': definePage({
+                access: 'public',
+                prerender: () => [{ slug: 'a' }, { slug: 'longer' }],
+                cache: { maxAge: 60, staleWhileRevalidate: 600 },
+                props: z.object({ slug: z.string() }),
+                load: (ctx) => ({ slug: ctx.params.slug ?? '' }),
+                component: ({ slug }) => h('article', null, slug),
+              }),
+              '/pages/live.tsx': definePage({ access: 'public', cache: { maxAge: 5 }, component: () => h('p', null, 'live') }),
+              // Not public: the page never sends its `cache`, so the manifest does not list it.
+              '/pages/me.tsx': definePage({ access: 'authenticated', cache: { maxAge: 60 }, component: () => h('p', null, 'me') }),
+            },
+          });
+          return createApp({ authenticate: () => null }).register(pages).notFound(pages.notFound);
+        },
+      },
+    );
+
+    const manifest = (await manifestOf(built.out)) as { version: number; routes: Record<string, unknown>[] };
+    expect(manifest.version).toBe(1);
+    const htmlOf = async (file: string): Promise<number> => Buffer.byteLength(await readFile(join(built!.out, 'client', file)));
+    const longest = Math.max(await htmlOf('blog/a/index.html'), await htmlOf('blog/longer/index.html'));
+    expect(manifest.routes.map(({ path, mode, cache, bytes, prerendered }) => ({ path, mode, cache, bytes, prerendered }))).toEqual([
+      { path: '/', mode: 'static', cache: { maxAge: 300 }, bytes: { html: await htmlOf('index.html'), css: 30, js: 170 }, prerendered: 1 },
+      // No island on these pages: the client entry is not loaded, so no script and no stylesheet of a script.
+      { path: '/blog/:slug', mode: 'static', cache: { maxAge: 60, staleWhileRevalidate: 600 }, bytes: { html: longest, css: 30, js: 0 }, prerendered: 2 },
+      { path: '/live', mode: 'dynamic', cache: { maxAge: 5 }, bytes: undefined, prerendered: 0 },
+      { path: '/me', mode: 'dynamic', cache: undefined, bytes: undefined, prerendered: 0 },
+    ]);
+    // A route the build did not render carries no field it could only guess.
+    const live = manifest.routes.find((route) => route['path'] === '/live') ?? {};
+    expect('bytes' in live || 'islands' in live).toBe(false);
   });
 
   it('writes an empty manifest for a server entry without pages', async () => {
@@ -323,7 +392,7 @@ describe('auditManifest', () => {
     );
 
     expect(manifest.routes).toEqual([
-      { path: '/a', file: '/pages/a.tsx', access: 'public', methods: ['GET'], classes: {}, forms: [], locale: 'en', prerendered: 0 },
+      { path: '/a', file: '/pages/a.tsx', access: 'public', methods: ['GET'], classes: {}, forms: [], locale: 'en', mode: 'static', prerendered: 0 },
       {
         path: '/u/:id',
         file: route.file,
@@ -331,6 +400,7 @@ describe('auditManifest', () => {
         methods: ['GET'],
         classes: {},
         forms: [],
+        mode: 'static',
         prerendered: 2,
         islands: [
           { name: 'A', classified: [] },
@@ -338,5 +408,39 @@ describe('auditManifest', () => {
         ],
       },
     ]);
+  });
+
+  it('says how a route is served, and gives bytes only to a route whose pages were measured', () => {
+    const base = { access: 'public', methods: ['GET'], classes: {}, forms: [] };
+    const manifest = auditManifest(
+      [
+        { ...base, path: '/u/:id', file: '/pages/u/[id].tsx', prerender: true, cache: { maxAge: 60, staleWhileRevalidate: 600 } },
+        { ...base, path: '/live', file: '/pages/live.tsx', prerender: false },
+        { ...base, path: '/unlisted', file: '/pages/unlisted.tsx', prerender: true },
+      ],
+      [
+        { file: '/pages/u/[id].tsx', pattern: '/u/:id', path: '/u/1', islands: [] },
+        { file: '/pages/u/[id].tsx', pattern: '/u/:id', path: '/u/2', islands: [] },
+        // Rendered, but not an HTML file the build measured.
+        { file: '/pages/unlisted.tsx', pattern: '/unlisted', path: '/unlisted', islands: [] },
+      ],
+      [
+        { path: '/u/1', html: 900, css: 40, js: 0 },
+        { path: '/u/2', html: 700, css: 40, js: 310 },
+        // A measured file that is no page route (a `staticPaths` document) belongs to no route.
+        { path: '/extra', html: 5000, css: 0, js: 0 },
+      ],
+    );
+
+    expect(manifest.version).toBe(1);
+    expect(manifest.routes.map(({ path, mode, cache, bytes }) => ({ path, mode, cache, bytes }))).toEqual([
+      { path: '/live', mode: 'dynamic', cache: undefined, bytes: undefined },
+      // The largest page of each kind, as in the table the build prints.
+      { path: '/u/:id', mode: 'static', cache: { maxAge: 60, staleWhileRevalidate: 600 }, bytes: { html: 900, css: 40, js: 310 } },
+      { path: '/unlisted', mode: 'static', cache: undefined, bytes: undefined },
+    ]);
+    // What is not known is left out, not written as null or zero.
+    const live = manifest.routes[0] ?? {};
+    expect(Object.keys(live).sort()).toEqual(['access', 'classes', 'file', 'forms', 'methods', 'mode', 'path', 'prerendered']);
   });
 });

@@ -102,6 +102,52 @@ const testingGuide: ContentGuide = {
       ),
     ),
     section(
+      l('Page forms', 'Formulários de página'),
+      p(
+        'A page of <a href="/docs/pages/"><code>@tupik/pages</code></a> takes its form as a POST to its own URL. <code>submitForm</code> builds that request as a browser does, and two assertions cover the two answers a form has: the redirect of a handled post and the page rendered again for a rejected one.',
+        'Uma página do <a href="/docs/pages/"><code>@tupik/pages</code></a> recebe o formulário como um POST na própria URL. O <code>submitForm</code> monta esse pedido como o navegador, e duas asserções cobrem as duas respostas de um formulário: o redirecionamento do envio aceito e a página renderizada de novo no rejeitado.',
+      ),
+      code(
+        `import { createTestApp, expectFormErrors, expectRedirect } from '@tupik/testing';
+
+const t = createTestApp(app);
+
+// «Handled: 303 to the page, or wherever handle redirects.|Aceito: 303 para a página, ou para onde o handle redirecionar.»
+const saved = await t.submitForm('/signup', { email: 'ana@example.com', password: 'correct horse', terms: true });
+const location = expectRedirect(saved, { location: '/welcome' });
+
+// «Rejected: 422 and the page again, with the messages and the submitted values.|Rejeitado: 422 e a página de novo, com as mensagens e os valores enviados.»
+const rejected = await t.submitForm('/signup', { email: 'taken@example.com', password: 'correct horse' });
+await expectFormErrors(rejected, { errors: { email: 'This e-mail is already registered' }, values: { email: 'taken@example.com' } });
+
+// «A named action of the page is ?action=<name>.|Uma action nomeada da página é ?action=<nome>.»
+await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { session: 'abc' } });`,
+        'signup.test.ts',
+      ),
+      list(
+        l(
+          'Fields are posted urlencoded: <code>true</code> is a checked box, <code>false</code> posts nothing, a list repeats the name. A <code>Blob</code> or <code>multipart: true</code> posts <code>multipart/form-data</code>.',
+          'Os campos vão urlencoded: <code>true</code> é caixa marcada, <code>false</code> não envia nada, uma lista repete o nome. Um <code>Blob</code> ou <code>multipart: true</code> envia <code>multipart/form-data</code>.',
+        ),
+        l(
+          'The request carries <code>accept: text/html</code> and the <code>origin</code> of the test app. Pass <code>headers: { origin: \'https://evil.example\' }</code> to check that the page answers 403 to a form posted from another site.',
+          'O pedido leva <code>accept: text/html</code> e o <code>origin</code> do app de teste. Passe <code>headers: { origin: \'https://evil.example\' }</code> para conferir que a página responde 403 a um formulário enviado de outro site.',
+        ),
+        l(
+          '<code>expectRedirect</code> expects 303 unless <code>status</code> says otherwise and returns the <code>location</code>, ready for the next <code>t.get</code>.',
+          'O <code>expectRedirect</code> espera 303, a não ser que <code>status</code> diga outra coisa, e devolve o <code>location</code>, pronto para o próximo <code>t.get</code>.',
+        ),
+        l(
+          '<code>expectFormErrors</code> expects 422 unless <code>status</code> says otherwise. In the page it looks for each message in the text a visitor reads and for each value in the <code>&lt;input&gt;</code> or <code>&lt;textarea&gt;</code> of that name; the page decides its markup, so the field a message sits next to is not checked.',
+          'O <code>expectFormErrors</code> espera 422, a não ser que <code>status</code> diga outra coisa. Na página ele procura cada mensagem no texto que o visitante lê e cada valor no <code>&lt;input&gt;</code> ou <code>&lt;textarea&gt;</code> daquele nome; a página decide a marcação, então o campo ao lado da mensagem não é conferido.',
+        ),
+        l(
+          'When the form takes callers the page would refuse, the rejection is the JSON <code>{ code: \'INVALID_FORM\', errors }</code>: the messages are then compared field by field.',
+          'Quando o formulário aceita quem a página recusaria, a rejeição é o JSON <code>{ code: \'INVALID_FORM\', errors }</code>: aí as mensagens são comparadas campo a campo.',
+        ),
+      ),
+    ),
+    section(
       l('Fuzzing', 'Fuzz'),
       code(fuzzCli, 'terminal'),
       p(

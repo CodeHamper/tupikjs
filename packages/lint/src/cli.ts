@@ -4,6 +4,9 @@ import { FORMATTERS, type OutputFormat } from './format.js';
 import { lintFiles, loadConfig } from './lint.js';
 import { RULES } from './rules/index.js';
 
+/** Width of the id column in `--help`: the longest id plus two spaces. */
+const RULE_COLUMN = Math.max(...RULES.map((rule) => rule.id.length)) + 2;
+
 const USAGE = `Usage: tupik-lint [files, directories or globs...] [options]
 
 Options:
@@ -15,7 +18,7 @@ Options:
 Exit code: 0 clean or warnings only, 1 at least one error, 2 bad usage or config.
 
 Rules:
-${RULES.map((rule) => `  ${rule.id.padEnd(28)} ${rule.defaultSeverity.padEnd(5)}  ${rule.description}`).join('\n')}
+${RULES.map((rule) => `  ${rule.id.padEnd(RULE_COLUMN)} ${rule.defaultSeverity.padEnd(5)}  ${rule.description}`).join('\n')}
 `;
 
 interface CliIo {

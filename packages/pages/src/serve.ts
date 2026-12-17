@@ -296,6 +296,15 @@ export function auditRoute(page: Page, file: string, path: string, locale: strin
     classes: page.props === undefined ? {} : schemaDataClasses(page.props),
     forms,
     ...(locale === undefined ? {} : { locale }),
+    // As `publicCacheControl` decides: a page that is not public sends no `Cache-Control`, whatever it declares.
+    ...(page.cache === undefined || page.access !== 'public'
+      ? {}
+      : {
+          cache: {
+            maxAge: page.cache.maxAge,
+            ...(page.cache.staleWhileRevalidate === undefined ? {} : { staleWhileRevalidate: page.cache.staleWhileRevalidate }),
+          },
+        }),
   };
 }
 

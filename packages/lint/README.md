@@ -2,8 +2,9 @@
 
 Static analysis for **Tupik** handlers, built on the [Oxc](https://oxc.rs) parser (Rust, via `oxc-parser`).
 It catches the API data leaks that type checking does not: lookups by id without an owner check (BOLA), database
-rows returned as is, request data in logs and secrets written in the code. CLI for CI with text, JSON and
-SARIF (GitHub code scanning) output, plus a programmatic API.
+rows returned as is, request data in logs and secrets written in the code. It also keeps three conventions of a
+Tupik project: relative imports that name their file, no decorators and no environment reads inside handlers. CLI
+for CI with text, JSON and SARIF (GitHub code scanning) output, plus a programmatic API.
 
 Documentation: [tupik.org/docs/lint](https://tupik.org/docs/lint/)
 
@@ -111,6 +112,39 @@ A string literal in a known credential format, anywhere (`SECRET_PATTERNS`: Stri
 GitHub `ghp_`/`github_pat_`, AWS `AKIA`, Slack `xox?-`, Google `AIza`, OpenAI/Anthropic `sk-`, PEM private keys,
 JWTs), or a random-looking value (≥ 16 characters, ≥ 3.5 bits of entropy per character, not a placeholder,
 URL, path or `ENV_NAME`) assigned to a name like `secret`, `token`, `apiKey`, `password` or `privateKey`.
+
+### `tupik/relative-import-extension` (warn)
+
+A relative `import`, `export ... from`, side-effect `import './x'` or `import('./x')` whose specifier has no file
+extension. Native ESM does not add one or look up an `index.js`, so the module is not found when the code runs
+without a bundler (Node, Bun, a Worker built from plain modules). Type-only imports count too: TypeScript's
+`nodenext` resolution asks for the same. In an app where a bundler resolves every import, turn the rule `off`. Bare specifiers (`@tupik/core`,
+`node:fs`), specifiers with any extension (`./data.json`, `./icon.svg?raw`) and dynamic imports with a variable are not
+reported. A folder (`'.'`, `'..'`, `'./utils/'`) is reported with its `index.js` as the fix.
+
+```ts
+// reported
+import { user } from './user';
+export * from './routes';
+// fixed
+import { user } from './user.js';
+export * from './routes.js';
+```
+
+### `tupik/no-decorators` (warn)
+
+A decorator (`@Something`) on a class, method, property, accessor or parameter, and an import of `reflect-metadata`
+(`import`, `export ... from`, `require` or `import()`). Tupik declares routes, access and dependencies with fluent
+builders and inferred types, and does not read decorator metadata, so a decorator has no effect on the framework.
+Each decorator is one finding.
+
+### `tupik/no-process-env-in-handler` (warn)
+
+A read of `process.env` or `Bun.env` inside a route handler: `process.env.X`, `process.env['X']`, a destructuring of
+`process.env` or a copy of the object. A handler runs on every request, the value is not validated or typed, and edge
+runtimes have no `process.env` (variables arrive as the `env` argument of `fetch`). Validate once at startup with
+`defineEnv(...).parse()` from `@tupik/env` and pass the value in as a dependency. Reads at module level or in startup
+code are not reported, and `import.meta.env` is not checked.
 
 ## API
 

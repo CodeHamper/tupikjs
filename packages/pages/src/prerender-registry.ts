@@ -1,11 +1,15 @@
 import type { AuditRender, AuditRoute } from './audit.js';
-import { prerenderPaths } from './prerender.js';
-import type { BuildFilePage, BuildFileProducer, HtmlFiles, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
+import { prerenderEntries } from './prerender.js';
+import type { BuildFilePage, BuildFileProducer, HtmlFiles, PrerenderEntry, PrerenderTarget, StaticFile, StaticPaths } from './prerender.js';
 
 /** A list of paths the build renders, from one 'prerender' setting or static route set. */
 type Lister = () => Promise<string[]>;
 
+/** The same paths as a lister of `createPages`, with the key of each page that declares one. */
+type KeyLister = () => Promise<PrerenderEntry[]>;
+
 const REGISTRY = Symbol.for('tupik.pages.prerender');
+const KEYS = Symbol.for('tupik.pages.prerenderKeys');
 const BUILD_FILES = Symbol.for('tupik.pages.buildFiles');
 const NOT_FOUND = Symbol.for('tupik.pages.notFound');
 const HTML_FILES = Symbol.for('tupik.pages.htmlFiles');
@@ -35,6 +39,12 @@ function registry(): Lister[] {
   return (holder[REGISTRY] ??= []);
 }
 
+/** The keyed listings of `createPages`, next to `registry()`: only an incremental build reads them. */
+function keyRegistry(): KeyLister[] {
+  const holder = globalThis as unknown as Record<symbol, KeyLister[] | undefined>;
+  return (holder[KEYS] ??= []);
+}
+
 /** A value shared through `globalThis` under `key`, so the Vite plugin reads what `createPages` set in the server bundle. */
 function slot<T>(key: symbol, initial: T): { value: T } {
   const holder = globalThis as unknown as Record<symbol, { value: T } | undefined>;
@@ -49,6 +59,7 @@ function buildFileProducers(): BuildFileProducer[] {
 /** Empties the registries before a server bundle is imported for a build. */
 export function clearPrerender(): void {
   registry().length = 0;
+  keyRegistry().length = 0;
   buildFileProducers().length = 0;
   slot(NOT_FOUND, false).value = false;
   slot<HtmlFiles>(HTML_FILES, 'directory').value = 'directory';
@@ -93,7 +104,14 @@ export function auditRenders(): readonly AuditRender[] {
 
 /** Called by `createPages` with its prerendered pages. */
 export function registerPrerender(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): void {
-  if (targets.length > 0) registry().push(() => prerenderPaths(targets, trailingSlash));
+  if (targets.length === 0) return;
+  // One listing serves both registries: the parameter sets of a page (an API call, a folder read) are asked for once.
+  let listed: Promise<PrerenderEntry[]> | undefined;
+  registry().push(async () => {
+    listed = prerenderEntries(targets, trailingSlash);
+    return (await listed).map((entry) => entry.path);
+  });
+  if (targets.some((target) => target.key !== undefined)) keyRegistry().push(() => listed ?? prerenderEntries(targets, trailingSlash));
 }
 
 /** Called by `createPages` with the output layout of its prerendered pages. */
@@ -135,4 +153,22 @@ export function hasNotFoundPage(): boolean {
 export async function collectPrerenderPaths(): Promise<string[]> {
   const lists = await Promise.all(registry().map((list) => list()));
   return [...new Set(lists.flat())];
+}
+
+/**
+ * Every path the loaded server entry asked to prerender, once each, with the key of its page when it declares one.
+ * A path listed more than once has no key: which of its sources would answer is not known here.
+ */
+export async function collectPrerenderEntries(): Promise<PrerenderEntry[]> {
+  const listed = (await Promise.all(registry().map((list) => list()))).flat();
+  const times = new Map<string, number>();
+  for (const path of listed) times.set(path, (times.get(path) ?? 0) + 1);
+  const keys = new Map<string, PrerenderEntry['key']>();
+  for (const entry of (await Promise.all(keyRegistry().map((list) => list()))).flat()) {
+    if (entry.key !== undefined) keys.set(entry.path, entry.key);
+  }
+  return [...times].map(([path, count]) => {
+    const key = count === 1 ? keys.get(path) : undefined;
+    return key === undefined ? { path } : { path, key };
+  });
 }

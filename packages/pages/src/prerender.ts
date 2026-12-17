@@ -1,5 +1,5 @@
 import { islandNameOf } from './island-name.js';
-import type { Prerender } from './page.js';
+import type { Prerender, PrerenderKey } from './page.js';
 
 /** A page to render at build time: its route and its `prerender` setting. */
 export interface PrerenderTarget {
@@ -9,6 +9,15 @@ export interface PrerenderTarget {
   readonly prerender: Prerender;
   /** With i18n: the locale this route serves. A parameter set that names another `locale` is not rendered here. */
   readonly locale?: string;
+  /** The `prerenderKey` of the page, for an incremental build. */
+  readonly key?: PrerenderKey;
+}
+
+/** One path a build renders, with the key of its page when the page declares one. */
+export interface PrerenderEntry {
+  readonly path: string;
+  /** Resolves the `prerenderKey` of the page for this path; only an incremental build calls it. */
+  readonly key?: () => Promise<string | undefined>;
 }
 
 /** One file of the static build. */
@@ -50,24 +59,46 @@ export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 
   return path.endsWith('/') ? path : path + '/';
 }
 
-/** URL paths of the targets: a page without parameters is its pattern; a dynamic one, its pattern filled per set. */
-export async function prerenderPaths(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): Promise<string[]> {
-  const paths: string[] = [];
-  for (const { pattern, urlPattern, prerender, locale } of targets) {
+/** The key of one path, checked: anything but a string that is not empty, or `undefined`, names the path in an error. */
+async function resolveKey(key: PrerenderKey, params: Readonly<Record<string, string>>, path: string): Promise<string | undefined> {
+  const value: unknown = typeof key === 'function' ? await key(params) : key;
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value === '') throw new Error(`pages: prerenderKey of ${path} must be a string that is not empty, or undefined`);
+  return value;
+}
+
+/**
+ * The paths of the targets, each with the key of its page when the page declares `prerenderKey`: a page without
+ * parameters is its pattern; a dynamic one, its pattern filled per set. The key function receives the parameter set,
+ * with the `locale` of the route when it has one.
+ */
+export async function prerenderEntries(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): Promise<PrerenderEntry[]> {
+  const entries: PrerenderEntry[] = [];
+  const add = (path: string, key: PrerenderKey | undefined, params: Readonly<Record<string, string>>, locale: string | undefined): void => {
+    if (key === undefined) return void entries.push({ path });
+    const withLocale = locale === undefined ? params : { ...params, locale };
+    entries.push({ path, key: () => resolveKey(key, withLocale, path) });
+  };
+  for (const { pattern, urlPattern, prerender, locale, key } of targets) {
     if (prerender === false) continue;
     const url = urlPattern ?? pattern;
     const dynamic = /[:*]/.test(url);
     if (prerender === true) {
       if (dynamic) throw new Error(`pages: ${url} has parameters; set prerender to a function that returns them`);
-      paths.push(canonicalPath(url, trailingSlash));
+      add(canonicalPath(url, trailingSlash), key, {}, locale);
       continue;
     }
     for (const params of await prerender()) {
       if (locale !== undefined && params['locale'] !== undefined && params['locale'] !== locale) continue;
-      paths.push(canonicalPath(fillPattern(url, params), trailingSlash));
+      add(canonicalPath(fillPattern(url, params), trailingSlash), key, params, locale);
     }
   }
-  return paths;
+  return entries;
+}
+
+/** URL paths of the targets: a page without parameters is its pattern; a dynamic one, its pattern filled per set. */
+export async function prerenderPaths(targets: readonly PrerenderTarget[], trailingSlash: 'always' | 'never' = 'never'): Promise<string[]> {
+  return (await prerenderEntries(targets, trailingSlash)).map((entry) => entry.path);
 }
 
 /** `/users/:id` with `{ id: '7' }` → `/users/7`; a wildcard keeps its slashes and encodes each segment. */

@@ -409,6 +409,100 @@ client entry ran. Off by default, and the pages are then written exactly as befo
 islands and no `</head>` (a custom `document`) fails the build, naming the page. The list is exported from
 `@tupik/pages` as `islandPreloads(manifest, islands, base?)`.
 
+### Islands that talk to each other
+
+Each island hydrates as its own root, so two islands share nothing through the component tree. They are still
+modules of one client bundle: a module both import is one instance in the page. Keep the shared state there.
+
+```ts
+// src/islands/cart-store.ts
+import { useEffect, useState } from 'preact/hooks';
+
+type Listener<T> = (value: T) => void;
+
+export function createStore<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<Listener<T>>();
+  return {
+    get: (): T => value,
+    set(next: T): void {
+      value = next;
+      for (const listener of listeners) listener(value);
+    },
+    subscribe(listener: Listener<T>): () => void {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+/** The value of a store. `initial` is what the server rendered: the first client render must give the same HTML. */
+export function useStore<T>(store: ReturnType<typeof createStore<T>>, initial: T): T {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    setValue(store.get()); // what changed before this island hydrated
+    return store.subscribe(setValue);
+  }, [store]);
+  return value;
+}
+
+export const cartCount = createStore(0);
+```
+
+```tsx
+// src/islands/AddToCart.tsx
+export default island('AddToCart', function AddToCart() {
+  return <button onClick={() => cartCount.set(cartCount.get() + 1)}>Add</button>;
+});
+
+// src/islands/CartBadge.tsx: the count of the server comes as a prop, later changes from the store
+export default island('CartBadge', function CartBadge({ count }: { count: number }) {
+  return <span>{useStore(cartCount, count)}</span>;
+});
+```
+
+A `CustomEvent` on `document` does the same without a shared import, and also reaches code that is not an island
+(a vanilla script of the page, an analytics snippet):
+
+```ts
+// src/islands/cart-events.ts
+const CART_CHANGED = 'shop:cart-changed'; // prefixed: event names are global to the page
+
+export interface CartChanged {
+  readonly count: number;
+}
+
+export function emitCartChanged(detail: CartChanged): void {
+  document.dispatchEvent(new CustomEvent<CartChanged>(CART_CHANGED, { detail }));
+}
+
+/** Subscribes, and returns the function that unsubscribes: call it from the cleanup of `useEffect`. */
+export function onCartChanged(listener: (detail: CartChanged) => void): () => void {
+  const handle = (event: Event): void => {
+    const detail: unknown = (event as CustomEvent<unknown>).detail;
+    // Any script of the page can dispatch this name: check the shape before using it.
+    if (typeof detail === 'object' && detail !== null && typeof (detail as CartChanged).count === 'number') listener(detail as CartChanged);
+  };
+  document.addEventListener(CART_CHANGED, handle);
+  return () => document.removeEventListener(CART_CHANGED, handle);
+}
+```
+
+- **Hydration order is not fixed.** An island marked `idle`, `visible` or `media` hydrates later, and one that never
+  scrolls into view never does. An event fired before an island subscribed is gone: that is why the store keeps the
+  current value and `useStore` reads it on mount. With events alone, keep the last value somewhere an island that
+  arrives late can read.
+- **The server has no store.** A module of the server is shared by every request, so never write to a store while
+  rendering on the server (only in an effect or an event handler). The first value comes from the page as props,
+  and the first client render must match the server HTML: `useStore` starts from the prop and reads the store only
+  after hydration.
+- **Global scope.** The store and the events live in the page: every island and every script of it can read and
+  write them, extensions included. Put nothing there that island props could not carry (they are public JSON too),
+  prefix event names, and treat `detail` as input.
+- **Navigation resets it.** Each page is a document: after a link is followed the module state starts again. State
+  that must survive goes to the server (a cookie, a session) or to `sessionStorage`, read in an effect.
+- An island of an eager glob and one of a lazy glob are still one bundle: the shared module is evaluated once.
+
 ### Reporting browser errors (`reportErrors`)
 
 `reportErrors` posts the uncaught errors and the unhandled promise rejections of the page to an error collector that
@@ -632,6 +726,9 @@ const pages = await renderStaticEach((request) => app.fetch(request), await coll
   write: (file) => writeFile(join('out', file.file), file.body), // awaited before that slot takes the next path
 });
 ```
+
+A large site whose data lives outside the bundle can skip the pages that did not change: see
+[Incremental builds](#incremental-builds-incremental).
 
 ## Static files and `404.html`
 
@@ -1330,6 +1427,7 @@ without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 | `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
+| `incremental` | `false` | Reuse the prerendered pages of the last build whose `prerenderKey` did not change (see [Incremental builds](#incremental-builds-incremental)). |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
@@ -1391,7 +1489,26 @@ site and is not served). One entry per page route:
   "methods": ["GET", "POST"],
   "classes": { "pii": ["email"], "secret": ["passwordHash"] },
   "forms": [{ "action": null, "method": "POST", "access": "authenticated", "classes": { "secret": ["password"] } }],
+  "mode": "dynamic",
   "prerendered": 0
+}
+```
+
+A prerendered public page with `cache` also carries what the build measured:
+
+```json
+{
+  "path": "/blog/:slug",
+  "file": "/pages/blog/[slug].tsx",
+  "access": "public",
+  "methods": ["GET"],
+  "classes": {},
+  "forms": [],
+  "cache": { "maxAge": 300, "staleWhileRevalidate": 86400 },
+  "mode": "static",
+  "prerendered": 42,
+  "islands": [{ "name": "Counter", "classified": [] }],
+  "bytes": { "html": 18230, "css": 9120, "js": 20480 }
 }
 ```
 
@@ -1401,7 +1518,17 @@ site and is not served). One entry per page route:
 - `prerendered` counts the pages of the route the build rendered. A rendered route also has `islands`: each island
   on its pages, with the classified props fields it received (`{ "prop": "label", "field": "email", "class": "pii" }`).
   A route the build did not render has no `islands` key: its islands are not known.
-- The file has no dates and a stable order, so it can be committed or compared in CI.
+- `mode` is how the route is served: `static` for a page that declares `prerender` (the build writes its HTML),
+  `dynamic` for a page rendered per request.
+- `cache` is the page `cache` (`maxAge` and `staleWhileRevalidate`, in seconds), listed only when the page sends it:
+  a page that is not `access: 'public'` sends no `Cache-Control`, so it has no `cache` key.
+- `bytes` is what the pages of the route weigh on disk, not compressed: for each of `html`, `css` and `js`, the
+  largest page the build rendered, the same numbers as the table the build prints (see [Bytes per route and budgets](#bytes-per-route-and-budgets-budgets)).
+  A route the build did not render has no `bytes` key: nothing was measured.
+- The file has no dates and a stable order, so it can be committed or compared in CI: a diff of two builds shows a
+  route that changed its access rule, stopped being static, lost its cache or grew.
+- `version` stays `1` while fields are only added: `mode`, `cache` and `bytes` came after the first manifests, so a
+  reader must accept keys it does not know.
 
 Island props are public JSON in the HTML. `tupikPages({ audit: { failOnClassifiedIslandProps: true } })` fails when
 a props field classified `pii` or `health` is passed to an island: the build lists every case after the prerender,
@@ -1465,6 +1592,63 @@ tupik-pages: broken internal links (`checkLinks`):
 - Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
   writes no page. Without the option each file is written as soon as it is rendered.
 
+### Incremental builds (`incremental`)
+
+Off by default: every build renders every page. `tupikPages({ incremental: true })` keeps the pages of the last
+build and reuses the ones that declare a key that did not change, without running their loader:
+
+```tsx
+// src/pages/blog/[slug].tsx
+export default definePage({
+  access: 'public',
+  prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
+  // A string that changes whenever what this page shows changes: a revision, an updatedAt, a content hash.
+  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  props: Post,
+  load: (ctx) => cms.post(ctx.params.slug),
+  component: PostPage,
+});
+```
+
+```text
+tupik-pages: prerendered 1204 pages
+tupik-pages: incremental: reused 1198 of 1204 prerendered paths
+```
+
+A page is reused only when all of this holds; otherwise it renders:
+
+1. It declares `prerenderKey`, a string or a function of the parameter set (with i18n, `locale` is among them), and
+   the key is the one it had in the last build. A page without a key, or whose function returns `undefined`, always
+   renders. A path is never reused for its address alone.
+2. The fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file
+   found from the Vite root upwards, the version of `@tupik/pages`, the Node.js version and the base path.
+3. The stored page is intact: its hash matches the one written with it.
+
+What the fingerprint covers changes every page at once: the code of a page, a layout or a component, the options of
+`createPages`, the Markdown options of a collection (`smartypants`, callbacks, a highlighter) and any content the
+bundle imports. So content loaded with `import.meta.glob` is part of the bundle, and editing one Markdown file
+renders the whole site again. The key decides page by page only for data read from outside the bundle: a file the
+loader reads, a CMS, a database.
+
+- The key is all the build compares for that data. A page whose data changed under the same key keeps its old HTML:
+  the key must stand for everything the page shows, including lists of other entries (a home that lists the posts
+  needs a key made of all of them) and anything read from `process.env` or the clock while it renders. The
+  environment is not in the fingerprint: use one cache folder per environment when pages differ between them.
+- A dependency that changed without a change to the lock file (a linked folder, a project with no lock file) is not
+  seen. Delete the cache folder to render everything.
+- Always produced again: `staticPaths` files, `404.html`, `_redirects`, `_headers`, `sitemap.xml` and the llms
+  files. A reused page goes through every other step as a rendered one does, with the same bytes: `checkLinks`,
+  `budgets`, the bytes table, the audit manifest (its islands are replayed) and `preloadIslands`.
+- With `llms: true`, a build that reused a page and would write different llms files than the last one renders
+  everything again: a collection created inside the loader of a reused page would be missing from them. Declare
+  collections at module level.
+- The cache is `<outDir>/.tupik-cache` (an index and one file per stored page), outside `client`, so it is not
+  published. `incremental: '.cache/pages'` puts it elsewhere, relative to the Vite root, for a CI that restores a
+  folder between runs; a folder inside `<outDir>/client` or `<outDir>/server` is refused. Restore it only from a
+  build you trust: a stored page is written to the site as it is.
+- A cache that is missing, damaged, of another format or from another fingerprint is ignored with one log line, and
+  the build renders everything. A build that fails keeps the cache of the last one that passed.
+
 ## Deployment
 
 ### Static hosting (`target: 'static'`)
@@ -1520,7 +1704,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `prerenderKey`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |
@@ -1571,6 +1755,85 @@ Build with `tupikPages({ target: 'workers' })`, then:
 ## License
 
 MIT
+
+## Recipe: one build from staging to production
+
+Promoting the build that staging tested, instead of building again for production, only works when nothing of the
+environment was written into it. Vite replaces `import.meta.env.X` (and `define`) with its value while it builds, in
+the client bundle and in the server bundle: a URL read that way belongs to the environment of the build. Read what
+differs between environments when the app runs.
+
+**1. Declare the environment once, and say which variables the browser may know.**
+
+```ts
+// src/env.ts
+import { defineEnv, oneOf, secret, url } from '@tupik/env';
+
+export const definition = defineEnv({
+  API_URL: url(),
+  STAGE: oneOf(['staging', 'production']),
+  SESSION_SECRET: secret({ minLength: 32 }),
+});
+
+/** The only variables that leave the server. A secret or a binding listed here throws. */
+export const PUBLIC = ['API_URL', 'STAGE'] as const;
+```
+
+**2. Read it at startup (Node.js, Bun) or per request (Workers), never at build time.**
+
+```ts
+// src/app.ts
+import { createApp, createModule } from '@tupik/core';
+import { publicEnv } from '@tupik/env';
+import type { InferEnv } from '@tupik/env';
+import { definition, PUBLIC } from './env.js';
+
+export function createSite(env: InferEnv<typeof definition>) {
+  const config = createModule().get('/config.json', {
+    access: 'public',
+    // Generated per request from the running environment, and never stored by a cache between two deploys.
+    handler: (ctx) => ctx.header('cache-control', 'no-store').json(publicEnv(definition, env, PUBLIC)),
+  });
+  const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), assets });
+  return createApp().register(config).register(pages).notFound(pages.notFound);
+}
+
+// src/node.ts: the values of the machine that runs the build, not of the one that built it
+serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });
+```
+
+On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => ...)` validates them
+once per isolate, and a loader reads them from `ctx.runtime.env`.
+
+**3. Give the values to the browser at runtime.** A page rendered per request passes them as props, from its
+loader to its islands. A prerendered page is one HTML file for every environment, so its islands ask the route:
+
+```ts
+// src/islands/public-config.ts
+export interface PublicConfig {
+  readonly API_URL: string;
+  readonly STAGE: 'staging' | 'production';
+}
+
+let loaded: Promise<PublicConfig> | undefined;
+
+/** One request per page, shared by every island that asks. */
+export const publicConfig = (): Promise<PublicConfig> =>
+  (loaded ??= fetch('/config.json').then((response) => response.json() as Promise<PublicConfig>));
+```
+
+- `publicEnv` copies only the names listed and refuses a `secret()`, a binding, a name `defineEnv` does not declare
+  and a value that is not a string, a number or a boolean. What it returns is public: anyone can open
+  `/config.json`. A publishable key belongs there; a token that grants anything does not.
+- `import.meta.env.DEV`, `PROD`, `MODE` and `BASE_URL` describe the build itself and stay as they are. Search the
+  source for any other `import.meta.env.` before promoting a build: each one is a value frozen at build time.
+- What a prerendered page shows is frozen too. An absolute URL written into the HTML (`sitemap.origin`, a canonical
+  link, `hreflang`, an Open Graph image) is the one of the build: give staging the public origin of production and
+  keep it out of search engines at the host, or render those pages per request, or accept one build per
+  environment for them. The same holds for the Vite `base`.
+- With `target: 'static'` there is no server to answer `/config.json`: serve that one file from the host, written
+  by the deploy of each environment, or keep one build per environment.
+- Check the promotion itself: the artifact that goes to production has the hash of the one staging ran.
 
 ## Recipe: run Tupik next to a legacy server during a migration
 

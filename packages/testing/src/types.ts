@@ -59,8 +59,52 @@ export interface TestApp<TApp extends InjectableApp = InjectableApp> {
   patch<T = unknown>(path: string, body?: unknown, options?: InjectBodyOptions): Promise<InjectResponse<T>>;
   delete<T = unknown>(path: string, options?: InjectRequestOptions): Promise<InjectResponse<T>>;
   head(path: string, options?: InjectRequestOptions): Promise<InjectResponse>;
+  /**
+   * Posts a form to a page, as a browser does: `fields` urlencoded (multipart with `multipart: true` or a file
+   * among them), `accept: text/html` and the `origin` of the test app. `action` names one of the page `actions`
+   * (`?action=<name>`). Assert the answer with `expectRedirect` or `expectFormErrors`.
+   */
+  submitForm<T = unknown>(path: string, fields?: FormFields | FormData | URLSearchParams, options?: SubmitFormOptions): Promise<InjectResponse<T>>;
   /** Calls `app.stop()` once (if present); later calls reuse the first result. */
   close(): Promise<void>;
+}
+
+/** One value of a form field. `true` is a checked box (`on`); `false`, `null` and `undefined` post nothing. */
+export type FormFieldValue = string | number | boolean | Blob | null | undefined;
+
+/** The fields of a form by name; a list posts the name once per item (a multiple select, boxes of one name). */
+export type FormFields = Readonly<Record<string, FormFieldValue | readonly (string | number | boolean | Blob)[]>>;
+
+export interface SubmitFormOptions extends InjectBodyOptions {
+  /** Name of one of the page `actions`: sent as `?action=<name>`. Leave out for the single `action` of a page. */
+  action?: string;
+  /** Post `multipart/form-data` even without a file. Default: urlencoded, and multipart when a field is a `Blob`. */
+  multipart?: boolean;
+}
+
+export interface ExpectRedirectOptions {
+  /** Expected status. Default 303, what a handled form post answers. */
+  status?: number;
+  /** Expected `location`: a string (also matched against the path of an absolute location) or a pattern. */
+  location?: string | RegExp;
+}
+
+export interface ExpectFormErrorsOptions {
+  /** Expected status. Default 422; an action that rejects with `actionError(errors, status)` answers that status. */
+  status?: number;
+  /** Messages the answer must carry, by field name (`_form` for the ones of no field). */
+  errors?: Readonly<Record<string, string | RegExp | readonly (string | RegExp)[]>>;
+  /** Submitted values the page must echo into its controls, by field name. */
+  values?: Readonly<Record<string, string>>;
+}
+
+/** What `expectFormErrors` read from a rejected form post. */
+export interface FormRejection {
+  readonly status: number;
+  /** For the page rendered again, the text a visitor reads (no markup); for the JSON answer, the body as sent. */
+  readonly text: string;
+  /** The messages by field, only when the answer is the `INVALID_FORM` JSON: a page does not say which field a message is of. */
+  readonly errors?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface CreateTestAppOptions {

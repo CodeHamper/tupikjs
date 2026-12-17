@@ -16,6 +16,8 @@ export type {
   RateLimitLike,
   ServiceLike,
 } from './bindings.js';
+export { publicEnv } from './public.js';
+export type { PublicEnv } from './public.js';
 export { withEnv } from './worker.js';
 export type { WithEnvOptions } from './worker.js';
 export type { StandardSchemaV1 } from './standard-schema.js';
