@@ -14,14 +14,16 @@ export interface CodeShowcaseProps {
   readonly more?: LandingLink;
   readonly id?: string;
   readonly muted?: boolean;
+  /** Code on the left and copy on the right, from the two-column breakpoint up. */
+  readonly reverse?: boolean;
   readonly children?: ComponentChildren;
 }
 
 /** Copy and points on the left, a highlighted source file on the right. */
-export function CodeShowcase({ heading, points = [], code, label, more, id, muted = false, children }: CodeShowcaseProps) {
+export function CodeShowcase({ heading, points = [], code, label, more, id, muted = false, reverse = false, children }: CodeShowcaseProps) {
   return (
     <section class={`section${muted ? ' section-muted' : ''}`} id={id}>
-      <div class="container container-wide landing-showcase">
+      <div class={`container container-wide landing-showcase${reverse ? ' landing-showcase-reverse' : ''}`}>
         <div class="stack stack-lg landing-showcase-copy">
           <SectionHeader heading={heading} />
           {points.length > 0 && (

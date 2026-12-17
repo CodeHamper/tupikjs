@@ -57,6 +57,7 @@ export function PropsCut() {
                     )}
                   </li>
                 ))}
+                {panel.id === 'html' && <li class="props-cut__gap" aria-hidden="true" />}
               </ul>
             </div>
           </Fragment>

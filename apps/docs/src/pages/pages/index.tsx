@@ -40,7 +40,7 @@ const note = preview
 
 function PagesHome() {
   return (
-    <>
+    <div class="pages-home">
       <LandingHero
         layout="split"
         pill={{
@@ -122,6 +122,7 @@ function PagesHome() {
       </CodeShowcase>
 
       <CodeShowcase
+        reverse
         heading={{
           eyebrow: l('Islands', 'Ilhas'),
           title: l('JavaScript only where it renders.', 'JavaScript só onde aparece.'),
@@ -167,7 +168,7 @@ function PagesHome() {
         primary={{ label: l('Read the guide', 'Ler o guia'), href: '/docs/pages/' }}
         secondary={{ label: l('See the example app', 'Ver o app de exemplo'), href: EXAMPLE_URL }}
       />
-    </>
+    </div>
   );
 }
 
