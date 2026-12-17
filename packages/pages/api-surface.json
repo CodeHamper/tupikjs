@@ -179,6 +179,8 @@
     "ClassifiedProp",
     "ManifestRoute",
     "PageBudgets",
+    "RouteBytes",
+    "RouteCache",
     "RouteTypesOptions",
     "TupikPagesOptions",
     "tupikPages"

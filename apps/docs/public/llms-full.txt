@@ -3999,7 +3999,26 @@ site and is not served). One entry per page route:
   "methods": ["GET", "POST"],
   "classes": { "pii": ["email"], "secret": ["passwordHash"] },
   "forms": [{ "action": null, "method": "POST", "access": "authenticated", "classes": { "secret": ["password"] } }],
+  "mode": "dynamic",
   "prerendered": 0
+}
+```
+
+A prerendered public page with `cache` also carries what the build measured:
+
+```json
+{
+  "path": "/blog/:slug",
+  "file": "/pages/blog/[slug].tsx",
+  "access": "public",
+  "methods": ["GET"],
+  "classes": {},
+  "forms": [],
+  "cache": { "maxAge": 300, "staleWhileRevalidate": 86400 },
+  "mode": "static",
+  "prerendered": 42,
+  "islands": [{ "name": "Counter", "classified": [] }],
+  "bytes": { "html": 18230, "css": 9120, "js": 20480 }
 }
 ```
 
@@ -4009,7 +4028,17 @@ site and is not served). One entry per page route:
 - `prerendered` counts the pages of the route the build rendered. A rendered route also has `islands`: each island
   on its pages, with the classified props fields it received (`{ "prop": "label", "field": "email", "class": "pii" }`).
   A route the build did not render has no `islands` key: its islands are not known.
-- The file has no dates and a stable order, so it can be committed or compared in CI.
+- `mode` is how the route is served: `static` for a page that declares `prerender` (the build writes its HTML),
+  `dynamic` for a page rendered per request.
+- `cache` is the page `cache` (`maxAge` and `staleWhileRevalidate`, in seconds), listed only when the page sends it:
+  a page that is not `access: 'public'` sends no `Cache-Control`, so it has no `cache` key.
+- `bytes` is what the pages of the route weigh on disk, not compressed: for each of `html`, `css` and `js`, the
+  largest page the build rendered, the same numbers as the table the build prints (see [Bytes per route and budgets](#bytes-per-route-and-budgets-budgets)).
+  A route the build did not render has no `bytes` key: nothing was measured.
+- The file has no dates and a stable order, so it can be committed or compared in CI: a diff of two builds shows a
+  route that changed its access rule, stopped being static, lost its cache or grew.
+- `version` stays `1` while fields are only added: `mode`, `cache` and `bytes` came after the first manifests, so a
+  reader must accept keys it does not know.
 
 Island props are public JSON in the HTML. `tupikPages({ audit: { failOnClassifiedIslandProps: true } })` fails when
 a props field classified `pii` or `health` is passed to an island: the build lists every case after the prerender,

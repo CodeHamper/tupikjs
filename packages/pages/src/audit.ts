@@ -23,6 +23,26 @@ export interface AuditRoute {
   readonly classes: ClassPaths;
   readonly forms: readonly AuditForm[];
   readonly locale?: string;
+  /** The `cache` of the page, when the page sends it: only a page with `access: 'public'` does. */
+  readonly cache?: RouteCache;
+}
+
+/** The `Cache-Control` a page declares with `cache`, in seconds. */
+export interface RouteCache {
+  readonly maxAge: number;
+  readonly staleWhileRevalidate?: number;
+}
+
+/** Bytes on disk (not compressed) of the pages of one route: for each kind, the largest page the build rendered. */
+export interface RouteBytes {
+  readonly html: number;
+  readonly css: number;
+  readonly js: number;
+}
+
+/** The bytes of one rendered page, by its path, as the build measured them. */
+export interface PathBytes extends RouteBytes {
+  readonly path: string;
 }
 
 /** A classified props field whose value was passed to an island: island props are public JSON in the HTML. */
@@ -57,13 +77,20 @@ export interface AuditRender {
 
 /** One route of `tupik-pages.json`. */
 export interface ManifestRoute extends Omit<AuditRoute, 'prerender'> {
+  /** `static` for a page that declares `prerender`, which the build writes as HTML; `dynamic` for one rendered per request. */
+  readonly mode: 'static' | 'dynamic';
   /** How many pages of this route the build rendered. */
   readonly prerendered: number;
   /** Islands of the rendered pages; absent for a route the build did not render, whose islands are not known. */
   readonly islands?: readonly AuditIsland[];
+  /** Bytes of the rendered pages; absent for a route the build did not render, whose output was not measured. */
+  readonly bytes?: RouteBytes;
 }
 
-/** The audit manifest a build writes as `<outDir>/tupik-pages.json`. */
+/**
+ * The audit manifest a build writes as `<outDir>/tupik-pages.json`. Fields are only ever added to version 1, each
+ * optional or with a value for every route, so a reader of an older manifest keeps working.
+ */
 export interface AuditManifest {
   readonly version: 1;
   readonly routes: readonly ManifestRoute[];
@@ -162,14 +189,43 @@ function mergeIslands(renders: readonly AuditRender[]): AuditIsland[] {
     .map(([name, props]) => ({ name, classified: [...props.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, item]) => item) }));
 }
 
-/** The manifest of one build: every page route, with what the renders of the build showed about its islands. */
-export function auditManifest(routes: readonly AuditRoute[], renders: readonly AuditRender[]): AuditManifest {
+/** For each kind, the largest of the measured pages; undefined when none of the paths was measured. */
+function largestBytes(paths: readonly string[], measured: ReadonlyMap<string, RouteBytes>): RouteBytes | undefined {
+  let largest: RouteBytes | undefined;
+  for (const path of paths) {
+    const page = measured.get(path);
+    if (page === undefined) continue;
+    largest = {
+      html: Math.max(largest?.html ?? 0, page.html),
+      css: Math.max(largest?.css ?? 0, page.css),
+      js: Math.max(largest?.js ?? 0, page.js),
+    };
+  }
+  return largest;
+}
+
+/**
+ * The manifest of one build: every page route, with how it is served and what the renders of the build showed about
+ * its islands. `bytes` holds the pages the build measured, by path; a route none of them belongs to has no `bytes`.
+ */
+export function auditManifest(routes: readonly AuditRoute[], renders: readonly AuditRender[], bytes: readonly PathBytes[] = []): AuditManifest {
+  const measured = new Map<string, RouteBytes>(bytes.map((page) => [page.path, page]));
   const sorted = [...routes].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   return {
     version: 1,
-    routes: sorted.map(({ prerender: _declared, ...route }) => {
+    routes: sorted.map(({ prerender: declared, ...route }) => {
       const own = renders.filter((render) => render.file === route.file && render.pattern === route.path);
-      return { ...route, prerendered: own.length, ...(own.length === 0 ? {} : { islands: mergeIslands(own) }) };
+      const largest = largestBytes(
+        own.map((render) => render.path),
+        measured,
+      );
+      return {
+        ...route,
+        mode: declared ? 'static' : 'dynamic',
+        prerendered: own.length,
+        ...(own.length === 0 ? {} : { islands: mergeIslands(own) }),
+        ...(largest === undefined ? {} : { bytes: largest }),
+      };
     }),
   };
 }

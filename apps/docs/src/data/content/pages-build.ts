@@ -125,6 +125,55 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
   ),
   section(
+    l('Route report', 'Relatório de rotas'),
+    p(
+      'Every build that prerenders writes <code>dist/tupik-pages.json</code>, next to <code>client</code> and <code>server</code>: it describes the site and is not served. One entry per page route says who may open it, how it is served and what the build measured:',
+      'Todo build que pré-renderiza grava <code>dist/tupik-pages.json</code>, ao lado de <code>client</code> e <code>server</code>: ele descreve o site e não é servido. Uma entrada por rota de página diz quem pode abrir, como ela é servida e o que o build mediu:',
+    ),
+    code(
+      `{
+  "path": "/blog/:slug",
+  "file": "/pages/blog/[slug].tsx",
+  "access": "public",
+  "methods": ["GET"],
+  "classes": {},
+  "forms": [],
+  "cache": { "maxAge": 300, "staleWhileRevalidate": 86400 },
+  "mode": "static",
+  "prerendered": 42,
+  "islands": [{ "name": "Counter", "classified": [] }],
+  "bytes": { "html": 18230, "css": 9120, "js": 20480 }
+}`,
+      'dist/tupik-pages.json',
+    ),
+    list(
+      l(
+        '<code>mode</code> is <code>static</code> for a page that declares <code>prerender</code> and <code>dynamic</code> for a page rendered per request; <code>prerendered</code> counts the pages of the route the build wrote.',
+        '<code>mode</code> é <code>static</code> para a página que declara <code>prerender</code> e <code>dynamic</code> para a renderizada por requisição; <code>prerendered</code> conta as páginas da rota que o build gravou.',
+      ),
+      l(
+        '<code>cache</code> is the page <code>cache</code> in seconds, listed only when the page sends it: a page that is not <code>access: \'public\'</code> sends no <code>Cache-Control</code> and has no <code>cache</code> key.',
+        '<code>cache</code> é o <code>cache</code> da página em segundos, listado só quando a página o envia: a página que não é <code>access: \'public\'</code> não manda <code>Cache-Control</code> e fica sem a chave <code>cache</code>.',
+      ),
+      l(
+        '<code>bytes</code> is the weight on disk, not compressed: for each of <code>html</code>, <code>css</code> and <code>js</code>, the largest page of the route, the same numbers as the table the build prints and <code>budgets</code> checks.',
+        '<code>bytes</code> é o peso em disco, sem compressão: para cada um de <code>html</code>, <code>css</code> e <code>js</code>, a maior página da rota, os mesmos números da tabela que o build imprime e que <code>budgets</code> confere.',
+      ),
+      l(
+        'A route the build did not render has no <code>islands</code> and no <code>bytes</code>: what was not measured is left out, never written as zero.',
+        'A rota que o build não renderizou fica sem <code>islands</code> e sem <code>bytes</code>: o que não foi medido fica de fora, nunca vira zero.',
+      ),
+      l(
+        'The file has no dates and a stable order. Commit it or compare it in CI: the diff of two builds shows a route that changed its access rule, stopped being static, lost its cache or grew.',
+        'O arquivo não tem datas e tem ordem estável. Faça commit dele ou compare no CI: o diff de dois builds mostra a rota que mudou de regra de acesso, deixou de ser estática, perdeu o cache ou cresceu.',
+      ),
+      l(
+        '<code>version</code> stays <code>1</code> while fields are only added (<code>mode</code>, <code>cache</code> and <code>bytes</code> came in 0.10.0), so a reader must accept keys it does not know.',
+        '<code>version</code> continua <code>1</code> enquanto os campos só são acrescentados (<code>mode</code>, <code>cache</code> e <code>bytes</code> vieram na 0.10.0), então quem lê precisa aceitar chaves que não conhece.',
+      ),
+    ),
+  ),
+  section(
     l('Deploy', 'Deploy'),
     p('On Node.js, <code>withStatic</code> serves the client files and falls back to the app:', 'No Node.js, o <code>withStatic</code> serve os arquivos do cliente e passa o resto ao app:'),
     code(snippet.node, 'server.mjs'),

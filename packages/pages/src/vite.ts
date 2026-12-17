@@ -26,7 +26,7 @@ import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
 
 export type { PageBudgets } from './build-report.js';
-export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute } from './audit.js';
+export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute, RouteBytes, RouteCache } from './audit.js';
 
 export interface TupikPagesOptions {
   /** Server entry, which default-exports `{ fetch }` (default `src/server.ts`). */
@@ -78,8 +78,9 @@ export interface TupikPagesOptions {
   readonly routeTypes?: boolean | RouteTypesOptions;
   /**
    * The audit of what pages show. Every build that prerenders writes `<outDir>/tupik-pages.json`: per page route, its
-   * `access` rule, the data classes of its props, the forms it takes and the islands the build rendered. The options
-   * here turn findings into errors.
+   * `access` rule, how it is served (`mode`: `static` or `dynamic`), the `cache` it sends, the data classes of its
+   * props, the forms it takes and, for the pages the build rendered, their islands and their bytes. The options here
+   * turn findings into errors.
    */
   readonly audit?: AuditOptions;
   /**
@@ -506,9 +507,6 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
 
   const renders = auditRenders();
-  await mkdir(out, { recursive: true });
-  await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(routes, renders), null, 2) + '\n');
-
   const patterns = new Map(renders.map((render) => [render.path, render.pattern]));
   const routeOf = (path: string): string | undefined => patterns.get(path);
   // Sorted by path: with a concurrency above 1 the pages are written in the order they finish.
@@ -517,6 +515,8 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
     client,
     settings.base,
   );
+  await mkdir(out, { recursive: true });
+  await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(routes, renders, measured), null, 2) + '\n');
   if (measured.length > 0) log(bytesTable(measured, routeOf));
   if (settings.failOnClassifiedIslandProps) {
     const found = [...new Set(renders.flatMap(describeClassified))];
