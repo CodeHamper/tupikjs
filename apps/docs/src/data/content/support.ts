@@ -1,6 +1,12 @@
 import { l } from '../i18n';
+import { versionOf } from '../packages';
 import { list, note, p, section, table, type Cell, type ContentGuide, type GuideSection } from '../guide-blocks';
 import { runtimeParity, type ParityResult } from './runtime-parity.generated';
+
+/** Linha de versão atual de um pacote 0.x (`0.8.x`), lida do repositório para o texto não envelhecer. */
+const lineOf = (name: string) => `${versionOf(name).split('.').slice(0, 2).join('.')}.x`;
+const PAGES_LINE = lineOf('@tupik/pages');
+const UI_LINE = lineOf('@tupik/ui');
 
 /**
  * Política pública de suporte e estabilidade. Fonte das regras: docs/RELEASING.md (1.x e mecânica de release),
@@ -56,8 +62,8 @@ const core = section(
 const zeroX = section(
   l('Packages still on 0.x', 'Pacotes ainda na 0.x'),
   p(
-    'Two groups are still on 0.x and move on their own version lines: <code>@tupik/pages</code> (0.7.x today) and the five Tupik UI packages, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> and <code>@tupik/ui-blocks</code> (0.1.x today, in lockstep). A release of one group does not bump the others.',
-    'Dois grupos ainda estão na 0.x e seguem linhas de versão próprias: o <code>@tupik/pages</code> (0.7.x hoje) e os cinco pacotes do Tupik UI, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> e <code>@tupik/ui-blocks</code> (0.1.x hoje, na mesma versão). Uma versão de um grupo não muda a dos outros.',
+    `Two groups are still on 0.x and move on their own version lines: <code>@tupik/pages</code> (${PAGES_LINE} today) and the five Tupik UI packages, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> and <code>@tupik/ui-blocks</code> (${UI_LINE} today, in lockstep). A release of one group does not bump the others.`,
+    `Dois grupos ainda estão na 0.x e seguem linhas de versão próprias: o <code>@tupik/pages</code> (${PAGES_LINE} hoje) e os cinco pacotes do Tupik UI, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> e <code>@tupik/ui-blocks</code> (${UI_LINE} hoje, na mesma versão). Uma versão de um grupo não muda a dos outros.`,
   ),
   list(
     l(

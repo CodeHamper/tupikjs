@@ -1,8 +1,12 @@
+import icons from '@tupik/ui-icons/json';
 import { l, type Localized } from '../i18n';
 import type { Benefit, CatalogItem, Fact, Heading } from '../landing';
 import { UI_VERSION } from './index';
 
 /** Conteúdo da página inicial do Tupik UI (/ui/). Textos curtos, sem travessão. */
+
+/** Ícones no sprite publicado, contados do pacote. */
+const ICON_COUNT = icons.length;
 
 export const hero = {
   pill: { badge: l('New', 'Novo'), label: l(`${UI_VERSION} on npm: five packages`, `${UI_VERSION} no npm: cinco pacotes`), href: '/ui/docs/getting-started/' },
@@ -22,7 +26,7 @@ export const facts: readonly Fact[] = [
   { value: l('1', '1'), label: l('CSS file, optional script', 'arquivo CSS, script opcional') },
   { value: l('0', '0'), label: l('dependencies', 'dependências') },
   { value: l('6', '6'), label: l('brands, light and dark', 'marcas, claro e escuro') },
-  { value: l('120+', '120+'), label: l('icons in one sprite', 'ícones num sprite') },
+  { value: l(String(ICON_COUNT), String(ICON_COUNT)), label: l('icons in one sprite', 'ícones num sprite') },
 ];
 
 export const bentoHeading: Heading = {
