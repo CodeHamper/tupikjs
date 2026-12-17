@@ -45,12 +45,12 @@ export default definePage({
           lead="File routing, access rules, data classes, a form action and an island, all rendered on the server with Preact."
           display
         />
-        <div class="grid-auto grid-auto-sm">
+        <div class="grid-auto grid-auto-sm ex-routes">
           {ROUTES.map((route) => (
             <RouteCard key={route.href} route={route} />
           ))}
         </div>
-        <article class="card">
+        <article class="card ex-stage">
           <div class="card-body stack">
             <h2 class="title">An island, hydrated on demand</h2>
             <p class="text-muted">

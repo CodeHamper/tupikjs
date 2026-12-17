@@ -20,7 +20,7 @@ export function Layout({ page, children }: LayoutProps) {
         Skip to content
       </a>
       <SiteHeader brand="Tupik Pages" links={NAV_LINKS} current={page.path} />
-      <main id="content">{children}</main>
+      <main id="content" class="ex-main">{children}</main>
       <SiteFooter />
     </>
   );

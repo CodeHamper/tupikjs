@@ -2,9 +2,10 @@
 
 Preact SSR + islands pages on Tupik routes with [`@tupik/pages`](../../packages/pages): file routing, `access`, and
 data-class cutting (secret fields never reach the HTML). The layout, cards, forms and alerts use the classes from
-[`@tupik/ui`](../../packages/ui) and [`@tupik/ui-blocks`](../../packages/ui-blocks), with no custom CSS.
+[`@tupik/ui`](../../packages/ui) and [`@tupik/ui-blocks`](../../packages/ui-blocks); one stylesheet, `src/design.css`, adds the
+look of the example (backdrop, numbered route cards, framed panels) using only the `--tk-*` tokens.
 
-![Home page: a hero, one card per route with its access rule, and the Counter island](./docs/home.png)
+![Home page: a hero, one numbered card per route with its access rule, and the Counter island in a framed panel](./docs/home.png)
 
 | Signed-in profile | Server-side validation |
 | --- | --- |
@@ -17,7 +18,8 @@ data-class cutting (secret fields never reach the HTML). The layout, cards, form
 - `src/islands/Counter.tsx`: `island('Counter', Counter)` with `preact/hooks` `useState`
 - `src/site.ts`: `createSite(pages, assets)` factory: `createApp({ authenticate })` + `createPages`
 - `src/app.ts`: `import.meta.glob('./pages/**/*.tsx', { eager: true })` + `virtual:tupik-pages/assets`
-- `src/styles.ts`: imports `@tupik/ui/css` and `@tupik/ui-blocks/css`
+- `src/styles.ts`: imports `@tupik/ui/css` and `@tupik/ui-blocks/css`, then `src/design.css`
+- `src/design.css`: the look of the example, in the `tk.components` layer so the utility classes still win
 - `src/server.ts`: Vite server entry / Workers module: `export default { fetch }`
 - `src/client.ts`: `hydrateIslands(import.meta.glob('./islands/*.tsx'))` after the stylesheets
 - `src/node.ts`: Node production entry on port 3000

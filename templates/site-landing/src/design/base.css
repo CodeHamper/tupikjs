@@ -1,0 +1,93 @@
+/* The look of the landing theme, on top of Tupik UI: hero stage, customer rail, numbered bento, steps on a rail,
+   quotes, pricing, FAQ panel and the framed sign-in. Colors come only from the --tk-* tokens, so the light and dark
+   themes and any data-brand preset keep working. Lives in the components layer: the utility classes still win. */
+@layer tk.components {
+  :root {
+    --lp-accent: var(--tk-primary);
+    --lp-soft: color-mix(in oklch, var(--tk-primary) 10%, transparent);
+    --lp-line: color-mix(in oklch, var(--tk-primary) 32%, transparent);
+    --lp-glow: color-mix(in oklch, var(--tk-brand-400) 26%, transparent);
+    --lp-warm: color-mix(in oklch, var(--tk-accent-400) 22%, transparent);
+  }
+
+  /* Small label above titles: mono, spaced, with a dot in the accent color. */
+  .lp-kicker {
+    gap: 0.6rem;
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .lp-kicker::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--lp-accent);
+    box-shadow: 0 0 0 4px var(--lp-soft);
+  }
+  .lp .section-header { gap: 1.1rem; }
+  .lp .headline { font-size: clamp(2rem, 1.35rem + 2.6vw, 3.25rem); line-height: 1.05; }
+
+  /* ---------- announcement and navbar ---------- */
+  .banner a { text-underline-offset: 0.25em; }
+  .navbar-brand { letter-spacing: -0.02em; }
+
+  /* ---------- hero ---------- */
+  .lp-hero { padding-block: clamp(3.5rem, 8vw, 7rem) clamp(3rem, 7vw, 5.5rem); }
+  .lp-hero .hero-glow {
+    background:
+      radial-gradient(40% 60% at 24% 38%, var(--lp-glow), transparent 70%),
+      radial-gradient(34% 52% at 78% 28%, var(--lp-warm), transparent 70%);
+  }
+  .lp-hero .hero-grid {
+    background-image:
+      linear-gradient(var(--lp-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--lp-line) 1px, transparent 1px);
+    background-size: 4rem 4rem;
+    opacity: 0.35;
+  }
+  .lp-title {
+    max-width: 13ch;
+    font-size: clamp(2.75rem, 1.5rem + 5.4vw, 5.25rem);
+    line-height: 0.98;
+  }
+  .lp-hero .lead { max-width: 34rem; }
+  .lp-hero .hero-note {
+    padding-left: 0.85rem;
+    border-left: 2px solid var(--lp-line);
+  }
+  .lp-hero .pill { background: color-mix(in oklch, var(--tk-surface) 80%, transparent); }
+  .lp-hero .pill:hover,
+  .lp-hero .pill:focus-visible { border-color: var(--lp-line); }
+
+  /* Stage: a double frame around the product preview, a halo behind it and a thin accent line on top. */
+  .lp-stage { position: relative; isolation: isolate; min-width: 0; }
+  .lp-stage::before {
+    content: '';
+    position: absolute;
+    inset: 6% -4% -10%;
+    z-index: -1;
+    background: radial-gradient(closest-side, var(--lp-glow), transparent);
+    filter: blur(36px);
+    pointer-events: none;
+  }
+  .lp-stage .screenshot {
+    position: relative;
+    padding: clamp(0.35rem, 1vw, 0.6rem);
+    border-color: var(--lp-line);
+    border-radius: calc(var(--tk-radius-2xl) + 0.6rem);
+  }
+  .lp-stage .screenshot > :first-child { position: relative; }
+  .lp-stage .screenshot > :first-child::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: 2px;
+    background: linear-gradient(90deg, var(--tk-brand-500), var(--tk-brand-300), var(--tk-accent-400));
+  }
+  .lp-stage .stat-value { font-family: var(--tk-font-mono); letter-spacing: -0.05em; }
+}

@@ -1,0 +1,123 @@
+/* The end of the landing page (pricing, FAQ panel, final call, footer), the sign-in and not-found pages and the signed-in area. */
+@layer tk.components {
+  /* ---------- pricing ---------- */
+  .lp-plan {
+    border-radius: var(--tk-radius-2xl);
+    transition: border-color var(--tk-duration) var(--tk-ease-out);
+  }
+  .lp-plan:hover { border-color: var(--lp-line); }
+  .lp-plan .price-name {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tk-fg-muted);
+  }
+  .lp-plan .check-list {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--tk-border);
+  }
+  .lp-plan.price-featured {
+    border-color: var(--lp-accent);
+    background: linear-gradient(170deg, var(--lp-soft), transparent 50%), var(--tk-surface);
+    box-shadow: var(--tk-shadow-lg), 0 0 0 4px var(--lp-soft);
+  }
+  .lp-plan.price-featured .price-name { color: var(--tk-primary); }
+
+  /* ---------- FAQ: one panel with dividers ---------- */
+  .lp-faq .accordion-card {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-2xl);
+    background: var(--tk-surface);
+    box-shadow: var(--tk-shadow-sm);
+  }
+  .lp-faq .accordion-card > details {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .lp-faq .accordion-card > details + details { border-top: 1px solid var(--tk-border); }
+  .lp-faq .accordion-card > details[open] { background: linear-gradient(90deg, var(--lp-soft), transparent 60%); }
+
+  /* ---------- final call ---------- */
+  .lp-cta { border-radius: calc(var(--tk-radius-3xl) + 0.25rem); }
+  .lp-cta::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(color-mix(in oklch, var(--tk-on-primary) 12%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklch, var(--tk-on-primary) 12%, transparent) 1px, transparent 1px);
+    background-size: 3.5rem 3.5rem;
+    -webkit-mask-image: radial-gradient(ellipse 70% 90% at 50% 0%, black 20%, transparent 75%);
+    mask-image: radial-gradient(ellipse 70% 90% at 50% 0%, black 20%, transparent 75%);
+    pointer-events: none;
+  }
+
+  /* ---------- footer ---------- */
+  .lp-footer { position: relative; }
+  .lp-footer::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--lp-line) 30%, var(--lp-line) 70%, transparent);
+  }
+  .lp-footer .footer-title {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tk-fg-subtle);
+  }
+  .lp-footer .footer-links a,
+  .lp-footer .footer-bottom a {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--tk-duration) var(--tk-ease-out);
+  }
+  .lp-footer .footer-links a:hover,
+  .lp-footer .footer-bottom a:hover { color: var(--tk-primary); }
+  .lp-footer .footer-brand .badge { justify-self: start; }
+
+  /* ---------- sign-in and the not-found page: the same backdrop as the hero ---------- */
+  .lp-auth,
+  .lp-notfound { position: relative; isolation: isolate; overflow: hidden; }
+  .lp-auth .card:not(.lp-quote) {
+    border-radius: var(--tk-radius-2xl);
+    box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset);
+  }
+  .lp-auth .card:not(.lp-quote)::before {
+    content: '';
+    position: absolute;
+    inset: -1px 1.5rem auto;
+    height: 2px;
+    border-radius: var(--tk-radius-full);
+    background: var(--lp-accent);
+  }
+  .lp-auth .lp-stage { padding: clamp(0.35rem, 1vw, 0.6rem); border: 1px solid var(--lp-line); border-radius: calc(var(--tk-radius-2xl) + 0.6rem); background: color-mix(in oklch, var(--tk-surface) 60%, transparent); }
+  .lp-notfound .lp-kicker { justify-content: center; }
+  .lp-notfound .display { margin-inline: auto; max-width: 16ch; }
+  .lp-notfound .lead { margin-inline: auto; }
+
+  /* ---------- signed-in area ---------- */
+  .lp-app .sidebar { background: linear-gradient(180deg, var(--lp-soft), transparent 18rem), var(--tk-surface); }
+  .lp-app .sidebar-label {
+    font-family: var(--tk-font-mono);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .lp-app .page-header {
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--tk-border);
+  }
+  .lp-app .page-title { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem); letter-spacing: -0.035em; }
+  .lp-app .card { border-radius: var(--tk-radius-2xl); }
+  .lp-app #billing { border-color: var(--lp-line); background: linear-gradient(170deg, var(--lp-soft), transparent 55%), var(--tk-surface); }
+}

@@ -7,9 +7,9 @@ interface DocNavProps {
 
 function Pager({ link, direction }: { readonly link: DocLink; readonly direction: 'Previous' | 'Next' }) {
   return (
-    <a class="card card-link" href={link.href}>
+    <a class="card card-link dc-pager" data-direction={direction === 'Previous' ? 'previous' : 'next'} href={link.href}>
       <div class="card-body stack stack-xs">
-        <span class="text-sm text-muted">{direction === 'Previous' ? '← Previous' : 'Next →'}</span>
+        <span class="dc-label">{direction === 'Previous' ? '← Previous' : 'Next →'}</span>
         <span class="font-semibold">{link.label}</span>
       </div>
     </a>

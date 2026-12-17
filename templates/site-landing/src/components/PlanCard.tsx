@@ -4,7 +4,7 @@ export type Billing = 'monthly' | 'yearly';
 
 export function PlanCard({ plan, billing }: { readonly plan: Plan; readonly billing: Billing }) {
   return (
-    <article class={plan.featured ? 'card price-card price-featured' : 'card price-card'} data-label={plan.featured ? 'Most chosen' : undefined}>
+    <article class={plan.featured ? 'card price-card lp-plan price-featured' : 'card price-card lp-plan'} data-label={plan.featured ? 'Most chosen' : undefined}>
       <div class="stack stack-sm">
         <h3 class="price-name">{plan.name}</h3>
         <p class="price-amount">

@@ -40,19 +40,19 @@ export default definePage({
           lead="The access rule runs before the loader, and the props schema decides what the component may see."
         />
         <div class="grid gap-6 md:grid-cols-2 items-start">
-          <article class="card">
+          <article class="card ex-stage">
             <div class="card-header">
               <h2 class="card-title">Profile</h2>
               <span class="badge badge-brand">authenticated</span>
             </div>
             <div class="card-body stack">
               <div class="stack stack-xs">
-                <span class="text-sm text-muted">Name</span>
+                <span class="ex-label">Name</span>
                 <span class="font-semibold">{user.name}</span>
               </div>
               <div class="stack stack-xs">
                 <div class="cluster cluster-between">
-                  <span class="text-sm text-muted">Email</span>
+                  <span class="ex-label">Email</span>
                   <span class="badge badge-warning">pii</span>
                 </div>
                 <span class="font-semibold">{user.email}</span>

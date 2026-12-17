@@ -27,16 +27,16 @@ export function Article({ slug, title, description, section, updated, html, chil
   return (
     <article class="stack stack-lg min-w-0 lg:col-span-3 xl:col-span-2">
       <Breadcrumbs crumbs={[{ label: 'Docs', href: '/' }, { label: section }, { label: title }]} />
-      <header class="stack stack-sm">
+      <header class="stack stack-sm dc-article-head">
         <span class="eyebrow">{section}</span>
         <h1 class="headline">{title}</h1>
         <p class="lead">{description}</p>
-        <p class="text-sm text-muted">
+        <p class="dc-label">
           Last updated <time datetime={updated}>{dateFormat.format(new Date(updated))}</time> ·{' '}
           <a href={editHref}>Edit this page</a>
         </p>
       </header>
-      {children === undefined ? <div class="prose" dangerouslySetInnerHTML={{ __html: html }} /> : <div class="prose">{children}</div>}
+      {children === undefined ? <div class="prose dc-prose" dangerouslySetInnerHTML={{ __html: html }} /> : <div class="prose dc-prose">{children}</div>}
       <Helpful slug={slug} editHref={editHref} />
       <DocNav prev={prev} next={next} />
     </article>

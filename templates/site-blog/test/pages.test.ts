@@ -52,6 +52,13 @@ describe('blog', () => {
     expect(await (await get('/about')).text()).not.toContain('bruno@example.com');
   });
 
+  it('keeps the hooks the theme stylesheets style', async () => {
+    const home = await (await get('/')).text();
+    for (const hook of ['bl-masthead', 'bl-lead', 'bl-grid', 'bl-card', 'bl-tags']) expect(home, hook).toContain(hook);
+    const article = await (await get('/posts/hello-world')).text();
+    for (const hook of ['bl-post-head', 'bl-byline', 'bl-article', 'bl-toc', 'bl-author', 'bl-pager']) expect(article, hook).toContain(hook);
+  });
+
   it('answers 404 for an unknown post and an unknown tag', async () => {
     expect((await get('/posts/nope')).status).toBe(404);
     expect((await get('/tags/nope')).status).toBe(404);

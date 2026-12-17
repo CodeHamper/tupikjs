@@ -29,7 +29,7 @@ export default definePage({
   component: (post) => (
     <Layout current="/">
       <ReadingProgress />
-      <header class="section-sm">
+      <header class="section-sm bl-post-head">
         <div class="container stack stack-lg">
           <PostHeader
             title={post.title}
@@ -43,7 +43,7 @@ export default definePage({
       </header>
       <div class="container grid grid-cols-1 gap-12 lg:grid-cols-3 lg:gap-16">
         <div class="stack stack-lg min-w-0 lg:col-span-2">
-          <div id="article" class="prose prose-lg w-full" dangerouslySetInnerHTML={{ __html: post.html }} />
+          <div id="article" class="prose prose-lg w-full bl-article" dangerouslySetInnerHTML={{ __html: post.html }} />
           <ShareLinks url={SITE.origin + '/posts/' + post.slug} title={post.title} />
           <AuthorCard name={post.authorName} role={post.authorRole} bio={post.authorBio} email={post.authorEmail} />
           <PrevNext previous={post.previous} next={post.next} />
@@ -56,7 +56,7 @@ export default definePage({
         <section class="section">
           <div class="container stack stack-lg">
             <h2 class="headline">Related posts</h2>
-            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div class="bl-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {post.related.map((item) => (
                 <PostCard key={item.slug} post={item} />
               ))}

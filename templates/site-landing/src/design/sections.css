@@ -1,0 +1,160 @@
+/* The sections of the landing page: customer rail, numbered bento, steps on a rail and quotes. */
+@layer tk.components {
+  /* ---------- customers: names on a rail ---------- */
+  .lp-logos {
+    border-block: 1px solid var(--tk-border);
+    background: color-mix(in oklch, var(--tk-surface) 55%, transparent);
+  }
+  .lp-logos .container { align-items: center; gap: 1.25rem; }
+  .lp-logos .logo-cloud { position: relative; isolation: isolate; gap: 0.6rem 0.9rem; }
+  .lp-logos .logo-cloud::before {
+    content: '';
+    position: absolute;
+    inset: 50% 1rem auto;
+    z-index: -1;
+    height: 1px;
+    background: var(--lp-line);
+  }
+  .lp-logos .logo-cloud > * {
+    padding: 0.4rem 1rem;
+    font-size: var(--tk-fs-sm);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--tk-fg-muted);
+    background: var(--tk-canvas);
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-full);
+    opacity: 1;
+    filter: none;
+  }
+  @media (max-width: 48rem) {
+    .lp-logos .logo-cloud::before { display: none; }
+  }
+
+  /* ---------- features: numbered bento ---------- */
+  .lp-bento { counter-reset: lp-feature; }
+  .lp-feature {
+    overflow: hidden;
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 70%, var(--tk-canvas)));
+    counter-increment: lp-feature;
+    transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration-slow) var(--tk-ease-out);
+  }
+  .lp-feature:hover { border-color: var(--lp-line); box-shadow: var(--tk-shadow-md), var(--tk-shadow-inset); }
+  .lp-feature .card-body { position: relative; height: 100%; padding: clamp(1.25rem, 2.5vw, 1.75rem); }
+  .lp-feature .card-body::after {
+    content: counter(lp-feature, decimal-leading-zero);
+    position: absolute;
+    top: 1.5rem;
+    right: 1.5rem;
+    color: var(--tk-fg-subtle);
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.08em;
+  }
+  .lp-feature .icon-box { box-shadow: inset 0 0 0 1px var(--lp-line); }
+  .lp-feature .check-list {
+    padding-top: 1rem;
+    border-top: 1px dashed var(--tk-border);
+  }
+  /* The wide card leads: tinted surface and a dot mesh fading from the corner. */
+  .lp-feature.bento-wide {
+    border-color: var(--lp-line);
+    background: linear-gradient(150deg, var(--lp-soft), transparent 55%), var(--tk-surface);
+  }
+  .lp-feature.bento-wide::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 15rem;
+    height: 12rem;
+    background: radial-gradient(circle, var(--lp-accent) 1px, transparent 1.5px) 0 0 / 0.9rem 0.9rem;
+    -webkit-mask-image: linear-gradient(215deg, black 10%, transparent 62%);
+    mask-image: linear-gradient(215deg, black 10%, transparent 62%);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  .lp-feature.bento-half::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 12rem;
+    height: 9rem;
+    background: repeating-radial-gradient(circle at 100% 0, transparent 0 1.1rem, var(--lp-line) 1.1rem calc(1.1rem + 1px));
+    -webkit-mask-image: linear-gradient(215deg, black 10%, transparent 60%);
+    mask-image: linear-gradient(215deg, black 10%, transparent 60%);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  @media (min-width: 48rem) {
+    .lp-feature.bento-wide .title { font-size: var(--tk-fs-2xl); letter-spacing: -0.02em; }
+  }
+
+  /* ---------- how it works: three steps on a rail ---------- */
+  .lp-steps { position: relative; }
+  .lp-step {
+    border-radius: var(--tk-radius-2xl);
+    box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset);
+  }
+  .lp-step .card-body { padding: clamp(1.25rem, 2.5vw, 1.75rem); }
+  .lp-step .badge {
+    height: 2rem;
+    padding-inline: 0.7rem;
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-sm);
+    letter-spacing: 0.04em;
+    border-radius: var(--tk-radius-full);
+  }
+  @media (min-width: 48rem) {
+    .lp-steps { padding-top: 2.5rem; }
+    .lp-steps::before {
+      content: '';
+      position: absolute;
+      top: 0.75rem;
+      left: calc((100% - 3rem) / 6);
+      right: calc((100% - 3rem) / 6);
+      height: 2px;
+      background: linear-gradient(90deg, var(--tk-brand-500), var(--tk-brand-300), var(--tk-accent-400));
+      opacity: 0.55;
+    }
+    .lp-step::before {
+      content: '';
+      position: absolute;
+      top: calc(-1.75rem - 1px);
+      left: calc(50% - 0.45rem);
+      width: 0.9rem;
+      height: 1.75rem;
+      background:
+        radial-gradient(circle at 50% 0.45rem, var(--lp-accent) 0 0.38rem, transparent 0.44rem),
+        linear-gradient(var(--lp-line), var(--lp-line)) center / 2px 100% no-repeat;
+      pointer-events: none;
+    }
+  }
+
+  /* ---------- customers: quotes ---------- */
+  .lp-quote {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(170deg, var(--lp-soft), transparent 45%), var(--tk-surface);
+  }
+  .lp-quote::after {
+    content: '\201C';
+    position: absolute;
+    top: -0.5rem;
+    right: 1rem;
+    color: var(--lp-line);
+    font-family: var(--tk-font-serif);
+    font-size: 6rem;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .lp-quote blockquote { font-size: var(--tk-fs-lg); line-height: 1.55; letter-spacing: -0.01em; }
+  .lp-quote figcaption {
+    padding-top: 1rem;
+    border-top: 1px dashed var(--tk-border);
+  }
+}

@@ -30,7 +30,7 @@ export function AppLayout({ current, name, email, children }: AppLayoutProps) {
       <a class="skip-link" href="#content">
         Skip to content
       </a>
-      <div class="app-shell">
+      <div class="app-shell lp-app">
         <aside class="sidebar" aria-label="App navigation">
           <a class="sidebar-brand" href="/">
             <Logo />

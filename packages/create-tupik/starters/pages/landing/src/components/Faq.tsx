@@ -2,10 +2,10 @@ import { QUESTIONS } from '../data/faq.js';
 
 export function Faq() {
   return (
-    <section class="section" id="faq">
+    <section class="section lp-faq" id="faq">
       <div class="container grid gap-10 lg:grid-cols-3">
         <div class="stack stack-sm">
-          <span class="eyebrow">FAQ</span>
+          <span class="eyebrow lp-kicker">FAQ</span>
           <h2 class="headline">Questions before you start</h2>
           <p class="text-muted">Still stuck? Write to the team and get an answer within one business day.</p>
         </div>

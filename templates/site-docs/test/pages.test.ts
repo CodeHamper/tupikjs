@@ -42,6 +42,13 @@ describe('docs', () => {
     expect(html).not.toContain(SECRET_MARKER);
   });
 
+  it('keeps the hooks the theme stylesheets style', async () => {
+    const home = await (await makeApp().fetch(new Request('http://localhost/'))).text();
+    for (const hook of ['dc-home', 'dc-hero', 'dc-steps', 'dc-section']) expect(home, hook).toContain(hook);
+    const article = await (await makeApp().fetch(new Request('http://localhost/docs/installation'))).text();
+    for (const hook of ['dc-sidebar', 'dc-nav', 'dc-article-head', 'dc-prose', 'dc-toc', 'dc-pager']) expect(article, hook).toContain(hook);
+  });
+
   it('renders an MDX page through its component, in the same collection and sidebar', async () => {
     const response = await makeApp().fetch(new Request('http://localhost/docs/mdx-content'));
     expect(response.status).toBe(200);

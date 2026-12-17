@@ -2,9 +2,9 @@ import type { Feature } from '../data/features.js';
 import { Icon } from './Icon.js';
 
 const SIZE_CLASS: Readonly<Record<Feature['size'], string>> = {
-  wide: 'card bento-wide',
-  half: 'card bento-half',
-  normal: 'card',
+  wide: 'card lp-feature bento-wide',
+  half: 'card lp-feature bento-half',
+  normal: 'card lp-feature',
 };
 
 /** One bento card: icon, title, text and, for the wide card, a short list. */

@@ -15,6 +15,11 @@ describe('landing', () => {
     expect(html).toContain('Questions before you start');
   });
 
+  it('keeps the hooks the theme stylesheets style', async () => {
+    const html = await (await makeApp().fetch(new Request('http://localhost/'))).text();
+    for (const hook of ['lp-hero', 'lp-stage', 'lp-bento', 'lp-steps', 'lp-plan', 'lp-faq', 'lp-cta']) expect(html, hook).toContain(hook);
+  });
+
   it('account is 401 without a session', async () => {
     expect((await makeApp().fetch(new Request('http://localhost/account'))).status).toBe(401);
   });

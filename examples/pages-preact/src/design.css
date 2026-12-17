@@ -1,0 +1,126 @@
+/* The look of the example, on top of Tupik UI: a hero on a route grid, numbered route cards, a framed island and
+   framed panels. Colors come only from the --tk-* tokens. Lives in the components layer: the utility classes still win. */
+@layer tk.components {
+  :root {
+    --ex-accent: var(--tk-primary);
+    --ex-soft: color-mix(in oklch, var(--tk-primary) 10%, transparent);
+    --ex-line: color-mix(in oklch, var(--tk-primary) 32%, transparent);
+    --ex-glow: color-mix(in oklch, var(--tk-brand-400) 24%, transparent);
+  }
+
+  /* ---------- page backdrop: a glow and a grid of route lines behind the heading ---------- */
+  .ex-main { position: relative; isolation: isolate; overflow: hidden; }
+  .ex-main::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 30rem;
+    background:
+      radial-gradient(40% 60% at 20% 10%, var(--ex-glow), transparent 70%),
+      radial-gradient(32% 50% at 82% 0%, color-mix(in oklch, var(--tk-accent-300) 18%, transparent), transparent 70%),
+      linear-gradient(var(--ex-line) 1px, transparent 1px) 0 0 / 100% 3.5rem,
+      linear-gradient(90deg, var(--ex-line) 1px, transparent 1px) 0 0 / 3.5rem 100%;
+    -webkit-mask-image: radial-gradient(ellipse 85% 75% at 30% 0%, black 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 85% 75% at 30% 0%, black 25%, transparent 75%);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  /* ---------- heading ---------- */
+  .ex-heading { margin-bottom: 0; }
+  .ex-heading .eyebrow {
+    gap: 0.6rem;
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ex-heading .eyebrow::before {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--ex-accent);
+    box-shadow: 0 0 0 4px var(--ex-soft);
+  }
+  .ex-heading .display { max-width: 14ch; font-size: clamp(2.75rem, 1.5rem + 5.2vw, 5rem); line-height: 0.98; }
+  .ex-heading .headline { font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem); line-height: 1.04; }
+
+  /* ---------- navbar and footer ---------- */
+  .navbar-brand { letter-spacing: -0.02em; }
+  .ex-footer { position: relative; }
+  .ex-footer::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--ex-line) 30%, var(--ex-line) 70%, transparent);
+  }
+  .ex-footer span:last-child { font-family: var(--tk-font-mono); font-size: var(--tk-fs-xs); }
+
+  /* ---------- route cards, numbered in file order ---------- */
+  .ex-routes { counter-reset: ex-route; }
+  .ex-route {
+    overflow: hidden;
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 70%, var(--tk-canvas)));
+    counter-increment: ex-route;
+  }
+  .ex-route::before {
+    content: counter(ex-route, decimal-leading-zero);
+    padding: 1.25rem 1.5rem 0;
+    color: var(--tk-fg-subtle);
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.08em;
+  }
+  .ex-route .card-body { padding-top: 0.5rem; }
+  .ex-route:hover,
+  .ex-route:has(.card-link:focus-visible) { border-color: var(--ex-line); }
+  .ex-route .badge { font-family: var(--tk-font-mono); border-radius: var(--tk-radius-full); }
+  .ex-route .title { letter-spacing: -0.02em; }
+
+  /* ---------- framed panels: the island, the form and the profile ---------- */
+  .ex-stage {
+    padding: clamp(0.4rem, 1vw, 0.65rem);
+    border-color: var(--ex-line);
+    border-radius: calc(var(--tk-radius-2xl) + 0.65rem);
+    background: color-mix(in oklch, var(--tk-surface) 60%, transparent);
+    box-shadow: var(--tk-shadow-lg);
+  }
+  .ex-stage > :is(.card-body, .card-header) { background: var(--tk-surface); }
+  .ex-stage > .card-body {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-2xl);
+  }
+  .ex-stage > .card-header {
+    border: 1px solid var(--tk-border);
+    border-bottom: 0;
+    border-radius: var(--tk-radius-2xl) var(--tk-radius-2xl) 0 0;
+  }
+  .ex-stage > .card-header + .card-body { border-radius: 0 0 var(--tk-radius-2xl) var(--tk-radius-2xl); }
+  .ex-stage > :first-child::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--tk-brand-500), var(--tk-brand-300), var(--tk-accent-400));
+  }
+  .ex-stage > .card-header { position: relative; overflow: hidden; }
+  .ex-label {
+    color: var(--tk-fg-subtle);
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .ex-path { font-family: var(--tk-font-mono); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .ex-main .alert { border-radius: var(--tk-radius-xl); }
+  .ex-main .empty { border-radius: var(--tk-radius-2xl); background: color-mix(in oklch, var(--tk-surface) 70%, transparent); }
+}

@@ -1,0 +1,189 @@
+/* The look of the docs theme, on top of Tupik UI: a hero on a blueprint grid, quick-start steps on a rail, section
+   cards with their page index, and a reading layout with ruled sidebar and table of contents. Colors come only from
+   the --tk-* tokens, so the light and dark themes and any data-brand preset keep working. Lives in the components
+   layer: the utility classes still win. */
+@layer tk.components {
+  :root {
+    --dc-accent: var(--tk-primary);
+    --dc-soft: color-mix(in oklch, var(--tk-primary) 10%, transparent);
+    --dc-line: color-mix(in oklch, var(--tk-primary) 32%, transparent);
+    --dc-glow: color-mix(in oklch, var(--tk-brand-400) 22%, transparent);
+  }
+
+  /* Labels in mono: the voice of a reference manual. */
+  .eyebrow,
+  .dc-label {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .eyebrow { gap: 0.5rem; }
+  .eyebrow::before {
+    content: '//';
+    color: var(--dc-line);
+    letter-spacing: 0;
+  }
+  .dc-label { color: var(--tk-fg-subtle); }
+
+  /* ---------- top bar and footer ---------- */
+  .navbar-brand { letter-spacing: -0.02em; }
+  .navbar .search { border-radius: var(--tk-radius-full); }
+  .footer { position: relative; }
+  .footer::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--dc-line) 30%, var(--dc-line) 70%, transparent);
+  }
+  .footer .footer-brand { font-weight: 650; color: var(--tk-fg); }
+  .footer-links { align-content: start; font-family: var(--tk-font-mono); font-size: var(--tk-fs-xs); }
+  .footer-links a { color: inherit; text-decoration: none; transition: color var(--tk-duration) var(--tk-ease-out); }
+  .footer-links a:hover { color: var(--tk-primary); }
+
+  /* ---------- home: hero on a blueprint grid ---------- */
+  .dc-home { position: relative; isolation: isolate; overflow: hidden; }
+  .dc-backdrop {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 34rem;
+    background:
+      radial-gradient(42% 60% at 18% 12%, var(--dc-glow), transparent 70%),
+      linear-gradient(var(--dc-line) 1px, transparent 1px) 0 0 / 100% 3rem,
+      linear-gradient(90deg, var(--dc-line) 1px, transparent 1px) 0 0 / 3rem 100%;
+    -webkit-mask-image: radial-gradient(ellipse 85% 75% at 30% 0%, black 25%, transparent 75%);
+    mask-image: radial-gradient(ellipse 85% 75% at 30% 0%, black 25%, transparent 75%);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .dc-hero .display {
+    max-width: 20ch;
+    font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+    line-height: 1.04;
+  }
+  .dc-hero .lead { max-width: 44rem; }
+  .dc-hero .cluster { margin-top: 0.75rem; }
+
+  /* A titled block of the home page: mono index on the left of a rule. */
+  .dc-block { gap: 1.5rem; }
+  .dc-block > .headline {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: var(--tk-fs-2xl);
+    letter-spacing: -0.025em;
+  }
+  .dc-block > .headline::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--tk-border);
+  }
+
+  /* ---------- quick start: three framed steps on a rail ---------- */
+  .dc-steps { position: relative; }
+  .dc-step {
+    overflow: hidden;
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 70%, var(--tk-canvas)));
+    transition: border-color var(--tk-duration) var(--tk-ease-out);
+  }
+  .dc-step:hover { border-color: var(--dc-line); }
+  .dc-step .card-body { height: 100%; }
+  .dc-step .badge {
+    align-self: flex-start;
+    color: var(--tk-primary);
+    font-family: var(--tk-font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: var(--dc-soft);
+    box-shadow: inset 0 0 0 1px var(--dc-line);
+    border-radius: var(--tk-radius-full);
+  }
+  .dc-step .code-block { display: flex; flex: 1; flex-direction: column; border: 1px solid color-mix(in oklch, var(--tk-on-inverse) 12%, transparent); }
+  .dc-step .code-block-header::before {
+    content: '';
+    width: 2.1rem;
+    height: 0.5rem;
+    margin-right: 0.75rem;
+    background: radial-gradient(circle at 0.25rem 50%, currentColor 0.22rem, transparent 0.26rem) 0 0 / 0.8rem 100% repeat-x;
+    opacity: 0.5;
+  }
+  .dc-step .code-block-header { justify-content: flex-start; }
+  @media (min-width: 64rem) {
+    .dc-steps { padding-top: 2.25rem; }
+    .dc-steps::before {
+      content: '';
+      position: absolute;
+      top: 0.6rem;
+      left: calc((100% - 3rem) / 6);
+      right: calc((100% - 3rem) / 6);
+      height: 2px;
+      background: linear-gradient(90deg, var(--tk-brand-500), var(--tk-brand-300));
+      opacity: 0.5;
+    }
+    .dc-step { overflow: visible; }
+    .dc-step::before {
+      content: '';
+      position: absolute;
+      top: calc(-1.65rem - 1px);
+      left: calc(50% - 0.45rem);
+      width: 0.9rem;
+      height: 1.65rem;
+      background:
+        radial-gradient(circle at 50% 0.45rem, var(--dc-accent) 0 0.38rem, transparent 0.44rem),
+        linear-gradient(var(--dc-line), var(--dc-line)) center / 2px 100% no-repeat;
+      pointer-events: none;
+    }
+  }
+
+  /* ---------- section cards: accent line on top, pages as an index ---------- */
+  .dc-section {
+    overflow: hidden;
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(170deg, var(--dc-soft), transparent 45%), var(--tk-surface);
+    transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration-slow) var(--tk-ease-out);
+  }
+  .dc-section::before {
+    content: '';
+    position: absolute;
+    inset: -1px 1.5rem auto;
+    height: 2px;
+    border-radius: var(--tk-radius-full);
+    background: var(--dc-accent);
+  }
+  .dc-section:hover { border-color: var(--dc-line); box-shadow: var(--tk-shadow-md), var(--tk-shadow-inset); }
+  .dc-section .title { font-size: var(--tk-fs-2xl); letter-spacing: -0.02em; }
+  .dc-section ul {
+    gap: 0;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--tk-border);
+    counter-reset: dc-page;
+  }
+  .dc-section li { border-bottom: 1px dashed var(--tk-border); counter-increment: dc-page; }
+  .dc-section li:last-child { border-bottom: 0; }
+  .dc-section li a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-block: 0.6rem;
+    color: var(--tk-fg);
+    font-weight: 500;
+    text-decoration: none;
+    transition: color var(--tk-duration) var(--tk-ease-out), padding var(--tk-duration) var(--tk-ease-out);
+  }
+  .dc-section li a::before {
+    content: counter(dc-page, decimal-leading-zero);
+    color: var(--tk-fg-subtle);
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+  }
+  .dc-section li a::after { content: '\2192'; margin-left: auto; color: var(--tk-fg-subtle); }
+  .dc-section li a:hover,
+  .dc-section li a:focus-visible { color: var(--tk-primary); padding-left: 0.25rem; }
+  .dc-section li a:hover::after,
+  .dc-section li a:focus-visible::after { color: var(--tk-primary); }
+}

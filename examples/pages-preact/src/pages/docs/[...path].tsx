@@ -17,10 +17,10 @@ export default definePage({
           title="Docs"
           lead="One file, pages/docs/[...path].tsx, serves every path below /docs."
         />
-        <article class="card">
+        <article class="card ex-stage">
           <div class="card-body stack stack-sm">
-            <span class="text-sm text-muted">Requested path</span>
-            <p class="title" data-testid="doc-path">
+            <span class="ex-label">Requested path</span>
+            <p class="title ex-path" data-testid="doc-path">
               {path}
             </p>
             <p class="text-muted">The loader reads the wildcard param and hands it to the page component.</p>

@@ -1,0 +1,158 @@
+/* The look of the blog theme, on top of Tupik UI: an editorial masthead, a framed lead story, numbered post cards,
+   serif headlines and a quiet reading page. Colors come only from the --tk-* tokens, so the light and dark themes and
+   any data-brand preset keep working. Lives in the components layer: the utility classes still win. */
+@layer tk.components {
+  :root {
+    --bl-accent: var(--tk-primary);
+    --bl-soft: color-mix(in oklch, var(--tk-primary) 9%, transparent);
+    --bl-line: color-mix(in oklch, var(--tk-primary) 30%, transparent);
+    --bl-rule: color-mix(in oklch, var(--tk-fg) 82%, transparent);
+  }
+
+  /* Headlines in the serif face; labels and dates in mono. */
+  .display,
+  .headline,
+  .bl-card .title,
+  .bl-pager .title {
+    font-family: var(--tk-font-serif);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .display { font-size: clamp(2.5rem, 1.5rem + 4.4vw, 4.5rem); line-height: 1.04; }
+  .headline { line-height: 1.12; }
+  .eyebrow,
+  .bl-meta {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .eyebrow { gap: 0.6rem; }
+  .eyebrow::before {
+    content: '';
+    flex: none;
+    width: 1.5rem;
+    height: 2px;
+    background: var(--bl-accent);
+  }
+  .bl-meta { color: var(--tk-fg-subtle); letter-spacing: 0.05em; }
+
+  /* ---------- navbar and footer ---------- */
+  .navbar-brand { font-family: var(--tk-font-serif); font-size: var(--tk-fs-lg); letter-spacing: -0.01em; }
+  .footer { border-top: 3px double var(--tk-border-strong); }
+  .footer .navbar-brand { font-size: var(--tk-fs-xl); }
+  .footer-title {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tk-fg-subtle);
+  }
+  .footer-links { align-content: start; }
+  .footer-links a { color: inherit; text-decoration: none; transition: color var(--tk-duration) var(--tk-ease-out); }
+  .footer-links a:hover { color: var(--tk-primary); }
+
+  /* ---------- masthead: title over a double rule, on a soft wash ---------- */
+  .bl-masthead { position: relative; isolation: isolate; overflow: hidden; }
+  .bl-masthead::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 26rem;
+    background:
+      radial-gradient(50% 70% at 12% 0%, var(--bl-soft), transparent 70%),
+      radial-gradient(40% 60% at 88% 10%, color-mix(in oklch, var(--tk-accent-300) 14%, transparent), transparent 70%);
+    pointer-events: none;
+  }
+  .bl-masthead-head {
+    padding-bottom: clamp(1.5rem, 3vw, 2.25rem);
+    border-bottom: 3px double var(--bl-rule);
+  }
+  .bl-masthead-head .lead { max-width: 38rem; }
+
+  /* ---------- lead story: a double frame around the newest post ---------- */
+  .bl-lead {
+    padding: clamp(0.4rem, 1vw, 0.7rem);
+    border-color: var(--bl-line);
+    border-radius: calc(var(--tk-radius-2xl) + 0.7rem);
+    background: color-mix(in oklch, var(--tk-surface) 65%, transparent);
+    box-shadow: var(--tk-shadow-lg);
+  }
+  .bl-lead > .grid {
+    overflow: hidden;
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-2xl);
+    background: var(--tk-surface);
+  }
+  .bl-lead .card-media { border-radius: 0; }
+  @media (min-width: 48rem) {
+    .bl-lead > .grid { gap: 0; align-items: stretch; }
+    .bl-lead .card-media { height: 100%; aspect-ratio: auto; border-right: 1px solid var(--tk-border); }
+    .bl-lead .card-body { justify-content: center; }
+  }
+  .bl-lead .card-body { padding: clamp(1.25rem, 3vw, 2.25rem); }
+  .bl-lead .headline { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem); }
+  .bl-lead .lead { font-size: var(--tk-fs-lg); }
+  .bl-lead .headline a,
+  .bl-card .title a {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition: background-size var(--tk-duration-slow) var(--tk-ease-out), color var(--tk-duration) var(--tk-ease-out);
+  }
+  .bl-lead:hover .headline a,
+  .bl-card:hover .title a,
+  .bl-lead .headline a:focus-visible,
+  .bl-card .title a:focus-visible { color: var(--tk-primary); background-size: 100% 1px; }
+
+  /* ---------- section head: a rule, the title and the tags ---------- */
+  .bl-section-head {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--bl-rule);
+  }
+
+  /* ---------- post cards, numbered in reading order ---------- */
+  .bl-grid { counter-reset: bl-post; }
+  .bl-card {
+    overflow: hidden;
+    border-radius: var(--tk-radius-2xl);
+    counter-increment: bl-post;
+  }
+  .bl-card:hover { border-color: var(--bl-line); }
+  .bl-card .card-media { position: relative; border-bottom: 1px solid var(--tk-border); }
+  .bl-card .card-media::after {
+    content: counter(bl-post, decimal-leading-zero);
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.15rem 0.5rem;
+    color: var(--tk-fg);
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.08em;
+    background: color-mix(in oklch, var(--tk-surface) 88%, transparent);
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-full);
+  }
+  .bl-card .card-media img { transition: scale var(--tk-duration-slow) var(--tk-ease-out); }
+  .bl-card:hover .card-media img { scale: 1.03; }
+  .bl-card .title { font-size: var(--tk-fs-2xl); line-height: 1.2; }
+  .bl-card .card-body { height: 100%; }
+  .bl-card .bl-meta { margin-top: auto; padding-top: 0.85rem; border-top: 1px dashed var(--tk-border); }
+  @media (prefers-reduced-motion: reduce) {
+    .bl-card:hover .card-media img { scale: none; }
+  }
+
+  /* ---------- tags ---------- */
+  .bl-tags .badge {
+    height: 1.6rem;
+    padding-inline: 0.65rem;
+    font-family: var(--tk-font-mono);
+    letter-spacing: 0.02em;
+    border-radius: var(--tk-radius-full);
+    transition: color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out);
+  }
+  .bl-tags .badge:hover,
+  .bl-tags .badge:focus-visible { color: var(--tk-primary); box-shadow: inset 0 0 0 1px var(--bl-line); }
+}

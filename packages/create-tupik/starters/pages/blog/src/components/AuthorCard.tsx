@@ -8,9 +8,9 @@ interface AuthorCardProps {
 /** Who wrote the post, with a mail link to the author. */
 export function AuthorCard({ name, role, bio, email }: AuthorCardProps) {
   return (
-    <section class="card card-muted card-compact" aria-labelledby="author-heading">
+    <section class="card card-muted card-compact bl-author" aria-labelledby="author-heading">
       <div class="card-body stack stack-sm">
-        <p class="text-sm text-muted">Written by</p>
+        <p class="bl-meta">Written by</p>
         <div class="person">
           <span class="avatar">{name.slice(0, 1)}</span>
           <span>

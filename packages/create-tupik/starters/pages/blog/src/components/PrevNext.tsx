@@ -17,9 +17,9 @@ export function PrevNext({ previous, next }: { readonly previous: PostLink | nul
   return (
     <nav class="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Previous and next posts">
       {sides.map((side) => (
-        <a key={side.post.slug} class="card card-interactive card-compact" href={'/posts/' + side.post.slug}>
+        <a key={side.post.slug} class="card card-interactive card-compact bl-pager" data-side={side.older ? 'older' : 'newer'} href={'/posts/' + side.post.slug}>
           <div class="card-body stack stack-sm">
-            <span class="text-sm text-muted">{side.label}</span>
+            <span class="bl-pager-label">{side.label}</span>
             <span class="title flex items-center gap-2">
               {side.older ? <Icon name="arrow-left" size="sm" /> : null}
               {side.post.title}
