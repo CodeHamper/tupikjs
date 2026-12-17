@@ -201,6 +201,34 @@ async function mapLimit(items, limit, fn) {
   return results;
 }
 
+/**
+ * O npm pode responder o último dia UTC já fechado com 0 para todos os pacotes enquanto
+ * o consolidado do dia ainda não está pronto (e um CDN pode guardar essa resposta).
+ * Dia final com soma zero em todos os pacotes, havendo dia anterior com downloads, não
+ * é um zero real: descarta os dias finais zerados e recua `through` até o último com dado.
+ * O próximo build refaz a consulta e captura o dia quando o valor real estiver disponível.
+ */
+export function trimIncompleteTrailingDays(through, packages) {
+  let day = through;
+  for (;;) {
+    const sum = packages.reduce(
+      (total, pkg) => total + (pkg.daily.find((point) => point.day === day)?.downloads ?? 0),
+      0,
+    );
+    if (sum > 0 || packages.length === 0) break;
+    const hasEarlierPositive = packages.some((pkg) =>
+      pkg.daily.some((point) => point.day < day && point.downloads > 0),
+    );
+    if (!hasEarlierPositive) break;
+    day = addDays(day, -1);
+  }
+  if (day === through) return { through, packages };
+  return {
+    through: day,
+    packages: packages.map((pkg) => ({ ...pkg, daily: pkg.daily.filter((point) => point.day <= day) })),
+  };
+}
+
 /** Monta o documento gravado no build: todos os pacotes + metadados. */
 export async function buildDownloads({
   names,
@@ -217,12 +245,13 @@ export async function buildDownloads({
   );
   const packages = fetched.filter((entry) => entry !== null);
   packages.sort((a, b) => a.name.localeCompare(b.name));
+  const trimmed = trimIncompleteTrailingDays(through, packages);
   return {
     updatedAt: now().toISOString(),
-    through,
+    through: trimmed.through,
     source: 'https://api.npmjs.org/downloads',
     historyDays: HISTORY_DAYS,
-    packages,
+    packages: trimmed.packages,
   };
 }
 
@@ -259,7 +288,7 @@ export function mergeDownloads(existing, next, names = []) {
   const packages = next.packages.map((pkg) => {
     const old = previous.get(pkg.name);
     if (!old) return pkg;
-    const daily = mergeDaily(old.daily, pkg.daily).filter((entry) => entry.day >= keepFrom);
+    const daily = mergeDaily(old.daily, pkg.daily).filter((entry) => entry.day >= keepFrom && entry.day <= next.through);
     return { ...pkg, daily, total: pkg.total };
   });
   // A monorepo package the registry no longer answers keeps its last known data instead of vanishing.

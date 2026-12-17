@@ -145,6 +145,74 @@ test('mergeDownloads preserva o total all-time e limita o histórico à janela',
   ]);
 });
 
+test('buildDownloads descarta dia final todo zero enquanto o npm não fechou o dia', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('registry.npmjs.org')) return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
+    return json({
+      downloads: [
+        { day: '2026-12-01', downloads: 5 },
+        { day: '2026-12-02', downloads: 10 },
+        { day: '2026-12-03', downloads: 0 },
+      ],
+    });
+  };
+  const data = await buildDownloads({ names: ['@tupik/core'], through: '2026-12-03', fetchImpl, attempts: 1 });
+  assert.equal(data.through, '2026-12-02');
+  assert.deepEqual(data.packages[0].daily, [
+    { day: '2026-12-01', downloads: 5 },
+    { day: '2026-12-02', downloads: 10 },
+  ]);
+  assert.equal(data.packages[0].total, 15);
+});
+
+test('buildDownloads mantém o dia final zero quando não há dia anterior com downloads', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('registry.npmjs.org')) return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
+    return json({ downloads: [{ day: '2026-12-01', downloads: 0 }, { day: '2026-12-02', downloads: 0 }] });
+  };
+  const data = await buildDownloads({ names: ['@tupik/core'], through: '2026-12-02', fetchImpl, attempts: 1 });
+  assert.equal(data.through, '2026-12-02');
+  assert.equal(data.packages[0].daily.length, 2);
+});
+
+test('mergeDownloads remove dia final todo zero que ficou gravado de um build anterior', () => {
+  const existing = {
+    through: '2026-12-03',
+    packages: [
+      {
+        name: '@tupik/core',
+        created: '2026-12-01',
+        total: 15,
+        daily: [
+          { day: '2026-12-01', downloads: 5 },
+          { day: '2026-12-02', downloads: 10 },
+          { day: '2026-12-03', downloads: 0 },
+        ],
+      },
+    ],
+  };
+  const next = {
+    through: '2026-12-02',
+    packages: [
+      {
+        name: '@tupik/core',
+        created: '2026-12-01',
+        total: 15,
+        daily: [
+          { day: '2026-12-01', downloads: 5 },
+          { day: '2026-12-02', downloads: 10 },
+        ],
+      },
+    ],
+  };
+  const merged = mergeDownloads(existing, next, ['@tupik/core']);
+  assert.equal(merged.through, '2026-12-02');
+  assert.deepEqual(merged.packages[0].daily, [
+    { day: '2026-12-01', downloads: 5 },
+    { day: '2026-12-02', downloads: 10 },
+  ]);
+});
+
 test('buildDownloads soma o total, mantém só o histórico recente e ordena os pacotes', async () => {
   const fetchImpl = async (url) => {
     if (url.includes('registry.npmjs.org')) {
