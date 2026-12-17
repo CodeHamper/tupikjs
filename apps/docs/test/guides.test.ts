@@ -35,7 +35,9 @@ describe('docs index', () => {
     const res = await get('/docs/');
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain(`<title>${docsIndexMeta.title.en} · Tupik</title>`);
+    expect(html).toContain(`<title>${docsIndexMeta.pageTitle.en}</title>`);
+    expect(html).toContain(`data-title-pt="${docsIndexMeta.pageTitle.pt}"`);
+    expect(docsIndexMeta.pageTitle.en).toMatch(/^Tupik documentation/);
     expect(html).toContain('Start with the quickstart and the security model.');
     expect(html).toContain('Comece pelo quickstart e pelo modelo de segurança.');
     expect(html).toContain('href="/docs/quickstart/"');

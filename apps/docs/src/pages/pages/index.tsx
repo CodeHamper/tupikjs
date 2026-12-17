@@ -11,6 +11,7 @@ import {
 } from '@site-data/pages-home';
 import { islandSnippet, userPage } from '@site-data/content/pages-snippets';
 import { pageHead } from '../../lib/head.js';
+import { softwareJsonLd } from '../../lib/structured-data.js';
 import { BenefitBento } from '../../components/landing/BenefitBento.js';
 import { CatalogGrid } from '../../components/landing/CatalogGrid.js';
 import { CodeShowcase } from '../../components/landing/CodeShowcase.js';
@@ -20,10 +21,13 @@ import { PropsCut } from '../../components/landing/PropsCut.js';
 import { StepFlow } from '../../components/landing/StepFlow.js';
 import { T } from '../../components/shell/T.js';
 
-const TITLE = l('Tupik Pages: server-rendered pages that answer to the route', 'Tupik Pages: páginas no servidor que respondem à rota');
+const TITLE = l(
+  'Tupik Pages: static sites, islands and server pages in TypeScript',
+  'Tupik Pages: sites estáticos, ilhas e páginas no servidor em TypeScript',
+);
 const DESCRIPTION = l(
-  'Preact pages and islands on Tupik routes: access on every page and loader data cut to the declared props before it reaches the HTML.',
-  'Páginas Preact e ilhas sobre rotas Tupik: acesso em toda página e dados do loader cortados às props declaradas antes de chegar ao HTML.',
+  'Tupik Pages builds static sites and server-rendered Preact pages with islands, content collections and Markdown. Every page declares who may open it.',
+  'O Tupik Pages gera sites estáticos e páginas Preact no servidor com ilhas, content collections e Markdown. Toda página declara quem pode abri-la.',
 );
 
 const preview = isUnreleased('@tupik/pages');
@@ -171,6 +175,11 @@ export default definePage({
   access: 'public',
   prerender: true,
   title: TITLE.en,
-  head: pageHead({ title: TITLE, description: DESCRIPTION, path: '/pages/' }),
+  head: pageHead({
+    title: TITLE,
+    description: DESCRIPTION,
+    path: '/pages/',
+    jsonLd: softwareJsonLd({ path: '/pages/', name: 'Tupik Pages', description: DESCRIPTION.en, version: versionOf('@tupik/pages') }),
+  }),
   component: PagesHome,
 });

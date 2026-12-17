@@ -1,0 +1,5 @@
+# tupik.org
+User-agent: *
+Allow: /
+
+Sitemap: https://tupik.org/sitemap.xml

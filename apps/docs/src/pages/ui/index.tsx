@@ -2,7 +2,9 @@ import { definePage } from '@tupik/pages';
 import { l } from '@site-data/i18n';
 import { uiMeta } from '@site-data/ui';
 import { bento, bentoHeading, facts, hero } from '@site-data/ui/home';
+import { versionOf } from '@site-data/packages';
 import { pageHead } from '../../lib/head.js';
+import { softwareJsonLd } from '../../lib/structured-data.js';
 import { BenefitBento } from '../../components/landing/BenefitBento.js';
 import { FactStrip } from '../../components/landing/FactStrip.js';
 import { LandingHero } from '../../components/landing/LandingHero.js';
@@ -38,6 +40,11 @@ export default definePage({
   access: 'public',
   prerender: true,
   title: uiMeta.title.en,
-  head: pageHead({ title: uiMeta.title, description: uiMeta.description, path: '/ui/' }),
+  head: pageHead({
+    title: uiMeta.title,
+    description: uiMeta.description,
+    path: '/ui/',
+    jsonLd: softwareJsonLd({ path: '/ui/', name: 'Tupik UI', description: uiMeta.description.en, version: versionOf('@tupik/ui') }),
+  }),
   component: UiHome,
 });

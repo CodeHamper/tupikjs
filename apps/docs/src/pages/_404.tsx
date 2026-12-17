@@ -29,6 +29,7 @@ export default definePage({
     title: l('Page not found · Tupik', 'Página não encontrada · Tupik'),
     description: l('This page does not exist.', 'Esta página não existe.'),
     path: '/404/',
+    index: false,
   }),
   component: NotFound,
 });

@@ -53,9 +53,10 @@ describe('pilot site', () => {
     const res = await get('/');
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('<title>Tupik: secure TypeScript web framework</title>');
-    expect(html).toContain('From the route to the pixel.');
-    expect(html).toContain('Da rota ao pixel.');
+    expect(html).toContain('<title>Tupik: the TypeScript web framework that is secure by default</title>');
+    expect(html).toContain('data-title-pt="Tupik: o framework web TypeScript seguro por padrão"');
+    expect(html).toContain('The TypeScript web framework');
+    expect(html).toContain('O framework web TypeScript');
   });
 
   it('renders the security guide from contentGuides', async () => {
@@ -85,7 +86,8 @@ describe('pilot site', () => {
     const res = await get('/metrics/');
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('<title>Metrics · Tupik</title>');
+    expect(html).toContain('<title>Tupik metrics: npm downloads of every package</title>');
+    expect(html).toContain('data-title-pt="Métricas do Tupik: downloads no npm de cada pacote"');
     expect(html).toContain('Metrics');
     expect(html).toContain('Métricas');
     expect(html).toContain('@tupik/');
@@ -120,6 +122,15 @@ describe('pilot site', () => {
     const html = await res.text();
     expect(html).toContain('Page not found');
     expect(html).toContain('Página não encontrada');
+  });
+
+  it('keeps the 404 page out of search engines', async () => {
+    const html = await (await get('/nope')).text();
+    expect(html).toContain('<meta name="robots" content="noindex,follow">');
+    expect(html).not.toContain('rel="canonical"');
+    expect(html).not.toContain('hreflang=');
+    expect(html).not.toContain('application/ld+json');
+    expect(html).toContain('data-title-pt="Página não encontrada · Tupik"');
   });
 
   it('lists the four routes with a trailing slash in the sitemap', () => {
