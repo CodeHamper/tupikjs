@@ -1,21 +1,10 @@
 import { l, type Localized } from './i18n';
-import type { Benefit, Fact, Product } from './landing';
+import type { Product } from './landing';
 import { isUnreleased, versionOf } from './packages';
 import { UI_VERSION } from './ui';
 import { VERSION } from './site';
 
-/** Home da família Tupik (/): os três produtos e o que eles têm em comum. Textos curtos, sem travessão. */
-
-export const familyHero = {
-  /** Aviso acima do título: a novidade mais recente da família. */
-  pill: { badge: l('New', 'Novo'), label: l(`Tupik UI ${UI_VERSION} is on npm`, `Tupik UI ${UI_VERSION} está no npm`), href: '/ui/' },
-  title: l('From the route to the pixel.', 'Da rota ao pixel.'),
-  accent: l('Secure by default.', 'Seguro por padrão.'),
-  lead: l(
-    'Tupik is a TypeScript family for web apps: a framework where access and personal data rules live in the route, server pages that never leak a secret, and a CSS system that looks designed. Use one, or all three.',
-    'Tupik é uma família TypeScript para apps web: um framework em que as regras de acesso e de dado pessoal moram na rota, páginas no servidor que nunca vazam um segredo e um sistema CSS que parece desenhado. Use um, ou os três.',
-  ),
-} as const;
+/** Os três produtos da família Tupik, como aparecem na home (o resto da home fica em data/home.ts). Textos curtos, sem travessão. */
 
 /** Selo de versão: `v1.2.3 no npm`, ou "prévia" antes da primeira publicação. */
 const onNpm = (name: string): Localized =>
@@ -64,67 +53,4 @@ export const products: readonly Product[] = [
     href: '/ui/',
     install: 'npm install @tupik/ui',
   },
-];
-
-/** O que os três têm em comum. */
-export const familyBenefits: readonly Benefit[] = [
-  {
-    id: 'secure',
-    icon: 'lock',
-    wide: true,
-    title: l('Secure by default, not by review', 'Seguro por padrão, não por revisão'),
-    text: l(
-      'Access rules and data classes are part of the route and the page. A forgotten rule fails the type check or the startup, not a pentest six months later.',
-      'Regras de acesso e classes de dado fazem parte da rota e da página. Uma regra esquecida falha no type check ou na subida, não num pentest seis meses depois.',
-    ),
-    href: '/docs/security/',
-  },
-  {
-    id: 'agents',
-    icon: 'sparkle',
-    title: l('Made for AI agents', 'Feito para agentes de IA'),
-    text: l(
-      'Every guide ships as Markdown and llms.txt, and the projects come with AGENTS.md. Your agent writes code that follows the rules.',
-      'Todo guia sai em Markdown e llms.txt, e os projetos vêm com AGENTS.md. Seu agente escreve código que segue as regras.',
-    ),
-    href: '/ui/docs/ai-agents/',
-  },
-  {
-    id: 'fast',
-    icon: 'zap',
-    title: l('Measured, not promised', 'Medido, não prometido'),
-    text: l(
-      'Every number on this site comes with the command, the machine and the date. Run it and compare.',
-      'Todo número deste site vem com o comando, a máquina e a data. Rode e compare.',
-    ),
-    href: '/metrics/',
-  },
-  {
-    id: 'anywhere',
-    icon: 'globe',
-    title: l('Runs where you deploy', 'Roda onde você publica'),
-    text: l(
-      'One `fetch` handler on Node.js, Bun, Deno, Fastly and Cloudflare Workers.',
-      'Um handler `fetch` no Node.js, Bun, Deno, Fastly e Cloudflare Workers.',
-    ),
-    href: '/framework/#runtimes',
-  },
-  {
-    id: 'small',
-    icon: 'package',
-    title: l('Small, open and yours', 'Pequeno, aberto e seu'),
-    text: l(
-      'A core with zero runtime dependencies, native ESM, MIT license and one version line. Install only the packages you use.',
-      'Um core sem dependências de runtime, ESM nativo, licença MIT e uma linha de versão. Instale só os pacotes que usar.',
-    ),
-    href: '/docs/api/',
-  },
-];
-
-/** Números da família: só fatos já medidos ou contados no repositório. */
-export const familyFacts: readonly Fact[] = [
-  { value: l('0', '0'), label: l('runtime dependencies in @tupik/core', 'dependências de runtime no @tupik/core') },
-  { value: l('18.3 kB', '18,3 kB'), label: l('@tupik/core, gzip', '@tupik/core, gzip') },
-  { value: l('6', '6'), label: l('runtimes verified', 'runtimes verificados') },
-  { value: l('1', '1'), label: l('CSS file for the whole UI', 'arquivo CSS para toda a UI') },
 ];

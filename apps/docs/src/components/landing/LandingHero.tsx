@@ -14,11 +14,13 @@ export interface LandingHeroProps {
   readonly secondary: LandingLink;
   readonly install: string;
   readonly note?: Localized;
+  /** Quiet links under the actions (repository, registry, templates). */
+  readonly links?: readonly LandingLink[];
   readonly layout?: 'center' | 'split';
   readonly children?: ComponentChildren;
 }
 
-function HeroCopy({ pill, title, accent, lead, primary, secondary, install, note }: Omit<LandingHeroProps, 'layout' | 'children'>) {
+function HeroCopy({ pill, title, accent, lead, primary, secondary, install, note, links }: Omit<LandingHeroProps, 'layout' | 'children'>) {
   return (
     <div class="landing-hero-copy">
       {pill && (
@@ -33,7 +35,7 @@ function HeroCopy({ pill, title, accent, lead, primary, secondary, install, note
         </a>
       )}
       <h1 class="display landing-title" id="hero-title">
-        <T en={title.en} pt={title.pt} />
+        <T en={title.en} pt={title.pt} />{' '}
         <span class="text-gradient">
           <T en={accent.en} pt={accent.pt} />
         </span>
@@ -51,6 +53,16 @@ function HeroCopy({ pill, title, accent, lead, primary, secondary, install, note
         </a>
       </div>
       <CodeSnippet code={install} label="terminal" class="landing-install" />
+      {links && links.length > 0 && (
+        <p class="landing-hero-links">
+          {links.map((link) => (
+            <a class="btn btn-link btn-sm" href={link.href} key={link.href}>
+              <T en={link.label.en} pt={link.label.pt} />
+              <Icon name="arrow-right" class="icon icon-sm" />
+            </a>
+          ))}
+        </p>
+      )}
       {note && (
         <p class="text-sm text-muted landing-note">
           <T en={note.en} pt={note.pt} />

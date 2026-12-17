@@ -4,6 +4,7 @@ import type { Localized } from '@site-data/i18n';
 import { OG_SIZE, ogImagePath } from '@site-data/og';
 import { absoluteUrl, canonicalUrl } from '@site-data/site';
 import { layoutOf, normalizePath } from './layout.js';
+import { pageJsonLd } from './structured-data.js';
 import { SITE_CSS_BASE } from './site-assets.js';
 import { ASSET_BASE, UI_STYLESHEETS } from './ui-asset-paths.js';
 
@@ -12,6 +13,10 @@ export interface PageHeadInput {
   readonly description: Localized;
   /** Canonical path, with a trailing slash (for example `/docs/security/`). */
   readonly path: string;
+  /** Extra structured data for this page, after the page graph every page gets. */
+  readonly jsonLd?: object | readonly object[];
+  /** `false` for a page search engines must skip (the 404): no canonical, no hreflang, `noindex`. */
+  readonly index?: boolean;
 }
 
 const THEME_COLOR = '#060b14';
@@ -64,7 +69,7 @@ const LANDING_STYLES: readonly string[] = [
 
 /** Page CSS loaded on top of each layout. */
 const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
-  '/': [...LANDING_STYLES, `${SITE_CSS_BASE}/hero-scene.css`],
+  '/': [...LANDING_STYLES, `${SITE_CSS_BASE}/hero-scene.css`, `${SITE_CSS_BASE}/home.css`],
   '/framework/': LANDING_STYLES,
   '/benchmarks/': [`${SITE_CSS_BASE}/benchmarks.css`],
   '/pages/': [...LANDING_STYLES, `${SITE_CSS_BASE}/pages-home.css`],
@@ -92,8 +97,29 @@ export function layoutStyles(path: string): readonly string[] {
   return layoutOf(path) === 'ui' ? UI_STYLES : DOCS_STYLES;
 }
 
-/** Per-page head: canonical, hreflang, Open Graph, Twitter and the bilingual data attributes. */
-export function pageHead({ title, description, path }: PageHeadInput): PageHead {
+const extraJsonLd = (extra: object | readonly object[] | undefined): readonly object[] =>
+  extra === undefined ? [] : Array.isArray(extra) ? (extra as readonly object[]) : [extra];
+
+/** Head of a page kept out of search engines: the bilingual attributes and `noindex`, with no canonical. */
+function hiddenHead({ title, description, path }: PageHeadInput): PageHead {
+  const pageStyles = pageStylesOf(normalizePath(path));
+  return {
+    description: description.en,
+    meta: [{ name: 'robots', content: 'noindex,follow' }],
+    htmlAttrs: {
+      'data-title-en': title.en,
+      'data-title-pt': title.pt,
+      'data-description-en': description.en,
+      'data-description-pt': description.pt,
+    },
+    ...(pageStyles.length > 0 ? { styles: pageStyles } : {}),
+  };
+}
+
+/** Per-page head: canonical, hreflang, Open Graph, Twitter, structured data and the bilingual data attributes. */
+export function pageHead(input: PageHeadInput): PageHead {
+  if (input.index === false) return hiddenHead(input);
+  const { title, description, path, jsonLd } = input;
   const canonical = canonicalUrl(path);
   const pageStyles = pageStylesOf(normalizePath(path));
   const image = absoluteUrl(ogImagePath(path));
@@ -105,6 +131,7 @@ export function pageHead({ title, description, path }: PageHeadInput): PageHead 
       { hreflang: 'pt-BR', href: `${canonical}?${LANG_QUERY_PARAM}=pt-BR` },
       { hreflang: 'x-default', href: canonical },
     ],
+    jsonLd: [pageJsonLd({ path, title: title.en, description: description.en, image }), ...extraJsonLd(jsonLd)],
     meta: [
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: SITE_NAME },

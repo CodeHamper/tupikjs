@@ -52,7 +52,7 @@
   animation-delay: var(--at);
 }
 .hero-scene__meta { margin: 0 0 0.35rem; color: var(--tk-fg-subtle); font-size: var(--tk-fs-xs); }
-.hero-scene__title { margin: 0 0 0.25rem; font-size: 1.05rem; }
+.hero-scene__title { margin: 0 0 0.25rem; font-size: 1.05rem; font-weight: 600; color: var(--tk-fg); }
 .hero-scene__body { margin: 0; color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); }
 
 @keyframes hero-scene-in {
