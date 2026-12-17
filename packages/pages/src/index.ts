@@ -54,6 +54,7 @@ export type {
   PageExtras,
   PageProps,
   Prerender,
+  PrerenderKey,
   StaticPage,
 } from './page.js';
 export { island, serializeProps, ISLAND_TAG } from './island.js';
@@ -324,7 +325,13 @@ export function createPages(options: PagesOptions): PagesModule {
     for (const { route, page } of group) {
       if (page.prerender !== undefined && page.prerender !== false) {
         const locale = localeOf.get(route)?.code;
-        prerender.push({ pattern: route.pattern, urlPattern: route.urlPattern, prerender: page.prerender, ...(locale === undefined ? {} : { locale }) });
+        prerender.push({
+          pattern: route.pattern,
+          urlPattern: route.urlPattern,
+          prerender: page.prerender,
+          ...(locale === undefined ? {} : { locale }),
+          ...(page.prerenderKey === undefined ? {} : { key: page.prerenderKey }),
+        });
       }
     }
   }

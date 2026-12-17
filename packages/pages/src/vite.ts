@@ -7,6 +7,8 @@ import { auditManifest, describeClassified } from './audit.js';
 import type { AuditRoute } from './audit.js';
 import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from './build-report.js';
 import type { PageBudgets, PageLinks } from './build-report.js';
+import { buildFingerprint, filesHash, isInside, openPrerenderCache } from './incremental.js';
+import type { PrerenderCache } from './incremental.js';
 import { clearLlms, llmsEntries, llmsFiles } from './llms.js';
 import type { PageAssets } from './render.js';
 import { toWebRequest, writeWebResponse } from './node-http.js';
@@ -16,9 +18,10 @@ import {
   clearPrerender,
   collectAuditRoutes,
   collectBuildFiles,
-  collectPrerenderPaths,
+  collectPrerenderEntries,
   hasNotFoundPage,
   htmlFilesLayout,
+  recordAuditRender,
   setAuditMode,
 } from './prerender-registry.js';
 import type { BuildFilePage, ClientManifest, StaticFile } from './prerender.js';
@@ -117,6 +120,25 @@ export interface TupikPagesOptions {
    * fails the build, naming the page. Default false: the pages are written exactly as without the option.
    */
   readonly preloadIslands?: boolean;
+  /**
+   * Reuse the prerendered pages of the last build that did not change. Default false: every page renders. `true`
+   * keeps the cache in `<outDir>/.tupik-cache`; a string is the cache folder, relative to the Vite root, for a CI
+   * that restores it between runs. The folder must be outside `<outDir>/client` and `<outDir>/server`.
+   *
+   * A page is reused only when all of this holds, and renders otherwise:
+   * - it declares `prerenderKey` (`definePage`), and the key is the one it had in the last build;
+   * - the fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file,
+   *   the version of `@tupik/pages`, the Node.js version and the base path;
+   * - the stored page is intact (its hash matches).
+   *
+   * So a change to any page, layout, component, option or content the bundle imports renders every page, and only
+   * data read from outside the bundle (a file read by a loader, a CMS, a database) is decided per page, by its key.
+   * What the key does not stand for is not seen: a page whose data changed under the same key keeps its old HTML.
+   * A path of `staticPaths`, `404.html` and the files generated after the pages are always produced again. A reused
+   * page is the same bytes as a rendered one in every other step of the build (`checkLinks`, `budgets`, the audit
+   * manifest, `preloadIslands`, `sitemap.xml`). To render everything, delete the cache folder.
+   */
+  readonly incremental?: boolean | string;
 }
 
 export interface AuditOptions {
@@ -186,6 +208,11 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   if (typeof prerenderConcurrency !== 'number' || !Number.isSafeInteger(prerenderConcurrency) || prerenderConcurrency < 1) {
     throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
   }
+
+  if (options.incremental !== undefined && typeof options.incremental !== 'boolean' && (typeof options.incremental !== 'string' || options.incremental === '')) {
+    throw new Error('tupik-pages: `incremental` must be true, false or the path of the cache folder');
+  }
+  const cacheDir = options.incremental === undefined || options.incremental === false ? undefined : options.incremental === true ? `${outDir}/.tupik-cache` : options.incremental;
 
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
   const failOnClassifiedIslandProps = options.audit?.failOnClassifiedIslandProps === true;
@@ -273,6 +300,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 preloadIslands: options.preloadIslands === true,
                 base,
                 staticSite: target === 'static',
+                root,
+                ...(cacheDir === undefined ? {} : { cacheDir: resolve(root, cacheDir) }),
               });
             }
           },
@@ -423,7 +452,14 @@ interface PrerenderSettings {
   readonly base: string;
   /** `target: 'static'`: refuse a page that needs a server, and remove the server bundle at the end. */
   readonly staticSite: boolean;
+  /** The Vite root. */
+  readonly root: string;
+  /** `incremental`: the folder that keeps the pages of the last build. */
+  readonly cacheDir?: string;
 }
+
+/** Thrown by an incremental build that cannot vouch for what it reused: the build runs again and renders every page. */
+class CacheNotTrusted extends Error {}
 
 /** The audit manifest, next to the client and server folders: it describes the site and is not part of it. */
 export const AUDIT_FILE = 'tupik-pages.json';
@@ -435,15 +471,86 @@ export const AUDIT_FILE = 'tupik-pages.json';
  */
 async function writePrerendered(out: string, settings: PrerenderSettings): Promise<void> {
   const { concurrency, log } = settings;
-  clearPrerender();
-  clearLlms();
-  // Before the import: `createPages` only keeps its routes for the audit while a build records.
-  setAuditMode('record');
-  try {
-    await prerenderAndAudit(out, settings, concurrency, log);
-  } finally {
-    setAuditMode('off');
+  const { cacheDir } = settings;
+  if (cacheDir !== undefined && (isInside(cacheDir, resolve(out, 'client')) || isInside(cacheDir, resolve(out, 'server')))) {
+    throw new Error('tupik-pages: the `incremental` cache folder must be outside the client and server folders of the build, which are emptied and published');
   }
+  const { cacheDir: _cacheDir, ...withoutCache } = settings;
+  const run = async (incremental: boolean): Promise<void> => {
+    clearPrerender();
+    clearLlms();
+    // Before the import: `createPages` only keeps its routes for the audit while a build records.
+    setAuditMode('record');
+    try {
+      await prerenderAndAudit(out, incremental ? settings : withoutCache, concurrency, log);
+    } finally {
+      setAuditMode('off');
+    }
+  };
+  try {
+    await run(true);
+  } catch (error) {
+    if (!(error instanceof CacheNotTrusted)) throw error;
+    log(`tupik-pages: incremental: ${error.message}; rendering every page`);
+    // The cache folder is left as it was: the next incremental build reads it again and decides again.
+    await run(false);
+  }
+}
+
+/** The pages of the last build an incremental build may reuse, and the fetch that answers with them. */
+interface Incremental {
+  readonly cache: PrerenderCache;
+  readonly fetch: (request: Request) => Promise<Response>;
+  /** How many pages were answered from the cache. */
+  reused: number;
+}
+
+/**
+ * Wraps the app for an incremental build: a path whose page declares a key is answered with the stored response of
+ * the last build when the key is the same, and its audit renders are recorded again, so every later step sees what
+ * a render would have given it. Any other path goes to the app; a keyed page that answers 200 HTML is stored.
+ */
+async function incrementalFetch(
+  entries: Awaited<ReturnType<typeof collectPrerenderEntries>>,
+  fetch: (request: Request) => Response | Promise<Response>,
+  cache: PrerenderCache,
+  origin: string,
+): Promise<Incremental> {
+  // By the URL the build requests: two paths with one URL are told apart by neither, so neither has a key.
+  const keyed = new Map<string, { readonly path: string; readonly key: string } | undefined>();
+  for (const entry of entries) {
+    const url = new URL(entry.path, origin).href;
+    const key = keyed.has(url) ? undefined : await entry.key?.();
+    keyed.set(url, key === undefined ? undefined : { path: entry.path, key });
+  }
+  const state: Incremental = {
+    cache,
+    reused: 0,
+    fetch: async (request) => {
+      const page = keyed.get(request.url);
+      if (page === undefined) return fetch(request);
+      const stored = await cache.reuse(page.path, page.key);
+      if (stored !== undefined) {
+        for (const render of stored.renders) recordAuditRender(render);
+        state.reused += 1;
+        // A copy over its own buffer: the type of a body does not take a view of a buffer that may be shared.
+        const body = new Uint8Array(stored.body.byteLength);
+        body.set(stored.body);
+        return new Response(body, { headers: { 'content-type': stored.contentType } });
+      }
+      const response = await fetch(request);
+      const contentType = response.headers.get('content-type') ?? '';
+      if (response.status !== 200 || !contentType.includes('text/html')) return response;
+      const body = new Uint8Array(await response.arrayBuffer());
+      // What the render of this page recorded for the audit: found by the path it rendered, as other pages render meanwhile.
+      const pathname = new URL(request.url).pathname;
+      const renders = auditRenders().filter((render) => render.path === pathname);
+      // A page that recorded no render is not one this build can replay: it is rendered every time.
+      if (renders.length > 0) await cache.store(page.path, page.key, { body, contentType, renders });
+      return new Response(body, { status: 200, headers: response.headers });
+    },
+  };
+  return state;
 }
 
 async function prerenderAndAudit(out: string, settings: PrerenderSettings, concurrency: number, log: (message: string) => void): Promise<void> {
@@ -451,7 +558,8 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const routes = collectAuditRoutes();
   // Before anything is rendered: a site that needs a server is not written as if it did not.
   if (settings.staticSite) assertStaticSite(routes);
-  const paths = await collectPrerenderPaths();
+  const entries = await collectPrerenderEntries();
+  const paths = entries.map((entry) => entry.path);
   const notFound = hasNotFoundPage();
   const layout = htmlFilesLayout();
   const client = resolve(out, 'client');
@@ -476,11 +584,20 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   }
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
+  let incremental: Incremental | undefined;
   if (paths.length > 0 || notFound) {
     if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
     // The output file of a path is known before it is rendered: a clash stops the build before anything is written.
     assertDistinctFiles(paths.map((path) => ({ path, file: outputFile(path, layout) })));
-    pages.push(...(await renderStaticEach((request) => handler.fetch(request), paths, { htmlFiles: layout, concurrency, write })));
+    const origin = 'http://localhost';
+    if (settings.cacheDir !== undefined) {
+      const fingerprint = await buildFingerprint({ root: settings.root, server: resolve(out, 'server'), client, base: settings.base });
+      const cache = await openPrerenderCache(settings.cacheDir, fingerprint);
+      if (cache.ignored !== undefined) log(`tupik-pages: incremental: the cache is not used (${cache.ignored}); rendering every page`);
+      incremental = await incrementalFetch(entries, (request) => handler.fetch(request), cache, origin);
+    }
+    const fetch = incremental?.fetch ?? ((request: Request) => handler.fetch(request));
+    pages.push(...(await renderStaticEach(fetch, paths, { origin, htmlFiles: layout, concurrency, write })));
     if (notFound) {
       const file = await renderNotFound((request) => handler.fetch(request));
       assertDistinctFiles([...pages, file]);
@@ -492,8 +609,15 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
   let llmsCount = 0;
+  let llmsHash: string | undefined;
   if (settings.llms) {
     const llms = llmsFiles(llmsEntries());
+    llmsHash = filesHash(llms);
+    // The llms files come from the collections this build created. A collection created only inside the loader of
+    // a reused page was not, so with the same bundle the files must be the ones of the last build.
+    if (incremental !== undefined && incremental.reused > 0 && incremental.cache.llms !== llmsHash) {
+      throw new CacheNotTrusted('the llms files differ from the last build, so a reused page may have skipped the collection that feeds them');
+    }
     assertDistinctFiles([...pages, ...extra, ...llms]);
     for (const file of llms) await write(file);
     llmsCount = llms.length;
@@ -505,6 +629,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   if (llmsCount > 0) log(`tupik-pages: wrote ${llmsCount} llms file${llmsCount === 1 ? '' : 's'}`);
   const count = pages.length + extra.length;
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
+  if (incremental !== undefined) log(`tupik-pages: incremental: reused ${incremental.reused} of ${paths.length} prerendered path${paths.length === 1 ? '' : 's'}`);
 
   const renders = auditRenders();
   const patterns = new Map(renders.map((render) => [render.path, render.pattern]));
@@ -529,6 +654,8 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   }
   const over = overBudget(measured, settings.budgets, routeOf);
   if (over.length > 0) throw new Error(`tupik-pages: over the budget (\`budgets\`, bytes not compressed):\n  ${over.join('\n  ')}`);
+  // Only a build that passed every check keeps its pages for the next one.
+  if (incremental !== undefined) await incremental.cache.commit(llmsHash);
   // Last, so a build that failed above keeps the bundle that explains it. The folder holds only this build's output.
   if (settings.staticSite) {
     await rm(resolve(out, 'server'), { recursive: true, force: true });

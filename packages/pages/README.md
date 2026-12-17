@@ -633,6 +633,9 @@ const pages = await renderStaticEach((request) => app.fetch(request), await coll
 });
 ```
 
+A large site whose data lives outside the bundle can skip the pages that did not change: see
+[Incremental builds](#incremental-builds-incremental).
+
 ## Static files and `404.html`
 
 `createPages({ staticPaths })` adds paths produced by ordinary app routes to the static build:
@@ -1330,6 +1333,7 @@ without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 | `budgets` | none | Most bytes one prerendered page may send: `{ html, css, js }` (see [Bytes per route](#bytes-per-route-and-budgets-budgets)). |
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 | `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
+| `incremental` | `false` | Reuse the prerendered pages of the last build whose `prerenderKey` did not change (see [Incremental builds](#incremental-builds-incremental)). |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`
@@ -1494,6 +1498,63 @@ tupik-pages: broken internal links (`checkLinks`):
 - Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
   writes no page. Without the option each file is written as soon as it is rendered.
 
+### Incremental builds (`incremental`)
+
+Off by default: every build renders every page. `tupikPages({ incremental: true })` keeps the pages of the last
+build and reuses the ones that declare a key that did not change, without running their loader:
+
+```tsx
+// src/pages/blog/[slug].tsx
+export default definePage({
+  access: 'public',
+  prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
+  // A string that changes whenever what this page shows changes: a revision, an updatedAt, a content hash.
+  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  props: Post,
+  load: (ctx) => cms.post(ctx.params.slug),
+  component: PostPage,
+});
+```
+
+```text
+tupik-pages: prerendered 1204 pages
+tupik-pages: incremental: reused 1198 of 1204 prerendered paths
+```
+
+A page is reused only when all of this holds; otherwise it renders:
+
+1. It declares `prerenderKey`, a string or a function of the parameter set (with i18n, `locale` is among them), and
+   the key is the one it had in the last build. A page without a key, or whose function returns `undefined`, always
+   renders. A path is never reused for its address alone.
+2. The fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file
+   found from the Vite root upwards, the version of `@tupik/pages`, the Node.js version and the base path.
+3. The stored page is intact: its hash matches the one written with it.
+
+What the fingerprint covers changes every page at once: the code of a page, a layout or a component, the options of
+`createPages`, the Markdown options of a collection (`smartypants`, callbacks, a highlighter) and any content the
+bundle imports. So content loaded with `import.meta.glob` is part of the bundle, and editing one Markdown file
+renders the whole site again. The key decides page by page only for data read from outside the bundle: a file the
+loader reads, a CMS, a database.
+
+- The key is all the build compares for that data. A page whose data changed under the same key keeps its old HTML:
+  the key must stand for everything the page shows, including lists of other entries (a home that lists the posts
+  needs a key made of all of them) and anything read from `process.env` or the clock while it renders. The
+  environment is not in the fingerprint: use one cache folder per environment when pages differ between them.
+- A dependency that changed without a change to the lock file (a linked folder, a project with no lock file) is not
+  seen. Delete the cache folder to render everything.
+- Always produced again: `staticPaths` files, `404.html`, `_redirects`, `_headers`, `sitemap.xml` and the llms
+  files. A reused page goes through every other step as a rendered one does, with the same bytes: `checkLinks`,
+  `budgets`, the bytes table, the audit manifest (its islands are replayed) and `preloadIslands`.
+- With `llms: true`, a build that reused a page and would write different llms files than the last one renders
+  everything again: a collection created inside the loader of a reused page would be missing from them. Declare
+  collections at module level.
+- The cache is `<outDir>/.tupik-cache` (an index and one file per stored page), outside `client`, so it is not
+  published. `incremental: '.cache/pages'` puts it elsewhere, relative to the Vite root, for a CI that restores a
+  folder between runs; a folder inside `<outDir>/client` or `<outDir>/server` is refused. Restore it only from a
+  build you trust: a stored page is written to the site as it is.
+- A cache that is missing, damaged, of another format or from another fingerprint is ignored with one log line, and
+  the build renders everything. A build that fails keeps the cache of the last one that passed.
+
 ## Deployment
 
 ### Static hosting (`target: 'static'`)
@@ -1549,7 +1610,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | --- | --- |
 | `createPages(options)` | Module of page routes plus `notFound`; `pages`, `root`, `assets`, `lang`, `title`, `document`, `dev`, `overlay`, `viewTransitions`, `prefetch`, `prefetchRules`, `formLimit`, `origins`, `schemaConverter`, `staticPaths`, `redirects`, `sitemap`, `i18n`, `trailingSlash`, `htmlFiles`, `htmlAttrs`, `head`, `headers`. |
 | `localePath(path, locale, i18n)` | Address of a path in a locale, for links and `hreflang`; `I18nOptions`. |
-| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `head`). |
+| `definePage(page)` / `isPage(v)` | Declare a page (`access` required; `load` requires `props`; optional `action`, `actions`, `cache`, `prerender`, `prerenderKey`, `head`). |
 | `defineLayout(C, { head? })` / `isLayout(v)` | Folder layout for `_layout.tsx`; receives `children` and `page`; optionally contributes head tags. |
 | `notFound()` / `actionError(errors, status?)` | Render `_404`; reject a form post with messages. |
 | `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |

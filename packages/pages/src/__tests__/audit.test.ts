@@ -240,8 +240,8 @@ describe('audit manifest', () => {
     const failed = await buildSite({ audit: { failOnClassifiedIslandProps: true } }, { app: site(leakyProfile) }).catch((error: unknown) => error);
 
     expect(failed).toBeInstanceOf(Error);
-    const { out, remove } = failedOut(failed);
-    built = { out, logs: [], remove };
+    built = { ...failedOut(failed), logs: [] };
+    const { out } = built;
     const message = (failed as Error).message;
     expect(message).toContain('tupik-pages: island props are public JSON in the HTML, and a classified field reaches one');
     expect(message).toContain('/profile (/pages/profile.tsx): island "Avatar" receives the pii field "email" as prop "label"');

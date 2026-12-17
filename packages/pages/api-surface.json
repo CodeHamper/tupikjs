@@ -46,6 +46,7 @@
     "Prefetch",
     "PrefetchRules",
     "Prerender",
+    "PrerenderKey",
     "PrerenderTarget",
     "RegisteredRoutes",
     "RenderOptions",

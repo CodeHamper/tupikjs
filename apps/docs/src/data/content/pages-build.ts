@@ -113,6 +113,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
         ['<code>checkLinks</code>', '0.7.0', '<code>false</code>', l('Fail the build, before any page is written, when an internal link or anchor of a prerendered page has no target.', 'Falha o build, antes de gravar qualquer página, quando um link interno ou âncora de uma página pré-renderizada não tem destino.')],
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
+        ['<code>incremental</code>', '0.10.0', '<code>false</code>', l('Reuse the prerendered pages of the last build whose <code>prerenderKey</code> did not change; <code>true</code> or the path of the cache folder.', 'Reaproveita as páginas pré-renderizadas do último build cujo <code>prerenderKey</code> não mudou; <code>true</code> ou o caminho da pasta de cache.')],
       ],
     ),
     p(
@@ -170,6 +171,73 @@ export const pagesBuildSections: readonly GuideSection[] = [
       l(
         '<code>version</code> stays <code>1</code> while fields are only added (<code>mode</code>, <code>cache</code> and <code>bytes</code> came in 0.10.0), so a reader must accept keys it does not know.',
         '<code>version</code> continua <code>1</code> enquanto os campos só são acrescentados (<code>mode</code>, <code>cache</code> e <code>bytes</code> vieram na 0.10.0), então quem lê precisa aceitar chaves que não conhece.',
+      ),
+    ),
+  ),
+  section(
+    l('Incremental builds', 'Build incremental'),
+    p(
+      'Off by default: every build renders every page. With <code>tupikPages({ incremental: true })</code> the build keeps the pages of the last one and reuses those that declare a key that did not change, without running their loader:',
+      'Desligado por padrão: todo build renderiza todas as páginas. Com <code>tupikPages({ incremental: true })</code> o build guarda as páginas do anterior e reaproveita as que declaram uma chave que não mudou, sem rodar o loader delas:',
+    ),
+    code(
+      `export default definePage({
+  access: 'public',
+  prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
+  // «Changes whenever what this page shows changes: a revision, an updatedAt, a content hash.|Muda sempre que o que a página mostra muda: uma revisão, um updatedAt, um hash do conteúdo.»
+  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  props: Post,
+  load: (ctx) => cms.post(ctx.params.slug),
+  component: PostPage,
+});`,
+      'src/pages/blog/[slug].tsx',
+    ),
+    p(
+      'A page is reused only when all three hold, and renders otherwise:',
+      'A página só é reaproveitada quando as três condições valem; senão, ela renderiza:',
+    ),
+    list(
+      l(
+        'It declares <code>prerenderKey</code> (a string, or a function of the parameter set) and the key is the one of the last build. A page without a key always renders; a path is never reused for its address alone.',
+        'Ela declara <code>prerenderKey</code> (uma string, ou uma função do conjunto de parâmetros) e a chave é a do último build. Página sem chave sempre renderiza; um caminho nunca é reaproveitado só pelo endereço.',
+      ),
+      l(
+        'The fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file, the version of <code>@tupik/pages</code>, the Node.js version and the base path.',
+        'A impressão digital do build é a mesma: todos os arquivos do bundle do servidor, o manifesto do cliente, o lock file, a versão do <code>@tupik/pages</code>, a versão do Node.js e o caminho base.',
+      ),
+      l(
+        'The stored page is intact: its hash matches the one written with it.',
+        'A página guardada está intacta: o hash dela confere com o que foi gravado junto.',
+      ),
+    ),
+    p(
+      'So a change to a page, a layout, a component, an option of <code>createPages</code>, the Markdown options of a collection or any content the bundle imports renders every page: content loaded with <code>import.meta.glob</code> is part of the bundle. The key decides page by page only for data read from outside the bundle, such as a file the loader reads, a CMS or a database.',
+      'Então mudar uma página, um layout, um componente, uma opção do <code>createPages</code>, as opções de Markdown de uma coleção ou qualquer conteúdo que o bundle importa renderiza todas as páginas: conteúdo carregado com <code>import.meta.glob</code> faz parte do bundle. A chave decide página a página só para dado lido de fora do bundle, como um arquivo que o loader lê, um CMS ou um banco.',
+    ),
+    list(
+      l(
+        'The key is all the build compares for that data: a page whose data changed under the same key keeps its old HTML. It must stand for everything the page shows, including lists of other entries and anything read from <code>process.env</code> or the clock. The environment is not in the fingerprint: use one cache folder per environment.',
+        'A chave é tudo o que o build compara para esse dado: a página cujo dado mudou sob a mesma chave fica com o HTML antigo. Ela precisa representar tudo o que a página mostra, inclusive listas de outras entradas e o que vier de <code>process.env</code> ou do relógio. O ambiente não entra na impressão digital: use uma pasta de cache por ambiente.',
+      ),
+      l(
+        'A dependency that changed without a change to the lock file is not seen. Delete the cache folder to render everything.',
+        'Dependência que mudou sem mudar o lock file não é percebida. Apague a pasta de cache para renderizar tudo.',
+      ),
+      l(
+        'Always produced again: <code>staticPaths</code> files, <code>404.html</code>, <code>_redirects</code>, <code>_headers</code>, <code>sitemap.xml</code> and the llms files. A reused page goes through <code>checkLinks</code>, <code>budgets</code>, the route report and <code>preloadIslands</code> with the same bytes as a rendered one.',
+        'Sempre gerados de novo: arquivos de <code>staticPaths</code>, <code>404.html</code>, <code>_redirects</code>, <code>_headers</code>, <code>sitemap.xml</code> e os arquivos llms. A página reaproveitada passa por <code>checkLinks</code>, <code>budgets</code>, o relatório de rotas e <code>preloadIslands</code> com os mesmos bytes de uma renderizada.',
+      ),
+      l(
+        'With <code>llms: true</code>, a build that reused a page and would write different llms files renders everything again. Declare collections at module level, not inside a loader.',
+        'Com <code>llms: true</code>, o build que reaproveitou uma página e gravaria arquivos llms diferentes renderiza tudo de novo. Declare as coleções no nível do módulo, não dentro de um loader.',
+      ),
+      l(
+        'The cache is <code>dist/.tupik-cache</code>, outside <code>client</code>, so it is not published; <code>incremental: \'.cache/pages\'</code> moves it, for a CI that restores a folder between runs. Restore it only from a build you trust: a stored page is written to the site as it is.',
+        'O cache fica em <code>dist/.tupik-cache</code>, fora de <code>client</code>, então não é publicado; <code>incremental: \'.cache/pages\'</code> muda o lugar, para um CI que restaura uma pasta entre execuções. Restaure só de um build em que você confia: a página guardada vai para o site como está.',
+      ),
+      l(
+        'A cache that is missing, damaged or from another fingerprint is ignored with one log line and the build renders everything. A build that fails keeps the cache of the last one that passed.',
+        'Cache ausente, danificado ou de outra impressão digital é ignorado com uma linha de log e o build renderiza tudo. O build que falha mantém o cache do último que passou.',
       ),
     ),
   ),
