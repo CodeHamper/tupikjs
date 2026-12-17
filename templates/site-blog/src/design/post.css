@@ -1,0 +1,77 @@
+/* The post page (header, byline, article, table of contents, share row, author, older and newer posts) and the about page. */
+@layer tk.components {
+  /* ---------- post page ---------- */
+  .bl-post-head { position: relative; isolation: isolate; overflow: hidden; }
+  .bl-post-head::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(50% 90% at 10% 0%, var(--bl-soft), transparent 70%);
+    pointer-events: none;
+  }
+  .bl-post-head .display { font-size: clamp(2.25rem, 1.4rem + 3.6vw, 3.75rem); }
+  .bl-byline {
+    padding-block: 1rem;
+    border-block: 1px solid var(--tk-border);
+  }
+  .bl-byline .avatar,
+  .bl-author .avatar { font-family: var(--tk-font-serif); }
+  .bl-article { font-feature-settings: 'kern', 'liga'; }
+  .bl-article h2,
+  .bl-article h3 { font-family: var(--tk-font-serif); font-weight: 600; }
+  .bl-article h2 { padding-top: 1.25em; border-top: 1px solid var(--tk-border); }
+  .bl-article blockquote { font-family: var(--tk-font-serif); }
+  .bl-toc {
+    padding: 0.25rem 0 0.25rem 1rem;
+    border-left: 1px solid var(--tk-border);
+  }
+  .bl-toc .menu-label {
+    font-family: var(--tk-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .bl-toc .menu-item { position: relative; }
+  .bl-toc .menu-item:hover,
+  .bl-toc .menu-item:focus-visible { color: var(--tk-primary); }
+  .bl-toc .menu-item::before {
+    content: '';
+    position: absolute;
+    inset: 0.4rem auto 0.4rem calc(-1rem - 1px);
+    width: 2px;
+    background: var(--bl-accent);
+    opacity: 0;
+    transition: opacity var(--tk-duration) var(--tk-ease-out);
+  }
+  .bl-toc .menu-item:hover::before,
+  .bl-toc .menu-item:focus-visible::before { opacity: 1; }
+  .bl-share {
+    padding-block: 0.75rem;
+    border-block: 1px solid var(--tk-border);
+  }
+  .bl-author {
+    border-radius: var(--tk-radius-2xl);
+    border-color: var(--bl-line);
+    background: linear-gradient(160deg, var(--bl-soft), transparent 60%), var(--tk-surface);
+  }
+  .bl-author .person-name { font-family: var(--tk-font-serif); font-size: var(--tk-fs-xl); font-weight: 600; }
+  .bl-pager { border-radius: var(--tk-radius-xl); }
+  .bl-pager:hover { border-color: var(--bl-line); }
+  .bl-pager .title { font-size: var(--tk-fs-lg); }
+  .bl-pager-label {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tk-fg-subtle);
+  }
+  .bl-pager[data-side='newer'] .card-body { align-items: flex-end; text-align: right; }
+
+  /* ---------- about ---------- */
+  .bl-people .card {
+    border-radius: var(--tk-radius-2xl);
+    background: linear-gradient(170deg, var(--bl-soft), transparent 50%), var(--tk-surface);
+  }
+  .bl-people .person-name { font-family: var(--tk-font-serif); font-size: var(--tk-fs-lg); font-weight: 600; }
+  .bl-people .avatar { font-family: var(--tk-font-serif); }
+}

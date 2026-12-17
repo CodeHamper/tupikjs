@@ -1,0 +1,107 @@
+/* The reading layout: ruled sidebar, article header, tables, table of contents and the previous and next cards. */
+@layer tk.components {
+  /* ---------- reading layout ---------- */
+  .dc-sidebar { top: 5rem; }
+  .dc-sidebar .sidebar-section,
+  .dc-sidebar-mobile .sidebar-section { position: relative; display: grid; gap: 0.125rem; }
+  .dc-nav .sidebar-label {
+    font-family: var(--tk-font-mono);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .dc-nav .sidebar-link {
+    margin-left: 0.6rem;
+    padding-left: 0.85rem;
+    border-left: 1px solid var(--tk-border);
+    border-radius: 0 var(--tk-radius-md) var(--tk-radius-md) 0;
+  }
+  .dc-nav .sidebar-link:hover { border-left-color: var(--tk-border-strong); }
+  .dc-nav .sidebar-link[aria-current='page'] {
+    color: var(--tk-primary);
+    font-weight: 600;
+    background: linear-gradient(90deg, var(--dc-soft), transparent);
+    border-left: 2px solid var(--dc-accent);
+    padding-left: calc(0.85rem - 1px);
+    box-shadow: none;
+  }
+  .dc-sidebar-mobile { border-radius: var(--tk-radius-xl); }
+
+  .dc-article-head {
+    position: relative;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--tk-border);
+  }
+  .dc-article-head::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 4rem;
+    height: 2px;
+    background: var(--dc-accent);
+  }
+  .dc-article-head .headline { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); line-height: 1.08; }
+  .dc-article-head .dc-label a { color: inherit; text-underline-offset: 0.25em; }
+  .dc-article-head .dc-label a:hover { color: var(--tk-primary); }
+  .dc-prose h2 {
+    padding-top: 1.25em;
+    border-top: 1px solid var(--tk-border);
+  }
+  .dc-prose .code-block { border: 1px solid color-mix(in oklch, var(--tk-on-inverse) 12%, transparent); }
+  /* A wide table scrolls inside its own frame instead of being cut by the column. */
+  .dc-prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--tk-border);
+    border-radius: var(--tk-radius-lg);
+  }
+  .dc-prose td:first-child code { overflow-wrap: normal; white-space: nowrap; }
+  .dc-prose th {
+    font-family: var(--tk-font-mono);
+    font-size: 0.8em;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--tk-fg-muted);
+    background: var(--tk-surface-2);
+  }
+
+  .dc-toc { top: 5rem; }
+  .dc-toc nav {
+    padding-left: 1rem;
+    border-left: 1px solid var(--tk-border);
+  }
+  .dc-toc .menu-label {
+    font-family: var(--tk-font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .dc-toc .menu-item { position: relative; color: var(--tk-fg-muted); }
+  .dc-toc .menu-item:hover,
+  .dc-toc .menu-item:focus-visible { color: var(--tk-primary); }
+  .dc-toc .menu-item::before {
+    content: '';
+    position: absolute;
+    inset: 0.35rem auto 0.35rem calc(-1rem - 1px);
+    width: 2px;
+    background: var(--dc-accent);
+    opacity: 0;
+    transition: opacity var(--tk-duration) var(--tk-ease-out);
+  }
+  .dc-toc .menu-item:hover::before,
+  .dc-toc .menu-item:focus-visible::before { opacity: 1; }
+
+  /* Previous and next: the direction in mono, the title large, the next page aligned to the end. */
+  .dc-pager { border-radius: var(--tk-radius-xl); transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration-slow) var(--tk-ease-out); }
+  .dc-pager:hover,
+  .dc-pager:focus-visible { border-color: var(--dc-line); box-shadow: var(--tk-shadow-md), var(--tk-shadow-inset); }
+  .dc-pager .dc-label { transition: color var(--tk-duration) var(--tk-ease-out); }
+  .dc-pager:hover .dc-label { color: var(--tk-primary); }
+  .dc-pager .font-semibold { font-size: var(--tk-fs-lg); letter-spacing: -0.015em; }
+  .dc-pager[data-direction='next'] .card-body { align-items: flex-end; text-align: right; }
+
+  /* ---------- not found ---------- */
+  .dc-notfound { position: relative; isolation: isolate; overflow: hidden; }
+}

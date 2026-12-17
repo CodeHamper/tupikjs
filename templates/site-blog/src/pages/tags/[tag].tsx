@@ -22,13 +22,13 @@ export default definePage({
   head: (page) => ({ description: `Posts tagged ${page.tag}.`, canonical: SITE.origin + '/tags/' + page.tag }),
   component: (page) => (
     <Layout current="/">
-      <section class="section-sm">
+      <section class="section-sm bl-masthead">
         <div class="container stack stack-lg">
           <nav class="breadcrumb" aria-label="Breadcrumb">
             <a href="/">Posts</a>
             <span aria-current="page">#{page.tag}</span>
           </nav>
-          <div class="stack stack-sm">
+          <div class="stack stack-sm bl-masthead-head">
             <span class="eyebrow">Tag</span>
             <h1 class="display">{page.tag}</h1>
             <p class="lead">
@@ -38,7 +38,7 @@ export default definePage({
         </div>
       </section>
       <section class="section">
-        <div class="container grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div class="container bl-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {page.posts.map((post) => (
             <PostCard key={post.slug} post={post} />
           ))}

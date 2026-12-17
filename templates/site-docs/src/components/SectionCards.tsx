@@ -8,7 +8,7 @@ export function SectionCards({ groups }: { readonly groups: readonly NavGroup[] 
       {groups.map((group) => {
         const id = 'section-' + group.section.toLowerCase().replace(/\s+/g, '-');
         return (
-          <section key={group.section} class="card" aria-labelledby={id}>
+          <section key={group.section} class="card dc-section" aria-labelledby={id}>
             <div class="card-body stack stack-sm">
               <span class="eyebrow">{group.pages.length} pages</span>
               <h2 class="title" id={id}>

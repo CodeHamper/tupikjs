@@ -13,7 +13,7 @@ export function Layout({ current, children }: { readonly current: string; readon
       </a>
       <AnnouncementBar />
       <Navbar brand={SITE.name} links={NAV_LINKS} current={current} />
-      <main id="content">{children}</main>
+      <main id="content" class="lp">{children}</main>
       <Footer brand={SITE.name} tagline={SITE.tagline} groups={FOOTER_GROUPS} />
     </>
   );

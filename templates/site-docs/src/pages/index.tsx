@@ -11,9 +11,10 @@ export default definePage({
   head: { canonical: SITE.origin + '/' },
   component: () => (
     <Layout>
-      <section class="section">
+      <section class="section dc-home">
+        <div class="dc-backdrop" aria-hidden="true" />
         <div class="container stack stack-xl">
-          <header class="stack stack-sm max-w-3xl">
+          <header class="stack stack-sm dc-hero">
             <span class="eyebrow">Documentation</span>
             <h1 class="display">Pages that render on the server, with JavaScript only where a page needs it.</h1>
             <p class="lead">
@@ -29,11 +30,11 @@ export default definePage({
               </a>
             </div>
           </header>
-          <div class="stack stack-sm">
+          <div class="stack dc-block">
             <h2 class="headline">Quick start</h2>
             <QuickStart />
           </div>
-          <div class="stack stack-sm">
+          <div class="stack dc-block">
             <h2 class="headline">Browse the docs</h2>
             <SectionCards groups={navGroups()} />
           </div>

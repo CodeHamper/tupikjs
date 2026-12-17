@@ -8,7 +8,7 @@ interface SidebarProps {
 
 function NavList({ groups, current }: SidebarProps) {
   return (
-    <nav class="stack stack-lg" aria-label="Sections">
+    <nav class="stack stack-lg dc-nav" aria-label="Sections">
       {groups.map((group) => (
         <div key={group.section} class="sidebar-section">
           <p class="sidebar-label">{group.section}</p>
@@ -27,13 +27,13 @@ function NavList({ groups, current }: SidebarProps) {
 export function Sidebar({ groups, current }: SidebarProps) {
   return (
     <>
-      <details class="card card-muted card-compact lg:hidden">
+      <details class="card card-muted card-compact lg:hidden dc-sidebar-mobile">
         <summary class="btn btn-block">Browse the docs</summary>
         <div class="card-body">
           <NavList groups={groups} current={current} />
         </div>
       </details>
-      <aside class="hidden lg:block lg:sticky top-0 lg:self-start" aria-label="Documentation">
+      <aside class="hidden lg:block lg:sticky lg:self-start dc-sidebar" aria-label="Documentation">
         <NavList groups={groups} current={current} />
       </aside>
     </>

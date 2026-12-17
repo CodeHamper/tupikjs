@@ -15,7 +15,7 @@ interface FooterProps {
 /** Brand block, one column per group, and the copyright line. The grid widens to fit the groups. */
 export function Footer({ brand, tagline, groups }: FooterProps) {
   return (
-    <footer class="footer">
+    <footer class="footer lp-footer">
       <div class="container footer-grid" style={{ '--cols': String(groups.length) }}>
         <div class="footer-brand">
           <a class="navbar-brand" href="/">

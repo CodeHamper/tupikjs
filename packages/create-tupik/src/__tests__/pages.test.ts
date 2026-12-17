@@ -197,6 +197,19 @@ describe('pages starter sources', () => {
     expect(files['src/styles.ts']).toContain("'@tupik/ui-blocks/css'");
   });
 
+  it.each(PAGES_THEMES)('%s: ships its design stylesheets, loaded after Tupik UI and kept in the components layer', (theme) => {
+    const files = renderPages(theme, 'demo');
+    const sheets = Object.keys(files).filter((path) => path.startsWith('src/design/') && path.endsWith('.css'));
+    expect(sheets.length).toBeGreaterThan(0);
+    const styles = files['src/styles.ts'] ?? '';
+    for (const path of sheets) {
+      const line = `import './${path.slice('src/'.length)}';`;
+      expect(styles, path).toContain(line);
+      expect(styles.indexOf(line), path).toBeGreaterThan(styles.indexOf("'@tupik/ui-blocks/css'"));
+      expect(files[path], path).toContain('@layer tk.components {');
+    }
+  });
+
   it('puts the project name in the brand', () => {
     expect(renderPages('landing', 'my-cool-site')['src/config.ts']).toContain('name: "My Cool Site"');
   });

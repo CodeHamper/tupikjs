@@ -12,9 +12,9 @@ export default definePage({
     const [latest, ...older] = listPosts();
     return (
       <Layout current="/">
-        <section class="section-sm">
+        <section class="section-sm bl-masthead">
           <div class="container stack stack-lg">
-            <div class="stack stack-sm max-w-3xl">
+            <div class="stack stack-sm bl-masthead-head" data-motion="fade-up">
               <span class="eyebrow">Blog</span>
               <h1 class="display">Notes on building for the web</h1>
               <p class="lead">Short essays on speed, privacy and writing, from the two people who ship this site.</p>
@@ -24,11 +24,11 @@ export default definePage({
         </section>
         <section class="section">
           <div class="container stack stack-lg">
-            <div class="cluster cluster-between">
+            <div class="cluster cluster-between bl-section-head">
               <h2 class="headline">More posts</h2>
               <TagBadges tags={allTags()} />
             </div>
-            <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div class="bl-grid grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {older.map((post) => (
                 <PostCard key={post.slug} post={post} />
               ))}

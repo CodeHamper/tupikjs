@@ -5,7 +5,8 @@ export default definePage({
   access: 'public',
   component: () => (
     <Layout>
-      <section class="section">
+      <section class="section dc-notfound">
+        <div class="dc-backdrop" aria-hidden="true" />
         <div class="container container-narrow stack stack-lg">
           <span class="eyebrow">Error 404</span>
           <h1 class="display">This page is not in the docs.</h1>

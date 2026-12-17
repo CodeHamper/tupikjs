@@ -1,0 +1,132 @@
+/* The look of the dashboard theme, on top of Tupik UI: a tinted sidebar with a marked current page, a ruled page
+   header, indicators in one divided panel, rounded panels and a framed sign-in on a grid backdrop. Colors come only
+   from the --tk-* tokens, so the light and dark themes and any data-brand preset keep working. Lives in the
+   components layer: the utility classes still win. */
+@layer tk.components {
+  :root {
+    --db-accent: var(--tk-primary);
+    --db-soft: color-mix(in oklch, var(--tk-primary) 10%, transparent);
+    --db-line: color-mix(in oklch, var(--tk-primary) 32%, transparent);
+    --db-glow: color-mix(in oklch, var(--tk-brand-400) 24%, transparent);
+  }
+
+  /* ---------- sidebar (also inside the mobile drawer) ---------- */
+  .db-app .sidebar { background: linear-gradient(180deg, var(--db-soft), transparent 20rem), var(--tk-surface); }
+  .sidebar-brand { letter-spacing: -0.02em; }
+  .sidebar-label {
+    font-family: var(--tk-font-mono);
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .sidebar-link { position: relative; }
+  .sidebar-link[aria-current='page'] {
+    color: var(--tk-primary);
+    background: linear-gradient(90deg, var(--db-soft), transparent 85%), var(--tk-surface);
+    box-shadow: inset 0 0 0 1px var(--db-line);
+  }
+  .sidebar-link[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    inset: 0.5rem auto 0.5rem -0.875rem;
+    width: 3px;
+    border-radius: 0 var(--tk-radius-full) var(--tk-radius-full) 0;
+    background: var(--db-accent);
+  }
+  .sidebar-link .badge { margin-left: auto; font-family: var(--tk-font-mono); border-radius: var(--tk-radius-full); }
+  .sidebar-footer .card {
+    border-color: var(--db-line);
+    border-radius: var(--tk-radius-xl);
+    background: linear-gradient(160deg, var(--db-soft), transparent 70%), var(--tk-surface);
+  }
+
+  /* ---------- top bar ---------- */
+  .db-app .topbar .search { border-radius: var(--tk-radius-full); }
+
+  /* ---------- content backdrop: a faint glow behind the page header ---------- */
+  .db-app .app-main { position: relative; isolation: isolate; }
+  .db-app .app-main::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 22rem;
+    background:
+      radial-gradient(45% 80% at 12% 0%, var(--db-glow), transparent 70%),
+      radial-gradient(35% 70% at 90% 0%, color-mix(in oklch, var(--tk-accent-300) 12%, transparent), transparent 70%);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  /* ---------- page header: large title over a rule with an accent segment ---------- */
+  .db-app .page-header {
+    position: relative;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--tk-border);
+  }
+  .db-app .page-header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 4rem;
+    height: 2px;
+    background: var(--db-accent);
+  }
+  .db-app .page-title { font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.375rem); line-height: 1.1; letter-spacing: -0.035em; }
+  .db-app .page-description { margin-top: 0.5rem; font-size: var(--tk-fs-base); }
+
+  /* ---------- indicators: one panel, a tick above each label, figures in mono ---------- */
+  .db-app .stat-group {
+    border-radius: var(--tk-radius-2xl);
+    box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset);
+  }
+  .db-app .stat-group > .stat {
+    gap: 0.5rem;
+    padding: clamp(1.1rem, 2vw, 1.6rem);
+    background: linear-gradient(180deg, var(--tk-surface), color-mix(in oklch, var(--tk-surface) 75%, var(--tk-canvas)));
+  }
+  .db-app .stat-group > .stat::before {
+    content: '';
+    width: 1.75rem;
+    height: 2px;
+    border-radius: var(--tk-radius-full);
+    background: var(--db-accent);
+  }
+  .db-app .stat-label {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .db-app .stat-value {
+    font-family: var(--tk-font-mono);
+    font-size: clamp(1.375rem, 1.15rem + 0.6vw, 1.625rem);
+    letter-spacing: -0.06em;
+  }
+
+  /* ---------- panels ---------- */
+  .db-app .app-content .card { border-radius: var(--tk-radius-2xl); }
+  .db-app .app-content .card > .card-header {
+    background: linear-gradient(180deg, color-mix(in oklch, var(--tk-surface-2) 55%, transparent), transparent);
+    border-radius: calc(var(--tk-radius-2xl) - 1px) calc(var(--tk-radius-2xl) - 1px) 0 0;
+  }
+  .db-app .app-content .card > .card-header .card-title { letter-spacing: -0.02em; }
+  .db-app .app-content section.card { transition: border-color var(--tk-duration) var(--tk-ease-out); }
+  .db-app .app-content section.card:hover { border-color: var(--tk-border-strong); }
+  .db-app .app-content .alert { border-radius: var(--tk-radius-xl); }
+  .db-app .app-content .table th {
+    font-family: var(--tk-font-mono);
+    font-size: var(--tk-fs-xs);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .db-app .app-content > footer {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--tk-border);
+  }
+  .db-app .app-content > footer a { color: inherit; text-decoration: none; }
+  .db-app .app-content > footer a:hover { color: var(--tk-primary); }
+}

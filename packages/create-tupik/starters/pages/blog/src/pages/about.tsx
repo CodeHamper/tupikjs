@@ -10,9 +10,9 @@ export default definePage({
   head: { description: 'Who writes these notes and why.', canonical: SITE.origin + '/about' },
   component: () => (
     <Layout current="/about">
-      <section class="section-sm">
+      <section class="section-sm bl-masthead">
         <div class="container container-narrow stack stack-lg">
-          <div class="stack stack-sm">
+          <div class="stack stack-sm bl-masthead-head">
             <span class="eyebrow">About</span>
             <h1 class="display">The people behind the notes</h1>
             <p class="lead">A small team that writes about the parts of the web most readers never see: how pages load, what they store and how they read.</p>
@@ -20,7 +20,7 @@ export default definePage({
           <div class="prose">
             <p>Every post is written for one reader who has a deadline and a slow connection. We keep the pages light, measure them before we publish and say so when a number is an estimate.</p>
           </div>
-          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div class="bl-people grid grid-cols-1 gap-6 md:grid-cols-2">
             {Object.values(AUTHORS).map((author) => (
               <section key={author.name} class="card card-compact">
                 <div class="card-body stack stack-sm">

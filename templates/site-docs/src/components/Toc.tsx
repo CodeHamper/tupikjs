@@ -5,7 +5,7 @@ export function Toc({ items }: { readonly items: readonly MarkdownHeading[] }) {
   const headings = items.filter((item) => item.depth >= 2 && item.depth <= 3);
   if (headings.length === 0) return null;
   return (
-    <aside class="hidden xl:block xl:sticky top-0 xl:self-start" aria-label="On this page">
+    <aside class="hidden xl:block xl:sticky xl:self-start dc-toc" aria-label="On this page">
       <nav class="stack stack-sm" aria-label="On this page">
         <p class="menu-label">On this page</p>
         <div class="menu">

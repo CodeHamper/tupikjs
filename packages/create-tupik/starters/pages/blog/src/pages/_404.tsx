@@ -5,9 +5,9 @@ export default definePage({
   access: 'public',
   component: () => (
     <Layout current="/">
-      <section class="section">
+      <section class="section bl-masthead">
         <div class="container container-narrow stack stack-lg">
-          <div class="stack stack-sm">
+          <div class="stack stack-sm bl-masthead-head">
             <span class="eyebrow">404</span>
             <h1 class="display">This page is not here</h1>
             <p class="lead">The link may be old, or the post may still be a draft.</p>

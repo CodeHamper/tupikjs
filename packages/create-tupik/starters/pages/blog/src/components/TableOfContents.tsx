@@ -8,7 +8,7 @@ interface TocItem {
 export function TableOfContents({ items }: { readonly items: readonly TocItem[] }) {
   if (items.length === 0) return null;
   return (
-    <nav class="menu" aria-label="In this article">
+    <nav class="menu bl-toc" aria-label="In this article">
       <p class="menu-label">In this article</p>
       {items.map((item) => (
         <a key={item.id} class={item.depth === 3 ? 'menu-item text-sm text-muted' : 'menu-item'} href={'#' + item.id}>

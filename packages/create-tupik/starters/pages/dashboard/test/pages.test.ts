@@ -24,6 +24,13 @@ describe('dashboard', () => {
     expect(html).toContain('<tk-chart');
   });
 
+  it('keeps the hooks the theme stylesheets style', async () => {
+    const overview = await (await makeApp().fetch(new Request('http://localhost/', { headers: SESSION }))).text();
+    expect(overview).toContain('app-shell db-app');
+    const signInPage = await (await makeApp().fetch(new Request('http://localhost/sign-in'))).text();
+    for (const hook of ['db-auth', 'db-backdrop', 'db-stage']) expect(signInPage, hook).toContain(hook);
+  });
+
   it('renders the invoice table island with its data', async () => {
     const html = await (await makeApp().fetch(new Request('http://localhost/invoices', { headers: SESSION }))).text();
     expect(html).toContain('data-island="InvoiceTable"');

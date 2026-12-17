@@ -16,7 +16,7 @@ export function ShareLinks({ url, title }: ShareLinksProps) {
     { label: 'Send by mail', href: `mailto:?subject=${encodedTitle}&body=${encodedUrl}` },
   ];
   return (
-    <section class="cluster cluster-between" aria-label="Share this post">
+    <section class="cluster cluster-between bl-share" aria-label="Share this post">
       <div class="cluster">
         {links.map((link) => (
           <a key={link.label} class="btn btn-ghost btn-sm" href={link.href} rel="noopener noreferrer" target={link.href.startsWith('mailto:') ? undefined : '_blank'}>

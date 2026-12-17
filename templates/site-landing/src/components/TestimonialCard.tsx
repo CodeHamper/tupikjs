@@ -6,7 +6,7 @@ const STARS = [1, 2, 3, 4, 5];
 /** A quote from a customer, with five stars and the person's initials. */
 export function TestimonialCard({ testimonial }: { readonly testimonial: Testimonial }) {
   return (
-    <figure class="card testimonial">
+    <figure class="card testimonial lp-quote">
       <div class="stars" role="img" aria-label="5 stars">
         {STARS.map((star) => (
           <Icon key={star} name="star" size="fill" />

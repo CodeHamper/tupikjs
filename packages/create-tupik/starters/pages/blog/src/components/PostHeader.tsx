@@ -25,7 +25,7 @@ export function PostHeader({ title, description, tags, date, readingMinutes, aut
         <h1 class="display">{title}</h1>
         <p class="lead">{description}</p>
       </div>
-      <div class="cluster cluster-between">
+      <div class="cluster cluster-between bl-byline">
         <div class="person">
           <span class="avatar">{authorName.slice(0, 1)}</span>
           <span>
