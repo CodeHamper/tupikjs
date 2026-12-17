@@ -126,12 +126,12 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            Errors have no class of their own: mark the control with \`aria-invalid="true"\` and link the message with \`aria-describedby\`. The border turns red and screen readers announce the problem.
+            Errors have no class of their own: mark the control with \`aria-invalid="true"\` and link the message with \`aria-describedby\`. The border turns red and screen readers announce the problem. Native \`:user-invalid\` gets the same border, and the message element can use \`.field-error\` or the \`[data-field-error]\` / \`[data-error-for]\` markers created by \`enhanceForms()\`.
 
             \`disabled\` fades and blocks the field; \`readonly\` keeps the value selectable and copyable, on a neutral background. Use \`readonly\` for data people need to read, such as a payment link.
             `,
             `
-            O erro não usa classe: marque o controle com \`aria-invalid="true"\` e ligue a mensagem com \`aria-describedby\`. A borda fica vermelha e leitores de tela anunciam o problema.
+            O erro não usa classe: marque o controle com \`aria-invalid="true"\` e ligue a mensagem com \`aria-describedby\`. A borda fica vermelha e leitores de tela anunciam o problema. O \`:user-invalid\` nativo ganha a mesma borda, e o elemento de mensagem aceita \`.field-error\` ou os marcadores \`[data-field-error]\` / \`[data-error-for]\` criados pelo \`enhanceForms()\`.
 
             \`disabled\` esmaece e bloqueia; \`readonly\` mantém o valor selecionável e copiável, com fundo neutro. Use \`readonly\` para dados que a pessoa precisa ler, como um link de pagamento.
             `,

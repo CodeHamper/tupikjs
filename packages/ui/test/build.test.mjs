@@ -81,6 +81,20 @@ describe('@tupik/ui build', () => {
     expect(out.min.length).toBeLessThan(260 * 1024);
   });
 
+  it('ships readable prose defaults (18px, line-height 1.7, 68ch measure)', () => {
+    expect(out.tokens).toContain('--tk-measure: 68ch;');
+    expect(out.css).toMatch(/\.prose\s*\{[^}]*max-width:\s*var\(--tk-measure\);[^}]*font-size:\s*var\(--prose-fs,\s*1\.125rem\);[^}]*line-height:\s*1\.7;/);
+    expect(out.css).toMatch(/\.prose\s+p\s*\{\s*text-wrap:\s*pretty;\s*\}/);
+    expect(out.css).toMatch(/\.prose\s+:is\(h2, h3, h4\)\s*\{[^}]*text-wrap:\s*balance;/);
+  });
+
+  it('styles the form error state emitted by enhanceForms (aria-invalid and data-field-error)', () => {
+    expect(out.css).toContain('.field-error, [data-field-error], [data-error-for]');
+    expect(out.css).toContain('.field-error:empty, [data-field-error]:empty, [data-error-for]:empty { display: none; }');
+    expect(out.css).toContain('.select[aria-invalid="true"]:focus');
+    expect(out.css).toMatch(/\.input:user-invalid, \.select:user-invalid, \.textarea:user-invalid \{ --input-border: var\(--tk-danger\); \}/);
+  });
+
   it('neutralizes every global animation under prefers-reduced-motion', () => {
     expect(out.css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, ::before, ::after \{[^}]*animation-duration: 0\.01ms !important/);
   });

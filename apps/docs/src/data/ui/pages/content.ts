@@ -39,8 +39,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'For articles, terms of use and documentation, wrap the content in `<article class="prose">`. Headings, paragraphs, lists, quotes, tables and images get comfortable spacing, size and reading color, and the width is capped at `65ch`. Inside it, a paragraph with `.lead` becomes the opening of the text.\n\nSizes: `prose-sm` (15px) for help and panels, the default (17px) for blogs, and `prose-lg` (19px) for long, editorial reading.',
-            'Para artigos, termos de uso e documentação, basta envolver o conteúdo em `<article class="prose">`. Títulos, parágrafos, listas, citações, tabelas e imagens ganham espaçamento, tamanho e cor de leitura confortável, e a largura é limitada a `65ch`. Dentro dele, um parágrafo com `.lead` vira a abertura do texto.\n\nTamanhos: `prose-sm` (15px) para ajuda e painéis, padrão (17px) para blog, `prose-lg` (19px) para leitura longa e editorial.',
+            'For articles, terms of use and documentation, wrap the content in `<article class="prose">`. Headings, paragraphs, lists, quotes, tables and images get comfortable spacing, size and reading color, and the width is capped at `68ch`. Inside it, a paragraph with `.lead` becomes the opening of the text.\n\nSizes: `prose-sm` (15px) for help and panels, the default (18px, line-height 1.7) for blogs, and `prose-lg` (19px) for long, editorial reading.',
+            'Para artigos, termos de uso e documentação, basta envolver o conteúdo em `<article class="prose">`. Títulos, parágrafos, listas, citações, tabelas e imagens ganham espaçamento, tamanho e cor de leitura confortável, e a largura é limitada a `68ch`. Dentro dele, um parágrafo com `.lead` vira a abertura do texto.\n\nTamanhos: `prose-sm` (15px) para ajuda e painéis, padrão (18px, entrelinha 1.7) para blog, `prose-lg` (19px) para leitura longa e editorial.',
           ),
         },
         {
@@ -352,7 +352,7 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
           kind: 'md',
           text: l(
             `
-            - Running text always sits inside \`.prose\` (or in a column up to \`65ch\`). Lines of 100+ characters tire the reader.
+            - Running text always sits inside \`.prose\` (or in a column up to \`68ch\`). Lines of 100+ characters tire the reader.
             - One \`<h1>\` per page. Do not skip levels: after \`h2\` comes \`h3\`, never \`h4\`. Choose the level by the structure and the size by the class (\`title\`, \`headline\`), not the other way around.
             - Link text names the destination: "see the March report", not "click here" or a bare "learn more".
             - Links inside text keep their underline. Do not turn a link gray.
@@ -363,7 +363,7 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
             - Use \`.divider\` to separate options ("or"), and \`<hr>\` to change topic inside a text.
             `,
             `
-            - Texto corrido sempre dentro de \`.prose\` (ou em coluna de até \`65ch\`). Linhas de 100+ caracteres cansam a leitura.
+            - Texto corrido sempre dentro de \`.prose\` (ou em coluna de até \`68ch\`). Linhas de 100+ caracteres cansam a leitura.
             - Uma só \`<h1>\` por página. Não pule níveis: depois de \`h2\` vem \`h3\`, nunca \`h4\`. Escolha o nível pela estrutura e o tamanho pela classe (\`title\`, \`headline\`), não o contrário.
             - Texto do link diz o destino: "ver o relatório de março", não "clique aqui" nem "saiba mais" solto.
             - Links dentro de texto mantêm o sublinhado. Não troque a cor de um link por cinza.
