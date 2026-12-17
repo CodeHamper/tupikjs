@@ -18,7 +18,7 @@ export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
  * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
 export const PAGES_RANGE = '^0.8.0';
-export const UI_RANGE = '^0.1.8';
+export const UI_RANGE = '^0.2.0';
 /** The MDX compiler plugin of the `docs` theme. */
 export const MDX_RANGE = '^3.1.1';
 

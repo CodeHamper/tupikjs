@@ -1,5 +1,11 @@
 # @tupik/ui-motion
 
+## 0.2.0
+
+### Patch Changes
+
+- 4b4662c: Write the built CSS and JS files atomically (temporary file + rename), so parallel builds and tests never read a half-written or truncated file.
+
 ## 0.1.8
 
 No changes in this release.
