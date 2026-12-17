@@ -1662,6 +1662,85 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 MIT
 
+## Recipe: one build from staging to production
+
+Promoting the build that staging tested, instead of building again for production, only works when nothing of the
+environment was written into it. Vite replaces `import.meta.env.X` (and `define`) with its value while it builds, in
+the client bundle and in the server bundle: a URL read that way belongs to the environment of the build. Read what
+differs between environments when the app runs.
+
+**1. Declare the environment once, and say which variables the browser may know.**
+
+```ts
+// src/env.ts
+import { defineEnv, oneOf, secret, url } from '@tupik/env';
+
+export const definition = defineEnv({
+  API_URL: url(),
+  STAGE: oneOf(['staging', 'production']),
+  SESSION_SECRET: secret({ minLength: 32 }),
+});
+
+/** The only variables that leave the server. A secret or a binding listed here throws. */
+export const PUBLIC = ['API_URL', 'STAGE'] as const;
+```
+
+**2. Read it at startup (Node.js, Bun) or per request (Workers), never at build time.**
+
+```ts
+// src/app.ts
+import { createApp, createModule } from '@tupik/core';
+import { publicEnv } from '@tupik/env';
+import type { InferEnv } from '@tupik/env';
+import { definition, PUBLIC } from './env.js';
+
+export function createSite(env: InferEnv<typeof definition>) {
+  const config = createModule().get('/config.json', {
+    access: 'public',
+    // Generated per request from the running environment, and never stored by a cache between two deploys.
+    handler: (ctx) => ctx.header('cache-control', 'no-store').json(publicEnv(definition, env, PUBLIC)),
+  });
+  const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), assets });
+  return createApp().register(config).register(pages).notFound(pages.notFound);
+}
+
+// src/node.ts: the values of the machine that runs the build, not of the one that built it
+serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });
+```
+
+On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => ...)` validates them
+once per isolate, and a loader reads them from `ctx.runtime.env`.
+
+**3. Give the values to the browser at runtime.** A page rendered per request passes them as props, from its
+loader to its islands. A prerendered page is one HTML file for every environment, so its islands ask the route:
+
+```ts
+// src/islands/public-config.ts
+export interface PublicConfig {
+  readonly API_URL: string;
+  readonly STAGE: 'staging' | 'production';
+}
+
+let loaded: Promise<PublicConfig> | undefined;
+
+/** One request per page, shared by every island that asks. */
+export const publicConfig = (): Promise<PublicConfig> =>
+  (loaded ??= fetch('/config.json').then((response) => response.json() as Promise<PublicConfig>));
+```
+
+- `publicEnv` copies only the names listed and refuses a `secret()`, a binding, a name `defineEnv` does not declare
+  and a value that is not a string, a number or a boolean. What it returns is public: anyone can open
+  `/config.json`. A publishable key belongs there; a token that grants anything does not.
+- `import.meta.env.DEV`, `PROD`, `MODE` and `BASE_URL` describe the build itself and stay as they are. Search the
+  source for any other `import.meta.env.` before promoting a build: each one is a value frozen at build time.
+- What a prerendered page shows is frozen too. An absolute URL written into the HTML (`sitemap.origin`, a canonical
+  link, `hreflang`, an Open Graph image) is the one of the build: give staging the public origin of production and
+  keep it out of search engines at the host, or render those pages per request, or accept one build per
+  environment for them. The same holds for the Vite `base`.
+- With `target: 'static'` there is no server to answer `/config.json`: serve that one file from the host, written
+  by the deploy of each environment, or keep one build per environment.
+- Check the promotion itself: the artifact that goes to production has the hash of the one staging ran.
+
 ## Recipe: run Tupik next to a legacy server during a migration
 
 Moving a site page by page does not need a second domain or a rule per path in the CDN. Put the Tupik app in front,

@@ -46,6 +46,27 @@ export default { fetch: withEnv(env, (request, vars, ctx: ExecutionContextLike) 
 `withEnv` validates once per isolate on the first request. An invalid env logs the problems once and answers a generic
 `500 application/problem+json`: the app never runs half-configured.
 
+## Public values for the browser
+
+`publicEnv` picks, by name, the variables the browser may know: the body of a `/config.json` route, or the props of
+an island. The values are read when it runs, so one build serves every environment with its own values instead of
+freezing them at build time.
+
+```ts
+import { defineEnv, oneOf, publicEnv, secret, url } from '@tupik/env';
+
+const definition = defineEnv({ API_URL: url(), STAGE: oneOf(['staging', 'production']), SESSION_SECRET: secret({ minLength: 32 }) });
+const env = definition.parse();
+
+publicEnv(definition, env, ['API_URL', 'STAGE']); // { API_URL: 'https://api.example.com', STAGE: 'production' }
+publicEnv(definition, env, ['SESSION_SECRET']); // throws: declared with secret(), so it cannot be public
+```
+
+Only the names listed are copied. A name `defineEnv` does not declare, a `secret()`, a binding and a value that is
+not a string, a number or a boolean throw a `TypeError` that names the variable and never its value; an optional
+variable without a value is left out. A variable declared with a schema of your own carries no kind, so nothing
+marks it as a secret: declare secrets with `secret()`.
+
 ## Key API
 
 | Export | Purpose |
@@ -54,6 +75,7 @@ export default { fetch: withEnv(env, (request, vars, ctx: ExecutionContextLike) 
 | `string`, `secret`, `url`, `number`, `boolean`, `oneOf` | Builders with `optional` / `default` (`secret` has no default); any synchronous Standard Schema also works |
 | `binding.d1/kv/r2/queue/durableObject/rateLimit/service()` | Duck-typed bindings; `binding.d1<D1Database>()` for the real type |
 | `withEnv(definition, handler, { log? })` | Workers `fetch` guarded by the env |
+| `publicEnv(definition, env, keys)` | The listed variables as a plain object for the browser; refuses secrets, bindings and undeclared names; `PublicEnv` |
 
 `JSON.stringify(env)` and `console.log(env)` show secrets as `'[redacted]'` and bindings as `'[binding]'`. A secret read
 directly (`env.JWT_SECRET`) is a plain string: do not log it.

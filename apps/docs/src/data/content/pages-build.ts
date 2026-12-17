@@ -260,6 +260,66 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
   ),
   section(
+    l('One build for every environment', 'Um build para todos os ambientes'),
+    p(
+      'Promoting the build that staging tested, instead of building again for production, only works when nothing of the environment was written into it. Vite replaces <code>import.meta.env.X</code> with its value while it builds, in the client bundle and in the server bundle. Read what differs between environments when the app runs.',
+      'Promover o build que o staging testou, em vez de gerar outro para produção, só funciona quando nada do ambiente ficou gravado nele. O Vite troca <code>import.meta.env.X</code> pelo valor durante o build, no bundle do cliente e no do servidor. Leia o que muda entre ambientes quando o app roda.',
+    ),
+    code(
+      `import { createApp, createModule } from '@tupik/core';
+import { defineEnv, oneOf, publicEnv, secret, url } from '@tupik/env';
+import type { InferEnv } from '@tupik/env';
+
+export const definition = defineEnv({
+  API_URL: url(),
+  STAGE: oneOf(['staging', 'production']),
+  SESSION_SECRET: secret({ minLength: 32 }),
+});
+
+// «The only variables that leave the server. A secret listed here throws.|As únicas variáveis que saem do servidor. Um segredo listado aqui lança erro.»
+const PUBLIC = ['API_URL', 'STAGE'] as const;
+
+export function createSite(env: InferEnv<typeof definition>) {
+  const config = createModule().get('/config.json', {
+    access: 'public',
+    // «Answered per request from the running environment.|Respondido por requisição a partir do ambiente que está rodando.»
+    handler: (ctx) => ctx.header('cache-control', 'no-store').json(publicEnv(definition, env, PUBLIC)),
+  });
+  return createApp().register(config).register(pages).notFound(pages.notFound);
+}
+
+// «src/node.ts: the values of the machine that runs the build.|src/node.ts: os valores da máquina que roda o build.»
+serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });`,
+      'src/app.ts',
+    ),
+    list(
+      l(
+        'On the server, read the environment at startup (<code>definition.parse()</code> on Node.js and Bun) or per request (<code>withEnv</code> and <code>ctx.runtime.env</code> on Workers), never through <code>import.meta.env</code>.',
+        'No servidor, leia o ambiente na partida (<code>definition.parse()</code> no Node.js e no Bun) ou por requisição (<code>withEnv</code> e <code>ctx.runtime.env</code> no Workers), nunca por <code>import.meta.env</code>.',
+      ),
+      l(
+        'In the browser, a page rendered per request passes the values as props from its loader to its islands. A prerendered page is one HTML file for every environment, so its islands fetch <code>/config.json</code> once and share the promise.',
+        'No navegador, a página renderizada por requisição passa os valores como props do loader para as ilhas. A página pré-renderizada é um arquivo HTML só para todos os ambientes, então as ilhas dela buscam <code>/config.json</code> uma vez e compartilham a promise.',
+      ),
+      l(
+        '<a href="/docs/env/"><code>publicEnv</code></a> copies only the names listed and refuses a <code>secret()</code>, a binding and an undeclared name. What it returns is public: anyone can open <code>/config.json</code>. A publishable key belongs there; a token that grants anything does not.',
+        'O <a href="/docs/env/"><code>publicEnv</code></a> copia só os nomes listados e recusa um <code>secret()</code>, um binding e um nome não declarado. O que ele devolve é público: qualquer um abre <code>/config.json</code>. Uma chave publicável cabe ali; um token que dá acesso a algo, não.',
+      ),
+      l(
+        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> and <code>BASE_URL</code> describe the build itself and stay. Search the source for any other <code>import.meta.env.</code> before promoting: each one is a value frozen at build time.',
+        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> e <code>BASE_URL</code> descrevem o próprio build e ficam. Procure qualquer outro <code>import.meta.env.</code> no código antes de promover: cada um é um valor congelado no build.',
+      ),
+      l(
+        'What a prerendered page shows is frozen too: an absolute URL in the HTML (<code>sitemap.origin</code>, a canonical link, <code>hreflang</code>, an Open Graph image) is the one of the build. Give staging the public origin of production and keep it out of search engines at the host, render those pages per request, or accept one build per environment for them.',
+        'O que a página pré-renderizada mostra também fica congelado: uma URL absoluta no HTML (<code>sitemap.origin</code>, um link canônico, <code>hreflang</code>, uma imagem Open Graph) é a do build. Dê ao staging a origem pública de produção e deixe-o fora dos buscadores no host, renderize essas páginas por requisição, ou aceite um build por ambiente para elas.',
+      ),
+      l(
+        'With <code>target: \'static\'</code> there is no server to answer <code>/config.json</code>: serve that one file from the host, written by the deploy of each environment, or keep one build per environment.',
+        'Com <code>target: \'static\'</code> não há servidor para responder <code>/config.json</code>: sirva esse arquivo pelo host, gravado pelo deploy de cada ambiente, ou mantenha um build por ambiente.',
+      ),
+    ),
+  ),
+  section(
     l('Limits', 'Limites'),
     list(
       l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre como módulos Tupik ao lado.'),

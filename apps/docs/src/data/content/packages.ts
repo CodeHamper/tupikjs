@@ -151,6 +151,37 @@ const env: ContentGuide = {
       ),
     ),
     section(
+      l('Public values for the browser', 'Valores públicos para o navegador'),
+      p(
+        '<code>publicEnv(definition, env, keys)</code> picks, by name, the variables the browser may know: the body of a <code>/config.json</code> route or the props of an island. The values are read when it runs, so one build serves every environment with its own values instead of freezing them at build time.',
+        '<code>publicEnv(definition, env, keys)</code> escolhe, pelo nome, as variáveis que o navegador pode conhecer: o corpo de uma rota <code>/config.json</code> ou as props de uma ilha. Os valores são lidos na hora em que ele roda, então um build só serve todos os ambientes com os valores de cada um, em vez de congelá-los no build.',
+      ),
+      code(
+        `import { defineEnv, oneOf, publicEnv, secret, url } from '@tupik/env';
+
+const definition = defineEnv({ API_URL: url(), STAGE: oneOf(['staging', 'production']), SESSION_SECRET: secret({ minLength: 32 }) });
+const env = definition.parse();
+
+publicEnv(definition, env, ['API_URL', 'STAGE']); // { API_URL: 'https://api.example.com', STAGE: 'production' }
+publicEnv(definition, env, ['SESSION_SECRET']); // «throws: declared with secret()|lança erro: declarado com secret()»`,
+        'env.ts',
+      ),
+      list(
+        l(
+          'Only the names listed are copied. A <code>secret()</code>, a binding, a name <code>defineEnv</code> does not declare and a value that is not a string, a number or a boolean throw a <code>TypeError</code> that names the variable and never its value.',
+          'Só os nomes listados são copiados. Um <code>secret()</code>, um binding, um nome que o <code>defineEnv</code> não declara e um valor que não é string, número nem booleano lançam um <code>TypeError</code> que diz o nome da variável e nunca o valor.',
+        ),
+        l(
+          'An optional variable without a value is left out. A variable declared with a schema of your own carries no kind, so nothing marks it as a secret: declare secrets with <code>secret()</code>.',
+          'Variável opcional sem valor fica de fora. Variável declarada com um schema seu não carrega tipo de campo, então nada a marca como segredo: declare segredos com <code>secret()</code>.',
+        ),
+        l(
+          'The whole recipe, with the route and the island side, is in <a href="/docs/pages/">Pages</a>, under "One build for every environment".',
+          'A receita inteira, com a rota e o lado da ilha, está em <a href="/docs/pages/">Pages</a>, em "Um build para todos os ambientes".',
+        ),
+      ),
+    ),
+    section(
       l('What is checked', 'O que é conferido'),
       list(
         l(
