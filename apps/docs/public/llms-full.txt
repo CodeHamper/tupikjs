@@ -5049,7 +5049,25 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+
+## Manifest
+
+`dist/manifest.json` (`@tupik/ui/manifest`, also served at <https://tupik.org/ui/manifest.json>) describes the package for tools and agents in one JSON file:
+
+- `format` (the version of the file layout, `1`), `package` (name and version), `links` (docs, `llms.txt`, class list, CSS and script), `layers`, `breakpoints`, `brandPresets` and `themes`.
+- `tokens`: every custom property of the tokens layer, in the order the CSS declares them, with its light value and the dark one where the theme changes it.
+- `components`: one entry per component and layout primitive, sorted by `id`. Each has its public classes with a role (`base`, `variant`, `size`, `modifier`, `part`, `state`) and the states its selectors style, its attributes, the custom properties and tokens its rules read, accessibility notes (or `applicable: false` with the reason), usage rules and the links to its docs page and Markdown twins. Texts come in English and Portuguese (`{ en, pt }`).
+
+```js
+import manifest from '@tupik/ui/manifest' with { type: 'json' };
+
+const button = manifest.components.find((component) => component.id === 'button');
+button.classes.filter((cls) => cls.role === 'variant').map((cls) => cls.name);
+// ['btn-primary', 'btn-secondary', 'btn-soft', 'btn-ghost', 'btn-danger', 'btn-inverse', 'btn-link']
+```
+
+Classes, states, files, tokens and custom properties are read from the CSS. The written part (descriptions, the role of each class, accessibility, usage) lives in `specs/*.mjs`, one file per docs page, and the build checks it against the code: a class that is not in the CSS, a class no spec claims, an attribute the CSS styles and the spec forgot, or an attribute neither the CSS nor the scripts know stops the build with the name of the component.
 
 ## Cascade layers
 
@@ -5129,7 +5147,7 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 ## Build and test
 
 ```bash
-pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, classes.txt
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, classes.txt, manifest.json
 pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
 pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
 ```

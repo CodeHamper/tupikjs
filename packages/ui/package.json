@@ -41,6 +41,7 @@
     "./min": "./dist/ui.min.css",
     "./js": "./dist/ui.js",
     "./classes": "./dist/classes.txt",
+    "./manifest": "./dist/manifest.json",
     "./config": "./ui.config.mjs",
     "./agents": "./AGENTS.md",
     "./package.json": "./package.json"

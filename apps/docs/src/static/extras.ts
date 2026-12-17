@@ -4,7 +4,7 @@ import { ogCards, ogImagePath } from '@site-data/og';
 const OG_PATHS = ogCards.map((card) => ogImagePath(card.path));
 
 /** Files about the UI package for agents, generated from the package and the docs data. */
-const UI_LLMS_PATHS = ['/ui/llms.txt', '/ui/llms-full.txt', '/ui/AGENTS.md'] as const;
+const UI_LLMS_PATHS = ['/ui/llms.txt', '/ui/llms-full.txt', '/ui/AGENTS.md', '/ui/manifest.json'] as const;
 
 /** The llms.txt index of the documentation, generated from the docs entries. */
 const DOCS_LLMS_PATHS = ['/docs/llms.txt'] as const;
