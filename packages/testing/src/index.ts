@@ -1,5 +1,6 @@
 export type * from './types.js';
 export { createTestApp } from './test-app.js';
+export { expectFormErrors, expectRedirect } from './forms.js';
 export { expectContract, expectProblem, expectType, expectValid } from './contract.js';
 export { generateAccessTests } from './access-tests.js';
 export type { AccessTestCase, AccessTestOptions } from './access-tests.js';
