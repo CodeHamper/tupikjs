@@ -20,6 +20,7 @@
     "contract:snapshot": "node packages/openapi/bin/contract-cli.mjs snapshot ./contract/app.mjs --out contract/baseline.json",
     "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking",
     "test:changeset-gate": "node --test scripts/changeset-gate.test.mjs",
+    "test:releases": "node --test .github/scripts/github-releases.test.mjs",
     "test:skill": "vitest run --config skills/vitest.config.ts",
     "llms": "node scripts/build-llms.mjs",
     "llms:check": "node scripts/build-llms.mjs --check",
