@@ -75,6 +75,7 @@ const page: UiDocPage = {
             | [/ui/llms-full.txt](/ui/llms-full.txt) | The whole documentation in one file | When the agent can read everything at once |
             | [/ui/AGENTS.md](/ui/AGENTS.md) | Design and code rules, written as instructions | Always; copy it into the project repository |
             | [/ui/assets/classes.txt](/ui/assets/classes.txt) | Every valid class, one per line | To check whether a class exists |
+            | [/ui/manifest.json](/ui/manifest.json) | Tokens and components as JSON: classes with their role and states, attributes, accessibility and usage rules | When a tool needs the contract of a component as data; each components page shows the same content under "Component contract" |
             | \`/ui/docs/<page>.md\` | Each page in Markdown (for example [/ui/docs/buttons.md](/ui/docs/buttons.md)) | To read only the component needed |
             | \`/ui/docs/<page>.pt-BR.md\` | The same page in Brazilian Portuguese | When the interface is in Portuguese |
             | README of each optional package | Usage of motion, charts, icons and blocks | When the screen uses one of them |
@@ -88,6 +89,7 @@ const page: UiDocPage = {
             | [/ui/llms-full.txt](/ui/llms-full.txt) | A documentação inteira num arquivo só | Quando o agente pode ler tudo de uma vez |
             | [/ui/AGENTS.md](/ui/AGENTS.md) | Regras de design e de código, em formato de instrução | Sempre; copie para o repositório do projeto |
             | [/ui/assets/classes.txt](/ui/assets/classes.txt) | Todas as classes válidas, uma por linha | Para conferir se uma classe existe |
+            | [/ui/manifest.json](/ui/manifest.json) | Tokens e componentes em JSON: classes com papel e estados, atributos, acessibilidade e regras de uso | Quando uma ferramenta precisa do contrato de um componente como dado; cada página de componentes mostra o mesmo conteúdo em "Contrato dos componentes" |
             | \`/ui/docs/<página>.md\` | Cada página da doc em Markdown (ex.: [/ui/docs/buttons.md](/ui/docs/buttons.md)) | Para ler só o componente necessário |
             | \`/ui/docs/<página>.pt-BR.md\` | A mesma página em português | Quando a interface é em português |
             | README de cada pacote opcional | Uso de animação, gráficos, ícones e blocos | Quando a tela usa algum deles |
