@@ -4,7 +4,7 @@ import homePage from '../src/pages/index.js';
 import uiHomePage from '../src/pages/ui/index.js';
 import frameworkPage from '../src/pages/framework/index.js';
 import pagesHomePage from '../src/pages/pages/index.js';
-import docsPage from '../src/pages/docs/[...path].js';
+import docsPage from '../src/pages/docs/[slug].js';
 import uiDocPage from '../src/pages/ui/docs/[slug].js';
 import uiDocMarkdown from '../src/pages/ui/docs/[slug].md.js';
 import uiDocMarkdownPt from '../src/pages/ui/docs/[slug].pt-BR.md.js';
@@ -19,7 +19,7 @@ const PAGES = {
   '/pages/ui/index.tsx': uiHomePage,
   '/pages/framework/index.tsx': frameworkPage,
   '/pages/pages/index.tsx': pagesHomePage,
-  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/[slug].tsx': docsPage,
   '/pages/ui/docs/[slug].tsx': uiDocPage,
   '/pages/ui/docs/[slug].md.tsx': uiDocMarkdown,
   '/pages/ui/docs/[slug].pt-BR.md.tsx': uiDocMarkdownPt,

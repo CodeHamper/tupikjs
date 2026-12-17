@@ -17,6 +17,8 @@ export interface PageHeadInput {
   readonly jsonLd?: object | readonly object[];
   /** `false` for a page search engines must skip (the 404): no canonical, no hreflang, `noindex`. */
   readonly index?: boolean;
+  /** Path of the Markdown twin of the page, announced as `<link rel="alternate" type="text/markdown">`. */
+  readonly markdown?: string;
 }
 
 const THEME_COLOR = '#060b14';
@@ -119,7 +121,7 @@ function hiddenHead({ title, description, path }: PageHeadInput): PageHead {
 /** Per-page head: canonical, hreflang, Open Graph, Twitter, structured data and the bilingual data attributes. */
 export function pageHead(input: PageHeadInput): PageHead {
   if (input.index === false) return hiddenHead(input);
-  const { title, description, path, jsonLd } = input;
+  const { title, description, path, jsonLd, markdown } = input;
   const canonical = canonicalUrl(path);
   const pageStyles = pageStylesOf(normalizePath(path));
   const image = absoluteUrl(ogImagePath(path));
@@ -159,5 +161,6 @@ export function pageHead(input: PageHeadInput): PageHead {
       'data-description-pt': description.pt,
     },
     ...(pageStyles.length > 0 ? { styles: pageStyles } : {}),
+    ...(markdown === undefined ? {} : { links: [{ rel: 'alternate', type: 'text/markdown', href: markdown }] }),
   };
 }

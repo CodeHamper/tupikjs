@@ -3,11 +3,20 @@ import { createPages } from '@tupik/pages';
 import type { PageAssets } from '@tupik/pages';
 import { SITE_URL } from '@site-data/site';
 import { GLOBAL_HEAD, GLOBAL_HTML_ATTRS } from './lib/head.js';
+import type { SiteServices } from './lib/site-services.js';
 import { staticPaths } from './static/index.js';
 
 /** Build the app and register the file-based pages. */
 export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets, dev = false) {
-  const app = createApp();
+  // A Markdown twin is written from the HTML its page renders, so the routes can ask this same app for a page.
+  const services: SiteServices = {
+    pageHtml: async (path: string): Promise<string | undefined> => {
+      const response = await app.fetch(new Request(`${SITE_URL}${path}`, { headers: { accept: 'text/html' } }));
+      if (response.status !== 200 || !(response.headers.get('content-type') ?? '').includes('text/html')) return undefined;
+      return response.text();
+    },
+  };
+  const app = createApp<Record<string, unknown>>({ services: { ...services } });
   const site = createPages({
     pages,
     assets,

@@ -5,7 +5,8 @@ import { docs, docsIndexMeta } from '@site-data/docs';
 import { runtimeParity } from '@site-data/content/runtime-parity.generated';
 import { createSite } from '../src/site.js';
 import docsIndexPage from '../src/pages/docs/index.js';
-import docsPage from '../src/pages/docs/[...path].js';
+import docsPage from '../src/pages/docs/[slug].js';
+import recipesPage from '../src/pages/docs/recipes/[slug].js';
 import docsLayout from '../src/pages/docs/_layout.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -14,7 +15,8 @@ import { paths } from '../src/static/guides.js';
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
   '/pages/docs/index.tsx': docsIndexPage,
-  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/[slug].tsx': docsPage,
+  '/pages/docs/recipes/[slug].tsx': recipesPage,
   '/pages/docs/_layout.tsx': docsLayout,
   '/pages/_layout.tsx': layout,
   '/pages/_404.tsx': notFoundPage,

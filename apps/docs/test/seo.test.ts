@@ -19,7 +19,7 @@ import uiPage from '../src/pages/ui/index.js';
 import packagesIndex from '../src/pages/packages/index.js';
 import packagePage from '../src/pages/packages/[slug].js';
 import docsIndex from '../src/pages/docs/index.js';
-import docsPage from '../src/pages/docs/[...path].js';
+import docsPage from '../src/pages/docs/[slug].js';
 import benchmarksPage from '../src/pages/benchmarks.js';
 import metricsPage from '../src/pages/metrics.js';
 import examplesPage from '../src/pages/examples/index.js';
@@ -32,7 +32,7 @@ const PAGES = {
   '/pages/packages/index.tsx': packagesIndex,
   '/pages/packages/[slug].tsx': packagePage,
   '/pages/docs/index.tsx': docsIndex,
-  '/pages/docs/[...path].tsx': docsPage,
+  '/pages/docs/[slug].tsx': docsPage,
   '/pages/docs/_layout.tsx': docsLayout,
   '/pages/benchmarks.tsx': benchmarksPage,
   '/pages/metrics.tsx': metricsPage,

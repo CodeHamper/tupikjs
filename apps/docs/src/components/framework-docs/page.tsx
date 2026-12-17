@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { docs, type DocPage } from '@site-data/docs';
 import { l, type Localized } from '@site-data/i18n';
 import { DocPage as DocArticle } from '../shell/DocPage.js';
+import { docMdHref } from '../../lib/doc-markdown.js';
 import { pageHead } from '../../lib/head.js';
 import { isDocPage } from '../../lib/doc-data.js';
 
@@ -54,6 +55,7 @@ export function defineFrameworkDocPage({ slug, lead, children }: FrameworkDocOpt
       title: l(`${doc.title.en} · Tupik docs`, `${doc.title.pt} · Documentação Tupik`),
       description: doc.description,
       path: `/docs/${doc.slug}/`,
+      markdown: docMdHref(doc.slug),
     }),
     component: Article,
   });
