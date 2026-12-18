@@ -1,5 +1,30 @@
 # @tupik/pages
 
+## 0.10.0
+
+### Minor Changes
+
+- 784f4c2: Opt-in incremental prerender: `tupikPages({ incremental: true })` (or the path of the cache folder) keeps the pages of the last build and reuses the ones that did not change.
+  
+  - A page takes part by declaring `definePage({ prerenderKey })`: a string, or a function of the parameter set, that changes whenever what the page shows changes. A page without a key always renders; a path is never reused for its address alone.
+  - A stored page is reused only by a build with the same fingerprint (every file of the server bundle, the client manifest, the lock file, the version of `@tupik/pages`, the Node.js version and the base path) and only while its stored body matches its hash. So a change to code, options or content the bundle imports renders every page, and the key decides page by page only for data read from outside the bundle.
+  - A reused page is the same bytes as a rendered one for `checkLinks`, `budgets`, the audit manifest and `preloadIslands`. A cache that is missing, damaged or from another fingerprint falls back to a full render, and a failed build keeps the cache of the last one that passed.
+  
+  New exported type: `PrerenderKey`. `PrerenderTarget` gained the optional `key`.
+- 784f4c2: The audit manifest `tupik-pages.json` is now a route report. Each route also says how it is served and what the build measured:
+  
+  - `mode`: `static` for a page that declares `prerender`, `dynamic` for a page rendered per request.
+  - `cache`: the `cache` of the page (`maxAge`, `staleWhileRevalidate`), listed only when the page sends it (`access: 'public'`).
+  - `bytes`: for each of `html`, `css` and `js`, the largest page of the route the build rendered, the same numbers as the bytes table and `budgets`. A route the build did not render has no `bytes`.
+  
+  The manifest stays `version: 1`: the fields are additive. New exported types: `RouteBytes` and `RouteCache` (`@tupik/pages/vite`).
+
+### Patch Changes
+
+- 784f4c2: Documentation: the README recipe "One build from staging to production" shows how to read per-environment values at runtime (`@tupik/env`, a `/config.json` route answered with `publicEnv`) instead of freezing them with `import.meta.env`, and what stays specific to a build (absolute URLs in prerendered pages, `base`).
+- 784f4c2: Documentation: the README recipe "Islands that talk to each other" shows a store in a module both islands import and `CustomEvent` helpers on `document`, with the limits that come with them: hydration order, no store on the server, the global scope of the page and state lost on navigation.
+- @tupik/core@1.8.0
+
 ## 0.9.0
 
 ### Minor Changes

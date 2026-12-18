@@ -16,7 +16,7 @@ export const RELEASES_URL = `${REPO_URL}/releases`;
 export const EXAMPLES_URL = `${REPO_URL}/tree/main/examples`;
 
 /** Versão atual dos pacotes @tupik/* publicada no npm. */
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 
 /** Título e descrição padrão (home e qualquer página que não informe os seus). */
 export const SITE_TITLE: Localized = l(
