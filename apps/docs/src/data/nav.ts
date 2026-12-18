@@ -1,4 +1,4 @@
-import { NPM_ORG_URL, RELEASES_URL, REPO_URL } from './site';
+import { COURSE_URL, NPM_ORG_URL, RELEASES_URL, REPO_URL } from './site';
 import { l, type Localized } from './i18n';
 import type { FamilyId } from './families';
 import { PACKAGES_PATH } from './package-pages';
@@ -101,6 +101,7 @@ export const RESOURCE_SECTIONS: readonly NavPanelSection[] = [
       item('/docs/quickstart/', l('Quickstart', 'Quickstart'), l('Your first route in five minutes', 'Sua primeira rota em cinco minutos')),
       item('/docs/', l('All guides', 'Todos os guias'), l('Security, schema, client and recipes', 'Segurança, schema, cliente e receitas')),
       item('/docs/middleware/', l('Middleware', 'Middlewares'), l('Sessions, CSRF, rate limit and more', 'Sessão, CSRF, rate limit e outros')),
+      item(COURSE_URL, l('Course: Intro to Tupik', 'Curso: Introdução ao Tupik'), l('Free introductory course', 'Curso gratuito de introdução')),
     ],
   },
   {

@@ -13,6 +13,7 @@ import nodePage from '../src/pages/docs/node.js';
 import edgeBunPage from '../src/pages/docs/edge-bun.js';
 import infraPage from '../src/pages/docs/infra.js';
 import apiPage from '../src/pages/docs/api.js';
+import { COURSE_URL } from '../src/data/site.js';
 
 const PAGES = {
   '/pages/docs/quickstart.tsx': quickstartPage,
@@ -115,4 +116,21 @@ describe('framework docs', () => {
       expect(html).toContain(route.pt);
     });
   }
+});
+
+describe('quickstart next steps', () => {
+  it('points to the free intro course in both languages, after the last step', async () => {
+    const html = await (await get('/docs/quickstart/')).text();
+    const start = html.indexOf('Next steps');
+    expect(start).toBeGreaterThan(html.indexOf('5. Test without a server'));
+    const section = html.slice(start, html.indexOf('</article>', start) === -1 ? undefined : html.indexOf('</article>', start));
+    expect(section).toContain('Próximos passos');
+    expect(section.match(new RegExp(`<a href="${COURSE_URL}" rel="noopener">`, 'g'))?.length).toBe(2);
+    expect(section).toMatch(/<p lang="en">[^]*?<a href="[^"]+" rel="noopener">Course: Intro to Tupik<\/a>[^]*?<\/p>/);
+    expect(section).toMatch(/<p lang="pt-BR">[^]*?<a href="[^"]+" rel="noopener">Curso: Introdução ao Tupik<\/a>[^]*?<\/p>/);
+    expect(section).toContain('there is a free course');
+    expect(section).toContain('há um curso gratuito');
+    expect(section).toContain('href="/docs/security/"');
+    expect(section).toContain('href="/docs/#guides"');
+  });
 });
