@@ -39,3 +39,7 @@ console.log(`create-tupik VERSION, TUPIK_RANGE and the site VERSION set to ${ver
 // create-tupik first, which is why it sees the new VERSION.
 execFileSync('node', ['scripts/templates/sync.mjs'], { cwd: root, stdio: 'inherit' });
 console.log('templates regenerated');
+// The UI manifest embeds the @tupik/ui version and its package files; keep the site's copy in step with the
+// version bump so the release commit passes the manifest check.
+execFileSync('node', ['scripts/build-ui-manifest.mjs'], { cwd: root, stdio: 'inherit' });
+console.log('UI manifest regenerated');
