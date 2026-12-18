@@ -1,5 +1,5 @@
 import { l } from '@site-data/i18n';
-import { VERSION } from '@site-data/site';
+import { COURSE_URL, VERSION } from '@site-data/site';
 import { CodeBlock } from '../../components/shell/CodeBlock.js';
 import { T } from '../../components/shell/T.js';
 import { P } from '../../components/framework-docs/prose.js';
@@ -180,6 +180,33 @@ export default defineFrameworkDocPage({
         }
       />
       <CodeBlock code={testCode} label="app.test.ts" />
+
+      <h2>
+        <T en="Next steps" pt="Próximos passos" />
+      </h2>
+      <P
+        en={
+          <>
+            The <a href="/docs/security/">security model</a> covers access rules in depth and the{' '}
+            <a href="/docs/#guides">recipes</a> show whole features. For a guided path, there is a free course:{' '}
+            <a href={COURSE_URL} rel="noopener">
+              Course: Intro to Tupik
+            </a>{' '}
+            (Introdução ao Tupik).
+          </>
+        }
+        pt={
+          <>
+            O <a href="/docs/security/">modelo de segurança</a> detalha as regras de acesso e as{' '}
+            <a href="/docs/#guides">receitas</a> mostram funcionalidades inteiras. Para um caminho guiado, há um curso
+            gratuito:{' '}
+            <a href={COURSE_URL} rel="noopener">
+              Curso: Introdução ao Tupik
+            </a>
+            .
+          </>
+        }
+      />
     </>
   ),
 });

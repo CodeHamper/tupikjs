@@ -5,7 +5,7 @@ import { catalogGroupOf, catalogGroups } from '../src/data/package-pages/catalog
 import { MENU_TEXT_MAX, menuTexts } from '../src/data/package-pages/menu-text.js';
 import { PRODUCT_FAMILY_BY_GROUP } from '../src/data/families.js';
 import { DOCS_LINKS, HEADER_CTA, PANEL_HREFS, PRODUCT_SECTIONS, RESOURCE_SECTIONS, SHOWCASE_LINKS, activeFromPath } from '../src/data/nav.js';
-import { REPO_URL } from '../src/data/site.js';
+import { COURSE_URL, REPO_URL } from '../src/data/site.js';
 import { createSite } from '../src/site.js';
 import homePage from '../src/pages/index.js';
 import frameworkPage from '../src/pages/framework/index.js';
@@ -227,5 +227,27 @@ describe('packages menu styles', () => {
     expect(rule).toMatch(/height:\s*1rem/);
     expect(rule).toMatch(/fill:\s*none/);
     expect(rule).toMatch(/stroke:\s*currentColor/);
+  });
+});
+
+describe('course link', () => {
+  it('lists the free intro course in the Learn column of the Resources panel, in both languages', async () => {
+    const learn = RESOURCE_SECTIONS.find((section) => section.id === 'learn');
+    const course = learn?.items.find((entry) => entry.href === COURSE_URL);
+    expect(COURSE_URL).toBe('https://cursos.carlosstenzel.com/introducao-tupik/');
+    expect(course?.name).toEqual({ en: 'Course: Intro to Tupik', pt: 'Curso: Introdução ao Tupik' });
+    expect(course?.text).toEqual({ en: 'Free introductory course', pt: 'Curso gratuito de introdução' });
+
+    for (const path of ['/', '/framework/', '/ui/']) {
+      const header = await headerOf(path);
+      const panel = header.slice(header.indexOf('id="resources-menu"'));
+      const column = slice(panel, 'data-section="learn"', '</ul>');
+      expect(column, path).toContain(`<a class="nav-menu__item" href="${COURSE_URL}" rel="noopener">`);
+      const link = column.slice(column.indexOf(`href="${COURSE_URL}"`));
+      for (const text of ['Course: Intro to Tupik', 'Curso: Introdução ao Tupik', 'Free introductory course', 'Curso gratuito de introdução']) {
+        expect(link, `${path} ${text}`).toContain(text);
+      }
+      expect(header.match(new RegExp(`href="${COURSE_URL}"`, 'g'))?.length, path).toBe(1);
+    }
   });
 });

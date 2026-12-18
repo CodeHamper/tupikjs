@@ -15,6 +15,9 @@ export const RELEASES_URL = `${REPO_URL}/releases`;
 /** Pasta dos apps de exemplo no repositório público (a raiz do repo é tupik-monorepo/). */
 export const EXAMPLES_URL = `${REPO_URL}/tree/main/examples`;
 
+/** Curso gratuito "Introdução ao Tupik", hospedado fora do site (conteúdo em português). */
+export const COURSE_URL = 'https://cursos.carlosstenzel.com/introducao-tupik/';
+
 /** Versão atual dos pacotes @tupik/* publicada no npm. */
 export const VERSION = '1.8.0';
 
