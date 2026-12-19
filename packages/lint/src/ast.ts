@@ -136,6 +136,15 @@ export function hasKey(object: ObjectExpression, name: string): boolean {
   return object.properties.some((property) => property.type === 'Property' && keyName(property.key) === name);
 }
 
+/** Lower-case words of a name: `resetPasswordToken`, `RESET_PASSWORD_TOKEN` → `reset`, `password`, `token`. */
+export function nameWords(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+}
+
 export const isCall = (node: Node): node is CallExpression => node.type === 'CallExpression';
 
 /** Converts UTF-16 offsets to 1-based line/column. */

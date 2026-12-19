@@ -53,6 +53,8 @@ function sensitiveRead(argument: Node): string | undefined {
 export const noLogRequestData: RuleDefinition = {
   id: 'tupik/no-log-request-data',
   defaultSeverity: 'warn',
+  category: 'security',
+  cwe: 'CWE-532',
   description: 'console/logger call that writes the request body, headers, cookies, tokens or passwords to the logs.',
   check({ program, report }) {
     walk(program, (node) => {

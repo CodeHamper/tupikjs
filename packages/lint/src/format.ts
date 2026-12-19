@@ -1,5 +1,5 @@
 import { RULES } from './rules/index.js';
-import type { Diagnostic, LintResult } from './types.js';
+import type { Diagnostic, LintResult, RuleDefinition } from './types.js';
 
 export type OutputFormat = 'text' | 'json' | 'sarif';
 
@@ -23,6 +23,12 @@ export function formatJson(result: LintResult): string {
   return JSON.stringify(result, null, 2) + '\n';
 }
 
+/** `security` plus the weakness id in the form code scanning groups by (`external/cwe/cwe-079`). */
+function ruleTags(rule: RuleDefinition): string[] {
+  const number = rule.cwe?.replace(/^CWE-/, '');
+  return [rule.category, ...(number ? [`external/cwe/cwe-${number.padStart(3, '0')}`] : [])];
+}
+
 /** SARIF 2.1.0, as consumed by GitHub code scanning (`github/codeql-action/upload-sarif`). */
 export function formatSarif(result: LintResult): string {
   const sarif = {
@@ -39,6 +45,7 @@ export function formatSarif(result: LintResult): string {
               shortDescription: { text: rule.description },
               helpUri: `${README_URL}#${rule.id.replace('/', '')}`,
               defaultConfiguration: { level: rule.defaultSeverity === 'error' ? 'error' : 'warning' },
+              properties: { category: rule.category, tags: ruleTags(rule) },
             })),
           },
         },

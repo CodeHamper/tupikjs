@@ -120,6 +120,8 @@ function guardsKeyAround(ancestors: readonly Node[], write: Node, key: string): 
 export const noDynamicKeyWrite: RuleDefinition = {
   id: 'tupik/no-dynamic-key-write',
   defaultSeverity: 'warn',
+  category: 'security',
+  cwe: 'CWE-1321',
   description: 'Writes to an object with a key taken from the request, or merges request data with Object.assign/merge (prototype pollution).',
   check({ program, report }) {
     /** Bindings per scope (function node, or the program), so a name in one function does not taint another. */

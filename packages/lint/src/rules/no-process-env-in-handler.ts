@@ -8,6 +8,7 @@ const ENV_OBJECTS = new Set(['process.env', 'Bun.env']);
 export const noProcessEnvInHandler: RuleDefinition = {
   id: 'tupik/no-process-env-in-handler',
   defaultSeverity: 'warn',
+  category: 'convention',
   description: 'process.env or Bun.env read inside a route handler (validate the environment once at startup and pass it in).',
   check({ routes, report }) {
     // A handler object shared by several routes is walked once.

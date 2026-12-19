@@ -1,7 +1,8 @@
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FORMATTERS, type OutputFormat } from './format.js';
-import { lintFiles, loadConfig } from './lint.js';
+import { lintFiles, loadConfig, PRESETS } from './lint.js';
+import type { Preset } from './types.js';
 import { RULES } from './rules/index.js';
 
 /** Width of the id column in `--help`: the longest id plus two spaces. */
@@ -13,12 +14,24 @@ Options:
   --format <text|json|sarif>  output format (default: text)
   --output <file>             write the report to a file instead of stdout
   --config <file>             config file (default: tupik-lint.config.json, then package.json#tupikLint)
+  --preset <name>             recommended (default): every rule at its default severity
+                              security: only the security rules
+                              strict: security rules as errors
   -h, --help                  show this help
 
 Exit code: 0 clean or warnings only, 1 at least one error, 2 bad usage or config.
 
-Rules:
-${RULES.map((rule) => `  ${rule.id.padEnd(RULE_COLUMN)} ${rule.defaultSeverity.padEnd(5)}  ${rule.description}`).join('\n')}
+Silence one finding with a comment on the line above: // tupik-lint-disable-next-line tupik/<rule> -- reason
+
+${(['security', 'convention'] as const)
+  .map(
+    (category) =>
+      `${category === 'security' ? 'Security rules' : 'Convention rules'}:\n` +
+      RULES.filter((rule) => rule.category === category)
+        .map((rule) => `  ${rule.id.padEnd(RULE_COLUMN)} ${rule.defaultSeverity.padEnd(5)}  ${rule.description}`)
+        .join('\n'),
+  )
+  .join('\n\n')}
 `;
 
 interface CliIo {
@@ -28,6 +41,7 @@ interface CliIo {
 }
 
 const isFormat = (value: string): value is OutputFormat => Object.hasOwn(FORMATTERS, value);
+const isPreset = (value: string): value is Preset => (PRESETS as readonly string[]).includes(value);
 
 /** Runs the CLI; resolves the process exit code. */
 export async function runLintCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
@@ -38,6 +52,7 @@ export async function runLintCli(argv: readonly string[], io: CliIo = {}): Promi
   let format: OutputFormat = 'text';
   let output: string | undefined;
   let configFile: string | undefined;
+  let preset: Preset | undefined;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? '';
     const [flag, inline] = arg.startsWith('--') && arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
@@ -54,6 +69,14 @@ export async function runLintCli(argv: readonly string[], io: CliIo = {}): Promi
       format = chosen;
     } else if (flag === '--output') output = value();
     else if (flag === '--config') configFile = value();
+    else if (flag === '--preset') {
+      const chosen = value() ?? '';
+      if (!isPreset(chosen)) {
+        stderr(`tupik-lint: unknown preset "${chosen}" (${PRESETS.join(', ')})\n`);
+        return 2;
+      }
+      preset = chosen;
+    }
     else if (flag.startsWith('-')) {
       stderr(`tupik-lint: unknown option "${flag}"\n${USAGE}`);
       return 2;
@@ -66,6 +89,7 @@ export async function runLintCli(argv: readonly string[], io: CliIo = {}): Promi
     stderr(`tupik-lint: ${error instanceof Error ? error.message : String(error)}\n`);
     return 2;
   }
+  if (preset !== undefined) config = { ...config, preset };
   const result = await lintFiles(patterns, { cwd, config });
   const report = FORMATTERS[format](result);
   if (output) await writeFile(resolve(cwd, output), report);

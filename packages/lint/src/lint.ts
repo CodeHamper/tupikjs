@@ -5,7 +5,7 @@ import { glob } from 'tinyglobby';
 import { createLocator } from './ast.js';
 import { findRoutes } from './routes.js';
 import { RULES } from './rules/index.js';
-import type { Diagnostic, LintConfig, LintResult, RuleId, Severity } from './types.js';
+import type { Diagnostic, LintConfig, LintResult, Preset, RuleDefinition, RuleId, Severity } from './types.js';
 
 export const SOURCE_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'] as const;
 const ALWAYS_IGNORED = ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/*.d.ts', '**/*.d.mts', '**/*.d.cts'];
@@ -16,15 +16,45 @@ export interface LintSourceOptions {
   readonly config?: LintConfig;
 }
 
-function severityOf(id: RuleId, fallback: Exclude<Severity, 'off'>, config: LintConfig | undefined): Severity {
-  return config?.rules?.[id] ?? fallback;
+export const PRESETS: readonly Preset[] = ['recommended', 'security', 'strict'];
+
+function severityOf(rule: RuleDefinition, config: LintConfig | undefined): Severity {
+  const explicit = config?.rules?.[rule.id];
+  if (explicit !== undefined) return explicit;
+  if (config?.preset === 'security') return rule.category === 'security' ? rule.defaultSeverity : 'off';
+  if (config?.preset === 'strict' && rule.category === 'security') return 'error';
+  return rule.defaultSeverity;
+}
+
+/** `tupik-lint-disable`, `tupik-lint-disable-line` and `tupik-lint-disable-next-line`, each with optional rule ids. */
+const DIRECTIVE = /^[\s*]*tupik-lint-disable(-next-line|-line)?(?=[\s,]|$)([^\n]*)/;
+
+interface Suppression {
+  /** Line the directive silences; `undefined` for the whole file. */
+  readonly line: number | undefined;
+  /** Rule ids; empty for every rule. */
+  readonly rules: ReadonlySet<string>;
+}
+
+/** Reads the suppression comments of a file. Text after ` -- ` is the reason and is ignored. */
+function suppressions(comments: ReadonlyArray<{ value: string; start: number; end: number }>, locate: (offset: number) => { line: number }): Suppression[] {
+  const found: Suppression[] = [];
+  for (const comment of comments) {
+    const match = DIRECTIVE.exec(comment.value);
+    if (!match) continue;
+    const ids = (match[2] ?? '').split(' -- ')[0] ?? '';
+    const rules = new Set(ids.split(/[\s,]+/).filter((id) => id.startsWith('tupik/')));
+    const line = match[1] === '-next-line' ? locate(comment.end).line + 1 : match[1] === '-line' ? locate(comment.start).line : undefined;
+    found.push({ line, rules });
+  }
+  return found;
 }
 
 /** Lints one source text. Parse errors come back as `tupik/parse-error` diagnostics. */
 export function lintSource(source: string, options: LintSourceOptions = {}): Diagnostic[] {
   const file = options.filename ?? 'input.ts';
   const locate = createLocator(source);
-  const { program, errors } = parseSync(file, source);
+  const { program, errors, comments } = parseSync(file, source);
   const at = (start: number, end: number): Pick<Diagnostic, 'line' | 'column' | 'endLine' | 'endColumn'> => {
     const from = locate(start);
     const to = locate(end);
@@ -36,14 +66,20 @@ export function lintSource(source: string, options: LintSourceOptions = {}): Dia
   });
   if (errors.length > 0) return diagnostics;
   const routes = findRoutes(program);
+  const disabled = suppressions(comments, locate);
+  const isSuppressed = (rule: RuleId, line: number): boolean =>
+    disabled.some((entry) => (entry.line === undefined || entry.line === line) && (entry.rules.size === 0 || entry.rules.has(rule)));
   for (const rule of RULES) {
-    const severity = severityOf(rule.id, rule.defaultSeverity, options.config);
+    const severity = severityOf(rule, options.config);
     if (severity === 'off') continue;
     rule.check({
       program,
       source,
       routes,
-      report: (node, message) => diagnostics.push({ ruleId: rule.id, severity, message, file, ...at(node.start, node.end) }),
+      report: (node, message) => {
+        const position = at(node.start, node.end);
+        if (!isSuppressed(rule.id, position.line)) diagnostics.push({ ruleId: rule.id, severity, message, file, ...position });
+      },
     });
   }
   return diagnostics.sort((a, b) => a.line - b.line || a.column - b.column);
@@ -88,7 +124,8 @@ const RULE_IDS: ReadonlySet<string> = new Set(RULES.map((rule) => rule.id));
 /** Validates a parsed config object (from JSON); throws a readable error. */
 export function parseConfig(value: unknown, origin: string): LintConfig {
   if (typeof value !== 'object' || value === null) throw new TypeError(`${origin}: config must be an object`);
-  const { rules, ignore } = value as { rules?: unknown; ignore?: unknown };
+  const { rules, ignore, preset } = value as { rules?: unknown; ignore?: unknown; preset?: unknown };
+  if (preset !== undefined && !PRESETS.includes(preset as Preset)) throw new TypeError(`${origin}: "preset" must be one of ${PRESETS.join(', ')}`);
   const parsedRules: Partial<Record<RuleId, Severity>> = {};
   if (rules !== undefined) {
     if (typeof rules !== 'object' || rules === null) throw new TypeError(`${origin}: "rules" must be an object`);
@@ -101,7 +138,7 @@ export function parseConfig(value: unknown, origin: string): LintConfig {
   if (ignore !== undefined && (!Array.isArray(ignore) || !ignore.every((item) => typeof item === 'string'))) {
     throw new TypeError(`${origin}: "ignore" must be an array of glob strings`);
   }
-  return { rules: parsedRules, ...(ignore ? { ignore: ignore as string[] } : {}) };
+  return { ...(preset !== undefined ? { preset: preset as Preset } : {}), rules: parsedRules, ...(ignore ? { ignore: ignore as string[] } : {}) };
 }
 
 /** Reads `tupik-lint.config.json`, else the `tupikLint` field of `package.json`, in `cwd`. */

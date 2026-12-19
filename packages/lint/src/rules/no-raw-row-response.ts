@@ -77,6 +77,8 @@ function isRawValue(node: Node, locals: Set<string>): boolean {
 export const noRawRowResponse: RuleDefinition = {
   id: 'tupik/no-raw-row-response',
   defaultSeverity: 'warn',
+  category: 'security',
+  cwe: 'CWE-213',
   description: 'Handler returns a database row/result as is instead of mapping or selecting the fields to expose.',
   check({ routes, report }) {
     for (const route of routes) {

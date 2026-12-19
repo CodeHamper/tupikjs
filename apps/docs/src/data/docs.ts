@@ -75,8 +75,8 @@ export const docs: readonly DocPage[] = [
     'As regras de acesso viram testes; entrada hostil prova que nada vaza.',
   ), false),
   page('security', 4, 'lint', l('Security lint', 'Lint de segurança'), l(
-    'Static analysis of handlers: lookups without owner, raw rows, request data in logs, hardcoded secrets.',
-    'Análise estática dos handlers: consulta sem dono, linha crua na resposta, dado da requisição no log, segredo no código.',
+    'Static security analysis: injection, SSRF, path traversal, lookups without owner, leaky responses, weak cookies, CORS and crypto, hardcoded secrets.',
+    'Análise estática de segurança: injeção, SSRF, path traversal, consulta sem dono, resposta que vaza dado, cookie, CORS e criptografia fracos, segredo no código.',
   ), false),
   page('security', 5, 'data-map', l('Personal data map', 'Mapa de dados pessoais'), l(
     'Which route receives and returns which personal data, generated from the code, plus data subject requests.',

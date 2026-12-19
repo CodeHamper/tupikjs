@@ -1,12 +1,17 @@
 {
   "name": "@tupik/lint",
   "version": "1.8.0",
-  "description": "Static analysis for Tupik handlers (Oxc parser): BOLA lookups, raw database rows in responses, request data in logs and hardcoded secrets. CLI with text, JSON and SARIF output.",
+  "description": "Static security analysis for Tupik apps (Oxc parser): injection (SQL, shell, HTML), SSRF, path traversal, open redirects, BOLA lookups, mass assignment, leaky responses, weak cookies, CORS and crypto, hardcoded secrets. CLI with text, JSON and SARIF output.",
   "license": "MIT",
   "keywords": [
     "tupik",
     "lint",
     "security",
+    "static-analysis",
+    "sast",
+    "xss",
+    "sql-injection",
+    "ssrf",
     "bola",
     "sarif",
     "oxc"

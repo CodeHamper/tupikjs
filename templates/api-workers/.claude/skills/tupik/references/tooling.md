@@ -6,7 +6,7 @@ Types catch a missing `access`. These tools catch the rest. Run all of them befo
 | --- | --- | --- |
 | `tupik audit <module>` | `@tupik/openapi` | public routes, `pii`/`health` on public routes (error; accept per route with a reason), writes without rate limit, `:id` routes without owner or policy, breaking contract changes with `--baseline` |
 | `tupik fuzz <module>` | `@tupik/testing` (also `tupik-fuzz`) | 5xx on hostile input, leaked `secret`/`health` fields, cross-principal access, prototype pollution |
-| `tupik-lint <paths>` | `@tupik/lint` | unscoped lookups by id (BOLA), raw rows returned, request data in logs, hard-coded secrets |
+| `tupik-lint <paths>` | `@tupik/lint` | injection (SQL, shell, HTML, `eval`), SSRF, path traversal, open redirects, unscoped lookups by id (BOLA), whole body written to the database, raw rows and stack traces returned, request data in logs, weak cookies, CORS and crypto, hard-coded secrets |
 | `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
 | `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
 | `tupik contract check` | `@tupik/openapi` | removed routes, new required inputs, access changes against a baseline |

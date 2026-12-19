@@ -2,8 +2,8 @@ import { lintSource } from '../lint.js';
 import type { RuleId } from '../types.js';
 
 /** Ids reported by `rule` for a source (other rules disabled). */
-export function findings(rule: RuleId, source: string): Array<{ line: number; message: string }> {
-  return lintSource(source, { filename: 'routes.ts' })
+export function findings(rule: RuleId, source: string, filename = 'routes.ts'): Array<{ line: number; message: string }> {
+  return lintSource(source, { filename })
     .filter((d) => d.ruleId === rule)
     .map(({ line, message }) => ({ line, message }));
 }
