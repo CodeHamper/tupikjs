@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { runTupikCli } from '../tupik-cli.js';
+import { defaultSpawn, defaultSpawnCapture, runTupikCli } from '../tupik-cli.js';
 import type { TupikCliDeps } from '../tupik-cli.js';
 import { snapshotContract } from '../index.js';
 import { secureApp } from './fixtures.js';
@@ -10,16 +10,24 @@ interface Harness {
   lines: string[];
   files: Map<string, string>;
   spawned: string[][];
+  captured: string[][];
+  capture: { code: number; stdout: string; stderr: string };
 }
 
-function harness(files: Record<string, string> = {}, spawnCode = 0): Harness {
+const EMPTY_LINT = JSON.stringify({ diagnostics: [], fileCount: 0, errorCount: 0, warningCount: 0 });
+
+function harness(files: Record<string, string> = {}, spawnCode = 0, capture?: { code: number; stdout: string; stderr: string }): Harness {
   const lines: string[] = [];
   const stored = new Map(Object.entries(files));
   const spawned: string[][] = [];
-  return {
+  const captured: string[][] = [];
+  const captureResult = capture ?? { code: 0, stdout: EMPTY_LINT, stderr: '' };
+  const h: Harness = {
     lines,
     files: stored,
     spawned,
+    captured,
+    capture: captureResult,
     deps: {
       cwd: '/work',
       stdout: (line) => { lines.push(line); },
@@ -35,8 +43,13 @@ function harness(files: Record<string, string> = {}, spawnCode = 0): Harness {
         spawned.push([command, ...args]);
         return spawnCode;
       },
+      spawnCapture: async (command, args) => {
+        captured.push([command, ...args]);
+        return h.capture;
+      },
     },
   };
+  return h;
 }
 
 describe('tupik audit', () => {
@@ -44,7 +57,7 @@ describe('tupik audit', () => {
     const h = harness();
     expect(await runTupikCli(['audit', './app.mjs'], h.deps)).toBe(1);
     expect(h.lines.join('\n')).toMatch(/ERROR +public-sensitive-data +POST \/accounts/);
-    expect(h.lines.join('\n').split('\n').at(-1)).toBe('6 routes: 1 error, 4 warnings, 2 notes');
+    expect(h.lines.join('\n').split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 2 notes');
   });
 
   it('honours --fail-on and --disable', async () => {
@@ -221,5 +234,105 @@ describe('tupik request', () => {
     h.deps.loadModule = async () => ({ app: { routes: [] } });
     expect(await runTupikCli(['request', './app.mjs', 'GET', '/'], h.deps)).toBe(3);
     expect(h.lines.join('\n')).toContain('no fetch(request) method');
+  });
+});
+
+
+describe('tupik scan', () => {
+  const lintWithFinding = JSON.stringify({
+    diagnostics: [{ ruleId: 'tupik/no-sql-injection', severity: 'warning', message: 'sql built from query', file: 'src/app.ts', line: 7, column: 3, endLine: 7, endColumn: 20 }],
+    fileCount: 4,
+    errorCount: 0,
+    warningCount: 1,
+  });
+
+  it('runs audit and tupik-lint with the security preset and combines the report', async () => {
+    const h = harness({}, 0, { code: 1, stdout: lintWithFinding, stderr: '' });
+    expect(await runTupikCli(['scan', './app.mjs'], h.deps)).toBe(1);
+    expect(h.captured).toEqual([['tupik-lint', '.', '--format', 'json', '--preset', 'security']]);
+    const text = h.lines.join('\n');
+    expect(text).toContain('tupik scan: ./app.mjs (preset security, fail-on error)');
+    expect(text).toMatch(/tupik\/no-sql-injection\s+src\/app\.ts:7:3/);
+    expect(text.split('\n').at(-1)).toMatch(/^scan: \d+ findings: 1 error, 6 warnings, 2 notes \(FAIL\)$/);
+  });
+
+  it('passes --target, --preset, --lint-config and --fail-on to lint and the gate', async () => {
+    const h = harness({ '/work/tupik-lint.config.json': '{}' });
+    expect(await runTupikCli(['scan', './app.mjs', '--target', 'src', '--preset', 'strict', '--lint-config', 'tupik-lint.config.json', '--fail-on', 'error'], h.deps)).toBe(1);
+    expect(h.captured).toEqual([['tupik-lint', 'src', '--format', 'json', '--preset', 'strict', '--config', 'tupik-lint.config.json']]);
+    expect(await runTupikCli(['scan', './app.mjs', '--fail-on', 'none'], harness().deps)).toBe(0);
+  });
+
+  it('writes JSON and SARIF reports with --out', async () => {
+    const h = harness({}, 0, { code: 1, stdout: lintWithFinding, stderr: '' });
+    expect(await runTupikCli(['scan', './app.mjs', '--format', 'json', '--out', 'scan.json', '--fail-on', 'none'], h.deps)).toBe(0);
+    const json = JSON.parse(h.files.get('/work/scan.json') ?? '{}') as { version: number; counts: { warning: number }; lint: { diagnostics: unknown[] } };
+    expect(json).toMatchObject({ version: 1, counts: { warning: 6 }, lint: { diagnostics: [{ ruleId: 'tupik/no-sql-injection' }] } });
+    expect(h.lines.at(-1)).toBe('scan written: scan.json (9 findings in 6 routes)');
+    expect(await runTupikCli(['scan', './app.mjs', '--format', 'sarif', '--out', 'scan.sarif', '--fail-on', 'none'], h.deps)).toBe(0);
+    const sarif = JSON.parse(h.files.get('/work/scan.sarif') ?? '{}') as { version: string; runs: { tool: { driver: { name: string } } }[] };
+    expect(sarif.version).toBe('2.1.0');
+    expect(sarif.runs.map((run) => run.tool.driver.name)).toEqual(['tupik-audit', 'tupik-lint']);
+  });
+
+  it('includes strict data-map findings when --data-map-config is given', async () => {
+    const h = harness({ '/work/privacy.json': JSON.stringify({ routes: { 'POST /accounts': { purpose: 'Sign-up', legalBasis: 'Contract' } } }) });
+    expect(await runTupikCli(['scan', './app.mjs', '--data-map-config', 'privacy.json', '--fail-on', 'warning'], h.deps)).toBe(1);
+    const text = h.lines.join('\n');
+    expect(text).toMatch(/data-map\/missing-legal-basis\s+GET \/notes\/:id/);
+    expect(text).toContain('data-map: 2 routes: 1 route without legal basis');
+  });
+
+  it('fails with exit 3 when lint is missing, fails or returns invalid JSON', async () => {
+    const missing = harness();
+    missing.deps.spawnCapture = async () => { throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); };
+    expect(await runTupikCli(['scan', './app.mjs'], missing.deps)).toBe(3);
+    expect(missing.lines[0]).toBe('error: tupik scan needs tupik-lint: install @tupik/lint');
+
+    const failed = harness({}, 0, { code: 2, stdout: '', stderr: 'unknown preset' });
+    expect(await runTupikCli(['scan', './app.mjs'], failed.deps)).toBe(3);
+    expect(failed.lines[0]).toContain('tupik scan: tupik-lint failed with exit code 2 (unknown preset)');
+
+    const invalid = harness({}, 0, { code: 0, stdout: 'not-json', stderr: '' });
+    expect(await runTupikCli(['scan', './app.mjs'], invalid.deps)).toBe(3);
+    expect(invalid.lines[0]).toBe('error: tupik scan: tupik-lint returned invalid JSON');
+  });
+
+  it('rejects unknown options and prints help', async () => {
+    expect(await runTupikCli(['scan', './app.mjs', '--strict'], harness().deps)).toBe(2);
+    const h = harness();
+    expect(await runTupikCli(['scan', '--help'], h.deps)).toBe(0);
+    expect(h.lines.join('\n')).toContain('scan <module>');
+  });
+});
+
+
+describe('external runner defaults', () => {
+  it('runs and captures a real child process', async () => {
+    expect(await defaultSpawn(process.execPath, ['-e', 'process.exit(0)'])).toBe(0);
+    const captured = await defaultSpawnCapture(process.execPath, ['-e', 'process.stdout.write("out");process.stderr.write("err");process.exit(2)']);
+    expect(captured).toEqual({ code: 2, stdout: 'out', stderr: 'err' });
+    await expect(defaultSpawn('tupik-definitely-missing-binary', [])).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(defaultSpawnCapture('tupik-definitely-missing-binary', [])).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('uses the defaults for help and reports non-ENOENT failures from injected runners', async () => {
+    const lines: string[] = [];
+    expect(await runTupikCli(['--help'], { stdout: (line) => lines.push(line), stderr: (line) => lines.push(line) })).toBe(0);
+    expect(lines[0]).toMatch(/^Usage: tupik/);
+
+    const capture = harness();
+    capture.deps.spawnCapture = async () => { throw new Error('capture broke'); };
+    expect(await runTupikCli(['scan', './app.mjs'], capture.deps)).toBe(3);
+    expect(capture.lines[0]).toBe('error: capture broke');
+
+    const bare = harness({}, 0, { code: 2, stdout: '', stderr: '' });
+    expect(await runTupikCli(['scan', './app.mjs'], bare.deps)).toBe(3);
+    expect(bare.lines[0]).toBe('error: tupik scan: tupik-lint failed with exit code 2');
+
+    const external = harness();
+    external.deps.spawn = async () => { throw new Error('spawn broke'); };
+    expect(await runTupikCli(['fuzz'], external.deps)).toBe(3);
+    expect(external.lines[0]).toBe('error: spawn broke');
   });
 });

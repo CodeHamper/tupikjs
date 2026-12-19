@@ -1,0 +1,2 @@
+npx tupik scan ./dist/app.js
+npx tupik scan ./dist/app.js --data-map-config privacy.json --baseline contract.json --format sarif --out scan.sarif

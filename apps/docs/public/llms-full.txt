@@ -2851,6 +2851,8 @@ What the document gets from each route's metadata:
 
 ```bash
 # <module> must export the app as `default` or `app`
+npx tupik scan ./dist/app.js --fail-on error
+npx tupik scan ./dist/app.js --data-map-config privacy.json --baseline contract.json --format sarif --out scan.sarif
 npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
 npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md
 npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
@@ -2866,9 +2868,20 @@ Both are made for coding agents: they read the app as it is without starting it.
 The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is loaded as a file, anything else as a package.
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
-public), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and, with
-`--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
-`--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored. `tupik data-map` lists per route the classified fields it receives and returns, merged with
+public), personal data in the query string (`sensitive-data-in-query`, error), public state-changing routes
+(`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and,
+with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
+`--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored.
+
+`tupik scan` runs one security gate over an app in one command: route audit (plus contract baseline with `--baseline`),
+`tupik-lint` with the `security` preset (or `recommended`/`strict` with `--preset`; lint target defaults to `.` and
+takes `--target <path>` and `--lint-config <file>`) and, with `--data-map-config <file>`, the strict data map check.
+It prints `text`, `json` (versioned report with normalized `findings` and per-tool sections) or a combined `sarif`
+log with a run per tool; `--fail-on error|warning|note|none` (default `error`) controls the exit code; `--out <file>`
+writes the report. Exit codes: `0` clean/pass, `1` findings at `--fail-on`, `2` usage, `3` error (including a missing
+or failed linter).
+
+`tupik data-map` lists per route the classified fields it receives and returns, merged with
 purpose and legal basis from `--config` (`{ "defaults": {...}, "routes": { "POST /users": { "purpose", "legalBasis",
 "retention", "notes" } } }`); `--strict` fails while a route lacks them. A config key that matches no route (a typo) is listed under "Config entries
 without a route" in the report and in the JSON (`unmatchedConfig`).
@@ -2920,6 +2933,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 | `generateOpenApiDocument(app, { info?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 document from routes and their metadata |
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
+| `buildScanReport` / `formatScanText` / `scanToSarif` / `parseLintResult` | Unified scan report over audit, lint and data map |
 | `acceptAudit(rule, reason)` | Route tag that accepts one audit finding, with the reason shown in every report format |
 | `buildDataMap(app, config)` / `formatDataMapMarkdown` / `parseDataMapConfig` | Personal data map |
 | `defineSubjectRequests({ export, erase })` | Export/erase routes for data subject requests |
