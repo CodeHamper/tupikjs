@@ -293,12 +293,14 @@ const page: UiDocPage = {
           text: l(
             `
             - [Concepts](/ui/docs/concepts/): layers, tokens and themes, in five minutes.
+            - [Component catalog](/ui/components/): every component live on one page, grouped by purpose.
             - [Buttons](/ui/docs/buttons/) and the other components: each one with a live example and code to copy.
             - [Design patterns](/ui/docs/design-patterns/): the rules for space, color and hierarchy.
             - [For AI agents](/ui/docs/ai-agents/): how to have an agent produce good screens with Tupik UI.
             `,
             `
             - [Conceitos](/ui/docs/concepts/): camadas, tokens e temas, em 5 minutos.
+            - [Catálogo de componentes](/ui/components/): todos os componentes ao vivo numa página, agrupados por função.
             - [Botões](/ui/docs/buttons/) e os demais componentes: cada um com exemplo vivo e código para copiar.
             - [Padrões de design](/ui/docs/design-patterns/): as regras de espaço, cor e hierarquia.
             - [Para agentes de IA](/ui/docs/ai-agents/): como fazer um agente gerar telas boas com o Tupik UI.

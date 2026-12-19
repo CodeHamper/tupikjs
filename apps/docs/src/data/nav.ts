@@ -85,7 +85,7 @@ export const PRODUCT_SECTIONS: readonly NavPanelSection[] = [
     lead: l('A CSS system that looks designed.', 'Um sistema CSS que parece desenhado.'),
     items: [
       item('/ui/', l('Overview', 'Visão geral'), l('Tokens, themes and six brands', 'Tokens, temas e seis marcas')),
-      item('/ui/docs/buttons/', l('Components', 'Componentes'), l('Buttons, forms, tables and menus', 'Botões, formulários, tabelas e menus')),
+      item('/ui/components/', l('Components', 'Componentes'), l('Every component, rendered live', 'Todos os componentes, ao vivo')),
       item('/ui/docs/blocks/', l('Blocks', 'Blocos'), l('Ready sections and full pages', 'Seções prontas e páginas inteiras')),
       item('/ui/docs/charts/', l('Charts and motion', 'Gráficos e animação'), l('Drawn from HTML, no build step', 'A partir de HTML, sem build')),
     ],
@@ -154,7 +154,7 @@ export const DOCS_LINKS: readonly NavLink[] = [
  */
 export const SHOWCASE_LINKS: readonly NavLink[] = [
   { href: '/ui/docs/getting-started/', key: 'docs', label: l('Docs', 'Docs'), group: 'product' },
-  { href: '/ui/docs/buttons/', key: 'components', label: l('Components', 'Componentes'), group: 'product' },
+  { href: '/ui/components/', key: 'components', label: l('Components', 'Componentes'), group: 'product' },
   { href: '/ui/docs/motion/', key: 'motion', label: l('Motion', 'Animação'), group: 'product' },
   { href: '/ui/docs/charts/', key: 'charts', label: l('Charts', 'Gráficos'), group: 'product' },
   { href: '/ui/docs/blocks/', key: 'blocks', label: l('Blocks', 'Blocos'), group: 'product' },
@@ -201,6 +201,7 @@ const DOCS_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }
 ];
 
 const SHOWCASE_PATH_KEYS: readonly { readonly prefix: string; readonly key: NavKey }[] = [
+  { prefix: '/ui/components', key: 'components' },
   { prefix: '/ui/docs/buttons', key: 'components' },
   { prefix: '/ui/docs/motion', key: 'motion' },
   { prefix: '/ui/docs/charts', key: 'charts' },
