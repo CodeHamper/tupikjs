@@ -38,6 +38,9 @@
   document.addEventListener('click', async (e) => {
     const btn = e.target instanceof Element ? e.target.closest('[data-copy], [data-copy-md]') : null;
     if (!btn) return;
+    // Botão de copiar do próprio @tupik/ui (data-copy="#seletor" ou data-copy-text, nos exemplos): quem copia e
+    // troca o rótulo é o ui.js. Aqui só os botões do site, que têm data-copy vazio ou data-copy-md.
+    if (!btn.hasAttribute('data-copy-md') && (btn.getAttribute('data-copy') || btn.hasAttribute('data-copy-text'))) return;
     try {
       if (btn.hasAttribute('data-copy-md')) {
         const url = (pt() && btn.getAttribute('data-copy-md-pt')) || btn.getAttribute('data-copy-md');

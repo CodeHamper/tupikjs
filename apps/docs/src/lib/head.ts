@@ -83,6 +83,8 @@ const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
     `${SITE_CSS_BASE}/examples-cards.css`,
   ],
   '/ui/': [...LANDING_STYLES, `${SITE_CSS_BASE}/ui-home.css`],
+  // The catalog reuses the brand chips of the UI home, so it loads that sheet before its own.
+  '/ui/components/': [...LANDING_STYLES, `${SITE_CSS_BASE}/ui-home.css`, `${SITE_CSS_BASE}/ui-catalog.css`],
 };
 
 /** Page CSS for every page under a prefix (the package landings and their index). */

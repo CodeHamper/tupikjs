@@ -7,6 +7,7 @@ import pagesHomeCss from '../styles/pages-home.css?raw';
 import examplesCardsCss from '../styles/examples-cards.css?raw';
 import examplesCss from '../styles/examples.css?raw';
 import packagesCss from '../styles/packages.css?raw';
+import uiCatalogCss from '../styles/ui-catalog.css?raw';
 import uiHomeCss from '../styles/ui-home.css?raw';
 import uiSiteCss from '../styles/ui-site.css?raw';
 import landingFixesCss from '../styles/landing-fixes.css?raw';
@@ -36,6 +37,7 @@ export const SITE_CSS: Readonly<Record<string, AssetBody>> = {
   'examples-cards.css': css(examplesCardsCss),
   'packages.css': css(packagesCss),
   'ui-home.css': css(uiHomeCss),
+  'ui-catalog.css': css(uiCatalogCss),
   'ui-site.css': css(uiSiteCss),
   'landing-fixes.css': css(landingFixesCss),
   'family.css': css(familyCss),

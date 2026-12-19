@@ -1,5 +1,6 @@
 import { docSections, docs, docsIndexMeta } from './docs';
 import { uiDocs, uiGroups, uiMeta } from './ui';
+import { catalogMeta, UI_CATALOG_PATH } from './ui/catalog';
 import { packageLandings, packagePath, PACKAGES_PATH } from './package-pages';
 import { SITE_DESCRIPTION } from './site';
 
@@ -105,6 +106,13 @@ export const ogCards: readonly OgCard[] = [
     title: 'Interfaces that look designed, from plain HTML.',
     subtitle: uiMeta.description.en,
     label: 'Tupik UI',
+  },
+  {
+    path: UI_CATALOG_PATH,
+    eyebrow: '$ open ui/components/',
+    title: catalogMeta.heading.en,
+    subtitle: catalogMeta.description.en,
+    label: 'Tupik UI · Components',
   },
   ...uiDocs.map((page) => ({
     path: `/ui/docs/${page.slug}/`,
