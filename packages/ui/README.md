@@ -115,7 +115,29 @@ Beyond `.input`, `.select` and `.textarea`, the framework ships the fields apps 
 
 Fields added to the page later (SPA, htmx, islands) are set up on first focus, touch or drag. To set them all up at once, run `document.dispatchEvent(new Event('tk:init'))`; running it twice is safe.
 
-Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`) and `tk:files-rejected` (`{ names }`, files outside `accept`). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy ready markup for every field.
+Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy ready markup for every field.
+
+## Chat and assistant screens
+
+Screens where a person talks to an assistant are built from plain HTML with state in attributes:
+
+| Class | What it is | State |
+| --- | --- | --- |
+| `.chat`, `.message` | The list of messages (`<ol role="log">`) and one message | `data-role="user\|assistant\|system"`, `aria-busy="true"` while the answer arrives, `data-state="error"` |
+| `.composer` + `data-composer` | The box to write in: a `<form>` with a textarea that grows with the text | `aria-invalid`, `disabled`, `aria-busy="true"` while an answer is generated |
+| `.tool-call` | One step the assistant took, on `<details>` or `<div>` | `data-state="running\|done\|error"` |
+| `.typing` | Three dots before the first word of an answer | None |
+| `.citation`, `.sources` | A numbered reference in the text and the list of sources it points to | The source that is the target of the link is highlighted |
+
+`ui.js` adds only the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line.
+
+## Small behaviors
+
+- `<button data-copy="#id">` copies the text or the value of an element (`data-copy-text` copies a fixed text), marks itself with `data-copied` for two seconds, announces the confirmation and fires `tk:copy` (`{ text }`).
+- `<span class="field-count" data-count-for="id">` shows the length of a field against its `maxlength`, or against `data-max` for a limit that warns without blocking.
+- Escape hides a visible `data-tooltip` without moving the pointer or the focus.
+
+Also in the package: `.status` (a live state with a dot, `status-pulse` while in progress), `.diff` (changed lines with `data-diff="add|del|hunk"`), `progress-indeterminate`, `steps-vertical`, `data-valid="true"` with `.field-success` on a checked field, and `aria-disabled="true"` on menu items and options.
 
 ## Brands
 
