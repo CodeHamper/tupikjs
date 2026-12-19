@@ -986,6 +986,7 @@
           "role": "base",
           "states": [
             "details[open]",
+            "summary:focus-visible",
             "summary:hover"
           ]
         },
@@ -1041,12 +1042,14 @@
       },
       "tokens": [
         "--tk-border",
+        "--tk-duration-slow",
         "--tk-ease-out",
         "--tk-fg-muted",
         "--tk-fg-subtle",
         "--tk-measure",
         "--tk-primary",
         "--tk-radius-lg",
+        "--tk-radius-sm",
         "--tk-surface"
       ],
       "doc": {
@@ -2498,6 +2501,176 @@
       }
     },
     {
+      "id": "chat",
+      "name": {
+        "en": "Chat thread and message",
+        "pt": "Conversa e mensagem"
+      },
+      "description": {
+        "en": "A conversation between a person and an assistant: `.chat` is the list and each `.message` says who wrote it with `data-role`. The person sits on the right in a bubble, the assistant uses the full width, and a system notice is centered. `chat-bubbles` gives the assistant a bubble too and `chat-compact` tightens the list for a side panel.",
+        "pt": "Uma conversa entre uma pessoa e um assistente: `.chat` é a lista e cada `.message` diz quem escreveu com `data-role`. A pessoa fica à direita num balão, o assistente usa a largura inteira, e um aviso do sistema fica centrado. `chat-bubbles` dá balão também ao assistente e `chat-compact` aperta a lista para um painel lateral."
+      },
+      "selector": ".chat",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "chat",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "chat-bubbles",
+          "role": "variant",
+          "states": []
+        },
+        {
+          "name": "chat-compact",
+          "role": "modifier",
+          "states": []
+        },
+        {
+          "name": "message",
+          "role": "part",
+          "states": [
+            "[aria-busy=\"true\"]",
+            "[data-role=\"assistant\"]",
+            "[data-role=\"system\"]",
+            "[data-role=\"user\"]",
+            "[data-state=\"error\"]"
+          ]
+        },
+        {
+          "name": "message-body",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "message-meta",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "message-content",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "message-actions",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-role=\"user\"",
+          "on": ".message",
+          "styled": true,
+          "description": {
+            "en": "Who wrote the message: `user`, `assistant` or `system`. It sets the side and the bubble.",
+            "pt": "Quem escreveu a mensagem: `user`, `assistant` ou `system`. Define o lado e o balão."
+          }
+        },
+        {
+          "name": "aria-busy=\"true\"",
+          "on": ".message",
+          "styled": true,
+          "description": {
+            "en": "The answer is still arriving: a caret is drawn at the end of the last block of `.message-content`.",
+            "pt": "A resposta ainda está chegando: um cursor é desenhado no fim do último bloco de `.message-content`."
+          }
+        },
+        {
+          "name": "data-state=\"error\"",
+          "on": ".message",
+          "styled": true,
+          "description": {
+            "en": "The message failed: its content takes the danger tone.",
+            "pt": "A mensagem falhou: o conteúdo ganha o tom de erro."
+          }
+        },
+        {
+          "name": "aria-pressed=\"true\"",
+          "on": ".message-actions .btn",
+          "styled": true,
+          "description": {
+            "en": "A chosen feedback action (useful, not useful) stays highlighted.",
+            "pt": "Uma ação de avaliação escolhida (útil, não útil) fica em destaque."
+          }
+        }
+      ],
+      "customProperties": [
+        "--gap"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Use a list (`<ol class=\"chat\">`) with `role=\"log\"` and an `aria-label`: new messages are announced in order without moving the focus.",
+            "pt": "Use uma lista (`<ol class=\"chat\">`) com `role=\"log\"` e um `aria-label`: mensagens novas são anunciadas em ordem sem mover o foco."
+          },
+          {
+            "en": "Say who wrote each message in text: a name in `.message-meta`, or a visually hidden one (`sr-only`). `data-role` only changes the look.",
+            "pt": "Diga em texto quem escreveu cada mensagem: um nome em `.message-meta`, ou um escondido da tela (`sr-only`). `data-role` só muda a aparência."
+          },
+          {
+            "en": "While an answer streams, keep `aria-busy=\"true\"` on the message and remove it at the end, so the text is read once and whole.",
+            "pt": "Enquanto a resposta chega, mantenha `aria-busy=\"true\"` na mensagem e tire no fim, para o texto ser lido uma vez e inteiro."
+          },
+          {
+            "en": "Icon-only actions need an `aria-label`; the caret animation stops under `prefers-reduced-motion`.",
+            "pt": "Ações só com ícone precisam de `aria-label`; a animação do cursor para com `prefers-reduced-motion`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Put text, lists, code blocks, tool calls and sources inside `.message-content`; they stack with the same gap.",
+            "pt": "Coloque texto, listas, blocos de código, chamadas de ferramenta e fontes dentro de `.message-content`; eles se empilham com o mesmo espaço."
+          },
+          {
+            "en": "Offer a retry action next to a message marked `data-state=\"error\"`.",
+            "pt": "Ofereça uma ação de tentar de novo ao lado de uma mensagem marcada com `data-state=\"error\"`."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not show who is speaking by side or color alone.",
+            "pt": "Não mostre quem está falando só pelo lado ou pela cor."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-danger",
+        "--tk-danger-fg",
+        "--tk-danger-soft",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-sm",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-primary-soft",
+        "--tk-primary-soft-fg",
+        "--tk-radius-lg",
+        "--tk-radius-sm",
+        "--tk-radius-xl",
+        "--tk-shadow-xs",
+        "--tk-surface",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
+      }
+    },
+    {
       "id": "checkbox-radio",
       "name": {
         "en": "Checkbox and radio",
@@ -2809,6 +2982,76 @@
       }
     },
     {
+      "id": "citation",
+      "name": {
+        "en": "Citation",
+        "pt": "Referência"
+      },
+      "description": {
+        "en": "A small numbered link inside the text that points to the source of a statement.",
+        "pt": "Um link pequeno e numerado dentro do texto que aponta para a fonte de uma afirmação."
+      },
+      "selector": ".citation",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "citation",
+          "role": "base",
+          "states": [
+            ":hover"
+          ]
+        }
+      ],
+      "attributes": [],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "It is a link: give it an `aria-label` that says what it is (\"Source 2\"), because a lone number says little out of context.",
+            "pt": "É um link: dê um `aria-label` que diga o que é (\"Fonte 2\"), porque um número sozinho diz pouco fora de contexto."
+          },
+          {
+            "en": "Point its `href` to the `id` of the matching `.source`, which is highlighted when it becomes the target.",
+            "pt": "Aponte o `href` para o `id` da `.source` correspondente, que fica em destaque quando vira o alvo."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Place it right after the statement it supports.",
+            "pt": "Coloque logo depois da afirmação que ela sustenta."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not cite a source that is not listed on the page.",
+            "pt": "Não cite uma fonte que não está listada na página."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-duration",
+        "--tk-fg-muted",
+        "--tk-primary",
+        "--tk-primary-soft",
+        "--tk-primary-soft-fg",
+        "--tk-radius-full",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
+      }
+    },
+    {
       "id": "close",
       "name": {
         "en": "Close button",
@@ -2951,7 +3194,7 @@
       "files": [
         "components/content.css"
       ],
-      "script": false,
+      "script": true,
       "classes": [
         {
           "name": "code-block",
@@ -3006,10 +3249,33 @@
         {
           "name": "code-block-header",
           "role": "part",
-          "states": []
+          "states": [
+            "[data-copy]",
+            "[data-copy]:hover",
+            "[data-copy][data-copied]"
+          ]
         }
       ],
-      "attributes": [],
+      "attributes": [
+        {
+          "name": "data-copy=\"<selector>\"",
+          "on": ".code-block-header button",
+          "styled": true,
+          "description": {
+            "en": "A copy button in the header takes the quiet look of the header. See the copy button.",
+            "pt": "Um botão de copiar no cabeçalho ganha a aparência discreta do cabeçalho. Veja o botão de copiar."
+          }
+        },
+        {
+          "name": "data-copied",
+          "on": ".code-block-header [data-copy]",
+          "styled": true,
+          "description": {
+            "en": "Set by `ui.js` for two seconds after a copy: the button turns to the success color.",
+            "pt": "Colocado pelo `ui.js` por dois segundos depois de copiar: o botão fica na cor de sucesso."
+          }
+        }
+      ],
       "customProperties": [],
       "accessibility": {
         "applicable": true,
@@ -3047,11 +3313,14 @@
         "--tk-code-number",
         "--tk-code-string",
         "--tk-code-type",
+        "--tk-duration",
         "--tk-font-mono",
         "--tk-fs-xs",
         "--tk-inverse",
         "--tk-on-inverse",
-        "--tk-radius-lg"
+        "--tk-radius-lg",
+        "--tk-radius-sm",
+        "--tk-success"
       ],
       "doc": {
         "slug": "content",
@@ -3079,6 +3348,7 @@
             "[role=\"listbox\"][hidden]",
             "[role=\"option\"]",
             "[role=\"option\"]:hover",
+            "[role=\"option\"][aria-disabled=\"true\"]",
             "[role=\"option\"][aria-selected=\"true\"]"
           ]
         }
@@ -3133,6 +3403,15 @@
             "en": "Closed state, set by `ui.js`.",
             "pt": "Estado fechado, colocado pelo `ui.js`."
           }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": "[role=\"option\"]",
+          "styled": true,
+          "description": {
+            "en": "An unavailable option: dimmed and skipped by the arrow keys.",
+            "pt": "Uma opção indisponível: esmaecida e pulada pelas setas."
+          }
         }
       ],
       "customProperties": [],
@@ -3170,6 +3449,7 @@
       "tokens": [
         "--tk-border",
         "--tk-fg",
+        "--tk-fg-subtle",
         "--tk-fs-sm",
         "--tk-radius-lg",
         "--tk-radius-md",
@@ -3183,6 +3463,157 @@
         "url": "https://tupik.org/ui/docs/navigation/#contract",
         "markdown": "https://tupik.org/ui/docs/navigation.md",
         "markdownPt": "https://tupik.org/ui/docs/navigation.pt-BR.md"
+      }
+    },
+    {
+      "id": "composer",
+      "name": {
+        "en": "Composer",
+        "pt": "Campo de escrita"
+      },
+      "description": {
+        "en": "The message box of a chat: one bordered surface holding a `<textarea class=\"composer-input\">` that grows with the text, optional attachments and a toolbar with the send button. It is a plain `<form>` and works without JavaScript; with `data-composer`, `ui.js` sends on Enter.",
+        "pt": "A caixa de mensagem de uma conversa: uma superfície com borda que guarda um `<textarea class=\"composer-input\">` que cresce com o texto, anexos opcionais e uma barra com o botão de enviar. É um `<form>` comum e funciona sem JavaScript; com `data-composer`, o `ui.js` envia no Enter."
+      },
+      "selector": ".composer",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "composer",
+          "role": "base",
+          "states": [
+            ":focus-within",
+            ":has(:disabled)",
+            ":has([aria-invalid=\"true\"])",
+            ":hover"
+          ]
+        },
+        {
+          "name": "composer-input",
+          "role": "part",
+          "states": [
+            ":disabled",
+            ":focus",
+            ":focus-visible"
+          ]
+        },
+        {
+          "name": "composer-attachments",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "composer-toolbar",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "composer-actions",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "composer-hint",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-composer",
+          "on": "form.composer",
+          "styled": false,
+          "description": {
+            "en": "Opt-in behavior: Enter submits the form and Shift+Enter breaks the line. An empty message is not sent, and on touch screens Enter keeps breaking the line.",
+            "pt": "Comportamento opcional: Enter envia o formulário e Shift+Enter quebra a linha. Mensagem vazia não é enviada, e em tela de toque o Enter segue quebrando a linha."
+          }
+        },
+        {
+          "name": "aria-busy=\"true\"",
+          "on": "[data-composer]",
+          "styled": true,
+          "description": {
+            "en": "An answer is being generated: Enter does not send until the attribute is removed.",
+            "pt": "Uma resposta está sendo gerada: o Enter não envia até o atributo sair."
+          }
+        },
+        {
+          "name": "aria-invalid=\"true\"",
+          "on": ".composer-input",
+          "styled": true,
+          "description": {
+            "en": "Error state: the whole box takes the danger border.",
+            "pt": "Estado de erro: a caixa inteira ganha a borda de perigo."
+          }
+        }
+      ],
+      "customProperties": [
+        "--composer-max"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The textarea needs a label: a `<label>` (it can be `sr-only`) or an `aria-label`. The placeholder is not a label.",
+            "pt": "O textarea precisa de rótulo: um `<label>` (pode ser `sr-only`) ou um `aria-label`. O placeholder não é rótulo."
+          },
+          {
+            "en": "The focus ring is drawn on the whole box while the textarea has focus; the buttons keep their own ring.",
+            "pt": "O anel de foco é desenhado na caixa inteira enquanto o textarea tem foco; os botões mantêm o próprio anel."
+          },
+          {
+            "en": "With `ui.js`: Enter sends, Shift+Enter breaks the line, and Enter while composing text with an input method is left alone. Say the shortcut in `.composer-hint`.",
+            "pt": "Com o `ui.js`: Enter envia, Shift+Enter quebra a linha, e o Enter durante a composição de texto por um método de entrada não é tocado. Diga o atalho no `.composer-hint`."
+          },
+          {
+            "en": "The send button is a real submit button with an `aria-label` when it has only an icon.",
+            "pt": "O botão de enviar é um botão de envio de verdade, com `aria-label` quando tem só ícone."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Start the textarea with `rows=\"1\"`; it grows up to `--composer-max` and scrolls after that.",
+            "pt": "Comece o textarea com `rows=\"1\"`; ele cresce até `--composer-max` e rola depois disso."
+          },
+          {
+            "en": "While the answer is generated, swap the send button for a stop button and set `aria-busy=\"true\"`.",
+            "pt": "Enquanto a resposta é gerada, troque o botão de enviar por um de parar e coloque `aria-busy=\"true\"`."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not put more than one primary button in the toolbar.",
+            "pt": "Não coloque mais de um botão primário na barra."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border-strong",
+        "--tk-danger",
+        "--tk-duration",
+        "--tk-ease-out",
+        "--tk-fg",
+        "--tk-fg-subtle",
+        "--tk-fs-base",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-radius-xl",
+        "--tk-ring",
+        "--tk-shadow-sm",
+        "--tk-shadow-xs",
+        "--tk-surface",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
       }
     },
     {
@@ -3253,6 +3684,105 @@
       }
     },
     {
+      "id": "copy-button",
+      "name": {
+        "en": "Copy button",
+        "pt": "Botão de copiar"
+      },
+      "description": {
+        "en": "A button that copies text to the clipboard: `data-copy` holds the selector of the element whose text (or value) is copied. It is a behavior of `ui.js` on any button; without the script the button does nothing.",
+        "pt": "Um botão que copia texto para a área de transferência: `data-copy` guarda o seletor do elemento cujo texto (ou valor) é copiado. É um comportamento do `ui.js` sobre qualquer botão; sem o script o botão não faz nada."
+      },
+      "selector": "[data-copy]",
+      "selectors": [
+        {
+          "selector": "[data-copy]",
+          "states": [
+            ":hover",
+            "[data-copied]"
+          ]
+        }
+      ],
+      "files": [
+        "components/content.css"
+      ],
+      "script": true,
+      "classes": [],
+      "attributes": [
+        {
+          "name": "data-copy-text=\"<text>\"",
+          "on": "button",
+          "styled": false,
+          "description": {
+            "en": "Copies this text instead of reading an element; `data-copy` can then be left out.",
+            "pt": "Copia este texto em vez de ler um elemento; o `data-copy` pode então ficar de fora."
+          }
+        },
+        {
+          "name": "data-copied",
+          "on": "[data-copy]",
+          "styled": true,
+          "description": {
+            "en": "Set by `ui.js` for two seconds after a copy; the button takes the success color.",
+            "pt": "Colocado pelo `ui.js` por dois segundos depois de copiar; o botão ganha a cor de sucesso."
+          }
+        },
+        {
+          "name": "data-copied-label=\"<text>\"",
+          "on": "[data-copy]",
+          "styled": false,
+          "description": {
+            "en": "The confirmation that is announced, and shown in place of the text of a text-only button. Default: \"Copied\" on an English page, \"Copiado\" otherwise.",
+            "pt": "A confirmação que é anunciada, e mostrada no lugar do texto de um botão só de texto. Padrão: \"Copied\" numa página em inglês, \"Copiado\" nas demais."
+          }
+        }
+      ],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The confirmation is written to a visually hidden `role=\"status\"` region, so it is announced without moving the focus.",
+            "pt": "A confirmação é escrita numa região `role=\"status\"` escondida da tela, então é anunciada sem mover o foco."
+          },
+          {
+            "en": "An icon-only button needs an `aria-label` (\"Copy code\"); color is not the only feedback, since the confirmation is also announced.",
+            "pt": "Um botão só com ícone precisa de `aria-label` (\"Copiar código\"); a cor não é o único retorno, já que a confirmação também é anunciada."
+          },
+          {
+            "en": "A bubbling `tk:copy` event carries `{ text }` for anything else the page wants to do.",
+            "pt": "Um evento `tk:copy` que borbulha leva `{ text }` para o que mais a página quiser fazer."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Use a `<button type=\"button\">` and put it next to what it copies.",
+            "pt": "Use um `<button type=\"button\">` e coloque ao lado do que ele copia."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not copy something different from what people see.",
+            "pt": "Não copie algo diferente do que a pessoa vê."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-duration",
+        "--tk-on-inverse",
+        "--tk-radius-sm",
+        "--tk-success"
+      ],
+      "doc": {
+        "slug": "content",
+        "url": "https://tupik.org/ui/docs/content/#contract",
+        "markdown": "https://tupik.org/ui/docs/content.md",
+        "markdownPt": "https://tupik.org/ui/docs/content.pt-BR.md"
+      }
+    },
+    {
       "id": "cover",
       "name": {
         "en": "Cover",
@@ -3303,6 +3833,95 @@
         "url": "https://tupik.org/ui/docs/layout/#contract",
         "markdown": "https://tupik.org/ui/docs/layout.md",
         "markdownPt": "https://tupik.org/ui/docs/layout.pt-BR.md"
+      }
+    },
+    {
+      "id": "diff",
+      "name": {
+        "en": "Diff",
+        "pt": "Diferença"
+      },
+      "description": {
+        "en": "The change between two versions of a snippet, one `.diff-line` per line. `data-diff` marks a line as added, removed or as the header of a hunk; the plus and minus signs are drawn, so copied text comes without them.",
+        "pt": "A mudança entre duas versões de um trecho, uma `.diff-line` por linha. `data-diff` marca a linha como adicionada, removida ou como cabeçalho de um bloco; os sinais de mais e menos são desenhados, então o texto copiado sai sem eles."
+      },
+      "selector": ".diff",
+      "files": [
+        "components/content.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "diff",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "diff-line",
+          "role": "part",
+          "states": [
+            "[data-diff=\"add\"]",
+            "[data-diff=\"del\"]",
+            "[data-diff=\"hunk\"]"
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-diff=\"add\"",
+          "on": ".diff-line",
+          "styled": true,
+          "description": {
+            "en": "The kind of line: `add` (green, plus sign), `del` (red, minus sign) or `hunk` (dimmed position header). Without it the line is context.",
+            "pt": "O tipo da linha: `add` (verde, sinal de mais), `del` (vermelho, sinal de menos) ou `hunk` (cabeçalho de posição esmaecido). Sem ele a linha é contexto."
+          }
+        }
+      ],
+      "customProperties": [
+        "--diff-accent",
+        "--diff-sign"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Write added lines as `<ins class=\"diff-line\">` and removed ones as `<del class=\"diff-line\">`: the elements carry the meaning that the color and the drawn sign only show.",
+            "pt": "Escreva as linhas adicionadas como `<ins class=\"diff-line\">` e as removidas como `<del class=\"diff-line\">`: os elementos carregam o sentido que a cor e o sinal desenhado só mostram."
+          },
+          {
+            "en": "A long line scrolls inside the block: give the `.diff` a name (`role=\"group\"` with `aria-label`) and `tabindex=\"0\"` so it can be scrolled with the keyboard.",
+            "pt": "Linha longa rola dentro do bloco: dê um nome ao `.diff` (`role=\"group\"` com `aria-label`) e `tabindex=\"0\"` para rolar com o teclado."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Keep two or three lines of context around a change.",
+            "pt": "Mantenha duas ou três linhas de contexto em volta de uma mudança."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not type the plus and minus signs in the text; `data-diff` draws them.",
+            "pt": "Não digite os sinais de mais e menos no texto; o `data-diff` os desenha."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-danger",
+        "--tk-font-mono",
+        "--tk-fs-sm",
+        "--tk-inverse",
+        "--tk-on-inverse",
+        "--tk-radius-lg",
+        "--tk-success"
+      ],
+      "doc": {
+        "slug": "content",
+        "url": "https://tupik.org/ui/docs/content/#contract",
+        "markdown": "https://tupik.org/ui/docs/content.md",
+        "markdownPt": "https://tupik.org/ui/docs/content.pt-BR.md"
       }
     },
     {
@@ -3789,7 +4408,7 @@
       "files": [
         "components/forms.css"
       ],
-      "script": false,
+      "script": true,
       "classes": [
         {
           "name": "field",
@@ -3822,6 +4441,21 @@
           "states": [
             ":empty"
           ]
+        },
+        {
+          "name": "field-success",
+          "role": "part",
+          "states": [
+            ":empty"
+          ]
+        },
+        {
+          "name": "field-count",
+          "role": "part",
+          "states": [
+            "[data-state=\"near\"]",
+            "[data-state=\"over\"]"
+          ]
         }
       ],
       "attributes": [
@@ -3842,12 +4476,43 @@
             "en": "Same style, for an error message placed away from its field.",
             "pt": "Mesmo estilo, para uma mensagem de erro colocada longe do campo."
           }
+        },
+        {
+          "name": "data-count-for=\"<id>\"",
+          "on": ".field-count",
+          "styled": false,
+          "description": {
+            "en": "With `ui.js`, shows the number of characters of the control with that `id`, as `12/280` when there is a limit.",
+            "pt": "Com o `ui.js`, mostra o número de caracteres do controle com esse `id`, como `12/280` quando há limite."
+          }
+        },
+        {
+          "name": "data-max=\"<n>\"",
+          "on": ".field-count",
+          "styled": false,
+          "description": {
+            "en": "A limit that warns without blocking typing. Without it the limit is the `maxlength` of the control.",
+            "pt": "Um limite que avisa sem impedir a digitação. Sem ele o limite é o `maxlength` do controle."
+          }
+        },
+        {
+          "name": "data-state=\"near\"",
+          "on": ".field-count",
+          "styled": true,
+          "description": {
+            "en": "Set by `ui.js`: `near` from 90% of the limit and `over` above it.",
+            "pt": "Colocado pelo `ui.js`: `near` a partir de 90% do limite e `over` acima dele."
+          }
         }
       ],
       "customProperties": [],
       "accessibility": {
         "applicable": true,
         "notes": [
+          {
+            "en": "Link `.field-success` and `.field-count` to the control with `aria-describedby` too; the counter is read when the field receives focus, not at every key.",
+            "pt": "Ligue também `.field-success` e `.field-count` ao controle com `aria-describedby`; o contador é lido quando o campo recebe o foco, não a cada tecla."
+          },
           {
             "en": "Every control has a visible `<label>` linked by `for` and `id`.",
             "pt": "Todo controle tem um `<label>` visível ligado por `for` e `id`."
@@ -3882,7 +4547,9 @@
         "--tk-fg-muted",
         "--tk-fg-subtle",
         "--tk-fs-sm",
-        "--tk-fs-xs"
+        "--tk-fs-xs",
+        "--tk-success-fg",
+        "--tk-warning-fg"
       ],
       "doc": {
         "slug": "forms",
@@ -4497,6 +5164,7 @@
             ":hover",
             ":user-invalid",
             "[aria-invalid=\"true\"]",
+            "[data-valid=\"true\"]",
             "[readonly]"
           ]
         },
@@ -4508,7 +5176,8 @@
             ":focus",
             ":hover",
             ":user-invalid",
-            "[aria-invalid=\"true\"]"
+            "[aria-invalid=\"true\"]",
+            "[data-valid=\"true\"]"
           ]
         },
         {
@@ -4519,7 +5188,8 @@
             ":focus",
             ":hover",
             ":user-invalid",
-            "[aria-invalid=\"true\"]"
+            "[aria-invalid=\"true\"]",
+            "[data-valid=\"true\"]"
           ]
         },
         {
@@ -4550,6 +5220,15 @@
           "description": {
             "en": "Read-only look for a value people can still select and copy.",
             "pt": "Aparência de somente leitura para um valor que ainda dá para selecionar e copiar."
+          }
+        },
+        {
+          "name": "data-valid=\"true\"",
+          "on": ".input, .select, .textarea",
+          "styled": true,
+          "description": {
+            "en": "A value that was checked and accepted: success border and ring. Say it in a `.field-success` message as well.",
+            "pt": "Um valor conferido e aceito: borda e anel de sucesso. Diga também numa mensagem `.field-success`."
           }
         }
       ],
@@ -4605,6 +5284,7 @@
         "--tk-radius-control",
         "--tk-ring",
         "--tk-shadow-xs",
+        "--tk-success",
         "--tk-surface",
         "--tk-surface-2"
       ],
@@ -4846,9 +5526,11 @@
           "name": "menu-item",
           "role": "part",
           "states": [
+            ":disabled",
             ":focus-visible",
             ":hover",
-            "[aria-current=\"page\"]"
+            "[aria-current=\"page\"]",
+            "[aria-disabled=\"true\"]"
           ]
         },
         {
@@ -4870,6 +5552,15 @@
           "description": {
             "en": "The current page in a vertical menu.",
             "pt": "A página atual num menu vertical."
+          }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": ".menu-item",
+          "styled": true,
+          "description": {
+            "en": "An unavailable item, dimmed. A `<button>` can use the native `disabled` instead.",
+            "pt": "Um item indisponível, esmaecido. Um `<button>` pode usar o `disabled` nativo no lugar."
           }
         }
       ],
@@ -4940,7 +5631,8 @@
             "[role=\"menu\"][hidden]",
             "[role=\"menuitem\"]",
             "[role=\"menuitem\"]:focus-visible",
-            "[role=\"menuitem\"]:hover"
+            "[role=\"menuitem\"]:hover",
+            "[role=\"menuitem\"][aria-disabled=\"true\"]"
           ]
         }
       ],
@@ -4985,6 +5677,15 @@
             "en": "Closed state, set by `ui.js`.",
             "pt": "Estado fechado, colocado pelo `ui.js`."
           }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": "[role=\"menuitem\"]",
+          "styled": true,
+          "description": {
+            "en": "An unavailable action: dimmed, skipped by the arrow keys and inert on click.",
+            "pt": "Uma ação indisponível: esmaecida, pulada pelas setas e sem efeito no clique."
+          }
         }
       ],
       "customProperties": [],
@@ -5022,6 +5723,7 @@
       "tokens": [
         "--tk-border",
         "--tk-fg",
+        "--tk-fg-subtle",
         "--tk-fs-sm",
         "--tk-radius-lg",
         "--tk-radius-md",
@@ -5896,8 +6598,8 @@
         "pt": "Barra de progresso"
       },
       "description": {
-        "en": "A horizontal bar filled up to `--value`.",
-        "pt": "Uma barra horizontal preenchida até `--value`."
+        "en": "A horizontal bar filled up to `--value`. `progress-indeterminate` is the bar for a wait with no known amount: a segment that travels along the track.",
+        "pt": "Uma barra horizontal preenchida até `--value`. `progress-indeterminate` é a barra para uma espera sem quantidade conhecida: um trecho que percorre a trilha."
       },
       "selector": ".progress",
       "files": [
@@ -5924,6 +6626,21 @@
           "name": "progress-danger",
           "role": "variant",
           "states": []
+        },
+        {
+          "name": "progress-indeterminate",
+          "role": "variant",
+          "states": []
+        },
+        {
+          "name": "progress-sm",
+          "role": "size",
+          "states": []
+        },
+        {
+          "name": "progress-lg",
+          "role": "size",
+          "states": []
         }
       ],
       "attributes": [],
@@ -5938,6 +6655,10 @@
           {
             "en": "Write `role=\"progressbar\"` with `aria-valuenow` and a name (`aria-label` or `aria-labelledby`); the fill is only drawn.",
             "pt": "Escreva `role=\"progressbar\"` com `aria-valuenow` e um nome (`aria-label` ou `aria-labelledby`); o preenchimento é só desenho."
+          },
+          {
+            "en": "An indeterminate bar has no `aria-valuenow`: the missing value is what tells assistive technology the amount is unknown. Under `prefers-reduced-motion` it stays still, as a dimmed full bar.",
+            "pt": "Uma barra indeterminada não tem `aria-valuenow`: a falta do valor é o que diz à tecnologia assistiva que a quantidade é desconhecida. Com `prefers-reduced-motion` ela fica parada, como uma barra cheia esmaecida."
           }
         ]
       },
@@ -5957,6 +6678,7 @@
       },
       "tokens": [
         "--tk-danger",
+        "--tk-ease-in-out",
         "--tk-ease-out",
         "--tk-primary",
         "--tk-radius-full",
@@ -7017,6 +7739,94 @@
       }
     },
     {
+      "id": "sources",
+      "name": {
+        "en": "Sources",
+        "pt": "Fontes"
+      },
+      "description": {
+        "en": "The list of sources of an answer, as a grid of small numbered cards. The number comes from the position in the list, so it matches the citations.",
+        "pt": "A lista de fontes de uma resposta, como uma grade de cartões pequenos e numerados. O número vem da posição na lista, então bate com as referências."
+      },
+      "selector": ".sources",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "sources",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "source",
+          "role": "part",
+          "states": [
+            ":hover"
+          ]
+        },
+        {
+          "name": "source-title",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "source-meta",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Use an `<ol>` so the count and the order are announced; each `.source` is a link with the title as its text.",
+            "pt": "Use um `<ol>` para a contagem e a ordem serem anunciadas; cada `.source` é um link com o título como texto."
+          },
+          {
+            "en": "The number is generated content: the order of the list carries the same information.",
+            "pt": "O número é conteúdo gerado: a ordem da lista traz a mesma informação."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Give each source an `id` and keep the list in the order of the citations.",
+            "pt": "Dê um `id` a cada fonte e mantenha a lista na ordem das referências."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not truncate the title to the point where two sources look the same.",
+            "pt": "Não corte o título a ponto de duas fontes parecerem a mesma."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-border-strong",
+        "--tk-duration",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-radius-lg",
+        "--tk-shadow-xs",
+        "--tk-surface"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
+      }
+    },
+    {
       "id": "spinner",
       "name": {
         "en": "Spinner",
@@ -7400,6 +8210,102 @@
       }
     },
     {
+      "id": "status",
+      "name": {
+        "en": "Status",
+        "pt": "Estado"
+      },
+      "description": {
+        "en": "A colored dot before a short text, for the live state of something: a service, a person, a running task. `status-pulse` makes the dot pulse while the thing is in progress.",
+        "pt": "Um ponto colorido antes de um texto curto, para o estado ao vivo de alguma coisa: um serviço, uma pessoa, uma tarefa em execução. `status-pulse` faz o ponto pulsar enquanto a coisa está em andamento."
+      },
+      "selector": ".status",
+      "files": [
+        "components/badge.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "status",
+          "role": "base",
+          "states": [
+            "[data-status=\"brand\"]",
+            "[data-status=\"danger\"]",
+            "[data-status=\"info\"]",
+            "[data-status=\"success\"]",
+            "[data-status=\"warning\"]"
+          ]
+        },
+        {
+          "name": "status-pulse",
+          "role": "modifier",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-status=\"success\"",
+          "on": ".status",
+          "styled": true,
+          "description": {
+            "en": "The tone of the dot: `success`, `warning`, `danger`, `info` or `brand`. Without it the dot is neutral.",
+            "pt": "O tom do ponto: `success`, `warning`, `danger`, `info` ou `brand`. Sem ele o ponto é neutro."
+          }
+        }
+      ],
+      "customProperties": [
+        "--status"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The text carries the meaning; the dot is decoration and is not read.",
+            "pt": "O texto carrega o sentido; o ponto é decoração e não é lido."
+          },
+          {
+            "en": "For a state that changes while the page is open, put `role=\"status\"` on it so the new text is announced.",
+            "pt": "Para um estado que muda com a página aberta, coloque `role=\"status\"` nele para o texto novo ser anunciado."
+          },
+          {
+            "en": "Under `prefers-reduced-motion` the pulse becomes a still ring.",
+            "pt": "Com `prefers-reduced-motion` o pulso vira um anel parado."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Write the state in one or two words next to the dot.",
+            "pt": "Escreva o estado em uma ou duas palavras ao lado do ponto."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not show a dot alone; color is not enough to tell the states apart.",
+            "pt": "Não mostre o ponto sozinho; a cor não basta para diferenciar os estados."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-danger",
+        "--tk-ease-out",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-sm",
+        "--tk-info",
+        "--tk-primary",
+        "--tk-success",
+        "--tk-warning"
+      ],
+      "doc": {
+        "slug": "badges-alerts",
+        "url": "https://tupik.org/ui/docs/badges-alerts/#contract",
+        "markdown": "https://tupik.org/ui/docs/badges-alerts.md",
+        "markdownPt": "https://tupik.org/ui/docs/badges-alerts.pt-BR.md"
+      }
+    },
+    {
       "id": "stepper",
       "name": {
         "en": "Number stepper",
@@ -7530,9 +8436,15 @@
           "states": []
         },
         {
+          "name": "steps-vertical",
+          "role": "modifier",
+          "states": []
+        },
+        {
           "name": "step",
           "role": "part",
           "states": [
+            "[aria-current=\"step\"]",
             "[data-state=\"current\"]",
             "[data-state=\"done\"]"
           ]
@@ -7547,6 +8459,15 @@
             "en": "The step in progress; `data-state=\"done\"` marks a finished one.",
             "pt": "A etapa em andamento; `data-state=\"done\"` marca uma concluída."
           }
+        },
+        {
+          "name": "aria-current=\"step\"",
+          "on": ".step",
+          "styled": true,
+          "description": {
+            "en": "The step in progress, announced and styled by the same attribute.",
+            "pt": "A etapa em andamento, anunciada e desenhada pelo mesmo atributo."
+          }
         }
       ],
       "customProperties": [],
@@ -7554,8 +8475,8 @@
         "applicable": true,
         "notes": [
           {
-            "en": "Use an `<ol>` and put `aria-current=\"step\"` on the current item: `data-state` only styles it.",
-            "pt": "Use um `<ol>` e coloque `aria-current=\"step\"` no item atual: `data-state` só dá o estilo."
+            "en": "Use an `<ol>` and put `aria-current=\"step\"` on the current item: it is announced and it draws the step, so `data-state=\"current\"` is not needed with it.",
+            "pt": "Use um `<ol>` e coloque `aria-current=\"step\"` no item atual: ele é anunciado e desenha a etapa, então `data-state=\"current\"` não é necessário junto."
           }
         ]
       },
@@ -8473,6 +9394,135 @@
       }
     },
     {
+      "id": "tool-call",
+      "name": {
+        "en": "Tool call",
+        "pt": "Chamada de ferramenta"
+      },
+      "description": {
+        "en": "One step the assistant took (a search, a query, a file read) as a compact row with a status mark. On a `<details>` the row opens to show the input and the result; on a `<div>` it is a fixed line.",
+        "pt": "Uma etapa que o assistente executou (uma busca, uma consulta, a leitura de um arquivo) como uma linha compacta com um sinal de estado. Num `<details>` a linha abre para mostrar a entrada e o resultado; num `<div>` é uma linha fixa."
+      },
+      "selector": ".tool-call",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "tool-call",
+          "role": "base",
+          "states": [
+            "[data-state=\"done\"]",
+            "[data-state=\"error\"]",
+            "[data-state=\"running\"]",
+            "[open]"
+          ]
+        },
+        {
+          "name": "tool-call-header",
+          "role": "part",
+          "states": [
+            ":focus-visible",
+            ":hover"
+          ]
+        },
+        {
+          "name": "tool-call-name",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "tool-call-status",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "tool-call-body",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-state=\"running\"",
+          "on": ".tool-call",
+          "styled": true,
+          "description": {
+            "en": "State of the step: `running` (spinning mark), `done` (check) or `error` (cross and danger border). Without it the mark is a neutral dot.",
+            "pt": "Estado da etapa: `running` (sinal girando), `done` (visto) ou `error` (xis e borda de perigo). Sem ele o sinal é um ponto neutro."
+          }
+        },
+        {
+          "name": "open",
+          "on": "details.tool-call",
+          "styled": true,
+          "description": {
+            "en": "Native open state; it turns the chevron.",
+            "pt": "Estado aberto nativo; gira a seta."
+          }
+        }
+      ],
+      "customProperties": [
+        "--tool-accent"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The mark is drawn: write the state in `.tool-call-status` (\"Running\", \"Done in 1.2 s\", \"Failed\") so it is read and does not depend on color.",
+            "pt": "O sinal é desenho: escreva o estado em `.tool-call-status` (\"Executando\", \"Concluído em 1,2 s\", \"Falhou\") para ser lido e não depender de cor."
+          },
+          {
+            "en": "On `<details>` the header is a native `<summary>`: focusable, toggled with Enter or Space, with the expanded state announced.",
+            "pt": "Em `<details>` o cabeçalho é um `<summary>` nativo: focável, alternado com Enter ou Espaço, com o estado expandido anunciado."
+          },
+          {
+            "en": "The spinning mark slows down and the chevron stops animating under `prefers-reduced-motion`.",
+            "pt": "O sinal girando fica lento e a seta para de animar com `prefers-reduced-motion`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Name the step with what it does, and show the input and the result in `.tool-call-body`.",
+            "pt": "Nomeie a etapa pelo que ela faz e mostre a entrada e o resultado no `.tool-call-body`."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not leave a step in `running` after it ended; switch it to `done` or `error`.",
+            "pt": "Não deixe uma etapa em `running` depois que terminou; troque para `done` ou `error`."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-danger",
+        "--tk-ease-out",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-font-mono",
+        "--tk-fs-sm",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-radius-lg",
+        "--tk-radius-md",
+        "--tk-ring",
+        "--tk-success",
+        "--tk-surface",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
+      }
+    },
+    {
       "id": "toolbar",
       "name": {
         "en": "Toolbar",
@@ -8539,8 +9589,8 @@
         "pt": "Dica"
       },
       "description": {
-        "en": "A text hint shown on hover and on keyboard focus, in CSS only: the text is the value of `data-tooltip`.",
-        "pt": "Uma dica de texto mostrada no hover e no foco do teclado, só com CSS: o texto é o valor de `data-tooltip`."
+        "en": "A text hint shown on hover and on keyboard focus, drawn in CSS: the text is the value of `data-tooltip`. `ui.js` only adds dismissing it with Escape.",
+        "pt": "Uma dica de texto mostrada no hover e no foco do teclado, desenhada em CSS: o texto é o valor de `data-tooltip`. O `ui.js` só acrescenta dispensar com Esc."
       },
       "selector": "[data-tooltip]",
       "selectors": [
@@ -8548,14 +9598,15 @@
           "selector": "[data-tooltip]",
           "states": [
             ":focus-visible",
-            ":hover"
+            ":hover",
+            "[data-tooltip-hidden]"
           ]
         }
       ],
       "files": [
         "components/feedback.css"
       ],
-      "script": false,
+      "script": true,
       "classes": [],
       "attributes": [
         {
@@ -8563,8 +9614,17 @@
           "on": "[data-tooltip]",
           "styled": true,
           "description": {
-            "en": "Shows the hint below the element instead of above.",
-            "pt": "Mostra a dica abaixo do elemento em vez de acima."
+            "en": "Where the hint shows: `bottom`, `left` or `right` instead of above the element.",
+            "pt": "Onde a dica aparece: `bottom`, `left` ou `right` em vez de acima do elemento."
+          }
+        },
+        {
+          "name": "data-tooltip-hidden",
+          "on": "[data-tooltip]",
+          "styled": true,
+          "description": {
+            "en": "Set by `ui.js` when Escape dismisses the hint; removed when the pointer or the focus leaves the element.",
+            "pt": "Colocado pelo `ui.js` quando o Esc dispensa a dica; sai quando o ponteiro ou o foco deixa o elemento."
           }
         }
       ],
@@ -8572,6 +9632,10 @@
       "accessibility": {
         "applicable": true,
         "notes": [
+          {
+            "en": "With `ui.js`, Escape hides the hint without moving the pointer or the focus, and it comes back on the next hover or focus.",
+            "pt": "Com o `ui.js`, o Esc esconde a dica sem mover o ponteiro nem o foco, e ela volta no próximo hover ou foco."
+          },
           {
             "en": "The hint is generated content, which assistive technology does not reliably read: the element still needs its own name (text or `aria-label`).",
             "pt": "A dica é conteúdo gerado, que a tecnologia assistiva não lê de forma confiável: o elemento ainda precisa do seu próprio nome (texto ou `aria-label`)."
@@ -8670,6 +9734,68 @@
         "url": "https://tupik.org/ui/docs/app-screens/#contract",
         "markdown": "https://tupik.org/ui/docs/app-screens.md",
         "markdownPt": "https://tupik.org/ui/docs/app-screens.pt-BR.md"
+      }
+    },
+    {
+      "id": "typing",
+      "name": {
+        "en": "Typing indicator",
+        "pt": "Indicador de escrita"
+      },
+      "description": {
+        "en": "Three dots that rise in turn while the assistant prepares an answer that has not started to arrive.",
+        "pt": "Três pontos que sobem em sequência enquanto o assistente prepara uma resposta que ainda não começou a chegar."
+      },
+      "selector": ".typing",
+      "files": [
+        "components/chat.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "typing",
+          "role": "base",
+          "states": []
+        }
+      ],
+      "attributes": [],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "It has no text: put `role=\"status\"` on it with a visually hidden sentence (\"The assistant is writing\").",
+            "pt": "Não tem texto: coloque `role=\"status\"` nele com uma frase escondida da tela (\"O assistente está escrevendo\")."
+          },
+          {
+            "en": "Under `prefers-reduced-motion` the dots stay still.",
+            "pt": "Com `prefers-reduced-motion` os pontos ficam parados."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Replace it with the message as soon as the first words arrive.",
+            "pt": "Troque pela mensagem assim que as primeiras palavras chegarem."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not use it for a wait with known progress; that is a progress bar.",
+            "pt": "Não use para uma espera com progresso conhecido; isso é uma barra de progresso."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-ease-in-out",
+        "--tk-fg-subtle"
+      ],
+      "doc": {
+        "slug": "chat",
+        "url": "https://tupik.org/ui/docs/chat/#contract",
+        "markdown": "https://tupik.org/ui/docs/chat.md",
+        "markdownPt": "https://tupik.org/ui/docs/chat.pt-BR.md"
       }
     },
     {

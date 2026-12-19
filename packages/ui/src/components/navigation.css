@@ -122,6 +122,14 @@
 .step[data-state="done"] { border-color: var(--tk-primary); }
 .step[data-state="current"] { border-color: var(--tk-primary); color: var(--tk-primary); }
 .step[data-state="current"] strong, .step[data-state="done"] strong { color: var(--tk-fg); }
+/* aria-current="step" sozinho já desenha a etapa em andamento. */
+.step[aria-current="step"] { border-color: var(--tk-primary); color: var(--tk-primary); }
+.step[aria-current="step"] strong { color: var(--tk-fg); }
+/* Em coluna, para telas estreitas e fluxos com muitas etapas: <ol class="steps steps-vertical">. */
+.steps-vertical { flex-direction: column; gap: 0; }
+.steps-vertical .step { padding: 0 0 1.25rem 1rem; border-top: 0; border-left: 3px solid var(--tk-surface-3); }
+.steps-vertical .step:last-child { padding-bottom: 0; }
+.steps-vertical .step:is([data-state="done"], [data-state="current"], [aria-current="step"]) { border-color: var(--tk-primary); }
 
 /* Link "pule para o conteúdo". */
 .skip-link {
@@ -169,6 +177,7 @@
 }
 [data-menu] [role="menuitem"]:hover,
 [data-menu] [role="menuitem"]:focus-visible { background: var(--tk-surface-2); outline: none; }
+[data-menu] [role="menuitem"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
 
 /* Combobox: [data-combobox] com input[role="combobox"] e [role="listbox"].
    Sem JS a lista fica visível; o ui.js a fecha ao carregar ([hidden]). */
@@ -199,3 +208,4 @@
 }
 [data-combobox] [role="option"]:hover,
 [data-combobox] [role="option"][aria-selected="true"] { background: var(--tk-surface-2); }
+[data-combobox] [role="option"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }

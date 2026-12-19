@@ -55,3 +55,36 @@
   border: 2px solid var(--tk-surface);
   border-radius: var(--tk-radius-full);
 }
+
+/* Estado ao vivo com ponto: <span class="status" data-status="success">No ar</span>. Com status-pulse o ponto pulsa (algo em andamento). */
+.status {
+  --status: var(--tk-fg-subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--tk-fs-sm);
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--tk-fg-muted);
+}
+.status::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--status);
+  border-radius: 50%;
+}
+.status[data-status="success"] { --status: var(--tk-success); }
+.status[data-status="warning"] { --status: var(--tk-warning); }
+.status[data-status="danger"] { --status: var(--tk-danger); }
+.status[data-status="info"] { --status: var(--tk-info); }
+.status[data-status="brand"] { --status: var(--tk-primary); }
+.status-pulse::before { animation: tk-status-pulse 1.6s var(--tk-ease-out) infinite; }
+@keyframes tk-status-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in oklch, var(--status) 55%, transparent); }
+  to { box-shadow: 0 0 0 0.4rem transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-pulse::before { animation: none; box-shadow: 0 0 0 0.1875rem color-mix(in oklch, var(--status) 28%, transparent); }
+}

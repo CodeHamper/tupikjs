@@ -6,6 +6,7 @@ import appScreens from './app-screens.mjs';
 import badgesAlerts from './badges-alerts.mjs';
 import buttons from './buttons.mjs';
 import cards from './cards.mjs';
+import chat from './chat.mjs';
 import content from './content.mjs';
 import dataDisplay from './data-display.mjs';
 import effects from './effects.mjs';
@@ -17,5 +18,5 @@ import navigation from './navigation.mjs';
 
 export const specs = [
   ...layout, ...buttons, ...forms, ...formFields, ...cards, ...badgesAlerts, ...navigation, ...menusModals,
-  ...dataDisplay, ...content, ...effects, ...appScreens,
+  ...dataDisplay, ...content, ...chat, ...effects, ...appScreens,
 ];

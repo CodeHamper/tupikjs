@@ -52,12 +52,15 @@ export default [
     dont: [l('Do not list every page of a long set; show the neighbors and the ends.', 'Não liste todas as páginas de um conjunto longo; mostre as vizinhas e as pontas.')],
   },
   {
-    id: 'steps', doc, base: ['.steps'], parts: ['step'],
+    id: 'steps', doc, base: ['.steps'], parts: ['step'], modifiers: ['steps-vertical'],
     name: l('Steps', 'Etapas'),
     description: l('The stages of a flow with a fixed order. The word before each number comes from `--tk-step-label`: English by default, Portuguese when the page language is `pt`.', 'As etapas de um fluxo com ordem fixa. A palavra antes de cada número vem de `--tk-step-label`: inglês por padrão, português quando o idioma da página é `pt`.'),
-    attributes: [attr('data-state="current"', '.step', 'The step in progress; `data-state="done"` marks a finished one.', 'A etapa em andamento; `data-state="done"` marca uma concluída.')],
+    attributes: [
+      attr('data-state="current"', '.step', 'The step in progress; `data-state="done"` marks a finished one.', 'A etapa em andamento; `data-state="done"` marca uma concluída.'),
+      attr('aria-current="step"', '.step', 'The step in progress, announced and styled by the same attribute.', 'A etapa em andamento, anunciada e desenhada pelo mesmo atributo.'),
+    ],
     a11y: [
-      l('Use an `<ol>` and put `aria-current="step"` on the current item: `data-state` only styles it.', 'Use um `<ol>` e coloque `aria-current="step"` no item atual: `data-state` só dá o estilo.'),
+      l('Use an `<ol>` and put `aria-current="step"` on the current item: it is announced and it draws the step, so `data-state="current"` is not needed with it.', 'Use um `<ol>` e coloque `aria-current="step"` no item atual: ele é anunciado e desenha a etapa, então `data-state="current"` não é necessário junto.'),
     ],
     do: [l('Use it for flows people follow in order.', 'Use em fluxos que a pessoa segue em ordem.')],
     dont: [l('Do not use it for free navigation; that is tabs or links.', 'Não use para navegação livre; isso é abas ou links.')],
@@ -107,6 +110,7 @@ export default [
       attr('role="menu"', '[data-menu] *', 'The panel; `ui.js` toggles `hidden` on it.', 'O painel; o `ui.js` alterna `hidden` nele.'),
       attr('role="menuitem"', '[role="menu"] *', 'One action. An item with `aria-disabled="true"` neither acts nor closes the menu.', 'Uma ação. Um item com `aria-disabled="true"` não age nem fecha o menu.'),
       attr('hidden', '[role="menu"]', 'Closed state, set by `ui.js`.', 'Estado fechado, colocado pelo `ui.js`.'),
+      attr('aria-disabled="true"', '[role="menuitem"]', 'An unavailable action: dimmed, skipped by the arrow keys and inert on click.', 'Uma ação indisponível: esmaecida, pulada pelas setas e sem efeito no clique.'),
     ],
     script: true,
     a11y: [
@@ -130,6 +134,7 @@ export default [
       attr('role="option"', '[role="listbox"] *', 'One option.', 'Uma opção.'),
       attr('aria-selected="true"', '[role="option"]', 'The active option.', 'A opção ativa.'),
       attr('hidden', '[role="listbox"]', 'Closed state, set by `ui.js`.', 'Estado fechado, colocado pelo `ui.js`.'),
+      attr('aria-disabled="true"', '[role="option"]', 'An unavailable option: dimmed and skipped by the arrow keys.', 'Uma opção indisponível: esmaecida e pulada pelas setas.'),
     ],
     script: true,
     a11y: [
