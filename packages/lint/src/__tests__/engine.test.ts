@@ -154,3 +154,107 @@ describe('files and CLI', () => {
     expect(help).toContain('tupik/no-process-env-in-handler');
   });
 });
+
+describe('presets, categories and suppression comments', () => {
+  const MIXED = `import helper from './helper';
+export const run = (code: string) => eval(code);
+const token = Math.random().toString(36);
+`;
+
+  it('gives every rule a category, and a weakness id to the security rules', () => {
+    expect(new Set(RULES.map((rule) => rule.id)).size).toBe(RULES.length);
+    for (const rule of RULES) {
+      expect(['security', 'convention']).toContain(rule.category);
+      if (rule.category === 'security') expect(rule.cwe).toMatch(/^CWE-\d+$/);
+      expect(rule.description.length).toBeGreaterThan(20);
+    }
+    expect(RULES.filter((rule) => rule.category === 'convention').map((rule) => rule.id)).toEqual([
+      'tupik/relative-import-extension',
+      'tupik/no-decorators',
+      'tupik/no-process-env-in-handler',
+    ]);
+  });
+
+  it('runs every rule at its default severity without a preset', () => {
+    expect(lintSource(MIXED).map((d) => `${d.ruleId}:${d.severity}`)).toEqual([
+      'tupik/relative-import-extension:warn',
+      'tupik/no-dynamic-code:error',
+      'tupik/no-insecure-random:warn',
+    ]);
+    expect(lintSource(MIXED, { config: { preset: 'recommended' } })).toEqual(lintSource(MIXED));
+  });
+
+  it('runs only the security rules with the security preset', () => {
+    expect(lintSource(MIXED, { config: { preset: 'security' } }).map((d) => `${d.ruleId}:${d.severity}`)).toEqual([
+      'tupik/no-dynamic-code:error',
+      'tupik/no-insecure-random:warn',
+    ]);
+  });
+
+  it('raises the security rules to error with the strict preset, and lets rules override it', () => {
+    expect(lintSource(MIXED, { config: { preset: 'strict' } }).map((d) => `${d.ruleId}:${d.severity}`)).toEqual([
+      'tupik/relative-import-extension:warn',
+      'tupik/no-dynamic-code:error',
+      'tupik/no-insecure-random:error',
+    ]);
+    const config = parseConfig({ preset: 'strict', rules: { 'tupik/no-insecure-random': 'off', 'tupik/relative-import-extension': 'error' } }, 'x');
+    expect(lintSource(MIXED, { config }).map((d) => `${d.ruleId}:${d.severity}`)).toEqual([
+      'tupik/relative-import-extension:error',
+      'tupik/no-dynamic-code:error',
+    ]);
+    expect(() => parseConfig({ preset: 'paranoid' }, 'x')).toThrow(/recommended, security, strict/);
+  });
+
+  it('silences the next line, the same line or the file with a comment', () => {
+    const ids = (source: string): string[] => lintSource(source).map((d) => d.ruleId);
+    expect(ids(`// tupik-lint-disable-next-line tupik/no-dynamic-code -- trusted build script\neval(code);\neval(other);`)).toEqual(['tupik/no-dynamic-code']);
+    expect(ids(`eval(code); // tupik-lint-disable-line`)).toEqual([]);
+    expect(ids(`/* tupik-lint-disable-next-line tupik/no-ssrf, tupik/no-dynamic-code */\neval(code);`)).toEqual([]);
+    // Another rule's id does not silence this one.
+    expect(ids(`// tupik-lint-disable-next-line tupik/no-ssrf\neval(code);`)).toEqual(['tupik/no-dynamic-code']);
+    expect(ids(`/* tupik-lint-disable tupik/no-dynamic-code */\neval(a);\nconst token = Math.random();`)).toEqual(['tupik/no-insecure-random']);
+    expect(ids(`// tupik-lint-disable\neval(a);\nconst token = Math.random();`)).toEqual([]);
+    // A word that only starts like the directive is a plain comment.
+    expect(ids(`// tupik-lint-disabled\neval(a);`)).toEqual(['tupik/no-dynamic-code']);
+  });
+
+  it('accepts --preset on the CLI and rejects unknown names', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tupik-lint-preset-'));
+    await writeFile(join(dir, 'a.ts'), MIXED);
+    let out = '';
+    let err = '';
+    expect(await runLintCli(['a.ts', '--preset', 'security', '--format=json'], { cwd: dir, stdout: (text) => (out += text) })).toBe(1);
+    expect((JSON.parse(out) as { diagnostics: Array<{ ruleId: string }> }).diagnostics.map((d) => d.ruleId)).toEqual(['tupik/no-dynamic-code', 'tupik/no-insecure-random']);
+    out = '';
+    await writeFile(join(dir, 'tupik-lint.config.json'), JSON.stringify({ preset: 'security', rules: { 'tupik/no-dynamic-code': 'warn' } }));
+    expect(await runLintCli(['a.ts', '--preset=strict'], { cwd: dir, stdout: (text) => (out += text) })).toBe(1);
+    expect(out).toContain('warning  `eval`');
+    expect(out).toContain('error  `Math.random()`');
+    expect(await runLintCli(['a.ts', '--preset', 'nope'], { cwd: dir, stderr: (text) => (err += text) })).toBe(2);
+    expect(err).toContain('unknown preset "nope"');
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('lists the rules by category in --help', async () => {
+    let out = '';
+    await runLintCli(['--help'], { stdout: (text) => (out += text) });
+    expect(out).toMatch(/Security rules:\n {2}tupik\/no-unscoped-lookup/);
+    expect(out).toMatch(/Convention rules:\n {2}tupik\/relative-import-extension/);
+    expect(out).toContain('--preset <name>');
+    for (const rule of RULES) expect(out).toContain(rule.id);
+  });
+
+  it('tags SARIF rules with the category and the weakness id', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tupik-lint-sarif-'));
+    await writeFile(join(dir, 'a.ts'), MIXED);
+    let out = '';
+    await runLintCli(['a.ts', '--format', 'sarif'], { cwd: dir, stdout: (text) => (out += text) });
+    const sarif = JSON.parse(out) as { runs: Array<{ tool: { driver: { rules: Array<{ id: string; properties: { category: string; tags: string[] } }> } }; results: unknown[] }> };
+    const rules = sarif.runs[0]?.tool.driver.rules ?? [];
+    expect(rules).toHaveLength(RULES.length);
+    expect(rules.find((rule) => rule.id === 'tupik/no-unescaped-html')?.properties).toEqual({ category: 'security', tags: ['security', 'external/cwe/cwe-079'] });
+    expect(rules.find((rule) => rule.id === 'tupik/no-decorators')?.properties).toEqual({ category: 'convention', tags: ['convention'] });
+    expect(sarif.runs[0]?.results).toHaveLength(3);
+    await rm(dir, { recursive: true, force: true });
+  });
+});

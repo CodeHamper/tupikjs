@@ -22,6 +22,7 @@ function moduleSource(node: Node): Node | undefined {
 export const noDecorators: RuleDefinition = {
   id: 'tupik/no-decorators',
   defaultSeverity: 'warn',
+  category: 'convention',
   description: 'Decorator (@Something) or a reflect-metadata import: routes, access and dependencies use fluent builders and inferred types.',
   check({ program, report }) {
     walk(program, (node) => {

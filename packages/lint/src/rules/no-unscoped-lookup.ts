@@ -121,6 +121,8 @@ function hasManualCheck(route: RouteInfo): boolean {
 export const noUnscopedLookup: RuleDefinition = {
   id: 'tupik/no-unscoped-lookup',
   defaultSeverity: 'warn',
+  category: 'security',
+  cwe: 'CWE-639',
   description: 'Database lookup by a route param without an owner/tenant filter or an `access.owner` rule (BOLA).',
   check({ routes, source, report }) {
     for (const route of routes) {

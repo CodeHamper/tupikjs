@@ -84,6 +84,8 @@ const fix = 'Read it from the environment or a secret binding (`env.JWT_SECRET`,
 export const noHardcodedSecret: RuleDefinition = {
   id: 'tupik/no-hardcoded-secret',
   defaultSeverity: 'error',
+  category: 'security',
+  cwe: 'CWE-798',
   description: 'String literal that looks like a credential (known key format, or a random value assigned to a secret/token/key/password name).',
   check({ program, report }) {
     walk(program, (node) => {

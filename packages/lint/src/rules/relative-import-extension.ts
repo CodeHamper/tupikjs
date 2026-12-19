@@ -37,6 +37,7 @@ function fixFor(specifier: string): { readonly fix: string; readonly folder: boo
 export const relativeImportExtension: RuleDefinition = {
   id: 'tupik/relative-import-extension',
   defaultSeverity: 'warn',
+  category: 'convention',
   description: 'Relative import or export without a file extension (native ESM adds none and looks up no index file).',
   check({ program, report }) {
     walk(program, (node) => {

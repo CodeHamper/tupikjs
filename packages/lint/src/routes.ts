@@ -15,6 +15,8 @@ export interface RouteInfo {
   readonly ownerAccess: boolean;
   /** `schema.response` is declared (`true`), absent (`false`) or not statically known. */
   readonly responseSchema: boolean | 'unknown';
+  /** `schema.body` is declared (`true`), absent (`false`) or not statically known. */
+  readonly bodySchema: boolean | 'unknown';
   /** Whether `node` reads a route param (`ctx.params.id`, a destructured `id`, a local copy). */
   readsParam(node: Node): boolean;
 }
@@ -79,11 +81,11 @@ function handlerOf(options: ObjectExpression): HandlerFunction | undefined {
   return undefined;
 }
 
-function responseSchemaOf(options: ObjectExpression, bindings: Bindings): boolean | 'unknown' {
+function schemaHas(options: ObjectExpression, bindings: Bindings, key: string): boolean | 'unknown' {
   const schema = propertyOf(options, 'schema');
   if (!schema) return hasKey(options, 'schema') ? 'unknown' : false;
   const object = asObject(schema.value, bindings);
-  return object ? hasKey(object, 'response') : 'unknown';
+  return object ? hasKey(object, key) : 'unknown';
 }
 
 /**
@@ -168,7 +170,8 @@ export function findRoutes(program: Program): RouteInfo[] {
       path,
       handler,
       ownerAccess: accessHasOwner(propertyOf(options, 'access')?.value, bindings) || moduleHasOwner(calleeObject(call), bindings),
-      responseSchema: responseSchemaOf(options, bindings),
+      responseSchema: schemaHas(options, bindings, 'response'),
+      bodySchema: schemaHas(options, bindings, 'body'),
       readsParam: paramReader(handler),
     });
   }
