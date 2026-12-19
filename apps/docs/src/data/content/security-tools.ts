@@ -6,6 +6,7 @@ import testsCode from '../snippets/tests-code.fragment.ts?raw';
 import acceptCode from '../snippets/accept-code.ts?raw';
 import fuzzCli from '../snippets/fuzz-cli.txt?raw';
 import dataMapCli from '../snippets/data-map-cli.txt?raw';
+import scanCli from '../snippets/scan-cli.txt?raw';
 import dataMapConfig from '../snippets/data-map-config.txt?raw';
 import subjectCode from '../snippets/subject-code.fragment.ts?raw';
 
@@ -44,7 +45,9 @@ const auditGuide: ContentGuide = {
         [l('Rule', 'Regra'), l('Severity', 'Gravidade'), l('Finds', 'Acha')],
         [
           ['<code>public-sensitive-data</code>', 'error', l('A public route receives or returns <code>pii</code> or <code>health</code>.', 'Rota pública que recebe ou devolve <code>pii</code> ou <code>health</code>.')],
+          ['<code>sensitive-data-in-query</code>', 'error', l('A route receives <code>pii</code> or <code>health</code> in the query string (URLs, logs and browser history).', 'Rota que recebe <code>pii</code> ou <code>health</code> na query string (URLs, logs e histórico do navegador).')],
           ['<code>sensitive-data</code>', 'warning', l('Any other route with <code>pii</code> or <code>health</code>: record purpose and legal basis.', 'Outra rota com <code>pii</code> ou <code>health</code>: registre finalidade e base legal.')],
+          ['<code>public-write</code>', 'warning', l('A public POST, PUT, PATCH or DELETE changes state without a principal.', 'POST, PUT, PATCH ou DELETE público que altera estado sem principal.')],
           ['<code>write-without-rate-limit</code>', 'warning', l('POST, PUT, PATCH or DELETE without a middleware tagged <code>\'rate-limited\'</code>.', 'POST, PUT, PATCH ou DELETE sem middleware marcado <code>\'rate-limited\'</code>.')],
           ['<code>id-without-owner</code>', 'warning', l('A <code>:id</code>, <code>:somethingId</code> or <code>:something_id</code> route without <code>owner</code> or a policy (BOLA risk).', 'Rota com <code>:id</code>, <code>:algoId</code> ou <code>:algo_id</code> sem <code>owner</code> ou política (risco de BOLA).')],
           ['<code>public-route</code>', 'note', l('The route is public.', 'A rota é pública.')],
@@ -74,6 +77,14 @@ const auditGuide: ContentGuide = {
         'Measured on 2026-12-01 over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 4 warnings, 12 notes</code>. The four warnings are <code>id-without-owner</code> on <code>/users/:id</code>.',
         'Medido em 2026-12-01 sobre a fixture do repositório <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 4 warnings, 12 notes</code>. Os quatro avisos são <code>id-without-owner</code> em <code>/users/:id</code>.',
       ),
+    ),
+    section(
+      l('One scan for CI', 'Um scan para o CI'),
+      p(
+        '<code>tupik scan &lt;module&gt;</code> runs the audit, <code>tupik-lint</code> with the <code>security</code> preset (target <code>.</code> by default, <code>--preset</code>, <code>--target</code> and <code>--lint-config</code> adjust it) and, with <code>--data-map-config &lt;file&gt;</code>, the strict data map check in one command. <code>--baseline &lt;contract.json&gt;</code> adds the contract diff to the audit. Output is <code>text</code>, a versioned <code>json</code> report with normalized findings or a combined <code>sarif</code> log with a run per tool; <code>--fail-on error|warning|note|none</code> (default <code>error</code>) controls exit code 1. A missing or failed linter is an error (exit 3), never a clean scan.',
+        'O <code>tupik scan &lt;module&gt;</code> roda a auditoria, o <code>tupik-lint</code> com o preset <code>security</code> (alvo <code>.</code> por padrão, ajustável com <code>--preset</code>, <code>--target</code> e <code>--lint-config</code>) e, com <code>--data-map-config &lt;file&gt;</code>, a checagem estrita do mapa de dados em um comando. <code>--baseline &lt;contract.json&gt;</code> inclui a comparação de contrato na auditoria. A saída é <code>text</code>, um relatório <code>json</code> versionado com achados normalizados ou um <code>sarif</code> combinado com um run por ferramenta; <code>--fail-on error|warning|note|none</code> (padrão <code>error</code>) controla o exit code 1. Um linter ausente ou com falha é erro (exit 3), nunca um scan limpo.',
+      ),
+      code(scanCli, 'terminal'),
     ),
   ],
 };

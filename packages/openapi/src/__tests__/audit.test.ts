@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createApp, createModule } from '@tupik/core';
-import { auditApp, auditToSarif, formatAuditText, shouldFail, snapshotContract } from '../index.js';
+import { acceptAudit, auditApp, auditToSarif, formatAuditText, shouldFail, snapshotContract } from '../index.js';
 import type { AuditFinding } from '../index.js';
-import { secureApp } from './fixtures.js';
+import { secureApp, signupSchema } from './fixtures.js';
 
 function keys(findings: readonly AuditFinding[]): string[] {
   return findings.map((f) => `${f.severity} ${f.rule} ${f.method} ${f.path}`);
@@ -14,6 +14,7 @@ describe('auditApp', () => {
   it('lists public routes, sensitive data, unthrottled writes and id routes without owner', () => {
     expect(keys(report.findings)).toEqual([
       'error public-sensitive-data POST /accounts',
+      'warning public-write POST /accounts',
       'warning sensitive-data GET /notes/:id',
       'warning write-without-rate-limit DELETE /notes/:id',
       'warning write-without-rate-limit PUT /notes/:noteId/pin',
@@ -21,7 +22,7 @@ describe('auditApp', () => {
       'note public-route POST /accounts',
       'note public-route GET /feed',
     ]);
-    expect(report.counts).toEqual({ error: 1, warning: 4, note: 2 });
+    expect(report.counts).toEqual({ error: 1, warning: 5, note: 2 });
     expect(report.routes).toBe(6);
   });
 
@@ -37,6 +38,7 @@ describe('auditApp', () => {
   it('disables rules and accepts a custom rate-limit tag and id pattern', () => {
     const custom = auditApp(secureApp(), { disable: ['public-route', 'sensitive-data', 'public-sensitive-data'], rateLimitTag: 'throttled', idParam: /^nothing$/ });
     expect(keys(custom.findings)).toEqual([
+      'warning public-write POST /accounts',
       'warning write-without-rate-limit POST /accounts',
       'warning write-without-rate-limit DELETE /notes/:id',
       'warning write-without-rate-limit PUT /notes/:noteId/pin',
@@ -67,6 +69,33 @@ describe('auditApp', () => {
   });
 });
 
+describe('audit rules for query data and public writes', () => {
+  it('reports pii in the query string even for protected routes', () => {
+    const app = createApp({ authenticate: () => null }).register(
+      createModule('/search').get('/', { access: 'authenticated', schema: { query: signupSchema }, handler: () => [] }),
+    );
+    const keys_ = keys(auditApp(app).findings);
+    expect(keys_).toContain('error sensitive-data-in-query GET /search');
+    expect(auditApp(app).findings.find((f) => f.rule === 'sensitive-data-in-query')?.message).toContain('query.email (pii)');
+  });
+
+  it('reports public state-changing routes and lets them be accepted with a reason', () => {
+    const app = createApp({ authenticate: () => null }).register(
+      createModule('/login').post('/', { access: 'public', handler: () => ({}) }),
+    );
+    expect(keys(auditApp(app).findings)).toContain('warning public-write POST /login');
+  });
+
+  it('accepts a public-write finding with acceptAudit as a note', () => {
+    const app = createApp({ authenticate: () => null }).register(
+      createModule('/login').post('/', { access: 'public', tags: [acceptAudit('public-write', 'sign-in endpoint')], handler: () => ({}) }),
+    );
+    const finding = auditApp(app).findings.find((f) => f.rule === 'public-write');
+    expect(finding?.severity).toBe('note');
+    expect(finding?.accepted).toBe('sign-in endpoint');
+  });
+});
+
 describe('audit output formats', () => {
   const report = auditApp(secureApp());
 
@@ -74,7 +103,7 @@ describe('audit output formats', () => {
     const text = formatAuditText(report);
     expect(text.split('\n')[0]).toMatch(/^ERROR +public-sensitive-data +POST \/accounts$/);
     expect(text.split('\n')[1]).toMatch(/^ +POST \/accounts is public and handles/);
-    expect(text.split('\n').at(-1)).toBe('6 routes: 1 error, 4 warnings, 2 notes');
+    expect(text.split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 2 notes');
     expect(formatAuditText(auditApp(createApp()))).toBe('0 routes: no findings');
   });
 

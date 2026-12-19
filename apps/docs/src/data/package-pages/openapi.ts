@@ -40,7 +40,7 @@ export const openapi: PackageLanding = {
   docs: { label: l('Read the OpenAPI docs', 'Ler a documentação'), href: '/docs/openapi/' },
   facts: [
     { value: l('3.1', '3.1'), label: l('OpenAPI version generated', 'versão do OpenAPI gerada') },
-    { value: l('7', '7'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudança que quebra') },
+    { value: l('9', '9'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudança que quebra') },
     { value: l('3', '3'), label: l('report formats: text, JSON, SARIF', 'formatos de relatório: texto, JSON, SARIF') },
     { value: l('2', '2'), label: l('CLI bins: tupik and tupik-contract', 'binários de CLI: tupik e tupik-contract') },
   ],
@@ -65,7 +65,7 @@ export const openapi: PackageLanding = {
         id: 'audit',
         icon: 'shield',
         title: l('Security audit', 'Auditoria de segurança'),
-        text: l('`tupik audit` flags public routes with `pii` or `health`, writes without rate limit and `:id` routes without an owner rule.', 'O `tupik audit` aponta rota pública com `pii` ou `health`, escrita sem limite de taxa e rota `:id` sem regra de dono.'),
+        text: l('`tupik audit` flags public routes with `pii` or `health`, personal data in the query string, public writes, unthrottled writes and `:id` routes without an owner rule. `tupik scan` runs it with `tupik-lint` and the data map in one gate.', 'O `tupik audit` aponta rota pública com `pii` ou `health`, dado pessoal na query string, escrita pública, escrita sem limite de taxa e rota `:id` sem regra de dono. O `tupik scan` roda tudo com o `tupik-lint` e o mapa de dados num só gate.'),
       },
       {
         id: 'sarif',

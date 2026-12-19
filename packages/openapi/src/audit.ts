@@ -9,7 +9,9 @@ export type AuditFailOn = AuditSeverity | 'none';
 
 export type AuditRuleId =
   | 'public-sensitive-data'
+  | 'sensitive-data-in-query'
   | 'sensitive-data'
+  | 'public-write'
   | 'write-without-rate-limit'
   | 'id-without-owner'
   | 'public-route'
@@ -24,7 +26,9 @@ export interface AuditRule {
 /** Every rule, its default severity and what it checks (also the SARIF rule table). */
 export const AUDIT_RULES: Readonly<Record<AuditRuleId, AuditRule>> = {
   'public-sensitive-data': { severity: 'error', description: 'A public route receives or returns pii/health data.' },
+  'sensitive-data-in-query': { severity: 'error', description: 'A route receives pii/health data in the query string (URLs, logs and browser history).' },
   'sensitive-data': { severity: 'warning', description: 'A route receives or returns pii/health data (LGPD/GDPR inventory).' },
+  'public-write': { severity: 'warning', description: 'A public POST/PUT/PATCH/DELETE route changes state without requiring a principal.' },
   'write-without-rate-limit': { severity: 'warning', description: 'A POST/PUT/PATCH/DELETE route has no rate-limit middleware.' },
   'id-without-owner': { severity: 'warning', description: 'A route with an id parameter has no owner rule nor policy (BOLA risk).' },
   'public-route': { severity: 'note', description: 'The route is public: anyone may call it.' },
@@ -127,10 +131,25 @@ const CHECKS: readonly Check[] = [
   (route) => {
     const data = describeSensitiveData(route.meta);
     if (data === '') return [];
-    return route.meta.access === 'public'
-      ? [['public-sensitive-data', `${label(route)} is public and handles ${data}: require a principal (access: 'authenticated', owner or a policy) or stop sending the data`]]
-      : [['sensitive-data', `${label(route)} handles ${data}: record its purpose and legal basis in the data map (tupik data-map --config)`]];
+    const findings: [AuditRuleId, string][] = [];
+    if (route.meta.access === 'public') {
+      findings.push(['public-sensitive-data', `${label(route)} is public and handles ${data}: require a principal (access: 'authenticated', owner or a policy) or stop sending the data`]);
+    } else {
+      findings.push(['sensitive-data', `${label(route)} handles ${data}: record its purpose and legal basis in the data map (tupik data-map --config)`]);
+    }
+    return findings;
   },
+  (route) => {
+    const query = sensitivePaths(route.meta.dataClasses.query, 'query.');
+    return query.length === 0
+      ? []
+      : [['sensitive-data-in-query', `${label(route)} receives ${query.join(', ')} in the query string: query values reach URLs, logs and browser history; send personal data in the request body of a protected route or accept with acceptAudit('sensitive-data-in-query', '<reason>')`]];
+  },
+  (route) => (
+    route.meta.access === 'public' && WRITE_METHODS.has(route.method)
+      ? [['public-write', `${label(route)} is public and changes state: require a principal, or accept with acceptAudit('public-write', '<reason>') for sign-in, sign-up or webhooks`]]
+      : []
+  ),
   (route, options) =>
     WRITE_METHODS.has(route.method) && !route.meta.tags.has(options.rateLimitTag)
       ? [['write-without-rate-limit', `${label(route)} writes without rate limiting: add a rate limit middleware tagged '${options.rateLimitTag}' (withTags(rateLimit(...), '${options.rateLimitTag}'))`]]

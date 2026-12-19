@@ -1,5 +1,7 @@
 import { auditApp, AUDIT_RULES, auditToSarif, formatAuditText, shouldFail } from './audit.js';
 import type { AuditFailOn, AuditReport, AuditRuleId } from './audit.js';
+import { buildScanReport, formatScanText, parseLintResult, scanToSarif } from './scan.js';
+import type { ScanPreset } from './scan.js';
 import { runContractCommand } from './contract-cli.js';
 import { runRequest, runRoutes } from './inspect-cli.js';
 import {
@@ -19,9 +21,18 @@ import type { CliDeps, ParsedArgs, ResolvedCliDeps } from './cli-support.js';
 import { parseContractSnapshot } from './contract.js';
 import { buildDataMap, formatDataMapMarkdown, parseDataMapConfig } from './data-map.js';
 
+/** Captured result of an external `tupik-<command>` binary (used by `scan`). */
+export interface SpawnCaptureResult {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
 export interface TupikCliDeps extends CliDeps {
   /** Runs an external `tupik-<command>` binary; resolves its exit code. Default: `node:child_process`. */
-  spawn?: (command: string, args: readonly string[]) => Promise<number>;
+  spawn?: (command: string, args: readonly string[], cwd?: string) => Promise<number>;
+  /** Runs an external binary and captures its output and exit code (`scan` needs the lint JSON). Default: `node:child_process`. */
+  spawnCapture?: (command: string, args: readonly string[], cwd?: string) => Promise<SpawnCaptureResult>;
 }
 
 export const TUPIK_CLI_USAGE = [
@@ -31,6 +42,10 @@ export const TUPIK_CLI_USAGE = [
   '  audit <module>      security report of the route metadata',
   '      [--format text|json|sarif] [--out <file>] [--fail-on error|warning|note|none]',
   '      [--baseline <contract.json>] [--disable <rule,...>] [--rate-limit-tag <tag>]',
+  '  scan <module>       one security gate: audit + lint (security) + data map + contract baseline',
+  '      [--format text|json|sarif] [--out <file>] [--fail-on error|warning|note|none]',
+  '      [--preset recommended|security|strict] [--target <path>] [--lint-config <file>]',
+  '      [--baseline <contract.json>] [--data-map-config <file>] [--disable <rule,...>] [--rate-limit-tag <tag>]',
   '  data-map <module>   personal data map (LGPD/GDPR) as Markdown (+ JSON with --out)',
   '      [--config <file>] [--out <file.md>] [--format markdown|json] [--strict]',
   '  routes <module>     every route with its access rule, auth, sensitive data and tags',
@@ -46,13 +61,21 @@ export const TUPIK_CLI_USAGE = [
   '2 usage, 3 error.',
 ].join('\n');
 
-const VALUE_FLAGS = new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag', 'config', 'header', 'body']);
+const VALUE_FLAGS = new Set([
+  'format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag', 'config', 'header', 'body',
+  'preset', 'target', 'lint-config', 'data-map-config',
+]);
 const FAIL_ON: readonly AuditFailOn[] = ['error', 'warning', 'note', 'none'];
+const SCAN_PRESETS: readonly ScanPreset[] = ['recommended', 'security', 'strict'];
 
 /** Commands provided by other packages, run as `tupik-<command>`. */
 const EXTERNAL_COMMANDS: Readonly<Record<string, string>> = { fuzz: '@tupik/testing', lint: '@tupik/lint' };
 
-type CommandRunner = (io: ResolvedCliDeps & { readonly spawn: NonNullable<TupikCliDeps['spawn']> }, args: ParsedArgs) => Promise<number>;
+type CommandIo = ResolvedCliDeps & {
+  readonly spawn: NonNullable<TupikCliDeps['spawn']>;
+  readonly spawnCapture: NonNullable<TupikCliDeps['spawnCapture']>;
+};
+type CommandRunner = (io: CommandIo, args: ParsedArgs) => Promise<number>;
 
 function disabledRules(args: ParsedArgs): AuditRuleId[] {
   const value = optionalValue(args, 'disable');
@@ -99,6 +122,68 @@ const audit: CommandRunner = async (io, args) => {
   return shouldFail(report, failOn) ? 1 : 0;
 };
 
+const SCAN_FORMATS = ['text', 'json', 'sarif'] as const;
+
+const scan: CommandRunner = async (io, args) => {
+  if (args.options.has('help')) {
+    io.stdout(TUPIK_CLI_USAGE);
+    return 0;
+  }
+  const moduleSpec = requireModule(args);
+  const format = choiceValue(args, 'format', SCAN_FORMATS, 'text');
+  const failOn = choiceValue(args, 'fail-on', FAIL_ON, 'error');
+  const preset = choiceValue(args, 'preset', SCAN_PRESETS, 'security');
+  const target = optionalValue(args, 'target') ?? '.';
+  const lintConfig = optionalValue(args, 'lint-config');
+  const baselinePath = optionalValue(args, 'baseline');
+  const dataMapConfigPath = optionalValue(args, 'data-map-config');
+  const disable = disabledRules(args);
+  const rateLimitTag = optionalValue(args, 'rate-limit-tag');
+  const out = optionalValue(args, 'out');
+
+  const app = await loadApp(io, moduleSpec);
+  const auditReport = auditApp(app, {
+    disable,
+    ...(rateLimitTag === undefined ? {} : { rateLimitTag }),
+    ...(baselinePath === undefined ? {} : { baseline: parseContractSnapshot(await readJson(io, baselinePath, 'baseline')) }),
+  });
+
+  const lintArgs = [target, '--format', 'json', '--preset', preset];
+  if (lintConfig !== undefined) lintArgs.push('--config', lintConfig);
+  let captured: SpawnCaptureResult;
+  try {
+    captured = await io.spawnCapture('tupik-lint', lintArgs, io.cwd);
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'ENOENT') throw new Error('tupik scan needs tupik-lint: install @tupik/lint');
+    throw error;
+  }
+  if (captured.code !== 0 && captured.code !== 1) {
+    const detail = captured.stderr.trim();
+    throw new Error(`tupik scan: tupik-lint failed with exit code ${captured.code}${detail === '' ? '' : ` (${detail})`}`);
+  }
+  const lintResult = parseLintResult(captured.stdout, { preset, target, exitCode: captured.code });
+
+  let dataMap = null;
+  if (dataMapConfigPath !== undefined) {
+    const config = parseDataMapConfig(await readJson(io, dataMapConfigPath, 'data map config'));
+    const map = buildDataMap(app, config);
+    dataMap = { config: dataMapConfigPath, routes: map.routes.length, unannotated: map.unannotated, unmatchedConfig: map.unmatchedConfig };
+  }
+
+  const report = buildScanReport({ module: moduleSpec, preset, failOn, audit: auditReport, lint: lintResult, dataMap });
+  const output = format === 'json'
+    ? JSON.stringify(report, null, 2)
+    : format === 'sarif'
+      ? JSON.stringify(scanToSarif(report, { uri: artifactUri(moduleSpec) }), null, 2)
+      : formatScanText(report);
+  if (out === undefined) io.stdout(output);
+  else {
+    await writeOutput(io, out, `${output}\n`);
+    io.stdout(`scan written: ${out} (${report.findings.length} findings in ${report.audit.routes} routes)`);
+  }
+  return report.status === 'fail' ? 1 : 0;
+};
+
 const dataMap: CommandRunner = async (io, args) => {
   const moduleSpec = requireModule(args);
   const configPath = optionalValue(args, 'config');
@@ -120,21 +205,43 @@ const dataMap: CommandRunner = async (io, args) => {
 
 const contract: CommandRunner = (io, args) => runContractCommand(io, args.positionals.slice(1), args.options);
 
-const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, 'data-map': dataMap, contract, routes: runRoutes, request: runRequest };
+const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, scan, 'data-map': dataMap, contract, routes: runRoutes, request: runRequest };
 /** Options of the commands run here (`contract` checks its own, per subcommand); any other one is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   audit: new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag']),
+  scan: new Set(['format', 'out', 'fail-on', 'preset', 'target', 'lint-config', 'baseline', 'data-map-config', 'disable', 'rate-limit-tag']),
   'data-map': new Set(['config', 'out', 'format', 'strict']),
   routes: new Set(['format']),
   request: new Set(['header', 'body']),
 };
 
-async function defaultSpawn(command: string, args: readonly string[]): Promise<number> {
+/** Default external runner: child process inheriting stdio. Exported for tests and wrappers. */
+export async function defaultSpawn(command: string, args: readonly string[]): Promise<number> {
   const { spawn } = await import('node:child_process');
   return new Promise((resolve, reject) => {
     const child = spawn(command, [...args], { stdio: 'inherit', shell: process.platform === 'win32' });
     child.once('error', reject);
     child.once('exit', (code) => resolve(code ?? 1));
+  });
+}
+
+/** Default capturing runner used by `scan`: pipes stdout/stderr. Exported for tests and wrappers. */
+export async function defaultSpawnCapture(command: string, args: readonly string[], cwd?: string): Promise<SpawnCaptureResult> {
+  const { spawn } = await import('node:child_process');
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, [...args], {
+      cwd: cwd ?? process.cwd(),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => { stdout += chunk; });
+    child.stderr.on('data', (chunk: string) => { stderr += chunk; });
+    child.once('error', reject);
+    child.once('close', (code) => { resolve({ code: code ?? 1, stdout, stderr }); });
   });
 }
 
@@ -153,7 +260,11 @@ async function runExternal(io: ResolvedCliDeps, spawn: NonNullable<TupikCliDeps[
  * and `lint` run the `tupik-<command>` binary of their package. Never throws.
  */
 export async function runTupikCli(argv: readonly string[], deps: TupikCliDeps = {}): Promise<number> {
-  const io = { ...resolveCliDeps(deps), spawn: deps.spawn ?? defaultSpawn };
+  const io: CommandIo = {
+    ...resolveCliDeps(deps),
+    spawn: deps.spawn ?? defaultSpawn,
+    spawnCapture: deps.spawnCapture ?? defaultSpawnCapture,
+  };
   return runCommand(io, TUPIK_CLI_USAGE, async () => {
     const command = argv[0];
     if (command !== undefined && Object.hasOwn(EXTERNAL_COMMANDS, command)) return runExternal(io, io.spawn, command, argv.slice(1));

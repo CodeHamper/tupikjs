@@ -61,7 +61,7 @@ describe('accepting an audit finding on a route', () => {
     const finding = report.findings.find((item) => item.rule === 'public-sensitive-data');
     expect(finding).toMatchObject({ severity: 'note', accepted: 'sign-up receives the e-mail by design' });
     expect(shouldFail(report, 'warning')).toBe(true); // write-without-rate-limit is still a warning
-    expect(shouldFail(auditApp(app([acceptAudit('public-sensitive-data', 'by design')]), { disable: ['write-without-rate-limit'] }), 'warning')).toBe(false);
+    expect(shouldFail(auditApp(app([acceptAudit('public-sensitive-data', 'by design')]), { disable: ['write-without-rate-limit', 'public-write'] }), 'warning')).toBe(false);
     expect(formatAuditText(report)).toContain('accepted: sign-up receives the e-mail by design');
     const sarif = auditToSarif(report).runs[0]?.results.find((result) => result.ruleId === 'public-sensitive-data');
     expect(sarif?.suppressions).toEqual([{ kind: 'inSource', justification: 'sign-up receives the e-mail by design' }]);
