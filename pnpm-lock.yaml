@@ -45,8 +45,8 @@ importers:
         specifier: ^1.7.0
         version: 1.7.0
       '@tupik/ui':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.4.0
+        version: 0.4.0
       '@tupik/ui-blocks':
         specifier: ^0.2.0
         version: 0.2.0
@@ -2230,8 +2230,8 @@ packages:
     resolution: {integrity: sha512-oLJf9WHEWsW6lgSUFFgeP9HF3pOPmtcdsa64ydLK80nH0BNwAV1/79AWeiKFeYEihI+0nWo2DWde+X9ajEPLaQ==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui@0.2.0':
-    resolution: {integrity: sha512-YBU4Mu01Gk5IgFxJgWnlCwBBsaQQGLg7BdY50PasTf3f25AXIdwP2u9C3sr0YH9FBHybgfhvOJ6KvNQHYebfhg==}
+  '@tupik/ui@0.4.0':
+    resolution: {integrity: sha512-QfYAEZ4gDYpzoSDrpM+DEJQU/4HRuBRKmlYOOpYBHAw12foK1eHq1HbOzE47wvBFj6p3M1zOzUnQb2ZnCVrT6w==}
     engines: {node: '>=22.12'}
 
   '@turbo/darwin-64@2.11.13':
@@ -4790,7 +4790,7 @@ snapshots:
 
   '@tupik/ui-motion@0.2.0': {}
 
-  '@tupik/ui@0.2.0': {}
+  '@tupik/ui@0.4.0': {}
 
   '@turbo/darwin-64@2.11.13':
     optional: true
