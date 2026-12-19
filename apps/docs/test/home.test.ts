@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { BENCHMARK, BENCHMARK_RESULTS } from '../src/data/benchmark-results.js';
@@ -9,6 +11,7 @@ import {
   homeBenefits,
   homeFacts,
   homeHero,
+  homeMascot,
   homeRuntimes,
   migrationPaths,
   startSteps,
@@ -72,6 +75,57 @@ describe('home hero', () => {
       expect(level - previous, `h${previous} followed by h${level}`).toBeLessThanOrEqual(1);
       return level;
     });
+  });
+});
+
+describe('home mascot', () => {
+  const heroOf = (main: string) => main.slice(0, main.indexOf('</section>'));
+
+  it('shows the mascot in the hero, before the scene, with reserved size and bilingual alt text', async () => {
+    const hero = heroOf(mainOf(await home()));
+    const at = hero.indexOf('data-home-mascot');
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(hero.indexOf('data-hero-scene'));
+    const picture = hero.slice(hero.indexOf('<picture', at), hero.indexOf('</picture>', at));
+    expect(picture).toContain('type="image/webp"');
+    expect(picture).toContain('srcset="/mascot-tupa-360.webp 360w, /mascot-tupa-640.webp 640w"');
+    const img = picture.slice(picture.indexOf('<img'));
+    for (const attr of [
+      `src="${homeMascot.png}"`,
+      `width="${homeMascot.width}"`,
+      `height="${homeMascot.height}"`,
+      `alt="${homeMascot.alt.en}"`,
+      `aria-label="${homeMascot.alt.en}"`,
+      `data-aria-en="${homeMascot.alt.en}"`,
+      `data-aria-pt="${homeMascot.alt.pt}"`,
+      'loading="eager"',
+      'decoding="async"',
+    ]) {
+      expect(img, attr).toContain(attr);
+    }
+    expect(homeMascot.alt.en).toMatch(/^Tupik mascot/);
+    expect(homeMascot.alt.pt).toMatch(/^Mascote do Tupik/);
+  });
+
+  it('ships small web images whose size matches the markup', () => {
+    const publicDir = resolve(import.meta.dirname, '../public');
+    const files = [homeMascot.png, ...homeMascot.webp.map((image) => image.src)];
+    for (const file of files) {
+      const bytes = readFileSync(resolve(publicDir, `.${file}`));
+      expect(bytes.length, file).toBeLessThan(200 * 1024);
+      expect(existsSync(resolve(import.meta.dirname, '../dist/client', `.${file}`)), `dist${file}`).toBe(true);
+    }
+    // PNG IHDR: width and height are big-endian at bytes 16 and 20.
+    const png = readFileSync(resolve(publicDir, `.${homeMascot.png}`));
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([homeMascot.width, homeMascot.height]);
+    // WebP VP8X: canvas width-1 and height-1 as 24-bit little-endian at bytes 24 and 27; the alpha flag is bit 4.
+    for (const image of homeMascot.webp) {
+      const webp = readFileSync(resolve(publicDir, `.${image.src}`));
+      expect(webp.toString('ascii', 12, 16), image.src).toBe('VP8X');
+      expect(webp[20]! & 0x10, `${image.src} alpha`).toBe(0x10);
+      expect(webp.readUIntLE(24, 3) + 1, image.src).toBe(image.width);
+      expect((webp.readUIntLE(27, 3) + 1) / image.width).toBeCloseTo(homeMascot.height / homeMascot.width, 2);
+    }
   });
 });
 

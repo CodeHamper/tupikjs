@@ -37,6 +37,24 @@ export const homeHero = {
   ] satisfies readonly LandingLink[],
 } as const;
 
+/**
+ * Mascote do herói da home (Tupã + quick): imagem em public/, WebP em dois tamanhos e PNG de reserva.
+ * width/height são os da imagem de 640px e reservam o espaço antes de carregar.
+ */
+export const homeMascot = {
+  alt: l(
+    'Tupik mascot: a futuristic thunder hero with a circuit headdress, running forward among lightning bolts and clouds.',
+    'Mascote do Tupik: um herói futurista do trovão com cocar de circuitos, correndo para a frente entre raios e nuvens.',
+  ),
+  webp: [
+    { src: '/mascot-tupa-360.webp', width: 360 },
+    { src: '/mascot-tupa-640.webp', width: 640 },
+  ],
+  png: '/mascot-tupa-640.png',
+  width: 640,
+  height: 731,
+} as const;
+
 /** Onde o mesmo app roda; cada nome leva ao guia do runtime. */
 export const homeRuntimes: readonly LandingLink[] = [
   { label: same('Node.js'), href: '/docs/node/' },

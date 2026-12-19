@@ -37,6 +37,7 @@ import { CodeShowcase } from '../components/landing/CodeShowcase.js';
 import { CtaBand } from '../components/landing/CtaBand.js';
 import { FactStrip } from '../components/landing/FactStrip.js';
 import { FaqList } from '../components/landing/FaqList.js';
+import { HeroMascot } from '../components/landing/HeroMascot.js';
 import { HeroScene } from '../components/landing/HeroScene.js';
 import { LandingHero } from '../components/landing/LandingHero.js';
 import { ProductCards } from '../components/landing/ProductCards.js';
@@ -62,6 +63,7 @@ function Home() {
         install={homeHero.install}
         links={homeHero.links}
       >
+        <HeroMascot />
         <HeroScene />
       </LandingHero>
       <RuntimeStrip label={l('One app, every runtime', 'Um app, todo runtime')} runtimes={homeRuntimes} />
