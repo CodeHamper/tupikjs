@@ -1,4 +1,5 @@
 {
+  "preset": "security",
   "rules": { "tupik/no-raw-row-response": "off" },
   "ignore": ["**/__tests__/**"]
 }

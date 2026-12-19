@@ -77,8 +77,8 @@ export const pillars: readonly Benefit[] = [
     icon: 'check-circle',
     title: l('CI checks what review misses', 'O CI confere o que a revisão deixa passar'),
     text: l(
-      '`tupik audit` flags public routes with personal data and ids without an owner rule. `tupik fuzz` sends hostile input and ids of other users. `tupik-lint` reads the handlers for unscoped lookups, raw rows and secrets in code.',
-      'O `tupik audit` aponta rota pública com dado pessoal e id sem regra de dono. O `tupik fuzz` manda entrada hostil e ids de outros usuários. O `tupik-lint` procura nos handlers por consulta sem dono, linha crua e segredo no código.',
+      '`tupik audit` flags public routes with personal data and ids without an owner rule. `tupik fuzz` sends hostile input and ids of other users. `tupik-lint` reads the handlers for injection, unscoped lookups, raw rows and secrets in code.',
+      'O `tupik audit` aponta rota pública com dado pessoal e id sem regra de dono. O `tupik fuzz` manda entrada hostil e ids de outros usuários. O `tupik-lint` procura nos handlers por injeção, consulta sem dono, linha crua e segredo no código.',
     ),
     links: [
       { href: '/docs/audit/', label: l('tupik audit', 'tupik audit') },
