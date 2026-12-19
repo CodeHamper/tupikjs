@@ -1,5 +1,13 @@
 # @tupik/testing
 
+## 1.10.0
+
+### Patch Changes
+
+- Updated dependencies [fe32df2]
+  - @tupik/openapi@1.10.0
+  - @tupik/core@1.10.0
+
 ## 1.9.0
 
 ### Patch Changes
