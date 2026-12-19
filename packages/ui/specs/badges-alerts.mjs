@@ -88,13 +88,31 @@ export default [
   {
     id: 'tooltip', doc, base: ['[data-tooltip]'],
     name: l('Tooltip', 'Dica'),
-    description: l('A text hint shown on hover and on keyboard focus, in CSS only: the text is the value of `data-tooltip`.', 'Uma dica de texto mostrada no hover e no foco do teclado, só com CSS: o texto é o valor de `data-tooltip`.'),
-    attributes: [attr('data-tooltip-pos="bottom"', '[data-tooltip]', 'Shows the hint below the element instead of above.', 'Mostra a dica abaixo do elemento em vez de acima.')],
+    description: l('A text hint shown on hover and on keyboard focus, drawn in CSS: the text is the value of `data-tooltip`. `ui.js` only adds dismissing it with Escape.', 'Uma dica de texto mostrada no hover e no foco do teclado, desenhada em CSS: o texto é o valor de `data-tooltip`. O `ui.js` só acrescenta dispensar com Esc.'),
+    attributes: [
+      attr('data-tooltip-pos="bottom"', '[data-tooltip]', 'Where the hint shows: `bottom`, `left` or `right` instead of above the element.', 'Onde a dica aparece: `bottom`, `left` ou `right` em vez de acima do elemento.'),
+      attr('data-tooltip-hidden', '[data-tooltip]', 'Set by `ui.js` when Escape dismisses the hint; removed when the pointer or the focus leaves the element.', 'Colocado pelo `ui.js` quando o Esc dispensa a dica; sai quando o ponteiro ou o foco deixa o elemento.'),
+    ],
+    script: true,
     a11y: [
+      l('With `ui.js`, Escape hides the hint without moving the pointer or the focus, and it comes back on the next hover or focus.', 'Com o `ui.js`, o Esc esconde a dica sem mover o ponteiro nem o foco, e ela volta no próximo hover ou foco.'),
       l('The hint is generated content, which assistive technology does not reliably read: the element still needs its own name (text or `aria-label`).', 'A dica é conteúdo gerado, que a tecnologia assistiva não lê de forma confiável: o elemento ainda precisa do seu próprio nome (texto ou `aria-label`).'),
       l('It appears on `:hover` and `:focus-visible`, so put it on a focusable element.', 'Aparece em `:hover` e `:focus-visible`, então coloque num elemento focável.'),
     ],
     do: [l('Use it to repeat or complement what the element already says.', 'Use para repetir ou complementar o que o elemento já diz.')],
     dont: [l('Do not put essential information in a tooltip.', 'Não coloque informação essencial numa dica.')],
+  },
+  {
+    id: 'status', doc, base: ['.status'], modifiers: ['status-pulse'],
+    name: l('Status', 'Estado'),
+    description: l('A colored dot before a short text, for the live state of something: a service, a person, a running task. `status-pulse` makes the dot pulse while the thing is in progress.', 'Um ponto colorido antes de um texto curto, para o estado ao vivo de alguma coisa: um serviço, uma pessoa, uma tarefa em execução. `status-pulse` faz o ponto pulsar enquanto a coisa está em andamento.'),
+    attributes: [attr('data-status="success"', '.status', 'The tone of the dot: `success`, `warning`, `danger`, `info` or `brand`. Without it the dot is neutral.', 'O tom do ponto: `success`, `warning`, `danger`, `info` ou `brand`. Sem ele o ponto é neutro.')],
+    a11y: [
+      l('The text carries the meaning; the dot is decoration and is not read.', 'O texto carrega o sentido; o ponto é decoração e não é lido.'),
+      l('For a state that changes while the page is open, put `role="status"` on it so the new text is announced.', 'Para um estado que muda com a página aberta, coloque `role="status"` nele para o texto novo ser anunciado.'),
+      l('Under `prefers-reduced-motion` the pulse becomes a still ring.', 'Com `prefers-reduced-motion` o pulso vira um anel parado.'),
+    ],
+    do: [l('Write the state in one or two words next to the dot.', 'Escreva o estado em uma ou duas palavras ao lado do ponto.')],
+    dont: [l('Do not show a dot alone; color is not enough to tell the states apart.', 'Não mostre o ponto sozinho; a cor não basta para diferenciar os estados.')],
   },
 ];

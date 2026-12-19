@@ -1,0 +1,315 @@
+/* Conversa com assistente: lista de mensagens, campo de escrita, chamada de ferramenta, indicador de escrita e fontes.
+   Tudo é HTML comum com estado por atributo; o script só acrescenta o envio com Enter no campo de escrita. */
+
+/* Lista de mensagens: <ol class="chat" role="log" aria-label="Conversa"><li class="message" data-role="user">…</li></ol> */
+.chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 1.5rem);
+}
+.chat-compact { --gap: 1rem; font-size: var(--tk-fs-sm); }
+
+/* Mensagem: avatar opcional como primeiro filho e o corpo com cabeçalho, conteúdo e ações. */
+.message { display: flex; align-items: flex-start; gap: 0.75rem; color: var(--tk-fg); }
+.message-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  flex: 1;
+  min-width: 0;
+}
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+  font-size: var(--tk-fs-xs);
+  color: var(--tk-fg-subtle);
+}
+.message-meta strong { font-size: var(--tk-fs-sm); font-weight: 600; color: var(--tk-fg); }
+.message-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.message-content :is(ul, ol) { padding-left: 1.25rem; list-style: revert; }
+/* Listas de componentes (fontes) dentro da mensagem não são listas de texto. */
+.message-content .sources { padding-left: 0; list-style: none; }
+.message-content .sources > li { margin-top: 0; }
+.message-content li + li { margin-top: 0.25rem; }
+.message-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem; margin-left: -0.375rem; }
+.message-actions .btn[aria-pressed="true"] { --btn-bg: var(--tk-primary-soft); --btn-fg: var(--tk-primary-soft-fg); }
+
+/* Quem escreve: a pessoa fica à direita num balão; o assistente ocupa a largura, sem balão; aviso do sistema fica centrado. */
+.message[data-role="user"] { flex-direction: row-reverse; }
+.message[data-role="user"] .message-body { flex: 0 1 auto; max-width: min(100%, 36rem); justify-items: end; }
+.message[data-role="user"] .message-content,
+.chat-bubbles .message[data-role="assistant"] .message-content {
+  padding: 0.625rem 0.875rem;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+}
+.message[data-role="user"] .message-content { border-start-end-radius: var(--tk-radius-sm); }
+.chat-bubbles .message[data-role="assistant"] .message-body { flex: 0 1 auto; max-width: min(100%, 40rem); justify-items: start; }
+.chat-bubbles .message[data-role="assistant"] .message-content {
+  background: var(--tk-surface);
+  border-start-start-radius: var(--tk-radius-sm);
+  box-shadow: var(--tk-shadow-xs);
+}
+.message[data-role="system"] {
+  justify-content: center;
+  font-size: var(--tk-fs-xs);
+  color: var(--tk-fg-muted);
+  text-align: center;
+}
+.message[data-role="system"] .message-body { flex: 0 1 auto; justify-items: center; }
+
+/* Resposta chegando: aria-busy="true" na mensagem desenha o cursor no fim do último bloco do conteúdo. */
+.message[aria-busy="true"] .message-content > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 1.1em;
+  margin-left: 0.15em;
+  vertical-align: text-bottom;
+  background: var(--tk-primary);
+  border-radius: 1px;
+  animation: tk-chat-caret 1s steps(2, jump-none) infinite;
+}
+@keyframes tk-chat-caret { 50% { opacity: 0.15; } }
+
+/* Mensagem que falhou: o conteúdo ganha o tom de erro; a ação de tentar de novo fica nas ações. */
+.message[data-state="error"] .message-content {
+  padding: 0.625rem 0.875rem;
+  color: var(--tk-danger-fg);
+  background: var(--tk-danger-soft);
+  border: 1px solid color-mix(in oklch, var(--tk-danger) 22%, transparent);
+  border-radius: var(--tk-radius-lg);
+}
+
+/* Indicador de escrita: <span class="typing" role="status"><span class="sr-only">Escrevendo</span></span> */
+.typing {
+  display: inline-block;
+  width: 1.75rem;
+  height: 1.25rem;
+  color: var(--tk-fg-subtle);
+  vertical-align: middle;
+  background-image:
+    radial-gradient(circle closest-side, currentColor 92%, transparent),
+    radial-gradient(circle closest-side, currentColor 92%, transparent),
+    radial-gradient(circle closest-side, currentColor 92%, transparent);
+  background-repeat: no-repeat;
+  background-size: 0.375rem 0.375rem;
+  background-position: 0 60%, 50% 60%, 100% 60%;
+  animation: tk-typing 1.2s var(--tk-ease-in-out) infinite;
+}
+@keyframes tk-typing {
+  0%, 60%, 100% { background-position: 0 60%, 50% 60%, 100% 60%; }
+  15% { background-position: 0 20%, 50% 60%, 100% 60%; }
+  30% { background-position: 0 60%, 50% 20%, 100% 60%; }
+  45% { background-position: 0 60%, 50% 60%, 100% 20%; }
+}
+
+/* Campo de escrita: <form class="composer" data-composer><textarea class="composer-input" rows="1"></textarea><div class="composer-toolbar">…</div></form>
+   A caixa inteira recebe o anel de foco; o textarea cresce com o texto até --composer-max. */
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  padding: 0.5rem;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-xl);
+  box-shadow: var(--tk-shadow-sm);
+  transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out);
+}
+.composer:hover { border-color: color-mix(in oklch, var(--tk-border-strong), var(--tk-fg) 18%); }
+.composer:focus-within {
+  border-color: var(--tk-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--tk-ring) 20%, transparent), var(--tk-shadow-xs);
+}
+.composer:has(.composer-input[aria-invalid="true"]) { border-color: var(--tk-danger); }
+.composer:has(.composer-input[aria-invalid="true"]):focus-within { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
+.composer:has(.composer-input:disabled) { background: var(--tk-surface-2); box-shadow: none; }
+.composer-input {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  max-height: var(--composer-max, 12rem);
+  padding: 0.5rem 0.5rem 0.25rem;
+  font-size: var(--tk-fs-base);
+  line-height: 1.5;
+  color: var(--tk-fg);
+  resize: none;
+  overflow-y: auto;
+  field-sizing: content;
+}
+.composer-input:focus, .composer-input:focus-visible { outline: none; }
+.composer-input:disabled { cursor: not-allowed; opacity: 0.6; }
+.composer-attachments { display: flex; flex-wrap: wrap; gap: 0.375rem; padding: 0.25rem 0.25rem 0; }
+.composer-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.composer-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.composer-toolbar > .status, .composer-toolbar > .field-error { padding-inline: 0.5rem; }
+.composer-hint { padding-inline: 0.5rem; font-size: var(--tk-fs-xs); color: var(--tk-fg-subtle); }
+
+/* Chamada de ferramenta ou etapa do assistente:
+   <details class="tool-call" data-state="running|done|error"><summary class="tool-call-header"><span class="tool-call-name">…</span><span class="tool-call-status">…</span></summary><div class="tool-call-body">…</div></details>
+   O sinal antes do nome lê data-state: girando, concluído ou erro. Sem <details>, o cabeçalho pode ser um <div>. */
+.tool-call {
+  --tool-accent: var(--tk-fg-subtle);
+  font-size: var(--tk-fs-sm);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+}
+.tool-call-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  list-style: none;
+  border-radius: inherit;
+}
+.tool-call-header::-webkit-details-marker { display: none; }
+summary.tool-call-header { cursor: pointer; }
+summary.tool-call-header:hover { background: color-mix(in oklch, var(--tk-surface-2) 60%, transparent); }
+.tool-call-header:focus-visible { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
+.tool-call-header::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--tool-accent);
+  border-radius: 50%;
+  scale: 0.5;
+}
+summary.tool-call-header::after {
+  content: "";
+  flex-shrink: 0;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.25rem;
+  border-right: 2px solid var(--tk-fg-subtle);
+  border-bottom: 2px solid var(--tk-fg-subtle);
+  rotate: 45deg;
+  translate: 0 -0.1rem;
+  transition: rotate 200ms var(--tk-ease-out), translate 200ms var(--tk-ease-out);
+}
+.tool-call[open] > summary.tool-call-header::after { rotate: 225deg; translate: 0 0.1rem; }
+.tool-call-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--tk-font-mono);
+  font-size: 0.9em;
+  font-weight: 550;
+  color: var(--tk-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-call-status { margin-left: auto; font-size: var(--tk-fs-xs); color: var(--tk-fg-muted); white-space: nowrap; }
+.tool-call-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.75rem;
+  color: var(--tk-fg-muted);
+  border-top: 1px solid var(--tk-border);
+}
+.tool-call-body pre { padding: 0.75rem 1rem; font-size: var(--tk-fs-xs); border-radius: var(--tk-radius-md); }
+.tool-call[data-state="running"] { --tool-accent: var(--tk-primary); }
+.tool-call[data-state="running"] > .tool-call-header::before {
+  background: transparent;
+  border: 2px solid color-mix(in oklch, var(--tool-accent) 25%, transparent);
+  border-top-color: var(--tool-accent);
+  scale: 1;
+  animation: tk-spin 0.7s linear infinite;
+}
+.tool-call[data-state="done"] { --tool-accent: var(--tk-success); }
+.tool-call[data-state="done"] > .tool-call-header::before {
+  border-radius: 0;
+  scale: 1;
+  clip-path: polygon(14% 44%, 0 59%, 40% 100%, 100% 22%, 86% 8%, 40% 70%);
+}
+.tool-call[data-state="error"] { --tool-accent: var(--tk-danger); border-color: color-mix(in oklch, var(--tk-danger) 35%, var(--tk-border)); }
+.tool-call[data-state="error"] > .tool-call-header::before {
+  border-radius: 0;
+  scale: 1;
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+}
+.tool-call[data-state="error"] .tool-call-status { color: var(--tk-danger); }
+
+/* Referência numerada no meio do texto: <a class="citation" href="#fonte-1" aria-label="Fonte 1">1</a> */
+.citation {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding-inline: 0.3rem;
+  margin-inline: 0.1em;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--tk-fg-muted);
+  text-decoration: none;
+  vertical-align: 0.15em;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-full);
+  transition: color var(--tk-duration), background-color var(--tk-duration), border-color var(--tk-duration);
+}
+.citation:hover { color: var(--tk-primary-soft-fg); background: var(--tk-primary-soft); border-color: color-mix(in oklch, var(--tk-primary) 35%, transparent); }
+
+/* Fontes da resposta: <ol class="sources"><li><a class="source" id="fonte-1" href="…"><span class="source-title">…</span><span class="source-meta">…</span></a></li></ol>
+   O número de cada fonte vem do contador da lista; a fonte apontada por uma referência fica em destaque. */
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.5rem;
+  counter-reset: source;
+}
+.source {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 0.5rem;
+  height: 100%;
+  padding: 0.625rem 0.75rem;
+  font-size: var(--tk-fs-xs);
+  line-height: 1.4;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  counter-increment: source;
+  transition: border-color var(--tk-duration), box-shadow var(--tk-duration);
+}
+.source::before {
+  content: counter(source);
+  grid-row: span 2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tk-fg-subtle);
+}
+a.source:hover { border-color: var(--tk-border-strong); box-shadow: var(--tk-shadow-xs); }
+.source:target { border-color: var(--tk-primary); box-shadow: 0 0 0 1px var(--tk-primary); }
+.source-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 550;
+  color: var(--tk-fg);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.source-meta { grid-column: 2; overflow: hidden; color: var(--tk-fg-subtle); text-overflow: ellipsis; white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .message[aria-busy="true"] .message-content > :last-child::after { animation: none; }
+  .typing { animation: none; }
+  .tool-call[data-state="running"] > .tool-call-header::before { animation-duration: 2.4s; }
+  summary.tool-call-header::after { transition: none; }
+}

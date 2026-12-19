@@ -1,5 +1,5 @@
 // @ts-check
-/*! Tupik UI: comportamentos opcionais (abas, modal, menus, tema, dispensar). Entradas e movimento vivem no @tupik/ui-motion (data-motion). Sem dependências. */
+/*! Tupik UI: comportamentos opcionais (abas, modal, menus, tema, dispensar, copiar, campo de escrita). Entradas e movimento vivem no @tupik/ui-motion (data-motion). Sem dependências. */
 (() => {
   const doc = document;
   const root = doc.documentElement;
@@ -395,9 +395,134 @@
     }
   };
 
+  const english = () => (root.getAttribute?.('lang') ?? '').toLowerCase().startsWith('en');
+
+  // Aviso para leitores de tela: uma região role="status" escondida, criada no primeiro uso.
+  /** @type {HTMLElement | null} */
+  let statusRegion = null;
+  /** @param {string} message */
+  const announce = (message) => {
+    const host = doc.body ?? root;
+    if (typeof doc.createElement !== 'function' || typeof host.appendChild !== 'function') return;
+    let fresh = false;
+    if (!statusRegion) {
+      statusRegion = doc.createElement('div');
+      statusRegion.classList.add('sr-only');
+      statusRegion.setAttribute('role', 'status');
+      statusRegion.setAttribute('data-status-region', '');
+      host.appendChild(statusRegion);
+      fresh = true;
+    }
+    const region = statusRegion;
+    region.textContent = '';
+    // Região recém-criada (ou recém-esvaziada): o texto entra depois, para ser anunciado como mudança.
+    setTimeout(() => {
+      region.textContent = message;
+    }, fresh ? TOAST_DELAY : 30);
+  };
+
+  // Copiar: <button data-copy="#seletor"> copia o texto (ou o value) do elemento; data-copy-text copia um texto fixo.
+  // Marca data-copied por 2 s, anuncia data-copied-label e dispara tk:copy {text}. Sem área de transferência, não faz nada.
+  /** @type {WeakMap<HTMLElement, {timer: ReturnType<typeof setTimeout>, label: string | null}>} */
+  const copied = new WeakMap();
+  /** @param {HTMLElement} btn */
+  const copyFrom = (btn) => {
+    let text = btn.getAttribute('data-copy-text');
+    const selector = btn.getAttribute('data-copy');
+    if (text === null && selector) {
+      /** @type {Element | null} */
+      let source = null;
+      try {
+        source = doc.querySelector(selector);
+      } catch {
+        /* seletor inválido: nada a copiar */
+      }
+      const value = /** @type {{value?: unknown} | null} */ (source)?.value;
+      if (source) text = typeof value === 'string' && value !== '' ? value : (source.textContent ?? '');
+    }
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+    if (text === null || typeof clipboard?.writeText !== 'function') return;
+    const value = text;
+    clipboard.writeText(value).then(
+      () => {
+        const label = btn.getAttribute('data-copied-label') ?? (english() ? 'Copied' : 'Copiado');
+        const before = copied.get(btn);
+        if (before) clearTimeout(before.timer);
+        // Botão só de texto troca o texto; botão com ícone mantém o desenho e muda de cor pelo data-copied.
+        const original = before ? before.label : btn.children.length === 0 ? btn.textContent : null;
+        if (original !== null) btn.textContent = label;
+        btn.setAttribute('data-copied', '');
+        announce(label);
+        if (typeof CustomEvent === 'function') btn.dispatchEvent?.(new CustomEvent('tk:copy', { bubbles: true, detail: { text: value } }));
+        const timer = setTimeout(() => {
+          btn.removeAttribute('data-copied');
+          if (original !== null) btn.textContent = original;
+          copied.delete(btn);
+        }, 2000);
+        copied.set(btn, { timer, label: original });
+      },
+      () => {
+        /* permissão negada: o botão fica como estava */
+      },
+    );
+  };
+
+  // Contador de caracteres: <span class="field-count" data-count-for="id-do-campo">. O limite vem de data-max
+  // (aviso, sem bloquear) ou do maxlength do campo; data-state vira "near" a partir de 90% e "over" acima do limite.
+  /** @param {Element} field */
+  const syncCounts = (field) => {
+    const id = field.getAttribute('id');
+    if (!id) return;
+    for (const out of doc.querySelectorAll('[data-count-for]')) {
+      if (out.getAttribute('data-count-for') !== id) continue;
+      const length = String(/** @type {{value?: unknown}} */ (field).value ?? '').length;
+      const max = Number(out.getAttribute('data-max') ?? field.getAttribute('maxlength') ?? 0);
+      const limited = Number.isFinite(max) && max > 0;
+      out.textContent = limited ? `${length}/${max}` : String(length);
+      if (limited && length > max) out.setAttribute('data-state', 'over');
+      else if (limited && length >= max * 0.9) out.setAttribute('data-state', 'near');
+      else out.removeAttribute('data-state');
+    }
+  };
+  for (const out of doc.querySelectorAll('[data-count-for]')) {
+    const field = doc.getElementById(out.getAttribute('data-count-for') ?? '');
+    if (field) syncCounts(field);
+  }
+
+  // Campo de escrita: o textarea de [data-composer] cresce com o texto. Onde o CSS já faz isso
+  // (field-sizing: content), o script não mexe na altura.
+  const fieldSizing = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+  /** @param {Element} t @returns {HTMLElement | null} */
+  const composerOf = (t) => {
+    const box = t.tagName === 'TEXTAREA' ? t.closest('[data-composer]') : null;
+    return box instanceof HTMLElement ? box : null;
+  };
+  doc.addEventListener('input', (e) => {
+    const t = e.target instanceof HTMLElement ? e.target : null;
+    if (!t) return;
+    syncCounts(t);
+    if (!fieldSizing && composerOf(t)) {
+      t.style.height = 'auto';
+      t.style.height = `${t.scrollHeight}px`;
+    }
+  });
+
+  // Dica dispensada com Esc volta a valer quando o ponteiro ou o foco sai do elemento.
+  /** @param {Event} e */
+  const restoreTooltip = (e) => {
+    const tip = e.target instanceof Element ? e.target.closest('[data-tooltip-hidden]') : null;
+    const next = /** @type {{relatedTarget?: unknown}} */ (e).relatedTarget;
+    if (tip && !(next instanceof Element && tip.contains(next))) tip.removeAttribute('data-tooltip-hidden');
+  };
+  doc.addEventListener('pointerout', restoreTooltip);
+  doc.addEventListener('focusout', restoreTooltip);
+
   doc.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
+
+    const copier = t.closest('[data-copy], [data-copy-text]');
+    if (copier instanceof HTMLElement) copyFrom(copier);
 
     // Primeira interação com contêiner inserido depois do carregamento: normaliza antes de agir.
     const lazyMenu = t.closest('[data-menu]');
@@ -490,6 +615,27 @@
 
   doc.addEventListener('keydown', (e) => {
     const t = e.target instanceof Element ? e.target : null;
+    if (e.key === 'Escape') {
+      // Esc dispensa a dica visível (WCAG 1.4.13) sem mover o ponteiro nem o foco.
+      const focused = doc.activeElement instanceof Element ? doc.activeElement.closest('[data-tooltip]') : null;
+      for (const tip of [...doc.querySelectorAll('[data-tooltip]:hover'), ...(focused ? [focused] : [])]) {
+        tip.setAttribute('data-tooltip-hidden', '');
+      }
+    }
+    // Campo de escrita: Enter envia e Shift+Enter quebra a linha. Em tela de toque o Enter segue quebrando a linha,
+    // e enquanto a resposta chega (aria-busy="true" no [data-composer]) nada é enviado.
+    const composer = t && e.key === 'Enter' ? composerOf(t) : null;
+    if (
+      composer &&
+      !(e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) &&
+      !matchMedia('(hover: none) and (pointer: coarse)').matches
+    ) {
+      e.preventDefault();
+      const form = /** @type {HTMLFormElement | null} */ (composer.closest('form'));
+      const text = String(/** @type {{value?: unknown}} */ (t).value ?? '');
+      if (form && text.trim() !== '' && composer.getAttribute('aria-busy') !== 'true') form.requestSubmit?.();
+      return;
+    }
     if (t) {
       const lazyMenu = t.closest('[data-menu]');
       if (lazyMenu) initMenu(lazyMenu);

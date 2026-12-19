@@ -1,12 +1,17 @@
 import icons from '@tupik/ui-icons/json';
 import { l, type Localized } from '../i18n';
-import type { Benefit, CatalogItem, Fact, Heading } from '../landing';
+import type { Benefit, CatalogItem, Fact, Heading, LandingLink } from '../landing';
 import { UI_VERSION } from './index';
+import { catalogEntries, UI_CATALOG_PATH } from './catalog';
+import { uiManifest } from './manifest';
 
 /** Conteúdo da página inicial do Tupik UI (/ui/). Textos curtos, sem travessão. */
 
 /** Ícones no sprite publicado, contados do pacote. */
 const ICON_COUNT = icons.length;
+
+/** Componentes no manifesto do pacote. */
+const COMPONENT_COUNT = uiManifest.components.length;
 
 export const hero = {
   pill: { badge: l('New', 'Novo'), label: l(`${UI_VERSION} on npm: five packages`, `${UI_VERSION} no npm: cinco pacotes`), href: '/ui/docs/getting-started/' },
@@ -17,13 +22,20 @@ export const hero = {
     'Tokens, componentes, animação e gráficos num arquivo CSS, com regras escritas para pessoas e agentes de IA. Sem build, sem dependências, claro e escuro de fábrica.',
   ),
   primary: { label: l('Get started', 'Começar'), href: '/ui/docs/getting-started/' },
-  secondary: { label: l('Browse components', 'Ver componentes'), href: '/ui/docs/buttons/' },
+  secondary: { label: l('Browse components', 'Ver componentes'), href: UI_CATALOG_PATH },
   install: 'npm install @tupik/ui',
 } as const;
 
+/** Atalhos discretos sob as ações do herói. */
+export const heroLinks: readonly LandingLink[] = [
+  { label: l('Component catalog', 'Catálogo de componentes'), href: UI_CATALOG_PATH },
+  { label: l('Blocks and templates', 'Blocos e templates'), href: '/ui/docs/blocks/' },
+  { label: l('For AI agents', 'Para agentes de IA'), href: '/ui/docs/ai-agents/' },
+];
+
 /** Números da faixa abaixo do herói. */
 export const facts: readonly Fact[] = [
-  { value: l('1', '1'), label: l('CSS file, optional script', 'arquivo CSS, script opcional') },
+  { value: l(String(COMPONENT_COUNT), String(COMPONENT_COUNT)), label: l('components in one CSS file', 'componentes num arquivo CSS') },
   { value: l('0', '0'), label: l('dependencies', 'dependências') },
   { value: l('6', '6'), label: l('brands, light and dark', 'marcas, claro e escuro') },
   { value: l(String(ICON_COUNT), String(ICON_COUNT)), label: l('icons in one sprite', 'ícones num sprite') },
@@ -56,7 +68,7 @@ export const bento: readonly Benefit[] = [
       'Buttons, forms, tables, navigation, overlays and app shells with hierarchy and states already decided.',
       'Botões, formulários, tabelas, navegação, sobreposições e app shells com hierarquia e estados já decididos.',
     ),
-    href: '/ui/docs/buttons/',
+    href: UI_CATALOG_PATH,
   },
   {
     id: 'charts',
@@ -143,4 +155,136 @@ export const closing = {
   lead: l('Read the docs once, or point your agent at llms.txt and let it read for you.', 'Leia a doc uma vez, ou aponte seu agente para o llms.txt e deixe ele ler por você.'),
   primary: { label: l('Read the docs', 'Ler a documentação'), href: '/ui/docs/getting-started/' },
   secondary: { label: l('Open llms.txt', 'Abrir llms.txt'), href: '/ui/llms.txt' },
+} as const;
+
+/** Vitrine de componentes ao vivo: itens do catálogo (/ui/components/) mostrados na página inicial, na ordem do mosaico. */
+export const showcaseHeading: Heading = {
+  eyebrow: l('Live components', 'Componentes ao vivo'),
+  title: l('Real components, not screenshots.', 'Componentes de verdade, não capturas de tela.'),
+  lead: l(
+    'Everything in this frame is plain HTML with the classes of `@tupik/ui`. Click the tabs, type in the composer, switch the theme: it is the same markup you will ship.',
+    'Tudo nesta moldura é HTML puro com as classes do `@tupik/ui`. Clique nas abas, escreva no campo, troque o tema: é a mesma marcação que você vai entregar.',
+  ),
+};
+
+/** Ids de itens do catálogo e a largura de cada um no mosaico (colunas de 12). */
+export const showcasePanels: readonly { entry: string; span: 4 | 6 | 8 | 12 }[] = [
+  { entry: 'button', span: 8 },
+  { entry: 'badge', span: 4 },
+  { entry: 'message-states', span: 6 },
+  { entry: 'tool-call', span: 6 },
+  { entry: 'tabs', span: 4 },
+  { entry: 'field-basic', span: 4 },
+  { entry: 'status', span: 4 },
+  { entry: 'composer', span: 12 },
+];
+
+export const showcaseActions = {
+  primary: {
+    label: l(`Open the catalog: ${catalogEntries.length} live examples`, `Abrir o catálogo: ${catalogEntries.length} exemplos ao vivo`),
+    href: UI_CATALOG_PATH,
+  },
+  secondary: { label: l('Read the component docs', 'Ler a documentação dos componentes'), href: '/ui/docs/buttons/' },
+} as const;
+
+/** Pilares do sistema: o que vale para todo componente. Cada um aponta para a página que o explica. */
+export const pillarsHeading: Heading = {
+  eyebrow: l('How it is built', 'Como é feito'),
+  title: l('Six decisions behind every component.', 'Seis decisões por trás de cada componente.'),
+  lead: l(
+    'The same rules hold from a badge to an assistant screen, so what you learn on one component works on the next.',
+    'As mesmas regras valem de um badge a uma tela de assistente, então o que você aprende num componente serve no seguinte.',
+  ),
+};
+
+export interface Pillar {
+  id: string;
+  icon: string;
+  title: Localized;
+  text: Localized;
+  /** Trecho curto em mono que prova o que o texto diz. */
+  proof: string;
+  href: string;
+}
+
+export const pillars: readonly Pillar[] = [
+  {
+    id: 'tokens',
+    icon: 'palette',
+    title: l('Tokens first', 'Tokens primeiro'),
+    text: l(
+      'Color, space, type, radius and motion are variables. Components read semantic tokens, never a fixed color.',
+      'Cor, espaço, tipo, raio e movimento são variáveis. Os componentes leem tokens semânticos, nunca uma cor fixa.',
+    ),
+    proof: 'color: var(--tk-fg-muted)',
+    href: '/ui/docs/concepts/#tokens',
+  },
+  {
+    id: 'themes',
+    icon: 'moon',
+    title: l('Light, dark and six brands', 'Claro, escuro e seis marcas'),
+    text: l(
+      'One attribute switches the theme and another the brand, on the page or on a single area.',
+      'Um atributo troca o tema e outro a marca, na página ou numa área só.',
+    ),
+    proof: 'data-theme="dark" data-brand="violet"',
+    href: '/ui/docs/concepts/#themes',
+  },
+  {
+    id: 'accessibility',
+    icon: 'accessibility',
+    title: l('Accessible states', 'Estados acessíveis'),
+    text: l(
+      'State is written with the ARIA attributes you already need. Focus is always visible and reduced motion is respected.',
+      'O estado é escrito com os atributos ARIA que você já precisa. O foco é sempre visível e o movimento reduzido é respeitado.',
+    ),
+    proof: 'aria-invalid="true" · :focus-visible',
+    href: '/ui/docs/design-patterns/#accessibility',
+  },
+  {
+    id: 'zero-dependency',
+    icon: 'package',
+    title: l('Zero dependencies', 'Zero dependências'),
+    text: l(
+      'One stylesheet and nothing else to install. No build step and no runtime: it works wherever HTML is rendered.',
+      'Uma folha de estilo e nada mais para instalar. Sem build e sem runtime: funciona onde houver HTML.',
+    ),
+    proof: '<link rel="stylesheet" href="ui.css">',
+    href: '/ui/docs/getting-started/#install',
+  },
+  {
+    id: 'progressive',
+    icon: 'zap',
+    title: l('CSS first, script optional', 'CSS primeiro, script opcional'),
+    text: l(
+      'Most components are only CSS. `ui.js` adds behavior where HTML cannot: tabs, menus, toasts, copy and the composer.',
+      'A maioria dos componentes é só CSS. O `ui.js` acrescenta comportamento onde o HTML não alcança: abas, menus, toasts, copiar e o campo de escrita.',
+    ),
+    proof: '<script src="ui.js" defer></script>',
+    href: '/ui/docs/concepts/#js',
+  },
+  {
+    id: 'contract',
+    icon: 'braces',
+    title: l('A contract for people and agents', 'Um contrato para pessoas e agentes'),
+    text: l(
+      'Every component declares its classes, states, attributes and usage rules in a manifest, and every page ships as Markdown.',
+      'Cada componente declara classes, estados, atributos e regras de uso num manifesto, e toda página sai em Markdown.',
+    ),
+    proof: '/ui/manifest.json',
+    href: '/ui/docs/ai-agents/#files',
+  },
+];
+
+/** A mesma marcação nos dois temas, lado a lado, na seção de pilares. */
+export const themePair = {
+  caption: l('The same HTML in both themes.', 'O mesmo HTML nos dois temas.'),
+  light: l('Light', 'Claro'),
+  dark: l('Dark', 'Escuro'),
+  title: l('Invoice #2041', 'Fatura #2041'),
+  status: l('Paid', 'Paga'),
+  field: l('Send receipt to', 'Enviar recibo para'),
+  remind: l('Remind me before the due date', 'Lembrar antes do vencimento'),
+  cancel: l('Cancel', 'Cancelar'),
+  send: l('Send receipt', 'Enviar recibo'),
 } as const;

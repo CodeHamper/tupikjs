@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { uiDocMdHref, uiDocs, uiGroups, type UiDocPage } from '@site-data/ui';
+import { UI_CATALOG_PATH } from '@site-data/ui/catalog';
 import { T } from '../shell/T.js';
 import { UiDocToc } from './UiDocToc.js';
 import { UiNav, type NavGroup } from './UiNav.js';
@@ -57,7 +58,13 @@ export function UiDocShell({ page, children }: UiDocShellProps) {
                   </li>
                   {group && (
                     <li>
-                      <T en={group.title.en} pt={group.title.pt} />
+                      {group.id === 'components' ? (
+                        <a href={UI_CATALOG_PATH}>
+                          <T en={group.title.en} pt={group.title.pt} />
+                        </a>
+                      ) : (
+                        <T en={group.title.en} pt={group.title.pt} />
+                      )}
                     </li>
                   )}
                 </ol>

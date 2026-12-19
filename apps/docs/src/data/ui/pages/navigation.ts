@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { menuDisabledSection, stepsVerticalSection } from '../state-sections';
 import type { UiDocPage } from '../types';
 
 /** Navegação: barra de topo, trilha, paginação, etapas e abas, com a página atual sempre marcada. */
@@ -365,6 +366,8 @@ const page: UiDocPage = {
         },
       ],
     },
+    stepsVerticalSection,
+    menuDisabledSection,
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { statusSection, tooltipPlacementSection } from '../state-sections';
 import type { UiDocPage } from '../types';
 
 /** Badges, alerts, banners, toasts and tooltips: status that always comes with text. */
@@ -431,6 +432,8 @@ const page: UiDocPage = {
         },
       ],
     },
+    statusSection,
+    tooltipPlacementSection,
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

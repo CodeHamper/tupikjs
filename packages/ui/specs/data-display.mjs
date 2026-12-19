@@ -118,11 +118,13 @@ export default [
     dont: [l('Do not leave a list or a table blank when it is empty.', 'Não deixe uma lista ou tabela em branco quando está vazia.')],
   },
   {
-    id: 'progress', doc, base: ['.progress'], variants: ['progress-success', 'progress-warning', 'progress-danger'],
+    id: 'progress', doc, base: ['.progress'], variants: ['progress-success', 'progress-warning', 'progress-danger', 'progress-indeterminate'],
+    sizes: ['progress-sm', 'progress-lg'],
     name: l('Progress bar', 'Barra de progresso'),
-    description: l('A horizontal bar filled up to `--value`.', 'Uma barra horizontal preenchida até `--value`.'),
+    description: l('A horizontal bar filled up to `--value`. `progress-indeterminate` is the bar for a wait with no known amount: a segment that travels along the track.', 'Uma barra horizontal preenchida até `--value`. `progress-indeterminate` é a barra para uma espera sem quantidade conhecida: um trecho que percorre a trilha.'),
     a11y: [
       l('Write `role="progressbar"` with `aria-valuenow` and a name (`aria-label` or `aria-labelledby`); the fill is only drawn.', 'Escreva `role="progressbar"` com `aria-valuenow` e um nome (`aria-label` ou `aria-labelledby`); o preenchimento é só desenho.'),
+      l('An indeterminate bar has no `aria-valuenow`: the missing value is what tells assistive technology the amount is unknown. Under `prefers-reduced-motion` it stays still, as a dimmed full bar.', 'Uma barra indeterminada não tem `aria-valuenow`: a falta do valor é o que diz à tecnologia assistiva que a quantidade é desconhecida. Com `prefers-reduced-motion` ela fica parada, como uma barra cheia esmaecida.'),
     ],
     do: [l('Keep `--value` and `aria-valuenow` in sync.', 'Mantenha `--value` e `aria-valuenow` iguais.')],
     dont: [l('Do not use the color variants as the only sign of a problem; say it in text.', 'Não use as variantes de cor como único sinal de problema; diga em texto.')],

@@ -13,6 +13,12 @@
 .hint { font-size: var(--tk-fs-xs); line-height: 1.1rem; color: var(--tk-fg-muted); }
 .field-error, [data-field-error], [data-error-for] { font-size: var(--tk-fs-xs); line-height: 1.1rem; font-weight: 500; color: var(--tk-danger); }
 .field-error:empty, [data-field-error]:empty, [data-error-for]:empty { display: none; }
+.field-success { font-size: var(--tk-fs-xs); line-height: 1.1rem; font-weight: 500; color: var(--tk-success-fg); }
+.field-success:empty { display: none; }
+/* Contador de caracteres: <span class="field-count" data-count-for="id-do-campo"></span>. O script escreve "12/280" e marca data-state. */
+.field-count { justify-self: end; font-size: var(--tk-fs-xs); line-height: 1.1rem; font-variant-numeric: tabular-nums; color: var(--tk-fg-subtle); }
+.field-count[data-state="near"] { color: var(--tk-warning-fg); }
+.field-count[data-state="over"] { font-weight: 600; color: var(--tk-danger); }
 
 .input, .select, .textarea {
   --input-border: var(--tk-border-strong);
@@ -38,6 +44,9 @@
 .input[aria-invalid="true"]:focus, .select[aria-invalid="true"]:focus, .textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
 .input:user-invalid, .select:user-invalid, .textarea:user-invalid { --input-border: var(--tk-danger); }
 .input:user-invalid:focus, .select:user-invalid:focus, .textarea:user-invalid:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-danger) 22%, transparent); }
+/* Valor conferido (endereço disponível, código aceito): data-valid="true" no campo e a mensagem em field-success. */
+.input[data-valid="true"], .select[data-valid="true"], .textarea[data-valid="true"] { --input-border: var(--tk-success); }
+.input[data-valid="true"]:focus, .select[data-valid="true"]:focus, .textarea[data-valid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-success) 22%, transparent); }
 .input:disabled, .select:disabled, .textarea:disabled { opacity: 0.6; cursor: not-allowed; background: var(--tk-surface-2); }
 .input[readonly] { background: var(--tk-surface-2); }
 

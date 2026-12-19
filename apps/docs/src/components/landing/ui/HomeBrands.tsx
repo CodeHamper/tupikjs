@@ -1,6 +1,6 @@
 import { l } from '@site-data/i18n';
-import { brands } from '@site-data/ui/home';
 import { T } from '../../shell/T.js';
+import { BRAND_SCRIPT, BrandChips } from './BrandChips.js';
 
 const TEXT = {
   eyebrow: l('Theming', 'Temas'),
@@ -36,25 +36,7 @@ export function HomeBrands() {
           <p class="lead">
             <T en={TEXT.lead.en} pt={TEXT.lead.pt} />
           </p>
-          <div class="cluster ui-home-brand-row" role="group" aria-label="Brand" data-aria-en="Brand" data-aria-pt="Marca">
-            {brands.map((brand) => (
-              <button
-                class="btn btn-sm ui-home-brand-chip"
-                type="button"
-                data-brand-set={brand.id}
-                aria-label={brand.label.en}
-                data-aria-en={brand.label.en}
-                data-aria-pt={brand.label.pt}
-                data-title-en={brand.label.en}
-                data-title-pt={brand.label.pt}
-                title={brand.label.en}
-                aria-pressed={brand.id === 'signal' ? 'true' : 'false'}
-                key={brand.id}
-              >
-                <span class="ui-home-brand-dot" data-brand={brand.id} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
+          <BrandChips />
           <code class="ui-home-brand-code">{TEXT.code}</code>
         </div>
         <div class="stack ui-home-brand-stage" data-motion="fade-up" data-motion-delay="150">
@@ -99,5 +81,3 @@ export function HomeBrands() {
     </section>
   );
 }
-
-const BRAND_SCRIPT = `(function(){document.addEventListener('click',function(event){var target=event.target;var button=target&&target.closest?target.closest('[data-brand-set]'):null;if(!button)return;document.documentElement.dataset.brand=button.getAttribute('data-brand-set');document.querySelectorAll('[data-brand-set]').forEach(function(node){node.setAttribute('aria-pressed',node===button?'true':'false');});});})();`;

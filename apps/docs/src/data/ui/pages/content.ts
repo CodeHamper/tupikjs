@@ -1,5 +1,6 @@
 import { l } from '../../i18n';
 import { icon } from '../snippets';
+import { accordionExclusiveSection, copySection, diffSection } from '../state-sections';
 import type { UiDocPage } from '../types';
 
 /** Ícones mais usados: nome igual nos dois idiomas, grade gerada com .map. */
@@ -344,6 +345,9 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
         },
       ],
     },
+    accordionExclusiveSection,
+    diffSection,
+    copySection,
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

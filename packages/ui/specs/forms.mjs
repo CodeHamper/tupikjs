@@ -4,7 +4,7 @@ const doc = 'forms';
 
 export default [
   {
-    id: 'field', doc, base: ['.field'], parts: ['label', 'label-optional', 'hint', 'field-error'], modifiers: ['field-row'],
+    id: 'field', doc, base: ['.field'], parts: ['label', 'label-optional', 'hint', 'field-error', 'field-success', 'field-count'], modifiers: ['field-row'],
     name: l('Field', 'Campo'),
     description: l(
       'The wrapper of one form control: label, control, hint and error message, stacked. `field-row` puts fields side by side.',
@@ -13,8 +13,13 @@ export default [
     attributes: [
       attr('data-field-error', '[data-field-error]', 'Styled like `.field-error`; an empty one is hidden. It is the marker form helpers write the message into.', 'Recebe o estilo de `.field-error`; vazio fica escondido. É o marcador em que os helpers de formulário escrevem a mensagem.'),
       attr('data-error-for="<name>"', '[data-error-for]', 'Same style, for an error message placed away from its field.', 'Mesmo estilo, para uma mensagem de erro colocada longe do campo.'),
+      attr('data-count-for="<id>"', '.field-count', 'With `ui.js`, shows the number of characters of the control with that `id`, as `12/280` when there is a limit.', 'Com o `ui.js`, mostra o número de caracteres do controle com esse `id`, como `12/280` quando há limite.'),
+      attr('data-max="<n>"', '.field-count', 'A limit that warns without blocking typing. Without it the limit is the `maxlength` of the control.', 'Um limite que avisa sem impedir a digitação. Sem ele o limite é o `maxlength` do controle.'),
+      attr('data-state="near"', '.field-count', 'Set by `ui.js`: `near` from 90% of the limit and `over` above it.', 'Colocado pelo `ui.js`: `near` a partir de 90% do limite e `over` acima dele.'),
     ],
+    script: true,
     a11y: [
+      l('Link `.field-success` and `.field-count` to the control with `aria-describedby` too; the counter is read when the field receives focus, not at every key.', 'Ligue também `.field-success` e `.field-count` ao controle com `aria-describedby`; o contador é lido quando o campo recebe o foco, não a cada tecla.'),
       l('Every control has a visible `<label>` linked by `for` and `id`.', 'Todo controle tem um `<label>` visível ligado por `for` e `id`.'),
       l('Link the hint and the error text to the control with `aria-describedby`.', 'Ligue a dica e o texto de erro ao controle com `aria-describedby`.'),
       l('An empty error element takes no space, so it can stay in the page as the place messages are written to.', 'Um elemento de erro vazio não ocupa espaço, então pode ficar na página como o lugar onde as mensagens são escritas.'),
@@ -32,6 +37,7 @@ export default [
     attributes: [
       attr('aria-invalid="true"', '.input, .select, .textarea', 'Error state: danger border and ring. No extra class.', 'Estado de erro: borda e anel de perigo. Sem classe extra.'),
       attr('readonly', '.input', 'Read-only look for a value people can still select and copy.', 'Aparência de somente leitura para um valor que ainda dá para selecionar e copiar.'),
+      attr('data-valid="true"', '.input, .select, .textarea', 'A value that was checked and accepted: success border and ring. Say it in a `.field-success` message as well.', 'Um valor conferido e aceito: borda e anel de sucesso. Diga também numa mensagem `.field-success`.'),
     ],
     a11y: [
       l('They are the native controls, so keyboard and screen reader behavior is the browser\'s.', 'São os controles nativos, então o comportamento de teclado e de leitor de tela é o do navegador.'),

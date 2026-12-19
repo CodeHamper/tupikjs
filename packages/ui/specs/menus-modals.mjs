@@ -21,7 +21,10 @@ export default [
     id: 'menu', doc, base: ['.menu'], parts: ['menu-item', 'menu-label', 'menu-divider'], variants: ['menu-item-danger'],
     name: l('Menu', 'Menu'),
     description: l('A vertical list of actions or links: the content of a dropdown, or a standing list for a settings sidebar.', 'Uma lista vertical de ações ou links: o conteúdo de um menu suspenso, ou uma lista fixa para a lateral de configurações.'),
-    attributes: [attr('aria-current="page"', '.menu .menu-item', 'The current page in a vertical menu.', 'A página atual num menu vertical.')],
+    attributes: [
+      attr('aria-current="page"', '.menu .menu-item', 'The current page in a vertical menu.', 'A página atual num menu vertical.'),
+      attr('aria-disabled="true"', '.menu-item', 'An unavailable item, dimmed. A `<button>` can use the native `disabled` instead.', 'Um item indisponível, esmaecido. Um `<button>` pode usar o `disabled` nativo no lugar.'),
+    ],
     a11y: [
       l('Each `.menu-item` is an `<a>` or a `<button>`; hover and keyboard focus share the same highlight.', 'Cada `.menu-item` é um `<a>` ou um `<button>`; hover e foco do teclado dividem o mesmo destaque.'),
       l('As navigation, wrap it in a `<nav>` with an `aria-label` and mark the current page with `aria-current="page"`.', 'Como navegação, envolva num `<nav>` com `aria-label` e marque a página atual com `aria-current="page"`.'),

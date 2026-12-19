@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { fieldFeedbackSection } from '../state-sections';
 import type { UiDocPage } from '../types';
 
 /** Formulários: campos com rótulo visível, erro que diz como corrigir e ações no fim. */
@@ -621,6 +622,7 @@ const page: UiDocPage = {
         },
       ],
     },
+    fieldFeedbackSection,
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

@@ -21,7 +21,7 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 // Sem 'marketing' (Task 7): os padrões de herói/preços/rodapé vivem só no @tupik/ui-blocks (blocks.css).
 const COMPONENTS = [
   'button', 'forms', 'fields', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
-  'menu', 'modal', 'table', 'data', 'feedback', 'content', 'app-shell', 'effects',
+  'menu', 'modal', 'table', 'data', 'feedback', 'content', 'chat', 'app-shell', 'effects',
 ];
 
 // dist/ui.js: o ui.js (marca .tk-js e cuida do básico) e, dentro de uma só função, os scripts dos campos

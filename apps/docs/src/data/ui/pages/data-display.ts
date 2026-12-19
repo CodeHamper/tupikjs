@@ -1,5 +1,6 @@
 import { l, type Localized } from '../../i18n';
 import { icons, tr, type Lang } from '../snippets';
+import { progressIndeterminateSection } from '../state-sections';
 import type { UiDocPage } from '../types';
 
 /** Uma cobrança de exemplo: dados repetidos ficam em objeto e viram HTML com .map. */
@@ -607,6 +608,7 @@ const page: UiDocPage = {
         },
       ],
     },
+    progressIndeterminateSection,
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

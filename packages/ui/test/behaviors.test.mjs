@@ -361,7 +361,7 @@ function el(doc, tag, attrs = {}, text = '') {
   return node;
 }
 
-function behaviorPage(build) {
+function behaviorPage(build, globals = {}) {
   const document = fakeDocument();
   const clock = fakeClock();
   const refs = build(document) ?? {};
@@ -382,12 +382,14 @@ function behaviorPage(build) {
     clearTimeout: clock.clearTimeout,
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: () => null, setItem: () => {} },
+    ...globals,
   };
   window.window = window;
   vm.createContext(window);
   vm.runInContext(source, window);
-  const fireKey = (target, key) => {
+  const fireKey = (target, key, init = {}) => {
     const e = {
+      ...init,
       key,
       target,
       defaultPrevented: false,
@@ -1095,5 +1097,325 @@ describe('ui.js: ajustes da revisão', () => {
     expect(values()).toEqual(['99', '1,234.5', 'n/a']);
     page.fireClick(page.btn);
     expect(values()).toEqual(['1,234.5', '99', 'n/a']);
+  });
+});
+
+describe('ui.js: copiar ([data-copy])', () => {
+  function copyPage(build, clipboard) {
+    const written = [];
+    const api = clipboard ?? {
+      writeText: (text) => {
+        written.push(text);
+        return Promise.resolve();
+      },
+    };
+    const page = behaviorPage(build, { navigator: { clipboard: api } });
+    return { ...page, written };
+  }
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  it('copia o texto do elemento apontado, marca data-copied e volta ao normal em 2 s', async () => {
+    const page = copyPage((document) => {
+      const code = el(document, 'code', { 'data-snippet': '' }, 'npm install @tupik/ui');
+      const btn = el(document, 'button', { type: 'button', 'data-copy': '[data-snippet]' }, 'Copiar');
+      document.body.appendChild(code);
+      document.body.appendChild(btn);
+      return { btn };
+    });
+    page.fireClick(page.btn);
+    await settle();
+    expect(page.written).toEqual(['npm install @tupik/ui']);
+    expect(page.btn.hasAttribute('data-copied')).toBe(true);
+    expect(page.btn.textContent).toBe('Copiado');
+    page.clock.tick(1999);
+    expect(page.btn.hasAttribute('data-copied')).toBe(true);
+    page.clock.tick(1);
+    expect(page.btn.hasAttribute('data-copied')).toBe(false);
+    expect(page.btn.textContent).toBe('Copiar');
+  });
+
+  it('anuncia a confirmação numa região role="status" escondida, criada uma vez', async () => {
+    const page = copyPage((document) => {
+      document.documentElement.setAttribute('lang', 'en');
+      const btn = el(document, 'button', { type: 'button', 'data-copy-text': 'tk_live_123' }, 'Copy key');
+      document.body.appendChild(btn);
+      return { btn };
+    });
+    page.fireClick(page.btn);
+    await settle();
+    const regions = () => page.document.querySelectorAll('[data-status-region]');
+    expect(regions()).toHaveLength(1);
+    expect(regions()[0].getAttribute('role')).toBe('status');
+    expect(regions()[0].classList.contains('sr-only')).toBe(true);
+    expect(regions()[0].textContent).toBe('');
+    page.clock.tick(100);
+    expect(regions()[0].textContent).toBe('Copied');
+    page.clock.tick(2000);
+    page.fireClick(page.btn);
+    await settle();
+    expect(regions()).toHaveLength(1);
+    expect(page.written).toEqual(['tk_live_123', 'tk_live_123']);
+  });
+
+  it('copia o value de um campo e usa data-copied-label; botão com ícone mantém o conteúdo', async () => {
+    const page = copyPage((document) => {
+      const input = el(document, 'input', { 'data-link': '' });
+      input.value = 'https://exemplo.test/convite/42';
+      const btn = el(document, 'button', { type: 'button', 'data-copy': '[data-link]', 'data-copied-label': 'Link copiado', 'aria-label': 'Copiar link' });
+      const icon = el(document, 'svg');
+      btn.appendChild(icon);
+      document.body.appendChild(input);
+      document.body.appendChild(btn);
+      return { btn, icon };
+    });
+    page.fireClick(page.icon);
+    await settle();
+    expect(page.written).toEqual(['https://exemplo.test/convite/42']);
+    expect(page.btn.children).toEqual([page.icon]);
+    expect(page.btn.hasAttribute('data-copied')).toBe(true);
+    page.clock.tick(100);
+    expect(page.document.querySelector('[data-status-region]').textContent).toBe('Link copiado');
+  });
+
+  it('dois cliques seguidos não perdem o texto original do botão', async () => {
+    const page = copyPage((document) => {
+      const btn = el(document, 'button', { type: 'button', 'data-copy-text': 'abc' }, 'Copiar');
+      document.body.appendChild(btn);
+      return { btn };
+    });
+    page.fireClick(page.btn);
+    await settle();
+    page.clock.tick(1000);
+    page.fireClick(page.btn);
+    await settle();
+    expect(page.btn.textContent).toBe('Copiado');
+    page.clock.tick(1999);
+    expect(page.btn.hasAttribute('data-copied')).toBe(true);
+    page.clock.tick(1);
+    expect(page.btn.textContent).toBe('Copiar');
+  });
+
+  it('sem área de transferência, sem alvo ou com a permissão negada o botão fica como estava', async () => {
+    const semApi = behaviorPage((document) => {
+      const btn = el(document, 'button', { type: 'button', 'data-copy-text': 'abc' }, 'Copiar');
+      document.body.appendChild(btn);
+      return { btn };
+    });
+    expect(() => semApi.fireClick(semApi.btn)).not.toThrow();
+    expect(semApi.btn.hasAttribute('data-copied')).toBe(false);
+
+    const semAlvo = copyPage((document) => {
+      const btn = el(document, 'button', { type: 'button', 'data-copy': '[data-nada]' }, 'Copiar');
+      document.body.appendChild(btn);
+      return { btn };
+    });
+    semAlvo.fireClick(semAlvo.btn);
+    await settle();
+    expect(semAlvo.written).toEqual([]);
+
+    const negada = copyPage(
+      (document) => {
+        const btn = el(document, 'button', { type: 'button', 'data-copy-text': 'abc' }, 'Copiar');
+        document.body.appendChild(btn);
+        return { btn };
+      },
+      { writeText: () => Promise.reject(new Error('NotAllowedError')) },
+    );
+    negada.fireClick(negada.btn);
+    await settle();
+    expect(negada.btn.hasAttribute('data-copied')).toBe(false);
+    expect(negada.btn.textContent).toBe('Copiar');
+  });
+});
+
+describe('ui.js: campo de escrita ([data-composer])', () => {
+  function composerPage({ busy = false, coarse = false } = {}) {
+    return behaviorPage(
+      (document) => {
+        const form = el(document, 'form', { class: 'composer', 'data-composer': '' });
+        if (busy) form.setAttribute('aria-busy', 'true');
+        const sent = [];
+        form.requestSubmit = () => sent.push(input.value);
+        const input = el(document, 'textarea', { class: 'composer-input' });
+        form.appendChild(input);
+        document.body.appendChild(form);
+        return { form, input, sent };
+      },
+      { matchMedia: (query) => ({ matches: coarse && query.includes('pointer: coarse') }) },
+    );
+  }
+
+  it('Enter envia o formulário e não quebra a linha', () => {
+    const page = composerPage();
+    page.input.value = 'Quanto faturamos em março?';
+    const e = page.fireKey(page.input, 'Enter');
+    expect(e.defaultPrevented).toBe(true);
+    expect(page.sent).toEqual(['Quanto faturamos em março?']);
+  });
+
+  it('Shift+Enter, Ctrl+Enter e o Enter da composição de texto ficam com o navegador', () => {
+    const page = composerPage();
+    page.input.value = 'linha 1';
+    for (const init of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }]) {
+      expect(page.fireKey(page.input, 'Enter', init).defaultPrevented).toBe(false);
+    }
+    expect(page.sent).toEqual([]);
+  });
+
+  it('mensagem vazia não é enviada', () => {
+    const page = composerPage();
+    page.input.value = '   ';
+    expect(page.fireKey(page.input, 'Enter').defaultPrevented).toBe(true);
+    expect(page.sent).toEqual([]);
+  });
+
+  it('com aria-busy="true" o Enter não envia; ao sair o atributo, volta a enviar', () => {
+    const page = composerPage({ busy: true });
+    page.input.value = 'outra pergunta';
+    expect(page.fireKey(page.input, 'Enter').defaultPrevented).toBe(true);
+    expect(page.sent).toEqual([]);
+    page.form.removeAttribute('aria-busy');
+    page.fireKey(page.input, 'Enter');
+    expect(page.sent).toEqual(['outra pergunta']);
+  });
+
+  it('em tela de toque o Enter segue quebrando a linha', () => {
+    const page = composerPage({ coarse: true });
+    page.input.value = 'oi';
+    expect(page.fireKey(page.input, 'Enter').defaultPrevented).toBe(false);
+    expect(page.sent).toEqual([]);
+  });
+
+  it('textarea fora de [data-composer] não muda de comportamento', () => {
+    const page = behaviorPage((document) => {
+      const form = el(document, 'form', { class: 'composer' });
+      form.requestSubmit = () => {
+        throw new Error('não devia enviar');
+      };
+      const input = el(document, 'textarea', { class: 'composer-input' });
+      input.value = 'oi';
+      form.appendChild(input);
+      document.body.appendChild(form);
+      return { input };
+    });
+    expect(page.fireKey(page.input, 'Enter').defaultPrevented).toBe(false);
+  });
+
+  it('sem field-sizing no navegador, o textarea cresce com o texto', () => {
+    const page = composerPage();
+    page.input.scrollHeight = 96;
+    page.document.dispatch('input', { target: page.input });
+    expect(page.input.style.height).toBe('96px');
+  });
+
+  it('com field-sizing no navegador, o script não mexe na altura', () => {
+    const page = behaviorPage(
+      (document) => {
+        const form = el(document, 'form', { 'data-composer': '' });
+        const input = el(document, 'textarea');
+        input.scrollHeight = 96;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        return { input };
+      },
+      { CSS: { supports: (property, value) => property === 'field-sizing' && value === 'content' } },
+    );
+    page.document.dispatch('input', { target: page.input });
+    expect(page.input.style.height).toBeUndefined();
+  });
+});
+
+describe('ui.js: contador de caracteres ([data-count-for])', () => {
+  function countPage({ max, maxlength, value = '' } = {}) {
+    return behaviorPage((document) => {
+      const input = el(document, 'textarea', { id: 'bio' });
+      if (maxlength !== undefined) input.setAttribute('maxlength', String(maxlength));
+      input.value = value;
+      const out = el(document, 'span', { class: 'field-count', 'data-count-for': 'bio' });
+      if (max !== undefined) out.setAttribute('data-max', String(max));
+      document.body.appendChild(input);
+      document.body.appendChild(out);
+      return { input, out };
+    });
+  }
+  const type = (page, value) => {
+    page.input.value = value;
+    page.document.dispatch('input', { target: page.input });
+  };
+
+  it('mostra a contagem ao carregar e a cada digitação, com o limite do maxlength', () => {
+    const page = countPage({ maxlength: 20, value: 'oito le.' });
+    expect(page.out.textContent).toBe('8/20');
+    expect(page.out.hasAttribute('data-state')).toBe(false);
+    type(page, 'x'.repeat(18));
+    expect(page.out.textContent).toBe('18/20');
+    expect(page.out.getAttribute('data-state')).toBe('near');
+  });
+
+  it('data-max avisa sem bloquear: acima do limite vira "over" e volta ao normal ao apagar', () => {
+    const page = countPage({ max: 10 });
+    expect(page.out.textContent).toBe('0/10');
+    type(page, 'x'.repeat(12));
+    expect(page.out.textContent).toBe('12/10');
+    expect(page.out.getAttribute('data-state')).toBe('over');
+    type(page, 'xxx');
+    expect(page.out.textContent).toBe('3/10');
+    expect(page.out.hasAttribute('data-state')).toBe(false);
+  });
+
+  it('sem limite mostra só o número, e não toca em contador de outro campo', () => {
+    const page = behaviorPage((document) => {
+      const input = el(document, 'input', { id: 'titulo' });
+      const mine = el(document, 'span', { 'data-count-for': 'titulo' });
+      const other = el(document, 'span', { 'data-count-for': 'resumo' }, 'intacto');
+      document.body.appendChild(input);
+      document.body.appendChild(mine);
+      document.body.appendChild(other);
+      return { input, mine, other };
+    });
+    page.input.value = 'cinco';
+    page.document.dispatch('input', { target: page.input });
+    expect(page.mine.textContent).toBe('5');
+    expect(page.other.textContent).toBe('intacto');
+  });
+});
+
+describe('ui.js: dica dispensada com Esc ([data-tooltip])', () => {
+  function tipPage() {
+    return behaviorPage((document) => {
+      const btn = el(document, 'button', { type: 'button', 'data-tooltip': 'Copiar link' });
+      const other = el(document, 'button', { type: 'button', 'data-tooltip': 'Arquivar' });
+      document.body.appendChild(btn);
+      document.body.appendChild(other);
+      return { btn, other };
+    });
+  }
+
+  it('Esc esconde a dica do elemento em foco e só dela', () => {
+    const page = tipPage();
+    page.btn.focus();
+    page.fireKey(page.btn, 'Escape');
+    expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(true);
+    expect(page.other.hasAttribute('data-tooltip-hidden')).toBe(false);
+  });
+
+  it('a dica volta a valer quando o foco ou o ponteiro sai do elemento', () => {
+    const page = tipPage();
+    page.btn.focus();
+    page.fireKey(page.btn, 'Escape');
+    page.document.dispatch('focusout', { target: page.btn, relatedTarget: page.other });
+    expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(false);
+
+    page.fireKey(page.btn, 'Escape');
+    expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(true);
+    page.document.dispatch('pointerout', { target: page.btn, relatedTarget: null });
+    expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(false);
+  });
+
+  it('outras teclas não escondem a dica', () => {
+    const page = tipPage();
+    page.btn.focus();
+    page.fireKey(page.btn, 'Enter');
+    expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(false);
   });
 });

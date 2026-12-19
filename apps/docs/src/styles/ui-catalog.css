@@ -1,0 +1,203 @@
+/* Catálogo visual de componentes (/ui/components/): só a moldura da página. O que está dentro de cada palco
+   (.ui-cat-stage) é HTML do @tupik/ui e não recebe estilo daqui. Cor só por tokens (--tk-*) e pela família. */
+
+/* Dicas e menus fechados (invisíveis, mas posicionados) não podem alargar a página no celular: o corte é só na
+   horizontal, na largura da janela, e não cria área de rolagem: o índice continua acompanhando a rolagem. */
+.ui-catalog { overflow-x: clip; }
+
+/* ---------- cabeçalho ---------- */
+.ui-cat-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: clamp(2rem, 5vw, 3.5rem) clamp(1.5rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--tk-border);
+}
+.ui-cat-hero .hero-glow { z-index: -1; }
+.ui-cat-hero-inner { display: grid; gap: 1rem; justify-items: start; }
+.ui-cat-title {
+  max-width: 18ch;
+  font-size: clamp(2.25rem, 1.4rem + 4vw, 4rem);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.ui-cat-hero .lead { max-width: 46rem; }
+.ui-cat-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  padding: 0;
+  list-style: none;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+}
+.ui-cat-facts > li { display: inline-flex; align-items: baseline; gap: 0.5rem; }
+.ui-cat-facts strong {
+  color: var(--family-text, var(--tk-fg));
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-2xl);
+  letter-spacing: -0.04em;
+}
+.ui-cat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+  background: color-mix(in oklch, var(--tk-surface) 80%, transparent);
+  box-shadow: var(--tk-shadow-sm);
+}
+.ui-cat-controls-label { color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); }
+.ui-cat-controls .ui-home-brand-chip { width: 2rem; height: 2rem; min-width: 2rem; min-height: 2rem; }
+.ui-cat-controls-links { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; margin-inline-start: auto; }
+
+/* ---------- índice de categorias e filtro: acompanha a rolagem, abaixo do cabeçalho do site ---------- */
+.ui-cat-index {
+  position: sticky;
+  top: 3.5rem;
+  z-index: 5;
+  border-bottom: 1px solid var(--tk-border);
+  background: color-mix(in oklch, var(--tk-canvas) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+.ui-cat-index-inner { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.5rem; }
+.ui-cat-index-nav {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ui-cat-index-nav::-webkit-scrollbar { display: none; }
+.ui-cat-index-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--tk-radius-full);
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ui-cat-index-link:hover { color: var(--tk-fg); background: var(--tk-surface-2); }
+.ui-cat-index-link:focus-visible { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
+.ui-cat-index-link[data-empty] { opacity: 0.45; }
+.ui-cat-count {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: var(--tk-radius-full);
+  background: var(--tk-surface-2);
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  text-align: center;
+}
+.ui-cat-filter { flex: 0 1 15rem; }
+@media (max-width: 48rem) {
+  .ui-cat-index-inner { flex-wrap: wrap; }
+  .ui-cat-index-nav { flex-basis: 100%; }
+  .ui-cat-filter { flex: 1 1 100%; }
+}
+
+/* ---------- categorias ---------- */
+.ui-cat-body { padding-block: clamp(1.5rem, 4vw, 3rem); }
+.ui-cat-empty { padding: 3rem 1rem; color: var(--tk-fg-muted); text-align: center; }
+.ui-cat-section { scroll-margin-top: 8rem; }
+.ui-cat-section + .ui-cat-section { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+.ui-cat-section-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+.ui-cat-section-head .icon-box {
+  flex: none;
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+}
+.ui-cat-section-title { font-size: var(--tk-fs-2xl); letter-spacing: -0.025em; }
+.ui-cat-section-title a { color: inherit; text-decoration: none; }
+.ui-cat-section-title a:hover { color: var(--tk-primary); }
+
+/* Grade: colunas de no mínimo 20rem; `wide` ocupa duas e `full` a linha toda. No estreito tudo vira uma coluna. */
+.ui-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  grid-auto-flow: dense;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+@media (min-width: 46rem) {
+  .ui-cat-tile[data-size='wide'] { grid-column: span 2; }
+}
+.ui-cat-tile[data-size='full'] { grid-column: 1 / -1; }
+
+/* ---------- item: palco em cima, ficha embaixo ---------- */
+.ui-cat-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-xl);
+  background: var(--tk-surface);
+  box-shadow: var(--tk-shadow-sm);
+  scroll-margin-top: 8rem;
+}
+.ui-cat-tile[hidden], .ui-cat-section[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ui-cat-tile { transition: border-color var(--tk-duration) var(--tk-ease-out), box-shadow var(--tk-duration) var(--tk-ease-out); }
+}
+.ui-cat-tile:hover { border-color: var(--tk-border-strong); box-shadow: var(--tk-shadow-md); }
+.ui-cat-tile:target { border-color: var(--tk-primary); box-shadow: 0 0 0 3px color-mix(in oklch, var(--tk-ring) 30%, transparent); }
+
+/* O palco não corta o conteúdo: menus, tooltips e popovers abrem para fora dele. */
+.ui-cat-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 9rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border-radius: calc(var(--tk-radius-xl) - 1px) calc(var(--tk-radius-xl) - 1px) 0 0;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in oklch, var(--tk-border-strong) 45%, transparent) 1px, transparent 0) 0 0 / 1.25rem 1.25rem,
+    var(--tk-canvas);
+}
+/* Em bloco o exemplo ocupa a largura do palco e fica centrado na altura que a linha da grade lhe der. */
+.ui-cat-stage-block { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+.ui-cat-stage-block > * { flex: 0 0 auto; max-width: 100%; min-width: 0; }
+.ui-cat-stage:not(.ui-cat-stage-block) > :only-child { flex: 1 1 100%; }
+.ui-cat-stage:not(.ui-cat-stage-block) > :only-child:is(.btn, .badge, .avatar, .spinner, .dropdown, .btn-group, .segmented, .status, .typing, .progress-ring, .icon-box) { flex: 0 0 auto; }
+
+.ui-cat-info {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1rem 1.25rem 1.1rem;
+  border-top: 1px solid var(--tk-border);
+}
+.ui-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; }
+.ui-cat-name { font-size: var(--tk-fs-base); font-weight: 600; letter-spacing: -0.01em; }
+.ui-cat-name a { color: inherit; text-decoration: none; }
+.ui-cat-name a:hover { color: var(--tk-primary); }
+.ui-cat-name a:hover::after { content: ' #'; color: var(--tk-fg-subtle); }
+.ui-cat-script { flex: none; font-family: var(--tk-font-mono); }
+.ui-cat-text { color: var(--tk-fg-muted); font-size: var(--tk-fs-sm); }
+.ui-cat-states { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0; list-style: none; }
+.ui-cat-states code {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-sm);
+  background: var(--tk-surface-2);
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
+}
+.ui-cat-doc { margin-top: 0.15rem; padding-inline: 0; }

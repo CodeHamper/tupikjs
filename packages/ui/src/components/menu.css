@@ -46,6 +46,7 @@
 .menu-item:hover, .menu-item:focus-visible { background: var(--tk-surface-2); outline: none; }
 .menu-item > svg { width: 1rem; height: 1rem; color: var(--tk-fg-subtle); }
 .menu-item kbd { margin-left: auto; font-size: 0.7rem; color: var(--tk-fg-subtle); background: transparent; border: 0; }
+.menu-item:disabled, .menu-item[aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
 .menu-item-danger { color: var(--tk-danger); }
 .menu-item-danger > svg { color: currentColor; }
 .menu-item-danger:hover { background: var(--tk-danger-soft); }

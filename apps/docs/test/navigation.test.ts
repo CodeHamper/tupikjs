@@ -184,7 +184,7 @@ describe('header information architecture', () => {
     expect(SHOWCASE_LINKS.filter((link) => link.group === 'site').map((link) => link.key)).toEqual(['products', 'packages', 'resources']);
     const header = await headerOf('/ui/');
     expect(header).toContain('data-context="showcase"');
-    for (const href of ['/ui/docs/getting-started/', '/ui/docs/buttons/', '/ui/docs/motion/', '/ui/docs/charts/', '/ui/docs/blocks/']) {
+    for (const href of ['/ui/docs/getting-started/', '/ui/components/', '/ui/docs/motion/', '/ui/docs/charts/', '/ui/docs/blocks/']) {
       expect(header).toContain(`href="${href}"`);
     }
     for (const id of ['products-menu', 'packages-menu', 'resources-menu']) expect(header).toContain(`aria-controls="${id}"`);
