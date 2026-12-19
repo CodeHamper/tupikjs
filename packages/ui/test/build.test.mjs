@@ -99,6 +99,67 @@ describe('@tupik/ui build', () => {
     expect(out.css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, ::before, ::after \{[^}]*animation-duration: 0\.01ms !important/);
   });
 
+  it('lists the chat, feedback and state classes added for assisted interfaces', () => {
+    const added = [
+      'chat', 'chat-bubbles', 'chat-compact', 'message', 'message-body', 'message-meta', 'message-content', 'message-actions',
+      'composer', 'composer-input', 'composer-attachments', 'composer-toolbar', 'composer-actions', 'composer-hint',
+      'tool-call', 'tool-call-header', 'tool-call-name', 'tool-call-status', 'tool-call-body',
+      'typing', 'citation', 'sources', 'source', 'source-title', 'source-meta',
+      'diff', 'diff-line', 'status', 'status-pulse',
+      'progress-sm', 'progress-lg', 'progress-indeterminate', 'steps-vertical', 'field-success', 'field-count',
+    ];
+    for (const cls of added) {
+      expect(out.componentClasses, cls).toContain(cls);
+      expect(out.classesTxt, cls).toContain(`\n${cls}\n`);
+    }
+    expect(out.min).toContain('.composer-input');
+  });
+
+  it('keeps the chat component inside the components layer, before the effects', () => {
+    const components = out.css.slice(out.css.indexOf('@layer tk.components {'), out.css.indexOf('@layer tk.utilities {'));
+    expect(components.indexOf('.chat {')).toBeGreaterThan(components.indexOf('.code-block {'));
+    expect(components.indexOf('.chat {')).toBeLessThan(components.indexOf('.surface-glass'));
+  });
+
+  it('draws message roles, streaming and tool states from attributes, never from classes', () => {
+    for (const selector of [
+      '.message[data-role="user"]', '.message[data-role="system"]', '.message[aria-busy="true"] .message-content > :last-child::after',
+      '.message[data-state="error"] .message-content', '.tool-call[data-state="running"]', '.tool-call[data-state="done"]',
+      '.tool-call[data-state="error"]', '.diff-line[data-diff="add"]', '.diff-line[data-diff="del"]', '.status[data-status="success"]',
+      '.field-count[data-state="over"]', '.input[data-valid="true"]', '.step[aria-current="step"]',
+      '[data-menu] [role="menuitem"][aria-disabled="true"]', '[data-combobox] [role="option"][aria-disabled="true"]',
+      '[data-tooltip][data-tooltip-hidden]::after', '[data-copy][data-copied]',
+    ]) {
+      expect(out.css, selector).toContain(selector);
+    }
+  });
+
+  it('puts the focus ring of the composer on the whole box and keeps the error and disabled states', () => {
+    expect(out.css).toMatch(/\.composer:focus-within \{[^}]*border-color: var\(--tk-primary\);[^}]*box-shadow: 0 0 0 4px/);
+    expect(out.css).toContain('.composer:has(.composer-input[aria-invalid="true"]) { border-color: var(--tk-danger); }');
+    expect(out.css).toContain('.composer:has(.composer-input:disabled)');
+    expect(out.css).toMatch(/\.composer-input \{[^}]*field-sizing: content;/);
+  });
+
+  it('stops or slows every new animation under prefers-reduced-motion', async () => {
+    const block = (file) => readFile(path.join(srcDir, 'components', file), 'utf8').then((css) => css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)')));
+    const chat = await block('chat.css');
+    expect(chat).toContain('.message[aria-busy="true"] .message-content > :last-child::after { animation: none; }');
+    expect(chat).toContain('.typing { animation: none; }');
+    expect(chat).toContain('.tool-call[data-state="running"] > .tool-call-header::before { animation-duration: 2.4s; }');
+    expect(await block('badge.css')).toMatch(/\.status-pulse::before \{ animation: none;/);
+    const feedback = await readFile(path.join(srcDir, 'components', 'feedback.css'), 'utf8');
+    expect(feedback).toMatch(/prefers-reduced-motion: reduce\) \{[^@]*\.progress-indeterminate::before \{[^}]*animation: none;/);
+    const content = await readFile(path.join(srcDir, 'components', 'content.css'), 'utf8');
+    expect(content).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.accordion details::details-content, \.accordion summary::after \{ transition: none; \}/);
+  });
+
+  it('animates the accordion only where the browser can interpolate to auto', () => {
+    expect(out.css).toMatch(/@supports \(interpolate-size: allow-keywords\) \{\s*\.accordion \{ interpolate-size: allow-keywords; \}/);
+    expect(out.min).toContain('interpolate-size:allow-keywords');
+    expect(out.min).toContain('::details-content');
+  });
+
   it('gives every component with its own animation or entrance transition a reduced-motion block', async () => {
     const files = (await readdir(path.join(srcDir, 'components'))).filter((f) => f.endsWith('.css'));
     const missing = [];

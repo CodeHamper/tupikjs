@@ -138,6 +138,56 @@ describe('@tupik/ui manifest', () => {
     expect(modal.attributes.map((attribute) => attribute.name)).toEqual(expect.arrayContaining(['open', 'data-open="<id>"', 'data-close']));
   });
 
+  it('describes the chat components on their own docs page, with roles, states and attributes', () => {
+    const byId = (id) => manifest.components.find((component) => component.id === id);
+    for (const id of ['chat', 'composer', 'tool-call', 'typing', 'citation', 'sources']) {
+      expect(byId(id)?.doc.slug, id).toBe('chat');
+      expect(byId(id)?.files, id).toEqual(['components/chat.css']);
+    }
+    const chat = byId('chat');
+    expect(chat.classes.find((cls) => cls.name === 'message')).toEqual({
+      name: 'message', role: 'part', states: ['[aria-busy="true"]', '[data-role="assistant"]', '[data-role="system"]', '[data-role="user"]', '[data-state="error"]'],
+    });
+    expect(chat.classes.find((cls) => cls.name === 'chat-bubbles')?.role).toBe('variant');
+    expect(chat.script).toBe(false);
+
+    const composer = byId('composer');
+    expect(composer.script).toBe(true);
+    expect(composer.classes.find((cls) => cls.name === 'composer').states).toEqual(
+      expect.arrayContaining([':focus-within', ':hover', ':has(:disabled)', ':has([aria-invalid="true"])']),
+    );
+    expect(composer.attributes.find((attribute) => attribute.name === 'data-composer')?.styled).toBe(false);
+    expect(composer.customProperties).toContain('--composer-max');
+
+    const tool = byId('tool-call');
+    expect(tool.classes.find((cls) => cls.name === 'tool-call').states).toEqual(['[data-state="done"]', '[data-state="error"]', '[data-state="running"]', '[open]']);
+    expect(tool.classes.find((cls) => cls.name === 'tool-call-header').states).toEqual(expect.arrayContaining([':focus-visible', ':hover']));
+  });
+
+  it('describes the copy button, the diff, the status and the new states of existing components', () => {
+    const byId = (id) => manifest.components.find((component) => component.id === id);
+    const copy = byId('copy-button');
+    expect(copy.selector).toBe('[data-copy]');
+    expect(copy.script).toBe(true);
+    expect(copy.selectors).toEqual([{ selector: '[data-copy]', states: [':hover', '[data-copied]'] }]);
+    expect(copy.attributes.map((attribute) => attribute.name)).toEqual(['data-copy-text="<text>"', 'data-copied', 'data-copied-label="<text>"']);
+    expect(byId('diff').classes.find((cls) => cls.name === 'diff-line').states).toEqual(['[data-diff="add"]', '[data-diff="del"]', '[data-diff="hunk"]']);
+    expect(byId('status').classes.map((cls) => `${cls.role}:${cls.name}`)).toEqual(['base:status', 'modifier:status-pulse']);
+    expect(byId('status').doc.slug).toBe('badges-alerts');
+
+    expect(byId('progress').classes.filter((cls) => cls.role === 'size').map((cls) => cls.name)).toEqual(['progress-sm', 'progress-lg']);
+    expect(byId('progress').classes.map((cls) => cls.name)).toContain('progress-indeterminate');
+    expect(byId('steps').classes.find((cls) => cls.name === 'step').states).toEqual(expect.arrayContaining(['[aria-current="step"]', '[data-state="current"]', '[data-state="done"]']));
+    expect(byId('steps').classes.find((cls) => cls.name === 'steps-vertical')?.role).toBe('modifier');
+    expect(byId('field').classes.map((cls) => cls.name)).toEqual(expect.arrayContaining(['field-success', 'field-count']));
+    expect(byId('field').script).toBe(true);
+    expect(byId('input').classes.find((cls) => cls.name === 'input').states).toContain('[data-valid="true"]');
+    expect(byId('tooltip').script).toBe(true);
+    expect(byId('tooltip').attributes.map((attribute) => attribute.name)).toContain('data-tooltip-hidden');
+    expect(byId('menu-button').attributes.map((attribute) => attribute.name)).toContain('aria-disabled="true"');
+    expect(byId('menu').classes.find((cls) => cls.name === 'menu-item').states).toEqual(expect.arrayContaining([':disabled', '[aria-disabled="true"]']));
+  });
+
   it('is what the build writes and the package exports', async () => {
     expect(pkg.exports['./manifest']).toBe('./dist/manifest.json');
     const written = await readFile(path.join(root, 'dist/manifest.json'), 'utf8').catch(() => undefined);
