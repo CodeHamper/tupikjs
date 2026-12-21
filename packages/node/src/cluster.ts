@@ -84,9 +84,10 @@ export function workerPort(port: number): number {
  * the server when the primary disconnects it (shutdown). The cluster only
  * closes the sockets it shares itself, not an `exclusive` SO_REUSEPORT one;
  * `close()` drops idle keep-alive connections and lets in-flight requests end.
+ * `stop` (the app's `onShutdown` hooks) runs after that; the primary bounds both with `shutdownTimeout`.
  */
-export function joinCluster(server: Server): void {
-  process.once('disconnect', () => server.close());
+export function joinCluster(server: Server, stop: () => Promise<void>): void {
+  process.once('disconnect', () => server.close(() => void stop()));
   server.once('listening', () => {
     const address = server.address();
     process.send?.({ type: LISTENING, port: typeof address === 'object' && address !== null ? address.port : 0 });

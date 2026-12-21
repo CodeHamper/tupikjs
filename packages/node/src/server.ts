@@ -8,6 +8,7 @@ import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
 import { byteLimit } from './limits.js';
+import { listenWhenStarted, stopApp } from './lifecycle.js';
 import { drainOnSignals, shutdownTimeoutOf } from './shutdown.js';
 import { BODYLESS_METHODS, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
 import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
@@ -65,8 +66,8 @@ export interface ServeOptions extends ClusterOptions {
   webSocket?: boolean;
   /**
    * Drain on `SIGTERM`/`SIGINT`: stop accepting connections, let requests in
-   * flight finish (up to `shutdownTimeout`, then drop them), close the server
-   * and end the process with the same signal, unless the application has its
+   * flight finish (up to `shutdownTimeout`, then drop them), close the server,
+   * run the app's `onShutdown` hooks (up to `shutdownTimeout` again) and end the process with the same signal, unless the application has its
    * own listener for it. A second signal ends the process at once. The
    * listeners are removed when the server closes. Default true; with
    * `workers`, the primary process handles the signals instead.
@@ -106,6 +107,12 @@ const defaultOnError = (error: unknown): void => {
 /**
  * Start a native Node HTTP server backed by `app.fetch`.
  *
+ * The `onStartup` hooks of a `@tupik/core` app run first: the server listens
+ * once they are done (at once when there are none), and a failing hook is
+ * emitted as the server's `'error'`. Its `onShutdown` hooks run after the
+ * drain on a signal; `server.close()` alone does not run them (call
+ * `app.stop()`).
+ *
  * With `workers`, the primary process forks that many `node:cluster` workers
  * and returns a `ServeCluster` handle; each worker re-runs the entry script,
  * where this same call just listens (with `SO_REUSEPORT` where supported, see
@@ -132,16 +139,27 @@ export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeC
   if (options.requestTimeout !== undefined) server.requestTimeout = options.requestTimeout;
   if (options.keepAliveTimeout !== undefined) server.keepAliveTimeout = options.keepAliveTimeout;
   if (options.webSocket !== false) acceptUpgrades(server, app, options);
-  if (clustered) joinCluster(server);
-  else if (options.gracefulShutdown !== false) drainOnSignals(server, shutdownTimeout);
+  if (clustered) joinCluster(server, () => stopApp(app, Number.POSITIVE_INFINITY));
+  else if (options.gracefulShutdown !== false) drainOnSignals(server, shutdownTimeout, () => stopApp(app, shutdownTimeout));
   // `exclusive`: each worker owns its SO_REUSEPORT socket instead of the primary's shared one.
-  server.listen(reusePort ? { port: workerPort(port), host: hostname, reusePort, exclusive: true } : { port: workerPort(port), host: hostname });
+  const address = { port: workerPort(port), host: hostname };
+  listenWhenStarted(app, server, () => void server.listen(reusePort ? { ...address, reusePort, exclusive: true } : address));
   return server;
 }
 
 function writeJson(res: ServerResponse, status: number, body: unknown, extra: OutgoingHttpHeaders = {}): void {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...extra });
   res.end(JSON.stringify(body));
+}
+
+/** Set by `@tupik/core` on apps created with `errorFormat: 'problem'`. */
+const PROBLEM_ERRORS = Symbol.for('tupik.problemErrors');
+
+/** Error answered by the driver itself, in the format of the app: `{ code, message }` or an RFC 9457 problem. */
+function writeError(app: NodeApp, res: ServerResponse, status: number, code: string, message: string, extra: OutgoingHttpHeaders = {}): void {
+  if ((app as NodeApp & { [PROBLEM_ERRORS]?: unknown })[PROBLEM_ERRORS] === true) {
+    writeJson(res, status, { status, title: message, code }, { ...extra, 'content-type': 'application/problem+json; charset=utf-8' });
+  } else writeJson(res, status, { code, message }, extra);
 }
 
 /** Apps whose `fetch` accepts a `RequestLike` (Tupik apps set this marker). */
@@ -213,7 +231,7 @@ function handleRequest(
   try {
     url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
   } catch {
-    writeJson(res, 400, { code: 'BAD_REQUEST', message: 'Invalid Host header or request target' }, { connection: 'close' });
+    writeError(app, res, 400, 'BAD_REQUEST', 'Invalid Host header or request target', { connection: 'close' });
     return;
   }
   let body: StreamedBody | null = null;
@@ -246,11 +264,11 @@ function handleRequest(
     }
     if (body === null && result instanceof Response) {
       const sent = finish(res, result);
-      return sent === undefined ? undefined : sent.catch((error: unknown) => fail(error, null, req, res, options));
+      return sent === undefined ? undefined : sent.catch((error: unknown) => fail(app, error, null, req, res, options));
     }
-    return settle(result, body, req, res, options);
+    return settle(app, result, body, req, res, options);
   } catch (error) {
-    fail(error, body, req, res, options);
+    fail(app, error, body, req, res, options);
   }
 }
 
@@ -324,11 +342,11 @@ async function upgradeRequest(
   try {
     url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
   } catch {
-    return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Invalid Host header or request target' });
+    return refuseUpgrade(app, req, socket, 400, 'BAD_REQUEST', 'Invalid Host header or request target');
   }
   const method = req.method ?? 'GET';
   // The upgrade request's body (if any) would be on the raw socket: refuse it.
-  if (requestHasBody(method, req.headers)) return refuseUpgrade(req, socket, 400, { code: 'BAD_REQUEST', message: 'Upgrade requests cannot carry a body' });
+  if (requestHasBody(method, req.headers)) return refuseUpgrade(app, req, socket, 400, 'BAD_REQUEST', 'Upgrade requests cannot carry a body');
   let started = false;
   try {
     let request: NodeRequest | Request;
@@ -357,7 +375,7 @@ async function upgradeRequest(
   } catch (error) {
     report(error);
     if (started) socket.destroy();
-    else refuseUpgrade(req, socket, 500, { code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
+    else refuseUpgrade(app, req, socket, 500, 'INTERNAL_ERROR', 'Internal Server Error');
   }
 }
 
@@ -373,13 +391,14 @@ function socketResponse(req: IncomingMessage, socket: Duplex): ServerResponse {
   return res;
 }
 
-function refuseUpgrade(req: IncomingMessage, socket: Duplex, status: number, body: unknown): void {
+function refuseUpgrade(app: NodeApp, req: IncomingMessage, socket: Duplex, status: number, code: string, message: string): void {
   if (socket.destroyed) return;
-  writeJson(socketResponse(req, socket), status, body, { connection: 'close' });
+  writeError(app, socketResponse(req, socket), status, code, message, { connection: 'close' });
 }
 
 /** Awaits the app, enforces the body limit on what it left unread, then writes the response. */
 async function settle(
+  app: NodeApp,
   result: MaybeResponse,
   body: StreamedBody | null,
   req: IncomingMessage,
@@ -398,7 +417,7 @@ async function settle(
     }
     await finish(res, response);
   } catch (error) {
-    fail(error, body, req, res, options);
+    fail(app, error, body, req, res, options);
   }
 }
 
@@ -415,6 +434,7 @@ function finish(res: ServerResponse, response: Response): void | Promise<void> {
 
 /** Maps a failure to 413, a reported 500, or an aborted socket once headers are out. */
 function fail(
+  app: NodeApp,
   error: unknown,
   body: StreamedBody | null,
   req: IncomingMessage,
@@ -425,7 +445,7 @@ function fail(
     if (!res.headersSent) {
       // Close the connection: the rest of the oversized body is not read;
       // the origin stream is cancelled once the 413 is flushed.
-      writeJson(res, 413, { code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' }, { connection: 'close' });
+      writeError(app, res, 413, 'PAYLOAD_TOO_LARGE', 'Payload Too Large', { connection: 'close' });
     } else {
       res.destroy();
     }
@@ -445,7 +465,7 @@ function fail(
     res.destroy();
     return;
   }
-  writeJson(res, 500, { code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
+  writeError(app, res, 500, 'INTERNAL_ERROR', 'Internal Server Error');
 }
 
 /**
