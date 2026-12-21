@@ -133,7 +133,7 @@ Session keys are `sha256(id)`: the middleware never hands a raw session id to a 
 **`touch` (optional).** It replaces the record of `key` only when that key holds a live record, returns whether it did,
 and never creates a record. The middleware uses it for sliding renewals, `update()` and `rotate()`, so a request that
 loaded a session before a logout or `revokeAll()` cannot bring it back. `update()` on a destroyed session drops the
-write and clears the cookie; `rotate()` then issues no session. A store without `touch` keeps working: the middleware
+write; `rotate()` then issues no session. Neither touches the cookie, which may already be that of a new sign-in. A store without `touch` keeps working: the middleware
 reads with `get` and then writes with `set`, which leaves a short window where a logout from another request can be
 overwritten.
 

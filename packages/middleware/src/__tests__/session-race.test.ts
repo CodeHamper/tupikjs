@@ -154,8 +154,8 @@ describe.each(stores)('session races on %s', (_name, make) => {
     expect(response.status).toBe(200);
     expect(await me(h, cookie)).toBeNull();
     expect(await h.revokeUser()).toBe(0);
-    // The stale request clears the cookie it was carrying.
-    expect(response.headers.getSetCookie().some((value) => value.includes('Max-Age=0'))).toBe(true);
+    // The browser may already carry the cookie of a new sign-in: a stale answer must not clear it.
+    expect(response.headers.getSetCookie()).toEqual([]);
   });
 
   it('a rotate() after a logout issues no working session', async () => {
