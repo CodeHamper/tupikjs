@@ -44,7 +44,7 @@ export type Preset = 'recommended' | 'security' | 'strict';
 
 /** One finding. Lines and columns are 1-based (columns in UTF-16 code units). */
 export interface Diagnostic {
-  readonly ruleId: RuleId | 'tupik/parse-error';
+  readonly ruleId: RuleId | 'tupik/parse-error' | 'tupik/invalid-suppression';
   readonly severity: Exclude<Severity, 'off'>;
   readonly message: string;
   readonly file: string;
