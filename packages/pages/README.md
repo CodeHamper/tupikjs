@@ -1690,8 +1690,16 @@ import app from './dist/server/server.mjs';
 serve(withStatic(app, { dir: 'dist/client' /*, prefix? */ }), { port: 3000 });
 ```
 
-`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
+`withStatic(app, { dir, prefix?, headers? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
 `/about` is served from `about.html` or `about/index.html`, whichever the build wrote.
+
+- **Headers.** Each file carries the security headers of the static build (see [Security headers](#security-headers)).
+- **Validators.** Each file has a strong `ETag`: the SHA-256 of its bytes, cut to 128 bits, cached per path, size and
+  modification time. A `GET` or `HEAD` whose `If-None-Match` lists that tag (weak comparison, a list, or `*`) gets
+  `304 Not Modified` with no body. The 304 keeps the `ETag`, `Cache-Control`, `Vary: accept-encoding` and the security
+  headers. `withStatic` does not encode files or serve byte ranges, so one tag covers the only representation.
+- **Cache.** Files under `/assets/` are `immutable`; the rest are `no-cache`, so a browser revalidates them and a
+  changed page is sent again with a new tag.
 
 ### Cloudflare Pages
 
@@ -1742,7 +1750,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
-| `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
+| `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
