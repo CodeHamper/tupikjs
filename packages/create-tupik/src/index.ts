@@ -7,4 +7,5 @@ process.exitCode = await run(process.argv.slice(2), {
   input: process.stdin,
   stdout: process.stdout,
   stderr: process.stderr,
+  env: process.env,
 });
