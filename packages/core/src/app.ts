@@ -335,12 +335,12 @@ export class TupikApp<
     const { scope } = entry;
     // Copy params out of the shared state synchronously (before any await).
     let params: Record<string, string> = {};
-    let failure: { readonly error: unknown } | undefined;
+    let failure: unknown;
     if (matched !== undefined) {
       try {
         params = state.params();
       } catch (error) {
-        failure = { error: error instanceof URIError ? HttpError.badRequest('Malformed URI component in path', 'INVALID_PARAM') : error };
+        failure = error instanceof URIError ? HttpError.badRequest('Malformed URI component in path', 'INVALID_PARAM') : error;
       }
     }
     const ctx: TupikContext<TDeps, Record<string, unknown>> = createContext<TDeps>({
@@ -357,15 +357,16 @@ export class TupikApp<
     try {
       const first = this.#middlewareFirst;
       const input = (branch?: Request | RequestLike): Response | Promise<Response> => {
-        if (failure !== undefined) throw failure.error;
+        if (failure !== undefined) throw failure;
         return this.#input(entry, ctx, branch);
       };
       const run = first ? (branch?: Request | RequestLike) => createRunner(this.#middlewares, () => input(branch))(ctx) : input;
       // Hooks and body reading always wait; the rest runs synchronously when it can. A malformed parameter is
       // refused before the hooks, unless the app middleware has to see it.
-      const waits = failure === undefined || first;
       const response =
-        waits && (this.#lifecycle.hasRequest || scope.hasRequest || (first && request.body !== null)) ? this.#prelude(scope, ctx, run) : run();
+        (first && request.body !== null) || ((first || failure === undefined) && (this.#lifecycle.hasRequest || scope.hasRequest))
+          ? this.#prelude(scope, ctx, run)
+          : run();
       const sent = isThenable(response)
         ? Promise.resolve(response).then((settled) => this.#send(method, scope, ctx, settled))
         : this.#send(method, scope, ctx, response);

@@ -142,7 +142,8 @@ function readsBodyOnce(request: Request | RequestLike): request is RequestLike &
 }
 
 function isNativeRequest(request: Request | RequestLike): request is Request & { body: ReadableStream<Uint8Array> } {
-  return typeof Request !== 'undefined' && request instanceof Request && request.body !== null;
+  // The caller already returned for a `null` body.
+  return request instanceof Request;
 }
 
 /**

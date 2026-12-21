@@ -334,27 +334,27 @@ function omitPath(value: unknown, path: readonly string[], at: number, hidden?: 
   if (!isObject(json)) return value;
   const any = key === ANY_KEY;
   const last = at === path.length - 1;
-  let changed = false;
-  const change = (item: unknown, next: unknown): unknown => {
-    if (next !== item) changed = true;
-    return next;
-  };
   if (Array.isArray(json)) {
-    const items = any && last ? [] : json.map((item) => change(item, omitPath(item, path, any ? at + 1 : at, hidden)));
-    return changed || items.length < json.length ? items : value;
+    const items = any && last ? [] : json.map((item) => omitPath(item, path, any ? at + 1 : at, hidden));
+    return items.length === json.length && items.every((item, index) => item === json[index]) ? value : items;
   }
   if (!any && hidden === undefined) {
     const field = json[key];
-    if (field === undefined) return value;
-    if (!('value' in (Object.getOwnPropertyDescriptor(json, key) ?? {}))) hidden = { value: field };
+    const next = last ? undefined : omitPath(field, path, at + 1);
+    if (next === field) return value;
+    // JSON leaves out `undefined`; a copied `toJSON` would bring the original back.
+    if ('value' in (Object.getOwnPropertyDescriptor(json, key) ?? {})) return { ...json, [key]: next, toJSON: undefined };
+    hidden = { value: field };
   }
+  let changed = false;
   const copy: Record<string, unknown> = {};
   for (const name of Object.keys(json)) {
     const field = json[name];
     // Equal booleans, numbers or empty strings are a coincidence, not the same data.
     const found = any || name === key || (hidden?.value === field && (isObject(field) || (typeof field === 'string' && field !== '')));
-    const next = change(field, !found ? hidden === undefined ? field : omitPath(field, path, at, hidden) : last ? undefined : omitPath(field, path, at + 1));
-    // JSON has no functions; a copied `toJSON` would bring the original back.
+    const next = !found ? omitPath(field, path, at, hidden) : last ? undefined : omitPath(field, path, at + 1);
+    changed ||= next !== field;
+    // Leaves out functions, `toJSON` among them.
     if (next !== undefined && typeof next !== 'function') copy[name] = next;
   }
   return changed ? copy : value;
@@ -447,14 +447,13 @@ export function compileResponseShaper(
   }
   if (plans.size === 0) return undefined;
   const { dev, label } = options;
-  /** Statuses without a schema already warned about in `dev`. */
-  const warned = new Set<number>();
   const fallback: ShapePlan = { tree: undefined, validate: undefined, secrets };
 
   return (data, status) => {
     const plan = plans.get(status) ?? fallback;
-    if (dev && status < 400 && response?.[status] === undefined && !warned.has(status)) {
-      warned.add(status);
+    if (dev && status < 400 && response?.[status] === undefined && !plans.has(status)) {
+      // Remembered as the fallback, so it warns once.
+      plans.set(status, fallback);
       console.warn(`[tupik] ${label}: the ${status} response has no schema, so undeclared fields are sent`);
     }
     let value = data;
