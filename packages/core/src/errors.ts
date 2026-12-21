@@ -1,3 +1,4 @@
+import { errorResponse } from './http.js';
 import { lightStatus } from './light-response.js';
 
 export interface HttpErrorOptions {
@@ -34,15 +35,9 @@ export class HttpError extends Error {
     this.details = options.details;
   }
 
-  toResponse(): Response {
-    // JSON.stringify leaves out an undefined `details`.
-    const body = JSON.stringify({ code: this.code, message: this.message, details: this.details });
-    const headers = new Headers(this.headers);
-    if (!headers.has('content-type')) {
-      headers.set('content-type', 'application/json; charset=utf-8');
-    }
-
-    return new Response(body, { status: this.status, headers });
+  /** `{ code, message, details }`; with `problem`, an RFC 9457 body (`{ status, title, code, details }`). */
+  toResponse(problem = false): Response {
+    return errorResponse(problem, this.status, this.code, this.message, this.headers, this.details);
   }
 
   static notFound(message = 'Route not found'): HttpError {

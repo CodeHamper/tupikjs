@@ -592,7 +592,7 @@ describe('createApp — contract validation', () => {
       status: number;
       errors: Array<{ pointer: string; message: string }>;
     };
-    expect(problem.type).toBe('https://tupik.dev/problems/validation-error');
+    expect(problem.type).toBe('https://tupik.org/problems/validation-error');
     expect(problem.title).toBe('Validation failed');
     expect(problem.status).toBe(400);
     expect(problem.errors).toEqual([{ pointer: '/body/email', message: 'Required' }]);

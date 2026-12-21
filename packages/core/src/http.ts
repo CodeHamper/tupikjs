@@ -30,11 +30,22 @@ export function pathnameOf(url: string): string {
   return url.slice(start, end);
 }
 
-export function jsonError(status: number, code: string, message: string, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify({ code, message }), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', ...headers },
-  });
+/**
+ * Error body of the engine: `{ code, message, details }`, or with `problem`
+ * (`createApp({ errorFormat: 'problem' })`) an RFC 9457 problem.
+ */
+export function errorResponse(
+  problem: boolean,
+  status: number,
+  code: string,
+  message: string,
+  init?: HeadersInit,
+  details?: unknown,
+): Response {
+  const headers = new Headers(init);
+  if (!headers.has('content-type')) headers.set('content-type', `application/${problem ? 'problem+' : ''}json; charset=utf-8`);
+  // JSON.stringify leaves out an undefined `details`.
+  return new Response(JSON.stringify(problem ? { status, title: message, code, details } : { code, message, details }), { status, headers });
 }
 
 const ALLOW_ORDER: readonly HTTPMethod[] = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
@@ -60,10 +71,10 @@ export function encodeRoutePath(path: string): string {
   return new URL(path, 'http://route').pathname;
 }
 
-export function internalErrorResponse(error: unknown, exposeErrors: boolean): Response {
+export function internalErrorResponse(error: unknown, exposeErrors: boolean, problem: boolean): Response {
   const message =
     exposeErrors && error instanceof Error ? error.message : 'Internal Server Error';
-  return jsonError(500, 'INTERNAL_ERROR', message);
+  return errorResponse(problem, 500, 'INTERNAL_ERROR', message);
 }
 
 export function finalize(method: string, response: Response): Response {

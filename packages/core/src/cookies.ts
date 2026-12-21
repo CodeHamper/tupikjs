@@ -68,7 +68,7 @@ function safeAttribute(label: string, value: unknown): string {
   return value;
 }
 
-function readFlag(key: 'secure' | 'httpOnly', value: unknown): boolean {
+function readFlag(key: 'secure' | 'httpOnly' | 'partitioned', value: unknown): boolean {
   if (value === undefined) return true;
   if (typeof value !== 'boolean') throw new TypeError(`serializeCookie: ${key} must be a boolean`);
   return value;
@@ -142,12 +142,6 @@ export function serializeCookie(name: string, value: string, options: CookieOpti
   if (secure) serialized += '; Secure';
   if (httpOnly) serialized += '; HttpOnly';
   if (sameSite !== false) serialized += '; SameSite=' + sameSite;
-  if (options.partitioned !== undefined) {
-    if (typeof options.partitioned !== 'boolean') {
-      throw new TypeError('serializeCookie: partitioned must be a boolean');
-    }
-    if (options.partitioned) serialized += '; Partitioned';
-  }
-
+  if (readFlag('partitioned', options.partitioned ?? false)) serialized += '; Partitioned';
   return serialized;
 }

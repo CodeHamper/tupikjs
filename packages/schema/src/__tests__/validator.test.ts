@@ -245,9 +245,10 @@ describe('toProblemDetails', () => {
   it('builds the default validation problem', () => {
     const problem = toProblemDetails([issue]);
     expect(problem).toEqual({
-      type: 'https://tupik.dev/problems/validation-error',
+      type: 'https://tupik.org/problems/validation-error',
       title: 'Validation failed',
       status: 400,
+      code: 'VALIDATION_ERROR',
       detail: 'The request contains 1 validation issue.',
       errors: [issue],
     });
@@ -277,6 +278,7 @@ describe('toProblemDetails', () => {
       type: 'https://example.com/problems/invalid',
       title: 'Dados invalidos',
       status: 422,
+      code: 'VALIDATION_ERROR',
       detail: 'Corrija os campos destacados.',
       instance: '/users',
       errors: [issue],

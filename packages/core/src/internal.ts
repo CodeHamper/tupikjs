@@ -81,10 +81,10 @@ function addMissing(target: Headers, source: Headers, failure: boolean): void {
     if (name !== 'set-cookie' && !target.has(name) && !(failure && BODY_HEADER.test(name))) target.set(name, value);
   });
   if (failure) return;
-  const cookies = new Set(target.getSetCookie());
+  const cookies = target.getSetCookie();
   for (const cookie of source.getSetCookie()) {
-    if (!cookies.has(cookie)) {
-      cookies.add(cookie);
+    if (!cookies.includes(cookie)) {
+      cookies.push(cookie);
       target.append('set-cookie', cookie);
     }
   }

@@ -50,38 +50,23 @@ export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit
 const UTF8 = new TextDecoder();
 
 /** Cancels `request.body` without awaiting (it settles with the tee). */
-export function cancelBody(request: Request | RequestLike): void {
-  const body = request.body;
-  if (body === null || body.locked) return;
-  body.cancel().catch(() => undefined);
+export function cancelBody(request: Request | RequestLike | undefined): void {
+  const body = request?.body;
+  if (body && !body.locked) body.cancel().catch(() => undefined);
 }
 
 /**
  * Reads the raw bytes of a JSON request body without consuming `request`: the
  * engine reads a clone, so `ctx.req.text()`/`arrayBuffer()` keep working (e.g.
  * to verify a webhook signature over the raw bytes). `branch` is a clone taken
- * before the `onRequest` hooks, so a hook may consume `ctx.req` first; it is
- * always settled here (read, or cancelled when unused). Bodies above `limit`
+ * before the `onRequest` hooks, so a hook may consume `ctx.req` first; the
+ * caller cancels it once this settles (a no-op when it was read). Bodies above `limit`
  * answer 413 (both tee branches are cancelled so the source is released); a
  * route with `schema.body` answers 415 for a non-JSON body. Non-JSON bodies on
  * schema-less routes are never touched. Returns `undefined` when there is no
  * JSON body to parse.
  */
 export async function readJsonBody(
-  request: Request | RequestLike,
-  branch: Request | RequestLike | undefined,
-  requireJson: boolean,
-  limit: number,
-): Promise<Uint8Array | undefined> {
-  try {
-    return await readJsonBranch(request, branch, requireJson, limit);
-  } finally {
-    // No-op once read (the reader keeps it locked); releases an unused tee branch.
-    if (branch !== undefined) cancelBody(branch);
-  }
-}
-
-async function readJsonBranch(
   request: Request | RequestLike,
   branch: Request | RequestLike | undefined,
   requireJson: boolean,
@@ -162,54 +147,29 @@ function isNativeRequest(request: Request | RequestLike): request is Request & {
 
 /**
  * Makes `request`'s body readable again from `bytes`: `text`, `json`, `arrayBuffer`, `bytes`, `blob`, `body`
- * and `clone` become own properties of this one object, with the same one-read rule as a native body
- * (`bodyUsed`, then a `TypeError`). Headers, URL, method and signal are untouched.
+ * and `clone` become own properties of this one object, answered by a native `Response` over the same bytes
+ * (created on first use: most handlers read `ctx.body` only), so the one-read rule is the native one.
+ * Headers, URL, method and signal are untouched.
  */
 function replayBody(request: Request, bytes: Uint8Array): void {
-  let used = false;
-  let stream: ReadableStream<Uint8Array> | undefined;
-  const consumed = (): boolean => used || stream?.locked === true;
-  const take = (): Promise<Uint8Array> => {
-    if (consumed()) return Promise.reject(new TypeError('Body has already been used'));
-    used = true;
-    // A stream taken from `body` but not read is spent too: it must not serve the bytes a second time.
-    if (stream !== undefined && !stream.locked) stream.cancel().catch(() => undefined);
-    return Promise.resolve(bytes);
-  };
-  const copy = (data: Uint8Array): ArrayBuffer => data.slice().buffer as ArrayBuffer;
+  let native: Response | undefined;
+  const source = (): Response =>
+    (native ??= new Response(bytes as Uint8Array<ArrayBuffer>, { headers: { 'content-type': request.headers.get('content-type') ?? '' } }));
   // The methods are plain writable properties of Request.prototype, so an assignment shadows them cheaply;
   // only the two accessors need `defineProperty`.
-  const target = request as unknown as Record<string, unknown>;
-  target['arrayBuffer'] = () => take().then(copy);
-  target['bytes'] = () => take().then((data) => data.slice());
-  target['text'] = () => take().then((data) => UTF8.decode(data));
-  target['json'] = () => take().then((data) => JSON.parse(UTF8.decode(data)) as unknown);
-  target['blob'] = () => take().then((data) => new Blob([copy(data)], { type: request.headers.get('content-type') ?? '' }));
-  target['clone'] = () => {
-    if (consumed()) throw new TypeError('Body has already been used');
-    return new Request(request.url, { method: request.method, headers: request.headers, body: bytes.slice(), signal: request.signal });
-  };
-  Object.defineProperty(request, 'bodyUsed', { configurable: true, get: consumed });
-  Object.defineProperty(request, 'body', {
-    configurable: true,
-    get: () => {
-      if (used) {
-        // Read already (`text()`, `json()`...): like a native body, `body` is then a stream that fails when read.
-        return new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.error(new TypeError('Body has already been used'));
-          },
-        });
-      }
-      stream ??= new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(bytes.slice());
-          controller.close();
-        },
-      });
-      return stream;
+  Object.assign(request, {
+    arrayBuffer: () => source().arrayBuffer(),
+    bytes: async () => new Uint8Array(await source().arrayBuffer()),
+    text: () => source().text(),
+    json: () => source().json(),
+    blob: () => source().blob(),
+    clone: () => {
+      if (request.bodyUsed || native?.body?.locked) throw new TypeError('Body has already been used');
+      return new Request(request.url, { method: request.method, headers: request.headers, body: bytes.slice(), signal: request.signal });
     },
   });
+  Object.defineProperty(request, 'bodyUsed', { configurable: true, get: () => native?.bodyUsed ?? false });
+  Object.defineProperty(request, 'body', { configurable: true, get: () => source().body });
 }
 
 /** Decode + JSON parse of a body read by `readJsonBody`; blank bodies are `undefined`. */

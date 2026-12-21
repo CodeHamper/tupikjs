@@ -42,7 +42,7 @@
   <text x="20" y="643" fill="#8b949e" xml:space="preserve">content-type: application/problem+json; charset=utf-8</text>
   <text x="20" y="662" fill="#c9d1d9" xml:space="preserve"></text>
   <text x="20" y="681" fill="#c9d1d9" xml:space="preserve">{</text>
-  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve">  &quot;type&quot;: &quot;https://tupik.dev/problems/webhook-signature-invalid&quot;,</text>
+  <text x="20" y="700" fill="#c9d1d9" xml:space="preserve">  &quot;type&quot;: &quot;https://tupik.org/problems/webhook-signature-invalid&quot;,</text>
   <text x="20" y="719" fill="#c9d1d9" xml:space="preserve">  &quot;title&quot;: &quot;Webhook signature is invalid&quot;,</text>
   <text x="20" y="738" fill="#c9d1d9" xml:space="preserve">  &quot;status&quot;: 401,</text>
   <text x="20" y="757" fill="#c9d1d9" xml:space="preserve">  &quot;code&quot;: &quot;WEBHOOK_SIGNATURE_INVALID&quot;</text>
