@@ -217,7 +217,7 @@
   /* Tokens de texto/borda acompanham o fundo invertido (regra movida do layout.css do @tupik/ui na Task 7). */
   --tk-fg: var(--tk-on-inverse);
   --tk-fg-muted: color-mix(in oklch, var(--tk-on-inverse) 72%, transparent);
-  --tk-fg-subtle: color-mix(in oklch, var(--tk-on-inverse) 55%, transparent);
+  --tk-fg-subtle: color-mix(in oklch, var(--tk-on-inverse) 60%, transparent);
   --tk-border: color-mix(in oklch, var(--tk-on-inverse) 14%, transparent);
   --tk-border-strong: color-mix(in oklch, var(--tk-on-inverse) 26%, transparent);
   --tk-surface: color-mix(in oklch, var(--tk-on-inverse) 6%, var(--tk-inverse));
