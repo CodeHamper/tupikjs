@@ -1,7 +1,68 @@
 # Changelog
 
-All `@tupik/*` packages and `create-tupik` share one version. Per-package history before 1.0 lives in each
-package's `CHANGELOG.md`.
+This file is a summary across the packages. The complete history of each package is its own `CHANGELOG.md`
+(written by Changesets from the changesets of every release), and each release train has a GitHub release at
+[github.com/CodeHamper/tupikjs/releases](https://github.com/CodeHamper/tupikjs/releases).
+
+Tupik has three version lines (`.changeset/config.json#fixed`). Each line moves together inside itself, not across lines:
+
+| Line | Packages | Current version | Changelog |
+| --- | --- | --- | --- |
+| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.10.0 | `packages/<name>/CHANGELOG.md` |
+| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.4.0 | `packages/ui*/CHANGELOG.md` |
+| Pages, 0.x | `@tupik/pages` | 0.10.0 | `packages/pages/CHANGELOG.md` |
+
+The sections below list the release trains of the core line. A train is the set of versions bumped by one
+"Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
+train has no change in it; packages that only had a dependency bump are not listed.
+
+## 1.10.0 (2026-12-19)
+
+- `@tupik/openapi`: `tupik scan <module>`, one security gate that runs the route audit, `tupik-lint` with the
+  `security` preset by default and the strict data checks.
+
+## 1.9.0 (2026-12-19)
+
+- `@tupik/lint`: 16 new security rules (injection, request data steering the server, denial of service), a shared
+  request-data flow analysis, presets and inline suppression. The rule ids are `tupik/...`.
+
+## 1.8.0 (2026-12-17)
+
+- `@tupik/env`: `publicEnv(definition, env, keys)` returns the listed variables for the browser.
+- `@tupik/testing`: form helpers for `@tupik/pages` pages (`submitForm`, `expectRedirect`, `expectFormErrors`).
+- `create-tupik`: the four Pages themes have a new look, built on the Tupik UI tokens. Routes and data are unchanged.
+
+## 1.7.0 (2026-12-17)
+
+- `@tupik/node`: `serve` drains on `SIGTERM` and `SIGINT`. Requests in flight finish, idle keep-alive
+  sockets close, and after `shutdownTimeout` (10 s by default) the rest is dropped.
+- `@tupik/middleware`: `idempotency` takes a `header` option for the key header (default `Idempotency-Key`).
+
+## 1.6.0 (2026-12-14)
+
+- `@tupik/schema/builders`: schema constructors (`object`, `string`, `array`, `record`, `union`, ...) with no validator
+  library. Opt-in: the main `@tupik/schema` module is unchanged and still bundles no validator.
+- `create-tupik`: the API examples declare their schemas with these builders.
+
+## 1.5.0 (2026-12-06)
+
+- `@tupik/core`: data classes reach the Zod, Valibot and JSON Schema dictionary forms (`record`, `map`, `set`,
+  `catchall`, `pipe`, `lazy`, `additionalProperties`). `compileResponseShaper` is exported, so `@tupik/pages` cuts page
+  props with the API rules. An object with `toJSON` in a response is cut by what `toJSON` returns. `parseCookies` returns
+  a prototype-less record. `ctx.query` is faster. An `onSend` hook that throws reaches `onError`.
+- Patch releases 1.5.4 to 1.5.6 of the core: `HttpError` validates its status; encoded `%2F`, `%5C` and `%00` stay encoded
+  in path params; `ctx.headers` and `ctx.query` keep undeclared keys next to the validated values; an empty issue list is
+  a failure; `secret` fields never leave through a status without a schema; `onError` hooks always receive an `Error`.
+- `@tupik/schema`: an `undefined` property inside an array or an object is omitted, as `JSON.stringify` does.
+- `@tupik/middleware`: `MemoryStore` at `maxEntries` answers a new key 429 instead of evicting a live one; `rateLimit`
+  rejects a non-finite `windowMs` or `limit`.
+- `@tupik/hono`: `fallthrough` no longer replaces the app's `notFound`.
+- Adapters (`@tupik/uws`, `@tupik/node`, `@tupik/bun`, `@tupik/edge`): fixes to `close()`, to responses that fail after
+  the status line, and to the shared request handling.
+- `@tupik/lint`: `tupik/no-dynamic-key-write`; `tupik/no-unscoped-lookup` counts only a comparison against the
+  principal's owner or tenant. `@tupik/mcp` turns wildcard routes into tools that refuse `.` and `..` segments.
+  `@tupik/testing` reports classified fields that leak in error responses. `@tupik/env` accepts `g` and `y` patterns.
+  `@tupik/infra` redacts what `toJSON` returns. `@tupik/password` keeps the previous module when `initPassword` fails.
 
 ## 1.4.1 (2026-12-02)
 
