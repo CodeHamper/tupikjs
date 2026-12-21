@@ -117,7 +117,25 @@ ${todo('Rewrite the shared components (header, footer, cards) as Preact componen
 ${todo('Move each `client:*` component to `src/islands` with the matching `hydrate` option. Island props are JSON: pass data, not functions or children.')}
 ${todo('Vue, Svelte and Solid components have no island here: rewrite them in Preact, or keep that page on Astro.')}
 
-## 4. Images
+## 4. Middleware and environment
+
+Astro runs \`src/middleware.ts\` (\`defineMiddleware\`) on every request and reads its settings from \`import.meta.env\`.
+In Tupik a middleware is attached to a module with \`module.use(...)\`, and the settings are one \`defineEnv\` call that
+refuses to start when a value is missing or invalid.
+
+| Astro | Tupik |
+| --- | --- |
+| \`src/middleware.ts\` with \`defineMiddleware(async (context, next) => ...)\` | A function \`(ctx, next) => ...\` attached with \`module.use(...)\`; it runs before the handlers of that module |
+| Sessions, CSRF, rate limits and CORS written by hand | \`session\`, \`csrf\`, \`rateLimit\` and \`cors\` from \`@tupik/middleware\`, with their safe defaults |
+| \`import.meta.env.PUBLIC_*\` | Vite \`envPrefix: 'PUBLIC_'\` in \`vite.config.ts\` keeps the names; \`publicEnv(definition, env, keys)\` from \`@tupik/env\` gives the browser only the listed keys |
+| Server variables read from \`import.meta.env\` or \`astro:env\` | \`defineEnv({ ... })\` from \`@tupik/env\` with \`string\`, \`number\`, \`boolean\`, \`url\`, \`oneOf\` and \`secret\` fields, checked once at startup |
+
+${todo('Turn each function of `src/middleware.ts` into a `module.use(...)` call on the module it guards, in the same order.')}
+${todo('Replace the hand-written session, CSRF, rate limit and CORS code with the `@tupik/middleware` options; keep an Astro setting only where it was safe.')}
+${todo('Declare every server variable in one `defineEnv` call and mark the secrets with `secret`, so they never print.')}
+${todo('Rename the browser variables to `PUBLIC_*`, set `envPrefix: \'PUBLIC_\'` and pass only the listed keys to `publicEnv`.')}
+
+## 5. Images
 
 | Astro | Tupik Pages |
 | --- | --- |
@@ -130,7 +148,7 @@ ${todo('Vue, Svelte and Solid components have no island here: rewrite them in Pr
 ${todo('Move the images to `public/` and rewrite relative Markdown image paths (`./cover.png`) to site paths (`/img/cover.png`).')}
 ${todo('Add `tupikImages()` to `vite.config.ts` (and `sharp` to `devDependencies`) if pages must keep `width`, `height` and `srcset`.')}
 
-## 5. Finish
+## 6. Finish
 
 ${todo('Run the golden list against `npm run build && npm start`: every old URL answers 200, or 308 to its new address.')}
 ${todo('Compare titles, descriptions, canonical links and `hreflang` of the saved pages with the new ones.')}
