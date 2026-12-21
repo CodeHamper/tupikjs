@@ -81,13 +81,13 @@ export const middleware: PackageLanding = {
         id: 'webhook',
         icon: 'send',
         title: l('Webhooks verified', 'Webhooks verificados'),
-        text: l('`webhookSignature` checks HMAC in constant time, with a timestamp window, delivery dedup and presets for GitHub, Stripe and Asaas.', 'O `webhookSignature` confere o HMAC em tempo constante, com janela de horário, deduplicação de entrega e presets para GitHub, Stripe e Asaas.'),
+        text: l('`webhookSignature` checks HMAC in constant time, with a timestamp window, delivery dedup (a repeat during the first attempt gets 503 with Retry-After) and presets for GitHub, Stripe and Asaas.', 'O `webhookSignature` confere o HMAC em tempo constante, com janela de horário, deduplicação de entrega (uma repetição durante a primeira tentativa recebe 503 com Retry-After) e presets para GitHub, Stripe e Asaas.'),
       },
       {
         id: 'idempotency',
         icon: 'repeat',
         title: l('Idempotent writes', 'Escritas idempotentes'),
-        text: l('`idempotency` replays the answer for a repeated `Idempotency-Key`: 422 on a different body, 409 while it runs.', 'O `idempotency` repete a resposta para um `Idempotency-Key` repetido: 422 com corpo diferente, 409 enquanto roda.'),
+        text: l('`idempotency` replays the answer for a repeated `Idempotency-Key`: 422 on a different body, 409 while it runs. Keys are per principal; without one, callers share them.', 'O `idempotency` repete a resposta para um `Idempotency-Key` repetido: 422 com corpo diferente, 409 enquanto roda. As chaves são por principal; sem ele, os chamadores as compartilham.'),
       },
       {
         id: 'workers',
