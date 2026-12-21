@@ -62,6 +62,11 @@ rounds on the same machine (2026-12-02):
 | `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS routes next to the Tupik app |
 | `webSocket` | `true` | `upgradeWebSocket` through the app on `ws('/*')`; `{ maxPayloadLength }` sets the uWS ceiling (16 MiB); `false` turns it off |
 
+## Lifecycle hooks
+
+`serveUws` returns the server synchronously and does not listen for signals: call `await app.start()` (`onStartup`)
+before it, and `await app.stop()` (`onShutdown`) after `server.close()`.
+
 ## Several cores
 
 uWS runs on one thread. On Linux it listens with `SO_REUSEPORT`, so start one process per core (for example with

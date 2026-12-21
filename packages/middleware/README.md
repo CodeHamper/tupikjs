@@ -226,11 +226,15 @@ Numeric options are checked when the middleware is created: `NaN`, `Infinity` or
 
 ### Early answers and headers
 
-The core answers two cases before the middleware pipeline runs: a body over the app's `bodyLimit` option (413) and a
-body that fails the route's body schema (400). Those answers carry no header set by middlewares (CSP, CORS, `requestId`,
-`Vary`) and no line in `logger`. When the 413 must carry them, use `bodyLimit()` in the pipeline instead of the app option.
+By default the core refuses a request before any middleware runs when a path parameter is malformed (400), the body is
+over the app's `bodyLimit` (413), is not JSON on a route with a body schema (415) or is invalid JSON (400), or the
+query, params, headers or body fail their schema (400). Those answers carry no header set by middlewares (CSP, CORS,
+`requestId`, `Vary`), no line in `logger` and no hit in `rateLimit`. `createApp({ middlewareFirst: true })` runs the app
+middleware (`app.use`) before those steps, so they pass through it; see "Request order" in the `@tupik/core` README for
+what a middleware can read then. Module middleware keeps its place.
 
-New middlewares answer errors as RFC 9457 (`application/problem+json` with a `code` member).
+Errors are RFC 9457 (`application/problem+json` with a `code` member), except in `rateLimit`, `jwt` and `csrf`, which
+answer `{ code, message }` unless the app sets `errorFormat: 'problem'`.
 
 Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOptions`,
 `CompressOptions`, `HelmetOptions`, `RequestIdOptions`, `TimingOptions`, `CsrfOptions`,

@@ -36,7 +36,7 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 | Export | Purpose |
 | --- | --- |
 | `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
-| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `dev` |
+| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `middlewareFirst`, `errorFormat`, `dev`. `start()` and `stop()` run the `onStartup` and `onShutdown` hooks (`serve` of `@tupik/node` calls them) |
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
@@ -52,6 +52,56 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
 `schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
 such as Zod or Valibot) to get a validated `string`.
+
+## Request order
+
+1. Path parameters are decoded (400 `INVALID_PARAM`), then `onRequest` hooks run: app, then module.
+2. The body is read (413, 415, 400 for invalid JSON) and the input validated against the schemas (400).
+3. `preHandler` hooks: app, then module.
+4. App middleware (`app.use`), then module middleware.
+5. `access`: `authenticate` (401), `check` (403), `owner` (404).
+6. Handler, response shaping, `onSend` hooks: module, then app.
+
+A request refused in steps 1 and 2 therefore runs **no middleware**: its answer has no CORS header, no log line and
+does not count against a rate limit. That covers invalid query, params, headers and body, a wrong media type and a
+malformed path parameter, not only the 413. `createApp({ middlewareFirst: true })` moves the app middleware to right
+after the `onRequest` hooks, around everything else, so those answers pass through it:
+
+```ts
+const app = createApp({ middlewareFirst: true })
+  .use(cors({ origin: 'https://app.example' }))
+  .use(logger())
+  .use(rateLimit({ windowMs: 60_000, limit: 100, trust: 'cloudflare' }));
+```
+
+With the option on, app middleware sees the raw `ctx.query` and `ctx.headers`, `ctx.params` is empty when a parameter
+is malformed, and `ctx.body` is not read yet (`undefined`): a middleware that needs the body reads it from `ctx.req`,
+or goes in a module, where the order does not change. The default stays off, because the order is part of the contract.
+
+## Lifecycle
+
+`onStartup` hooks (app, then modules) and `onShutdown` hooks (in reverse) run through `app.start()` and `app.stop()`.
+
+| Runtime | Who calls them |
+| --- | --- |
+| `@tupik/node` `serve` | the driver: `start` before listening, `stop` after the drain on `SIGTERM`/`SIGINT` |
+| `@tupik/bun`, `@tupik/uws` | you: `await app.start()` before serving, `await app.stop()` after closing the server |
+| Workers and other edge runtimes | nobody: there is no shutdown event; open resources per request or lazily |
+
+Concurrent `start()` calls share one run, and a failed start can be retried. `stop()` runs every hook even when one
+fails; one failure rejects as it is, several as an `AggregateError`.
+
+## Error format
+
+| Error | Default body |
+| --- | --- |
+| Validation (`VALIDATION_ERROR`), `access` (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`), `ctx.fail` | RFC 9457 `application/problem+json` with `code` |
+| Unknown route, wrong method, 413, 415, invalid JSON, malformed parameter, `HttpError`, 500 | `application/json`: `{ code, message }` |
+
+`createApp({ errorFormat: 'problem' })` uses `application/problem+json` for all of them: `{ status, title, code }`, plus
+`details` of an `HttpError`. The drivers (`@tupik/node`, `@tupik/uws`) and the middleware that answer `{ code, message }`
+(`rateLimit`, `jwt`, `csrf`) follow it. `code` is the same in both formats: branch on it. The default does not change
+in 1.x, so existing clients keep working.
 
 ## Security notes
 
@@ -104,6 +154,14 @@ segment `*` (`settings.*.token`), and a secret under it is removed from every va
 Response shaping runs on values returned by the handler and on `ctx.json`; a hand-built `Response` or `ctx.stream`
 bypasses it. A status with no response schema is not stripped, but the `secret` fields of every schema of the route
 are still removed.
+
+Secret removal works on what is serialized: `toJSON` is resolved first, and a secret field that is a getter also removes
+the data it reads from the object's other fields, matched by name and by value. A copy of the secret under another name
+that no getter exposes cannot be recognized: declare a response schema so undeclared fields are cut.
+
+A schema whose fields cannot be read (no JSON Schema, no `schemaConverter`, no `fields` in `classify`) cuts nothing.
+`dev: true` warns about it at registration, and about a success status without a schema; `inspectRoutes` lists the
+statuses in `meta.unshaped`, which `tupik audit` reports as `response-not-shaped`.
 
 Response shaping (undeclared fields cut, `secret` fields removed), OpenAPI `x-data-class`, the audit, MCP, fuzzing
 and tracing all read the same marks. Limit: a path inside an opaque schema the walker cannot reach stays on that

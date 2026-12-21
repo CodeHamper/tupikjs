@@ -75,7 +75,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 
 | Export | Purpose |
 | --- | --- |
-| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server; returns the `Server` |
+| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server once the app's `onStartup` hooks are done; returns the `Server` |
 | `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
@@ -88,6 +88,27 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
 
+## Lifecycle hooks
+
+`serve` runs the hooks of a Tupik app: `onStartup` before it listens, `onShutdown` after the drain on a signal.
+
+```ts
+const app = createApp()
+  .onStartup(() => pool.connect())
+  .onShutdown(() => pool.end());
+
+const server = serve(app, { port: 3000 }); // listens after pool.connect()
+```
+
+- Without `onStartup` hooks the server listens at once. If you already call `await app.start()` yourself, the hooks
+  run once.
+- A startup hook that fails keeps the server from listening and is emitted as its `'error'` event, like a port in use:
+  with no listener for it, the process ends with an error.
+- Every `onShutdown` hook runs, in reverse order, even when one fails; failures are logged. They get up to
+  `shutdownTimeout` of their own, after the drain.
+- With `workers`, each worker runs the hooks; there the primary bounds the drain and the hooks together.
+- `server.close()` from your own code, or `gracefulShutdown: false`, does not run `onShutdown`: call `await app.stop()`.
+
 ## Graceful shutdown
 
 On `SIGTERM` or `SIGINT`, `serve` stops accepting connections, lets the requests in flight finish and closes each
@@ -96,7 +117,7 @@ were busy). Open WebSockets get a 1001 close.
 
 - `shutdownTimeout` (ms, default 10 000) bounds the wait; what is still running after it is dropped. It must be a
   number `>= 0` (`Infinity` waits without a limit); `NaN` or a negative value throws a `RangeError` at startup.
-- When the servers of the process are drained, the process ends with the same signal, as it would without a listener,
+- When the servers of the process are drained and the `onShutdown` hooks ran, the process ends with the same signal, as it would without a listener,
   even if timers or connection pools are still open. If your code has its own listener for the signal, it decides when
   to exit and nothing is sent.
 - A second signal while draining ends the process at once.

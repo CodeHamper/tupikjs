@@ -108,6 +108,13 @@ export const securityModelGuide: ContentGuide = {
       ),
     ),
     section(
+      l('One error format', 'Um só formato de erro'),
+      p(
+        'Every engine error has a <code>code</code>. Validation (<code>VALIDATION_ERROR</code>), <code>access</code> and <code>ctx.fail</code> answer <code>application/problem+json</code>; an unknown route, 405, 413, 415, invalid JSON, <code>HttpError</code> and 500 answer <code>{ code, message }</code>. <code>createApp({ errorFormat: \'problem\' })</code> uses <code>application/problem+json</code> for all of them, and for the Node and uWS drivers, <code>rateLimit</code>, <code>jwt</code> and <code>csrf</code>. The default does not change in 1.x.',
+        'Todo erro do engine tem um <code>code</code>. Validação (<code>VALIDATION_ERROR</code>), <code>access</code> e <code>ctx.fail</code> respondem <code>application/problem+json</code>; rota desconhecida, 405, 413, 415, JSON inválido, <code>HttpError</code> e 500 respondem <code>{ code, message }</code>. Com <code>createApp({ errorFormat: \'problem\' })</code> todos usam <code>application/problem+json</code>, inclusive os drivers Node e uWS, <code>rateLimit</code>, <code>jwt</code> e <code>csrf</code>. O padrão não muda na 1.x.',
+      ),
+    ),
+    section(
       l('Pipeline order', 'Ordem do pipeline'),
       p(
         'A matched request goes through these steps. <code>onRequest</code> and <code>preHandler</code> hooks may return a <code>Response</code> to stop early.',
@@ -121,6 +128,10 @@ export const securityModelGuide: ContentGuide = {
         l('Access: <code>authenticate</code> (401, or the result a middleware already got from <code>ctx.getPrincipal()</code>), <code>check</code> (403), <code>owner</code> (404 or <code>ownerMismatch</code>).', 'Acesso: <code>authenticate</code> (401, ou o resultado que um middleware já pegou com <code>ctx.getPrincipal()</code>), <code>check</code> (403), <code>owner</code> (404 ou <code>ownerMismatch</code>).'),
         l('Handler, then response shaping of its JSON result.', 'Handler, depois o corte da resposta do resultado JSON.'),
         l('Module <code>onSend</code>, then app <code>onSend</code>.', '<code>onSend</code> do módulo, depois do app.'),
+      ),
+      p(
+        'A request refused at the body or validation step runs no middleware: its 400, 413 or 415 has no CORS header, no log line and no rate limit hit. <code>createApp({ middlewareFirst: true })</code> runs the app middleware right after <code>onRequest</code>, so those answers pass through it. There <code>ctx.query</code> is still raw and <code>ctx.body</code> is not read yet. It is off by default because the order is part of the contract.',
+        'Uma requisição recusada na leitura do corpo ou na validação não roda nenhum middleware: o 400, 413 ou 415 sai sem cabeçalho CORS, sem linha de log e sem contar no rate limit. Com <code>createApp({ middlewareFirst: true })</code> os middlewares do app rodam logo depois do <code>onRequest</code>, e essas respostas passam por eles. Ali o <code>ctx.query</code> ainda está cru e o <code>ctx.body</code> ainda não foi lido. Vem desligado porque a ordem faz parte do contrato.',
       ),
       p(
         'Access runs last so CORS, logging and rate limit middleware see its 401 and 403, and a session middleware can feed <code>authenticate</code>. The price: an invalid body gets its 400 before the 401. A thrown error goes to the module <code>onError</code>, then the app <code>onError</code>; <code>ctx.fail</code> and <code>HttpError</code> skip them. The hooks always get an <code>Error</code>: a thrown string or object arrives in <code>error.cause</code>. Unmatched requests run the app hooks and middleware too, then end in 405 with <code>Allow</code>, 204 for <code>OPTIONS</code>, or 404.',

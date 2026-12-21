@@ -22,9 +22,10 @@ const problem = `HTTP/1.1 400 Bad Request
 content-type: application/problem+json; charset=utf-8
 
 {
-  "type": "https://tupik.dev/problems/validation-error",
+  "type": "https://tupik.org/problems/validation-error",
   "title": "Validation failed",
   "status": 400,
+  "code": "VALIDATION_ERROR",
   "detail": "The request contains 1 validation issue(s).",
   "errors": [{ "pointer": "/body/name", "message": "..." }]
 }`;

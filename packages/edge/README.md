@@ -170,6 +170,11 @@ A failed queue message is logged with the error name and message id only, never 
 since those can carry personal data or tokens. Pass `onError(error, { queue, messageId, attempts })` to report it
 elsewhere (a throwing `onError` is logged by name and does not stop the batch). To handle the whole batch yourself, pass a function instead: `queue: (batch, env, ctx) => { ... }`.
 
+## Lifecycle hooks
+
+Edge runtimes have no startup or shutdown event, so the adapter never calls the app's `onStartup` and `onShutdown`
+hooks. Open what a request needs in the request, or lazily on first use.
+
 ## Key API
 
 | Export | Purpose |
