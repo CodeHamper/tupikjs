@@ -293,13 +293,13 @@ export function jwt<TDeps extends Record<string, unknown> = Record<string, unkno
 
     if (token === undefined) {
       if (!required) return next();
-      return jsonError(401, 'UNAUTHORIZED', 'Missing bearer token', [['www-authenticate', 'Bearer realm="tupik"']]);
+      return jsonError(ctx, 401, 'UNAUTHORIZED', 'Missing bearer token', [['www-authenticate', 'Bearer realm="tupik"']]);
     }
 
     const result = await verifyWith(token, loadKey, verifyOptions);
     if (!result.valid) {
       // The exact reason (expired, bad signature, unknown kid...) stays in `verifyJwt`'s result for logs, not in the response.
-      return jsonError(401, 'UNAUTHORIZED', 'Invalid token', [
+      return jsonError(ctx, 401, 'UNAUTHORIZED', 'Invalid token', [
         ['www-authenticate', 'Bearer realm="tupik", error="invalid_token"'],
       ]);
     }

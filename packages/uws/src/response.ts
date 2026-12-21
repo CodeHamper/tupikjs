@@ -12,6 +12,9 @@ const NO_BODY_STATUS = new Set([204, 205, 304]);
 /** Headers uWS writes itself (`end` sets the length, chunked writes set the encoding). */
 const SKIPPED_HEADERS = new Set(['content-length', 'transfer-encoding', 'connection', 'date']);
 const JSON_TYPE = 'application/json; charset=utf-8';
+const PROBLEM_TYPE = 'application/problem+json; charset=utf-8';
+/** Set by `@tupik/core` on apps created with `errorFormat: 'problem'`. */
+const PROBLEM_ERRORS = Symbol.for('tupik.problemErrors');
 
 /** Reason phrases for the status line; an unknown status goes out with an empty one, which HTTP allows. */
 const REASONS: Readonly<Record<number, string>> = {
@@ -110,10 +113,13 @@ function writeHeaders(exchange: Exchange, response: Response): void {
   for (const cookie of response.headers.getSetCookie()) res.writeHeader('set-cookie', cookie);
 }
 
-export function sendJson(exchange: Exchange, status: number, body: string, close = exchange.closeConnection): void {
+/** Error answered by the driver itself, in the format of the app: `{ code, message }` or an RFC 9457 problem. */
+export function sendError(app: object, exchange: Exchange, status: number, code: string, message: string, close = exchange.closeConnection): void {
+  const problem = (app as { readonly [PROBLEM_ERRORS]?: unknown })[PROBLEM_ERRORS] === true;
+  const body = JSON.stringify(problem ? { status, title: message, code } : { code, message });
   exchange.write((res) => {
     exchange.headersSent = true;
-    res.writeStatus(statusLine(status, '')).writeHeader('content-type', JSON_TYPE).end(body, close);
+    res.writeStatus(statusLine(status, '')).writeHeader('content-type', problem ? PROBLEM_TYPE : JSON_TYPE).end(body, close);
   });
   exchange.done = true;
 }

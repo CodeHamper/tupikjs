@@ -315,3 +315,29 @@ describe('@tupik/uws — failures after the response started (parity with @tupik
     expect(response.status).toBe(413);
   });
 });
+
+describe('errors answered by the driver', () => {
+  /** Raw answer to `message`. */
+  async function raw(errorFormat: 'json' | 'problem', message: string): Promise<string> {
+    const app = createApp({ errorFormat }).register(createModule().post('/', { access: 'public', handler: () => 'ok' }));
+    const socket = connect(serverFor(app, { bodyLimit: 4 }).port, '127.0.0.1');
+    socket.setEncoding('utf8');
+    let text = '';
+    socket.on('data', (chunk: string) => (text += chunk));
+    socket.write(message);
+    await new Promise((resolve) => socket.once('close', resolve));
+    return text;
+  }
+  const TOO_LARGE = 'POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 9\r\n\r\n123456789';
+
+  it("follow the app's errorFormat", async () => {
+    for (const [message, status, code] of [[TOO_LARGE, 413, 'PAYLOAD_TOO_LARGE']] as const) {
+      const json = await raw('json', message);
+      expect(json).toContain('application/json; charset=utf-8');
+      expect(json).toContain(`{"code":"${code}","message":`);
+      const problem = await raw('problem', message);
+      expect(problem).toContain('application/problem+json; charset=utf-8');
+      expect(problem).toMatch(new RegExp(`\\{"status":${status},"title":"[^"]+","code":"${code}"\\}`));
+    }
+  });
+});

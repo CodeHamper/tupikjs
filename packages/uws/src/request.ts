@@ -49,6 +49,8 @@ function acceptsRequestLike(app: UwsApp): app is UwsApp & RequestLikeApp {
 
 /** Builds the request object an app receives and runs it through the app. */
 export interface AppDispatch {
+  /** The app itself (its error format decides how the driver answers a failure). */
+  readonly app: UwsApp;
   /**
    * Tupik apps get the lightweight `NodeRequest` of `@tupik/node` (headers copied only when read, abort signal
    * created only when read); other apps a native `Request`.
@@ -67,6 +69,7 @@ export interface AppDispatch {
 export function appDispatch(app: UwsApp): AppDispatch {
   if (acceptsRequestLike(app)) {
     return {
+      app,
       request: (method, url, headers, body, signal) => new NodeRequest(method, url, headers, body, signal),
       call: (request) => {
         const nodeRequest = request as NodeRequest;
@@ -75,6 +78,7 @@ export function appDispatch(app: UwsApp): AppDispatch {
     };
   }
   return {
+    app,
     request: (method, url, headers, body, signal) =>
       new Request(url, {
         method,

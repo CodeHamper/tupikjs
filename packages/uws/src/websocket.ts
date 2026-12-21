@@ -4,7 +4,7 @@ import type { AcceptedUpgrade, ServerWebSocket, WebSocketReadyState } from '@tup
 import type { HttpRequest, HttpResponse, us_socket_context_t, WebSocket, WebSocketBehavior } from 'uWebSockets.js';
 import { appDispatch, readHeaders, readTarget } from './request.js';
 import type { UwsApp } from './request.js';
-import { discard, Exchange, sendJson, writeResponse } from './response.js';
+import { discard, Exchange, sendError, writeResponse } from './response.js';
 
 /**
  * `upgradeWebSocket` (from `@tupik/node`) on uWebSockets.js. uWS routes upgrade requests to `ws` routes, so
@@ -36,8 +36,6 @@ interface SocketData {
 }
 
 const DEFAULT_MAX_PAYLOAD_LENGTH = 16 * 1024 * 1024;
-const BAD_REQUEST = JSON.stringify({ code: 'BAD_REQUEST', message: 'Invalid Host header or request target' });
-const INTERNAL = JSON.stringify({ code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
 /** Response headers that never ride on the 101 (uWS writes the handshake ones itself). */
 const NOT_FORWARDED = new Set(['content-type', 'content-length', 'transfer-encoding', 'connection', 'upgrade', 'keep-alive', 'date']);
 
@@ -229,7 +227,7 @@ async function upgradeRequest(
   try {
     url = requestUrl(headers.host ?? 'localhost', readTarget(req));
   } catch {
-    sendJson(exchange, 400, BAD_REQUEST);
+    sendError(app.app, exchange, 400, 'BAD_REQUEST', 'Invalid Host header or request target');
     return;
   }
   let request: object;
@@ -240,7 +238,7 @@ async function upgradeRequest(
     response = await app.call(built);
   } catch (error) {
     report(error);
-    sendJson(exchange, 500, INTERNAL);
+    sendError(app.app, exchange, 500, 'INTERNAL_ERROR', 'Internal Server Error');
     return;
   }
   const upgrade = takeUpgrade(request);

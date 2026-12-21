@@ -3,7 +3,7 @@ import uWS from 'uWebSockets.js';
 import type { HttpRequest, HttpResponse, TemplatedApp, us_listen_socket } from 'uWebSockets.js';
 import { appDispatch, defaultOnError, readHeaders, readTarget } from './request.js';
 import type { MaybeResponse, UwsApp } from './request.js';
-import { discard, Exchange, sendJson, writeResponse } from './response.js';
+import { discard, Exchange, sendError, writeResponse } from './response.js';
 import { createWebSocketRoute } from './websocket.js';
 import type { UwsWebSocketOptions } from './websocket.js';
 
@@ -45,9 +45,6 @@ export interface UwsServer {
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
-const BAD_REQUEST = JSON.stringify({ code: 'BAD_REQUEST', message: 'Invalid Host header or request target' });
-const TOO_LARGE = JSON.stringify({ code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' });
-const INTERNAL = JSON.stringify({ code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
 
 class PayloadTooLarge extends Error {
   constructor() {
@@ -168,11 +165,11 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
 }
 
 
-/** Answers with a JSON error, or closes the connection when the response already started (`@tupik/node` destroys the socket then). */
-function answer(exchange: Exchange, status: number, body: string, close?: boolean): void {
+/** Answers with an error in the app's format, or closes the connection when the response already started (`@tupik/node` destroys the socket then). */
+function answer(app: UwsApp, exchange: Exchange, status: number, code: string, message: string, close?: boolean): void {
   if (exchange.done) return;
   if (exchange.headersSent) exchange.close();
-  else sendJson(exchange, status, body, close);
+  else sendError(app, exchange, status, code, message, close);
 }
 
 /** Reads and discards a stream; an overflow or an aborted client ends the read (the body state tells which). */
@@ -190,10 +187,10 @@ async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
   }
 }
 
-function fail(exchange: Exchange, error: unknown, body: Body | null, onError: (error: unknown) => void): void {
+function fail(app: UwsApp, exchange: Exchange, error: unknown, body: Body | null, onError: (error: unknown) => void): void {
   if (exchange.aborted) return;
   if (error instanceof PayloadTooLarge || body?.overflowed === true) {
-    answer(exchange, 413, TOO_LARGE, true);
+    answer(app, exchange, 413, 'PAYLOAD_TOO_LARGE', 'Payload Too Large', true);
     return;
   }
   try {
@@ -201,7 +198,7 @@ function fail(exchange: Exchange, error: unknown, body: Body | null, onError: (e
   } catch {
     // A failing reporter must not prevent the 500 below.
   }
-  answer(exchange, 500, INTERNAL);
+  answer(app, exchange, 500, 'INTERNAL_ERROR', 'Internal Server Error');
 }
 
 /**
@@ -227,7 +224,7 @@ export function createUwsHandler(
     try {
       url = requestUrl(headers.host ?? 'localhost', readTarget(req));
     } catch {
-      sendJson(exchange, 400, BAD_REQUEST, true);
+      sendError(app, exchange, 400, 'BAD_REQUEST', 'Invalid Host header or request target', true);
       return;
     }
     const declaredLength = headers['content-length'];
@@ -253,7 +250,7 @@ export function createUwsHandler(
       const head = method === 'HEAD';
       if (result instanceof Response && body === null) {
         writeResponse(exchange, result, head)
-          .catch((error: unknown) => fail(exchange, error, body, onError))
+          .catch((error: unknown) => fail(app, exchange, error, body, onError))
           .finally(leave);
         return;
       }
@@ -268,10 +265,10 @@ export function createUwsHandler(
           }
           return writeResponse(exchange, response, head);
         })
-        .catch((error: unknown) => fail(exchange, error, body, onError))
+        .catch((error: unknown) => fail(app, exchange, error, body, onError))
         .finally(leave);
     } catch (error) {
-      fail(exchange, error, body, onError);
+      fail(app, exchange, error, body, onError);
       leave();
     }
   };
@@ -282,6 +279,9 @@ export function createUwsHandler(
  * WebSocket upgrades), so routing, hooks, `access`, validation and 404/405 behave exactly as on `@tupik/node`. On Linux uWS listens with
  * `SO_REUSEPORT`, so several processes (for example `node:cluster` workers) can each call `serveUws` on
  * the same port. Throws when the port cannot be bound.
+ *
+ * It does not run the app's lifecycle hooks nor listen for signals: call `await app.start()` before it, and
+ * `app.stop()` after `close()`.
  */
 export function serveUws(app: UwsApp, options: UwsServeOptions = {}): UwsServer {
   const uwsApp = options.app ?? uWS.App();
