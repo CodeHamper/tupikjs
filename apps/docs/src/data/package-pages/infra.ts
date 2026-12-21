@@ -55,8 +55,8 @@ export const infra: PackageLanding = {
         wide: true,
         title: l('Logs that do not leak', 'Logs que não vazam'),
         text: l(
-          '`authorization`, `cookie`, `password`, `token`, `secret`, `cpf` and the other default keys become `[redacted]` at any depth. Add your own with `redact`.',
-          '`authorization`, `cookie`, `password`, `token`, `secret`, `cpf` e as outras chaves padrão viram `[redacted]` em qualquer nível. Acrescente as suas com `redact`.',
+          '`authorization`, `cookie`, `password`, `token`, `secret`, `cpf` and the other default keys become `[redacted]` at any depth, and so do `pwd`, `pin`, `cvv` and `otp` as whole words of a key. The password of a `scheme://user:password@host` URL is masked in any string. Add your own with `redact`.',
+          '`authorization`, `cookie`, `password`, `token`, `secret`, `cpf` e as outras chaves padrão viram `[redacted]` em qualquer nível, e `pwd`, `pin`, `cvv` e `otp` também, quando são palavras inteiras da chave. A senha de uma URL `scheme://usuario:senha@host` é mascarada em qualquer texto. Acrescente as suas com `redact`.',
         ),
       },
       {

@@ -275,3 +275,25 @@ describe('createLogger', () => {
     expect(record.time).toBeGreaterThanOrEqual(before);
   });
 });
+
+describe('the test value of a leak never reaches a log line', () => {
+  const TOKEN = 'tok-9f3c2a7e-VALUE';
+
+  it('hides it in fields, messages, errors (message, stack, cause) and nested objects', () => {
+    const { lines, sink } = capture();
+    const logger = createLogger({ sink, errorDetail: 'stack' });
+    const cause = new Error(`cause ${TOKEN}`);
+    const error = new Error(`failed on postgres://app:${TOKEN}@db/main`, { cause });
+    logger.error(`connect postgres://app:${TOKEN}@db/main`, {
+      pwd: TOKEN,
+      user: { pin: TOKEN, otp_code: TOKEN, cvv: TOKEN, shipping: 'kept' },
+      error,
+      list: [`https://u:${TOKEN}@host/`],
+    });
+    expect(lines).toHaveLength(1);
+    expect(lines.join('\n')).not.toContain(TOKEN);
+    const record = JSON.parse(lines[0] ?? '{}') as LogRecord & { user: Record<string, unknown> };
+    expect(record.user).toEqual({ pin: '[redacted]', otp_code: '[redacted]', cvv: '[redacted]', shipping: 'kept' });
+    expect(record.msg).toBe('connect postgres://app:[redacted]@db/main');
+  });
+});

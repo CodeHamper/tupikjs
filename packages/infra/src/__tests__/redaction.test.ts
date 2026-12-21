@@ -123,3 +123,36 @@ describe('createRedactor key matching (security)', () => {
     expect(JSON.stringify(out)).toBe('{"__proto__":{"password":"[redacted]","role":"admin"}}');
   });
 });
+
+describe('whole-word credential names and URL passwords', () => {
+  it('redacts pwd, pin, cvv and otp as words of a key, in any spelling', () => {
+    const names = ['pwd', 'userPwd', 'user_pin', 'PIN', 'pinCode', 'cardCvv', 'cvv2', 'otp', 'otp_code', 'OTP-Value', 'OTPValue', 'otpSent', 'x.pwd'];
+    const clean = createRedactor();
+    for (const name of names) expect(clean({ [name]: 'v' })).toEqual({ [name]: '[redacted]' });
+  });
+
+  it('keeps keys that only contain those letters', () => {
+    const names = ['shipping', 'pinned', 'spinner', 'opinion', 'pinterest', 'option', 'cvvs', 'pwdless', 'otpish'];
+    const clean = createRedactor();
+    for (const name of names) expect(clean({ [name]: 'v' })).toEqual({ [name]: 'v' });
+  });
+
+  it('masks the password of scheme://user:password@host inside any string', () => {
+    const clean = createRedactor();
+    expect(clean({ url: 'postgres://app:s3cr3t-PW@db.internal:5432/main' })).toEqual({ url: 'postgres://app:[redacted]@db.internal:5432/main' });
+    expect(clean({ list: ['redis://:tok-9f@cache:6379', 'https://api.example/x?y=a@b'] })).toEqual({
+      list: ['redis://:[redacted]@cache:6379', 'https://api.example/x?y=a@b'],
+    });
+    expect(clean({ text: 'connect failed for mysql://root:hunter2@10.0.0.4 after 3 tries' })).toEqual({
+      text: 'connect failed for mysql://root:[redacted]@10.0.0.4 after 3 tries',
+    });
+  });
+
+  it('masks URL passwords in the messages and stacks of errors', () => {
+    const error = new Error('cannot reach postgres://app:s3cr3t-PW@db/main');
+    const clean = createRedactor({ errorDetail: 'stack' });
+    const written = JSON.stringify(clean({ error }));
+    expect(written).not.toContain('s3cr3t-PW');
+    expect(written).toContain('postgres://app:[redacted]@db/main');
+  });
+});
