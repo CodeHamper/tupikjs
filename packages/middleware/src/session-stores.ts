@@ -28,6 +28,15 @@ export interface SessionStore {
   delete(key: string, context?: StoreContext): Awaitable<void>;
   /** Deletes every session of `userId`; returns how many. */
   deleteByUser(userId: string, context?: StoreContext): Awaitable<number>;
+  /**
+   * Optional. Replaces the record of `key` only when that key holds a live
+   * record, and reports whether it did. It never creates one, so a request that
+   * loaded a session before a logout cannot bring it back with a renewal,
+   * `update()` or `rotate()`. Make it atomic when the backend can (a conditional
+   * `UPDATE`, one lock). Without it the middleware reads with `get` and then
+   * calls `set`: a best effort with a short window between the two calls.
+   */
+  touch?(key: string, record: SessionRecord, context?: StoreContext): Awaitable<boolean>;
 }
 
 function isSessionRecord(value: unknown): value is SessionRecord {
@@ -91,6 +100,12 @@ export class MemorySessionStore implements SessionStore {
     if (record.userId !== undefined) this.#byUser.get(record.userId)?.delete(key);
   }
 
+  touch(key: string, record: SessionRecord): boolean {
+    if (this.get(key) === undefined) return false;
+    this.set(key, record);
+    return true;
+  }
+
   deleteByUser(userId: string): number {
     const keys = this.#byUser.get(userId);
     if (keys === undefined) return 0;
@@ -116,6 +131,11 @@ export interface KVSessionStoreOptions {
  * `<prefix>u:<userId>:<key>`. KV is eventually consistent: a revocation can
  * take up to ~60 s to reach every location. Prefer `D1SessionStore` when
  * revocation must be immediate.
+ *
+ * `touch` cannot be atomic here: KV has no compare-and-set, so it reads and
+ * then writes. A destroy that lands between those two calls (or that another
+ * location has not yet seen) can be undone by the write. The window is one
+ * KV round trip per renewal, not the whole request.
  */
 export class KVSessionStore implements SessionStore {
   readonly #namespace: BindingSource<KVNamespaceLike>;
@@ -157,6 +177,14 @@ export class KVSessionStore implements SessionStore {
     if (userId !== undefined) await kv.delete(this.#userPrefix(userId) + key);
   }
 
+  async touch(key: string, record: SessionRecord, context?: StoreContext): Promise<boolean> {
+    const text = await this.#kv(context).get(this.#prefix + 's:' + key);
+    const current = text === null ? undefined : parseRecord(text);
+    if (current === undefined || current.expiresAt <= this.#now()) return false;
+    await this.set(key, record, context);
+    return true;
+  }
+
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
     const kv = this.#kv(context);
     const prefix = this.#userPrefix(userId);
@@ -177,7 +205,10 @@ export interface D1SessionStoreOptions {
   now?: () => number;
 }
 
-/** D1 store with an index on `user_id`: revocation is one statement and immediate. */
+/**
+ * D1 store with an index on `user_id`: revocation is one statement and immediate.
+ * `touch` is one conditional `UPDATE`, so it is atomic.
+ */
 export class D1SessionStore implements SessionStore {
   readonly #database: BindingSource<D1DatabaseLike>;
   readonly #table: string;
@@ -223,6 +254,14 @@ export class D1SessionStore implements SessionStore {
 
   async delete(key: string, context?: StoreContext): Promise<void> {
     await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE key = ?1`).bind(key).run();
+  }
+
+  async touch(key: string, record: SessionRecord, context?: StoreContext): Promise<boolean> {
+    const result = await this.#db(context)
+      .prepare(`UPDATE ${this.#table} SET user_id = ?2, record = ?3, expires_at = ?4 WHERE key = ?1 AND expires_at > ?5`)
+      .bind(key, record.userId ?? null, JSON.stringify(record), record.expiresAt, this.#now())
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
   }
 
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {

@@ -114,3 +114,42 @@ describe('store details', () => {
     expect(await store.get('c')).toBe(1);
   });
 });
+
+describe.each([
+  ['MemorySessionStore', (clock: { now: number }) => new MemorySessionStore({ now: () => clock.now })],
+  ['D1SessionStore', (clock: { now: number }) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now })],
+  ['KVSessionStore', (clock: { now: number }) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
+] as const)('%s touch()', (_name, make) => {
+  it('replaces a live record and reports true', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    await store.set('a', record('u1', 120_000));
+    expect(await store.touch?.('a', { ...record('u1', 240_000), data: { theme: 'light' } })).toBe(true);
+    expect(await store.get('a')).toEqual({ ...record('u1', 240_000), data: { theme: 'light' } });
+    expect(await store.deleteByUser('u1')).toBe(1);
+  });
+
+  it('never creates a record: absent or expired keys stay absent and report false', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    expect(await store.touch?.('missing', record('u1', 120_000))).toBe(false);
+    expect(await store.get('missing')).toBeUndefined();
+    expect(await store.deleteByUser('u1')).toBe(0);
+    await store.set('old', record('u1', 60_000));
+    clock.now = 61_000;
+    expect(await store.touch?.('old', record('u1', 240_000))).toBe(false);
+    expect(await store.get('old')).toBeUndefined();
+  });
+});
+
+describe('D1SessionStore touch() is one conditional UPDATE', () => {
+  it('issues a single UPDATE guarded by the key and the expiry', async () => {
+    const clock = { now: 0 };
+    const database = new FakeD1();
+    const store = new D1SessionStore({ database, now: () => clock.now });
+    await store.set('a', record('u1', 120_000));
+    database.log.length = 0;
+    expect(await store.touch?.('a', record('u1', 240_000))).toBe(true);
+    expect(database.log).toEqual([expect.stringMatching(/^UPDATE tupik_sessions SET user_id = \?2, record = \?3, expires_at = \?4 WHERE key = \?1 AND expires_at > \?5$/)]);
+  });
+});
