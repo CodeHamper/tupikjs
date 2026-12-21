@@ -57,7 +57,7 @@ describe('tupik audit', () => {
     const h = harness();
     expect(await runTupikCli(['audit', './app.mjs'], h.deps)).toBe(1);
     expect(h.lines.join('\n')).toMatch(/ERROR +public-sensitive-data +POST \/accounts/);
-    expect(h.lines.join('\n').split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 2 notes');
+    expect(h.lines.join('\n').split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 6 notes');
   });
 
   it('honours --fail-on and --disable', async () => {
@@ -253,7 +253,7 @@ describe('tupik scan', () => {
     const text = h.lines.join('\n');
     expect(text).toContain('tupik scan: ./app.mjs (preset security, fail-on error)');
     expect(text).toMatch(/tupik\/no-sql-injection\s+src\/app\.ts:7:3/);
-    expect(text.split('\n').at(-1)).toMatch(/^scan: \d+ findings: 1 error, 6 warnings, 2 notes \(FAIL\)$/);
+    expect(text.split('\n').at(-1)).toMatch(/^scan: \d+ findings: 1 error, 6 warnings, 6 notes \(FAIL\)$/);
   });
 
   it('passes --target, --preset, --lint-config and --fail-on to lint and the gate', async () => {
@@ -268,7 +268,7 @@ describe('tupik scan', () => {
     expect(await runTupikCli(['scan', './app.mjs', '--format', 'json', '--out', 'scan.json', '--fail-on', 'none'], h.deps)).toBe(0);
     const json = JSON.parse(h.files.get('/work/scan.json') ?? '{}') as { version: number; counts: { warning: number }; lint: { diagnostics: unknown[] } };
     expect(json).toMatchObject({ version: 1, counts: { warning: 6 }, lint: { diagnostics: [{ ruleId: 'tupik/no-sql-injection' }] } });
-    expect(h.lines.at(-1)).toBe('scan written: scan.json (9 findings in 6 routes)');
+    expect(h.lines.at(-1)).toBe('scan written: scan.json (13 findings in 6 routes)');
     expect(await runTupikCli(['scan', './app.mjs', '--format', 'sarif', '--out', 'scan.sarif', '--fail-on', 'none'], h.deps)).toBe(0);
     const sarif = JSON.parse(h.files.get('/work/scan.sarif') ?? '{}') as { version: string; runs: { tool: { driver: { name: string } } }[] };
     expect(sarif.version).toBe('2.1.0');

@@ -41,7 +41,7 @@ describe('buildScanReport', () => {
     expect(report.counts).toEqual({
       error: 3, // public-sensitive-data, lint error, data-map error
       warning: 6, // 5 audit warnings + 1 lint warning
-      note: 2,
+      note: 6,
     });
     expect(report.status).toBe('fail');
   });
@@ -80,13 +80,13 @@ describe('formatScanText', () => {
   it('prints tool headers, findings and the verdict', () => {
     const text = formatScanText(reportWith());
     expect(text).toContain('tupik scan: ./app.mjs (preset security, fail-on error)');
-    expect(text).toMatch(/^audit: 6 routes: 1 error, 5 warnings, 2 notes$/m);
+    expect(text).toMatch(/^audit: 6 routes: 1 error, 5 warnings, 6 notes$/m);
     expect(text).toMatch(/^lint: 3 files: 1 error, 1 warning$/m);
     expect(text).toMatch(/^data-map: 6 routes: 1 route without legal basis$/m);
     expect(text).toMatch(/^ERROR +audit +public-sensitive-data +POST \/accounts$/m);
     expect(text).toMatch(/^ERROR +lint +tupik\/no-unescaped-html +src\/app\.ts:4:2$/m);
     expect(text).toMatch(/^ERROR +data-map +data-map\/missing-legal-basis +GET \/notes\/:id$/m);
-    expect(text.split('\n').at(-1)).toBe('scan: 11 findings: 3 errors, 6 warnings, 2 notes (FAIL)');
+    expect(text.split('\n').at(-1)).toBe('scan: 15 findings: 3 errors, 6 warnings, 6 notes (FAIL)');
   });
 
   it('explains skipped data map and prints no findings', () => {
