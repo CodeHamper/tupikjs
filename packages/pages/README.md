@@ -526,8 +526,15 @@ hydrateIslands(import.meta.glob('./islands/*.tsx'));
   and a call on the server do nothing too. A malformed DSN throws a `TypeError` that names the expected format.
 - Each event is one `POST` to `<host>/api/<projectId>/store/?sentry_key=<key>`, sent without credentials, with the
   address of the page, the message and `tags.source`; the stack goes as the string the browser gave, in
-  `extra.stacktrace`. No cookies, headers or DOM content are read. An address or a message may still hold personal
-  data: whether to report from a page is your call.
+  `extra.stacktrace`. No cookies, headers, referrer or DOM content are read.
+- **Query and fragment are removed.** Every address in the event loses its fragment and its query string: the page
+  address in `request.url`, and the URLs inside `message` and `extra.stacktrace` (a `?token=` in a `fetch` error, a
+  frame of a script). The line and column of a stack frame stay. The fragment is never sent, because a token often
+  sits there (`#access_token=`). `reportErrors({ dsn, includeQuery: true })` keeps the query, still without the
+  fragment; use it only when the query holds nothing private.
+- **Paths are sent as they are.** A path can carry data too (`/users/ana@example.com`, `/reset/<token>`), and a message
+  may quote text from the page. Keep such values out of the URL, or stop reporting from that page. Whether to report
+  from a page at all is your call.
 - A failed request is dropped, without a retry, and never breaks the page. The same message from the same source
   within two seconds is sent once. `endpoint` replaces the base address (a relay or a self-hosted collector), and
   the returned function removes the two listeners.
@@ -875,6 +882,15 @@ One option covers both sides, from the same list:
 `_headers` only reaches the files the host serves itself; it does not touch what the app renders dynamically. The app
 headers cover that part, so one option keeps the two in step. Like `_redirects`, the file is written by the static
 build, which runs when `prerender` is on (the default for `node`).
+
+On Node, `withStatic` is the host for the files, and it uses the same list. Without a `headers` option it reads the
+`_headers` file the build wrote in `dir` and sends its header blocks with every file it answers (HTML, assets, the
+speculation rules). With `withStatic(app, { dir, headers })` it uses that object instead, validated the same way; `{}`
+sends none. The app's own responses are never changed by `withStatic`.
+
+Limits: the package makes no per-page nonces or hashes. Its own output runs under `script-src 'self'`, except the
+inline speculation rules (see `prefetchRules: 'header'`). A head script you write inline (`head.scripts`) needs a
+hash or `'unsafe-inline'` in the policy yourself.
 
 Names must be HTTP tokens (`Content-Security-Policy`, not `Content Security Policy`), and values may not contain line
 breaks or control characters: `createPages` throws a clear error for either, so a value cannot inject a header.

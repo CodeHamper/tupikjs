@@ -9,6 +9,12 @@ export interface ReportErrorsOptions {
   readonly endpoint?: string;
   /** Default `true`. With `false` nothing is installed and the returned function does nothing. */
   readonly enabled?: boolean;
+  /**
+   * Default `false`: every address in the event (the page address, and the addresses inside the message and the
+   * stack) is sent without its query string, because a query often holds a token or an identifier. `true` keeps the
+   * query. The fragment is never sent: it is often where a token is put (`#access_token=`).
+   */
+  readonly includeQuery?: boolean;
 }
 
 const DSN_FORMAT = 'https://<key>@<host>/<projectId>';
@@ -26,6 +32,29 @@ function httpUrl(value: string): URL | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * An address inside a text: an absolute http(s) URL, or a path with a query or fragment (`/api/session?x=1`). A
+ * character that cannot be part of a URL (space, quote, bracket) ends it.
+ */
+const ADDRESS_IN_TEXT = /https?:\/\/[^\s'"<>()[\]{}]+|\/[^\s'"<>()[\]{}]*[?#][^\s'"<>()[\]{}]*/g;
+/** A line and column after an address in a stack frame, kept when the address is cut. */
+const POSITION_SUFFIX = /(?::\d+){0,2}$/;
+
+/** Removes the fragment, and the query unless `includeQuery`, from every address in `text`. */
+function scrubAddresses(text: string, includeQuery: boolean): string {
+  return text.replace(ADDRESS_IN_TEXT, (match) => {
+    const position = POSITION_SUFFIX.exec(match)?.[0] ?? '';
+    let address = match.slice(0, match.length - position.length);
+    const hash = address.indexOf('#');
+    if (hash !== -1) address = address.slice(0, hash);
+    if (!includeQuery) {
+      const query = address.indexOf('?');
+      if (query !== -1) address = address.slice(0, query);
+    }
+    return address + position;
+  });
 }
 
 function withoutTrailingSlashes(value: string): string {
@@ -102,9 +131,12 @@ function rejectionReport(reason: unknown): Report {
  * Vite) rather than to write it in the source, so that it can be rotated without a commit, and call this only when
  * it is set.
  *
- * The event carries the address of the page (`location.href`), the message and the stack of the error, and nothing
- * else: no cookies, no headers, no DOM content, and the request is sent without credentials. An address or a
- * message may still hold personal data, so whether to report from a page is the decision of the caller.
+ * The event carries the address of the page, the message and the stack of the error, and nothing else: no cookies, no
+ * headers, no DOM content, no referrer, and the request is sent without credentials. Every address in it (the page
+ * address, and the URLs inside the message and the stack) loses its fragment and its query string, unless
+ * `includeQuery: true`; the fragment is never sent. A path is not cut: a path can carry data too (`/users/ana@x.com`,
+ * `/reset/<token>`), and a message can quote text from the page. Whether to report from a page is the decision of the
+ * caller.
  *
  * The event is the plain JSON event of the common error SDKs: `message`, `level`, `platform`, `timestamp`,
  * `exception.values[0]` with `type` and `value`, `request.url`, and `tags.source` (`window.onerror` or
@@ -117,12 +149,13 @@ function rejectionReport(reason: unknown): Report {
 export function reportErrors(options: ReportErrorsOptions): () => void {
   if (typeof window === 'undefined' || options.enabled === false) return () => {};
   const target = errorEndpoint(options.dsn, options.endpoint);
+  const includeQuery = options.includeQuery === true;
   const seen = new Map<string, number>();
 
   const send = (source: Source, report: Report): void => {
     // Nothing here may throw: an error raised while reporting one would be reported in turn.
     try {
-      const message = report.message.slice(0, MAX_MESSAGE);
+      const message = scrubAddresses(report.message, includeQuery).slice(0, MAX_MESSAGE);
       const now = Date.now();
       const key = `${source}\n${message}`;
       const last = seen.get(key);
@@ -136,9 +169,9 @@ export function reportErrors(options: ReportErrorsOptions): () => void {
         timestamp: now / 1000,
         message,
         exception: { values: [{ type: report.type, value: message }] },
-        request: { url: window.location.href },
+        request: { url: scrubAddresses(window.location.href, includeQuery) },
         tags: { source },
-        ...(report.stack === undefined ? {} : { extra: { stacktrace: report.stack.slice(0, MAX_STACK) } }),
+        ...(report.stack === undefined ? {} : { extra: { stacktrace: scrubAddresses(report.stack, includeQuery).slice(0, MAX_STACK) } }),
       };
       fetch(target, {
         method: 'POST',
