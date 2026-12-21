@@ -59,8 +59,11 @@ function wordsOf(key: string): string[] {
     .map((word) => word.toLowerCase().replace(/\d+$/, ''));
 }
 
-/** `scheme://user:password@host`: the user and the scheme stay, the password is replaced. */
-const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]*:\/\/)([^\s/?#@:]*):([^\s/?#@]+)@/gi;
+/**
+ * `scheme://user:password@host`: the user and the scheme stay, the password is replaced. It runs to the last `@` of
+ * the authority (an unescaped `@` in a password). The scheme length is bounded, so long text costs linear time.
+ */
+const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/)([^\s/?#@:]*):[^\s/?#]+@/gi;
 
 /** Replaces the password of every `scheme://user:password@host` URL inside a text. */
 export function maskUrlPasswords(text: string): string {

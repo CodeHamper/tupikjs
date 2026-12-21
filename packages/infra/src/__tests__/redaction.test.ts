@@ -137,6 +137,15 @@ describe('whole-word credential names and URL passwords', () => {
     for (const name of names) expect(clean({ [name]: 'v' })).toEqual({ [name]: 'v' });
   });
 
+  it('masks the whole password when it holds an unescaped @, and reads long text in linear time', () => {
+    const clean = createRedactor();
+    expect(clean({ url: 'amqp://app:p@ss@broker/vhost?x=a@b' })).toEqual({ url: 'amqp://app:[redacted]@broker/vhost?x=a@b' });
+    const long = 'a-'.repeat(200_000);
+    const started = performance.now();
+    expect(clean({ long })).toEqual({ long });
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
+
   it('masks the password of scheme://user:password@host inside any string', () => {
     const clean = createRedactor();
     expect(clean({ url: 'postgres://app:s3cr3t-PW@db.internal:5432/main' })).toEqual({ url: 'postgres://app:[redacted]@db.internal:5432/main' });
