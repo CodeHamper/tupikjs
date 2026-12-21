@@ -98,9 +98,24 @@ createModule('/auth').post('/sign-up', {
 });
 ```
 
-`tupik-contract snapshot|check` stays as a standalone bin. Snapshots record routes, methods, declared statuses,
-request schema presence, the access kind, auth level and data classes, and required body fields when the body schema
-exposes a JSON Schema. With a `security` resolver, a route that states no security records `[]`, and a route that
+`tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
+statuses, request schema presence, the access kind, auth level and data classes. When a schema exposes a JSON Schema
+they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
+paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
+
+| Change | Request slot | Response slot |
+| --- | --- | --- |
+| required field added | breaking | compatible |
+| required field removed | compatible | warning |
+| field removed | compatible | breaking |
+| field added | compatible | compatible |
+| enum value removed | breaking | compatible |
+| enum value added | compatible | warning |
+| enum constraint added / removed | breaking / compatible | compatible / warning |
+
+Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
+report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
+comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
 before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
 

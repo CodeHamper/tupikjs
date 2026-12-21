@@ -10,8 +10,12 @@
 import { createApp, createModule } from '../packages/core/dist/index.mjs';
 import { cors, helmet, rateLimit } from '../packages/middleware/dist/index.mjs';
 
-/** Minimal Standard Schema v1 (identity validator): only the slot presence matters to the contract. */
-const any = (vendor) => ({ '~standard': { version: 1, vendor, validate: (value) => ({ value }) } });
+/**
+ * Minimal Standard Schema v1 (identity validator). The optional JSON Schema is what the contract reads for
+ * required fields and enums; without it only the slot presence matters.
+ */
+const any = (vendor, jsonSchema) => ({ '~standard': { version: 1, vendor, validate: (value) => ({ value }) }, ...(jsonSchema === undefined ? {} : { jsonSchema }) });
+const object = (properties, required = []) => ({ type: 'object', properties, required });
 
 const health = createModule().access('public')
   .get('/health', { handler: (ctx) => ctx.json({ ok: true }) })
@@ -19,9 +23,9 @@ const health = createModule().access('public')
 
 const users = createModule('/users').access('public')
   .use(rateLimit({ windowMs: 60_000, limit: 100, trust: 'cloudflare' }))
-  .get('/', { schema: { query: any('query'), response: { 200: any('list') } }, handler: () => [] })
+  .get('/', { schema: { query: any('query', object({ q: { type: 'string' }, sort: { enum: ['asc', 'desc'] } }, ['q'])), response: { 200: any('list') } }, handler: () => [] })
   .get('/:id', { schema: { params: any('params'), response: { 200: any('user'), 404: any('problem') } }, handler: (ctx) => ({ id: ctx.params.id }) })
-  .post('/', { schema: { body: any('body'), response: { 201: any('user'), 400: any('problem') } }, handler: (ctx) => ctx.status(201).json(ctx.body) })
+  .post('/', { schema: { body: any('body', object({ email: { type: 'string' }, name: { type: 'string' } }, ['email'])), response: { 201: any('user', object({ id: { type: 'string' }, email: { type: 'string' } }, ['id'])), 400: any('problem') } }, handler: (ctx) => ctx.status(201).json(ctx.body) })
   .put('/:id', { schema: { params: any('params'), body: any('body') }, handler: () => ({ updated: true }) })
   .patch('/:id', { schema: { params: any('params'), body: any('body'), headers: any('headers') }, handler: () => ({ patched: true }) })
   .delete('/:id', { schema: { params: any('params'), response: { 204: any('empty') } }, handler: () => new Response(null, { status: 204 }) });
