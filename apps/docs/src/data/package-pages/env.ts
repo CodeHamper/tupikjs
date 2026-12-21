@@ -30,8 +30,8 @@ export const env: PackageLanding = {
   title: l('Fail at boot, ', 'Falhe na partida, '),
   accent: l('not in production.', 'não em produção.'),
   lead: l(
-    'Declare every variable and Cloudflare binding once. A missing or wrong value stops the app before the first request, with one error that lists every problem by name.',
-    'Declare cada variável e cada binding da Cloudflare uma vez. Um valor faltando ou errado para a aplicação antes da primeira requisição, com um erro só que lista todos os problemas pelo nome.',
+    'Declare every variable and Cloudflare binding once. A missing or wrong value stops the app before the first request, with one error that lists every problem by name. Its messages never show the value, not even when another library's schema would quote it.',
+    'Declare cada variável e cada binding da Cloudflare uma vez. Um valor faltando ou errado para a aplicação antes da primeira requisição, com um erro só que lista todos os problemas pelo nome. Suas mensagens nunca mostram o valor, nem quando o schema de outra biblioteca o citaria.',
   ),
   description: l(
     'Environment validated at startup for Tupik: typed variables, secrets shown as [redacted] in logs and Cloudflare bindings checked by shape. Zero dependencies.',

@@ -1,3 +1,4 @@
+import { OWN_VENDOR } from './fields.js';
 import type { EnvField, FieldKind } from './fields.js';
 import type { StandardSchemaV1 } from './standard-schema.js';
 
@@ -16,7 +17,10 @@ export type EnvSource = Readonly<Record<string, unknown>>;
 export interface EnvIssue {
   /** Variable name, plus the schema path when there is one (`DATABASE.host`). */
   readonly key: string;
-  /** Never contains the value. */
+  /**
+   * Never contains the value. Messages of this package's own builders are kept; a schema from another library gets a
+   * generic message, because its message may quote the value it rejected.
+   */
   readonly message: string;
 }
 
@@ -118,7 +122,11 @@ export function defineEnv<const TShape extends EnvShape>(shape: TShape): EnvDefi
         result.catch(() => undefined);
         issues.push({ key, message: 'the schema validates asynchronously; use a synchronous schema' });
       } else if (result.issues !== undefined) {
-        for (const issue of result.issues) issues.push({ key: key + pathText(issue.path), message: issue.message });
+        const trusted = schema['~standard'].vendor === OWN_VENDOR;
+        const vendor = String(schema['~standard'].vendor);
+        for (const issue of result.issues) {
+          issues.push({ key: key + pathText(issue.path), message: trusted ? issue.message : `invalid value (schema "${vendor}"); the value is not shown` });
+        }
       } else {
         define(values, key, result.value);
       }

@@ -13,7 +13,7 @@ npm install @tupik/env
 
 ## Node, Bun
 
-Validate before `serve`: a bad environment throws one `EnvError` listing every problem (names only, never values).
+Validate before `serve`: a bad environment throws one `EnvError` listing every problem (names only, never values). Messages of schemas from other libraries are not shown, because they may quote the value they rejected: the issue names the variable and the schema's vendor instead.
 
 ```ts
 import { defineEnv, number, oneOf, secret, url } from '@tupik/env';

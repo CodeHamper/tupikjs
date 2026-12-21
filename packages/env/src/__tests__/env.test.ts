@@ -77,7 +77,7 @@ describe('defineEnv().parse', () => {
       { key: 'CACHE', message: 'missing KV namespace binding' },
       { key: 'PUBLIC_URL', message: 'must be a http: or https: URL' },
       { key: 'MODE', message: 'must be one of: development, production' },
-      { key: 'PORT', message: 'must be a port number' },
+      { key: 'PORT', message: 'invalid value (schema "fake"); the value is not shown' },
       { key: 'WORKERS', message: 'must be a number' },
     ]);
     expect(envError.message).toBe(
@@ -243,7 +243,7 @@ describe('field builders', () => {
     expect(result.ok ? [] : result.error.issues).toEqual([
       { key: 'A', message: 'the schema validates asynchronously; use a synchronous schema' },
       { key: 'B', message: 'the schema threw (Error)' },
-      { key: 'C.host', message: 'bad host' },
+      { key: 'C.host', message: 'invalid value (schema "fake"); the value is not shown' },
     ]);
   });
 });
