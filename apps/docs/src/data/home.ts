@@ -303,7 +303,7 @@ export const startSteps: readonly StartStep[] = [
       'The dev server starts with a public route and one behind login.',
       'O servidor de desenvolvimento sobe com uma rota pública e uma atrás de login.',
     ),
-    code: 'cd my-api && npm install && npm run dev',
+    code: 'cd my-api && pnpm install && pnpm dev',
     label: 'terminal',
   },
   {
