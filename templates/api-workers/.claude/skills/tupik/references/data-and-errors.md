@@ -37,7 +37,8 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
 
 - `'strip'` (default): fields the response schema does not declare are cut. The engine needs the schema's
   fields: a JSON Schema on the schema, Standard JSON Schema, `createApp({ schemaConverter })`, or
-  `classify(schema, classes, { fields: [...] })`. Without any of them nothing is cut (only `secret` fields).
+  `classify(schema, classes, { fields: [...] })`. Without any of them nothing is cut (only `secret` fields):
+  `dev: true` warns, and `tupik audit` reports `response-not-shaped`.
 - `'validate'`: also runs the schema on the response (synchronous schemas only) and sends its output.
 - `'off'`: sends what the handler returned (secret fields are still removed).
 
@@ -111,6 +112,9 @@ const projects = createModule('/projects').post('/', {
 export const app = createApp({ authenticate: (): User | null => null }).register(projects);
 ```
 
+- Every error body has a `code`. Validation, `access` and `ctx.fail` answer `application/problem+json`; an unknown
+  route, 405, 413, 415, invalid JSON, `HttpError` and 500 answer `{ code, message }` unless the app is created with
+  `errorFormat: 'problem'`.
 - `ctx.fail(code, detail?)` only accepts the codes in the route `errors` (type error otherwise) and answers
   RFC 9457 `application/problem+json` with `status`, `title`, `code` and the optional `type` and `detail`.
 - The typed client (`@tupik/client`) sees `error.code` as the union of those codes plus the access denials
