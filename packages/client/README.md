@@ -47,13 +47,19 @@ sends `retry: 3000` on connect no longer needs `reconnect.delayMs` to match.
 `streamSse` accepts CRLF, LF and a lone CR as line endings, and a CRLF split across two chunks counts as one break.
 
 `params` fills the `:name` and `*name` placeholders (a bare `*` takes the key `*`). A plain param is one encoded
-segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`, and so does
-a missing param. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
+segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`. A param with
+no value (missing, `undefined`, `null` or `''`, plain or wildcard) throws before any request is sent, with an error like
+`Missing route param: id (GET /users/:id): it is undefined. Pass a value for id in the params option.`, so no literal
+`:id` ever goes out. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
 
 Reconnect delays (`baseDelayMs`, `maxDelayMs`, `delayMs`, `maxAttempts`) must be numbers of 0 or more: NaN or a negative
 value throws a `RangeError` when the connection starts. Delays are at least 100 ms and at most the `setTimeout` maximum
 (`Infinity` is clamped). A listener that throws does not stop a reconnect: the error goes to
 `reportError`, or to `console.error` where it does not exist.
+
+WebSocket reconnects back off: each attempt doubles the delay from `baseDelayMs` up to `maxDelayMs`. The count starts over
+only after a connection has stayed open for 5 s. A server that accepts and closes at once therefore sees growing intervals,
+and `maxAttempts` counts those attempts too.
 
 ## Key API
 

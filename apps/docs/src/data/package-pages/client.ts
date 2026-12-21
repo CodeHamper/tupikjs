@@ -60,8 +60,8 @@ export const client: PackageLanding = {
         wide: true,
         title: l('Types from typeof app', 'Tipos do typeof app'),
         text: l(
-          'Paths, `:name` params, body, query and response `data` are inferred from the routes you registered. There is no build step and no file to regenerate.',
-          'Caminhos, params `:name`, body, query e `data` da resposta são inferidos das rotas que você registrou. Não há etapa de build nem arquivo para gerar de novo.',
+          'Paths, `:name` params, body, query and response `data` are inferred from the routes you registered. There is no build step and no file to regenerate. A param left without a value throws before the request, naming the param and the route.',
+          'Caminhos, params `:name`, body, query e `data` da resposta são inferidos das rotas que você registrou. Não há etapa de build nem arquivo para gerar de novo. Um param sem valor lança erro antes da requisição, com o nome do param e da rota.',
         ),
       },
       {
@@ -92,7 +92,7 @@ export const client: PackageLanding = {
         id: 'ws',
         icon: 'message-square',
         title: l('WebSocket helper', 'Helper de WebSocket'),
-        text: l('`createWebSocket` takes an injectable constructor and an optional reconnect, so it runs in tests and in any runtime.', 'O `createWebSocket` aceita um construtor injetável e reconexão opcional, então roda em testes e em qualquer runtime.'),
+        text: l('`createWebSocket` takes an injectable constructor and an optional reconnect, so it runs in tests and in any runtime. The reconnect delay doubles after each attempt, and the count starts over only after a connection has stayed open for 5 s.', 'O `createWebSocket` aceita um construtor injetável e reconexão opcional, então roda em testes e em qualquer runtime. O atraso da reconexão dobra a cada tentativa, e a contagem recomeça só depois que uma conexão ficou aberta por 5 s.'),
       },
       {
         id: 'in-process',
