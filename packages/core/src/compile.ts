@@ -68,19 +68,13 @@ export function compileRoute<TDeps extends Record<string, unknown>>(
   const { method, path, schema } = contract;
   const label = method + ' ' + path;
   const plan = planAccess(contract.access, label);
-  const handler = guardHandler(contract.handler, {
-    plan,
-    authenticate: settings.authenticate,
-    principalId: settings.principalId,
-    label,
-  });
+  const handler = guardHandler(contract.handler, { ...settings, plan, label });
   const run = createRunner<TDeps>(contract.middlewares, handler);
   const pipeline = promised(run);
   const unshaped: number[] = [];
   const shaper = compileResponseShaper(schema?.response, {
+    ...settings,
     mode: settings.response,
-    converter: settings.converter,
-    dev: settings.dev,
     label,
     onUnshaped: (status) => void unshaped.push(status),
   });

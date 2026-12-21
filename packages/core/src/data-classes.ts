@@ -342,8 +342,13 @@ function omitPath(value: unknown, path: readonly string[], at: number, hidden?: 
     const field = json[key];
     const next = last ? undefined : omitPath(field, path, at + 1);
     if (next === field) return value;
-    // JSON leaves out `undefined`; a copied `toJSON` would bring the original back.
-    if ('value' in (Object.getOwnPropertyDescriptor(json, key) ?? {})) return { ...json, [key]: next, toJSON: undefined };
+    if ('value' in (Object.getOwnPropertyDescriptor(json, key) ?? {})) {
+      const copy = { ...json, [key]: next };
+      if (last) delete copy[key];
+      // A copied `toJSON` would bring the original back.
+      if (typeof copy['toJSON'] === 'function') delete copy['toJSON'];
+      return copy;
+    }
     hidden = { value: field };
   }
   let changed = false;

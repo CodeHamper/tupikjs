@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
-import { classify } from '../data-classes.js';
+import { classify, compileResponseShaper } from '../data-classes.js';
 import type { ResponseMode } from '../data-classes.js';
 import { createModule } from '../module.js';
 import type { StandardSchemaV1 } from '../types.js';
@@ -33,11 +33,6 @@ class Entity {
   readonly #row = { id: 1, name: 'Ana', passwordHash: HASH };
   toJSON(): unknown {
     return { ...this.#row };
-  }
-}
-class NestedJson {
-  toJSON(): unknown {
-    return new Entity();
   }
 }
 class SelfJson {
@@ -163,6 +158,16 @@ describe('secret fields never leave the API, however the value serializes', () =
     expect(await (await send('off', 200, json, new Account())).json()).toEqual({ id: 1 });
     const inner = { type: 'object', properties: { keys: { type: 'object', properties: { signing: { type: 'string', 'x-data-class': 'secret' } } } } };
     expect(await (await send('off', 200, inner, new Account())).json()).toEqual({ id: 1, _keys: {} });
+  });
+
+  it('leaves no trace of the key and keeps the other values as they are', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const shape = compileResponseShaper({ 200: passthrough(USER) }, { mode: 'off', converter: undefined, dev: false, label: 'GET /' });
+    const render = (): string => 'x';
+    const at = new Date(0);
+    const out = shape?.({ id: 1, passwordHash: HASH, render, at, none: undefined }, 200) as Record<string, unknown>;
+    expect(Object.keys(out)).toEqual(['id', 'render', 'at', 'none']);
+    expect(out).toMatchObject({ render, at });
   });
 
   it('works for a field classified by path, without a JSON Schema', async () => {
