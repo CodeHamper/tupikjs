@@ -4,15 +4,19 @@ Tupik exists to make APIs harder to get wrong, so security reports get priority 
 
 ## Supported versions
 
-Tupik is published on npm on the 1.x line. The 17 core packages (`@tupik/*` and `create-tupik`) share one version,
-so a version number means the same thing for every core package; the 5 `@tupik/ui*` packages share another. Security fixes land in the latest `1.x` release; upgrade within
-the major to get them. Versions before 1.0 are not patched.
+Tupik has three version lines (see [CHANGELOG.md](CHANGELOG.md)). Security fixes are released as a patch on the latest
+minor of a line; older minors are not patched separately, so upgrade to the latest minor to receive them.
 
-| Version | Supported |
-| --- | --- |
-| latest `1.x` minor | yes |
-| `0.x` | no |
-| unreleased `main` | best effort |
+| Line | Packages | Supported |
+| --- | --- | --- |
+| `1.x` (core) | the 17 packages `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` and `create-tupik`; they share one version | latest `1.x` minor |
+| `0.x` (`@tupik/pages`) | `@tupik/pages`, its own line | latest `0.x` minor |
+| `0.x` (UI) | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and `@tupik/ui-blocks`; they share one version | latest `0.x` minor |
+| `0.x` (core, before 1.0.0) | the core packages at `0.2.x` and earlier | no |
+| unreleased `main` | | best effort |
+
+On `0.x`, a minor may change behaviour and types, and a caret range only follows patches (see the stability rules on
+[tupik.org/docs/support](https://tupik.org/docs/support/)). Read the changelog of a new minor before you move to it.
 
 ## Reporting a vulnerability
 
