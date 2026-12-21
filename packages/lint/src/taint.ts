@@ -51,10 +51,26 @@ export function boundNames(pattern: Node, out: string[] = []): string[] {
   return out;
 }
 
+/** A value a binding is given: its initializer or the right side of an assignment, with the scope it is written in. */
+interface Write {
+  readonly value: Node;
+  readonly ancestors: readonly Node[];
+}
+
 interface Binding {
   tainted: boolean;
+  /** Initializer of a `const`/`let`/`var` that declares an identifier. */
   init?: Node;
+  /** Every value the binding receives, in source order: the initializer, then each assignment (`=`, `+=`, ...). */
+  writes: Write[];
+  /** The value is not known from the code: parameter, destructuring, loop or catch variable. */
+  opaque: boolean;
+  /** Assigned after its declaration. */
+  reassigned: boolean;
 }
+
+/** Longest chain of bindings followed when a string is built from other strings. */
+const MAX_EXPANSION = 8;
 
 export interface TaintOptions {
   /** Calls whose result is safe for the sink of the rule (`escapeHtml(x)`, `basename(x)`). */
@@ -73,8 +89,20 @@ export interface Taint {
   isGuarded(node: Node, ancestors: readonly Node[]): boolean;
   /** Tainted and not guarded. */
   flows(node: Node | null | undefined, ancestors: readonly Node[]): boolean;
-  /** Initializer of the `const`/`let` an identifier refers to, when there is one. */
+  /**
+   * Initializer of the `const`/`let` an identifier refers to, when the binding is never reassigned. A reassigned
+   * binding has no single literal value, so `undefined` for it.
+   */
   initOf(node: Node, ancestors: readonly Node[]): Node | undefined;
+  /**
+   * The string an expression builds, in order: static text and dynamic expressions. Identifiers bound to strings
+   * are replaced by the strings they were given (every write, in order), so `const s = 'a'; s + x` gives text and `x`.
+   * `undefined` when the node is not a string build and no string value reaches it. Each expression part carries the
+   * scope it was written in.
+   */
+  textParts(node: Node, ancestors: readonly Node[]): StringPart[] | undefined;
+  /** Whether the string value of `node` is fixed in the code: literal text only, or identifiers bound to such text. */
+  isConstantText(node: Node, ancestors: readonly Node[]): boolean;
 }
 
 /** `.replace(/[^a-z0-9]/g, '')`: keeps an allow-list of characters, so the result is no longer free text. */
@@ -121,12 +149,16 @@ export function createTaint(program: Program, routes: readonly RouteInfo[], opti
     return roots.has(segments[0] ?? '') && segments.slice(1).every((segment) => segment === 'req' || segment === 'request' || segment === 'raw');
   };
 
-  const declare = (scope: Node, name: string, tainted: boolean, init?: Node): void => {
+  const declare = (scope: Node, name: string, tainted: boolean, write?: Write, opaque = false): void => {
     let names = scopes.get(scope);
     if (!names) scopes.set(scope, (names = new Map()));
     let binding = names.get(name);
-    if (!binding) names.set(name, (binding = { tainted: false }));
-    if (init && !binding.init) binding.init = init;
+    if (!binding) names.set(name, (binding = { tainted: false, writes: [], opaque: false, reassigned: false }));
+    if (write && !binding.writes.some((known) => known.value === write.value)) {
+      if (binding.writes.length === 0) binding.init = write.value;
+      binding.writes.push(write);
+    }
+    if (opaque) binding.opaque = true;
     if (tainted && !binding.tainted) {
       binding.tainted = true;
       changed = true;
@@ -213,26 +245,32 @@ export function createTaint(program: Program, routes: readonly RouteInfo[], opti
           if (index === 0 && param.type === 'ObjectPattern') {
             for (const property of param.properties) {
               const fromRequest = property.type === 'Property' && REQUEST_KEYS.has(keyName(property.key) ?? '');
-              for (const name of boundNames(property.type === 'RestElement' ? property.argument : property.value)) declare(node, name, fromRequest);
+              for (const name of boundNames(property.type === 'RestElement' ? property.argument : property.value)) declare(node, name, fromRequest, undefined, true);
             }
             return;
           }
-          for (const name of boundNames(param)) declare(node, name, index === 0 && fromTaintedList);
+          for (const name of boundNames(param)) declare(node, name, index === 0 && fromTaintedList, undefined, true);
         });
       } else if (node.type === 'VariableDeclarator') {
         const isTainted = tainted(node.init, chain);
-        for (const name of boundNames(node.id)) declare(chain[0] ?? program, name, isTainted, node.id.type === 'Identifier' ? (node.init ?? undefined) : undefined);
-      } else if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier' && tainted(node.right, chain)) {
+        const scope = chain[0] ?? program;
+        if (node.id.type === 'Identifier') declare(scope, node.id.name, isTainted, node.init ? { value: node.init, ancestors: [...ancestors] } : undefined);
+        else for (const name of boundNames(node.id)) declare(scope, name, isTainted, undefined, true);
+      } else if (node.type === 'AssignmentExpression' && node.left.type === 'Identifier') {
         const binding = lookup(node.left.name, chain);
-        if (binding && !binding.tainted) {
-          binding.tainted = true;
-          changed = true;
+        if (binding) {
+          binding.reassigned = true;
+          if (!binding.writes.some((known) => known.value === node.right)) binding.writes.push({ value: node.right, ancestors: [...ancestors] });
+          if (!binding.tainted && tainted(node.right, chain)) {
+            binding.tainted = true;
+            changed = true;
+          }
         }
       } else if ((node.type === 'ForInStatement' || node.type === 'ForOfStatement') && tainted(node.right, chain)) {
         const names = node.left.type === 'VariableDeclaration' ? node.left.declarations.flatMap((d) => boundNames(d.id)) : boundNames(node.left);
-        for (const name of names) declare(chain[0] ?? program, name, true);
+        for (const name of names) declare(chain[0] ?? program, name, true, undefined, true);
       } else if (node.type === 'CatchClause' && node.param) {
-        for (const name of boundNames(node.param)) declare(chain[0] ?? program, name, false);
+        for (const name of boundNames(node.param)) declare(chain[0] ?? program, name, false, undefined, true);
       }
     });
   } while (changed);
@@ -322,38 +360,105 @@ export function createTaint(program: Program, routes: readonly RouteInfo[], opti
     });
   };
 
+  /** Parts of the string bound to an identifier, or `undefined` when the identifier has no known writes. */
+  const expandIdentifier = (node: Node, ancestors: readonly Node[], depth: number, seen: ReadonlySet<Binding>, site: Node): Expansion | undefined => {
+    const target = unwrap(node);
+    if (target.type !== 'Identifier' || depth > MAX_EXPANSION) return undefined;
+    const binding = lookup(target.name, chainOf(ancestors));
+    if (!binding || binding.opaque || binding.writes.length === 0 || seen.has(binding)) return undefined;
+    const path = new Set([...seen, binding]);
+    const expansion: Expansion = { parts: [], build: false };
+    for (const write of binding.writes) {
+      const part = textPartsOf(write.value, write.ancestors, depth + 1, path, site);
+      expansion.parts.push(...part.parts);
+      expansion.build ||= part.build;
+    }
+    return expansion;
+  };
+
+  /** Parts of one written value; `build` tells whether it is a string build (or holds one), not a plain value. */
+  const textPartsOf = (node: Node, ancestors: readonly Node[], depth: number, seen: ReadonlySet<Binding>, site: Node): Expansion => {
+    let build = false;
+    const leaf = (sub: Node): StringPart[] => {
+      const inner = expandIdentifier(sub, ancestors, depth, seen, site);
+      if (inner) {
+        build ||= inner.build;
+        return inner.parts;
+      }
+      return [{ expression: sub, ancestors, via: site }];
+    };
+    const direct = stringParts(node, false, leaf);
+    if (direct) return { parts: direct, build: true };
+    return { parts: leaf(node), build };
+  };
+
+  const textParts = (node: Node, ancestors: readonly Node[]): StringPart[] | undefined => {
+    const leaf = (sub: Node): StringPart[] => expandIdentifier(sub, ancestors, 0, new Set(), sub)?.parts ?? [{ expression: sub, ancestors }];
+    const built = stringParts(node, false, leaf);
+    if (built) return built;
+    const bound = expandIdentifier(node, ancestors, 0, new Set(), node);
+    return bound?.build ? bound.parts : undefined;
+  };
+
+  const isConstantText = (node: Node, ancestors: readonly Node[]): boolean => {
+    const parts = textParts(node, ancestors);
+    return parts !== undefined && parts.every((part) => 'text' in part || unwrap(part.expression).type === 'Literal');
+  };
+
   return {
     isTainted: (node, ancestors) => tainted(node, chainOf(ancestors)),
     isGuarded,
     flows: (node, ancestors) => node !== null && node !== undefined && tainted(node, chainOf(ancestors)) && !isGuarded(node, ancestors),
     initOf: (node, ancestors) => {
       const target = unwrap(node);
-      return target.type === 'Identifier' ? lookup(target.name, chainOf(ancestors))?.init : undefined;
+      if (target.type !== 'Identifier') return undefined;
+      const binding = lookup(target.name, chainOf(ancestors));
+      return binding && !binding.reassigned ? binding.init : undefined;
     },
+    textParts,
+    isConstantText,
   };
 }
 
 /** Pieces of a string built with a template or `+`: static text and dynamic expressions, in order. */
-export type StringPart = { readonly text: string } | { readonly expression: Node };
+export type StringPart =
+  | { readonly text: string }
+  | {
+      readonly expression: Node;
+      /** Scope the expression was written in, when it was reached through a binding. */
+      readonly ancestors?: readonly Node[];
+      /** The identifier at the use site this value came from (`sort` for `const sort = ctx.query.sort`). */
+      readonly via?: Node;
+    };
 
-/** Flattens `` `a${b}c` `` and `'a' + b + 'c'`; `undefined` when `node` is not a string build. */
-export function stringParts(node: Node, anyAddition = false): StringPart[] | undefined {
+/** Parts of a value and whether they come from a string build (`build`) rather than a plain value. */
+interface Expansion {
+  parts: StringPart[];
+  build: boolean;
+}
+
+/**
+ * Flattens `` `a${b}c` `` and `'a' + b + 'c'`; `undefined` when `node` is not a string build. `leaf` resolves the
+ * operands that are not text themselves (identifiers bound to strings); by default each one is an expression part.
+ */
+export function stringParts(node: Node, anyAddition = false, leaf?: (operand: Node) => StringPart[]): StringPart[] | undefined {
   const target = unwrap(node);
   const text = stringValue(target);
   if (text !== undefined) return [{ text }];
+  const operand = (sub: Node): StringPart[] => stringParts(sub, anyAddition, leaf) ?? leaf?.(sub) ?? [{ expression: sub }];
   if (target.type === 'TemplateLiteral') {
     const parts: StringPart[] = [];
     target.quasis.forEach((quasi, index) => {
       const value = quasi.value.cooked ?? quasi.value.raw;
       if (value !== '') parts.push({ text: value });
       const expression = target.expressions[index];
-      if (expression) parts.push(...(stringParts(expression, anyAddition) ?? [{ expression }]));
+      if (expression) parts.push(...operand(expression));
     });
     return parts;
   }
   if (target.type === 'BinaryExpression' && target.operator === '+') {
-    const left = stringParts(target.left, anyAddition) ?? [{ expression: target.left }];
-    const right = stringParts(target.right, anyAddition) ?? [{ expression: target.right }];
+    const left = operand(target.left);
+    const right = operand(target.right);
     // `a + b` of two non-strings is arithmetic, not a string build.
     if (!anyAddition && left.every((part) => 'expression' in part) && right.every((part) => 'expression' in part) && !isStringy(target.left) && !isStringy(target.right)) return undefined;
     return [...left, ...right];

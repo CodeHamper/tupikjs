@@ -1,7 +1,6 @@
 import type { Node } from 'oxc-parser';
 import { calledMethod, calleeObject, isCall, stringValue, unwrap, walk } from '../ast.js';
 import { callName, createTaint, stringParts } from '../taint.js';
-import type { Taint } from '../taint.js';
 import type { RuleDefinition } from '../types.js';
 
 /** Calls that take SQL text: drivers, query builders' raw escapes and the unsafe variants of ORMs. */
@@ -30,26 +29,19 @@ function isPlaceholderList(node: Node): boolean {
   return head !== undefined && 'text' in head && /^[?$:@]/.test(head.text);
 }
 
-/** A value the code fixed: a literal, a constant, a number or a placeholder list. */
-function isFixed(node: Node, ancestors: readonly Node[], taint: Taint): boolean {
+/**
+ * A value the code fixed: a literal, a constant, a number or a placeholder list. Identifiers bound to strings are
+ * expanded before this is asked (see `textParts`), so an identifier left here has no known value.
+ */
+function isFixed(node: Node): boolean {
   const target = unwrap(node);
   if (target.type === 'Literal') return true;
   if (isPlaceholderList(target)) return true;
-  if (target.type === 'Identifier') {
-    if (CONSTANT_NAME.test(target.name)) return true;
-    const init = taint.initOf(target, ancestors);
-    return init !== undefined && unwrap(init) !== target && isFixedInit(init, ancestors, taint);
-  }
+  if (target.type === 'Identifier') return CONSTANT_NAME.test(target.name);
   if (target.type === 'MemberExpression' && !target.computed && target.property.type === 'Identifier') return target.property.name === 'length' || CONSTANT_NAME.test(target.property.name);
-  if (target.type === 'ConditionalExpression') return isFixed(target.consequent, ancestors, taint) && isFixed(target.alternate, ancestors, taint);
+  if (target.type === 'ConditionalExpression') return isFixed(target.consequent) && isFixed(target.alternate);
   if (isCall(target)) return ['Number', 'parseInt', 'parseFloat', 'BigInt'].includes(callName(target) ?? '');
   return false;
-}
-
-function isFixedInit(init: Node, ancestors: readonly Node[], taint: Taint): boolean {
-  const parts = stringParts(init);
-  if (parts) return parts.every((part) => 'text' in part || isFixed(part.expression, ancestors, taint));
-  return isFixed(init, ancestors, taint);
 }
 
 /** Text that ends where an identifier goes (`FROM `, `INSERT INTO `, `JOIN "`): a table name cannot be a bound parameter. */
@@ -71,10 +63,8 @@ export const noSqlInjection: RuleDefinition = {
       const method = callName(node);
       const [first] = node.arguments;
       if (method === undefined || !first || first.type === 'SpreadElement' || !SQL_METHODS.has(method)) return;
-      // The SQL may sit in a `const sql = ...` of the same function.
-      const init = taint.initOf(first, ancestors);
-      const built = init && stringParts(init) ? init : first;
-      const parts = stringParts(built);
+      // The SQL may be a string build, or a `const`/`let` holding one, including values added later with `+=`.
+      const parts = taint.textParts(first, ancestors);
       if (!parts) {
         if (RAW_METHODS.has(method) && taint.flows(first, ancestors)) report(first, `Request data passed to \`${method}\` runs as SQL. ${FIX}`);
         return;
@@ -92,11 +82,13 @@ export const noSqlInjection: RuleDefinition = {
         const inIdentifierSlot = IDENTIFIER_SLOT.test(before) || (after !== undefined && 'text' in after && /^["`\]]?\.[A-Za-z_"`[]/.test(after.text));
         before += '?';
         if (reported.has(part.expression)) continue;
-        if (taint.isTainted(part.expression, ancestors)) {
-          if (taint.isGuarded(part.expression, ancestors)) continue;
+        // A value read through a variable is checked where the variable is used: a guard on the variable covers it.
+        const at = part.ancestors ?? ancestors;
+        if (taint.isTainted(part.expression, at)) {
+          if (taint.isGuarded(part.via ?? part.expression, ancestors)) continue;
           reported.add(part.expression);
           report(part.expression, `Request data interpolated into SQL text: the client can rewrite the statement (SQL injection). ${FIX}`);
-        } else if (!inIdentifierSlot && !isFixed(part.expression, ancestors, taint)) {
+        } else if (!inIdentifierSlot && !isFixed(part.expression)) {
           reported.add(part.expression);
           report(part.expression, `Value interpolated into SQL text: if any caller passes user input, it rewrites the statement (SQL injection). ${FIX}`);
         }
