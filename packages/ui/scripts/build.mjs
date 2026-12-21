@@ -274,7 +274,7 @@ function buildUtilities(cfg) {
   for (const k of ['canvas', 'surface', 'surface-2', 'surface-3', 'primary', 'primary-soft', 'inverse', 'success', 'success-soft', 'warning', 'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft']) {
     add(`bg-${k}`, `background-color:var(--tk-${k})`, H);
   }
-  for (const [k, v] of [['fg', 'fg'], ['muted', 'fg-muted'], ['subtle', 'fg-subtle'], ['primary', 'primary'], ['on-primary', 'on-primary'], ['on-inverse', 'on-inverse'], ['success', 'success'], ['warning', 'warning-fg'], ['danger', 'danger'], ['info', 'info']]) {
+  for (const [k, v] of [['fg', 'fg'], ['muted', 'fg-muted'], ['subtle', 'fg-subtle'], ['primary', 'primary'], ['on-primary', 'on-primary'], ['on-inverse', 'on-inverse'], ['success', 'success-fg'], ['warning', 'warning-fg'], ['danger', 'danger'], ['info', 'info-fg']]) {
     add(`text-${k}`, `color:var(--tk-${v})`, H);
   }
   for (const [k, v] of [['subtle', 'border'], ['strong', 'border-strong'], ['primary', 'primary'], ['danger', 'danger']]) add(`border-${k}`, `border-color:var(--tk-${v})`, H);

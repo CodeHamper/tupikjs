@@ -77,7 +77,7 @@
 .btn-danger {
   --btn-bg: var(--tk-danger);
   --btn-bg-hover: color-mix(in oklch, var(--tk-danger), black 12%);
-  --btn-fg: oklch(1 0 0);
+  --btn-fg: var(--tk-on-danger);
   --btn-border: transparent;
 }
 .btn-inverse {

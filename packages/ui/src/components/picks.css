@@ -100,7 +100,7 @@
 button.chip { cursor: pointer; }
 button.chip:hover { border-color: var(--tk-border-strong); background: var(--tk-surface-3); }
 .chip[aria-pressed="true"] {
-  color: var(--tk-primary);
+  color: var(--tk-primary-soft-fg);
   background: var(--tk-primary-soft);
   border-color: color-mix(in oklch, var(--tk-primary) 45%, transparent);
 }

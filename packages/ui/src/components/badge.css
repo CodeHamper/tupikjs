@@ -50,7 +50,7 @@
   padding-inline: 0.25rem;
   font-size: 0.65rem;
   font-weight: 700;
-  color: oklch(1 0 0);
+  color: var(--tk-on-danger);
   background: var(--tk-danger);
   border: 2px solid var(--tk-surface);
   border-radius: var(--tk-radius-full);

@@ -22,7 +22,7 @@
 .alert-title + * { margin-top: 0.125rem; }
 .alert-body { color: color-mix(in oklch, var(--alert-fg) 85%, transparent); }
 .alert-actions { display: flex; gap: 1rem; margin-top: 0.625rem; font-weight: 600; }
-.alert-actions :is(a, button) { color: var(--alert-accent); text-decoration: none; }
+.alert-actions :is(a, button) { color: var(--alert-fg); text-decoration: none; }
 .alert-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 0.2em; }
 
 .alert-info { --alert-bg: var(--tk-info-soft); --alert-fg: var(--tk-info-fg); --alert-accent: var(--tk-info); --alert-border: color-mix(in oklch, var(--tk-info) 22%, transparent); }

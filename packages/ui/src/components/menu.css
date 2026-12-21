@@ -43,11 +43,13 @@
   border-radius: var(--tk-radius-md);
   cursor: pointer;
 }
-.menu-item:hover, .menu-item:focus-visible { background: var(--tk-surface-2); outline: none; }
+.menu-item:hover { background: var(--tk-surface-2); }
+/* Foco: contorno sólido (a cor do contorno é trocada pelo sistema no modo de cores forçadas, por isso o contorno, e não só o fundo). */
+.menu-item:focus-visible { background: var(--tk-surface-2); outline: 2px solid var(--tk-ring); outline-offset: -2px; }
 .menu-item > svg { width: 1rem; height: 1rem; color: var(--tk-fg-subtle); }
 .menu-item kbd { margin-left: auto; font-size: 0.7rem; color: var(--tk-fg-subtle); background: transparent; border: 0; }
 .menu-item:disabled, .menu-item[aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
-.menu-item-danger { color: var(--tk-danger); }
+.menu-item-danger { color: var(--tk-danger-fg); }
 .menu-item-danger > svg { color: currentColor; }
 .menu-item-danger:hover { background: var(--tk-danger-soft); }
 .menu-label { padding: 0.5rem 0.625rem 0.25rem; font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }

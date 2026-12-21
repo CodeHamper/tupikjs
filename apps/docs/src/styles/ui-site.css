@@ -143,13 +143,14 @@
   --tk-border-strong: var(--tk-neutral-500);
   --tk-fg: var(--tk-neutral-950);
   --tk-fg-muted: var(--tk-neutral-600);
-  --tk-fg-subtle: var(--tk-neutral-500);
+  --tk-fg-subtle: color-mix(in oklch, var(--tk-neutral-500) 70%, var(--tk-neutral-600));
   --tk-primary: var(--tk-brand-700);
   --tk-primary-hover: var(--tk-brand-800);
   --tk-primary-soft: var(--tk-brand-50);
   --tk-primary-soft-fg: var(--tk-brand-700);
   --tk-on-primary: oklch(1 0 0);
-  --tk-ring: var(--tk-brand-500);
+  --tk-on-danger: oklch(1 0 0);
+  --tk-ring: var(--tk-brand-600);
   --tk-inverse: var(--tk-neutral-950);
   --tk-on-inverse: var(--tk-neutral-50);
   --tk-success: var(--tk-success-600);
@@ -196,7 +197,7 @@
   --tk-surface: oklch(0.195 0.03 var(--tk-neutral-h));
   --tk-surface-2: oklch(0.235 0.032 var(--tk-neutral-h));
   --tk-border: oklch(1 0 0 / 0.08);
-  --tk-border-strong: oklch(1 0 0 / 0.15);
+  --tk-border-strong: var(--tk-neutral-500);
   --tk-fg: var(--tk-neutral-50);
   --tk-fg-muted: var(--tk-neutral-400);
   background: oklch(0.15 0.028 var(--tk-neutral-h));
