@@ -1,3 +1,4 @@
+import { getRouteMeta, withTags } from '@tupik/core';
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { readRawBody } from './body.js';
 import { concatBytes, fromBase64, sha256Hex, toBase64, utf8 } from './crypto.js';
@@ -14,8 +15,14 @@ export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Reco
   /**
    * Who is calling (user id, API key owner): keys never collide across principals.
    * May be async, e.g. `async (ctx) => (await ctx.getPrincipal())?.id`.
+   *
+   * Without it, every caller shares the keys: a second caller who sends the same key and body gets the first
+   * caller's response. Routes behind it carry the `idempotency-without-principal` tag (`tupik audit` reads it),
+   * and a request on an authenticated route warns once. Pass `principal: false` to state that sharing is
+   * deliberate: the tag and the warning go away and nothing else changes. A future major will require one of the
+   * two.
    */
-  principal?: (ctx: IdempotencyContext<TDeps>) => Awaitable<string | undefined>;
+  principal?: ((ctx: IdempotencyContext<TDeps>) => Awaitable<string | undefined>) | false;
   /** Request header that carries the key, matched case-insensitively. Default `Idempotency-Key`. */
   header?: string;
   /** How long a response is replayed. Default 24 h. */
@@ -43,6 +50,8 @@ interface Done {
 
 type Entry = Pending | Done;
 
+/** Route tag set when `idempotency()` has no `principal` (keys shared by every caller). */
+export const IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG = 'idempotency-without-principal';
 const DEFAULT_HEADER = 'Idempotency-Key';
 /** A header field name (RFC 9110 token). */
 const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -76,11 +85,18 @@ function replay(entry: Done): Response {
  * IDEMPOTENCY_KEY_REUSED`; a retry while the first is still running answers
  * `409 IDEMPOTENCY_IN_PROGRESS`. Errors (thrown or 5xx) are not stored, so
  * the client can retry. Streams (`text/event-stream`) are never stored.
+ *
+ * Keys are scoped by `principal`. Without one, callers share keys (see
+ * `IdempotencyOptions.principal`).
  */
 export function idempotency<TDeps extends Record<string, unknown> = Record<string, unknown>>(
   options: IdempotencyOptions<TDeps>,
 ): MiddlewareHandler<TDeps> {
-  const { store, principal } = options;
+  const { store } = options;
+  const principal = options.principal === false ? undefined : options.principal;
+  const sharedOnPurpose = options.principal === false;
+  // One warning per route: the meta object is built once per route at registration.
+  const warned = new WeakSet<object>();
   if (typeof store?.add !== 'function') throw new TypeError('idempotency: store is required');
   const ttlMs = optionalNumber('idempotency', 'ttlMs', options.ttlMs, 86_400_000);
   const maxBytes = optionalNumber('idempotency', 'maxBytes', options.maxBytes, 1_048_576);
@@ -89,7 +105,7 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
   if (typeof header !== 'string' || !HEADER_NAME.test(header)) throw new TypeError('idempotency: header must be a header name');
   const methods = new Set((options.methods ?? DEFAULT_METHODS).map((method) => method.toUpperCase()));
 
-  return async (ctx, next) => {
+  const middleware: MiddlewareHandler<TDeps> = async (ctx, next) => {
     const method = ctx.req.method.toUpperCase();
     if (!methods.has(method)) return next();
     const key = ctx.req.headers.get(header);
@@ -97,6 +113,15 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
       return required ? problem(400, 'IDEMPOTENCY_KEY_REQUIRED', header + ' header is required') : next();
     }
     if (!KEY.test(key)) return problem(400, 'IDEMPOTENCY_KEY_INVALID', header + ' must be 1-255 visible ASCII characters');
+    const route = getRouteMeta(ctx);
+    if (principal === undefined && !sharedOnPurpose && route?.auth === 'required' && !warned.has(route)) {
+      warned.add(route);
+      console.warn(
+        `idempotency: ${method} ${new URL(ctx.req.url).pathname} is authenticated but idempotency() has no principal, ` +
+          'so every caller shares its keys. Pass principal: (ctx) => ctx.getPrincipal() (for example, the user id), ' +
+          'or principal: false if sharing is deliberate.',
+      );
+    }
     const body = await readRawBody(ctx, maxBytes);
     if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
 
@@ -141,4 +166,5 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
     await store.set(storeKey, done, ttlMs, context);
     return response;
   };
+  return principal === undefined && !sharedOnPurpose ? withTags(middleware, IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG) : middleware;
 }
