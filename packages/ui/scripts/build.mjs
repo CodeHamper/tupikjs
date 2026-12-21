@@ -11,6 +11,7 @@ import { readFile, writeFile, mkdir, watch } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { transform } from 'esbuild';
 import { minify } from '../../../scripts/css-minify.mjs';
 import { loadManifest, manifestJson } from './manifest.mjs';
 
@@ -19,10 +20,27 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 
 // Ordem importa: o que vem depois ganha no empate dentro da mesma camada.
 // Sem 'marketing' (Task 7): os padrões de herói/preços/rodapé vivem só no @tupik/ui-blocks (blocks.css).
-const COMPONENTS = [
+export const COMPONENTS = [
   'button', 'forms', 'fields', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
   'menu', 'modal', 'table', 'data', 'feedback', 'content', 'chat', 'app-shell', 'effects',
 ];
+
+// Entradas por grupo (dist/css/<nome>.css e .min.css, exportadas como @tupik/ui/css/<nome>). Cada uma declara a ordem
+// das camadas. Só a base traz os tokens: os outros grupos leem --tk-* e precisam dela importada antes (ou a entrada inteira).
+// Cada componente de COMPONENTS entra em exatamente um grupo (o teste confere).
+export const CSS_GROUPS = {
+  base: { tokens: true, sources: ['base', 'layout'] },
+  actions: { components: ['button', 'badge', 'alert', 'avatar', 'card'] },
+  forms: { components: ['forms', 'fields', 'picks', 'upload'] },
+  navigation: { components: ['navigation', 'tabs', 'menu', 'app-shell'] },
+  overlays: { components: ['modal', 'feedback'] },
+  data: { components: ['table', 'data', 'content'] },
+  chat: { components: ['chat'] },
+  effects: { components: ['effects'] },
+  utilities: { utilities: true },
+};
+
+const LAYER_ORDER = 'tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities';
 
 // dist/ui.js: o ui.js (marca .tk-js e cuida do básico) e, dentro de uma só função, os scripts dos campos
 // especiais, que dividem as constantes do field-helpers.js (import/export saem no bundle). A ordem importa: fields-init.js liga tudo no fim.
@@ -391,23 +409,26 @@ function componentClasses(css) {
   return [...found].sort();
 }
 
-/** Monta o CSS completo; não grava nada. */
+const banner = (detail = '') =>
+  `/*! Tupik UI v${pkg.version} | MIT | camadas: tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities${detail} */\n`;
+
+/** Monta o CSS completo e o de cada grupo; não grava nada. */
 export async function buildUi() {
   const cfg = await loadConfig();
   const read = (p) => readFile(path.join(root, 'src', p), 'utf8');
 
   const base = await read('base.css');
   const layout = await read('layout.css');
-  const components = (await Promise.all(COMPONENTS.map((c) => read(`components/${c}.css`)))).join('\n');
+  const sources = Object.fromEntries(await Promise.all(COMPONENTS.map(async (c) => [c, await read(`components/${c}.css`)])));
+  const components = COMPONENTS.map((c) => sources[c]).join('\n');
   const utilities = buildUtilities(cfg);
 
-  const banner = `/*! Tupik UI v${pkg.version} | MIT | camadas: tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities */\n`;
   // Só a camada de tokens, para quem consome os --tk-* sem o framework inteiro (ex.: o site principal).
   const tokens = buildTokens(cfg);
   const css = [
-    banner,
+    banner(),
     // tk.motion fica reservada para o @tupik/ui-motion: declarada aqui para os utilitários sempre ganharem dela.
-    '@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;\n',
+    `@layer ${LAYER_ORDER};\n`,
     tokens,
     `@layer tk.base {\n${base}\n}\n`,
     `@layer tk.layout {\n${layout}\n}\n`,
@@ -415,10 +436,26 @@ export async function buildUi() {
     utilities.css,
   ].join('\n');
 
+  const groups = {};
+  for (const [name, group] of Object.entries(CSS_GROUPS)) {
+    const parts = [banner(` | grupo ${name}`), `@layer ${LAYER_ORDER};\n`];
+    if (group.tokens) parts.push(tokens);
+    if (group.sources) {
+      parts.push(`@layer tk.base {\n${base}\n}\n`, `@layer tk.layout {\n${layout}\n}\n`);
+    }
+    if (group.components) {
+      const own = COMPONENTS.filter((c) => group.components.includes(c)).map((c) => sources[c]).join('\n');
+      parts.push(`@layer tk.components {\n${own}\n}\n`);
+    }
+    if (group.utilities) parts.push(utilities.css);
+    const text = parts.join('\n');
+    groups[name] = { css: text, min: minify(text) };
+  }
+
   const min = minify(css);
   const compClasses = componentClasses(`${layout}\n${components}`);
   const classesTxt = `# @tupik/ui v${pkg.version}: todas as classes válidas (gerado pelo build).\n# Componentes e layout\n${compClasses.join('\n')}\n# Utilitários\n${utilities.classes.join('\n')}\n`;
-  return { css, min, tokens, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, utilityCount: utilities.count };
+  return { css, min, tokens, groups, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, utilityCount: utilities.count };
 }
 
 /** O manifesto (dist/manifest.json): tokens, componentes e links, conferidos contra o CSS e o JS do pacote. */
@@ -435,15 +472,32 @@ export async function buildScript() {
   return `${await read('ui.js')}\n(() => {\n${fields.join('\n')}\n})();\n`;
 }
 
+/**
+ * The script without whitespace or comments, for dist/ui.min.js. Only syntax and whitespace change: identifiers stay
+ * as they are, because the script is a classic script whose top-level names are part of its behaviour. The licence
+ * comment is kept.
+ */
+export async function minifyScript(source) {
+  const { code } = await transform(source, { minifySyntax: true, minifyWhitespace: true, minifyIdentifiers: false, legalComments: 'inline' });
+  return code;
+}
+
 async function build() {
   const t0 = performance.now();
-  const { css, min, tokens, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
+  const { css, min, tokens, groups, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
   const dist = path.join(root, 'dist');
   await mkdir(dist, { recursive: true });
   await writeFile(path.join(dist, 'tokens.css'), tokens);
   await writeFile(path.join(dist, 'ui.css'), css);
   await writeFile(path.join(dist, 'ui.min.css'), min);
-  await writeFile(path.join(dist, 'ui.js'), await buildScript());
+  const script = await buildScript();
+  await writeFile(path.join(dist, 'ui.js'), script);
+  await writeFile(path.join(dist, 'ui.min.js'), await minifyScript(script));
+  await mkdir(path.join(dist, 'css'), { recursive: true });
+  for (const [name, group] of Object.entries(groups)) {
+    await writeFile(path.join(dist, 'css', `${name}.css`), group.css);
+    await writeFile(path.join(dist, 'css', `${name}.min.css`), group.min);
+  }
   await writeFile(path.join(dist, 'classes.txt'), classesTxt);
   await writeFile(path.join(dist, 'manifest.json'), manifestJson(await buildManifestFile(tokens)));
 
