@@ -17,6 +17,11 @@ export interface RouteMeta {
   readonly errors: readonly ErrorDefinition[];
   /** Free-form marks: route `tags` plus the `meta.tags` of its middleware (e.g. `'rate-limited'`). */
   readonly tags: ReadonlySet<string>;
+  /**
+   * Declared response statuses whose schema exposes no field list (an opaque Standard Schema without
+   * `schemaConverter` or `classify`'s `fields`), so `'strip'` cannot cut undeclared fields there. Absent when none.
+   */
+  readonly unshaped?: readonly number[];
 }
 
 /** Meta of a declared (not yet registered) route: the access rule may still be missing. */
@@ -58,11 +63,7 @@ export function collectTags(middlewares: readonly { readonly meta?: { readonly t
 
 /** Every route of `app` with its meta (app-level middleware tags included). */
 export function inspectRoutes<TDeps extends Record<string, unknown>>(app: { readonly routes: readonly CompiledRoute<TDeps>[] }): RouteInfo[] {
-  return app.routes.map((route) =>
-    route.schema === undefined
-      ? { method: route.method, path: route.path, meta: route.meta }
-      : { method: route.method, path: route.path, schema: route.schema, meta: route.meta },
-  );
+  return app.routes.map(({ method, path, schema, meta }) => ({ method, path, meta, ...(schema !== undefined && { schema }) }));
 }
 
 /**

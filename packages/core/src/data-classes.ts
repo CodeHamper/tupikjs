@@ -66,7 +66,8 @@ const marks = new WeakMap<object, DataClass>();
 const registry = new WeakMap<object, Classification>();
 
 type Node = Record<string, unknown>;
-const isNode = (value: unknown): value is Node => (typeof value === 'object' || typeof value === 'function') && value !== null;
+const isObject = (value: unknown): value is Node => typeof value === 'object' && value !== null;
+const isNode = (value: unknown): value is Node => isObject(value) || typeof value === 'function';
 /** Named object fields (Zod `shape`, Valibot `entries`, JSON Schema `properties`): each key is a path segment. */
 const FIELD_KEYS = ['shape', 'entries', 'properties'] as const;
 /**
@@ -102,7 +103,7 @@ const TRANSPARENT_CHILDREN = [
 ] as const;
 /** The path segment of a dictionary child (any key of a record or map). */
 const ANY_KEY = '*';
-const anyPath = (path: string): string => (path === '' ? ANY_KEY : path + '.' + ANY_KEY);
+const joinPath = (path: string, name: string): string => (path === '' ? name : path + '.' + name);
 
 /**
  * Deepest nesting `walk` follows. A schema deeper than this is refused instead
@@ -136,11 +137,11 @@ function walk(
   const child = (value: unknown, at: string, childRoot = root): void => walk(value, at, visit, childRoot, stack, depth + 1);
   for (const key of FIELD_KEYS) {
     const fields = source[key];
-    if (isNode(fields)) for (const name in fields) child(fields[name], path === '' ? name : path + '.' + name);
+    if (isNode(fields)) for (const name in fields) child(fields[name], joinPath(path, name));
   }
-  for (const key of ANY_KEY_CHILDREN) for (const item of [source[key]].flat()) child(item, anyPath(path));
+  for (const key of ANY_KEY_CHILDREN) for (const item of [source[key]].flat()) child(item, joinPath(path, ANY_KEY));
   const patterns = source[PATTERN_CHILDREN];
-  if (isNode(patterns)) for (const name in patterns) child(patterns[name], anyPath(path));
+  if (isNode(patterns)) for (const name in patterns) child(patterns[name], joinPath(path, ANY_KEY));
   for (const key of TRANSPARENT_CHILDREN) {
     for (const item of [source[key]].flat()) child(item, path, key === 'jsonSchema' ? item : root);
   }
@@ -206,7 +207,7 @@ export function schemaDataClasses(schema: StandardSchemaV1): ClassPaths {
     const own = marks.get(node) ?? node['x-data-class'];
     if (CLASSES.includes(own)) add(own, path);
     for (const [dataClass, paths] of Object.entries(registry.get(node)?.classes ?? {})) {
-      for (const kept of paths) add(dataClass, path === '' ? kept : path + '.' + kept);
+      for (const kept of paths) add(dataClass, joinPath(path, kept));
     }
   });
   return found;
@@ -259,7 +260,7 @@ function allow(keys: FieldKeys, path: string, names: readonly string[] | null): 
 
 function treeAt(keys: FieldKeys, path: string): FieldTree | undefined {
   const names = keys.get(path);
-  return names ? new Map([...names].map((name) => [name, treeAt(keys, path === '' ? name : path + '.' + name)])) : undefined;
+  return names ? new Map([...names].map((name) => [name, treeAt(keys, joinPath(path, name))])) : undefined;
 }
 
 /** Field tree of `fields` paths (a listed parent is kept whole). */
@@ -290,68 +291,73 @@ function treeOf(json: JsonSchemaObject): FieldTree | undefined {
   return treeAt(keys, '');
 }
 
+/**
+ * What `JSON.stringify` writes for `value`: the result of its `toJSON` (an ORM entity, a class), called once.
+ * A primitive result (a Date's ISO string) has no fields, so callers keep the original value.
+ */
+function serialized(value: object): unknown {
+  const { toJSON } = value as { toJSON?: unknown };
+  return typeof toJSON === 'function' ? toJSON.call(value) : value;
+}
+
 function pick(value: unknown, tree: FieldTree): unknown {
-  if (Array.isArray(value)) return value.map((item) => pick(item, tree));
-  if (typeof value !== 'object' || value === null) return value;
-  // An object with toJSON (an ORM entity, a class) serializes as what toJSON returns: cut that, or undeclared
-  // fields it adds would be sent. A primitive result (a Date's ISO string) is kept as the original value.
-  const toJSON = (value as { toJSON?: unknown }).toJSON;
-  if (typeof toJSON === 'function') {
-    const json: unknown = toJSON.call(value);
-    return typeof json === 'object' && json !== null ? pick(json, tree) : value;
-  }
-  const record = value as Record<string, unknown>;
+  if (!isObject(value)) return value;
+  // Cut what is sent, or undeclared fields that `toJSON` adds would leave.
+  const json = serialized(value);
+  if (Array.isArray(json)) return json.map((item) => pick(item, tree));
+  if (!isObject(json)) return value;
   const picked: Record<string, unknown> = {};
   for (const [key, child] of tree) {
-    const field = record[key];
+    const field = json[key];
     if (field !== undefined) picked[key] = child === undefined ? field : pick(field, child);
   }
   return picked;
 }
 
+/** A secret field reached through an accessor, whose value is stored elsewhere in the object. */
+interface Hidden {
+  readonly value: unknown;
+}
+
 /**
  * Copy of `value` without the field at `path` (arrays are transparent; `*`
  * takes every key of a dictionary or every item of an array). The same
- * reference when nothing is removed.
+ * reference when nothing is removed. It works on what is serialized (`toJSON`),
+ * and an accessor (a document's getter over its row) only reads data the object
+ * stores under some other name: with `hidden`, that data is looked for by name
+ * and by value in every field below.
  */
-function omitPath(value: unknown, path: readonly string[], at: number): unknown {
+function omitPath(value: unknown, path: readonly string[], at: number, hidden?: Hidden): unknown {
   const key = path[at];
-  if (typeof value !== 'object' || value === null || key === undefined) return value;
+  if (!isObject(value) || key === undefined) return value;
+  const json = serialized(value);
+  if (!isObject(json)) return value;
+  const any = key === ANY_KEY;
   const last = at === path.length - 1;
-  if (Array.isArray(value)) {
-    if (key !== ANY_KEY) return mapIfChanged(value, (item) => omitPath(item, path, at));
-    return last ? (value.length === 0 ? value : []) : mapIfChanged(value, (item) => omitPath(item, path, at + 1));
-  }
-  const record = value as Record<string, unknown>;
-  if (key === ANY_KEY) {
-    if (last) return Object.keys(record).length === 0 ? value : {};
-    const copy: Record<string, unknown> = {};
-    let changed = false;
-    for (const name of Object.keys(record)) {
-      copy[name] = omitPath(record[name], path, at + 1);
-      if (copy[name] !== record[name]) changed = true;
-    }
-    return changed ? copy : value;
-  }
-  const field = record[key];
-  if (field === undefined) return value;
-  if (last) {
-    const copy = { ...record };
-    delete copy[key];
-    return copy;
-  }
-  const next = omitPath(field, path, at + 1);
-  return next === field ? value : { ...record, [key]: next };
-}
-
-function mapIfChanged(items: readonly unknown[], change: (item: unknown) => unknown): unknown[] {
   let changed = false;
-  const next = items.map((item) => {
-    const copy = change(item);
-    if (copy !== item) changed = true;
-    return copy;
-  });
-  return changed ? next : (items as unknown[]);
+  const change = (item: unknown, next: unknown): unknown => {
+    if (next !== item) changed = true;
+    return next;
+  };
+  if (Array.isArray(json)) {
+    const items = any && last ? [] : json.map((item) => change(item, omitPath(item, path, any ? at + 1 : at, hidden)));
+    return changed || items.length < json.length ? items : value;
+  }
+  if (!any && hidden === undefined) {
+    const field = json[key];
+    if (field === undefined) return value;
+    if (!('value' in (Object.getOwnPropertyDescriptor(json, key) ?? {}))) hidden = { value: field };
+  }
+  const copy: Record<string, unknown> = {};
+  for (const name of Object.keys(json)) {
+    const field = json[name];
+    // Equal booleans, numbers or empty strings are a coincidence, not the same data.
+    const found = any || name === key || (hidden?.value === field && (isObject(field) || (typeof field === 'string' && field !== '')));
+    const next = change(field, !found ? hidden === undefined ? field : omitPath(field, path, at, hidden) : last ? undefined : omitPath(field, path, at + 1));
+    // JSON has no functions; a copied `toJSON` would bring the original back.
+    if (next !== undefined && typeof next !== 'function') copy[name] = next;
+  }
+  return changed ? copy : value;
 }
 
 function jsonSchemaOf(schema: StandardSchemaV1, converter: SchemaConverter | undefined): JsonSchemaObject | undefined {
@@ -376,6 +382,8 @@ export interface ShaperOptions {
   readonly dev: boolean;
   /** `METHOD /path`, for messages. */
   readonly label: string;
+  /** Called at compile time for each status whose schema exposes no field list in `'strip'` mode (nothing is cut there). */
+  readonly onUnshaped?: (status: number) => void;
 }
 
 function issueText(issues: readonly StandardSchemaV1.Issue[]): string {
@@ -401,6 +409,15 @@ function planFor(schema: StandardSchemaV1, status: number, options: ShaperOption
         );
       }
       if (json !== undefined) tree = treeOf(json);
+      else if (options.mode === 'strip') {
+        options.onUnshaped?.(status);
+        if (options.dev) {
+          console.warn(
+            `[tupik] ${options.label}: the ${status} response schema hides its fields, so undeclared fields are sent; ` +
+              'set schemaConverter or list the fields with classify(schema, classes, { fields })',
+          );
+        }
+      }
     }
   }
   return {
@@ -430,10 +447,16 @@ export function compileResponseShaper(
   }
   if (plans.size === 0) return undefined;
   const { dev, label } = options;
+  /** Statuses without a schema already warned about in `dev`. */
+  const warned = new Set<number>();
   const fallback: ShapePlan = { tree: undefined, validate: undefined, secrets };
 
   return (data, status) => {
     const plan = plans.get(status) ?? fallback;
+    if (dev && status < 400 && response?.[status] === undefined && !warned.has(status)) {
+      warned.add(status);
+      console.warn(`[tupik] ${label}: the ${status} response has no schema, so undeclared fields are sent`);
+    }
     let value = data;
     if (plan.validate !== undefined) {
       const result = plan.validate['~standard'].validate(value);
