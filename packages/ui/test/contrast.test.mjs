@@ -2,6 +2,7 @@
 // Text needs 4.5:1 (WCAG 1.4.3 AA); a control boundary, an icon or a focus ring needs 3:1 (WCAG 1.4.11).
 // The colours come from the built tokens CSS (buildUi), so a change in ui.config.mjs is what gets checked.
 import { describe, expect, it } from 'vitest';
+import config from '../ui.config.mjs';
 import { buildUi } from '../scripts/build.mjs';
 import { contrastOn, contrastRatio, opaqueSrgb, resolveColor, themeEnv } from './contrast-math.mjs';
 
@@ -47,7 +48,7 @@ export const PAIRS = [
   ['fg-subtle on surface-2', t('fg-subtle'), t('surface-2'), TEXT],
   ['primary text on canvas', t('primary'), t('canvas'), TEXT],
   ['primary text on surface', t('primary'), t('surface'), TEXT],
-  ['primary text on primary-soft (chip, selected row)', t('primary'), t('primary-soft'), TEXT],
+  ['chip text on primary-soft (selected)', t('primary-soft-fg'), t('primary-soft'), TEXT],
   ['link hover text on surface', t('primary-hover'), t('surface'), TEXT],
   ['banner text', t('on-inverse'), t('inverse'), TEXT],
   ['selection text', t('fg'), mix(24, t('primary'), t('surface')), TEXT],
@@ -127,18 +128,29 @@ export const PAIRS = [
   ['focus ring on canvas', t('ring'), t('canvas'), CONTROL],
   ['focus ring on surface', t('ring'), t('surface'), CONTROL],
   ['focus ring on menu hover', t('ring'), t('surface-2'), CONTROL],
+  ['focus ring on surface-3 (pressed or striped area)', t('ring'), t('surface-3'), CONTROL],
 ];
 
+// Every brand preset changes the hue and chroma of the brand palette, so each one is checked too (the default is the
+// signal preset from :root).
+const brands = [['default', undefined], ...Object.entries(config.brandPresets)];
+
 for (const theme of ['light', 'dark']) {
-  describe(`@tupik/ui contrast, ${theme} theme`, () => {
-    const env = themeEnv(ui.tokens, theme);
-    // A translucent background (a soft tint) is measured on every surface the component can sit on; the worst case counts.
-    const surfaces = ['canvas', 'surface', 'surface-2', 'surface-3'].map((name) => opaqueSrgb(resolveColor(`var(--tk-${name})`, env)));
-    it.each(PAIRS)('%s', (name, fg, bg, min) => {
-      const ratio = Math.min(...surfaces.map((backdrop) => contrastOn(resolveColor(fg, env), resolveColor(bg, env), backdrop)));
-      expect(ratio, `${theme}: ${name} is ${ratio.toFixed(2)}:1, needs ${min}:1`).toBeGreaterThanOrEqual(min);
+  for (const [brand, preset] of brands) {
+    describe(`@tupik/ui contrast, ${theme} theme, brand ${brand}`, () => {
+      const env = themeEnv(ui.tokens, theme);
+      if (preset) {
+        env.set('--tk-brand-h', String(preset.h));
+        env.set('--tk-brand-c', String(preset.c));
+      }
+      // A translucent background (a soft tint) is measured on every surface the component can sit on; the worst case counts.
+      const surfaces = ['canvas', 'surface', 'surface-2', 'surface-3'].map((name) => opaqueSrgb(resolveColor(`var(--tk-${name})`, env)));
+      it.each(PAIRS)('%s', (name, fg, bg, min) => {
+        const ratio = Math.min(...surfaces.map((backdrop) => contrastOn(resolveColor(fg, env), resolveColor(bg, env), backdrop)));
+        expect(ratio, `${theme}, brand ${brand}: ${name} is ${ratio.toFixed(2)}:1, needs ${min}:1`).toBeGreaterThanOrEqual(min);
+      });
     });
-  });
+  }
 }
 
 describe('contrast resolver', () => {
