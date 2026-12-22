@@ -224,6 +224,14 @@ describe('structured data', () => {
       'https://tupik.org/docs/middleware/',
       'https://tupik.org/docs/middleware/cors/',
     ]);
+
+    const native = pageJsonLd({ path: '/docs/ui-native/forms/', title: 'Forms', description: 'x', image: 'https://tupik.org/og/x.png' });
+    expect(trail(nodes([native as Node]))).toEqual([
+      'https://tupik.org/',
+      'https://tupik.org/docs/',
+      'https://tupik.org/docs/ui-native/',
+      'https://tupik.org/docs/ui-native/forms/',
+    ]);
   });
 
   it('escapes the data so no value can close the script tag', async () => {

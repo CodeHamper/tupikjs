@@ -61,6 +61,7 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         primary={landing.docs}
         secondary={{ label: l('Source on GitHub', 'Código no GitHub'), href: source }}
         install={landing.install}
+        {...(landing.links ? { links: landing.links } : {})}
         {...(isUnreleased(landing.name) ? { note: PREVIEW_NOTE } : {})}
       >
         <PackageEmblem name={landing.name} icon={landing.icon} parts={landing.benefits.items.map((item) => item.icon)} />

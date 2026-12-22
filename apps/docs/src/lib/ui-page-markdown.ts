@@ -60,6 +60,7 @@ export function uiLlmsTxt(): string {
     `- [Visual component catalog](${SITE_URL}/ui/components/): every component rendered live, grouped by category, with links to its page`,
     `- [Manifest (JSON)](${SITE_URL}/ui/manifest.json): tokens, components with their classes, states, attributes, accessibility and usage rules`,
     `- [All valid classes](${SITE_URL}/ui/assets/classes.txt)`,
+    `- [Tupik UI for React Native](${SITE_URL}/docs/ui-native.md): the guide of @tupik/ui-native, a separate package with components instead of classes`,
     `- [CSS](${SITE_URL}/ui/assets/ui.css) and [optional JS](${SITE_URL}/ui/assets/ui.js)`,
     '',
   );

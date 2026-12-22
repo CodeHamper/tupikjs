@@ -88,6 +88,7 @@ export const PRODUCT_SECTIONS: readonly NavPanelSection[] = [
       item('/ui/components/', l('Components', 'Componentes'), l('Every component, rendered live', 'Todos os componentes, ao vivo')),
       item('/ui/docs/blocks/', l('Blocks', 'Blocos'), l('Ready sections and full pages', 'Seções prontas e páginas inteiras')),
       item('/ui/docs/charts/', l('Charts and motion', 'Gráficos e animação'), l('Drawn from HTML, no build step', 'A partir de HTML, sem build')),
+      item('/docs/ui-native/', l('React Native', 'React Native'), l('The same design in an Expo app', 'O mesmo design num app Expo')),
     ],
   },
 ];

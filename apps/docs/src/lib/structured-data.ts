@@ -17,6 +17,7 @@ type Node = Readonly<Record<string, unknown>>;
 const BREADCRUMB_PARENTS: Readonly<Record<string, string>> = {
   '/docs/': 'Documentation',
   '/docs/middleware/': 'Middleware',
+  '/docs/ui-native/': 'Tupik UI for React Native',
   '/packages/': 'Packages',
   '/ui/': 'Tupik UI',
 };

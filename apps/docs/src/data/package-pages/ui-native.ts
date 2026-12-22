@@ -73,7 +73,11 @@ export const uiNative: PackageLanding = {
     'Tupik UI para React Native e Expo: 25 componentes acessíveis, movimento, ícones opcionais e tema tipado com os tokens do @tupik/ui. Sem dependências em produção.',
   ),
   install: 'npx expo install @tupik/ui-native',
-  docs: { label: l('Read the component reference', 'Ler a referência dos componentes'), href: `${REPO_URL}/tree/main/packages/ui-native#readme` },
+  docs: { label: l('Read the guide', 'Ler o guia'), href: '/docs/ui-native/' },
+  links: [
+    { label: l('Reference of every prop', 'Referência de todas as props'), href: `${REPO_URL}/tree/main/packages/ui-native#readme` },
+    { label: l('Rules for agents', 'Regras para agentes'), href: `${REPO_URL}/blob/main/packages/ui-native/AGENTS.md` },
+  ],
   facts: [
     { value: l('25', '25'), label: l('components, from Text to CommandPalette', 'componentes, do Text ao CommandPalette') },
     { value: l('0', '0'), label: l('runtime dependencies; the icons use an optional peer', 'dependências em produção; os ícones usam um peer opcional') },

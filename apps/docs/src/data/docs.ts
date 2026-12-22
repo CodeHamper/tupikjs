@@ -2,9 +2,9 @@ import { l, type Localized } from './i18n';
 import { middlewareGuides } from './middleware-guides';
 
 /** Grupos editoriais da documentação, na ordem em que aparecem na sidebar e no índice. */
-export type DocSectionId = 'start' | 'security' | 'guides' | 'middleware' | 'packages' | 'reference';
+export type DocSectionId = 'start' | 'security' | 'guides' | 'middleware' | 'packages' | 'ui-native' | 'reference';
 
-/** Um grupo da navegação; 'order' define a posição entre os seis grupos. */
+/** Um grupo da navegação; 'order' define a posição entre os sete grupos. */
 export interface DocSection {
   id: DocSectionId;
   title: Localized;
@@ -28,7 +28,8 @@ export const docSections: readonly DocSection[] = [
   { id: 'guides', order: 3, title: l('Guides', 'Guias') },
   { id: 'middleware', order: 4, title: l('Middleware', 'Middlewares') },
   { id: 'packages', order: 5, title: l('Packages', 'Pacotes') },
-  { id: 'reference', order: 6, title: l('Reference', 'Referência') },
+  { id: 'ui-native', order: 6, title: l('React Native', 'React Native') },
+  { id: 'reference', order: 7, title: l('Reference', 'Referência') },
 ];
 
 /** Título e descrição do índice /docs/ (página e imagem de compartilhamento). */
@@ -37,8 +38,8 @@ export const docsIndexMeta = {
   /** Título da aba e dos resultados de busca. */
   pageTitle: l('Tupik documentation: guides, recipes and API reference', 'Documentação do Tupik: guias, receitas e referência de API'),
   description: l(
-    'Tupik documentation: start, security, guides and recipes, middleware, packages and the API reference.',
-    'Documentação do Tupik: começar, segurança, guias e receitas, middlewares, pacotes e a referência de API.',
+    'Tupik documentation: start, security, guides and recipes, middleware, packages, React Native and the API reference.',
+    'Documentação do Tupik: começar, segurança, guias e receitas, middlewares, pacotes, React Native e a referência de API.',
   ),
 } as const satisfies { title: Localized; pageTitle: Localized; description: Localized };
 
@@ -295,6 +296,34 @@ export const docs: readonly DocPage[] = [
   page('packages', 8, 'markdown', l('Markdown', 'Markdown'), l(
     'Markdown to safe HTML in one call and no extra package: CommonMark and GFM, an HTML allowlist and GitHub heading ids.',
     'Markdown para HTML seguro numa chamada e sem pacote a mais: CommonMark e GFM, lista de HTML liberado e ids de título do GitHub.',
+  ), false),
+  page('ui-native', 1, 'ui-native', l('Tupik UI for React Native', 'Tupik UI para React Native'), l(
+    'Install @tupik/ui-native in an Expo or React Native app, set up the theme at the root and write the first screen.',
+    'Instale o @tupik/ui-native num app Expo ou React Native, prepare o tema na raiz e escreva a primeira tela.',
+  )),
+  page('ui-native', 2, 'ui-native/components', l('React Native components', 'Componentes React Native'), l(
+    'The 25 components of @tupik/ui-native by task, the hooks, a list with its states and a confirmation dialog.',
+    'Os 25 componentes do @tupik/ui-native por tarefa, os hooks, uma lista com seus estados e um diálogo de confirmação.',
+  ), false),
+  page('ui-native', 3, 'ui-native/forms', l('Forms in React Native', 'Formulários no React Native'), l(
+    'Validate a React Native form with a Standard Schema, show one error per field, pick dates and report the result.',
+    'Valide um formulário React Native com Standard Schema, mostre um erro por campo, escolha datas e avise o resultado.',
+  ), false),
+  page('ui-native', 4, 'ui-native/theme', l('Theme and brands', 'Tema e marcas'), l(
+    'Light and dark schemes, six brands or your own, semantic colours, spacing and styles in @tupik/ui-native.',
+    'Tema claro e escuro, seis marcas ou a sua, cores semânticas, espaços e estilos no @tupik/ui-native.',
+  ), false),
+  page('ui-native', 5, 'ui-native/icons', l('Icons in React Native', 'Ícones no React Native'), l(
+    'Draw the 277 Tupik UI icons with react-native-svg, an optional peer, and see what the app shows without it.',
+    'Desenhe os 277 ícones do Tupik UI com o react-native-svg, um peer opcional, e veja o que o app mostra sem ele.',
+  ), false),
+  page('ui-native', 6, 'ui-native/motion', l('Motion in React Native', 'Movimento no React Native'), l(
+    'What moves in @tupik/ui-native, the usePresence and usePressScale hooks and how reduced motion is respected.',
+    'O que se move no @tupik/ui-native, os hooks usePresence e usePressScale e como o movimento reduzido é respeitado.',
+  ), false),
+  page('ui-native', 7, 'ui-native/accessibility', l('Accessibility and limits', 'Acessibilidade e limites'), l(
+    'What @tupik/ui-native does for screen readers, what is left to you, the files for coding agents and the known limits.',
+    'O que o @tupik/ui-native faz pelos leitores de tela, o que fica com você, os arquivos para agentes e os limites.',
   ), false),
   page('reference', 1, 'api', l('API reference', 'Referência de API'), l(
     'Public exports of every @tupik/* package, read from each src/index.ts.',
