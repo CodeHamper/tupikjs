@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { BENCHMARK, BENCHMARK_RESULTS } from '../src/data/benchmark-results.js';
@@ -51,8 +52,37 @@ describe('benchmarks page', () => {
       }
     }
     // The published numbers, spelled out: a typo in the data file must not pass by formatting itself.
-    for (const text of ['706', '538', '130,644', '130.644', '1,895', '1.972', '165,247', '7,194', '3.843', '1,849,974', '1.849.974', '572,316', '672.680']) {
+    for (const text of ['774', '766', '130,644', '130.644', '3,062', '2.242', '165,247', '7,509', '4.723', '1,849,974', '1.849.974', '572,316', '672.680']) {
       expect(html, text).toContain(`>${text}<`);
+    }
+  });
+
+  it('shows the Tupik versions and the commit that were measured above the table, in both languages', async () => {
+    expect(BENCHMARK.tupik.map((item) => item.name)).toEqual(['@tupik/pages', '@tupik/core', '@tupik/schema']);
+    for (const item of BENCHMARK.tupik) expect(item.version, item.name).toMatch(/^\d+\.\d+\.\d+/);
+    // A commit of the repository: never `unknown` or `-dirty`, which run.mjs writes when it cannot name the code.
+    expect(BENCHMARK.commit).toMatch(/^[0-9a-f]{7,40}$/);
+    expect(BENCHMARK_RESULTS.find((result) => result.id === 'tupik')?.versions).toEqual(BENCHMARK.tupik);
+
+    const html = await (await get('/benchmarks/')).text();
+    const start = html.indexOf('data-tupik-tested');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start).toBeLessThan(html.indexOf('<table'));
+    const tested = html.slice(start, html.indexOf('</p>', start));
+    expect(tested).toContain('<span lang="en">Tupik tested</span><span lang="pt-BR">Tupik testado</span>');
+    for (const item of BENCHMARK.tupik) expect(tested).toContain(`<code>${item.name} ${item.version}</code>`);
+    expect(tested).toContain(`href="${REPO_URL}/commit/${BENCHMARK.commit}"`);
+    expect(tested).toContain(`commit ${BENCHMARK.commit}`);
+  });
+
+  it('publishes the same run as the reference results of the benchmark README', () => {
+    const readme = readFileSync(new URL('../../../benchmarks/pages-bench/README.md', import.meta.url), 'utf8');
+    const reference = readme.slice(readme.indexOf('## Reference results'));
+    expect(reference).toContain(`${BENCHMARK.date}, Node ${BENCHMARK.node}`);
+    expect(reference).toContain(`commit \`${BENCHMARK.commit}\``);
+    for (const result of BENCHMARK_RESULTS) {
+      for (const item of result.versions) expect(reference, result.label).toContain(`\`${item.name}\` ${item.version}`);
+      expect(reference, result.label).toContain(`| ${result.label} | ${result.buildMs.join(' | ')} | ${result.pages} |`);
     }
   });
 

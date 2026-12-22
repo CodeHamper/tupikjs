@@ -346,6 +346,9 @@ export const buildRows: readonly BuildRow[] = BENCHMARK_RESULTS.map((result) => 
   jsBytes: result.bytes.js,
 }));
 
+/** O Tupik medido, por extenso: `@tupik/pages 0.11.0, @tupik/core 1.12.0 (commit abc1234)`. */
+const tupikTested = `${BENCHMARK.tupik.map((item) => `${item.name} ${item.version}`).join(', ')} (commit ${BENCHMARK.commit})`;
+
 export const proof = {
   heading: {
     eyebrow: l('Proof', 'Prova'),
@@ -358,8 +361,8 @@ export const proof = {
   caption: l('Build benchmark: time of each run and size of the output', 'Benchmark de build: tempo de cada rodada e tamanho da saída'),
   columns: [l('Tool', 'Ferramenta'), l('Build, each run', 'Build, cada rodada'), l('Output', 'Saída'), l('JavaScript shipped', 'JavaScript enviado')],
   condition: l(
-    `Measured on ${BENCHMARK.date}, Node ${BENCHMARK.node}, ${BENCHMARK.platform}, ${BENCHMARK.runs} runs. Times change with the load of the machine, so read them as an order of magnitude. Sizes are deterministic.`,
-    `Medido em ${BENCHMARK.date}, Node ${BENCHMARK.node}, ${BENCHMARK.platform}, ${BENCHMARK.runs} rodadas. Os tempos mudam com a carga da máquina, então leia como ordem de grandeza. Os tamanhos são determinísticos.`,
+    `Tupik tested: ${tupikTested}. Measured on ${BENCHMARK.date}, Node ${BENCHMARK.node}, ${BENCHMARK.platform}, ${BENCHMARK.runs} runs. Times change with the load of the machine, so read them as an order of magnitude. Sizes are deterministic.`,
+    `Tupik testado: ${tupikTested}. Medido em ${BENCHMARK.date}, Node ${BENCHMARK.node}, ${BENCHMARK.platform}, ${BENCHMARK.runs} rodadas. Os tempos mudam com a carga da máquina, então leia como ordem de grandeza. Os tamanhos são determinísticos.`,
   ),
   more: [
     { label: l('Method and full results', 'Método e resultados completos'), href: '/benchmarks/' },

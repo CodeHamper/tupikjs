@@ -32,6 +32,10 @@ const METHOD: readonly Localized[] = [
     'A instalação das dependências fica fora da medição. O tempo é o relógio de parede do comando de build de cada ferramenta, do início ao fim.',
   ),
   l(
+    'The Tupik packages are built from the repository, not installed from npm. The run records their versions and the commit, shown above the table.',
+    'Os pacotes do Tupik são construídos a partir do repositório, não instalados do npm. A execução registra as versões e o commit, mostrados acima da tabela.',
+  ),
+  l(
     'Each tool builds twice. Build 1 is cold, with the output folder and the caches removed. Build 2 removes only the output folder.',
     'Cada ferramenta faz dois builds. O build 1 é frio, com a pasta de saída e os caches removidos. O build 2 remove só a pasta de saída.',
   ),
@@ -85,6 +89,19 @@ function Benchmarks() {
             <T en="Results" pt="Resultados" />
           </h2>
         </header>
+        <p class="benchmarks-tested" data-tupik-tested>
+          <strong>
+            <T en="Tupik tested" pt="Tupik testado" />
+          </strong>
+          {BENCHMARK.tupik.map((item) => (
+            <code key={item.name}>
+              {item.name} {item.version}
+            </code>
+          ))}
+          <a href={`${REPO_URL}/commit/${BENCHMARK.commit}`}>
+            <code>commit {BENCHMARK.commit}</code>
+          </a>
+        </p>
         <p class="downloads-panel__meta">
           <T en="Measured on" pt="Medido em" /> <code>{BENCHMARK.date}</code> · Node.js <code>{BENCHMARK.node}</code> ·{' '}
           <code>{BENCHMARK.platform}</code> ·{' '}
