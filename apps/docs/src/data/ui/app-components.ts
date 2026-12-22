@@ -74,11 +74,11 @@ export const dateFieldStates = (lang: Lang, id: string): string => `
   </div>
 </div>`;
 
-export const commandPalette = (lang: Lang, id: string, href: string): string => `
-<button class="btn" type="button" data-open="${id}" data-hotkey="mod+k">
+/** `hotkey: false` leaves the shortcut out: on a page of the site, Ctrl+K belongs to the search of the site. */
+export const commandPalette = (lang: Lang, id: string, href: string, { hotkey = true }: { readonly hotkey?: boolean } = {}): string => `
+<button class="btn" type="button" data-open="${id}"${hotkey ? ' data-hotkey="mod+k"' : ''}>
   ${icons.search}
-  ${t(lang, 'Search or run', 'Buscar ou executar')}
-  <kbd>Ctrl K</kbd>
+  ${t(lang, 'Search or run', 'Buscar ou executar')}${hotkey ? '\n  <kbd>Ctrl K</kbd>' : ''}
 </button>
 
 <dialog class="modal command" id="${id}" data-command aria-label="${t(lang, 'Command palette', 'Paleta de comandos')}">

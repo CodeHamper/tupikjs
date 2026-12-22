@@ -86,7 +86,7 @@ export function bindDocsSearch(root: HTMLElement): (() => void) | undefined {
     panel.replaceChildren(
       ...results.map((result, i) => {
         const option = document.createElement('a');
-        option.id = `docs-search-option-${i}`;
+        option.id = `${panel.id}-option-${i}`;
         option.className = 'docs-search__result';
         option.href = result.url;
         option.setAttribute('role', 'option');
@@ -145,14 +145,6 @@ export function bindDocsSearch(root: HTMLElement): (() => void) | undefined {
       open(false);
     }
   };
-  const onShortcut = (event: KeyboardEvent): void => {
-    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target;
-    if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return;
-    event.preventDefault();
-    input.focus();
-    input.select();
-  };
   const onDocumentClick = (event: MouseEvent): void => {
     if (!root.contains(event.target as Node)) open(false);
   };
@@ -160,7 +152,6 @@ export function bindDocsSearch(root: HTMLElement): (() => void) | undefined {
   input.addEventListener('input', onInput);
   input.addEventListener('focus', onFocus);
   input.addEventListener('keydown', onKeyDown);
-  document.addEventListener('keydown', onShortcut);
   document.addEventListener('click', onDocumentClick);
   const observer = new MutationObserver(syncLang);
   observer.observe(html, { attributes: true, attributeFilter: ['data-lang'] });
@@ -170,7 +161,6 @@ export function bindDocsSearch(root: HTMLElement): (() => void) | undefined {
     input.removeEventListener('input', onInput);
     input.removeEventListener('focus', onFocus);
     input.removeEventListener('keydown', onKeyDown);
-    document.removeEventListener('keydown', onShortcut);
     document.removeEventListener('click', onDocumentClick);
     observer.disconnect();
   };

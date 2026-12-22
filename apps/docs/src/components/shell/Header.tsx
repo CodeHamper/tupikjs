@@ -4,6 +4,7 @@ import { Mascot } from './Mascot.js';
 import { LinksMenu } from './LinksMenu.js';
 import { PackagesMenu } from './PackagesMenu.js';
 import { NAV_MENU_SCRIPT } from './nav-menu-script.js';
+import { SEARCH_SHORTCUT_SCRIPT } from './search-shortcut-script.js';
 import DocsSearch from '../../islands/search-docs.js';
 import { VERSION } from '@site-data/site';
 import { UI_VERSION } from '@site-data/ui';
@@ -154,6 +155,7 @@ export function Header({ context = 'docs', current, path, family }: HeaderProps)
       </div>
       <script dangerouslySetInnerHTML={{ __html: NAV_MENU_SCRIPT }} />
       <script dangerouslySetInnerHTML={{ __html: HEADER_SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: SEARCH_SHORTCUT_SCRIPT }} />
     </header>
   );
 }

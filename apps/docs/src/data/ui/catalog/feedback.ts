@@ -360,11 +360,11 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'command',
     name: l('Command palette', 'Paleta de comandos'),
-    text: l('Search pages and actions from the keyboard. Opens with the button or with Ctrl K (Cmd K on a Mac).', 'Busca páginas e ações pelo teclado. Abre pelo botão ou com Ctrl K (Cmd K no Mac).'),
+    text: l('Search pages and actions from the keyboard. Opens with the button; `data-hotkey` adds a keyboard shortcut.', 'Busca páginas e ações pelo teclado. Abre pelo botão; `data-hotkey` acrescenta um atalho de teclado.'),
     covers: ['command'],
     section: 'overview',
     states: ['aria-selected', 'aria-disabled'],
-    html: (lang) => commandPalette(lang, 'cat-command', '#c-command'),
+    html: (lang) => commandPalette(lang, 'cat-command', '#c-command', { hotkey: false }),
   },
   {
     id: 'loading',
