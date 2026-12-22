@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { AccessibilityInfo, Animated, Keyboard } from 'react-native';
 import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Button, Input, Screen, Sheet, Switch, Tabs, Text, ThemeProvider, ToastProvider, usePresence, usePressScale, useToast } from '../src/index.js';
+import { Button, Input, Screen, Sheet, Skeleton, Switch, Tabs, Text, ThemeProvider, ToastProvider, usePresence, usePressScale, useToast } from '../src/index.js';
 import type { FocusTarget, SheetProps, ToastApi } from '../src/index.js';
 import { onPlatform, renderUi } from './helpers.js';
 
@@ -242,6 +242,12 @@ describe('toasts on their way out', () => {
 });
 
 describe('controls that move', () => {
+  it('Skeleton does not count as an interaction: its loop never ends', () => {
+    renderUi(<Skeleton />);
+    const steps = vi.mocked(Animated.timing).mock.calls.map(([, config]) => config.isInteraction);
+    expect(steps).toEqual([false, false]);
+  });
+
   it('Switch slides to the new side, and jumps with reduced motion', async () => {
     const control = (value: boolean): React.ReactElement => <Switch label="Updates" value={value} onChange={() => undefined} />;
     const { rerender, unmount } = renderUi(control(false));
