@@ -181,7 +181,8 @@ export default defineFrameworkDocPage({
               <code>{MEASURED.commit}</code>
             </a>
             ) on Node {MEASURED.node}, measured on {MEASURED.date} with autocannon on the same machine ({MEASURED.platform},{' '}
-            {MEASURED.cpu}). Each row carries the command, the connections and the duration.
+            {MEASURED.cpu}). Both routes answer JSON, and the <code>POST</code> validates its body. The 4 workers are{' '}
+            <code>{'serve(app, { workers: 4 })'}</code>. Each result is the mean of the rounds.
           </>
         }
         pt={
@@ -191,7 +192,8 @@ export default defineFrameworkDocPage({
               <code>{MEASURED.commit}</code>
             </a>
             ) no Node {MEASURED.node}, medido em {MEASURED.date} com autocannon na mesma máquina ({MEASURED.platform},{' '}
-            {MEASURED.cpu}). Cada linha traz o comando, as conexões e a duração.
+            {MEASURED.cpu}). As duas rotas respondem JSON, e o <code>POST</code> valida o corpo. Os 4 workers são{' '}
+            <code>{'serve(app, { workers: 4 })'}</code>. Cada resultado é a média das rodadas.
           </>
         }
       />

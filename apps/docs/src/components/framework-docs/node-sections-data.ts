@@ -1,5 +1,5 @@
 import { l, type Localized } from '@site-data/i18n';
-import { DRIVERS, driversMethod, measuredOn, thousands, type DriverResult } from '@site-data/tupik-measurements';
+import { DRIVERS, MEASURED, thousands, type DriverResult } from '@site-data/tupik-measurements';
 
 /** One labelled value of `upgradeWebSocket` or of a socket handler. */
 interface OptionRow {
@@ -101,29 +101,15 @@ const spread = (result: DriverResult): Localized => {
   return l(`rounds from ${min.en} to ${max.en}, p99 ${result.p99} ms`, `rodadas de ${min.pt} a ${max.pt}, p99 ${result.p99} ms`);
 };
 const condition = l(
-  `<code>pnpm bench:drivers</code> · ${driversMethod.en} · ${measuredOn}`,
-  `<code>pnpm bench:drivers</code> · ${driversMethod.pt} · ${measuredOn}`,
+  `<code>pnpm bench:drivers</code> · ${DRIVERS.connections} connections, ${DRIVERS.duration} s, ${DRIVERS.rounds} rounds · Tupik ${MEASURED.version}`,
+  `<code>pnpm bench:drivers</code> · ${DRIVERS.connections} conexões, ${DRIVERS.duration} s, ${DRIVERS.rounds} rodadas · Tupik ${MEASURED.version}`,
 );
+const row = (name: Localized, result: DriverResult): Throughput => ({ name, result: reqPerSec(result), detail: spread(result), condition });
 
-/** Measurements of Tupik itself, with the command and the version measured. */
+/** Measurements of Tupik itself; the text above the table has the commit, the date and the machine. */
 export const throughput: readonly Throughput[] = [
-  { name: l('<code>GET</code> JSON, one process', '<code>GET</code> JSON, um processo'), result: reqPerSec(node.get), detail: spread(node.get), condition },
-  {
-    name: l('<code>POST</code> with a validated JSON body, one process', '<code>POST</code> com corpo JSON validado, um processo'),
-    result: reqPerSec(node.post),
-    detail: spread(node.post),
-    condition,
-  },
-  {
-    name: l('<code>GET</code> JSON, <code>serve({ workers: 4 })</code>', '<code>GET</code> JSON, <code>serve({ workers: 4 })</code>'),
-    result: reqPerSec(workers4.get),
-    detail: spread(workers4.get),
-    condition,
-  },
-  {
-    name: l('<code>POST</code> with a validated JSON body, <code>serve({ workers: 4 })</code>', '<code>POST</code> com corpo JSON validado, <code>serve({ workers: 4 })</code>'),
-    result: reqPerSec(workers4.post),
-    detail: spread(workers4.post),
-    condition,
-  },
+  row(l('<code>GET</code>, 1 process', '<code>GET</code>, 1 processo'), node.get),
+  row(l('<code>POST</code>, 1 process', '<code>POST</code>, 1 processo'), node.post),
+  row(l('<code>GET</code>, 4 workers', '<code>GET</code>, 4 workers'), workers4.get),
+  row(l('<code>POST</code>, 4 workers', '<code>POST</code>, 4 workers'), workers4.post),
 ];
