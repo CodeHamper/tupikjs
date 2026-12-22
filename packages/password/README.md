@@ -66,14 +66,15 @@ Only Argon2id v1.3 is read and written. Hashes from `argon2`, `@node-rs/argon2`,
 
 ## Cost and the Workers CPU limit
 
-CPU time per hash or verification, one at a time. Node.js 24 on x86-64 (native `@node-rs/argon2` for
-comparison), and a deployed Cloudflare Worker using the published 1.1.0 package (CPU time reported by
-`wrangler tail`, 2026-12-02):
+CPU time per hash or verification, one at a time. The Node.js columns are `@tupik/password` 1.12.0 (commit
+`6596822`) on Node.js 24.21.0, linux x64, Intel Core i7-6700, 2026-12-22, next to the native `@node-rs/argon2`:
+`pnpm bench:password` in the repository, 10th to 90th percentile of 40 samples. The Workers column is a deployed
+Cloudflare Worker using the published 1.1.0 package (CPU time reported by `wrangler tail`, 2026-12-02):
 
-| Profile | m / t / p | WASM on Node.js | WASM on Workers | Native on Node.js |
+| Profile | m / t / p | WASM on Node.js (1.12.0) | WASM on Workers (1.1.0) | Native on Node.js |
 | --- | --- | --- | --- | --- |
-| `owasp` | 19456 KiB / 2 / 1 | ~40 to 55 ms | ~40 to 60 ms | ~25 ms |
-| `light` | 4096 KiB / 1 / 1 | ~4 to 6 ms | ~6 to 9 ms | ~2 ms |
+| `owasp` | 19456 KiB / 2 / 1 | ~37 to 40 ms | ~40 to 60 ms | ~15 to 17 ms |
+| `light` | 4096 KiB / 1 / 1 | ~3 to 4 ms | ~6 to 9 ms | ~2 ms |
 
 A sign-in that hashes once and verifies once costs about twice the per-operation figure.
 
