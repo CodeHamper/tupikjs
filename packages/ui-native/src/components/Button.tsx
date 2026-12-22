@@ -1,10 +1,13 @@
 import type { ReactNode, Ref } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, View } from 'react-native';
 import type { GestureResponderEvent, StyleProp, ViewStyle } from 'react-native';
 import { TOUCH_TARGET } from '../a11y.js';
 import type { ViewRef } from '../a11y.js';
+import { usePressScale } from '../animation.js';
+import type { IconName } from '../icon.js';
 import { makeStyles, useTheme } from '../theme.js';
 import type { ThemeColors } from '../tokens.js';
+import { Icon } from './Icon.js';
 import { Text } from './Text.js';
 
 export type ButtonVariant = 'outline' | 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -23,8 +26,13 @@ export interface ButtonProps {
   loading?: boolean;
   /** Blocks the press and fades the button. */
   disabled?: boolean;
-  /** Drawing before the label, hidden from assistive technology. Gets the colour of the label and a size in dp. */
-  icon?: (props: { color: string; size: number }) => ReactNode;
+  /**
+   * Icon before the label, hidden from assistive technology: a name of the set, or a function that draws another one with
+   * the colour of the label and a size in dp.
+   */
+  icon?: ButtonIcon;
+  /** Icon after the label: a direction (`arrow-right`) or something that opens (`chevron-down`). */
+  iconRight?: ButtonIcon;
   /** Shows only the icon. `label` stays as the accessible name. */
   iconOnly?: boolean;
   /** What happens after the press, when the label does not say it. */
@@ -34,6 +42,9 @@ export interface ButtonProps {
   testID?: string;
   ref?: Ref<ViewRef>;
 }
+
+/** Name of an icon, or a function that draws one of the app. */
+export type ButtonIcon = IconName | ((props: { color: string; size: number }) => ReactNode);
 
 interface Paint {
   fill: string;
@@ -87,6 +98,7 @@ export function Button({
   loading = false,
   disabled = false,
   icon,
+  iconRight,
   iconOnly = false,
   accessibilityHint,
   style,
@@ -97,6 +109,16 @@ export function Button({
   const { colors } = useTheme();
   const paint = buttonPaint(colors, variant);
   const blocked = disabled || loading;
+  const { handlers, style: scale } = usePressScale();
+  const draw = (drawing: ButtonIcon | undefined): ReactNode => {
+    if (drawing === undefined) return null;
+    const side = size === 'lg' ? 20 : 18;
+    return (
+      <View aria-hidden style={loading && styles.hidden}>
+        {typeof drawing === 'string' ? <Icon name={drawing} size={side} color={paint.text} /> : drawing({ color: paint.text, size: side })}
+      </View>
+    );
+  };
   return (
     <Pressable
       ref={ref}
@@ -107,24 +129,22 @@ export function Button({
       {...(accessibilityHint === undefined ? {} : { accessibilityHint })}
       disabled={blocked}
       {...(onPress === undefined ? {} : { onPress })}
+      {...handlers}
       style={[styles.target, style]}
       {...(testID === undefined ? {} : { testID })}
     >
       {({ pressed }) => (
-        <View
+        <Animated.View
           style={[
             styles.box,
             styles[size],
             iconOnly && styles.iconOnly,
             { backgroundColor: pressed ? paint.pressed : paint.fill, borderColor: paint.border },
             disabled && styles.disabled,
+            scale,
           ]}
         >
-          {icon === undefined ? null : (
-            <View aria-hidden style={loading && styles.hidden}>
-              {icon({ color: paint.text, size: size === 'lg' ? 20 : 18 })}
-            </View>
-          )}
+          {draw(icon)}
           {iconOnly ? null : (
             <Text
               variant={size === 'lg' ? 'body' : 'small'}
@@ -134,8 +154,9 @@ export function Button({
               {label}
             </Text>
           )}
+          {iconOnly ? null : draw(iconRight)}
           {loading ? <ActivityIndicator aria-hidden size="small" color={paint.text} style={styles.spinner} /> : null}
-        </View>
+        </Animated.View>
       )}
     </Pressable>
   );

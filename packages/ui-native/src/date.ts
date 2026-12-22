@@ -56,10 +56,23 @@ export function monthGrid(iso: string, weekStart = 0): (string | null)[][] {
   return weeks;
 }
 
+// Building a formatter is slow in Hermes, and a calendar formats about 40 days: each one is built once.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterOf(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (formatter === undefined) {
+    formatter = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** Formats a day. A JavaScript engine without `Intl`, or a locale it does not know, gets the ISO text. */
 export function formatDate(iso: string, locale: string, options: Intl.DateTimeFormatOptions): string {
   try {
-    return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(new Date(toUtc(iso)));
+    return formatterOf(locale, options).format(new Date(toUtc(iso)));
   } catch {
     return iso;
   }

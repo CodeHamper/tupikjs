@@ -1,4 +1,6 @@
+import type { IconName } from '../icon.js';
 import type { ThemeColors } from '../tokens.js';
+import type { TextTone } from './Text.js';
 
 /** Meaning of a status colour. */
 export type StatusTone = 'info' | 'success' | 'warning' | 'danger';
@@ -20,5 +22,27 @@ export function statusPaint(colors: ThemeColors, tone: StatusTone): TonePaint {
   };
 }
 
-/** Mark of each status, so the meaning does not depend on the colour. */
-export const STATUS_MARK: Record<StatusTone, string> = { info: 'i', success: '✓', warning: '!', danger: '×' };
+/** Icon of each status, so the meaning does not depend on the colour. */
+export const STATUS_ICON: Readonly<Record<StatusTone, IconName>> = {
+  info: 'info',
+  success: 'check-circle',
+  warning: 'alert-triangle',
+  danger: 'alert-octagon',
+};
+
+const TONE_COLOR = {
+  default: 'fg',
+  muted: 'fgMuted',
+  subtle: 'fgSubtle',
+  primary: 'primary',
+  success: 'successFg',
+  warning: 'warningFg',
+  danger: 'dangerFg',
+  info: 'infoFg',
+  inverse: 'onInverse',
+} as const satisfies Record<TextTone, keyof ThemeColors>;
+
+/** Colour of a text or of an icon with a tone. */
+export function toneColor(colors: ThemeColors, tone: TextTone): string {
+  return colors[TONE_COLOR[tone]];
+}

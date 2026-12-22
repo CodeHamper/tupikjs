@@ -10,11 +10,26 @@ export interface Messages {
   chooseDate: string;
   previousMonth: string;
   nextMonth: string;
-  /** Clears the value of a date field. */
+  /** Names of the buttons that move the list of months by a year. */
+  previousYear: string;
+  nextYear: string;
+  /** Opens the list of months, said after the month on screen. */
+  chooseMonth: string;
+  /** Chooses the current day in a date field. */
+  today: string;
+  /** Text of a select with no value. */
+  chooseOption: string;
+  /** Clears the value of a field. */
   clear: string;
-  /** Shown when no command matches. */
+  /** Shows the text of a password field. */
+  showPassword: string;
+  hidePassword: string;
+  /** Buttons of a stepper. The label of the field is said after them. */
+  decrease: string;
+  increase: string;
+  /** Shown when a search finds nothing. */
   noResults: string;
-  /** Announced after each search of the command palette. */
+  /** Announced after each search. */
   results: (count: number) => string;
 }
 
@@ -26,7 +41,16 @@ export const enMessages: Messages = {
   chooseDate: 'Choose a date',
   previousMonth: 'Previous month',
   nextMonth: 'Next month',
+  previousYear: 'Previous year',
+  nextYear: 'Next year',
+  chooseMonth: 'Choose the month',
+  today: 'Today',
+  chooseOption: 'Choose an option',
   clear: 'Clear',
+  showPassword: 'Show password',
+  hidePassword: 'Hide password',
+  decrease: 'Decrease',
+  increase: 'Increase',
   noResults: 'Nothing found.',
   results: (count) => (count === 1 ? '1 result' : `${count} results`),
 };
@@ -39,7 +63,16 @@ export const ptBRMessages: Messages = {
   chooseDate: 'Escolher uma data',
   previousMonth: 'Mês anterior',
   nextMonth: 'Próximo mês',
+  previousYear: 'Ano anterior',
+  nextYear: 'Próximo ano',
+  chooseMonth: 'Escolher o mês',
+  today: 'Hoje',
+  chooseOption: 'Escolher uma opção',
   clear: 'Limpar',
+  showPassword: 'Mostrar a senha',
+  hidePassword: 'Esconder a senha',
+  decrease: 'Diminuir',
+  increase: 'Aumentar',
   noResults: 'Nada encontrado.',
   results: (count) => (count === 1 ? '1 resultado' : `${count} resultados`),
 };

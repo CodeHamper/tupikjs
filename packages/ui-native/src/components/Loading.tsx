@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Animated, Platform, View } from 'react-native';
+import { ActivityIndicator, Animated, View } from 'react-native';
 import type { DimensionValue, StyleProp, ViewStyle } from 'react-native';
 import { announce } from '../a11y.js';
+import { nativeDriver } from '../animation.js';
 import { makeStyles, useTheme } from '../theme.js';
 import type { RadiusName } from '../tokens.js';
 import { Text } from './Text.js';
@@ -61,11 +62,12 @@ export function Skeleton({ width = '100%', height = 16, lines = 1, radius: corne
       opacity.setValue(1);
       return undefined;
     }
-    const useNativeDriver = Platform.OS !== 'web';
+    // A loop that counts as an interaction would hold `InteractionManager.runAfterInteractions` for as long as it runs.
+    const step = { duration: 800, useNativeDriver: nativeDriver(), isInteraction: false };
     const pulse = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.5, duration: 800, useNativeDriver }),
-        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver }),
+        Animated.timing(opacity, { toValue: 0.5, ...step }),
+        Animated.timing(opacity, { toValue: 1, ...step }),
       ]),
     );
     pulse.start();

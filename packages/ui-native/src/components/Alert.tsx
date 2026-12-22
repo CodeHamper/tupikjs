@@ -4,9 +4,10 @@ import { Pressable, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { TOUCH_TARGET, announce } from '../a11y.js';
 import { makeStyles, useTheme } from '../theme.js';
-import { GlyphButton } from './GlyphButton.js';
+import { IconButton } from './IconButton.js';
+import { StatusIcon } from './StatusIcon.js';
 import { Text } from './Text.js';
-import { STATUS_MARK, statusPaint } from './tones.js';
+import { statusPaint } from './tones.js';
 import type { StatusTone } from './tones.js';
 
 export interface AlertProps {
@@ -30,16 +31,7 @@ export interface AlertProps {
 
 const useStyles = makeStyles(({ radius, space }) => ({
   alert: { flexDirection: 'row', gap: space[3], paddingLeft: space[4], borderWidth: 1, borderRadius: radius.lg },
-  mark: {
-    width: 20,
-    height: 20,
-    marginTop: space['3.5'],
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderRadius: radius.full,
-  },
-  markText: { fontSize: 12, lineHeight: 16 },
+  mark: { marginTop: space['3.5'] },
   body: { flex: 1, gap: space['0.5'], paddingVertical: space['3.5'], paddingRight: space[4] },
   action: { alignSelf: 'flex-start', minHeight: TOUCH_TARGET, justifyContent: 'center', marginBottom: -space['2.5'] },
   pressed: { opacity: 0.6 },
@@ -61,11 +53,7 @@ export function Alert({ title, children, tone = 'info', action, onDismiss, live 
       aria-live={live}
       style={[styles.alert, { backgroundColor: paint.background, borderColor: paint.border }, style]}
     >
-      <View aria-hidden style={[styles.mark, { borderColor: paint.accent }]}>
-        <Text allowFontScaling={false} weight="bold" style={[styles.markText, { color: paint.accent }]}>
-          {STATUS_MARK[tone]}
-        </Text>
-      </View>
+      <StatusIcon tone={tone} color={paint.accent} style={styles.mark} />
       <View style={styles.body}>
         <Text variant="small" weight="semibold" style={{ color: paint.text }}>
           {title}
@@ -89,7 +77,7 @@ export function Alert({ title, children, tone = 'info', action, onDismiss, live 
         )}
       </View>
       {onDismiss === undefined ? null : (
-        <GlyphButton label={messages.close} glyph="×" color={paint.text} onPress={onDismiss} />
+        <IconButton label={messages.close} icon="x" color={paint.text} onPress={onDismiss} />
       )}
     </View>
   );

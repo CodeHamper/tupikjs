@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
+import type { IconName } from '../icon.js';
 import { makeStyles, useTheme } from '../theme.js';
 import type { ThemeColors } from '../tokens.js';
+import { Icon } from './Icon.js';
 import { Text } from './Text.js';
 import { statusPaint } from './tones.js';
 import type { StatusTone, TonePaint } from './tones.js';
@@ -16,6 +18,8 @@ export interface BadgeProps {
   tone?: BadgeTone;
   /** Dot before the text, for a live status. */
   dot?: boolean;
+  /** Icon before the text, in place of the dot. */
+  icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -45,12 +49,16 @@ const useStyles = makeStyles(({ radius, space }) => ({
 }));
 
 /** Short status next to what it describes. */
-export function Badge({ label, tone = 'neutral', dot = false, style }: BadgeProps): ReactNode {
+export function Badge({ label, tone = 'neutral', dot = false, icon, style }: BadgeProps): ReactNode {
   const styles = useStyles();
   const paint = badgePaint(useTheme().colors, tone);
   return (
     <View style={[styles.badge, { backgroundColor: paint.background, borderColor: paint.border }, style]}>
-      {dot ? <View aria-hidden style={[styles.dot, { backgroundColor: paint.accent }]} /> : null}
+      {icon !== undefined ? (
+        <Icon name={icon} size={12} color={paint.text} />
+      ) : dot ? (
+        <View aria-hidden style={[styles.dot, { backgroundColor: paint.accent }]} />
+      ) : null}
       <Text variant="caption" weight="medium" style={{ color: paint.text }}>
         {label}
       </Text>

@@ -120,7 +120,7 @@ describe('Input and Field', () => {
     expect(described).toEqual(['Type an address with @', 'Work address']);
     expect(screen.getByText('Type an address with @').closest('[aria-live="polite"]')).toBeTruthy();
     expect(screen.getByText('(required)', { exact: false })).toBeTruthy();
-    expect(styleOf(input).borderTopColor).toBe(rgb(colors.light.danger));
+    expect(styleOf(input.parentElement).borderTopColor).toBe(rgb(colors.light.danger));
   });
 
   it('reports typing, focus and blur', () => {
@@ -128,10 +128,10 @@ describe('Input and Field', () => {
     renderUi(<Input label="Name" onChangeText={calls.text} onFocus={calls.focus} onBlur={calls.blur} />);
     const input = screen.getByRole('textbox');
     fireEvent.focus(input);
-    expect(styleOf(input).borderTopColor).toBe(rgb(colors.light.ring));
+    expect(styleOf(input.parentElement).borderTopColor).toBe(rgb(colors.light.ring));
     fireEvent.change(input, { target: { value: 'Ana' } });
     fireEvent.blur(input);
-    expect(styleOf(input).borderTopColor).toBe(rgb(colors.light.borderStrong));
+    expect(styleOf(input.parentElement).borderTopColor).toBe(rgb(colors.light.borderStrong));
     expect(calls.text).toHaveBeenCalledWith('Ana');
     expect(calls.focus).toHaveBeenCalledOnce();
     expect(calls.blur).toHaveBeenCalledOnce();
