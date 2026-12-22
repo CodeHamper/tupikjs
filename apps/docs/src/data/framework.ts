@@ -1,51 +1,58 @@
 import { l, type Localized } from './i18n';
 import type { Benefit, CatalogItem, Fact, Step } from './landing';
 import { exampleApps } from './content/examples';
+import { bilingual } from '../lib/numbers';
+import { DRIVERS, MEASURED, ROUTER, SIZES, driversMethod, kilobytes, measuredOn, nanoseconds, percentMore, thousands } from './tupik-measurements';
 
 /**
- * Dados da apresentação do framework (/framework/). Medições das Fases 1, 2, 4, 6 e 7, todas em
- * 2026-12-01 no Node 24.21.0; a condição (comando e data) fica visível sob cada número.
+ * Dados da apresentação do framework (/framework/). As medições vêm de data/tupik-measurements.ts; a condição
+ * (comando, versão do Tupik, commit, Node e data) fica visível sob cada número.
  */
 
-const when = 'Node 24.21.0 · 2026-12-01';
 /** Comando ou texto igual nos dois idiomas. */
 const same = (text: string): Localized => l(text, text);
+const gate = nanoseconds(ROUTER.gateWorst);
+const nodePost = thousands(DRIVERS.node.post.reqPerSec);
+const nodeGet = thousands(DRIVERS.node.get.reqPerSec);
+const workersGet = thousands(DRIVERS.workers4.get.reqPerSec);
+const uwsGain = percentMore(DRIVERS.uws.post, DRIVERS.node.post);
+const tests = bilingual(SIZES.tests);
 
 export const measured: readonly Fact[] = [
   {
-    value: l('1,332', '1.332'),
-    label: l('tests passing in 124 files', 'testes passando em 124 arquivos'),
-    condition: same(`pnpm test · ${when}`),
+    value: l(tests.en, tests.pt),
+    label: l(`tests passing in ${SIZES.testFiles} files`, `testes passando em ${SIZES.testFiles} arquivos`),
+    condition: same(`pnpm test · ${measuredOn}`),
   },
   {
-    value: l('18.5 kB', '18,5 kB'),
+    value: kilobytes(SIZES.coreGzip),
     label: l('@tupik/core ESM, gzip (limit 18.6 kB)', '@tupik/core ESM, gzip (limite 18,6 kB)'),
-    condition: same(`pnpm size:core → 18527 · ${when}`),
+    condition: same(`pnpm size:core → ${SIZES.coreGzip} · ${measuredOn}`),
   },
   {
-    value: l('~85 ns', '~85 ns'),
+    value: gate,
     label: l('worst RadixRouter.match() in the CI gate (limit 200 ns)', 'pior RadixRouter.match() no gate de CI (limite 200 ns)'),
-    condition: same(`pnpm bench:ci → 85.0 ns · ${when}`),
+    condition: same(`pnpm bench:ci · ${measuredOn}`),
   },
   {
-    value: l('9.0k → 12.0k', '9,0k → 12,0k'),
-    label: l('req/s on a POST with a validated JSON body, before and after the Phase 7 driver work (one body stream instead of three)', 'req/s num POST com corpo JSON validado, antes e depois do trabalho da Fase 7 no driver (um stream de corpo no lugar de três)'),
-    condition: l(`Phase 7 before/after run, autocannon, 8 interleaved rounds · ${when}`, `rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas · ${when}`),
+    value: nodePost,
+    label: l('req/s on a POST with a validated JSON body, one Node.js process', 'req/s num POST com corpo JSON validado, um processo Node.js'),
+    condition: l(`pnpm bench:drivers · ${driversMethod.en} · ${measuredOn}`, `pnpm bench:drivers · ${driversMethod.pt} · ${measuredOn}`),
   },
   {
-    value: l('≈ 68k', '≈ 68k'),
-    label: l('req/s with serve({ workers: 4 }), against ≈ 26k with one process', 'req/s com serve({ workers: 4 }), contra ≈ 26k com um processo'),
-    condition: same(`serve({ workers: 4, reusePort }) · Linux · ${when}`),
+    value: workersGet,
+    label: l(`req/s on a JSON GET with serve({ workers: 4 }), against ${nodeGet.en} with one process`, `req/s num GET JSON com serve({ workers: 4 }), contra ${nodeGet.pt} com um processo`),
+    condition: l(`pnpm bench:drivers · ${driversMethod.en} · ${measuredOn}`, `pnpm bench:drivers · ${driversMethod.pt} · ${measuredOn}`),
   },
   {
-    value: l('12.9 kB', '12,9 kB'),
+    value: kilobytes(SIZES.argon2WasmGzip),
     label: l('Argon2id WebAssembly in @tupik/password, gzip', 'Argon2id em WebAssembly no @tupik/password, gzip'),
-    condition: same(`gzip -c packages/password/wasm/argon2.wasm | wc -c → 12927 · ${when}`),
+    condition: same(`gzip -c packages/password/wasm/argon2.wasm | wc -c → ${SIZES.argon2WasmGzip} · ${measuredOn}`),
   },
   {
     value: l('0', '0'),
     label: l('runtime dependencies in @tupik/core', 'dependências de runtime no @tupik/core'),
-    condition: same(`pnpm --filter @tupik/core list --depth 0 · ${when}`),
+    condition: same(`pnpm --filter @tupik/core list --prod --depth 0 · ${measuredOn}`),
   },
 ];
 
@@ -162,7 +169,10 @@ export const runtimes: readonly CatalogItem[] = [
     badge: l('@tupik/uws', '@tupik/uws'),
     code: 'serveUws(app, { port })',
     href: '/docs/node/',
-    text: l('Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as `@tupik/node`, WebSocket included, about 35% more requests per second than `@tupik/node` on `POST /echo`.', 'Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do `@tupik/node`, WebSocket incluso, cerca de 35% mais requisições por segundo que o `@tupik/node` em `POST /echo`.'),
+    text: l(
+      `Verified on Node.js 22 and 24 with uWebSockets.js 20.72.0: same behavior as \`@tupik/node\`, WebSocket included, about ${uwsGain}% more requests per second than \`@tupik/node\` on \`POST /echo\` (Tupik ${MEASURED.version}).`,
+      `Verificado no Node.js 22 e 24 com uWebSockets.js 20.72.0: mesmo comportamento do \`@tupik/node\`, WebSocket incluso, cerca de ${uwsGain}% mais requisições por segundo que o \`@tupik/node\` em \`POST /echo\` (Tupik ${MEASURED.version}).`,
+    ),
   },
   {
     name: 'Cloudflare Workers',
@@ -199,7 +209,7 @@ export const packages: readonly CatalogItem[] = [
   pkg('@tupik/node', l('node:http driver, fast path, cluster workers and native WebSocket', 'Driver node:http, fast path, workers de cluster e WebSocket nativo')),
   pkg('@tupik/edge', l('Cloudflare Workers, Deno and Fastly Compute adapter (Fetch handler)', 'Adaptador Cloudflare Workers, Deno e Fastly Compute (handler Fetch)')),
   pkg('@tupik/bun', l('Bun.serve adapter with native routes', 'Adaptador Bun.serve com rotas nativas')),
-  pkg('@tupik/uws', l('uWebSockets.js server: about 35% more requests per second than @tupik/node on POST /echo', 'Servidor uWebSockets.js: cerca de 35% mais requisições por segundo que o @tupik/node em POST /echo')),
+  pkg('@tupik/uws', l(`uWebSockets.js server: about ${uwsGain}% more requests per second than @tupik/node on POST /echo (${MEASURED.version})`, `Servidor uWebSockets.js: cerca de ${uwsGain}% mais requisições por segundo que o @tupik/node em POST /echo (${MEASURED.version})`)),
   pkg('@tupik/hono', l('Mount a Tupik app inside Hono and migrate route by route', 'Monta um app Tupik dentro do Hono e migra rota a rota')),
   pkg('@tupik/client', l('Typed RPC client with typed error codes, SSE and WebSocket', 'Cliente RPC tipado com códigos de erro tipados, SSE e WebSocket')),
   pkg('@tupik/openapi', l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map')),

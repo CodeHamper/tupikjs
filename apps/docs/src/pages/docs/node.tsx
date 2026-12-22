@@ -1,4 +1,5 @@
 import { l } from '@site-data/i18n';
+import { MEASURED, commitUrl } from '@site-data/tupik-measurements';
 import { CodeBlock } from '../../components/shell/CodeBlock.js';
 import { T } from '../../components/shell/T.js';
 import { P, Points } from '../../components/framework-docs/prose.js';
@@ -175,14 +176,24 @@ export default defineFrameworkDocPage({
       <P
         en={
           <>
-            Measured on Node 24.21.0 on 2026-12-01 with autocannon on the same machine, which was under load. Each row
-            carries the command, the connections and the duration.
+            Tupik {MEASURED.version} (commit{' '}
+            <a href={commitUrl}>
+              <code>{MEASURED.commit}</code>
+            </a>
+            ) on Node {MEASURED.node}, measured on {MEASURED.date} with autocannon on the same machine ({MEASURED.platform},{' '}
+            {MEASURED.cpu}). Both routes answer JSON, and the <code>POST</code> validates its body. The 4 workers are{' '}
+            <code>{'serve(app, { workers: 4 })'}</code>. Each result is the mean of the rounds.
           </>
         }
         pt={
           <>
-            Medido no Node 24.21.0 em 2026-12-01 com autocannon na mesma máquina, que estava com carga. Cada linha traz
-            o comando, as conexões e a duração.
+            Tupik {MEASURED.version} (commit{' '}
+            <a href={commitUrl}>
+              <code>{MEASURED.commit}</code>
+            </a>
+            ) no Node {MEASURED.node}, medido em {MEASURED.date} com autocannon na mesma máquina ({MEASURED.platform},{' '}
+            {MEASURED.cpu}). As duas rotas respondem JSON, e o <code>POST</code> valida o corpo. Os 4 workers são{' '}
+            <code>{'serve(app, { workers: 4 })'}</code>. Cada resultado é a média das rodadas.
           </>
         }
       />

@@ -1,4 +1,5 @@
 import { l, type Localized } from '@site-data/i18n';
+import { DRIVERS, MEASURED, thousands, type DriverResult } from '@site-data/tupik-measurements';
 
 /** One labelled value of `upgradeWebSocket` or of a socket handler. */
 interface OptionRow {
@@ -81,30 +82,34 @@ export const handlerRows: readonly OptionRow[] = [
 
 /** One row of the throughput table. */
 interface Throughput {
-  readonly name: string;
-  readonly result: string;
+  readonly name: Localized;
+  readonly result: Localized;
   readonly detail: Localized;
-  readonly condition: string;
+  readonly condition: Localized;
 }
 
-/** Measurements of Tupik itself (Phase 7), with command and date. */
+const { node, workers4 } = DRIVERS;
+
+const reqPerSec = (result: DriverResult): Localized => {
+  const { en, pt } = thousands(result.reqPerSec);
+  return l(`${en} req/s`, `${pt} req/s`);
+};
+/** Range of the rounds and the p99. */
+const spread = (result: DriverResult): Localized => {
+  const min = thousands(result.min);
+  const max = thousands(result.max);
+  return l(`rounds from ${min.en} to ${max.en}, p99 ${result.p99} ms`, `rodadas de ${min.pt} a ${max.pt}, p99 ${result.p99} ms`);
+};
+const condition = l(
+  `<code>pnpm bench:drivers</code> · ${DRIVERS.connections} connections, ${DRIVERS.duration} s, ${DRIVERS.rounds} rounds · Tupik ${MEASURED.version}`,
+  `<code>pnpm bench:drivers</code> · ${DRIVERS.connections} conexões, ${DRIVERS.duration} s, ${DRIVERS.rounds} rodadas · Tupik ${MEASURED.version}`,
+);
+const row = (name: Localized, result: DriverResult): Throughput => ({ name, result: reqPerSec(result), detail: spread(result), condition });
+
+/** Measurements of Tupik itself; the text above the table has the commit, the date and the machine. */
 export const throughput: readonly Throughput[] = [
-  {
-    name: 'Tupik, <code>GET /</code> JSON',
-    result: '26.9k to 29.4k req/s',
-    detail: l('before and after the driver work', 'antes e depois do trabalho no driver'),
-    condition: 'Node 24.21.0 · Phase 7 before/after run, autocannon, 8 interleaved rounds · 2026-12-01',
-  },
-  {
-    name: 'Tupik, <code>POST</code> with a validated JSON body',
-    result: '9.0k to 12.0k req/s',
-    detail: l('before vs after Phase 7 (one body stream)', 'antes vs depois da Fase 7 (um stream de corpo)'),
-    condition: 'Node 24.21.0 · Phase 7 before/after run, autocannon, 8 interleaved rounds · 2026-12-01',
-  },
-  {
-    name: '<code>serve({ workers: 4 })</code>',
-    result: 'about 68k req/s',
-    detail: l('about 26k with one process', 'cerca de 26k com um processo'),
-    condition: 'Node 24.21.0 · autocannon on <code>GET /</code> JSON, Linux with <code>SO_REUSEPORT</code> · 2026-12-01',
-  },
+  row(l('<code>GET</code>, 1 process', '<code>GET</code>, 1 processo'), node.get),
+  row(l('<code>POST</code>, 1 process', '<code>POST</code>, 1 processo'), node.post),
+  row(l('<code>GET</code>, 4 workers', '<code>GET</code>, 4 workers'), workers4.get),
+  row(l('<code>POST</code>, 4 workers', '<code>POST</code>, 4 workers'), workers4.post),
 ];

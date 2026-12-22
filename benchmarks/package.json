@@ -7,7 +7,9 @@
     "bench:compare": "node compare.mjs",
     "bench:alloc": "node --import tsx alloc.bench.ts",
     "bench:ci": "node --import tsx router.ci.ts",
-    "bench:body": "node --import tsx body.bench.ts"
+    "bench:body": "node --import tsx body.bench.ts",
+    "bench:drivers": "node drivers.bench.mjs",
+    "bench:password": "node password.bench.mjs"
   },
   "dependencies": {
     "@tupik/core": "workspace:*",

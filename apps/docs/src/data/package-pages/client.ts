@@ -1,5 +1,6 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { SIZES, kilobytes, measuredOn } from '../tupik-measurements';
 
 const usage = `import { createApp, createModule } from '@tupik/core';
 import { createTypedClient, streamSse } from '@tupik/client';
@@ -42,9 +43,9 @@ export const client: PackageLanding = {
     { value: l('5', '5'), label: l('failure kinds, all typed values', 'tipos de falha, todos como valor tipado') },
     { value: l('0', '0'), label: l('runtime imports: core is types only', 'imports em runtime: o núcleo entra só como tipo') },
     {
-      value: l('5.4 KB', '5,4 KB'),
+      value: kilobytes(SIZES.clientGzip),
       label: l('the whole build, gzipped', 'o build inteiro, com gzip'),
-      condition: l('dist/index.mjs · gzip', 'dist/index.mjs · gzip'),
+      condition: l(`dist/index.mjs · gzip · ${measuredOn}`, `dist/index.mjs · gzip · ${measuredOn}`),
     },
   ],
   benefits: {

@@ -32,13 +32,17 @@ console.log('listening on', server.port);
 
 ## Measured
 
-Same app (one JSON GET and one JSON POST echo route), Node 24, autocannon with 64 connections for 8 s, two
-rounds on the same machine (2026-12-02):
+`@tupik/uws`, `@tupik/node` and `@tupik/core` 1.12.0 (commit `6596822`), 2026-12-22, Node.js 24.21.0, linux x64, Intel
+Core i7-6700 with 8 threads. Same app (one JSON GET, and one JSON POST echo with a validated body), one server
+process, autocannon with 64 connections for 8 s, mean of 6 interleaved rounds on the same machine:
 
 | Route | `@tupik/node` | `@tupik/uws` |
 | --- | --- | --- |
-| `GET /json` | ~28.4k req/s, p99 4 to 5 ms | ~39.5k req/s, p99 3 ms |
-| `POST /echo` | ~12.6k req/s | ~17k req/s |
+| `GET /json` | 28.3k req/s, p99 4 ms | 53.3k req/s, p99 2 ms |
+| `POST /echo` | 15.9k req/s, p99 7 ms | 22.2k req/s, p99 6 ms |
+
+Run it in the repository with `pnpm build && pnpm bench:drivers`: it prints the versions and the commit it measured.
+The gain depends on the route: the more your handler does, the less the HTTP server weighs.
 
 ## What it does
 

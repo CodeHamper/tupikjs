@@ -11,6 +11,7 @@ import {
   stages,
 } from '@site-data/framework';
 import { REPO_URL, VERSION } from '@site-data/site';
+import { MEASURED } from '@site-data/tupik-measurements';
 import { pageHead } from '../../lib/head.js';
 import { softwareJsonLd } from '../../lib/structured-data.js';
 import { BenefitBento } from '../../components/landing/BenefitBento.js';
@@ -63,7 +64,10 @@ function Framework() {
         label={l('Measured, not promised', 'Medido, não prometido')}
         facts={measured}
         more={{
-          text: l('Measured on Node 24.21.0 on 2026-12-01. How we measure', 'Medido no Node 24.21.0 em 2026-12-01. Como medimos'),
+          text: l(
+            `Measured with Tupik ${MEASURED.version} on Node ${MEASURED.node} on ${MEASURED.date}. How we measure`,
+            `Medido com o Tupik ${MEASURED.version} no Node ${MEASURED.node} em ${MEASURED.date}. Como medimos`,
+          ),
           href: '/docs/performance/',
         }}
       />

@@ -1,5 +1,6 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { SIZES, kilobytes, measuredOn } from '../tupik-measurements';
 
 const usage = `import { createApp, createModule } from '@tupik/core';
 
@@ -39,9 +40,9 @@ export const core: PackageLanding = {
     { value: l('0', '0'), label: l('runtime dependencies', 'dependências em produção') },
     { value: l('30', '30'), label: l('runtime exports, plus the types', 'exports de runtime, além dos tipos') },
     {
-      value: l('18 KB', '18 KB'),
+      value: kilobytes(SIZES.coreGzip),
       label: l('the whole build, gzipped', 'o build inteiro, com gzip'),
-      condition: l('dist/index.mjs · gzip', 'dist/index.mjs · gzip'),
+      condition: l(`dist/index.mjs · gzip · ${measuredOn}`, `dist/index.mjs · gzip · ${measuredOn}`),
     },
     { value: l('3', '3'), label: l('runtimes: Node.js, Bun, Workers', 'runtimes: Node.js, Bun, Workers') },
   ],
