@@ -1,6 +1,6 @@
 # site-dashboard
 
-A [Tupik Pages](https://tupik.org/docs/pages/) site with the `dashboard` theme: an app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings, built with every Tupik UI component.
+A [Tupik Pages](https://tupik.org/docs/pages/) site with the `dashboard` theme: an app dashboard: sidebar shell, stats, charts, tables, filters by date, a command palette, a board, an inbox and settings, built with Tupik UI.
 Preact renders on the server, islands hydrate only where a page uses one, and the styles are [Tupik UI](https://tupik.org/ui/).
 
 ```sh

@@ -5,8 +5,8 @@
     "pt": "Dashboard"
   },
   "summary": {
-    "en": "A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component.",
-    "pt": "Um dashboard com SSR em Preact, indicadores, gráficos, tabelas, quadro, caixa de entrada e configurações, usando todos os componentes do Tupik UI."
+    "en": "A Preact SSR app dashboard with stats, charts, tables, date filters, a command palette, a board, an inbox and settings, built with Tupik UI.",
+    "pt": "Um dashboard com SSR em Preact, indicadores, gráficos, tabelas, filtro por data, paleta de comandos, quadro, caixa de entrada e configurações, com o Tupik UI."
   },
   "kind": "site",
   "runtime": "workers",
