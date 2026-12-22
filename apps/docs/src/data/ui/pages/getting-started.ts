@@ -94,7 +94,7 @@ const page: UiDocPage = {
             | \`actions\` | 3.2 kB |
             | \`forms\` | 4.7 kB |
             | \`navigation\` | 3.5 kB |
-            | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton, loading) | 2.7 kB |
+            | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton, loading) | 2.8 kB |
             | \`data\` (tables, stats, lists, prose, carousel) | 3.3 kB |
             | \`chat\` | 2.4 kB |
             | \`effects\` | 1.5 kB |

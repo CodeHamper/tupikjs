@@ -2723,8 +2723,8 @@
         "applicable": true,
         "notes": [
           {
-            "en": "Use a list (`<ol class=\"chat\">`) with `role=\"log\"` and an `aria-label`: new messages are announced in order without moving the focus.",
-            "pt": "Use uma lista (`<ol class=\"chat\">`) com `role=\"log\"` e um `aria-label`: mensagens novas são anunciadas em ordem sem mover o foco."
+            "en": "Put the list in a wrapper with `role=\"log\"` and an `aria-label` (`<div role=\"log\" aria-label=\"…\"><ol class=\"chat\">`): new messages are announced in order without moving the focus. On the `<ol>` itself, `role=\"log\"` replaces the list role and leaves the items without a list.",
+            "pt": "Coloque a lista num invólucro com `role=\"log\"` e um `aria-label` (`<div role=\"log\" aria-label=\"…\"><ol class=\"chat\">`): mensagens novas são anunciadas em ordem sem mover o foco. No próprio `<ol>`, o `role=\"log\"` substitui o papel de lista e deixa os itens sem lista."
           },
           {
             "en": "Say who wrote each message in text: a name in `.message-meta`, or a visually hidden one (`sr-only`). `data-role` only changes the look.",
@@ -4316,6 +4316,10 @@
             "pt": "Na grade: setas andam por dia e por semana, Home e End vão às pontas da semana, Page Up e Page Down trocam o mês (com Shift, o ano), Enter ou Espaço escolhe."
           },
           {
+            "en": "Tab and Shift+Tab go around the month buttons and the day, and never leave the open calendar.",
+            "pt": "Tab e Shift+Tab circulam entre os botões de mês e o dia, e nunca saem do calendário aberto."
+          },
+          {
             "en": "A blocked day keeps receiving focus, with `aria-disabled=\"true\"`, and does nothing when chosen. Typed by hand, it makes the field invalid with a message.",
             "pt": "Um dia bloqueado continua recebendo foco, com `aria-disabled=\"true\"`, e não faz nada ao ser escolhido. Digitado à mão, deixa o campo inválido com uma mensagem."
           },
@@ -5203,7 +5207,7 @@
         "--tk-fs-sm",
         "--tk-fs-xs",
         "--tk-radius-card",
-        "--tk-success",
+        "--tk-success-fg",
         "--tk-surface"
       ],
       "doc": {
@@ -6575,6 +6579,10 @@
           {
             "en": "`showModal()` gives the native behavior: focus moves into the dialog and is kept there, the rest of the page is inert, and Escape closes it.",
             "pt": "`showModal()` dá o comportamento nativo: o foco entra no diálogo e fica nele, o resto da página fica inerte, e Esc fecha."
+          },
+          {
+            "en": "While it is open, the page behind does not scroll and keeps its position; the space of the scrollbar stays reserved, so nothing moves sideways. The same holds for the drawer, the sheet and the command palette.",
+            "pt": "Enquanto está aberto, a página atrás não rola e mantém a posição; o espaço da barra de rolagem fica reservado, então nada se mexe para o lado. O mesmo vale para a gaveta, a folha e a paleta de comandos."
           },
           {
             "en": "A click that starts and ends on the backdrop closes it; dragging out of a field does not.",
