@@ -210,6 +210,34 @@ describe('pages starter sources', () => {
     }
   });
 
+  it.each(PAGES_THEMES)('%s: links the favicon it ships, and no block that scrolls sideways is out of reach of the keyboard', (theme) => {
+    const files = renderPages(theme, 'demo');
+    expect(files['public/favicon.svg']).toContain('<svg');
+    expect(files['src/site.ts']).toContain("rel: 'icon', href: '/favicon.svg'");
+    for (const [path, source] of Object.entries(files).filter(([name]) => name.endsWith('.tsx'))) {
+      for (const tag of source.match(/<(?:pre|div class="table-wrap")(?=[\s>])[^>]*>/g) ?? []) {
+        // The skeleton table has nothing to read; every other one takes the focus.
+        if (!path.endsWith('DataShowcase.tsx')) expect(tag, path).toContain('tabIndex={0}');
+      }
+    }
+  });
+
+  it.each(['landing', 'dashboard'] as const)('%s: signs in and out through form posts, and opens the phone menu from the start side', (theme) => {
+    const files = renderPages(theme, 'demo');
+    expect(files['src/pages/sign-in.tsx']).toContain("'set-cookie': SIGN_IN_COOKIE");
+    expect(files['src/pages/sign-out.tsx']).toContain("'set-cookie': SIGN_OUT_COOKIE");
+    const sources = Object.values(files).join('\n');
+    expect(sources).toContain('action="/sign-out"');
+    expect(sources).toContain('modal drawer drawer-start');
+  });
+
+  it('dashboard: every keyboard shortcut it shows exists', () => {
+    const files = renderPages('dashboard', 'demo');
+    expect(files['src/components/Topbar.tsx']).toContain('data-hotkey="mod+k"');
+    expect(files['src/components/CommandMenu.tsx']).toContain('data-command=""');
+    expect(Object.values(files).join('\n')).not.toContain('<kbd>/</kbd>');
+  });
+
   it('puts the project name in the brand', () => {
     expect(renderPages('landing', 'my-cool-site')['src/config.ts']).toContain('name: "My Cool Site"');
   });
