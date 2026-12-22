@@ -190,7 +190,7 @@ describe('@tupik/ui-native landing', () => {
 
   it('uses only names the package exports, and the peers of its manifest', () => {
     const source = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/src/index.ts'), 'utf8');
-    const imported = /import \{([^}]*)\} from '@tupik\/ui-native'/.exec(landing.showcase.code)![1]!.split(',').map((name) => name.trim());
+    const imported = /import \{([^}]*)\} from '@tupik\/ui-native'/.exec(landing.showcase.code)![1]!.split(',').map((name) => name.trim()).filter(Boolean);
     for (const name of imported) expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
     const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, 'packages/ui-native/package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;

@@ -4,7 +4,10 @@ import type { PackageLanding } from './types';
 
 const usage = `import { useState } from 'react';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Input, Screen, Select, Switch, Text, ThemeProvider, ToastProvider, useToast } from '@tupik/ui-native';
+import {
+  Button, Input, Screen, Select, Switch, Text,
+  ThemeProvider, ToastProvider, useToast,
+} from '@tupik/ui-native';
 import { svgIcons } from '@tupik/ui-native/icons';
 
 const roles = [
@@ -19,9 +22,12 @@ function Invite() {
   const [updates, setUpdates] = useState(true);
   const send = () => toast.show({ title: 'Invitation sent' });
   return (
-    <Screen safeTop footer={<Button label="Invite" icon="send" variant="primary" onPress={send} />}>
+    <Screen
+      safeTop
+      footer={<Button label="Invite" icon="send" variant="primary" onPress={send} />}
+    >
       <Text variant="display">Invite your team</Text>
-      <Input label="E-mail" icon="mail" value={email} onChangeText={setEmail} keyboardType="email-address" />
+      <Input label="E-mail" icon="mail" value={email} onChangeText={setEmail} />
       <Select label="Role" options={roles} value={role} onChange={setRole} />
       <Switch label="Send me updates" value={updates} onChange={setUpdates} />
     </Screen>
@@ -30,7 +36,12 @@ function Invite() {
 
 function Root() {
   return (
-    <ThemeProvider scheme="auto" brand="signal" insets={useSafeAreaInsets()} icons={svgIcons}>
+    <ThemeProvider
+      scheme="auto"
+      brand="signal"
+      insets={useSafeAreaInsets()}
+      icons={svgIcons}
+    >
       <ToastProvider>
         <Invite />
       </ToastProvider>
