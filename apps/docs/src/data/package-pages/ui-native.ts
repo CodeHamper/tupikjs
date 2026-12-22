@@ -1,12 +1,12 @@
-import { AGENTS_URL, DEMO_URL, PACKAGE_URL, README_URL } from '../content/ui-native/shared';
+import { AGENTS_PATH, CHANGELOG_URL, DEMO_URL, REFERENCE_PATH, componentHref } from '../content/ui-native/shared';
 import { snippets } from '../content/ui-native/snippets';
 import { l } from '../i18n';
 import type { LandingPart, PackageLanding } from './types';
 
 const NPM_URL = 'https://www.npmjs.com/package/@tupik/ui-native';
 
-/** Cada componente aponta para a tabela de props dele no README. */
-const parts = (...names: readonly string[]): readonly LandingPart[] => names.map((name) => ({ name, href: `${PACKAGE_URL}#${name.toLowerCase()}` }));
+/** Cada componente aponta para a entrada dele na referência. */
+const parts = (...names: readonly string[]): readonly LandingPart[] => names.map((name) => ({ name, href: componentHref(name) }));
 
 /** Arquivo de uma tela do demo no GitHub, com o nome dele no texto do link. */
 const demoFile = (file: string) => ({
@@ -33,7 +33,7 @@ export const uiNative: PackageLanding = {
   docs: { label: l('Read the guide', 'Ler o guia'), href: '/docs/ui-native/' },
   secondary: { label: l('See the 25 components', 'Ver os 25 componentes'), href: '#components' },
   links: [
-    { label: l('Every prop, in the README', 'Todas as props, no README'), href: README_URL },
+    { label: l('Every prop, in the reference', 'Todas as props, na referência'), href: REFERENCE_PATH },
     { label: l('Package on npm', 'Pacote no npm'), href: NPM_URL },
   ],
   heroScreens: ['calendar', 'catalog', 'appearance'],
@@ -250,7 +250,7 @@ export const uiNative: PackageLanding = {
           '`AGENTS.md` says which component to use and when. `@tupik/ui-native/manifest` lists every component, prop and token as data, and strict TypeScript refuses what is not there.',
           'O `AGENTS.md` diz qual componente usar e quando. O `@tupik/ui-native/manifest` lista cada componente, prop e token como dados, e o TypeScript estrito recusa o que não existe.',
         ),
-        href: AGENTS_URL,
+        href: AGENTS_PATH,
       },
     ],
   },
@@ -320,7 +320,7 @@ export const uiNative: PackageLanding = {
           'It is on npm in `0.x`, so a minor release may change the API; the changelog lists every change. Pin the version and test your screens on a phone before you ship.',
           'Ele está no npm na `0.x`, então um minor pode mudar a API; o changelog lista toda mudança. Fixe a versão e teste as suas telas num celular antes de publicar.',
         ),
-        link: { label: l('Read the changelog', 'Ler o changelog'), href: `${PACKAGE_URL.replace('/tree/', '/blob/')}/CHANGELOG.md` },
+        link: { label: l('Read the changelog', 'Ler o changelog'), href: CHANGELOG_URL },
       },
       {
         id: 'devices',
@@ -364,8 +364,8 @@ export const uiNative: PackageLanding = {
     links: [
       { label: l('Demo app', 'App de demonstração'), href: DEMO_URL },
       { label: l('npm', 'npm'), href: NPM_URL },
-      { label: l('Rules for agents', 'Regras para agentes'), href: AGENTS_URL },
-      { label: l('README', 'README'), href: README_URL },
+      { label: l('Rules for agents', 'Regras para agentes'), href: AGENTS_PATH },
+      { label: l('Component reference', 'Referência dos componentes'), href: REFERENCE_PATH },
     ],
   },
 };
