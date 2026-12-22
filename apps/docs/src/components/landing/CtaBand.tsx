@@ -7,10 +7,12 @@ export interface CtaBandProps {
   readonly lead: Localized;
   readonly primary: LandingLink;
   readonly secondary: LandingLink;
+  /** Quiet links under the actions. */
+  readonly links?: readonly LandingLink[];
 }
 
 /** Final call to action, on the brand band. */
-export function CtaBand({ title, lead, primary, secondary }: CtaBandProps) {
+export function CtaBand({ title, lead, primary, secondary, links = [] }: CtaBandProps) {
   return (
     <section class="section">
       <div class="container">
@@ -29,6 +31,17 @@ export function CtaBand({ title, lead, primary, secondary }: CtaBandProps) {
               <T en={secondary.label.en} pt={secondary.label.pt} />
             </a>
           </div>
+          {links.length > 0 && (
+            <ul class="landing-cta-links">
+              {links.map((link) => (
+                <li key={link.href}>
+                  <a href={link.href}>
+                    <T en={link.label.en} pt={link.label.pt} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </section>

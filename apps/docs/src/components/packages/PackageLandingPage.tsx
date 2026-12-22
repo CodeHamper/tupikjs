@@ -16,9 +16,13 @@ import { FactStrip } from '../landing/FactStrip.js';
 import { LandingHero } from '../landing/LandingHero.js';
 import { Section } from '../Section.js';
 import { SectionHeader } from '../SectionHeader.js';
+import { FaqList } from '../landing/FaqList.js';
 import { AppScreens } from './AppScreens.js';
 import { ComparisonTable } from './ComparisonTable.js';
+import { HeroPhones } from './HeroPhones.js';
 import { PackageEmblem } from './PackageEmblem.js';
+import { PackageParts } from './PackageParts.js';
+import { PackageStart } from './PackageStart.js';
 import { TemplatesPreview } from './TemplatesPreview.js';
 
 /** Demonstração de cada tipo: cada pacote escolhe a sua no próprio arquivo de dados. Cada ilha só carrega na página que a usa. */
@@ -59,12 +63,16 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         accent={landing.accent}
         lead={landing.lead}
         primary={landing.docs}
-        secondary={{ label: l('Source on GitHub', 'Código no GitHub'), href: source }}
+        secondary={landing.secondary ?? { label: l('Source on GitHub', 'Código no GitHub'), href: source }}
         install={landing.install}
         {...(landing.links ? { links: landing.links } : {})}
         {...(isUnreleased(landing.name) ? { note: PREVIEW_NOTE } : {})}
       >
-        <PackageEmblem name={landing.name} icon={landing.icon} parts={landing.benefits.items.map((item) => item.icon)} />
+        {landing.heroScreens && landing.demo?.kind === 'app-screens' ? (
+          <HeroPhones name={landing.name} image={landing.demo.image} screens={landing.demo.screens} shown={landing.heroScreens} />
+        ) : (
+          <PackageEmblem name={landing.name} icon={landing.icon} parts={landing.benefits.items.map((item) => item.icon)} />
+        )}
       </LandingHero>
       <FactStrip facts={landing.facts} label={l(`${landing.name} in numbers`, `${landing.name} em números`)} />
       {landing.demo && (
@@ -73,16 +81,21 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
           {renderDemo(landing.demo)}
         </Section>
       )}
-      <BenefitBento heading={landing.benefits.heading} items={landing.benefits.items} muted id="why" />
-      <CodeShowcase
-        heading={landing.showcase.heading}
-        points={landing.showcase.points}
-        code={landing.showcase.code}
-        label={landing.showcase.label}
-        more={landing.docs}
-        id="usage"
-      />
-      {landing.comparison && <ComparisonTable comparison={landing.comparison} />}
+      {landing.parts && <PackageParts {...landing.parts} />}
+      <BenefitBento heading={landing.benefits.heading} items={landing.benefits.items} muted={!landing.parts} id="why" />
+      {landing.start && <PackageStart {...landing.start} />}
+      {landing.showcase && (
+        <CodeShowcase
+          heading={landing.showcase.heading}
+          points={landing.showcase.points}
+          code={landing.showcase.code}
+          label={landing.showcase.label}
+          more={landing.docs}
+          id="usage"
+        />
+      )}
+      {landing.comparison && <ComparisonTable comparison={landing.comparison} muted={!landing.start} />}
+      {landing.faq && <FaqList heading={landing.faq.heading} items={landing.faq.items} id="faq" />}
       {group && related.length > 0 && (
         <CatalogGrid
           id="related"
@@ -97,6 +110,7 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         lead={landing.cta.lead}
         primary={landing.docs}
         secondary={{ label: l('All packages', 'Todos os pacotes'), href: PACKAGES_PATH }}
+        {...(landing.cta.links ? { links: landing.cta.links } : {})}
       />
     </div>
   );

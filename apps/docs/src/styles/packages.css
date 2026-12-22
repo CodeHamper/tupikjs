@@ -125,32 +125,157 @@
   border-radius: var(--tk-radius-md);
 }
 
-/* Telas de um app: cada quadro mostra um trecho da mesma imagem. */
-.app-screens {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 40rem) {
-  .app-screens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (min-width: 64rem) {
-  .app-screens { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-.app-screens__item { display: grid; gap: 0.75rem; margin: 0; text-align: center; }
-.app-screens__frame {
+/* Uma tela de app: o quadro mostra um trecho da imagem com todas as telas lado a lado. */
+.screen-crop {
   position: relative;
   overflow: hidden;
   background: var(--tk-surface-2);
   border: 1px solid var(--tk-border-strong);
-  border-radius: var(--tk-radius-xl);
-  box-shadow: var(--tk-shadow-md);
+  border-radius: var(--tk-radius-2xl);
 }
-.app-screens__frame img { position: absolute; top: 0; max-width: none; height: 100%; }
+.screen-crop img { position: absolute; top: 0; max-width: none; height: 100%; }
+
+/* Herói com três telas: a da frente define a altura; as de trás saem pelos lados. */
+.hero-phones { display: grid; gap: 1rem; width: min(100%, 34rem); margin: 0 auto; }
+.hero-phones__stage { position: relative; padding-block: 1.5rem; }
+.hero-phones__front {
+  z-index: 1;
+  width: 46%;
+  margin-inline: auto;
+  box-shadow: 0 0 0 5px var(--tk-surface), 0 0 0 6px var(--family-line), var(--tk-shadow-xl);
+}
+.hero-phones__left,
+.hero-phones__right {
+  position: absolute;
+  top: 50%;
+  width: 38%;
+  translate: 0 -50%;
+  box-shadow: 0 0 0 4px var(--tk-surface), 0 0 0 5px var(--family-line), var(--tk-shadow-lg);
+}
+.hero-phones__left { left: 1.5%; rotate: -4deg; }
+.hero-phones__right { right: 1.5%; rotate: 4deg; }
+.hero-phones__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+}
+.hero-phones__caption a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; text-decoration: underline; text-underline-offset: 0.25em; }
+.hero-phones__version {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--tk-radius-full);
+  color: var(--family-text);
+  background: var(--family-soft);
+  box-shadow: inset 0 0 0 1px var(--family-line);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+}
+@media (max-width: 64rem) {
+  .hero-phones { width: min(100%, 28rem); }
+}
+
+/* Escolha da tela: rádios nativos em grade e o painel do marcado. O rádio cobre o rótulo, então toda a área é dele. */
+.app-screens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 64rem;
+  margin-inline: auto;
+}
+.app-screens__item { display: contents; }
+.app-screens__input,
+.app-screens__label { grid-column: var(--cell-col); grid-row: var(--cell-row); }
+.app-screens__input {
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.app-screens__label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  background: var(--tk-surface);
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.app-screens__index { color: var(--family-text); font-family: var(--tk-font-mono); font-size: var(--tk-fs-xs); }
+.app-screens__input:hover + .app-screens__label { border-color: var(--tk-border-strong); color: var(--tk-fg); }
+.app-screens__input:checked + .app-screens__label {
+  border-color: var(--family-accent);
+  background: var(--family-soft);
+  color: var(--tk-fg);
+  box-shadow: inset 0 0 0 1px var(--family-accent);
+}
+.app-screens__input:focus-visible + .app-screens__label { outline: 2px solid var(--tk-ring); outline-offset: 2px; }
+.app-screens__panel { display: none; }
+.app-screens__input:checked ~ .app-screens__panel {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 4;
+  gap: 1.5rem;
+  min-width: 0;
+  padding-top: 1rem;
+}
+.app-screens__frame { width: min(100%, 18rem); margin-inline: auto; box-shadow: var(--tk-shadow-lg); }
+.app-screens__about { display: grid; align-content: start; justify-items: start; gap: 0.75rem; min-width: 0; }
+.app-screens__about p { margin: 0; }
+.app-screens__uses-title { margin-top: 0.5rem; font-weight: 600; }
+.app-screens__file { padding-inline: 0; }
 .app-screens__source { justify-content: center; }
+@media (min-width: 48rem) {
+  .app-screens__input:checked ~ .app-screens__panel { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 2.5rem; }
+  .app-screens__frame { width: 100%; }
+  .app-screens__about { align-self: center; }
+}
+@media (min-width: 64rem) {
+  .app-screens { grid-template-columns: 15rem minmax(0, 1fr); grid-template-rows: repeat(6, auto) minmax(0, 1fr); column-gap: 3rem; }
+  .app-screens__input,
+  .app-screens__label { grid-column: 1; grid-row: var(--row); }
+  .app-screens__input:checked ~ .app-screens__panel { grid-column: 2; grid-row: 1 / -1; padding-top: 0; }
+}
+
+/* Nomes de componentes em fichas. */
+.part-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.part-list code { padding: 0; border: 0; background: none; color: inherit; font-size: var(--tk-fs-xs); }
+.part-list__link { height: 2.25rem; padding-inline: 0.85rem; text-decoration: none; }
+.part-list__link:hover { border-color: var(--family-accent, var(--tk-primary)); background: var(--family-soft, var(--tk-surface-3)); }
+
+/* Componentes do pacote, por tarefa. */
+.pkg-parts { display: grid; gap: 1rem; }
+.pkg-parts__group { border-radius: var(--tk-radius-xl); }
+.pkg-parts__title { display: flex; align-items: center; gap: 0.6rem; }
+.pkg-parts__title .icon { color: var(--family-text); }
+.pkg-parts__group .part-list { padding-top: 0.5rem; }
+@media (min-width: 48rem) {
+  .pkg-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Instalação em etapas: a primeira na largura toda, com um comando por ambiente ao lado do texto, e os arquivos lado a lado. */
+.pkg-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem 2rem; margin: 0; padding: 0; list-style: none; }
+.pkg-start__step { display: grid; align-content: start; gap: 0.5rem; min-width: 0; padding-top: 1rem; border-top: 2px solid var(--family-line); }
+.pkg-start .landing-step-index { color: var(--family-text); }
+.pkg-start__step p { max-width: 46rem; margin: 0; }
+.pkg-start__code { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 2rem; min-width: 0; margin-top: 0.75rem; }
+.pkg-start__code .code-block { min-width: 0; margin: 0; }
+@media (min-width: 64rem) {
+  .pkg-start { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* O comando do Expo tem 84 caracteres: 45rem mostram a linha inteira. */
+  .pkg-start__step--wide { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 45rem); grid-template-rows: auto auto 1fr; column-gap: 3rem; }
+  .pkg-start__step--wide > .pkg-start__code { grid-column: 2; grid-row: 1 / -1; margin-top: 0; }
+}
 
 /* Motion: efeitos só de CSS (motion.css já vem na página); o botão de repetir reinicia a animação pela chave. */
 .motion-demo__row { display: grid; gap: 0.75rem; min-width: 0; }
@@ -237,6 +362,12 @@
 .comparison__no { color: var(--tk-fg-subtle); }
 .comparison__partial { font-size: var(--tk-fs-sm); color: var(--tk-fg-muted); }
 
+/* Duas colunas cabem no celular: a tabela quebra o texto em vez de rolar para o lado. */
+@media (max-width: 40rem) {
+  .comparison--pair .comparison__table { min-width: 0; table-layout: fixed; }
+  .comparison--pair .comparison__table :is(th, td) { padding: 0.75rem 0.5rem; font-size: var(--tk-fs-xs); overflow-wrap: anywhere; }
+}
+
 /* Celular: categorias numa linha com rolagem, grade mais baixa e prévia compacta ao lado do trecho. */
 @media (max-width: 40rem) {
   .icon-explorer__chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
@@ -274,6 +405,22 @@
    final na cor da família. Tudo sob .pkg-page; cor só por tokens (--tk-*) e
    pela família (--family-*), que cada landing herda do seu grupo.
    ========================================================================== */
+
+/* Reserva da Archivo com as medidas dela: a fonte do sistema é 7% mais larga e ganhava uma linha no herói, que
+   pulava quando a Archivo chegava. */
+@font-face {
+  font-family: 'Archivo Fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 98.4%;
+  ascent-override: 89.2%;
+  descent-override: 21.3%;
+  line-gap-override: 0%;
+}
+.pkg-page {
+  --tk-font-sans: 'Archivo', 'Archivo Fallback', ui-sans-serif, system-ui, sans-serif;
+  --tk-font-display: var(--tk-font-sans);
+  font-family: var(--tk-font-sans);
+}
 
 /* ---------- herói ---------- */
 .pkg-page .landing-hero-split .landing-title {

@@ -213,7 +213,8 @@ describe('home sections', () => {
     }
     expect(start).toContain('pnpm create tupik my-api --template node');
     expect(start).toContain('cd my-api &amp;&amp; pnpm install &amp;&amp; pnpm dev');
-    expect(start.match(/data-copy/g)?.length).toBe(startSteps.length);
+    // site.js only answers an empty `data-copy`: any value is a selector, which belongs to ui.js.
+    expect(start.match(/data-copy(?:="")?[ >]/g)?.length).toBe(startSteps.length);
     expect(start).toContain('href="/docs/quickstart/"');
     expect(start).toContain('href="/examples/"');
   });
@@ -288,6 +289,7 @@ describe('home styles', () => {
   it('keeps the steps and the table usable on a narrow screen', () => {
     const css = SITE_CSS['home.css']?.body ?? '';
     expect(css).toMatch(/@media \(max-width: 64rem\) \{\s*\.home-steps \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-    expect(css).toMatch(/\.home-faq-item > summary:focus-visible/);
+    // The questions are shared with the package landings, so their style is in the common sheet.
+    expect(SITE_CSS['landing.css']?.body ?? '').toMatch(/\.home-faq-item > summary:focus-visible/);
   });
 });

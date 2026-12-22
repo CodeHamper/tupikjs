@@ -4,7 +4,7 @@ export interface CodeSnippetProps {
   readonly class?: string;
 }
 
-/** Code block in the Tupik UI `code-block` style, with the copy button wired by `/ui/site.js`. */
+/** Code block in the Tupik UI `code-block` style, with the copy button wired by `/ui/site.js`: it answers an empty `data-copy`, and a bare one would be rendered as `"true"`. */
 export function CodeSnippet({ code, label, class: className }: CodeSnippetProps) {
   return (
     <div class={`code-block${className ? ` ${className}` : ''}`}>
@@ -13,7 +13,7 @@ export function CodeSnippet({ code, label, class: className }: CodeSnippetProps)
         <button
           class="btn btn-ghost btn-xs doc-copy"
           type="button"
-          data-copy
+          data-copy=""
           aria-label={`Copy ${label} code`}
           data-aria-en={`Copy ${label} code`}
           data-aria-pt={`Copiar código ${label}`}
