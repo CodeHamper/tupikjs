@@ -3,6 +3,8 @@ export const ICONS = {
   'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
   'badge-check': '<circle cx="12" cy="9" r="5"/><path d="m9 13-1 8 4-2 4 2-1-8"/><path d="m10 9 1.5 1.5L14.5 7"/>',
   'chart-bar': '<path d="M5 20V11M12 20V4M19 20v-6"/>',
+  'chevron-left': '<path d="m15 6-6 6 6 6"/>',
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   'credit-card': '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
   'home': '<path d="m3 11 9-8 9 8M5 9v11h14V9M10 20v-6h4v6"/>',
   'laptop': '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19"/>',
@@ -18,6 +20,7 @@ export const ICONS = {
   'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   'trending-up': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   'user': '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/>',
+  'x': '<path d="M6 6l12 12M18 6 6 18"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;
