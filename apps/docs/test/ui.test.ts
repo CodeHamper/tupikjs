@@ -45,6 +45,30 @@ describe('ui docs', () => {
     }
   });
 
+  it('shows a live example, the keyboard and the rules of each application component, in both languages', async () => {
+    const pages = [
+      ['date-field', 'data-date-field', 'keyboard'],
+      ['tree', 'data-tree', 'keyboard'],
+      ['resizable', 'data-resizable', 'events'],
+      ['carousel', 'data-carousel', 'behavior'],
+      ['command-palette', 'data-hotkey="mod+k"', 'hotkey'],
+    ] as const;
+    for (const [slug, attribute, section] of pages) {
+      const html = await (await get(`/ui/docs/${slug}/`)).text();
+      expect(html, slug).toContain(`id="${section}"`);
+      expect(html, slug).toContain('id="rules"');
+      const md = await (await get(`/ui/docs/${slug}.md`)).text();
+      const mdPt = await (await get(`/ui/docs/${slug}.pt-BR.md`)).text();
+      for (const text of [md, mdPt]) expect(text, slug).toContain(attribute);
+      expect(md, slug).toContain('## Rules');
+      expect(mdPt, slug).toContain('## Regras');
+    }
+    // The palette is a dialog, so its preview is a page of its own.
+    const example = await (await get('/ui/examples/command-palette/overview-1/')).text();
+    expect(example).toContain('class="modal command"');
+    expect(example).toContain('Buscar páginas e ações');
+  });
+
   it('adds the Markdown alternate and the copy/view actions', async () => {
     const res = await get('/ui/docs/buttons/');
     expect(res.status).toBe(200);

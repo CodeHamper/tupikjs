@@ -73,6 +73,22 @@ describe('catalog data', () => {
     }
   });
 
+  it('covers the application components, each one linked to its own docs', () => {
+    const pages: Readonly<Record<string, string>> = {
+      'date-field': '/ui/docs/date-field/#overview',
+      command: '/ui/docs/command-palette/#overview',
+      sheet: '/ui/docs/menus-modals/#sheet',
+      tree: '/ui/docs/tree/#overview',
+      resizable: '/ui/docs/resizable/#overview',
+      carousel: '/ui/docs/carousel/#overview',
+    };
+    for (const [id, href] of Object.entries(pages)) {
+      expect(components.has(id), `${id} is in the manifest`).toBe(true);
+      const entry = catalogEntries.find((candidate) => candidate.covers[0] === id);
+      expect(entry && catalogDocHref(entry), id).toBe(href);
+    }
+  });
+
   it('only names components that exist in the manifest', () => {
     for (const entry of catalogEntries) {
       expect(entry.covers.length, entry.id).toBeGreaterThan(0);
@@ -261,11 +277,11 @@ describe('/ui/components/', () => {
     const html = await (await get(UI_CATALOG_PATH)).text();
     const structures: Readonly<Record<string, readonly string[]>> = {
       actions: ['class="btn btn-primary"', 'class="btn-group"', 'data-copy-text=', 'class="close"'],
-      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"'],
-      data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block'],
-      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown'],
-      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button'],
-      layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar'],
+      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
+      data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
+      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'data-hotkey="mod+k"'],
+      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
+      layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar', 'data-resizable', 'data-orientation="vertical"'],
       chat: ['class="chat', 'data-role="user"', 'data-role="assistant"', 'data-composer', 'class="tool-call"', 'class="typing"', 'class="citation"', 'class="sources"'],
       effects: ['border-beam', 'border-gradient', 'surface-glass', 'text-shimmer', 'divider-label'],
     };

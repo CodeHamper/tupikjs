@@ -157,7 +157,7 @@ const entries: readonly UiCatalogEntry[] = [
     // Dentro da prévia o link fica no fluxo, sem o deslocamento que o tira da tela até o foco.
     html: (lang) => `
 <div class="stack">
-  <a class="skip-link" href="#c-skip-link" style="position: relative; top: 0; left: 0; translate: 0 0">${t(lang, 'Skip to content', 'Pular para o conteúdo')}</a>
+  <a class="skip-link" href="#c-skip-link" style="position: relative; top: 0; left: 0; z-index: auto; translate: 0 0">${t(lang, 'Skip to content', 'Pular para o conteúdo')}</a>
   <p class="text-sm text-muted">${t(lang, 'On a real page this link stays hidden until the first Tab press, then it appears in the top-left corner. Here it is shown in place.', 'Numa página de verdade este link fica escondido até a primeira tecla Tab, e então aparece no canto superior esquerdo. Aqui ele aparece no lugar.')}</p>
 </div>`,
   },
