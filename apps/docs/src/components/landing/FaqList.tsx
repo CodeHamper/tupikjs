@@ -27,7 +27,7 @@ export function FaqList({ heading, items, id }: FaqListProps) {
             </summary>
             <div class="home-faq-answer">
               <p>
-                <T en={item.answer.en} pt={item.answer.pt} />
+                <T en={item.answer.en} pt={item.answer.pt} code />
               </p>
               {item.link && (
                 <a class="btn btn-link btn-sm" href={item.link.href}>

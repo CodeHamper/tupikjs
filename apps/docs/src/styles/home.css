@@ -99,57 +99,6 @@ a.home-runtime:focus-visible {
   font-size: var(--tk-fs-sm);
 }
 
-/* ---------- perguntas ---------- */
-
-.home-faq {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 48rem;
-  margin-inline: auto;
-  width: 100%;
-}
-.home-faq-item {
-  border: 1px solid var(--tk-border);
-  border-radius: var(--tk-radius-lg);
-  background: var(--tk-surface);
-}
-.home-faq-item > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 2.75rem;
-  padding: 0.9rem 1.15rem;
-  border-radius: var(--tk-radius-lg);
-  cursor: pointer;
-  list-style: none;
-}
-.home-faq-item > summary::-webkit-details-marker { display: none; }
-.home-faq-item > summary:focus-visible {
-  outline: 2px solid var(--tk-ring);
-  outline-offset: 2px;
-}
-.home-faq-question {
-  margin: 0;
-  font-size: var(--tk-fs-base);
-  font-weight: 600;
-  line-height: 1.4;
-}
-.home-faq-chevron { flex: none; color: var(--tk-fg-muted); }
-.home-faq-item[open] .home-faq-chevron { transform: rotate(180deg); }
-.home-faq-answer {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-  padding: 0 1.15rem 1.1rem;
-  color: var(--tk-fg-muted);
-}
-.home-faq-answer p { margin: 0; max-width: 62ch; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-faq-chevron { transition: transform var(--tk-duration) var(--tk-ease-out); }
-}
-
 /* Cabeçalho de linha da tabela: texto de célula, não o estilo de cabeçalho de coluna do Tupik UI. */
 .home-proof-table tbody th {
   padding: 0.875rem 1rem 0.875rem 1.25rem;
@@ -625,47 +574,6 @@ a.home-runtime:focus-visible {
   font-family: var(--tk-font-mono);
   font-size: var(--tk-fs-xs);
   line-height: 1.7;
-}
-
-/* ---------- perguntas: um painel só, numerado ---------- */
-.home-main .home-faq {
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--tk-border);
-  border-radius: var(--tk-radius-2xl);
-  background: var(--tk-surface);
-  box-shadow: var(--tk-shadow-lg);
-  counter-reset: home-faq;
-}
-.home-main .home-faq-item {
-  border: 0;
-  border-bottom: 1px solid var(--tk-border);
-  border-radius: 0;
-  background: transparent;
-  counter-increment: home-faq;
-}
-.home-main .home-faq-item:last-child { border-bottom: 0; }
-.home-main .home-faq-item > summary {
-  justify-content: flex-start;
-  padding: 1.1rem 1.35rem;
-  border-radius: 0;
-}
-.home-main .home-faq-item > summary::before {
-  content: counter(home-faq, decimal-leading-zero);
-  flex: none;
-  color: var(--family-text);
-  font-family: var(--tk-font-mono);
-  font-size: var(--tk-fs-xs);
-  letter-spacing: 0.08em;
-}
-.home-main .home-faq-item > summary:hover,
-.home-main .home-faq-item[open] { background: var(--family-soft); }
-.home-main .home-faq-item > summary:focus-visible { outline-offset: -2px; }
-.home-main .home-faq-chevron { margin-left: auto; }
-.home-main .home-faq-item[open] .home-faq-chevron { color: var(--family-accent); }
-.home-main .home-faq-answer { padding: 0 1.35rem 1.25rem 3.6rem; }
-@media (max-width: 40rem) {
-  .home-main .home-faq-answer { padding-left: 1.35rem; }
 }
 
 /* ---------- chamada final: a faixa na cor da família, com as três cores na borda ---------- */

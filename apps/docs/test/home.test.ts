@@ -289,6 +289,7 @@ describe('home styles', () => {
   it('keeps the steps and the table usable on a narrow screen', () => {
     const css = SITE_CSS['home.css']?.body ?? '';
     expect(css).toMatch(/@media \(max-width: 64rem\) \{\s*\.home-steps \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-    expect(css).toMatch(/\.home-faq-item > summary:focus-visible/);
+    // The questions are shared with the package landings, so their style is in the common sheet.
+    expect(SITE_CSS['landing.css']?.body ?? '').toMatch(/\.home-faq-item > summary:focus-visible/);
   });
 });
