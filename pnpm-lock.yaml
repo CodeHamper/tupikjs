@@ -818,6 +818,9 @@ importers:
       '@tupik/ui':
         specifier: workspace:^
         version: link:../ui
+      '@tupik/ui-icons':
+        specifier: workspace:^
+        version: link:../ui-icons
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
