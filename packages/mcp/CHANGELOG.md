@@ -1,5 +1,12 @@
 # @tupik/mcp
 
+## 1.12.0
+
+### Patch Changes
+
+- @tupik/core@1.12.0
+  - @tupik/openapi@1.12.0
+
 ## 1.11.0
 
 ### Patch Changes

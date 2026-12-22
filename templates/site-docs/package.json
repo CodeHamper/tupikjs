@@ -16,14 +16,14 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@tupik/core": "^1.11.0",
-    "@tupik/node": "^1.11.0",
+    "@tupik/core": "^1.12.0",
+    "@tupik/node": "^1.12.0",
     "@tupik/pages": "^0.11.0",
-    "@tupik/schema": "^1.11.0",
-    "@tupik/ui": "^0.6.0",
-    "@tupik/ui-blocks": "^0.6.0",
-    "@tupik/ui-icons": "^0.6.0",
-    "@tupik/ui-motion": "^0.6.0",
+    "@tupik/schema": "^1.12.0",
+    "@tupik/ui": "^0.6.1",
+    "@tupik/ui-blocks": "^0.6.1",
+    "@tupik/ui-icons": "^0.6.1",
+    "@tupik/ui-motion": "^0.6.1",
     "preact": "^10.27.0"
   },
   "devDependencies": {
