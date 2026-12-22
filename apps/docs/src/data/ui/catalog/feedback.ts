@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { commandPalette, drawerStart, sheet } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -339,6 +340,31 @@ const entries: readonly UiCatalogEntry[] = [
     </button>
   </div>
 </nav>`,
+  },
+  {
+    id: 'drawer-start',
+    name: l('Drawer from the start side', 'Painel do lado do começo'),
+    text: l('The phone menu of an application, opened from the top bar.', 'O menu de celular de uma aplicação, aberto pela barra do topo.'),
+    covers: ['modal'],
+    section: 'drawer-start',
+    html: (lang) => drawerStart(lang, 'cat-drawer-start', '#c-drawer-start'),
+  },
+  {
+    id: 'sheet',
+    name: l('Bottom sheet', 'Folha inferior'),
+    text: l('A modal that rises from the bottom edge. The content scrolls and the actions stay in view.', 'Um modal que sobe da borda de baixo. O conteúdo rola e as ações ficam à vista.'),
+    covers: ['sheet'],
+    section: 'sheet',
+    html: (lang) => sheet(lang, 'cat-sheet'),
+  },
+  {
+    id: 'command',
+    name: l('Command palette', 'Paleta de comandos'),
+    text: l('Search pages and actions from the keyboard. Opens with the button or with Ctrl K (Cmd K on a Mac).', 'Busca páginas e ações pelo teclado. Abre pelo botão ou com Ctrl K (Cmd K no Mac).'),
+    covers: ['command'],
+    section: 'overview',
+    states: ['aria-selected', 'aria-disabled'],
+    html: (lang) => commandPalette(lang, 'cat-command', '#c-command'),
   },
 ];
 

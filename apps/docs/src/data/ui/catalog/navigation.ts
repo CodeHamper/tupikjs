@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { tree, treeLinks } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -186,6 +187,26 @@ const entries: readonly UiCatalogEntry[] = [
     </div>
   </div>
 </div>`,
+  },
+  {
+    id: 'tree',
+    name: l('Tree', 'Árvore'),
+    text: l('Folders that open and collapse. Arrows walk through them and letters find a name.', 'Pastas que abrem e recolhem. As setas andam por elas e as letras acham um nome.'),
+    covers: ['tree'],
+    section: 'overview',
+    layout: 'block',
+    states: ['aria-selected="true"', 'aria-disabled="true"'],
+    html: (lang) => tree(lang),
+  },
+  {
+    id: 'tree-links',
+    name: l('Tree of links', 'Árvore de links'),
+    text: l('Topics of a help center, with the current page marked.', 'Assuntos de uma central de ajuda, com a página atual marcada.'),
+    covers: ['tree'],
+    section: 'links',
+    layout: 'block',
+    states: ['aria-current="page"'],
+    html: (lang) => treeLinks(lang, '#c-tree-links'),
   },
 ];
 

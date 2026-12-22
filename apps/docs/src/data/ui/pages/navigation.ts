@@ -1,5 +1,6 @@
 import { l } from '../../i18n';
 import { menuDisabledSection, stepsVerticalSection } from '../state-sections';
+import { comboboxFilter } from '../app-components';
 import type { UiDocPage } from '../types';
 
 /** Navegação: barra de topo, trilha, paginação, etapas e abas, com a página atual sempre marcada. */
@@ -368,6 +369,28 @@ const page: UiDocPage = {
     },
     stepsVerticalSection,
     menuDisabledSection,
+    {
+      id: 'combobox',
+      title: l('Combobox', 'Combobox'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            A \`[data-combobox]\` is a text field with suggestions: an \`input[role="combobox"]\` and a \`role="listbox"\` of \`role="option"\` items. The arrow keys open the list and move through it, Enter chooses and Escape closes. Choosing fires \`input\` and \`change\` on the field.
+
+            With \`data-combobox-filter\`, the list opens and shrinks as people type, ignoring accents, and \`data-keywords\` adds words that find an option. Leave the attribute out when your application decides what to show, such as a search on the server.
+            `,
+            `
+            Um \`[data-combobox]\` é um campo de texto com sugestões: um \`input[role="combobox"]\` e um \`role="listbox"\` de itens \`role="option"\`. As setas abrem a lista e andam por ela, Enter escolhe e Esc fecha. Escolher dispara \`input\` e \`change\` no campo.
+
+            Com \`data-combobox-filter\`, a lista abre e encolhe enquanto se digita, sem ligar para acentos, e \`data-keywords\` acrescenta palavras que encontram uma opção. Deixe o atributo de fora quando é a sua aplicação que decide o que mostrar, como numa busca no servidor.
+            `,
+          ),
+        },
+        { kind: 'example', layout: 'block', html: l(comboboxFilter('en', 'cb-city'), comboboxFilter('pt', 'cb-city')) },
+      ],
+    },
     {
       id: 'rules',
       title: l('Rules', 'Regras'),

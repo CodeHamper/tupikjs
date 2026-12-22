@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { comboboxFilter, dateField, dateFieldLimits, dateFieldStates } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -253,6 +254,43 @@ const entries: readonly UiCatalogEntry[] = [
     </div>
   </div>
 </div>`,
+  },
+  {
+    id: 'combobox-filter',
+    name: l('Combobox that filters', 'Combobox que filtra'),
+    text: l('The list opens and shrinks as you type, with or without accents.', 'A lista abre e encolhe enquanto se digita, com ou sem acentos.'),
+    covers: ['combobox'],
+    section: 'combobox',
+    layout: 'block',
+    html: (lang) => comboboxFilter(lang, 'cat-combobox-filter'),
+  },
+  {
+    id: 'date-field',
+    name: l('Date field', 'Campo de data'),
+    text: l('A native date input with a calendar. Arrows, Page Up and Page Down move through it.', 'Um input de data nativo com um calendário. Setas, Page Up e Page Down andam por ele.'),
+    covers: ['date-field'],
+    section: 'overview',
+    layout: 'block',
+    html: (lang) => dateField(lang, 'cat-date-due'),
+  },
+  {
+    id: 'date-field-limits',
+    name: l('Date with blocked days', 'Data com dias bloqueados'),
+    text: l('Weekends and holidays are struck through, and the week starts on Monday.', 'Fins de semana e feriados aparecem riscados, e a semana começa na segunda.'),
+    covers: ['date-field'],
+    section: 'limits',
+    layout: 'block',
+    html: (lang) => dateFieldLimits(lang, 'cat-date-delivery'),
+  },
+  {
+    id: 'date-field-states',
+    name: l('Date field states', 'Estados do campo de data'),
+    text: l('The error and disabled states are the ones of any input.', 'Os estados de erro e desabilitado são os de qualquer campo.'),
+    covers: ['date-field'],
+    section: 'states',
+    layout: 'block',
+    states: ['aria-invalid', 'disabled'],
+    html: (lang) => dateFieldStates(lang, 'cat-date-states'),
   },
 ];
 

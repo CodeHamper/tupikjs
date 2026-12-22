@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { resizable, resizableVertical } from '../app-components';
 import { icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -183,6 +184,25 @@ const entries: readonly UiCatalogEntry[] = [
     <div class="bg-primary-soft border border-primary rounded-lg p-3 text-sm">#0010 · Ateliê Lua</div>
   </div>
 </div>`,
+  },
+  {
+    id: 'resizable',
+    name: l('Resizable panels', 'Painéis redimensionáveis'),
+    text: l('Drag the divider or use the arrow keys. On a phone the panels stack.', 'Arraste o divisor ou use as setas. No celular os painéis empilham.'),
+    covers: ['resizable'],
+    section: 'overview',
+    size: 'wide',
+    layout: 'block',
+    html: (lang) => resizable(lang, 'cat-resizable-list'),
+  },
+  {
+    id: 'resizable-vertical',
+    name: l('Panels one above the other', 'Painéis um sobre o outro'),
+    text: l('The same divider in a column, inside a fixed height.', 'O mesmo divisor em coluna, dentro de uma altura fixa.'),
+    covers: ['resizable'],
+    section: 'vertical',
+    layout: 'block',
+    html: (lang) => resizableVertical(lang, 'cat-resizable-message'),
   },
 ];
 

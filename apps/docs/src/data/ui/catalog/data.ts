@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { carousel } from '../app-components';
 import { icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -414,6 +415,16 @@ const entries: readonly UiCatalogEntry[] = [
   <span class="spinner spinner-lg" aria-hidden="true"></span>
   <span class="text-sm">${t(lang, 'Syncing the bank statement...', 'Sincronizando o extrato do banco...')}</span>
 </div>`,
+  },
+  {
+    id: 'carousel',
+    name: l('Carousel', 'Carrossel'),
+    text: l('Native scrolling with snap, buttons and a count. It never moves by itself.', 'Rolagem nativa com encaixe, botões e contagem. Nunca anda sozinho.'),
+    covers: ['carousel'],
+    section: 'overview',
+    size: 'wide',
+    layout: 'block',
+    html: (lang) => carousel(lang),
   },
 ];
 

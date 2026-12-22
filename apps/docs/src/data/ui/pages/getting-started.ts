@@ -84,24 +84,24 @@ const page: UiDocPage = {
             \`\`\`js
             import '@tupik/ui/css/base';     // tokens, reset, layout: always first
             import '@tupik/ui/css/actions';  // buttons, badges, alerts, avatars, cards
-            import '@tupik/ui/css/forms';    // fields, checkboxes, switches, upload
-            import '@tupik/ui/css/navigation'; // nav bars, tabs, menus, app shell
+            import '@tupik/ui/css/forms';    // fields, checkboxes, switches, dates, upload
+            import '@tupik/ui/css/navigation'; // nav bars, tabs, menus, tree, app shell, resizable panels
             \`\`\`
 
             | Entry | gzip (minified) |
             | --- | --- |
             | \`base\` | 4.1 kB |
             | \`actions\` | 3.2 kB |
-            | \`forms\` | 4.1 kB |
-            | \`navigation\` | 2.8 kB |
-            | \`overlays\` (modal, drawer, popover, toast, skeleton) | 1.9 kB |
-            | \`data\` (tables, stats, lists, prose) | 3.1 kB |
+            | \`forms\` | 4.7 kB |
+            | \`navigation\` | 3.5 kB |
+            | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton) | 2.3 kB |
+            | \`data\` (tables, stats, lists, prose, carousel) | 3.3 kB |
             | \`chat\` | 2.4 kB |
             | \`effects\` | 1.5 kB |
             | \`utilities\` (every utility class) | 16.8 kB |
-            | all of it (\`ui.min.css\`) | 34.2 kB |
+            | all of it (\`ui.min.css\`) | 35.9 kB |
 
-            The script is 8.6 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
+            The script is 11.9 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
             `,
             `
             Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; entradas são do \`@tupik/ui-motion\`).
@@ -143,24 +143,24 @@ const page: UiDocPage = {
             \`\`\`js
             import '@tupik/ui/css/base';       // tokens, reset, layout: sempre primeiro
             import '@tupik/ui/css/actions';    // botões, selos, alertas, avatares, cartões
-            import '@tupik/ui/css/forms';      // campos, caixas, interruptores, envio de arquivo
-            import '@tupik/ui/css/navigation'; // barras de navegação, abas, menus, casca do app
+            import '@tupik/ui/css/forms';      // campos, caixas, interruptores, datas, envio de arquivo
+            import '@tupik/ui/css/navigation'; // barras de navegação, abas, menus, árvore, casca do app, painéis
             \`\`\`
 
             | Entrada | gzip (minificado) |
             | --- | --- |
             | \`base\` | 4,1 kB |
             | \`actions\` | 3,2 kB |
-            | \`forms\` | 4,1 kB |
-            | \`navigation\` | 2,8 kB |
-            | \`overlays\` (modal, gaveta, popover, aviso, esqueleto) | 1,9 kB |
-            | \`data\` (tabelas, indicadores, listas, texto longo) | 3,1 kB |
+            | \`forms\` | 4,7 kB |
+            | \`navigation\` | 3,5 kB |
+            | \`overlays\` (modal, gaveta, folha, paleta de comandos, popover, aviso, esqueleto) | 2,3 kB |
+            | \`data\` (tabelas, indicadores, listas, texto longo, carrossel) | 3,3 kB |
             | \`chat\` | 2,4 kB |
             | \`effects\` | 1,5 kB |
             | \`utilities\` (todas as classes utilitárias) | 16,8 kB |
-            | tudo (\`ui.min.css\`) | 34,2 kB |
+            | tudo (\`ui.min.css\`) | 35,9 kB |
 
-            O script tem 8,6 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista-os com a definição completa de cada entrada.
+            O script tem 11,9 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista-os com a definição completa de cada entrada.
             `,
           ),
         },
