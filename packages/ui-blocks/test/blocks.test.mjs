@@ -185,3 +185,42 @@ describe('templates em inglês e em português', () => {
     expect(estrutura(readFileSync(join(pasta, 'pt-BR', nome), 'utf8'))).toEqual(en);
   });
 });
+
+describe('o que a tela mostra funciona', () => {
+  /** Todos os HTML do pacote: templates nas duas línguas e blocos. */
+  const paginas = ['templates', 'templates/pt-BR'].flatMap((pasta) =>
+    readdirSync(join(PACKAGE_ROOT, pasta)).filter((f) => f.endsWith('.html')).map((f) => `${pasta}/${f}`),
+  );
+  const blocos = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'blocks', 'index.json'), 'utf8')).map((/** @type {{file: string}} */ b) => `blocks/${b.file}`);
+  const ler = (/** @type {string} */ arquivo) => readFileSync(join(PACKAGE_ROOT, arquivo), 'utf8');
+
+  it.each(paginas.filter((f) => ler(f).includes('class="app-shell"')))('%s: o menu do celular abre uma gaveta com os mesmos links da barra lateral', (arquivo) => {
+    const html = ler(arquivo);
+    expect(html).toMatch(/<button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" data-open="app-menu"/);
+    const gaveta = html.match(/<dialog class="modal drawer drawer-start" id="app-menu"[\s\S]*?<\/dialog>/)?.[0] ?? '';
+    const lateral = html.match(/<aside class="sidebar"[\s\S]*?<\/aside>/)?.[0] ?? '';
+    const links = (/** @type {string} */ trecho) => trecho.match(/<a class="sidebar-link"[\s\S]*?<\/a>/g) ?? [];
+    expect(links(lateral).length).toBeGreaterThan(3);
+    expect(links(gaveta)).toEqual(links(lateral));
+  });
+
+  it.each([...paginas, ...blocos])('%s: data-open aponta para um dialog da página, e todo atalho mostrado existe', (arquivo) => {
+    const html = ler(arquivo);
+    for (const [, id] of html.matchAll(/\sdata-open="([^"]+)"/g)) expect(html).toMatch(new RegExp(`<dialog[^>]*\\sid="${id}"`));
+    expect(html).not.toContain('<kbd>/</kbd>');
+    if (html.includes('Ctrl K')) expect(html).toContain('data-hotkey="mod+k"');
+  });
+
+  it.each([...paginas, ...blocos].filter((f) => ler(f).includes('class="chat"')))('%s: role="log" fica em volta da lista de mensagens, não nela', (arquivo) => {
+    expect(ler(arquivo)).toMatch(/role="log"[^>]*>\s*<ol class="chat">/);
+    expect(ler(arquivo)).not.toMatch(/<ol[^>]*role="log"/);
+  });
+
+  it.each([...paginas, ...blocos].filter((f) => ler(f).includes('table-wrap')))('%s: a tabela que rola para o lado recebe o foco e tem nome', (arquivo) => {
+    for (const [tag] of ler(arquivo).matchAll(/<div class="table-wrap"[^>]*>/g)) expect(tag).toMatch(/tabindex="0" role="group" aria-label="[^"]+"/);
+  });
+
+  it('carrossel sem avanço automático', () => {
+    for (const arquivo of [...paginas, ...blocos]) expect(ler(arquivo), arquivo).not.toMatch(/data-autoplay|<marquee/);
+  });
+});

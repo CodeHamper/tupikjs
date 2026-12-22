@@ -16,12 +16,12 @@
         <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
         Fluxo
       </a>
-      <nav class="sidebar-section">
+      <nav class="sidebar-section" aria-label="Principal">
         <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Início</a>
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Clientes</a>
       </nav>
-      <nav class="sidebar-section">
+      <nav class="sidebar-section" aria-label="Conta">
         <p class="sidebar-label">Conta</p>
         <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Configurações</a>
       </nav>
@@ -29,6 +29,9 @@
 
     <div class="app-main">
       <header class="topbar">
+        <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" data-open="app-menu" aria-label="Abrir menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
         <nav class="breadcrumb" aria-label="Trilha">
           <a href="dashboard.html">Início</a>
           <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -205,5 +208,23 @@
       </main>
     </div>
   </div>
+  <dialog class="modal drawer drawer-start" id="app-menu" aria-label="Navegação do app" style="--modal-w: 20rem">
+    <div class="stack p-4">
+      <button class="btn btn-ghost btn-icon ml-auto" type="button" data-close aria-label="Fechar menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <a class="sidebar-brand" href="dashboard.html">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+      <nav class="sidebar-section" aria-label="Principal">
+        <a class="sidebar-link" href="dashboard.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Início</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/></svg>Clientes</a>
+      </nav>
+      <nav class="sidebar-section" aria-label="Conta">
+        <p class="sidebar-label">Conta</p>
+        <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Configurações</a>
+      </nav>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -19,7 +19,7 @@
         Fluxo
       </a>
 
-      <nav class="sidebar-section">
+      <nav class="sidebar-section" aria-label="Main">
         <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Home</a>
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices<span class="badge">38</span></a>
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z"/><path d="M16 14.5h.01"/></svg>Cash</a>
@@ -27,7 +27,7 @@
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Reports</a>
       </nav>
 
-      <nav class="sidebar-section">
+      <nav class="sidebar-section" aria-label="Account">
         <p class="sidebar-label">Account</p>
         <a class="sidebar-link" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
         <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Help</a>
@@ -50,14 +50,14 @@
 
     <div class="app-main">
       <header class="topbar">
-        <button class="btn btn-ghost btn-icon topbar-mobile-only" aria-label="Open menu">
+        <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" data-open="app-menu" aria-label="Open menu">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
-        <label class="search">
+        <button class="search" type="button" data-open="command-menu" data-hotkey="mod+k" aria-haspopup="dialog" aria-label="Search pages, actions and customers">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="search" placeholder="Search customer or invoice" aria-label="Search">
-          <kbd>/</kbd>
-        </label>
+          <span class="truncate">Search<span class="hidden sm:inline"> pages, actions and customers</span></span>
+          <kbd class="hidden sm:inline ml-auto">Ctrl K</kbd>
+        </button>
         <div class="cluster ml-auto" style="--gap: .25rem">
           <button class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Toggle theme">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
@@ -86,7 +86,7 @@
           </div>
           <div class="page-actions">
             <a class="btn" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Export</a>
-            <button class="btn btn-primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
+            <button class="btn btn-primary" type="button" data-open="new-invoice"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
           </div>
         </div>
 
@@ -120,7 +120,7 @@
               </div>
             </div>
             <div class="card-body">
-                            <tk-chart type="bar" height="208" format="currency" currency="USD" legend="none" label="Cash in, by week">
+              <tk-chart type="bar" height="208" format="currency" currency="USD" legend="none" label="Cash in, by week">
                 <script type="application/json">{"labels":["W1","W2","W3","W4","W5"],"series":[{"name":"Cash in, by week","values":[5820,8140,4960,10230,9180]}]}</script>
               </tk-chart>
             </div>
@@ -149,7 +149,7 @@
             </div>
             <a class="btn btn-sm" href="#">View all</a>
           </div>
-          <div class="table-wrap">
+          <div class="table-wrap" tabindex="0" role="group" aria-label="Open invoices table">
             <table class="table table-hover">
               <thead>
                 <tr><th scope="col">Customer</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="text-right">Amount</th></tr>
@@ -166,5 +166,105 @@
       </main>
     </div>
   </div>
+  <dialog class="modal drawer drawer-start" id="app-menu" aria-label="App navigation" style="--modal-w: 20rem">
+    <div class="stack p-4">
+      <button class="btn btn-ghost btn-icon ml-auto" type="button" data-close aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <a class="sidebar-brand" href="#">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
+        Fluxo
+      </a>
+
+      <nav class="sidebar-section" aria-label="Main">
+        <a class="sidebar-link" href="#" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Home</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices<span class="badge">38</span></a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z"/><path d="M16 14.5h.01"/></svg>Cash</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.9.7 3.1 2.6 3.5 5.5"/></svg>Customers</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Reports</a>
+      </nav>
+
+      <nav class="sidebar-section" aria-label="Account">
+        <p class="sidebar-label">Account</p>
+        <a class="sidebar-link" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+        <a class="sidebar-link" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Help</a>
+      </nav>
+    </div>
+  </dialog>
+  <dialog class="modal command" id="command-menu" data-command aria-label="Command menu">
+    <div class="command-search">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input class="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-label="Search pages, actions and customers" placeholder="Search pages, actions and customers" autocomplete="off">
+      <button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="command-list" id="command-list" role="listbox" aria-label="Results">
+      <div role="group" aria-labelledby="command-actions">
+        <p class="command-group" id="command-actions">Actions</p>
+        <button class="command-item" type="button" role="option" data-open="new-invoice" data-keywords="create bill charge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
+        <a class="command-item" role="option" href="#" data-keywords="late unpaid"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg>See overdue invoices</a>
+        <button class="command-item" type="button" role="option" data-theme-toggle data-keywords="dark light mode"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>Switch the theme</button>
+      </div>
+      <div role="group" aria-labelledby="command-pages">
+        <p class="command-group" id="command-pages">Go to</p>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>Home</a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices</a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2Z"/><path d="M16 14.5h.01"/></svg>Cash</a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.9.7 3.1 2.6 3.5 5.5"/></svg>Customers</a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>Reports</a>
+        <a class="command-item" role="option" href="settings.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Help</a>
+      </div>
+      <div role="group" aria-labelledby="command-customers">
+        <p class="command-group" id="command-customers">Customers</p>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Studio Lume<span class="text-xs text-subtle ml-auto">Austin</span></a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Oficina Norte<span class="text-xs text-subtle ml-auto">Portland</span></a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Casa Brisa<span class="text-xs text-subtle ml-auto">Miami</span></a>
+        <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Padaria Aurora<span class="text-xs text-subtle ml-auto">Seattle</span></a>
+      </div>
+    </div>
+    <p class="command-empty" hidden>Nothing found. Try a page, a customer or a city.</p>
+  </dialog>
+  <dialog class="modal" id="new-invoice" aria-labelledby="new-invoice-title">
+    <div class="modal-header">
+      <div>
+        <h2 class="modal-title" id="new-invoice-title">New invoice</h2>
+        <p class="modal-description">The customer gets the payment link by email.</p>
+      </div>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="modal-body stack" id="new-invoice-form" method="dialog">
+      <div class="field">
+        <label class="label" for="invoice-customer">Customer</label>
+        <div data-combobox data-combobox-filter>
+          <input class="input" id="invoice-customer" name="customer" role="combobox" aria-expanded="false" aria-controls="invoice-customers" aria-autocomplete="list" aria-describedby="invoice-customer-hint" autocomplete="off" required>
+          <div id="invoice-customers" role="listbox" aria-label="Customers" hidden>
+            <div role="option">Studio Lume</div>
+            <div role="option">Oficina Norte</div>
+            <div role="option">Casa Brisa</div>
+            <div role="option">Padaria Aurora</div>
+          </div>
+        </div>
+        <p class="hint" id="invoice-customer-hint">Type part of the name, then choose it.</p>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="field">
+          <label class="label" for="invoice-amount">Amount</label>
+          <div class="input-group">
+            <span class="input-addon">US$</span>
+            <input class="input" id="invoice-amount" name="amount" type="number" inputmode="decimal" min="1" step="0.01" required>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="invoice-due">Due date</label>
+          <div class="date-field" data-date-field data-disabled-days="0,6">
+            <input class="input" id="invoice-due" name="due" type="date" aria-describedby="invoice-due-hint" required>
+          </div>
+          <p class="hint" id="invoice-due-hint">Weekdays only.</p>
+        </div>
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit" form="new-invoice-form">Create invoice</button>
+    </div>
+  </dialog>
 </body>
 </html>
