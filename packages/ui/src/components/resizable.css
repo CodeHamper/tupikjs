@@ -1,0 +1,23 @@
+/* Painéis com divisor: <div class="resizable" data-resizable style="--pane: 35%"> painel, .resizable-handle, painel </div>
+   Lado a lado a partir de 48rem; abaixo disso empilham e o divisor some. Empilhados com divisor: data-orientation="vertical". */
+.resizable { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.resizable-pane { min-width: 0; min-height: 0; overflow: auto; }
+.resizable-handle { display: none; position: relative; touch-action: none; user-select: none; }
+@media (min-width: 48rem) {
+  .resizable:not([data-orientation="vertical"]) { grid-template-columns: minmax(0, var(--pane, 50%)) 1rem minmax(0, 1fr); gap: 0; }
+  .resizable:not([data-orientation="vertical"]) > .resizable-handle { display: block; cursor: col-resize; }
+}
+.resizable[data-orientation="vertical"] { grid-template-rows: minmax(0, var(--pane, 50%)) 1rem minmax(0, 1fr); gap: 0; height: var(--resizable-h, 24rem); }
+.resizable[data-orientation="vertical"] > .resizable-handle { display: block; cursor: row-resize; }
+/* A linha do divisor e, no meio dela, a pega. A área de toque é a faixa inteira. */
+.resizable-handle::before, .resizable-handle::after { content: ""; position: absolute; inset: 0; margin: auto; background: var(--tk-border); }
+.resizable-handle::before { width: 1px; }
+.resizable-handle::after { width: 0.25rem; height: 2rem; background: var(--tk-border-strong); border-radius: var(--tk-radius-full); transition: background-color var(--tk-duration); }
+[data-orientation="vertical"] > .resizable-handle::before { width: auto; height: 1px; }
+[data-orientation="vertical"] > .resizable-handle::after { width: 2rem; height: 0.25rem; }
+.resizable-handle:is(:hover, :active, :focus-visible)::after { background: var(--tk-primary); }
+.resizable-handle:focus-visible { outline-offset: -2px; border-radius: var(--tk-radius-sm); }
+/* Sem JS o divisor é só uma linha: a pega prometeria um arraste que não existe. */
+:root:not(.tk-js) .resizable-handle { cursor: auto; }
+:root:not(.tk-js) .resizable-handle::after { display: none; }
+@media (forced-colors: active) { .resizable-handle::before, .resizable-handle::after { background: CanvasText; } }

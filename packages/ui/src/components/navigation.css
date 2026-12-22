@@ -208,4 +208,6 @@
 }
 [data-combobox] [role="option"]:hover,
 [data-combobox] [role="option"][aria-selected="true"] { background: var(--tk-surface-2); }
+/* O foco fica no input: o contorno mostra a opção ativa também no modo de cores forçadas, que apaga o fundo. */
+[data-combobox] [role="option"][aria-selected="true"] { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
 [data-combobox] [role="option"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }

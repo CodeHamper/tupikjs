@@ -1,0 +1,40 @@
+/* Paleta de comandos: <dialog class="modal command" data-command> com .command-search e .command-list[role="listbox"].
+   Abre com data-open ou com o atalho de data-hotkey; o ui.js filtra e cuida das setas. */
+.modal.command {
+  width: min(100% - 2rem, var(--modal-w, 36rem));
+  margin-top: min(12dvh, 6rem);
+  overflow: hidden;
+}
+.modal.command[open] { display: flex; flex-direction: column; }
+.command-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 1rem;
+  border-bottom: 1px solid var(--tk-border);
+}
+.command-search > svg { width: 1.125rem; height: 1.125rem; color: var(--tk-fg-subtle); }
+/* O campo tem sempre o foco enquanto a paleta está aberta: o cursor e a linha da marca o mostram. */
+.command-input { flex: 1; min-width: 0; height: 3.25rem; outline: none; }
+.command-search:focus-within { border-color: var(--tk-primary); box-shadow: 0 1px 0 var(--tk-primary); }
+.command-list { flex: 1; min-height: 0; max-height: 22rem; padding: 0.5rem; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 0.5rem; }
+.command-group { padding: 0.5rem 0.625rem 0.25rem; font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }
+.command-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.625rem;
+  font-size: var(--tk-fs-sm);
+  text-align: start;
+  color: var(--tk-fg);
+  border-radius: var(--tk-radius-md);
+  cursor: pointer;
+}
+.command-item > svg { width: 1.125rem; height: 1.125rem; color: var(--tk-fg-subtle); }
+.command-item > kbd { margin-inline-start: auto; }
+.command-item:hover { background: var(--tk-surface-2); }
+.command-item[aria-selected="true"] { background: var(--tk-surface-2); outline: 2px solid var(--tk-ring); outline-offset: -2px; }
+.command-item[aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
+.command-empty { padding: 2rem 1rem; font-size: var(--tk-fs-sm); text-align: center; color: var(--tk-fg-muted); }

@@ -11,7 +11,7 @@ export default [
     script: true,
     a11y: [
       l('The `<summary>` is the native disclosure button: Enter or Space toggles it and its expanded state is announced.', 'O `<summary>` é o botão nativo de abrir: Enter ou Espaço alterna e o estado expandido é anunciado.'),
-      l('With `ui.js`: Escape closes it and returns focus to the `<summary>`; a click outside or on an item closes it; opening one closes the others.', 'Com o `ui.js`: Esc fecha e devolve o foco ao `<summary>`; clique fora ou num item fecha; abrir um fecha os outros.'),
+      l('With `ui.js`: Escape closes it and returns focus to the `<summary>`, without closing a modal around it; a click outside or on an item closes it; opening one closes the others.', 'Com o `ui.js`: Esc fecha e devolve o foco ao `<summary>`, sem fechar um modal em volta; clique fora ou num item fecha; abrir um fecha os outros.'),
       l('It is a disclosure, not an ARIA menu: items are reached with Tab. For arrow-key navigation use the menu button (`[data-menu]`).', 'É um disclosure, não um menu ARIA: os itens são alcançados com Tab. Para navegar com setas use o botão de menu (`[data-menu]`).'),
     ],
     do: [l('Give an icon-only `<summary>` an `aria-label`.', 'Dê um `aria-label` ao `<summary>` só com ícone.')],
@@ -34,18 +34,18 @@ export default [
   },
   {
     id: 'modal', doc, base: ['.modal'], sizes: ['modal-sm', 'modal-lg', 'modal-xl'],
-    parts: ['modal-header', 'modal-title', 'modal-description', 'modal-body', 'modal-footer'], variants: ['drawer'],
+    parts: ['modal-header', 'modal-title', 'modal-description', 'modal-body', 'modal-footer'], variants: ['drawer'], modifiers: ['drawer-start'],
     name: l('Modal and drawer', 'Modal e painel lateral'),
-    description: l('A dialog on the native `<dialog>` element, opened as a modal by `ui.js`. Adding `drawer` turns it into a side panel.', 'Um diálogo no elemento nativo `<dialog>`, aberto como modal pelo `ui.js`. Acrescentar `drawer` o transforma num painel lateral.'),
+    description: l('A dialog on the native `<dialog>` element, opened as a modal by `ui.js`. Adding `drawer` turns it into a side panel; with `drawer-start` too, the panel comes from the start side.', 'Um diálogo no elemento nativo `<dialog>`, aberto como modal pelo `ui.js`. Acrescentar `drawer` o transforma num painel lateral; com `drawer-start` junto, o painel vem do lado do começo.'),
     attributes: [
       attr('open', 'dialog.modal', 'Native open state; the entrance transition reads it.', 'Estado aberto nativo; a transição de entrada lê esse atributo.'),
-      attr('data-open="<id>"', 'button', 'Opens the dialog with that `id` through `showModal()`.', 'Abre o diálogo com esse `id` por `showModal()`.'),
+      attr('data-open="<id>"', 'button, a', 'Opens the dialog with that `id` through `showModal()`. On a link, the `href` is where people go without JavaScript.', 'Abre o diálogo com esse `id` por `showModal()`. Num link, o `href` é para onde a pessoa vai sem JavaScript.'),
       attr('data-close', 'dialog.modal button', 'Closes the dialog; its value becomes the dialog `returnValue`.', 'Fecha o diálogo; o valor vira o `returnValue` do diálogo.'),
     ],
     script: true,
     a11y: [
       l('`showModal()` gives the native behavior: focus moves into the dialog and is kept there, the rest of the page is inert, and Escape closes it.', '`showModal()` dá o comportamento nativo: o foco entra no diálogo e fica nele, o resto da página fica inerte, e Esc fecha.'),
-      l('A click on the backdrop closes it.', 'Clique no fundo escuro fecha.'),
+      l('A click that starts and ends on the backdrop closes it; dragging out of a field does not.', 'Um clique que começa e termina no fundo escuro fecha; arrastar para fora de um campo, não.'),
       l('Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`.', 'Nomeie o diálogo com `aria-labelledby` apontando para o `.modal-title`, e dê `aria-label` ao botão de fechar.'),
       l('The open and close transitions are turned off under `prefers-reduced-motion`.', 'As transições de abrir e fechar são desligadas com `prefers-reduced-motion`.'),
     ],
@@ -54,6 +54,18 @@ export default [
       l('Do not open a modal from inside another one.', 'Não abra um modal de dentro de outro.'),
       l('Do not use a modal for a message that asks for no decision.', 'Não use modal para mensagem que não pede decisão.'),
     ],
+  },
+  {
+    id: 'sheet', doc, base: ['.sheet'],
+    name: l('Bottom sheet', 'Folha inferior'),
+    description: l('A modal that rises from the bottom edge: `<dialog class="modal sheet">`, with the same header, body and footer. The body scrolls and the title and actions stay in view.', 'Um modal que sobe da borda de baixo: `<dialog class="modal sheet">`, com os mesmos cabeçalho, corpo e rodapé. O corpo rola e o título e as ações ficam à vista.'),
+    attributes: [attr('open', 'dialog.sheet', 'Native open state.', 'Estado aberto nativo.')],
+    a11y: [
+      l('It is the same native `<dialog>` as the modal: focus stays inside, Escape and the backdrop close it.', 'É o mesmo `<dialog>` nativo do modal: o foco fica dentro, Esc e o fundo escuro fecham.'),
+      l('There is no drag gesture, so keep a visible close button. The entrance is turned off under `prefers-reduced-motion`.', 'Não há gesto de arrastar, então mantenha um botão de fechar visível. A entrada é desligada com `prefers-reduced-motion`.'),
+    ],
+    do: [l('Use it on phones for filters, options and short choices, within reach of the thumb.', 'Use no celular para filtros, opções e escolhas curtas, ao alcance do polegar.')],
+    dont: [l('Do not use it for a long form; that is a page.', 'Não use para um formulário longo; isso é uma página.')],
   },
   {
     id: 'popover', doc, base: ['.popover'],

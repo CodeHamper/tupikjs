@@ -40,6 +40,9 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - **Efeitos** (`effects.css`, página Efeitos da doc): vidro (`surface-glass`), borda com gradiente (`border-gradient`), feixe na borda (`border-beam`), fundos (`bg-grid`, `bg-dots`, `bg-mesh`, `bg-noise`, `glow`), escolha em pílula (`segmented`), texto com linha (`divider-label`), texto com brilho (`text-shimmer`) e brilho no botão (`btn-shine`). No máximo um efeito chamativo por área; `border-beam` só em um item em destaque; nunca em cada item de uma lista de cartões.
 - **Movimento**: entradas ao rolar são do `@tupik/ui-motion` (`data-motion`); o `@tupik/ui` não observa elementos nem persegue o ponteiro. Toda animação e toda transição de entrada tem bloco `prefers-reduced-motion`. Estado (selecionado, aberto, erro) aparece também sem a animação. Entradas de janelas (`dialog`, `drawer`, `popover`, `dropdown-menu`, `toast`) usam `@starting-style`; sem suporte, o elemento só aparece.
 
+- **Qual sobreposição**: decisão curta em `modal`; detalhe de um item em `modal drawer`; menu do app no celular em `modal drawer drawer-start`; filtros e escolhas curtas no celular em `modal sheet`; buscar página ou ação em `modal command`; explicação ao lado do botão em `popover`. Nunca uma dentro da outra (o calendário do campo de data pode).
+- **Hierarquia e painéis**: três níveis ou mais em `tree` (escreva só `<ul>`/`<li>`, sem ARIA: o `ui.js` põe); lista e detalhe com largura ajustável em `resizable`; itens que se pode pular em `carousel`, nunca com avanço automático.
+
 ## 4. Acessibilidade mínima
 
 - `<html lang="pt-BR">`, um `h1`, títulos em ordem, `<main id="conteudo">` e `<a class="skip-link" href="#conteudo">`.
@@ -96,9 +99,69 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
   <span class="dropzone-action">ou escolha no computador</span>
 </label>
 <ul id="anexos" class="file-list"></ul>
+
+<!-- Data: o input nativo guarda AAAA-MM-DD; o script desenha o calendário. Não escreva o .calendar à mão. -->
+<label class="label" for="entrega">Data da entrega</label>
+<div class="date-field" data-date-field data-disabled-days="0,6"><input id="entrega" class="input" type="date" min="2026-12-07"></div>
+
+<!-- Combobox que filtra enquanto se digita; sem data-combobox-filter, quem filtra é a aplicação. -->
+<label class="label" for="cidade">Cidade</label>
+<div data-combobox data-combobox-filter>
+  <input id="cidade" class="input" role="combobox" aria-expanded="false" aria-controls="cidades" aria-autocomplete="list" autocomplete="off">
+  <div id="cidades" role="listbox" aria-label="Cidades" hidden><div role="option">Recife</div><div role="option">São Paulo</div></div>
+</div>
 ```
 
-## 6. Esqueleto de página
+## 6. Componentes de aplicação (copiar assim)
+
+```html
+<!-- Paleta de comandos. Destino é <a>, ação é <button>, os dois com role="option". Atalho sempre com mod ou alt. Evento tk:command {value, item}. -->
+<button type="button" class="btn" data-open="paleta" data-hotkey="mod+k">Buscar <kbd>Ctrl K</kbd></button>
+<dialog class="modal command" id="paleta" data-command aria-label="Paleta de comandos">
+  <div class="command-search">
+    <input class="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="paleta-lista" aria-label="Buscar páginas e ações" autocomplete="off">
+    <button type="button" class="close" data-close aria-label="Fechar">×</button>
+  </div>
+  <div class="command-list" id="paleta-lista" role="listbox" aria-label="Resultados">
+    <div role="group" aria-labelledby="paleta-ir">
+      <p class="command-group" id="paleta-ir">Ir para</p>
+      <a class="command-item" role="option" href="/clientes">Clientes</a>
+      <button type="button" class="command-item" role="option" data-value="nova" data-keywords="fatura">Nova cobrança</button>
+    </div>
+  </div>
+  <p class="command-empty" hidden>Nada encontrado.</p>
+</dialog>
+
+<!-- Folha inferior: mesma estrutura do modal. -->
+<dialog class="modal sheet" id="filtros" aria-labelledby="filtros-t">…modal-header, modal-body, modal-footer…</dialog>
+
+<!-- Árvore: .tree-item é a primeira coisa de cada <li>. Eventos tk:tree-select {value} e tk:tree-toggle {value, expanded}. -->
+<ul class="tree" data-tree aria-label="Arquivos">
+  <li data-value="contratos" data-expanded="false">
+    <span class="tree-item">Contratos</span>
+    <ul><li data-value="padaria"><span class="tree-item">padaria.pdf</span></li></ul>
+  </li>
+</ul>
+
+<!-- Painéis: --pane é o tamanho do primeiro. Evento tk:resize {value}. -->
+<div class="resizable" data-resizable data-min="25" data-max="65" style="--pane: 38%">
+  <div class="resizable-pane" id="lista">…</div>
+  <div class="resizable-handle" role="separator" aria-controls="lista" aria-label="Redimensionar a lista"></div>
+  <div class="resizable-pane">…</div>
+</div>
+
+<!-- Carrossel: --slide é a largura de cada item. -->
+<section class="carousel" data-carousel aria-label="Fotos" style="--slide: 85%">
+  <ul class="carousel-track" tabindex="0" aria-label="Fotos"><li>…</li><li>…</li></ul>
+  <div class="carousel-controls">
+    <p class="carousel-status" aria-live="polite"></p>
+    <button type="button" class="btn btn-icon" data-carousel-step="-1" aria-label="Foto anterior">‹</button>
+    <button type="button" class="btn btn-icon" data-carousel-step="1" aria-label="Próxima foto">›</button>
+  </div>
+</section>
+```
+
+## 7. Esqueleto de página
 
 ```html
 <!doctype html>
@@ -128,11 +191,11 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
 </html>
 ```
 
-## 7. Checklist antes de entregar
+## 8. Checklist antes de entregar
 
 1. Partiu de qual template? Quais componentes usou?
 2. Todas as classes existem em `dist/classes.txt` (zero inventadas).
-3. Nenhuma cor fora dos tokens; nenhum `style` além de variáveis documentadas (`--gap`, `--min`, `--value`, `--v`, `--ratio`, `--split`, `--size`, `--from`, `--to`).
+3. Nenhuma cor fora dos tokens; nenhum `style` além de variáveis documentadas (`--gap`, `--min`, `--value`, `--v`, `--ratio`, `--split`, `--size`, `--from`, `--to`, `--pane`, `--slide`, `--modal-w`).
 4. Uma ação primária por área; hierarquia legível de longe.
 5. 375px e 1280px sem rolagem horizontal; tema escuro funcionando.
 6. Estados vazio, carregando e erro onde há dados; foco visível por teclado.

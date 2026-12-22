@@ -78,8 +78,32 @@
 }
 .modal.drawer[open] { translate: 0 0; }
 @starting-style { .modal.drawer[open] { translate: 100% 0; opacity: 1; } }
+/* Do lado do começo (menu do app no celular): <dialog class="modal drawer drawer-start"> */
+.modal.drawer-start { margin: 0 auto 0 0; border-width: 0 1px 0 0; }
+@starting-style { .modal.drawer-start[open] { translate: -100% 0; } }
+
+/* Folha que sobe da borda de baixo: <dialog class="modal sheet">. O corpo rola; título e ações ficam à vista. */
+.modal.sheet {
+  width: min(100%, var(--modal-w, 40rem));
+  max-width: 100%;
+  max-height: min(100dvh - 3rem, var(--sheet-h, 85dvh));
+  margin: auto auto 0;
+  border-width: 1px 1px 0;
+  border-radius: var(--tk-radius-2xl) var(--tk-radius-2xl) 0 0;
+  scale: none;
+  translate: 0 0;
+  transition:
+    translate var(--tk-duration-slow) var(--tk-ease-out),
+    opacity var(--tk-duration-slow) var(--tk-ease-out),
+    display var(--tk-duration-slow) allow-discrete,
+    overlay var(--tk-duration-slow) allow-discrete;
+}
+.modal.sheet[open] { display: flex; flex-direction: column; }
+.sheet > .modal-body { overflow: auto; overscroll-behavior: contain; }
+.sheet > :last-child { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+@starting-style { .modal.sheet[open] { translate: 0 100%; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .modal, .modal::backdrop, .modal.drawer { transition: none; }
+  .modal, .modal::backdrop, .modal.drawer, .modal.sheet { transition: none; }
 }
 
 /* Popover nativo com aparência de cartão: <div popover class="popover"> */

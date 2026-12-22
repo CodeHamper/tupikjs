@@ -439,13 +439,12 @@ export function buildManifest({ pkg, cfg, tokensCss, sources, scripts, specs }) 
 export const manifestJson = (manifest) => `${JSON.stringify(manifest, null, 2)}\n`;
 
 /** Lê o pacote do disco (CSS de layout e componentes, scripts, config e specs) e monta o manifesto. */
-export async function loadManifest({ tokensCss, components }) {
+export async function loadManifest({ tokensCss, components, scripts: scriptFiles }) {
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   const cfg = (await import(pathToFileURL(path.join(root, 'ui.config.mjs')).href)).default;
   const { specs } = await import(pathToFileURL(path.join(root, 'specs/index.mjs')).href);
   const files = ['layout.css', ...components.map((name) => `components/${name}.css`)];
   const sources = Object.fromEntries(await Promise.all(files.map(async (file) => [file, await readFile(path.join(root, 'src', file), 'utf8')])));
-  const scriptFiles = ['ui.js', 'field-helpers.js', 'fields.js', 'files.js', 'fields-init.js'];
   const scripts = Object.fromEntries(await Promise.all(scriptFiles.map(async (file) => [file, await readFile(path.join(root, 'src', file), 'utf8')])));
   return buildManifest({ pkg, cfg, tokensCss, sources, scripts, specs });
 }

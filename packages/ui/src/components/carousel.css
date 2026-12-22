@@ -1,0 +1,20 @@
+/* Carrossel: a faixa rola com o dedo, a roda ou as setas, sem JS. Os botões e a contagem são do ui.js.
+   <section class="carousel" data-carousel aria-label="Fotos"><ul class="carousel-track" tabindex="0">…</ul><div class="carousel-controls">…</div></section> */
+.carousel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.carousel-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--slide, 100%);
+  gap: var(--gap, 1rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--tk-radius-card);
+}
+/* Sem JS não há botões: a barra de rolagem mostra que há mais. */
+:root:not(.tk-js) .carousel-track { scrollbar-width: thin; }
+.carousel-track > * { min-width: 0; scroll-snap-align: start; }
+.carousel-controls { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
+:root:not(.tk-js) .carousel-controls { display: none; }
+.carousel-status { margin-inline-end: auto; font-size: var(--tk-fs-sm); font-variant-numeric: tabular-nums; color: var(--tk-fg-muted); }

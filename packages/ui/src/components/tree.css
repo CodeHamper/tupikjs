@@ -1,0 +1,57 @@
+/* Árvore: listas aninhadas com .tree-item em cada linha. Sem JS fica toda aberta.
+   <ul class="tree" data-tree aria-label="Arquivos"><li data-expanded="false"><span class="tree-item">src</span><ul>…</ul></li></ul> */
+.tree, .tree ul { list-style: none; padding: 0; }
+.tree { font-size: var(--tk-fs-sm); }
+.tree ul { margin-inline-start: 0.875rem; padding-inline-start: 0.5rem; border-inline-start: 1px solid var(--tk-border); }
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  text-align: start;
+  color: var(--tk-fg-muted);
+  border-radius: var(--tk-radius-md);
+  cursor: pointer;
+}
+.tree-item > svg { width: 1rem; height: 1rem; color: var(--tk-fg-subtle); }
+.tree-item:hover { color: var(--tk-fg); background: var(--tk-surface-2); }
+/* A seta ocupa o mesmo lugar nas folhas, para os nomes ficarem alinhados. */
+.tree[role="tree"] .tree-item::before {
+  content: "";
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-inline: 0.125rem 0.25rem;
+  border: solid transparent;
+  border-width: 0 2px 2px 0;
+  rotate: -45deg;
+  transition: rotate var(--tk-duration) var(--tk-ease-out);
+}
+.tree [aria-expanded] > .tree-item::before { border-color: var(--tk-fg-subtle); }
+.tree:dir(rtl) [aria-expanded="false"] > .tree-item::before { rotate: 135deg; }
+.tree [aria-expanded="true"] > .tree-item::before { rotate: 45deg; }
+.tree [aria-expanded="false"] > ul { display: none; }
+.tree [aria-selected="true"] > .tree-item, .tree-item[aria-current="page"] { font-weight: 600; color: var(--tk-primary-soft-fg); background: var(--tk-primary-soft); }
+.tree [aria-disabled="true"] > .tree-item { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
+/* O foco é do <li>, que contém os filhos: o anel vai só na linha. */
+.tree li:focus { outline: none; }
+.tree li:focus-visible > .tree-item { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
+.tree [aria-busy="true"] > .tree-item::after {
+  content: "";
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-start: auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: tk-spin 0.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree[role="tree"] .tree-item::before { transition: none; }
+  .tree [aria-busy="true"] > .tree-item::after { animation-duration: 2.4s; }
+}
+@media (forced-colors: active) {
+  .tree [aria-selected="true"] > .tree-item, .tree-item[aria-current="page"] { text-decoration: underline; }
+}
