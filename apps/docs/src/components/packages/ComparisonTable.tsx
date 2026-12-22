@@ -33,12 +33,12 @@ function Cell({ value }: { readonly value: boolean | Localized }) {
 }
 
 /** Tabela "o pacote contra as alternativas comuns"; a primeira coluna é o próprio pacote, em destaque. */
-export function ComparisonTable({ comparison }: { readonly comparison: Comparison }) {
+export function ComparisonTable({ comparison, muted = true }: { readonly comparison: Comparison; readonly muted?: boolean }) {
   return (
-    <section class="section section-muted">
+    <section class={`section${muted ? ' section-muted' : ''}`}>
       <div class="container stack stack-xl">
         <SectionHeader center heading={comparison.heading} />
-        <div class="comparison" data-motion="fade-up">
+        <div class={`comparison${comparison.columns.length === 2 ? ' comparison--pair' : ''}`} data-motion="fade-up">
           <table class="comparison__table">
             <thead>
               <tr>

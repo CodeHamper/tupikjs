@@ -7,6 +7,8 @@ import { packageLandings, packagePath } from '../src/data/package-pages/index.js
 import { ogCards } from '../src/data/og.js';
 import { catalogGroups } from '../src/data/package-pages/catalog.js';
 import { isUnreleased, publicPackages, versionLabel, versionOf } from '../src/data/packages.js';
+import { AGENTS_URL } from '../src/data/content/ui-native/shared.js';
+import { docs } from '../src/data/docs.js';
 import { menuTexts } from '../src/data/package-pages/menu-text.js';
 import { REPO_URL } from '../src/data/site.js';
 import { staticPaths } from '../src/static/index.js';
@@ -138,11 +140,14 @@ describe('@tupik/ui-native landing', () => {
       expect(html).toContain(text.pt.trim());
     }
     expect(html).toContain('npx expo install @tupik/ui-native');
+    // site.js only answers an empty `data-copy`: any value is a selector, which belongs to ui.js.
+    expect(html).toMatch(/landing-install"><div class="code-block-header">.*?data-copy(?:="")?[ >]/);
     // The guide is the call to action; the README and the AGENTS.md stay one click away.
     expect(landing.docs.href).toBe('/docs/ui-native/');
     expect(html).toContain('<a class="btn btn-primary btn-lg btn-shine" href="/docs/ui-native/">');
     expect(html).toContain(`href="${REPO_URL}/tree/main/packages/ui-native#readme"`);
-    expect(html).toContain(`href="${REPO_URL}/blob/main/packages/ui-native/AGENTS.md"`);
+    expect(html).toContain(`href="${AGENTS_URL}"`);
+    expect(html).toContain('href="https://www.npmjs.com/package/@tupik/ui-native"');
     expect(html).toContain(`href="${REPO_URL}/tree/main/examples/ui-native-demo"`);
     expect(staticPaths()).toContain('/og/packages/ui-native.png');
     for (const island of ['icon-explorer', 'motion-demo', 'blocks-demo', 'charts-demo']) expect(html).not.toContain(`data-island="${island}"`);
@@ -183,6 +188,7 @@ describe('@tupik/ui-native landing', () => {
     const demo = landing.demo!;
     if (demo.kind !== 'app-screens') throw new Error('ui-native: the demo is not app-screens');
     const { src, width, screenWidth, gap } = demo.image;
+    const DEMO = 'examples/ui-native-demo';
     expect(existsSync(resolve(import.meta.dirname, `../public${src}`))).toBe(true);
     expect(demo.screens.length * (screenWidth + gap) - gap).toBe(width);
     const html = await (await get(PATH)).text();
@@ -190,12 +196,32 @@ describe('@tupik/ui-native landing', () => {
       expect(html).toContain(`alt="${alt.en}"`);
       expect(html).toContain(`data-aria-pt="${alt.pt}"`);
     }
+    // Each screen says what it is made of: the file it links to has to use every component it names.
+    for (const { id, uses, source: file } of demo.screens) {
+      const path = file.href.slice(file.href.indexOf(DEMO));
+      const code = readFileSync(resolve(REPO_ROOT, path), 'utf8');
+      for (const name of uses) expect(code, `${id}: ${name}`).toMatch(new RegExp(`<${name}\\b`));
+      expect(html).toContain(`href="${file.href}"`);
+    }
   });
 
-  it('uses only names the package exports, and the peers of its manifest', () => {
-    const source = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/src/index.ts'), 'utf8');
-    const imported = /import \{([^}]*)\} from '@tupik\/ui-native'/.exec(landing.showcase.code)![1]!.split(',').map((name) => name.trim()).filter(Boolean);
-    for (const name of imported) expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
+  it('picks the screens with native radios, one of them on, and shows three of them in the hero', async () => {
+    const demo = landing.demo!;
+    if (demo.kind !== 'app-screens') throw new Error('ui-native: the demo is not app-screens');
+    const html = await (await get(PATH)).text();
+    const radios = [...html.matchAll(/<input class="app-screens__input"[^>]*>/g)].map((match) => match[0]);
+    expect(radios).toHaveLength(demo.screens.length);
+    expect(radios.filter((radio) => /\bchecked\b/.test(radio))).toHaveLength(1);
+    for (const { id } of demo.screens) expect(html).toContain(`for="screen-${id}"`);
+    const hero = html.slice(html.indexOf('hero-phones__stage'), html.indexOf('hero-phones__caption'));
+    expect(hero.match(/<img /g)).toHaveLength(3);
+    expect(hero.match(/fetchpriority="high"/gi)).toHaveLength(3);
+    // Decorative there: the demo below describes the same screens.
+    expect(hero.match(/alt(="")?[ >]/g)).toHaveLength(3);
+    expect(html).not.toContain('class="pkg-emblem"');
+  });
+
+  it('has the peers of its manifest', () => {
     const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, 'packages/ui-native/package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
       peerDependencies: Record<string, string>;
@@ -214,42 +240,74 @@ describe('@tupik/ui-native landing', () => {
     const components = [...reference.matchAll(/^### (\w+)$/gm)].map((match) => match[1]!).filter((name) => name !== 'ThemeProvider');
     const count = String(components.length);
     expect(landing.facts[0]!.value).toEqual({ en: count, pt: count });
-    expect(landing.description.en).toContain(`${count} accessible components`);
-    expect(landing.description.pt).toContain(`${count} componentes acessíveis`);
+    for (const text of [landing.description, landing.lead]) {
+      expect(text.en).toContain(`${count} accessible components`);
+      expect(text.pt).toContain(`${count} componentes acessíveis`);
+    }
+    expect(landing.secondary!.label.en).toContain(count);
+    expect(landing.parts!.heading.title.en).toContain(count);
+    expect(landing.parts!.heading.title.pt).toContain(count);
+    // The list by task has every component once, each with a link to its table of props.
+    const listed = landing.parts!.groups.flatMap((group) => group.parts);
+    expect(listed.map((part) => part.name).sort()).toEqual([...components].sort());
+    for (const { name, href } of listed) expect(href).toBe(`${REPO_URL}/tree/main/packages/ui-native#${name.toLowerCase()}`);
     const icons = /`IconName` has (\d+) names/.exec(reference)![1]!;
     const text = landing.benefits.items.find((item) => item.id === 'icons')!.text;
     expect(text.en).toContain(`${icons} icons`);
     expect(text.pt).toContain(`${icons} ícones`);
   });
 
-  it('presents the icons, the motion and the parts of a screen in both languages', () => {
+  it('names only what the package exports', () => {
     const source = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/src/index.ts'), 'utf8');
-    const named = {
-      screens: ['Screen', 'ListItem', 'Avatar', 'Divider', 'ProgressBar', 'EmptyState', 'Sheet'],
-      fields: ['Select', 'Stepper', 'Checkbox', 'Switch', 'DateField', 'Input'],
-      icons: ['Icon'],
-      motion: ['usePresence', 'usePressScale'],
-    };
-    for (const [id, names] of Object.entries(named)) {
-      const { text } = landing.benefits.items.find((item) => item.id === id)!;
-      for (const name of names) {
-        expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
-        expect(text.en, id).toContain(`\`${name}\``);
-        expect(text.pt, id).toContain(`\`${name}\``);
-      }
-    }
+    for (const name of ['usePresence', 'usePressScale', 'ptBRMessages']) expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
   });
 
-  it('says that the icons of the sample need the optional peer', () => {
-    expect(landing.showcase.code).toContain("import { svgIcons } from '@tupik/ui-native/icons'");
-    expect(landing.showcase.code).toContain('icons={svgIcons}');
-    const warned = landing.showcase.points.filter(({ en, pt }) => [en, pt].every((text) => text.includes('npx expo install react-native-svg')));
-    expect(warned).toHaveLength(1);
+  it('installs everything the files of the first steps import, with Expo and without it', async () => {
+    const [install, ...files] = landing.start!.steps;
+    // The files come from the guide, where they are compiled against the types of the package.
+    const imported = files
+      .flatMap((step) => step.code)
+      .flatMap(({ code }) => [...code.matchAll(/from '((?:@[\w-]+\/)?[\w-]+)/g)].map((match) => match[1]!))
+      .filter((name) => name !== 'react');
+    expect(imported).toContain('react-native-safe-area-context');
+    expect(install!.code).toHaveLength(2);
+    for (const { code } of install!.code) for (const name of [...imported, 'react-native-svg']) expect(code).toContain(name);
+    const html = await (await get(PATH)).text();
+    const start = html.slice(html.indexOf('id="start"'), html.indexOf('comparison__table'));
+    expect(start.match(/class="code-block__copy"/g)).toHaveLength(landing.start!.steps.flatMap((step) => step.code).length);
+  });
+
+  it('answers what to know before shipping, and says what was not tried on a device', async () => {
+    const answers = landing.faq!.items.map((item) => item.answer);
+    for (const lang of ['en', 'pt'] as const) {
+      const all = answers.map((answer) => answer[lang]).join(' ');
+      for (const word of ['0.x', 'VoiceOver', 'TalkBack', '`Sheet`']) expect(all, lang).toContain(word);
+    }
+    const html = await (await get(PATH)).text();
+    expect(html.match(/<details class="home-faq-item"/g)).toHaveLength(landing.faq!.items.length);
+  });
+
+  it('links to pages of the guide and to anchors that exist', async () => {
+    const html = await (await get(PATH)).text();
+    const main = html.slice(html.indexOf('class="pkg-page"'));
+    const guides = [...main.matchAll(/href="\/docs\/(ui-native[^"#]*)\/"/g)].map((match) => match[1]!);
+    for (const slug of ['', '/components', '/forms', '/theme', '/icons', '/motion', '/accessibility']) expect(guides).toContain(`ui-native${slug}`);
+    for (const slug of guides) expect(docs.some((doc) => doc.slug === slug), slug).toBe(true);
+    for (const [, id] of main.matchAll(/href="#([^"]+)"/g)) expect(html, id).toContain(`id="${id}"`);
   });
 
   it('names the same code in English and in Portuguese', () => {
     const code = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]!).sort();
-    const texts = [landing.lead, landing.tagline, ...landing.benefits.items.map((item) => item.text), ...landing.showcase.points];
+    const demo = landing.demo!;
+    const texts = [
+      landing.lead,
+      landing.tagline,
+      ...landing.benefits.items.map((item) => item.text),
+      ...landing.parts!.groups.map((group) => group.text),
+      ...landing.start!.steps.map((step) => step.text),
+      ...landing.faq!.items.map((item) => item.answer),
+      ...(demo.kind === 'app-screens' ? demo.screens.map((screen) => screen.text) : []),
+    ];
     for (const { en, pt } of texts) expect(code(pt), en).toEqual(code(en));
   });
 });
