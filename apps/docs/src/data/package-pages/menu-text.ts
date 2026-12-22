@@ -28,6 +28,7 @@ export const menuTexts: Readonly<Record<string, Localized>> = {
   '@tupik/ui': l('Tokens, components and themes', 'Tokens, componentes e temas'),
   '@tupik/ui-icons': l('Stroke icons as one SVG sprite', 'Ícones de traço num sprite SVG'),
   '@tupik/ui-motion': l('Motion as attributes and classes', 'Movimento por atributos e classes'),
+  '@tupik/ui-native': l('Theme and components for React Native', 'Tema e componentes para React Native'),
   '@tupik/ui-blocks': l('Ready sections and full pages', 'Seções prontas e páginas inteiras'),
   '@tupik/ui-charts': l('Charts drawn from an HTML table', 'Gráficos a partir de uma tabela HTML'),
 };
