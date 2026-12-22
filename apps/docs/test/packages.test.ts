@@ -1,11 +1,17 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import icons from '@tupik/ui-icons/json';
 import type { PageAssets } from '@tupik/pages';
 import { packageLandings, packagePath } from '../src/data/package-pages/index.js';
 import { ogCards } from '../src/data/og.js';
 import { catalogGroups } from '../src/data/package-pages/catalog.js';
-import { publicPackages } from '../src/data/packages.js';
+import { isUnreleased, publicPackages, versionLabel, versionOf } from '../src/data/packages.js';
+import { menuTexts } from '../src/data/package-pages/menu-text.js';
+import { REPO_URL } from '../src/data/site.js';
+import { staticPaths } from '../src/static/index.js';
 import { templates as TEMPLATE_CARDS } from '../src/data/templates.js';
+import { packages as uiHomePackages } from '../src/data/ui/home.js';
 import { createSite } from '../src/site.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
@@ -54,18 +60,21 @@ describe('package landings', () => {
       expect(html).toContain(group.title.en);
     }
     const listed = catalogGroups.flatMap((group) => group.items.map((item) => item.name));
-    expect([...listed].sort()).toEqual(publicPackages.map((pkg) => pkg.name).sort());
+    // Every published package, plus the landings of the ones that wait for their first release.
+    const waiting = packageLandings.map((landing) => landing.name).filter(isUnreleased);
+    expect([...listed].sort()).toEqual([...publicPackages.map((pkg) => pkg.name), ...waiting].sort());
     expect(html).toContain('href="/pages/"');
     expect(html).toContain('href="/ui/"');
   });
 
-  it('gives every landing unique slug, real icons and docs inside the site', () => {
+  it('gives every landing unique slug, real icons and docs in the site or in its own README', () => {
     const names = new Set(icons.map((icon) => icon.name));
     expect(new Set(packageLandings.map((landing) => landing.slug)).size).toBe(packageLandings.length);
     for (const landing of packageLandings) {
       expect(names.has(landing.icon), `${landing.slug} icon ${landing.icon}`).toBe(true);
       for (const item of landing.benefits.items) expect(names.has(item.icon), `${landing.slug} ${item.id}`).toBe(true);
-      expect(landing.docs.href.startsWith('/')).toBe(true);
+      const readme = `${REPO_URL}/tree/main/packages/${landing.slug}#readme`;
+      expect(landing.docs.href.startsWith('/') || landing.docs.href === readme, landing.docs.href).toBe(true);
     }
   });
 
@@ -111,5 +120,83 @@ describe('package landings', () => {
     expect(html).toContain('href="/examples/#deploy-');
     expect(html).not.toContain('href="#deploy-');
     expect(html).toContain('landing, blog, docs, dashboard');
+  });
+});
+
+describe('@tupik/ui-native landing', () => {
+  const NAME = '@tupik/ui-native';
+  const PATH = '/packages/ui-native/';
+  const REPO_ROOT = resolve(import.meta.dirname, '../../..');
+  const landing = packageLandings.find((item) => item.name === NAME)!;
+
+  it('renders in both languages with its install command, links and share image', async () => {
+    const response = await get(PATH);
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    for (const text of [landing.title, landing.accent, landing.benefits.heading.title, landing.cta.title]) {
+      expect(html).toContain(text.en.trim());
+      expect(html).toContain(text.pt.trim());
+    }
+    expect(html).toContain('npx expo install @tupik/ui-native');
+    expect(html).toContain(`href="${REPO_URL}/tree/main/packages/ui-native#readme"`);
+    expect(html).toContain(`href="${REPO_URL}/tree/main/examples/ui-native-demo"`);
+    expect(staticPaths()).toContain('/og/packages/ui-native.png');
+    for (const island of ['icon-explorer', 'motion-demo', 'blocks-demo', 'charts-demo']) expect(html).not.toContain(`data-island="${island}"`);
+  });
+
+  it('is prerendered with the other landings', () => {
+    const paths = (packagePage as unknown as { prerender: () => readonly { slug: string }[] }).prerender();
+    expect(paths).toContainEqual({ slug: 'ui-native' });
+  });
+
+  it('is what the index, the menu and /ui/ link to, not the README', () => {
+    const item = catalogGroups.find((group) => group.id === 'ui')!.items.filter((entry) => entry.name === NAME);
+    expect(item.map((entry) => entry.href)).toEqual([PATH]);
+    expect(item[0]!.badge).toEqual(versionLabel(NAME));
+    expect(uiHomePackages.find((entry) => entry.name === NAME)?.href).toBe(PATH);
+    expect(menuTexts[NAME]).toBeDefined();
+  });
+
+  it('claims a version only after the first release', async () => {
+    const html = await (await get(PATH)).text();
+    const software = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .map((match) => JSON.parse(match[1]!) as Record<string, unknown>)
+      .find((node) => node['name'] === NAME);
+    expect(software).toBeDefined();
+    if (isUnreleased(NAME)) {
+      expect(software).not.toHaveProperty('softwareVersion');
+      expect(html).toContain('Preview: not on npm yet.');
+      expect(html).toContain('Prévia: ainda não está no npm.');
+      expect(html).not.toContain('v0.0.0');
+    } else {
+      expect(software!['softwareVersion']).toBe(versionOf(NAME));
+      expect(html).toContain(`v${versionOf(NAME)}`);
+      expect(html).not.toContain('Preview: not on npm yet.');
+    }
+  });
+
+  it('shows each screen of the demo with a text alternative in both languages', async () => {
+    const demo = landing.demo!;
+    if (demo.kind !== 'app-screens') throw new Error('ui-native: the demo is not app-screens');
+    const { src, width, screenWidth, gap } = demo.image;
+    expect(existsSync(resolve(import.meta.dirname, `../public${src}`))).toBe(true);
+    expect(demo.screens.length * (screenWidth + gap) - gap).toBe(width);
+    const html = await (await get(PATH)).text();
+    for (const { alt } of demo.screens) {
+      expect(html).toContain(`alt="${alt.en}"`);
+      expect(html).toContain(`data-aria-pt="${alt.pt}"`);
+    }
+  });
+
+  it('uses only names the package exports, and the peers of its manifest', () => {
+    const source = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/src/index.ts'), 'utf8');
+    const imported = /import \{([^}]*)\} from '@tupik\/ui-native'/.exec(landing.showcase.code)![1]!.split(',').map((name) => name.trim());
+    for (const name of imported) expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
+    const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, 'packages/ui-native/package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+      peerDependencies: Record<string, string>;
+    };
+    expect(Object.keys(manifest.dependencies ?? {})).toEqual([]);
+    expect(manifest.peerDependencies).toEqual({ react: '>=19.0.0', 'react-native': '>=0.81.0' });
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-native",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Tupik UI for React Native and Expo: the design tokens of @tupik/ui as a typed theme, and accessible components with no runtime dependencies.",
   "license": "MIT",
   "keywords": [

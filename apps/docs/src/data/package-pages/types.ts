@@ -23,10 +23,27 @@ export interface PackageDemoBlock {
   readonly height: number;
 }
 
+/** Imagem única com as telas de um app lado a lado: a largura de cada tela e o espaço entre elas, em pixels. */
+export interface PackageDemoImage {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  readonly screenWidth: number;
+  readonly gap: number;
+}
+
+/** Uma tela da imagem, na ordem em que aparece nela. */
+export interface PackageDemoScreen {
+  readonly id: string;
+  readonly title: Localized;
+  readonly alt: Localized;
+}
+
 /**
  * Demonstração própria do pacote, renderizada entre o herói e os diferenciais.
  * Quatro tipos são ilhas em `src/islands/` — só a landing que a declara carrega o JavaScript dela;
- * `templates-preview` renderiza os cards no servidor e reusa a ilha de filtros da vitrine de `/examples/`.
+ * `templates-preview` renderiza os cards no servidor e reusa a ilha de filtros da vitrine de `/examples/`;
+ * `app-screens` é só HTML, com as telas recortadas de uma imagem.
  */
 export type PackageDemo = { readonly heading: Heading } & (
   | { readonly kind: 'icon-explorer' }
@@ -34,6 +51,7 @@ export type PackageDemo = { readonly heading: Heading } & (
   | { readonly kind: 'blocks-preview'; readonly blocks: readonly PackageDemoBlock[] }
   | { readonly kind: 'charts-redraw' }
   | { readonly kind: 'templates-preview' }
+  | { readonly kind: 'app-screens'; readonly image: PackageDemoImage; readonly screens: readonly PackageDemoScreen[]; readonly source: LandingLink }
 );
 
 export type PackageDemoKind = PackageDemo['kind'];

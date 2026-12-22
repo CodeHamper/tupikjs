@@ -2,6 +2,7 @@ import icons from '@tupik/ui-icons/json';
 import { l } from '@site-data/i18n';
 import { PACKAGES_PATH, type PackageDemo, type PackageLanding } from '@site-data/package-pages';
 import { catalogGroupOf } from '@site-data/package-pages/catalog';
+import { isUnreleased } from '@site-data/packages';
 import { REPO_URL } from '@site-data/site';
 import BlocksDemo from '../../islands/blocks-demo.js';
 import ChartsDemo from '../../islands/charts-demo.js';
@@ -15,6 +16,7 @@ import { FactStrip } from '../landing/FactStrip.js';
 import { LandingHero } from '../landing/LandingHero.js';
 import { Section } from '../Section.js';
 import { SectionHeader } from '../SectionHeader.js';
+import { AppScreens } from './AppScreens.js';
 import { ComparisonTable } from './ComparisonTable.js';
 import { PackageEmblem } from './PackageEmblem.js';
 import { TemplatesPreview } from './TemplatesPreview.js';
@@ -32,8 +34,16 @@ function renderDemo(demo: PackageDemo): preact.JSX.Element {
       return <ChartsDemo />;
     case 'templates-preview':
       return <TemplatesPreview />;
+    case 'app-screens':
+      return <AppScreens image={demo.image} screens={demo.screens} source={demo.source} />;
   }
 }
+
+/** Aviso do herói enquanto o pacote está na 0.0.0: o comando de instalação só funciona depois da primeira versão. */
+const PREVIEW_NOTE = l(
+  'Preview: not on npm yet. The install command works from the first release.',
+  'Prévia: ainda não está no npm. O comando de instalação funciona a partir da primeira versão.',
+);
 
 /** Landing de marketing de um pacote: herói, números, demonstração, diferenciais, uso, comparação, pacotes do mesmo grupo e chamada final. */
 export function PackageLandingPage({ landing }: { readonly landing: PackageLanding }) {
@@ -51,6 +61,7 @@ export function PackageLandingPage({ landing }: { readonly landing: PackageLandi
         primary={landing.docs}
         secondary={{ label: l('Source on GitHub', 'Código no GitHub'), href: source }}
         install={landing.install}
+        {...(isUnreleased(landing.name) ? { note: PREVIEW_NOTE } : {})}
       >
         <PackageEmblem name={landing.name} icon={landing.icon} parts={landing.benefits.items.map((item) => item.icon)} />
       </LandingHero>
