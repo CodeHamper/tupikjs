@@ -402,6 +402,9 @@ Search over the pages and actions of the app, in a sheet.
   and the escape gesture close it.
 - **A toast is drawn below an open `Sheet`**, because the native modal is another window. It is still announced on iOS.
 - **`DateField` draws its own calendar.** Pass `renderPicker` to use the picker of the platform.
+- **On screens narrower than 348 dp**, the days of the calendar are 44 dp tall but less than 44 dp wide (40 at 320 dp).
+- **Not yet tried on a device**: VoiceOver, TalkBack and the keyboard over a sheet. The tests cover the props that reach
+  React Native, not what each screen reader says.
 - **Android shadows** need Android 9 or later. On older versions the borders separate the surfaces.
 - React Native has no invalid state for fields: the error goes into the accessible name.
 
