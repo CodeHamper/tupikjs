@@ -12,8 +12,11 @@ export function QuickStart() {
             <div class="code-block">
               <div class="code-block-header">
                 <span>{step.file}</span>
+                <button type="button" data-copy="">
+                  Copy
+                </button>
               </div>
-              <pre>
+              <pre tabIndex={0}>
                 <code>{step.code}</code>
               </pre>
             </div>

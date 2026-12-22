@@ -31,14 +31,15 @@ function takeFileLabels(body: string): { source: string; labels: string[] } {
   return { source: out.join('\n'), labels };
 }
 
-/** Wraps each code block in the `code-block` frame, with its file label on top when it has one. */
+/** Wraps each code block in the `code-block` frame: its file label (or language) and a copy button on top. `tabindex` lets the keyboard scroll it. */
 function codeBlocks(html: string, labels: readonly string[]): string {
   let index = 0;
   return html.replace(/<pre><code([^>]*)>([\s\S]*?)<\/code><\/pre>/g, (_match, attrs: string, code: string) => {
     const label = labels[index] ?? '';
     index += 1;
-    const header = label === '' ? '' : `<div class="code-block-header"><span>${escapeHtml(label)}</span></div>`;
-    return `<div class="code-block">${header}<pre><code${attrs}>${code}</code></pre></div>`;
+    const title = label !== '' ? label : (/language-([\w-]+)/.exec(attrs)?.[1] ?? 'Code');
+    const header = `<div class="code-block-header"><span>${escapeHtml(title)}</span><button type="button" data-copy>Copy</button></div>`;
+    return `<div class="code-block">${header}<pre tabindex="0"><code${attrs}>${code}</code></pre></div>`;
   });
 }
 
@@ -52,7 +53,7 @@ function callouts(html: string): string {
 
 /** Tables scroll sideways on small screens instead of pushing the page wider. */
 function tables(html: string): string {
-  return html.replace(/<table>/g, '<div class="table-wrap"><table class="table">').replace(/<\/table>/g, '</table></div>');
+  return html.replace(/<table>/g, '<div class="table-wrap" tabindex="0" role="group" aria-label="Table"><table class="table">').replace(/<\/table>/g, '</table></div>');
 }
 
 /** Body to HTML with the built-in renderer (it escapes raw HTML), then the blocks this site styles itself. */
