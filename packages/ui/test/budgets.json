@@ -3,16 +3,16 @@
   "css": {
     "base": 4400,
     "actions": 3400,
-    "forms": 4400,
-    "navigation": 3000,
-    "overlays": 2000,
-    "data": 3300,
+    "forms": 5000,
+    "navigation": 3700,
+    "overlays": 2900,
+    "data": 3500,
     "chat": 2600,
     "effects": 1700,
     "utilities": 17700,
-    "full": 36200
+    "full": 37900
   },
   "js": {
-    "min": 9100
+    "min": 12600
   }
 }

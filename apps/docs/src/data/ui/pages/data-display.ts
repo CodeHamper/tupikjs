@@ -592,12 +592,12 @@ const page: UiDocPage = {
             `
             **Progress** (\`.progress\`): set \`--value\` as a percentage and use \`role="progressbar"\` with \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` and a name. Variants: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` changes the thickness.
 
-            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content on its way; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\`.
+            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content on its way; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\`. For the ring with a visible text, and for the page bar, see [Loading](/ui/docs/loading/).
             `,
             `
             **Progresso** (\`.progress\`): defina \`--value\` em porcentagem e use \`role="progressbar"\` com \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` e um nome. Variantes: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` muda a espessura.
 
-            **Rodinha** (\`.spinner\`, \`spinner-lg\`) para esperas curtas e sem conteúdo previsível. **Esqueleto** (\`.skeleton\`) imita a forma do conteúdo que vai chegar; use \`skeleton-text\` para linhas de texto e \`skeleton-circle\` para avatares. Regiões em carregamento levam \`aria-busy="true"\`.
+            **Rodinha** (\`.spinner\`, \`spinner-lg\`) para esperas curtas e sem conteúdo previsível. **Esqueleto** (\`.skeleton\`) imita a forma do conteúdo que vai chegar; use \`skeleton-text\` para linhas de texto e \`skeleton-circle\` para avatares. Regiões em carregamento levam \`aria-busy="true"\`. Para o anel com texto visível e para a barra da página, veja [Carregamento](/ui/docs/loading/).
             `,
           ),
         },

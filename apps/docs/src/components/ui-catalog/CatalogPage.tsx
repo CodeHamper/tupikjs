@@ -109,7 +109,8 @@ export function CatalogPage() {
         </div>
       </div>
 
-      <div class="container container-wide ui-cat-body">
+      <div class="container container-wide ui-cat-body" data-catalog-body>
+        <script dangerouslySetInnerHTML={{ __html: DRAW_SCRIPT }} />
         <p class="ui-cat-empty" data-catalog-empty role="status" hidden>
           <T en={TEXT.empty.en} pt={TEXT.empty.pt} />
         </p>
@@ -150,6 +151,36 @@ export function CatalogPage() {
     </div>
   );
 }
+
+/**
+ * Draws the catalog in steps: more than a hundred live examples are in the HTML, and laying all of them out at once is
+ * what made the page slow to answer. It runs before the first category is parsed and sets `data-lazy` (see
+ * ui-catalog.css), so the browser skips what is far from the window; after the load it draws the rest, two examples
+ * per idle period, and removes the attribute.
+ *
+ * What needs the real heights draws everything first: an address with an anchor, a scroll position to restore, a click
+ * on an anchor, the filter and printing.
+ */
+const DRAW_SCRIPT = `(function(){
+var body=document.querySelector('[data-catalog-body]');if(!body)return;
+var KEY='tupik-catalog-scrolled',scrolled=false;
+try{var entry=performance.getEntriesByType('navigation')[0];scrolled=!!entry&&entry.type!=='navigate'&&sessionStorage.getItem(KEY)==='1'}catch(error){}
+window.addEventListener('pagehide',function(){try{sessionStorage.setItem(KEY,window.scrollY>0?'1':'0')}catch(error){}});
+if(window.location.hash||scrolled)return;
+body.setAttribute('data-lazy','');
+function all(){body.removeAttribute('data-lazy')}
+window.addEventListener('click',function(event){var link=event.target&&event.target.closest?event.target.closest('a[href^="#"]'):null;if(link)all()},true);
+window.addEventListener('beforeprint',all);
+document.addEventListener('input',function(event){if(event.target.hasAttribute('data-catalog-filter'))all()},true);
+var idle=window.requestIdleCallback?function(next){window.requestIdleCallback(next,{timeout:500})}:function(next){setTimeout(next,50)};
+window.addEventListener('load',function(){
+var tiles=body.querySelectorAll('[data-catalog-entry]'),at=0;
+function step(){
+if(!body.hasAttribute('data-lazy'))return;
+for(var end=Math.min(at+2,tiles.length);at<end;at+=1){tiles[at].setAttribute('data-drawn','')}
+if(at<tiles.length)idle(step);else all()}
+idle(step)});
+})();`.replace(/\n/g, '');
 
 /**
  * Filter: hides the tiles whose name (either language) or component ids do not contain the typed text, then the

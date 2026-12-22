@@ -1,4 +1,5 @@
 import { l } from '../../i18n';
+import { tree, treeLinks } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
@@ -156,7 +157,7 @@ const entries: readonly UiCatalogEntry[] = [
     // Dentro da prévia o link fica no fluxo, sem o deslocamento que o tira da tela até o foco.
     html: (lang) => `
 <div class="stack">
-  <a class="skip-link" href="#c-skip-link" style="position: relative; top: 0; left: 0; translate: 0 0">${t(lang, 'Skip to content', 'Pular para o conteúdo')}</a>
+  <a class="skip-link" href="#c-skip-link" style="position: relative; top: 0; left: 0; z-index: auto; translate: 0 0">${t(lang, 'Skip to content', 'Pular para o conteúdo')}</a>
   <p class="text-sm text-muted">${t(lang, 'On a real page this link stays hidden until the first Tab press, then it appears in the top-left corner. Here it is shown in place.', 'Numa página de verdade este link fica escondido até a primeira tecla Tab, e então aparece no canto superior esquerdo. Aqui ele aparece no lugar.')}</p>
 </div>`,
   },
@@ -186,6 +187,26 @@ const entries: readonly UiCatalogEntry[] = [
     </div>
   </div>
 </div>`,
+  },
+  {
+    id: 'tree',
+    name: l('Tree', 'Árvore'),
+    text: l('Folders that open and collapse. Arrows walk through them and letters find a name.', 'Pastas que abrem e recolhem. As setas andam por elas e as letras acham um nome.'),
+    covers: ['tree'],
+    section: 'overview',
+    layout: 'block',
+    states: ['aria-selected="true"', 'aria-disabled="true"'],
+    html: (lang) => tree(lang),
+  },
+  {
+    id: 'tree-links',
+    name: l('Tree of links', 'Árvore de links'),
+    text: l('Topics of a help center, with the current page marked.', 'Assuntos de uma central de ajuda, com a página atual marcada.'),
+    covers: ['tree'],
+    section: 'links',
+    layout: 'block',
+    states: ['aria-current="page"'],
+    html: (lang) => treeLinks(lang, '#c-tree-links'),
   },
 ];
 

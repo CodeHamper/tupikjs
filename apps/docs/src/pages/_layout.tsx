@@ -2,6 +2,7 @@ import { defineLayout } from '@tupik/pages';
 import type { LayoutProps } from '@tupik/pages';
 import { Footer } from '../components/shell/Footer.js';
 import { Header } from '../components/shell/Header.js';
+import { PageLoading } from '../components/shell/PageLoading.js';
 import { SkipLink } from '../components/shell/SkipLink.js';
 import { layoutOf } from '../lib/layout.js';
 import { familyOf } from '../lib/family.js';
@@ -20,6 +21,7 @@ function Layout({ children, page }: LayoutProps) {
   const family = familyOf(page.path);
   return (
     <>
+      <PageLoading />
       <SkipLink />
       <Header context={context} path={page.path} family={family} />
       <main id="content" tabIndex={-1} data-family={family}>

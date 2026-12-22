@@ -1,0 +1,95 @@
+/* Estado de carregamento de uma região: indicador e texto visível num elemento só.
+   <div class="loading" role="status">Carregando cobranças…</div> */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: var(--loading-min, 8rem);
+  padding: 1rem;
+  font-size: var(--tk-fs-sm);
+  line-height: var(--tk-lh-sm);
+  color: var(--tk-fg-muted);
+  text-align: center;
+}
+.loading::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: var(--size, 1.5rem);
+  height: var(--size, 1.5rem);
+  border: 2px solid color-mix(in oklch, var(--tk-primary) 22%, transparent);
+  border-top-color: var(--tk-primary);
+  border-radius: 50%;
+  animation: tk-loading-spin 0.8s linear infinite;
+}
+@keyframes tk-loading-spin { to { rotate: 1turn; } }
+
+/* Na linha do texto: ao lado de um campo, num item de lista. */
+.loading-inline {
+  --size: 1rem;
+  --loading-min: 0;
+  display: inline-flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  padding: 0;
+  text-align: start;
+}
+
+/* Sobre um conteúdo que já existe e está sendo atualizado:
+   <div class="loading-region" aria-busy="true"><div inert>…</div><div class="loading loading-overlay" role="status">Atualizando…</div></div> */
+.loading-region { position: relative; }
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  color: var(--tk-fg);
+  background: color-mix(in oklch, var(--tk-surface) 90%, transparent);
+  border-radius: inherit;
+}
+
+/* Barra fina no topo da janela, sem valor conhecido. Parada, leva `hidden`: some da tela e da tecnologia assistiva.
+   <div class="loading-bar" role="progressbar" aria-label="Carregando a página" hidden></div>
+   Só aparece depois de --loading-delay: uma espera curta não pisca. */
+.loading-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  height: var(--h, 3px);
+  overflow: hidden;
+  background: color-mix(in oklch, var(--tk-primary) 20%, transparent);
+  pointer-events: none;
+  animation: tk-loading-in 160ms var(--loading-delay, 150ms) both;
+}
+.loading-bar::before {
+  content: "";
+  display: block;
+  width: 40%;
+  height: var(--h, 3px);
+  background: var(--tk-primary);
+  animation: tk-loading-bar 1.2s var(--tk-ease-in-out) infinite;
+}
+/* No topo de uma .loading-region (cartão, tabela) em vez da janela. Ocupa a região toda para acompanhar os cantos dela. */
+.loading-bar-local {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: auto;
+  background: linear-gradient(color-mix(in oklch, var(--tk-primary) 20%, transparent) 0 0) top / 100% var(--h, 3px) no-repeat;
+  border-radius: inherit;
+}
+@keyframes tk-loading-in { from { opacity: 0; } }
+@keyframes tk-loading-bar { from { translate: -100% 0; } to { translate: 250% 0; } }
+
+/* Sem movimento: anel e barra ficam parados e visíveis, e o texto diz que está carregando. */
+@media (prefers-reduced-motion: reduce) {
+  .loading::before, .loading-bar::before { animation: none; }
+  .loading-bar::before { width: 100%; }
+}
+/* Cores forçadas: o sistema apaga os fundos e iguala as bordas. */
+@media (forced-colors: active) {
+  .loading::before { border-color: GrayText; border-top-color: Highlight; }
+  .loading-bar::before { background: Highlight; forced-color-adjust: none; }
+}

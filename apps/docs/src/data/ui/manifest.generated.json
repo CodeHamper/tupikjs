@@ -2455,6 +2455,114 @@
       }
     },
     {
+      "id": "carousel",
+      "name": {
+        "en": "Carousel",
+        "pt": "Carrossel"
+      },
+      "description": {
+        "en": "A strip of items that scrolls and snaps, with previous and next buttons and a count. The scrolling is native; `ui.js` wires the buttons. Without JavaScript the strip still scrolls, with its scrollbar showing.",
+        "pt": "Uma faixa de itens que rola e encaixa, com botões de anterior e próximo e uma contagem. A rolagem é nativa; o `ui.js` liga os botões. Sem JavaScript a faixa continua rolando, com a barra de rolagem à vista."
+      },
+      "selector": ".carousel",
+      "files": [
+        "components/carousel.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "carousel",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "carousel-track",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "carousel-controls",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "carousel-status",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-carousel",
+          "on": ".carousel",
+          "styled": false,
+          "description": {
+            "en": "Turns the behavior on.",
+            "pt": "Liga o comportamento."
+          }
+        },
+        {
+          "name": "data-carousel-step=\"1\"",
+          "on": ".carousel button",
+          "styled": false,
+          "description": {
+            "en": "Goes to the next item; `-1` goes back.",
+            "pt": "Vai para o próximo item; `-1` volta."
+          }
+        }
+      ],
+      "customProperties": [
+        "--gap",
+        "--slide"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Use a `<section>` with `aria-label` and a list for the items, so the count is announced.",
+            "pt": "Use uma `<section>` com `aria-label` e uma lista para os itens, para a contagem ser anunciada."
+          },
+          {
+            "en": "`tabindex=\"0\"` on `.carousel-track` lets the arrow keys scroll it. The buttons need an `aria-label`; at the ends they get `aria-disabled=\"true\"` and keep the focus.",
+            "pt": "`tabindex=\"0\"` no `.carousel-track` deixa as setas rolarem a faixa. Os botões precisam de `aria-label`; nas pontas ganham `aria-disabled=\"true\"` e mantêm o foco."
+          },
+          {
+            "en": "With `aria-live=\"polite\"` on `.carousel-status` the position is announced when it changes.",
+            "pt": "Com `aria-live=\"polite\"` no `.carousel-status` a posição é anunciada quando muda."
+          },
+          {
+            "en": "It never moves by itself, and under `prefers-reduced-motion` the buttons jump without the smooth scroll.",
+            "pt": "Ele nunca anda sozinho, e com `prefers-reduced-motion` os botões pulam sem a rolagem suave."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Set `--slide` to a little less than a full width (`85%`) so the next item peeks in.",
+            "pt": "Defina `--slide` um pouco abaixo da largura inteira (`85%`) para o próximo item aparecer na ponta."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not hide something people need in the last items; show it in the page.",
+            "pt": "Não esconda algo necessário nos últimos itens; mostre na página."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-fg-muted",
+        "--tk-fs-sm",
+        "--tk-radius-card"
+      ],
+      "doc": {
+        "slug": "carousel",
+        "url": "https://tupik.org/ui/docs/carousel/#contract",
+        "markdown": "https://tupik.org/ui/docs/carousel.md",
+        "markdownPt": "https://tupik.org/ui/docs/carousel.pt-BR.md"
+      }
+    },
+    {
       "id": "center",
       "name": {
         "en": "Center",
@@ -3404,6 +3512,24 @@
           }
         },
         {
+          "name": "data-combobox-filter",
+          "on": "[data-combobox]",
+          "styled": false,
+          "description": {
+            "en": "Opens and filters the list as people type, ignoring accents. Without it the application decides what to show.",
+            "pt": "Abre e filtra a lista enquanto se digita, sem ligar para acentos. Sem ele, a aplicação decide o que mostrar."
+          }
+        },
+        {
+          "name": "data-keywords=\"<words>\"",
+          "on": "[data-combobox-filter] [role=\"option\"]",
+          "styled": false,
+          "description": {
+            "en": "Extra words that find the option.",
+            "pt": "Palavras extras que encontram a opção."
+          }
+        },
+        {
           "name": "hidden",
           "on": "[role=\"listbox\"]",
           "styled": true,
@@ -3461,6 +3587,7 @@
         "--tk-fs-sm",
         "--tk-radius-lg",
         "--tk-radius-md",
+        "--tk-ring",
         "--tk-shadow-inset",
         "--tk-shadow-lg",
         "--tk-surface",
@@ -3471,6 +3598,192 @@
         "url": "https://tupik.org/ui/docs/navigation/#contract",
         "markdown": "https://tupik.org/ui/docs/navigation.md",
         "markdownPt": "https://tupik.org/ui/docs/navigation.pt-BR.md"
+      }
+    },
+    {
+      "id": "command",
+      "name": {
+        "en": "Command palette",
+        "pt": "Paleta de comandos"
+      },
+      "description": {
+        "en": "A `<dialog class=\"modal command\">` with a search field and a list of links and actions, opened by a button or a keyboard shortcut. `ui.js` filters the list as people type, ignoring accents and word order.",
+        "pt": "Um `<dialog class=\"modal command\">` com um campo de busca e uma lista de links e ações, aberto por um botão ou por um atalho de teclado. O `ui.js` filtra a lista enquanto se digita, sem ligar para acentos nem para a ordem das palavras."
+      },
+      "selector": ".command",
+      "files": [
+        "components/command.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "command",
+          "role": "base",
+          "states": [
+            "[open]"
+          ]
+        },
+        {
+          "name": "command-search",
+          "role": "part",
+          "states": [
+            ":focus-within"
+          ]
+        },
+        {
+          "name": "command-input",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "command-list",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "command-group",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "command-item",
+          "role": "part",
+          "states": [
+            ":hover",
+            "[aria-disabled=\"true\"]",
+            "[aria-selected=\"true\"]"
+          ]
+        },
+        {
+          "name": "command-empty",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-command",
+          "on": ".command",
+          "styled": false,
+          "description": {
+            "en": "Turns the behavior on. With the value `remote` the application replaces the items and `ui.js` only handles the keyboard.",
+            "pt": "Liga o comportamento. Com o valor `remote` a aplicação troca os itens e o `ui.js` cuida só do teclado."
+          }
+        },
+        {
+          "name": "data-hotkey=\"mod+k\"",
+          "on": "button, a, input",
+          "styled": false,
+          "description": {
+            "en": "Keyboard shortcut that clicks the element, or focuses it when it is a field. `mod` is Cmd on a Mac and Ctrl elsewhere; a shortcut without `mod` or `alt` is ignored.",
+            "pt": "Atalho de teclado que clica no elemento, ou o foca quando é um campo. `mod` é Cmd no Mac e Ctrl nos outros; um atalho sem `mod` nem `alt` é ignorado."
+          }
+        },
+        {
+          "name": "data-keywords=\"<words>\"",
+          "on": ".command-item",
+          "styled": false,
+          "description": {
+            "en": "Extra words that find the item.",
+            "pt": "Palavras extras que encontram o item."
+          }
+        },
+        {
+          "name": "data-value=\"<value>\"",
+          "on": ".command-item",
+          "styled": false,
+          "description": {
+            "en": "What the `tk:command` event carries in `detail.value`.",
+            "pt": "O que o evento `tk:command` leva em `detail.value`."
+          }
+        },
+        {
+          "name": "open",
+          "on": "dialog.command",
+          "styled": true,
+          "description": {
+            "en": "Native open state.",
+            "pt": "Estado aberto nativo."
+          }
+        },
+        {
+          "name": "aria-selected=\"true\"",
+          "on": ".command-item",
+          "styled": true,
+          "description": {
+            "en": "The active item, set by `ui.js`.",
+            "pt": "O item ativo, marcado pelo `ui.js`."
+          }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": ".command-item",
+          "styled": true,
+          "description": {
+            "en": "An unavailable item: dimmed and skipped by the arrow keys.",
+            "pt": "Um item indisponível: esmaecido e pulado pelas setas."
+          }
+        }
+      ],
+      "customProperties": [
+        "--modal-w"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Focus stays in the field (`role=\"combobox\"`); the active item is exposed through `aria-activedescendant` and scrolled into view.",
+            "pt": "O foco fica no campo (`role=\"combobox\"`); o item ativo é exposto por `aria-activedescendant` e rolado até aparecer."
+          },
+          {
+            "en": "Up and Down arrows move and wrap around, Enter runs the active item, Escape closes. The number of results is announced.",
+            "pt": "Setas para cima e para baixo movem e dão a volta, Enter aciona o item ativo, Esc fecha. O número de resultados é anunciado."
+          },
+          {
+            "en": "The shortcut element gets `aria-keyshortcuts`, and a `<kbd>` inside it is written for the platform (⌘ K or Ctrl K).",
+            "pt": "O elemento do atalho ganha `aria-keyshortcuts`, e um `<kbd>` dentro dele é escrito para a plataforma (⌘ K ou Ctrl K)."
+          },
+          {
+            "en": "Name the dialog, the field and the list with `aria-label`.",
+            "pt": "Dê nome ao diálogo, ao campo e à lista com `aria-label`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Open it from a visible button or link too; a link with `data-open` still goes to its `href` when there is no JavaScript.",
+            "pt": "Abra também por um botão ou link visível; um link com `data-open` continua indo para o seu `href` quando não há JavaScript."
+          },
+          {
+            "en": "Write destinations as `<a>` and actions as `<button>`, both with `role=\"option\"`.",
+            "pt": "Escreva destinos como `<a>` e ações como `<button>`, os dois com `role=\"option\"`."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not put an action only in the palette; it is a shortcut to what the interface already offers.",
+            "pt": "Não deixe uma ação só na paleta; ela é um atalho para o que a interface já oferece."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-sm",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-radius-md",
+        "--tk-ring",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "command-palette",
+        "url": "https://tupik.org/ui/docs/command-palette/#contract",
+        "markdown": "https://tupik.org/ui/docs/command-palette.md",
+        "markdownPt": "https://tupik.org/ui/docs/command-palette.pt-BR.md"
       }
     },
     {
@@ -3844,6 +4157,227 @@
       }
     },
     {
+      "id": "date-field",
+      "name": {
+        "en": "Date field",
+        "pt": "Campo de data"
+      },
+      "description": {
+        "en": "A native `<input type=\"date\">` with a calendar of the design system. The input keeps the value (`YYYY-MM-DD`), typing, `min`, `max` and the form behavior; `ui.js` adds the button and the calendar. Without JavaScript, or without the popover API, the browser picker stays.",
+        "pt": "Um `<input type=\"date\">` nativo com um calendário do sistema de design. O input guarda o valor (`AAAA-MM-DD`), a digitação, `min`, `max` e o comportamento de formulário; o `ui.js` acrescenta o botão e o calendário. Sem JavaScript, ou sem a API de popover, fica o seletor do navegador."
+      },
+      "selector": ".date-field",
+      "files": [
+        "components/date.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "date-field",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "date-field-button",
+          "role": "part",
+          "states": [
+            ":disabled",
+            ":focus-visible",
+            ":hover"
+          ]
+        },
+        {
+          "name": "calendar",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "calendar-header",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "calendar-title",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "calendar-nav",
+          "role": "part",
+          "states": [
+            ":hover",
+            "[data-dir=\"1\"]"
+          ]
+        },
+        {
+          "name": "calendar-grid",
+          "role": "part",
+          "states": [
+            "[aria-selected=\"true\"]"
+          ]
+        },
+        {
+          "name": "calendar-day",
+          "role": "part",
+          "states": [
+            ":focus-visible",
+            ":hover",
+            "[aria-current=\"date\"]",
+            "[aria-disabled=\"true\"]"
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-date-field",
+          "on": ".date-field",
+          "styled": false,
+          "description": {
+            "en": "Turns the behavior on.",
+            "pt": "Liga o comportamento."
+          }
+        },
+        {
+          "name": "data-week-start=\"1\"",
+          "on": ".date-field",
+          "styled": false,
+          "description": {
+            "en": "First day of the week, 0 (Sunday, the default) to 6.",
+            "pt": "Primeiro dia da semana, de 0 (domingo, o padrão) a 6."
+          }
+        },
+        {
+          "name": "data-disabled-days=\"0,6\"",
+          "on": ".date-field",
+          "styled": false,
+          "description": {
+            "en": "Weekdays that cannot be chosen, 0 to 6.",
+            "pt": "Dias da semana que não podem ser escolhidos, de 0 a 6."
+          }
+        },
+        {
+          "name": "data-disabled-dates=\"2026-12-25\"",
+          "on": ".date-field",
+          "styled": false,
+          "description": {
+            "en": "Dates that cannot be chosen, separated by commas or spaces.",
+            "pt": "Datas que não podem ser escolhidas, separadas por vírgula ou espaço."
+          }
+        },
+        {
+          "name": "aria-selected=\"true\"",
+          "on": ".calendar-grid td",
+          "styled": true,
+          "description": {
+            "en": "The day that is in the field, written by `ui.js`.",
+            "pt": "O dia que está no campo, escrito pelo `ui.js`."
+          }
+        },
+        {
+          "name": "aria-current=\"date\"",
+          "on": ".calendar-day",
+          "styled": true,
+          "description": {
+            "en": "Today, written by `ui.js`.",
+            "pt": "Hoje, escrito pelo `ui.js`."
+          }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": ".calendar-day",
+          "styled": true,
+          "description": {
+            "en": "A day that cannot be chosen, written by `ui.js`.",
+            "pt": "Um dia que não pode ser escolhido, escrito pelo `ui.js`."
+          }
+        },
+        {
+          "name": "data-dir=\"1\"",
+          "on": ".calendar-nav",
+          "styled": true,
+          "description": {
+            "en": "Direction of the month button (`-1`, `1`), written by `ui.js`.",
+            "pt": "Sentido do botão de mês (`-1`, `1`), escrito pelo `ui.js`."
+          }
+        }
+      ],
+      "customProperties": [
+        "--day"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The button opens a `role=\"dialog\"` named after the label of the field, and focus goes to the chosen day (or today). Escape and a click outside close it; Escape and choosing a day return focus to the button.",
+            "pt": "O botão abre um `role=\"dialog\"` com o nome do rótulo do campo, e o foco vai para o dia escolhido (ou hoje). Esc e clique fora fecham; Esc e a escolha de um dia devolvem o foco ao botão."
+          },
+          {
+            "en": "In the grid: arrows move by day and week, Home and End go to the ends of the week, Page Up and Page Down change the month (with Shift, the year), Enter or Space chooses.",
+            "pt": "Na grade: setas andam por dia e por semana, Home e End vão às pontas da semana, Page Up e Page Down trocam o mês (com Shift, o ano), Enter ou Espaço escolhe."
+          },
+          {
+            "en": "A blocked day keeps receiving focus, with `aria-disabled=\"true\"`, and does nothing when chosen. Typed by hand, it makes the field invalid with a message.",
+            "pt": "Um dia bloqueado continua recebendo foco, com `aria-disabled=\"true\"`, e não faz nada ao ser escolhido. Digitado à mão, deixa o campo inválido com uma mensagem."
+          },
+          {
+            "en": "Each day has its full date as the accessible name, and the month title is a live region. On touch screens the days grow to 2.75rem.",
+            "pt": "Cada dia tem a data completa como nome acessível, e o título do mês é uma região viva. Em telas de toque os dias crescem para 2.75rem."
+          },
+          {
+            "en": "Dates and labels follow the closest `lang` attribute.",
+            "pt": "Datas e rótulos seguem o atributo `lang` mais próximo."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Give the input a `<label>` and set `min` and `max` when the range is known.",
+            "pt": "Dê um `<label>` ao input e defina `min` e `max` quando a faixa é conhecida."
+          },
+          {
+            "en": "Check blocked dates on the server too.",
+            "pt": "Confira as datas bloqueadas também no servidor."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not use the calendar for a birth date; a plain `<input type=\"date\">` is faster to type in.",
+            "pt": "Não use o calendário para data de nascimento; digitar num `<input type=\"date\">` simples é mais rápido."
+          },
+          {
+            "en": "Do not write the `.calendar` markup by hand; the classes are listed only so you can adjust the look.",
+            "pt": "Não escreva a marcação do `.calendar` à mão; as classes estão listadas só para ajustar a aparência."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-border-strong",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-sm",
+        "--tk-fs-xs",
+        "--tk-mask-calendar",
+        "--tk-on-primary",
+        "--tk-primary",
+        "--tk-radius-control",
+        "--tk-radius-lg",
+        "--tk-radius-md",
+        "--tk-shadow-inset",
+        "--tk-shadow-lg",
+        "--tk-surface",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "date-field",
+        "url": "https://tupik.org/ui/docs/date-field/#contract",
+        "markdown": "https://tupik.org/ui/docs/date-field.md",
+        "markdownPt": "https://tupik.org/ui/docs/date-field.pt-BR.md"
+      }
+    },
+    {
       "id": "diff",
       "name": {
         "en": "Diff",
@@ -4165,8 +4699,8 @@
             "pt": "O `<summary>` é o botão nativo de abrir: Enter ou Espaço alterna e o estado expandido é anunciado."
           },
           {
-            "en": "With `ui.js`: Escape closes it and returns focus to the `<summary>`; a click outside or on an item closes it; opening one closes the others.",
-            "pt": "Com o `ui.js`: Esc fecha e devolve o foco ao `<summary>`; clique fora ou num item fecha; abrir um fecha os outros."
+            "en": "With `ui.js`: Escape closes it and returns focus to the `<summary>`, without closing a modal around it; a click outside or on an item closes it; opening one closes the others.",
+            "pt": "Com o `ui.js`: Esc fecha e devolve o foco ao `<summary>`, sem fechar um modal em volta; clique fora ou num item fecha; abrir um fecha os outros."
           },
           {
             "en": "It is a disclosure, not an ARIA menu: items are reached with Tab. For arrow-key navigation use the menu button (`[data-menu]`).",
@@ -5504,6 +6038,180 @@
       }
     },
     {
+      "id": "loading",
+      "name": {
+        "en": "Loading state",
+        "pt": "Estado de carregamento"
+      },
+      "description": {
+        "en": "The loading state of a region: a ring and a visible text in one element. `loading-inline` sits in a line of text and `loading-overlay` covers content that is being refreshed, inside a `.loading-region`.",
+        "pt": "O estado de carregamento de uma região: um anel e um texto visível num elemento só. `loading-inline` fica na linha do texto e `loading-overlay` cobre um conteúdo que está sendo atualizado, dentro de uma `.loading-region`."
+      },
+      "selector": ".loading",
+      "files": [
+        "components/loading.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "loading",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "loading-inline",
+          "role": "variant",
+          "states": []
+        },
+        {
+          "name": "loading-overlay",
+          "role": "variant",
+          "states": []
+        },
+        {
+          "name": "loading-region",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [],
+      "customProperties": [
+        "--loading-min",
+        "--size"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Put `role=\"status\"` on it and write what is loading as text; the ring is drawn by CSS and is not read.",
+            "pt": "Coloque `role=\"status\"` nele e escreva em texto o que está carregando; o anel é desenhado pelo CSS e não é lido."
+          },
+          {
+            "en": "A status region is announced when its text changes: keep the element on the page and change the text, or insert the text after the element.",
+            "pt": "Uma região de status é anunciada quando o texto dela muda: mantenha o elemento na página e troque o texto, ou insira o texto depois do elemento."
+          },
+          {
+            "en": "Mark the region with `aria-busy=\"true\"` while it loads. The overlay only covers the pointer: put `inert` on the content under it so the keyboard does not reach it, and take both out at the end.",
+            "pt": "Marque a região com `aria-busy=\"true\"` enquanto carrega. A cobertura só bloqueia o ponteiro: coloque `inert` no conteúdo embaixo para o teclado não chegar nele, e tire os dois no fim."
+          },
+          {
+            "en": "Under `prefers-reduced-motion` the ring stays still; the text says that it is loading.",
+            "pt": "Com `prefers-reduced-motion` o anel fica parado; é o texto que diz que está carregando."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Name what is loading (\"Loading invoices…\"), and replace it with the content, an empty state or an error.",
+            "pt": "Diga o que está carregando (\"Carregando cobranças…\") e troque pelo conteúdo, por um estado vazio ou por um erro."
+          },
+          {
+            "en": "Set `--loading-min` to the height of the content on its way, so the page does not jump.",
+            "pt": "Ajuste `--loading-min` para a altura do conteúdo que vai chegar, para a página não pular."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not cover a whole page; the text people came to read can show first.",
+            "pt": "Não cubra a página inteira; o texto que a pessoa veio ler pode aparecer antes."
+          },
+          {
+            "en": "Do not use it for a list or a table with a known shape (use `.skeleton`) or a wait with a known amount (use `.progress`).",
+            "pt": "Não use para lista ou tabela de forma conhecida (use `.skeleton`) nem para espera com quantidade conhecida (use `.progress`)."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fs-sm",
+        "--tk-lh-sm",
+        "--tk-primary",
+        "--tk-surface"
+      ],
+      "doc": {
+        "slug": "loading",
+        "url": "https://tupik.org/ui/docs/loading/#contract",
+        "markdown": "https://tupik.org/ui/docs/loading.md",
+        "markdownPt": "https://tupik.org/ui/docs/loading.pt-BR.md"
+      }
+    },
+    {
+      "id": "loading-bar",
+      "name": {
+        "en": "Loading bar",
+        "pt": "Barra de carregamento"
+      },
+      "description": {
+        "en": "A thin bar on the top edge of the window while a page or a view loads. It shows only after `--loading-delay` (150ms), so a fast load does not flash. `loading-bar-local` puts it on the top edge of a `.loading-region`.",
+        "pt": "Uma barra fina na borda de cima da janela enquanto uma página ou tela carrega. Só aparece depois de `--loading-delay` (150ms), então um carregamento rápido não pisca. `loading-bar-local` a coloca na borda de cima de uma `.loading-region`."
+      },
+      "selector": ".loading-bar",
+      "files": [
+        "components/loading.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "loading-bar",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "loading-bar-local",
+          "role": "modifier",
+          "states": []
+        }
+      ],
+      "attributes": [],
+      "customProperties": [
+        "--h",
+        "--loading-delay"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Write `role=\"progressbar\"` with an `aria-label` (\"Loading page\") and no `aria-valuenow`: the amount is unknown.",
+            "pt": "Escreva `role=\"progressbar\"` com `aria-label` (\"Carregando a página\") e sem `aria-valuenow`: a quantidade é desconhecida."
+          },
+          {
+            "en": "While idle, keep the `hidden` attribute on it: it leaves the screen and the accessibility tree. It takes no focus and is not a live region, so showing it interrupts nothing.",
+            "pt": "Parada, mantenha nela o atributo `hidden`: ela sai da tela e da árvore de acessibilidade. Não recebe foco nem é região viva, então aparecer não interrompe nada."
+          },
+          {
+            "en": "Under `prefers-reduced-motion` it is a still, full bar.",
+            "pt": "Com `prefers-reduced-motion` é uma barra cheia e parada."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Remove `hidden` when the wait starts and put it back when it ends, fails or is canceled.",
+            "pt": "Tire o `hidden` quando a espera começa e devolva quando ela termina, falha ou é cancelada."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not keep more than one on the window, and do not use it for a wait with a known amount; that is `.progress`.",
+            "pt": "Não mantenha mais de uma na janela, nem use para espera com quantidade conhecida; isso é `.progress`."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-ease-in-out",
+        "--tk-primary"
+      ],
+      "doc": {
+        "slug": "loading",
+        "url": "https://tupik.org/ui/docs/loading/#contract",
+        "markdown": "https://tupik.org/ui/docs/loading.md",
+        "markdownPt": "https://tupik.org/ui/docs/loading.pt-BR.md"
+      }
+    },
+    {
       "id": "menu",
       "name": {
         "en": "Menu",
@@ -5757,8 +6465,8 @@
         "pt": "Modal e painel lateral"
       },
       "description": {
-        "en": "A dialog on the native `<dialog>` element, opened as a modal by `ui.js`. Adding `drawer` turns it into a side panel.",
-        "pt": "Um diálogo no elemento nativo `<dialog>`, aberto como modal pelo `ui.js`. Acrescentar `drawer` o transforma num painel lateral."
+        "en": "A dialog on the native `<dialog>` element, opened as a modal by `ui.js`. Adding `drawer` turns it into a side panel; with `drawer-start` too, the panel comes from the start side.",
+        "pt": "Um diálogo no elemento nativo `<dialog>`, aberto como modal pelo `ui.js`. Acrescentar `drawer` o transforma num painel lateral; com `drawer-start` junto, o painel vem do lado do começo."
       },
       "selector": ".modal",
       "files": [
@@ -5794,6 +6502,13 @@
           "name": "modal-xl",
           "role": "size",
           "states": []
+        },
+        {
+          "name": "drawer-start",
+          "role": "modifier",
+          "states": [
+            "[open]"
+          ]
         },
         {
           "name": "modal-header",
@@ -5833,11 +6548,11 @@
         },
         {
           "name": "data-open=\"<id>\"",
-          "on": "button",
+          "on": "button, a",
           "styled": false,
           "description": {
-            "en": "Opens the dialog with that `id` through `showModal()`.",
-            "pt": "Abre o diálogo com esse `id` por `showModal()`."
+            "en": "Opens the dialog with that `id` through `showModal()`. On a link, the `href` is where people go without JavaScript.",
+            "pt": "Abre o diálogo com esse `id` por `showModal()`. Num link, o `href` é para onde a pessoa vai sem JavaScript."
           }
         },
         {
@@ -5851,7 +6566,8 @@
         }
       ],
       "customProperties": [
-        "--modal-w"
+        "--modal-w",
+        "--sheet-h"
       ],
       "accessibility": {
         "applicable": true,
@@ -5861,8 +6577,8 @@
             "pt": "`showModal()` dá o comportamento nativo: o foco entra no diálogo e fica nele, o resto da página fica inerte, e Esc fecha."
           },
           {
-            "en": "A click on the backdrop closes it.",
-            "pt": "Clique no fundo escuro fecha."
+            "en": "A click that starts and ends on the backdrop closes it; dragging out of a field does not.",
+            "pt": "Um clique que começa e termina no fundo escuro fecha; arrastar para fora de um campo, não."
           },
           {
             "en": "Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`.",
@@ -7268,6 +7984,130 @@
       }
     },
     {
+      "id": "resizable",
+      "name": {
+        "en": "Resizable panels",
+        "pt": "Painéis redimensionáveis"
+      },
+      "description": {
+        "en": "Two panels with a divider people drag, or move with the keyboard. `--pane` sets the size of the first one. Side by side from 48rem up; below that the panels stack and the divider goes away. Without JavaScript the sizes are fixed.",
+        "pt": "Dois painéis com um divisor que a pessoa arrasta ou move pelo teclado. `--pane` define o tamanho do primeiro. Lado a lado a partir de 48rem; abaixo disso os painéis empilham e o divisor some. Sem JavaScript os tamanhos são fixos."
+      },
+      "selector": ".resizable",
+      "files": [
+        "components/resizable.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "resizable",
+          "role": "base",
+          "states": [
+            ":not([data-orientation=\"vertical\"])",
+            "[data-orientation=\"vertical\"]"
+          ]
+        },
+        {
+          "name": "resizable-pane",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "resizable-handle",
+          "role": "part",
+          "states": [
+            ":active",
+            ":focus-visible",
+            ":hover",
+            "[data-orientation=\"vertical\"]"
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-resizable",
+          "on": ".resizable",
+          "styled": false,
+          "description": {
+            "en": "Turns the behavior on.",
+            "pt": "Liga o comportamento."
+          }
+        },
+        {
+          "name": "data-min=\"20\"",
+          "on": ".resizable",
+          "styled": false,
+          "description": {
+            "en": "Smallest size of the first panel, in percent. Default 15.",
+            "pt": "Menor tamanho do primeiro painel, em porcentagem. Padrão 15."
+          }
+        },
+        {
+          "name": "data-max=\"70\"",
+          "on": ".resizable",
+          "styled": false,
+          "description": {
+            "en": "Largest size of the first panel, in percent. Default 85.",
+            "pt": "Maior tamanho do primeiro painel, em porcentagem. Padrão 85."
+          }
+        },
+        {
+          "name": "data-orientation=\"vertical\"",
+          "on": ".resizable",
+          "styled": true,
+          "description": {
+            "en": "One panel above the other, at any width, inside the height of `--resizable-h`.",
+            "pt": "Um painel sobre o outro, em qualquer largura, dentro da altura de `--resizable-h`."
+          }
+        }
+      ],
+      "customProperties": [
+        "--pane",
+        "--resizable-h"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "The divider is a focusable `role=\"separator\"` with `aria-valuenow`, `aria-valuemin` and `aria-valuemax`. Give it an `aria-label` and `aria-controls` with the `id` of the first panel.",
+            "pt": "O divisor é um `role=\"separator\"` focável com `aria-valuenow`, `aria-valuemin` e `aria-valuemax`. Dê a ele um `aria-label` e um `aria-controls` com o `id` do primeiro painel."
+          },
+          {
+            "en": "Arrows move it by 2%, with Shift by 10%; Home and End go to the limits. A double click returns to the first size.",
+            "pt": "Setas movem 2%, com Shift 10%; Home e End vão aos limites. Clique duplo volta ao tamanho inicial."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Save the size from the `tk:resize` event if people come back to the same screen.",
+            "pt": "Guarde o tamanho a partir do evento `tk:resize` se a pessoa volta sempre à mesma tela."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not hide content that only shows when a panel is widened.",
+            "pt": "Não esconda conteúdo que só aparece quando um painel é alargado."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-border-strong",
+        "--tk-duration",
+        "--tk-primary",
+        "--tk-radius-full",
+        "--tk-radius-sm"
+      ],
+      "doc": {
+        "slug": "resizable",
+        "url": "https://tupik.org/ui/docs/resizable/#contract",
+        "markdown": "https://tupik.org/ui/docs/resizable.md",
+        "markdownPt": "https://tupik.org/ui/docs/resizable.pt-BR.md"
+      }
+    },
+    {
       "id": "search",
       "name": {
         "en": "Search box",
@@ -7494,6 +8334,84 @@
         "url": "https://tupik.org/ui/docs/effects/#contract",
         "markdown": "https://tupik.org/ui/docs/effects.md",
         "markdownPt": "https://tupik.org/ui/docs/effects.pt-BR.md"
+      }
+    },
+    {
+      "id": "sheet",
+      "name": {
+        "en": "Bottom sheet",
+        "pt": "Folha inferior"
+      },
+      "description": {
+        "en": "A modal that rises from the bottom edge: `<dialog class=\"modal sheet\">`, with the same header, body and footer. The body scrolls and the title and actions stay in view.",
+        "pt": "Um modal que sobe da borda de baixo: `<dialog class=\"modal sheet\">`, com os mesmos cabeçalho, corpo e rodapé. O corpo rola e o título e as ações ficam à vista."
+      },
+      "selector": ".sheet",
+      "files": [
+        "components/modal.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "sheet",
+          "role": "base",
+          "states": [
+            "[open]"
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "name": "open",
+          "on": "dialog.sheet",
+          "styled": true,
+          "description": {
+            "en": "Native open state.",
+            "pt": "Estado aberto nativo."
+          }
+        }
+      ],
+      "customProperties": [
+        "--modal-w",
+        "--sheet-h"
+      ],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "It is the same native `<dialog>` as the modal: focus stays inside, Escape and the backdrop close it.",
+            "pt": "É o mesmo `<dialog>` nativo do modal: o foco fica dentro, Esc e o fundo escuro fecham."
+          },
+          {
+            "en": "There is no drag gesture, so keep a visible close button. The entrance is turned off under `prefers-reduced-motion`.",
+            "pt": "Não há gesto de arrastar, então mantenha um botão de fechar visível. A entrada é desligada com `prefers-reduced-motion`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Use it on phones for filters, options and short choices, within reach of the thumb.",
+            "pt": "Use no celular para filtros, opções e escolhas curtas, ao alcance do polegar."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not use it for a long form; that is a page.",
+            "pt": "Não use para um formulário longo; isso é uma página."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-duration-slow",
+        "--tk-ease-out",
+        "--tk-radius-2xl"
+      ],
+      "doc": {
+        "slug": "menus-modals",
+        "url": "https://tupik.org/ui/docs/menus-modals/#contract",
+        "markdown": "https://tupik.org/ui/docs/menus-modals.md",
+        "markdownPt": "https://tupik.org/ui/docs/menus-modals.pt-BR.md"
       }
     },
     {
@@ -8943,6 +9861,15 @@
           }
         },
         {
+          "name": "aria-orientation=\"vertical\"",
+          "on": ".tabs",
+          "styled": false,
+          "description": {
+            "en": "Written on a tab list in a column: the Up and Down arrows move instead of Left and Right.",
+            "pt": "Escrito numa lista de abas em coluna: as setas para cima e para baixo movem, no lugar das laterais."
+          }
+        },
+        {
           "name": "aria-controls=\"<id>\"",
           "on": ".tab",
           "styled": false,
@@ -9745,6 +10672,186 @@
         "url": "https://tupik.org/ui/docs/app-screens/#contract",
         "markdown": "https://tupik.org/ui/docs/app-screens.md",
         "markdownPt": "https://tupik.org/ui/docs/app-screens.pt-BR.md"
+      }
+    },
+    {
+      "id": "tree",
+      "name": {
+        "en": "Tree",
+        "pt": "Árvore"
+      },
+      "description": {
+        "en": "Nested lists that expand and collapse: folders, categories, an organization. You write plain `<ul>` and `<li>`; `ui.js` adds the tree roles, the states and the keyboard. Without JavaScript it is a list with everything open.",
+        "pt": "Listas aninhadas que abrem e recolhem: pastas, categorias, uma organização. Você escreve `<ul>` e `<li>` comuns; o `ui.js` põe os papéis de árvore, os estados e o teclado. Sem JavaScript é uma lista com tudo aberto."
+      },
+      "selector": ".tree",
+      "files": [
+        "components/tree.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "tree",
+          "role": "base",
+          "states": [
+            "[aria-busy=\"true\"]",
+            "[aria-disabled=\"true\"]",
+            "[aria-expanded=\"false\"]",
+            "[aria-expanded=\"true\"]",
+            "[aria-expanded]",
+            "[aria-selected=\"true\"]",
+            "[role=\"tree\"]",
+            "li:focus",
+            "li:focus-visible"
+          ]
+        },
+        {
+          "name": "tree-item",
+          "role": "part",
+          "states": [
+            ":hover",
+            "[aria-current=\"page\"]"
+          ]
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-tree",
+          "on": ".tree",
+          "styled": false,
+          "description": {
+            "en": "Turns the behavior on.",
+            "pt": "Liga o comportamento."
+          }
+        },
+        {
+          "name": "data-expanded=\"false\"",
+          "on": ".tree li",
+          "styled": false,
+          "description": {
+            "en": "Starts collapsed. On an item without a nested list it says there are children to load.",
+            "pt": "Começa recolhido. Num item sem lista aninhada diz que há filhos para carregar."
+          }
+        },
+        {
+          "name": "data-value=\"<value>\"",
+          "on": ".tree li",
+          "styled": false,
+          "description": {
+            "en": "What `tk:tree-select` and `tk:tree-toggle` carry in `detail.value`.",
+            "pt": "O que `tk:tree-select` e `tk:tree-toggle` levam em `detail.value`."
+          }
+        },
+        {
+          "name": "role=\"tree\"",
+          "on": ".tree",
+          "styled": true,
+          "description": {
+            "en": "Set by `ui.js`, with `treeitem` and `group` inside.",
+            "pt": "Colocado pelo `ui.js`, com `treeitem` e `group` dentro."
+          }
+        },
+        {
+          "name": "aria-expanded",
+          "on": ".tree li",
+          "styled": true,
+          "description": {
+            "en": "Current state, kept by `ui.js`.",
+            "pt": "Estado atual, mantido pelo `ui.js`."
+          }
+        },
+        {
+          "name": "aria-selected=\"true\"",
+          "on": ".tree li",
+          "styled": true,
+          "description": {
+            "en": "The selected item. Write it on one item for the first selection; `ui.js` moves it.",
+            "pt": "O item selecionado. Escreva em um item para a seleção inicial; o `ui.js` a move."
+          }
+        },
+        {
+          "name": "aria-current=\"page\"",
+          "on": "a.tree-item",
+          "styled": true,
+          "description": {
+            "en": "The current page, when the items are links.",
+            "pt": "A página atual, quando os itens são links."
+          }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": ".tree li",
+          "styled": true,
+          "description": {
+            "en": "An unavailable item: it receives focus and does nothing.",
+            "pt": "Um item indisponível: recebe foco e não faz nada."
+          }
+        },
+        {
+          "name": "aria-busy=\"true\"",
+          "on": ".tree li",
+          "styled": true,
+          "description": {
+            "en": "Children being loaded; shows a spinner on the row.",
+            "pt": "Filhos sendo carregados; mostra um indicador na linha."
+          }
+        }
+      ],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Up and Down arrows move through the visible items, Home and End go to the ends. Right opens an item and then enters it; Left collapses it and then goes to its parent.",
+            "pt": "Setas para cima e para baixo andam pelos itens à vista, Home e End vão às pontas. Direita abre o item e depois entra nele; esquerda recolhe e depois vai para o item de cima."
+          },
+          {
+            "en": "Enter or Space does what a click does. Typing letters goes to the next item that starts with them.",
+            "pt": "Enter ou Espaço faz o mesmo que o clique. Digitar letras vai para o próximo item que começa com elas."
+          },
+          {
+            "en": "The tree is one focus stop. Name it with `aria-label`; each item is named after its own row only.",
+            "pt": "A árvore é uma só parada de foco. Dê nome a ela com `aria-label`; cada item tem o nome só da sua linha."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Use it for a hierarchy people browse, with three levels or more.",
+            "pt": "Use para uma hierarquia que a pessoa percorre, com três níveis ou mais."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not put buttons or fields inside a row; the arrow keys belong to the tree.",
+            "pt": "Não coloque botões nem campos dentro de uma linha; as setas são da árvore."
+          },
+          {
+            "en": "Do not use it for one level of links; that is `.menu`.",
+            "pt": "Não use para um nível só de links; isso é `.menu`."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-duration",
+        "--tk-ease-out",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fg-subtle",
+        "--tk-fs-sm",
+        "--tk-primary-soft",
+        "--tk-primary-soft-fg",
+        "--tk-radius-md",
+        "--tk-ring",
+        "--tk-surface-2"
+      ],
+      "doc": {
+        "slug": "tree",
+        "url": "https://tupik.org/ui/docs/tree/#contract",
+        "markdown": "https://tupik.org/ui/docs/tree.md",
+        "markdownPt": "https://tupik.org/ui/docs/tree.pt-BR.md"
       }
     },
     {

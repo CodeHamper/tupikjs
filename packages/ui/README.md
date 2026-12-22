@@ -25,7 +25,7 @@ A page that uses only some components can load the groups it needs instead of th
 ```js
 import '@tupik/ui/css/base';    // tokens, reset, layout: always first
 import '@tupik/ui/css/actions'; // buttons, badges, alerts, cards
-import '@tupik/ui/css/forms';   // fields, checkboxes, switches, upload
+import '@tupik/ui/css/forms';   // fields, checkboxes, switches, dates, upload
 import '@tupik/ui/js';          // behaviors
 ```
 
@@ -67,18 +67,18 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | --- | --- | --- |
 | `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 kB |
 | `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
-| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `picks` (rating, chips), `upload` | 4.1 kB |
-| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `app-shell` | 2.8 kB |
-| `css/overlays` | `modal` (dialog, drawer, popover), `feedback` (toast, skeleton, progress) | 1.9 kB |
-| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks) | 3.1 kB |
+| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 kB |
+| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 kB |
+| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.7 kB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 kB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
 | `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
-| `./css` (all of it) | everything above | 34.2 kB |
+| `./css` (all of it) | everything above | 36.2 kB |
 
-A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 14 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
+A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 16 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 8.6 kB gzip (the readable `ui.js` is 13.9 kB gzip). Minifying removes whitespace and comments and keeps the licence comment; identifiers are not renamed, so nothing the script defines changes name.
+The script: `dist/ui.min.js` is 11.9 kB gzip (the readable `ui.js` is 22.3 kB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -146,10 +146,42 @@ Beyond `.input`, `.select` and `.textarea`, the framework ships the fields apps 
 | `.progress-ring` | Circular progress with `--value` | Nothing: pure CSS |
 | `.chip`, `.tag-input` + `data-tag-input` | Filter and removable chips; tag field | Enter or comma adds a tag with a hidden input |
 | `.dropzone` + `data-dropzone`, `.file-list` | File upload area and file list | Drag and drop, file list with remove |
+| `.date-field` + `data-date-field` | Native date input | A calendar with keyboard support, blocked days (`data-disabled-days`, `data-disabled-dates`) and `data-week-start` |
 
 Fields added to the page later (SPA, htmx, islands) are set up on first focus, touch or drag. To set them all up at once, run `document.dispatchEvent(new Event('tk:init'))`; running it twice is safe.
 
 Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy ready markup for every field.
+
+## Application components
+
+| Class | What it is without `ui.js` | `ui.js` adds |
+| --- | --- | --- |
+| `.modal.command` + `data-command` | A `<dialog>` with a search field and a list of links and actions | Filtering that ignores accents, arrow keys, `tk:command` (`{ value, item }`). `data-command="remote"` leaves the filtering to you |
+| `.modal.sheet`, `.modal.drawer.drawer-start` | Dialogs from the bottom edge and from the start side | Opening and closing, as in any modal |
+| `.tree` + `data-tree` | Nested lists, all open | Tree roles, collapse, keyboard, `tk:tree-select` (`{ value }`) and `tk:tree-toggle` (`{ value, expanded }`) |
+| `.resizable` + `data-resizable` | Two panels with a fixed `--pane` size | A divider to drag or move with the arrow keys, `tk:resize` (`{ value }`) |
+| `.carousel` + `data-carousel` | A strip that scrolls and snaps, with its scrollbar | Previous and next buttons and the count |
+
+`data-hotkey="mod+k"` on a button, link or field gives it a keyboard shortcut (Cmd on a Mac, Ctrl elsewhere). A shortcut without `mod` or `alt` is ignored.
+
+## Loading
+
+| Class | Use it when |
+| --- | --- |
+| `.loading` | A region is loading and the shape of the result is unknown: ring and visible text in one element |
+| `.loading.loading-inline` | The wait belongs to a line: next to a field, in a list item |
+| `.loading.loading-overlay` in a `.loading-region` | Content already on screen is being refreshed |
+| `.loading-bar`, `.loading-bar-local` | A page or a view is loading (top edge of the window), or a region is (its top edge) |
+| `.skeleton` | The shape of the content is known: a list, a table, a card |
+| `.progress` | The amount is known |
+| `.spinner` | Only the ring, inside another component |
+
+```html
+<div class="loading" role="status">Loading invoices…</div>
+<div class="loading-bar" role="progressbar" aria-label="Loading page" hidden></div>
+```
+
+It is CSS only. Your code removes `hidden` from the bar when a wait starts and puts it back when it ends. The bar shows after `--loading-delay` (150ms), so a fast load does not flash.
 
 ## Chat and assistant screens
 
@@ -169,6 +201,8 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 
 - `<button data-copy="#id">` copies the text or the value of an element (`data-copy-text` copies a fixed text), marks itself with `data-copied` for two seconds, announces the confirmation and fires `tk:copy` (`{ text }`).
 - `<span class="field-count" data-count-for="id">` shows the length of a field against its `maxlength`, or against `data-max` for a limit that warns without blocking.
+- `data-combobox-filter` on a `[data-combobox]` opens and filters the list as people type.
+- `<a data-open="id" href="/page">` opens the dialog, and goes to the page when there is no JavaScript.
 - Escape hides a visible `data-tooltip` without moving the pointer or the focus.
 
 Also in the package: `.status` (a live state with a dot, `status-pulse` while in progress), `.diff` (changed lines with `data-diff="add|del|hunk"`), `progress-indeterminate`, `steps-vertical`, `data-valid="true"` with `.field-success` on a checked field, and `aria-disabled="true"` on menu items and options.

@@ -49,6 +49,8 @@ function BlocksDemo({ blocks }: BlocksDemoProps) {
   const [index, setIndex] = useState(0);
   const [html, setHtml] = useState<{ readonly file: string; readonly body: string } | undefined>();
   const [failed, setFailed] = useState(false);
+  /** The preview already drawn: until the frame loads its own styles it would be a blank area. */
+  const [shown, setShown] = useState('');
   const theme = useSiteTheme();
   const block = blocks[index] ?? blocks[0];
   const file = block?.file ?? '';
@@ -72,6 +74,8 @@ function BlocksDemo({ blocks }: BlocksDemoProps) {
   const body = html?.file === file ? html.body : undefined;
   const srcDoc = useMemo(() => (body === undefined ? '' : frameDocument(body, theme)), [body, theme]);
 
+  const loading = !failed && (srcDoc === '' || shown !== srcDoc);
+
   if (!block) return null;
   return (
     <div class="pkg-demo blocks-demo">
@@ -90,14 +94,23 @@ function BlocksDemo({ blocks }: BlocksDemoProps) {
       </div>
 
       <div class="blocks-demo__body">
-        <div class="blocks-demo__frame" style={`--blocks-demo-height: ${block.height}px`}>
-          {body !== undefined ? (
-            <iframe class="blocks-demo__iframe" title={block.title.en} srcDoc={srcDoc} loading="lazy" />
-          ) : (
-            <p class="blocks-demo__status text-sm text-muted">
-              {failed ? <T en="The preview did not load." pt="A prévia não carregou." /> : <T en="Loading the block…" pt="Carregando o bloco…" />}
-            </p>
+        <div class="blocks-demo__frame loading-region" style={`--blocks-demo-height: ${block.height}px`} aria-busy={loading}>
+          {body !== undefined && (
+            <iframe class="blocks-demo__iframe" title={block.title.en} srcDoc={srcDoc} loading="lazy" onLoad={() => setShown(srcDoc)} />
           )}
+          {/* One status region for the whole life of the demo, so the failure is announced when it replaces the wait. */}
+          <div class="blocks-demo__status" role="status">
+            {loading && (
+              <div class="loading loading-overlay">
+                <T en="Loading the block…" pt="Carregando o bloco…" />
+              </div>
+            )}
+            {failed && (
+              <p class="blocks-demo__error text-sm text-muted">
+                <T en="The preview did not load." pt="A prévia não carregou." />
+              </p>
+            )}
+          </div>
         </div>
 
         <div class="blocks-demo__code">

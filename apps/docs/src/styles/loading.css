@@ -1,0 +1,5 @@
+/* A barra de carregamento está em todas as páginas, e a casca da documentação não carrega o ui.min.css: a regra vem
+   daqui, da mesma fonte do @tupik/ui, na camada do pacote. A ordem das camadas precisa ser declarada antes, porque
+   este arquivo é o primeiro a carregar. */
+@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;
+@import '../../../../packages/ui/src/components/loading.css' layer(tk.components);

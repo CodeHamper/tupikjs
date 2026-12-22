@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildManifestFile, buildUi } from '../scripts/build.mjs';
+import { FIELD_SCRIPTS, buildManifestFile, buildUi } from '../scripts/build.mjs';
 import { CLASS_ROLES, MANIFEST_FORMAT, analyzeCss, buildManifest, manifestJson, parseRules, tokensFrom } from '../scripts/manifest.mjs';
 import { specs } from '../specs/index.mjs';
 
@@ -88,7 +88,7 @@ describe('@tupik/ui manifest', () => {
   it('matches the real files: every class, file, token and attribute exists in the package', async () => {
     const tokenNames = new Set(manifest.tokens.map((token) => token.name));
     const styles = ui.css.replace(/\/\*[\s\S]*?\*\//g, '');
-    const scripts = (await Promise.all(['ui.js', 'field-helpers.js', 'fields.js', 'files.js', 'fields-init.js'].map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
+    const scripts = (await Promise.all(['ui.js', ...FIELD_SCRIPTS].map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
     for (const component of manifest.components) {
       const css = (await Promise.all(component.files.map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
       for (const cls of component.classes) {
@@ -186,6 +186,21 @@ describe('@tupik/ui manifest', () => {
     expect(byId('tooltip').attributes.map((attribute) => attribute.name)).toContain('data-tooltip-hidden');
     expect(byId('menu-button').attributes.map((attribute) => attribute.name)).toContain('aria-disabled="true"');
     expect(byId('menu').classes.find((cls) => cls.name === 'menu-item').states).toEqual(expect.arrayContaining([':disabled', '[aria-disabled="true"]']));
+  });
+
+  it('describes the loading state and the loading bar on their own page, with no script', () => {
+    const byId = (id) => manifest.components.find((component) => component.id === id);
+    for (const id of ['loading', 'loading-bar']) {
+      expect(byId(id)?.doc.slug, id).toBe('loading');
+      expect(byId(id)?.files, id).toEqual(['components/loading.css']);
+      expect(byId(id)?.script, id).toBe(false);
+    }
+    expect(byId('loading').classes.map((cls) => `${cls.role}:${cls.name}`).sort()).toEqual([
+      'base:loading', 'part:loading-region', 'variant:loading-inline', 'variant:loading-overlay',
+    ]);
+    expect(byId('loading-bar').classes.map((cls) => `${cls.role}:${cls.name}`).sort()).toEqual(['base:loading-bar', 'modifier:loading-bar-local']);
+    expect(byId('loading').customProperties).toEqual(expect.arrayContaining(['--loading-min', '--size']));
+    expect(byId('loading-bar').customProperties).toEqual(expect.arrayContaining(['--loading-delay', '--h']));
   });
 
   it('is what the build writes and the package exports', async () => {

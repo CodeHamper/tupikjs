@@ -1,0 +1,341 @@
+// A small DOM to run the whole ui.js bundle without a browser: a real tree, bubbling events, focus, <dialog> and
+// popovers, and the selectors the scripts use. No layout: getBoundingClientRect returns what the test sets in `rect`.
+import vm from 'node:vm';
+
+const camel = (name) => name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+const VOID = new Set(['input', 'br', 'img']);
+
+class Ev {
+  constructor(type, init = {}) {
+    Object.assign(this, init);
+    this.type = type;
+    this.bubbles = Boolean(init.bubbles);
+    this.defaultPrevented = false;
+    this.target = null;
+  }
+  preventDefault() {
+    this.defaultPrevented = true;
+  }
+}
+
+class Target {
+  constructor() {
+    this.listeners = new Map();
+  }
+  addEventListener(type, fn, options) {
+    const list = this.listeners.get(type) ?? [];
+    if (!list.some((entry) => entry.fn === fn)) list.push({ fn, once: options?.once === true });
+    this.listeners.set(type, list);
+  }
+  removeEventListener(type, fn) {
+    this.listeners.set(type, (this.listeners.get(type) ?? []).filter((entry) => entry.fn !== fn));
+  }
+  emitLocal(event) {
+    for (const entry of [...(this.listeners.get(event.type) ?? [])]) {
+      if (entry.once) this.removeEventListener(event.type, entry.fn);
+      entry.fn.call(this, event);
+    }
+  }
+}
+
+class Element extends Target {
+  constructor(document, tag) {
+    super();
+    this.ownerDocument = document;
+    this.tagName = tag.toUpperCase();
+    this.attrs = new Map();
+    this.childNodes = [];
+    this.parentElement = null;
+    this.rect = { left: 0, top: 0, width: 0, height: 0 };
+    const vars = new Map();
+    this.style = { setProperty: (k, v) => vars.set(k, v), getPropertyValue: (k) => vars.get(k) ?? '' };
+    this.classList = {
+      add: (...names) => this.setAttribute('class', [...new Set([...this.classes, ...names])].join(' ')),
+      remove: (...names) => this.setAttribute('class', this.classes.filter((c) => !names.includes(c)).join(' ')),
+      contains: (name) => this.classes.includes(name),
+      toggle: (name, on) => (on ? this.classList.add(name) : this.classList.remove(name)),
+    };
+    this.dataset = new Proxy({}, {
+      get: (_, key) => [...this.attrs].find(([name]) => name.startsWith('data-') && camel(name) === key)?.[1],
+      set: (_, key, value) => (this.setAttribute(`data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value), true),
+    });
+  }
+  get classes() {
+    return (this.attrs.get('class') ?? '').split(/\s+/).filter(Boolean);
+  }
+  get children() {
+    return this.childNodes.filter((node) => node instanceof Element);
+  }
+  get id() {
+    return this.attrs.get('id') ?? '';
+  }
+  set id(v) {
+    this.setAttribute('id', v);
+  }
+  get tabIndex() {
+    return this.attrs.has('tabindex') ? Number(this.attrs.get('tabindex')) : -1;
+  }
+  set tabIndex(v) {
+    this.setAttribute('tabindex', String(v));
+  }
+  get textContent() {
+    return this.childNodes.map((node) => (typeof node === 'string' ? node : node.textContent)).join('');
+  }
+  set textContent(v) {
+    this.replaceChildren(String(v));
+  }
+  getAttribute(name) {
+    return this.attrs.get(name) ?? null;
+  }
+  setAttribute(name, value) {
+    this.attrs.set(name, String(value));
+  }
+  removeAttribute(name) {
+    this.attrs.delete(name);
+  }
+  hasAttribute(name) {
+    return this.attrs.has(name);
+  }
+  append(...nodes) {
+    for (const node of nodes) {
+      if (node instanceof Element) {
+        node.remove();
+        node.parentElement = this;
+      }
+      this.childNodes.push(node);
+    }
+  }
+  appendChild(node) {
+    this.append(node);
+    return node;
+  }
+  replaceChildren(...nodes) {
+    for (const node of this.children) node.parentElement = null;
+    this.childNodes = [];
+    this.append(...nodes);
+  }
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this);
+    this.parentElement = null;
+  }
+  contains(node) {
+    for (let up = node; up; up = up.parentElement) if (up === this) return true;
+    return false;
+  }
+  matches(selector) {
+    return selector.split(',').some((part) => matchesComplex(this, part.trim(), null));
+  }
+  closest(selector) {
+    for (let up = this; up; up = up.parentElement) if (up.matches(selector)) return up;
+    return null;
+  }
+  querySelectorAll(selector) {
+    const out = [];
+    const walk = (el) => {
+      for (const child of el.children) {
+        if (selector.split(',').some((part) => matchesComplex(child, part.trim(), this))) out.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return out;
+  }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+  getBoundingClientRect() {
+    const { left, top, width, height } = this.rect;
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+  getClientRects() {
+    return this.closest('[hidden]') ? [] : [this.rect];
+  }
+  dispatchEvent(event) {
+    event.target = this;
+    for (let up = this; up; up = event.bubbles ? up.parentElement : null) up.emitLocal(event);
+    if (event.bubbles) this.ownerDocument.emitLocal(event);
+    return !event.defaultPrevented;
+  }
+}
+
+/** One compound selector: tag, classes, attributes, :scope and the open states. */
+function matchesCompound(el, text, scope) {
+  let rest = text;
+  const tag = /^[a-z][\w-]*|^\*/i.exec(rest)?.[0];
+  if (tag) {
+    if (tag !== '*' && el.tagName !== tag.toUpperCase()) return false;
+    rest = rest.slice(tag.length);
+  }
+  while (rest) {
+    const m = /^(?:\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:(scope|modal|popover-open|disabled|hover))/.exec(rest);
+    if (!m) throw new Error(`mini-dom: selector not supported: ${text}`);
+    if (m[1] && !el.classes.includes(m[1])) return false;
+    if (m[2] && (!el.hasAttribute(m[2]) || (m[3] !== undefined && el.getAttribute(m[2]) !== m[3]))) return false;
+    if (m[4] === 'scope' && el !== scope) return false;
+    if (m[4] === 'modal' && el.isModal !== true) return false;
+    if (m[4] === 'popover-open' && el.popoverOpen !== true) return false;
+    if (m[4] === 'disabled' && !el.hasAttribute('disabled')) return false;
+    if (m[4] === 'hover') return false;
+    rest = rest.slice(m[0].length);
+  }
+  return true;
+}
+function matchesComplex(el, selector, scope) {
+  const parts = selector.split(/\s*(>)\s*|\s+/).filter(Boolean);
+  const from = (node, i) => {
+    if (!node || !matchesCompound(node, parts[i], scope)) return false;
+    if (i === 0) return true;
+    if (parts[i - 1] === '>') return from(node.parentElement, i - 2);
+    for (let up = node.parentElement; up; up = up.parentElement) if (from(up, i - 1)) return true;
+    return false;
+  };
+  return from(el, parts.length - 1);
+}
+
+class HTMLElement extends Element {
+  get hidden() {
+    return this.hasAttribute('hidden');
+  }
+  set hidden(v) {
+    if (v) this.setAttribute('hidden', '');
+    else this.removeAttribute('hidden');
+  }
+  focus() {
+    this.ownerDocument.activeElement = this;
+    this.dispatchEvent(new Ev('focusin', { bubbles: true }));
+  }
+  click() {
+    const event = new Ev('click', { bubbles: true, clientX: 0, clientY: 0 });
+    this.dispatchEvent(event);
+    return event;
+  }
+  scrollIntoView() {
+    this.ownerDocument.scrolledTo = this;
+  }
+  scrollTo({ left }) {
+    this.scrollLeft = left;
+  }
+  setPointerCapture() {}
+  showPopover() {
+    this.popoverOpen = true;
+    this.dispatchEvent(new Ev('toggle', { newState: 'open' }));
+  }
+  hidePopover() {
+    this.popoverOpen = false;
+    this.dispatchEvent(new Ev('toggle', { newState: 'closed' }));
+  }
+}
+class HTMLInputElement extends HTMLElement {
+  constructor(document, tag) {
+    super(document, tag);
+    this.value = '';
+    this.validity = '';
+  }
+  get disabled() {
+    return this.hasAttribute('disabled');
+  }
+  get readOnly() {
+    return this.hasAttribute('readonly');
+  }
+  get min() {
+    return this.getAttribute('min') ?? '';
+  }
+  get max() {
+    return this.getAttribute('max') ?? '';
+  }
+  get labels() {
+    return this.ownerDocument.querySelectorAll(`label[for="${this.id}"]`);
+  }
+  setCustomValidity(text) {
+    this.validity = text;
+  }
+}
+class HTMLDialogElement extends HTMLElement {
+  get open() {
+    return this.hasAttribute('open');
+  }
+  showModal() {
+    this.setAttribute('open', '');
+    this.isModal = true;
+  }
+  close() {
+    if (!this.open) return;
+    this.removeAttribute('open');
+    this.isModal = false;
+    this.dispatchEvent(new Ev('close'));
+  }
+}
+class HTMLButtonElement extends HTMLElement {
+  get disabled() {
+    return this.hasAttribute('disabled');
+  }
+  set disabled(v) {
+    if (v) this.setAttribute('disabled', '');
+    else this.removeAttribute('disabled');
+  }
+}
+class HTMLDetailsElement extends HTMLElement {}
+const TAGS = { input: HTMLInputElement, dialog: HTMLDialogElement, button: HTMLButtonElement, details: HTMLDetailsElement };
+
+/**
+ * Builds a page and runs `script` in it. `build(h)` returns the children of the body; `h(tag, attrs, ...children)`
+ * creates an element.
+ */
+export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_64', direction = 'ltr' } = {}) {
+  const document = new Target();
+  document.createElement = (tag) => new (TAGS[tag] ?? HTMLElement)(document, tag);
+  const h = (tag, attrs = {}, ...children) => {
+    const el = document.createElement(tag);
+    for (const [name, value] of Object.entries(attrs)) {
+      if (name === 'value' && VOID.has(tag)) el.value = value;
+      else el.setAttribute(name, value);
+    }
+    el.append(...children);
+    return el;
+  };
+  document.body = h('body');
+  document.documentElement = h('html', { lang }, document.body);
+  document.activeElement = document.body;
+  document.querySelectorAll = (selector) => document.documentElement.querySelectorAll(selector);
+  document.querySelector = (selector) => document.documentElement.querySelector(selector);
+  document.getElementById = (id) => (id ? document.querySelector(`[id="${id}"]`) : null);
+  document.body.append(...[build(h)].flat());
+
+  const window = new Target();
+  Object.assign(window, {
+    document, Element, HTMLElement, HTMLInputElement, HTMLDialogElement, HTMLButtonElement, HTMLDetailsElement,
+    Event: Ev, CustomEvent: Ev, KeyboardEvent: Ev, Intl, setTimeout, clearTimeout,
+    navigator: { platform },
+    innerWidth: 1000,
+    innerHeight: 800,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: () => ({ direction }),
+    requestAnimationFrame: (fn) => fn(),
+    window,
+  });
+  vm.createContext(window);
+  const before = new Set(Object.keys(window));
+  vm.runInContext(script, window);
+
+  /** Sends a key to an element (the focused one by default) and returns the event. */
+  const key = (name, init = {}, target = document.activeElement) => {
+    const event = new Ev('keydown', { bubbles: true, key: name, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const type = (input, value) => {
+    input.value = value;
+    input.dispatchEvent(new Ev('input', { bubbles: true }));
+  };
+  const events = [];
+  for (const name of ['tk:command', 'tk:tree-select', 'tk:tree-toggle', 'tk:resize', 'change']) document.addEventListener(name, (e) => events.push([name, e.detail]));
+  return {
+    document, window, h, key, type, events,
+    $: (selector) => document.querySelector(selector),
+    $$: (selector) => document.querySelectorAll(selector),
+    fire: (el, name, init = {}) => el.dispatchEvent(new Ev(name, init)),
+    globals: () => Object.keys(window).filter((name) => !before.has(name)),
+  };
+}

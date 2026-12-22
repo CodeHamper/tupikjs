@@ -107,8 +107,8 @@ const fields: readonly SpecialField[] = [
     id: 'password',
     title: l('Password with show and hide', 'Senha com mostrar e ocultar'),
     text: l(
-      'Use `.password` around a password input. The button toggles the type between password and text and keeps `aria-pressed` in step; its label changes with `ui.js`, so add `aria-label` yourself when you write the markup in another language. The button is `type="button"`, so it never submits the form.',
-      'Use `.password` em volta de um input de senha. O botão alterna o tipo entre senha e texto e mantém o `aria-pressed` em dia; o rótulo dele muda com o `ui.js`, então escreva o `aria-label` você mesmo quando montar o markup em outro idioma. O botão é `type="button"`, então nunca envia o formulário.',
+      'Use `.password` around a password input. The button toggles the type between password and text and keeps `aria-pressed` in step; its label does not change, because `aria-pressed` already says whether the password is visible, so write an `aria-label` that names the action ("Show password"). The button is `type="button"`, so it never submits the form.',
+      'Use `.password` em volta de um input de senha. O botão alterna o tipo entre senha e texto e mantém o `aria-pressed` em dia; o rótulo dele não muda, porque o `aria-pressed` já diz se a senha está visível, então escreva um `aria-label` com o nome da ação ("Mostrar senha"). O botão é `type="button"`, então nunca envia o formulário.',
     ),
     html: l(
       `

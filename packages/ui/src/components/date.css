@@ -1,0 +1,75 @@
+/* Campo de data: <div class="date-field" data-date-field><input class="input" type="date"></div>
+   Sem JS fica o campo nativo. O ui.js acrescenta o botão, por cima do ícone do navegador, e o calendário (popover). */
+.date-field { position: relative; }
+.date-field:has(> .date-field-button) > .input { padding-right: 2.75rem; }
+.date-field:has(> .date-field-button) > .input::-webkit-calendar-picker-indicator { display: none; }
+.date-field-button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  color: var(--tk-fg-muted);
+  background: var(--tk-surface);
+  border-radius: calc(var(--tk-radius-control) - 1px);
+}
+.date-field-button::before {
+  content: "";
+  width: 1.125rem;
+  height: 1.125rem;
+  background: currentColor;
+  -webkit-mask: var(--tk-mask-calendar) center / contain no-repeat;
+  mask: var(--tk-mask-calendar) center / contain no-repeat;
+}
+.date-field-button:hover { color: var(--tk-fg); }
+.date-field-button:focus-visible { outline-offset: -3px; }
+.date-field-button:disabled { opacity: 0.5; background: transparent; }
+
+.calendar {
+  --day: 2.25rem;
+  position: fixed;
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--tk-fg);
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-radius-lg);
+  box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset);
+}
+.calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.calendar-title { font-size: var(--tk-fs-sm); font-weight: 600; }
+.calendar-title::first-letter { text-transform: uppercase; }
+.calendar-nav, .calendar-day {
+  display: grid;
+  place-items: center;
+  width: var(--day);
+  height: var(--day);
+  font-size: var(--tk-fs-sm);
+  font-variant-numeric: tabular-nums;
+  border-radius: var(--tk-radius-md);
+}
+.calendar-nav { color: var(--tk-fg-muted); }
+.calendar-nav::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  rotate: 45deg;
+}
+.calendar-nav[data-dir="1"]::before { rotate: 225deg; }
+.calendar:dir(rtl) .calendar-nav { scale: -1 1; }
+.calendar-nav:hover, .calendar-day:hover { background: var(--tk-surface-2); }
+.calendar-grid th { height: 2rem; font-size: var(--tk-fs-xs); font-weight: 500; color: var(--tk-fg-subtle); }
+.calendar-grid td { padding: 1px; }
+.calendar-day:focus-visible { outline-offset: 1px; }
+.calendar-day[aria-current="date"] { font-weight: 700; box-shadow: inset 0 0 0 1px var(--tk-border-strong); }
+.calendar-day[aria-disabled="true"] { color: var(--tk-fg-subtle); text-decoration: line-through; background: transparent; cursor: not-allowed; }
+.calendar-grid [aria-selected="true"] > .calendar-day { font-weight: 600; color: var(--tk-on-primary); background: var(--tk-primary); }
+@media (pointer: coarse) { .calendar { --day: min(2.75rem, (100vw - 3.5rem) / 7); padding: 0.5rem; } }
+@media (forced-colors: active) {
+  .calendar-grid [aria-selected="true"] > .calendar-day { outline: 2px solid; outline-offset: -4px; }
+}
+.date-field {
+  --tk-mask-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}

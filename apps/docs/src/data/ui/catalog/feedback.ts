@@ -1,8 +1,9 @@
 import { l } from '../../i18n';
+import { commandPalette, drawerStart, loadingBar, loadingInline, loadingOverlay, loadingRegion, sheet } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
-/** Retorno: selos, indicadores, status, alertas, banner, toast, dicas, modal, drawer, popover, dropdown e menu. */
+/** Retorno: selos, indicadores, status, alertas, banner, toast, dicas, modal, drawer, popover, dropdown, menu e carregamento. */
 
 const closeIcon = icon('<path d="M6 6l12 12M18 6 6 18"/>');
 const copyIcon = icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>');
@@ -339,6 +340,52 @@ const entries: readonly UiCatalogEntry[] = [
     </button>
   </div>
 </nav>`,
+  },
+  {
+    id: 'drawer-start',
+    name: l('Drawer from the start side', 'Painel do lado do começo'),
+    text: l('The phone menu of an application, opened from the top bar.', 'O menu de celular de uma aplicação, aberto pela barra do topo.'),
+    covers: ['modal'],
+    section: 'drawer-start',
+    html: (lang) => drawerStart(lang, 'cat-drawer-start', '#c-drawer-start'),
+  },
+  {
+    id: 'sheet',
+    name: l('Bottom sheet', 'Folha inferior'),
+    text: l('A modal that rises from the bottom edge. The content scrolls and the actions stay in view.', 'Um modal que sobe da borda de baixo. O conteúdo rola e as ações ficam à vista.'),
+    covers: ['sheet'],
+    section: 'sheet',
+    html: (lang) => sheet(lang, 'cat-sheet'),
+  },
+  {
+    id: 'command',
+    name: l('Command palette', 'Paleta de comandos'),
+    text: l('Search pages and actions from the keyboard. Opens with the button or with Ctrl K (Cmd K on a Mac).', 'Busca páginas e ações pelo teclado. Abre pelo botão ou com Ctrl K (Cmd K no Mac).'),
+    covers: ['command'],
+    section: 'overview',
+    states: ['aria-selected', 'aria-disabled'],
+    html: (lang) => commandPalette(lang, 'cat-command', '#c-command'),
+  },
+  {
+    id: 'loading',
+    name: l('Loading state', 'Estado de carregamento'),
+    text: l('A ring with a visible text: for a region, in a line, or over content that is being refreshed.', 'Um anel com texto visível: para uma região, na linha ou sobre um conteúdo que está sendo atualizado.'),
+    covers: ['loading'],
+    section: 'overview',
+    size: 'wide',
+    layout: 'block',
+    states: ['aria-busy', 'inert'],
+    html: (lang) => `<div class="grid-auto" style="--min: 13rem">${loadingRegion(lang)}${loadingOverlay(lang)}
+</div>${loadingInline(lang)}`,
+  },
+  {
+    id: 'loading-bar',
+    name: l('Loading bar', 'Barra de carregamento'),
+    text: l('A thin bar for a page or a region on its way. This site shows it on slow page changes.', 'Uma barra fina para uma página ou região a caminho. Este site a mostra nas trocas de página lentas.'),
+    covers: ['loading-bar'],
+    section: 'bar',
+    layout: 'block',
+    html: (lang) => loadingBar(lang),
   },
 ];
 

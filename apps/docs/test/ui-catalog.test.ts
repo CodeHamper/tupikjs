@@ -73,6 +73,24 @@ describe('catalog data', () => {
     }
   });
 
+  it('covers the application components, each one linked to its own docs', () => {
+    const pages: Readonly<Record<string, string>> = {
+      'date-field': '/ui/docs/date-field/#overview',
+      command: '/ui/docs/command-palette/#overview',
+      sheet: '/ui/docs/menus-modals/#sheet',
+      tree: '/ui/docs/tree/#overview',
+      resizable: '/ui/docs/resizable/#overview',
+      carousel: '/ui/docs/carousel/#overview',
+      loading: '/ui/docs/loading/#overview',
+      'loading-bar': '/ui/docs/loading/#bar',
+    };
+    for (const [id, href] of Object.entries(pages)) {
+      expect(components.has(id), `${id} is in the manifest`).toBe(true);
+      const entry = catalogEntries.find((candidate) => candidate.covers[0] === id);
+      expect(entry && catalogDocHref(entry), id).toBe(href);
+    }
+  });
+
   it('only names components that exist in the manifest', () => {
     for (const entry of catalogEntries) {
       expect(entry.covers.length, entry.id).toBeGreaterThan(0);
@@ -257,15 +275,29 @@ describe('/ui/components/', () => {
     }
   });
 
+  it('defers the drawing of the examples by script only', async () => {
+    const html = await (await get(UI_CATALOG_PATH)).text();
+    // The attribute is not in the HTML: without the script everything is drawn at once and no anchor moves.
+    expect(html).not.toMatch(/<div[^>]*\sdata-lazy/);
+    // The script comes before the first category, or the browser would lay it out first.
+    const script = html.indexOf("body.setAttribute('data-lazy','')");
+    expect(script).toBeGreaterThan(html.indexOf('data-catalog-body'));
+    expect(script).toBeLessThan(html.indexOf('data-catalog-category='));
+    const css = readFileSync(resolve(SITE_DIR, 'src/styles/ui-catalog.css'), 'utf8');
+    const deferred = [...css.matchAll(/([^{}]*)\{[^{}]*content-visibility: auto;[^{}]*\}/g)].map((match) => match[1]?.trim());
+    expect(deferred).toHaveLength(1);
+    expect(deferred[0]).toMatch(/\.ui-cat-body\[data-lazy\] \.ui-cat-tile:not\(\[data-drawn\]\)$/);
+  });
+
   it('shows the structure of each group of components', async () => {
     const html = await (await get(UI_CATALOG_PATH)).text();
     const structures: Readonly<Record<string, readonly string[]>> = {
       actions: ['class="btn btn-primary"', 'class="btn-group"', 'data-copy-text=', 'class="close"'],
-      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"'],
-      data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block'],
-      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown'],
-      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button'],
-      layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar'],
+      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
+      data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
+      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'data-hotkey="mod+k"', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
+      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
+      layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar', 'data-resizable', 'data-orientation="vertical"'],
       chat: ['class="chat', 'data-role="user"', 'data-role="assistant"', 'data-composer', 'class="tool-call"', 'class="typing"', 'class="citation"', 'class="sources"'],
       effects: ['border-beam', 'border-gradient', 'surface-glass', 'text-shimmer', 'divider-label'],
     };

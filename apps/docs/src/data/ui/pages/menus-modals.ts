@@ -1,5 +1,9 @@
 import { l } from '../../i18n';
+import { drawerStart, sheet } from '../app-components';
+import type { Lang } from '../snippets';
 import type { UiDocPage } from '../types';
+
+const both = (render: (lang: Lang) => string) => l(render('en'), render('pt'));
 
 /** Menus, modais, painéis laterais e popovers nativos. */
 const page: UiDocPage = {
@@ -8,8 +12,8 @@ const page: UiDocPage = {
   order: 6,
   title: l('Menus, modals and tips', 'Menus, modais e dicas'),
   description: l(
-    'Dropdown menus, side navigation lists, modal dialogs, side drawers and native popovers.',
-    'Menus suspensos, listas de navegação lateral, janelas modais, painéis laterais e popovers nativos.',
+    'Dropdown menus, side navigation lists, modal dialogs, side drawers, bottom sheets and native popovers.',
+    'Menus suspensos, listas de navegação lateral, janelas modais, painéis laterais, folhas inferiores e popovers nativos.',
   ),
   sections: [
     {
@@ -466,6 +470,46 @@ const page: UiDocPage = {
       ],
     },
     {
+      id: 'drawer-start',
+      title: l('Drawer from the start side', 'Painel do lado do começo'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            Add \`drawer-start\` and the panel comes from the left, the place people look for navigation. It is the phone version of the sidebar of an \`.app-shell\`: open it from a menu button in the \`.topbar\`.
+            `,
+            `
+            Acrescente \`drawer-start\` e o painel vem da esquerda, onde as pessoas procuram a navegação. É a versão de celular da barra lateral de um \`.app-shell\`: abra por um botão de menu na \`.topbar\`.
+            `,
+          ),
+        },
+        { kind: 'example', frame: 'iframe', height: 320, html: both((lang) => drawerStart(lang, 'drawer-menu', '#drawer-start')) },
+      ],
+    },
+    {
+      id: 'sheet',
+      title: l('Bottom sheet', 'Folha inferior'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            \`sheet\` makes the modal rise from the bottom edge, within reach of the thumb. The structure is the same; when the content is long, the \`.modal-body\` scrolls and the title and the actions stay in view. \`--sheet-h\` sets the maximum height (85dvh by default).
+
+            On a wide screen it stays at the bottom, centered, up to 40rem (\`--modal-w\`). There is no drag gesture: people close it with the button, Escape or a click outside.
+            `,
+            `
+            \`sheet\` faz o modal subir da borda de baixo, ao alcance do polegar. A estrutura é a mesma; quando o conteúdo é longo, o \`.modal-body\` rola e o título e as ações ficam à vista. \`--sheet-h\` define a altura máxima (85dvh por padrão).
+
+            Em tela larga ela fica embaixo, centralizada, até 40rem (\`--modal-w\`). Não há gesto de arrastar: fecha-se com o botão, com Esc ou com um clique fora.
+            `,
+          ),
+        },
+        { kind: 'example', frame: 'iframe', height: 420, html: both((lang) => sheet(lang, 'sheet-filter')) },
+      ],
+    },
+    {
       id: 'popover',
       title: l('Popover', 'Popover'),
       blocks: [
@@ -514,6 +558,7 @@ const page: UiDocPage = {
             | Confirm or cancel an action in one sentence | Modal \`modal-sm\` |
             | A short form (up to 4 fields) that keeps the context | Modal |
             | View or edit an item's details without leaving the list | Side drawer |
+            | Filters and short choices on a phone | Bottom sheet |
             | A long flow with several steps, or content that needs its own link | Page |
             | A short explanation tied to a button | Popover |
             | The list of actions for one item | Dropdown menu |
@@ -524,6 +569,7 @@ const page: UiDocPage = {
             | Confirmar ou cancelar uma ação em uma frase | Modal \`modal-sm\` |
             | Formulário curto (até 4 campos) que não muda de contexto | Modal |
             | Ver ou editar detalhes de um item sem sair da lista | Painel lateral |
+            | Filtros e escolhas curtas no celular | Folha inferior |
             | Fluxo longo, com várias etapas ou conteúdo que precisa de link próprio | Página |
             | Explicação curta ligada a um botão | Popover |
             | Lista de ações de um item | Menu suspenso |

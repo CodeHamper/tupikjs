@@ -21,8 +21,8 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 // Ordem importa: o que vem depois ganha no empate dentro da mesma camada.
 // Sem 'marketing' (Task 7): os padrões de herói/preços/rodapé vivem só no @tupik/ui-blocks (blocks.css).
 export const COMPONENTS = [
-  'button', 'forms', 'fields', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
-  'menu', 'modal', 'table', 'data', 'feedback', 'content', 'chat', 'app-shell', 'effects',
+  'button', 'forms', 'fields', 'date', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
+  'menu', 'tree', 'modal', 'command', 'table', 'data', 'feedback', 'loading', 'content', 'carousel', 'chat', 'app-shell', 'resizable', 'effects',
 ];
 
 // Entradas por grupo (dist/css/<nome>.css e .min.css, exportadas como @tupik/ui/css/<nome>). Cada uma declara a ordem
@@ -31,10 +31,10 @@ export const COMPONENTS = [
 export const CSS_GROUPS = {
   base: { tokens: true, sources: ['base', 'layout'] },
   actions: { components: ['button', 'badge', 'alert', 'avatar', 'card'] },
-  forms: { components: ['forms', 'fields', 'picks', 'upload'] },
-  navigation: { components: ['navigation', 'tabs', 'menu', 'app-shell'] },
-  overlays: { components: ['modal', 'feedback'] },
-  data: { components: ['table', 'data', 'content'] },
+  forms: { components: ['forms', 'fields', 'date', 'picks', 'upload'] },
+  navigation: { components: ['navigation', 'tabs', 'menu', 'tree', 'app-shell', 'resizable'] },
+  overlays: { components: ['modal', 'command', 'feedback', 'loading'] },
+  data: { components: ['table', 'data', 'content', 'carousel'] },
   chat: { components: ['chat'] },
   effects: { components: ['effects'] },
   utilities: { utilities: true },
@@ -43,8 +43,8 @@ export const CSS_GROUPS = {
 const LAYER_ORDER = 'tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities';
 
 // dist/ui.js: o ui.js (marca .tk-js e cuida do básico) e, dentro de uma só função, os scripts dos campos
-// especiais, que dividem as constantes do field-helpers.js (import/export saem no bundle). A ordem importa: fields-init.js liga tudo no fim.
-const FIELD_SCRIPTS = ['field-helpers.js', 'fields.js', 'files.js', 'fields-init.js'];
+// especiais e dos componentes de aplicação (data, comandos, árvore, painéis), que dividem as constantes do field-helpers.js (import/export saem no bundle). A ordem importa: fields-init.js liga tudo no fim.
+export const FIELD_SCRIPTS = ['field-helpers.js', 'fields.js', 'date.js', 'files.js', 'command.js', 'tree.js', 'panes.js', 'fields-init.js'];
 
 const esc = (s) => s.replace(/([.:/%])/g, '\\$1');
 
@@ -460,7 +460,7 @@ export async function buildUi() {
 
 /** O manifesto (dist/manifest.json): tokens, componentes e links, conferidos contra o CSS e o JS do pacote. */
 export async function buildManifestFile(tokens) {
-  return loadManifest({ tokensCss: tokens ?? (await buildUi()).tokens, components: COMPONENTS });
+  return loadManifest({ tokensCss: tokens ?? (await buildUi()).tokens, components: COMPONENTS, scripts: ['ui.js', ...FIELD_SCRIPTS] });
 }
 
 /** Um só script para quem usa: os comportamentos dos campos vão junto do ui.js. */
@@ -473,12 +473,12 @@ export async function buildScript() {
 }
 
 /**
- * The script without whitespace or comments, for dist/ui.min.js. Only syntax and whitespace change: identifiers stay
- * as they are, because the script is a classic script whose top-level names are part of its behaviour. The licence
- * comment is kept.
+ * The script minified, for dist/ui.min.js. Local names are shortened: the bundle is two functions that call themselves,
+ * so it declares nothing on the page and no name in it is reachable from outside (test/components.test.mjs checks that).
+ * The licence comment is kept.
  */
 export async function minifyScript(source) {
-  const { code } = await transform(source, { minifySyntax: true, minifyWhitespace: true, minifyIdentifiers: false, legalComments: 'inline' });
+  const { code } = await transform(source, { minify: true, legalComments: 'inline' });
   return code;
 }
 
