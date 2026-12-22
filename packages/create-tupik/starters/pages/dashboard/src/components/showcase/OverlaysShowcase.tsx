@@ -5,7 +5,7 @@ import { Panel } from '../Panel.js';
 export function OverlaysShowcase() {
   return (
     <div class="stack stack-lg">
-      <Panel id="modal-title" title="Dialogs and drawers" description="modal.css: dialog.modal with modal-sm and modal-lg, modal-header, modal-body, modal-footer; .drawer slides in from the side.">
+      <Panel id="modal-title" title="Dialogs and drawers" description="modal.css: dialog.modal with modal-sm and modal-lg, modal-header, modal-body, modal-footer; .drawer slides in from the side (drawer-start from the start side, as the phone menu) and .sheet from the bottom. command.css: modal command, with data-command and data-hotkey.">
         <div class="cluster">
           <button class="btn" type="button" data-open="demo-modal">
             Open a dialog
@@ -15,6 +15,12 @@ export function OverlaysShowcase() {
           </button>
           <button class="btn" type="button" data-open="demo-drawer">
             Open a drawer
+          </button>
+          <button class="btn" type="button" data-open="demo-sheet">
+            Open a sheet
+          </button>
+          <button class="btn" type="button" data-open="command-menu">
+            Open the command palette
           </button>
         </div>
         <dialog id="demo-modal" class="modal modal-sm" aria-labelledby="demo-modal-title">
@@ -69,6 +75,24 @@ export function OverlaysShowcase() {
             <p class="modal-description">Drawers hold secondary detail without leaving the page.</p>
           </div>
         </dialog>
+        <dialog id="demo-sheet" class="modal sheet" aria-labelledby="demo-sheet-title">
+          <div class="modal-header">
+            <h3 class="modal-title" id="demo-sheet-title">
+              Send the invoice by
+            </h3>
+            <button class="btn btn-ghost btn-icon" type="button" data-close="" aria-label="Close options">
+              <Icon name="x" />
+            </button>
+          </div>
+          <div class="modal-body stack stack-sm">
+            <button class="btn btn-block" type="button" data-close="">
+              Email
+            </button>
+            <button class="btn btn-block" type="button" data-close="">
+              Payment link
+            </button>
+          </div>
+        </dialog>
       </Panel>
 
       <Panel id="popover-title" title="Popover" description="modal.css: .popover with the native popover attribute; the button toggles it.">
@@ -77,7 +101,7 @@ export function OverlaysShowcase() {
         </button>
         <div id="demo-popover" class="popover" popover="auto">
           <p class="text-sm font-semibold">Quick tip</p>
-          <p class="text-sm text-muted">Press slash to jump to search from any page.</p>
+          <p class="text-sm text-muted">Press Ctrl K to search pages, actions and customers from anywhere.</p>
         </div>
       </Panel>
     </div>

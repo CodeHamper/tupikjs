@@ -2,6 +2,7 @@ import { createApp } from '@tupik/core';
 import type { TupikContext } from '@tupik/core';
 import { createPages } from '@tupik/pages';
 import type { PageAssets } from '@tupik/pages';
+import { api } from './api.js';
 import { SITE } from './config.js';
 import { DEMO_SESSION, SESSION_COOKIE } from './session.js';
 
@@ -30,7 +31,7 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     title: SITE.name,
     lang: 'en',
     htmlAttrs: { 'data-theme': 'light' },
-    head: { scripts: [{ inline: THEME_SCRIPT }] },
+    head: { scripts: [{ inline: THEME_SCRIPT }], links: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] },
     viewTransitions: true,
     prefetch: 'hover',
     headers: {
@@ -47,5 +48,5 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     if (response.status !== 401 || ctx.req.method !== 'GET' || !ctx.req.headers.get('accept')?.includes('text/html')) return;
     return Response.redirect(new URL('/sign-in', ctx.req.url), 303);
   });
-  return app.register(content).notFound(content.notFound);
+  return app.register(api).register(content).notFound(content.notFound);
 }

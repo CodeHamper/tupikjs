@@ -1,19 +1,24 @@
+import { INVOICES } from '../../data/invoices.js';
+import { formatMoney } from '../../format.js';
 import { Icon } from '../Icon.js';
 import ToastButton from '../../islands/ToastButton.js';
 
-/** Warning above the overview stats: the invoices due today, with the two next actions. */
-export function DueAlert({ count }: { readonly count: number }) {
+/** Warning above the overview stats: the overdue invoices and their total, with the two next actions. */
+export function DueAlert() {
+  const overdue = INVOICES.filter((invoice) => invoice.status === 'overdue');
+  if (overdue.length === 0) return null;
+  const total = overdue.reduce((sum, invoice) => sum + invoice.amount, 0);
   return (
     <div class="alert alert-warning mb-6" role="status">
       <Icon name="alert-triangle" />
       <div>
         <p class="alert-title">
-          {count} invoices are due today
+          {overdue.length} overdue {overdue.length === 1 ? 'invoice' : 'invoices'}, {formatMoney(total)} in total
         </p>
-        <p class="alert-body">Customers already got the first reminder. Send a second notice now if you want.</p>
+        <p class="alert-body">These customers already got the first reminder. You can send a second one now.</p>
         <div class="alert-actions">
-          <a href="/invoices">View invoices</a>
-          <ToastButton label="Send reminders" message="Second reminder sent to 3 customers" />
+          <a href="/invoices?status=overdue">View overdue invoices</a>
+          <ToastButton label="Send reminders" message="Second reminder sent" />
         </div>
       </div>
     </div>

@@ -3,21 +3,21 @@ import { AccountMenu } from './AccountMenu.js';
 import { Icon } from './Icon.js';
 import { NotificationsMenu } from './NotificationsMenu.js';
 
-/** Top bar: the mobile menu button (opens the drawer), search, theme, notifications and account. */
+/** Top bar: the mobile menu button (opens the drawer), the search box that opens the command palette, theme, notifications and account. */
 export function Topbar() {
   return (
     <header class="topbar">
       <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" data-open="mobile-nav" aria-label="Open menu" aria-controls="mobile-nav">
         <Icon name="menu" />
       </button>
-      <form class="search" role="search" action="/invoices" method="get">
+      {/* A link, so it still leads to the invoice search when the script has not loaded. */}
+      <a class="search" href="/invoices" data-open="command-menu" data-hotkey="mod+k" aria-haspopup="dialog" aria-label="Search pages, actions and customers">
         <Icon name="search" />
-        <label class="sr-only" for="site-search">
-          Search customers or invoices
-        </label>
-        <input id="site-search" type="search" name="q" placeholder="Search customer or invoice" />
-        <kbd>/</kbd>
-      </form>
+        <span class="truncate">
+          Search<span class="hidden sm:inline"> pages, actions and customers</span>
+        </span>
+        <kbd class="hidden sm:inline ml-auto">Ctrl K</kbd>
+      </a>
       <div class="cluster ml-auto" style={{ '--gap': '.25rem' }}>
         <ThemeToggle />
         <NotificationsMenu />

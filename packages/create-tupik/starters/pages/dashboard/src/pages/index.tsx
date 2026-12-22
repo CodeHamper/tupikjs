@@ -25,13 +25,13 @@ export default definePage({
         actions={
           <>
             <ToastButton label="Export CSV" message="CSV export started, it will be in your email shortly" tone="neutral" />
-            <a class="btn btn-primary" href="/invoices">
+            <a class="btn btn-primary" href="/new-invoice">
               New invoice
             </a>
           </>
         }
       />
-      <DueAlert count={3} />
+      <DueAlert />
       <section class="stat-group mb-6" aria-label="Indicators for the month" data-stagger="fade-up">
         {OVERVIEW_STATS.map((stat) => (
           <StatCard key={stat.id} stat={stat} />
@@ -42,7 +42,7 @@ export default definePage({
           <Chart type="line" label="Revenue and expenses, last seven months" labels={MONTHS} series={REVENUE_SERIES.series} format="currency" legend height={260} />
         </Panel>
         <Panel id="sources-title" title="Payment methods" description="Share of cash received this month">
-          <Chart type="donut" label="Payment methods, share of cash received" labels={TRAFFIC_SOURCES.labels} series={[{ name: 'Share', values: TRAFFIC_SOURCES.values }]} legend height={260} />
+          <Chart type="donut" label="Cash received" labels={TRAFFIC_SOURCES.labels} series={[{ name: 'Share', values: TRAFFIC_SOURCES.values }]} legend height={260} />
         </Panel>
       </div>
       <div class="grid gap-6 lg:grid-cols-3 mb-6">

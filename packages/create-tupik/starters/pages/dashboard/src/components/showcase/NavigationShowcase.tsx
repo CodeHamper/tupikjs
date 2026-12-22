@@ -69,7 +69,7 @@ export function NavigationShowcase() {
               <a class="page-link" href="/invoices" aria-current="page">1</a>
               <a class="page-link" href="/invoices">2</a>
               <a class="page-link" href="/invoices">3</a>
-              <a class="page-link" href="/invoices">
+              <a class="page-link" href="/invoices" aria-label="Next page">
                 <Icon name="chevron-right" />
               </a>
             </div>

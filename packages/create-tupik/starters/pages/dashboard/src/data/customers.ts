@@ -15,7 +15,7 @@ export interface Customer {
 }
 
 export const CUSTOMERS: readonly Customer[] = [
-  { id: 'c-01', name: 'Studio Lume', email: 'finance@studiolume.com', phone: '+1 (512) 555-0148', city: 'Austin, TX', segment: 'Design agency', status: 'active', totalSpent: 84200, openInvoices: 1, since: '2023-04-12', lastOrder: '2026-03-02' },
+  { id: 'c-01', name: 'Ateliê Maré', email: 'finance@ateliemare.com', phone: '+1 (512) 555-0148', city: 'Austin, TX', segment: 'Design agency', status: 'active', totalSpent: 84200, openInvoices: 1, since: '2023-04-12', lastOrder: '2026-03-02' },
   { id: 'c-02', name: 'Oficina Norte', email: 'contact@oficinanorte.com', phone: '+1 (503) 555-0172', city: 'Portland, OR', segment: 'Auto repair', status: 'overdue', totalSpent: 31155, openInvoices: 2, since: '2024-01-08', lastOrder: '2026-02-27' },
   { id: 'c-03', name: 'Casa Brisa Bakery', email: 'orders@casabrisa.com', phone: '+1 (305) 555-0191', city: 'Miami, FL', segment: 'Food and drink', status: 'overdue', totalSpent: 27600, openInvoices: 1, since: '2022-09-30', lastOrder: '2026-01-29' },
   { id: 'c-04', name: 'Padaria Aurora', email: 'finance@padariaaurora.com', phone: '+1 (206) 555-0129', city: 'Seattle, WA', segment: 'Food and drink', status: 'new', totalSpent: 1190, openInvoices: 0, since: '2026-02-02', lastOrder: '2026-02-26' },

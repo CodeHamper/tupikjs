@@ -35,7 +35,7 @@ export function MotionShowcase() {
       </Panel>
 
       <Panel id="micro-title" title="Micro-interactions" description="motion-marquee, motion-float, motion-pulse, motion-lift, motion-typewriter and the progress bar at the top of the page.">
-        <div class="motion-marquee">
+        <div class="motion-marquee" tabIndex={0} role="group" aria-label="Customers, scrolling">
           <div class="motion-marquee-track">
             <span class="chip">Studio Lume</span>
             <span class="chip">Oficina Norte</span>

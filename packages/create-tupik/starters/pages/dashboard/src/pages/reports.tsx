@@ -33,7 +33,7 @@ export default definePage({
           <Chart type="area" stacked label="New customers by channel, stacked" labels={MONTHS} series={CHANNEL_SERIES.series} legend height={280} colors="brand accent success" />
         </Panel>
         <Panel id="orders-title" title="Customers by channel" description="Grouped bars, one bar per channel and month">
-          <Chart type="bar" label="New customers by channel, grouped" labels={MONTHS} series={CHANNEL_SERIES.series} legend colors="success danger" height={280} />
+          <Chart type="bar" label="New customers by channel, grouped" labels={MONTHS} series={CHANNEL_SERIES.series} legend colors="brand accent success" height={280} />
         </Panel>
         <Panel id="cash-title" title="Cash in, by week" description="Horizontal bars, one per week of the month">
           <CashByWeek layout="horizontal" />
