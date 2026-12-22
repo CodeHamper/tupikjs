@@ -5,3 +5,12 @@ packages:
 ignoredBuiltDependencies:
   - esbuild
   - '@parcel/watcher'
+# Patched versions of transitive packages whose parents still ask for an older major. Each entry can go away when the
+# parent moves on: react-native-svg > css-select (css-what), xcode > simple-plist (plist), jest and test-exclude (glob),
+# jest and @expo/fingerprint (minimatch), jest-environment-jsdom > jsdom (parse5).
+overrides:
+  'css-what@<8.1.0': ^8.1.0
+  'glob@>=9.0.0 <14.0.6': ^14.0.6
+  'minimatch@>=7.0.0 <11.0.8': ^11.0.8
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
+  'plist@<5.0.1': ^5.0.1
