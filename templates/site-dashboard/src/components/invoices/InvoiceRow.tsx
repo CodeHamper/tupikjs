@@ -17,17 +17,21 @@ export function InvoiceRow({ invoice, selection }: InvoiceRowProps) {
           <input class="checkbox" type="checkbox" checked={selection.checked} onChange={selection.onToggle} aria-label={`Select ${invoice.number}`} />
         </td>
       ) : null}
-      <td class="num">{invoice.number}</td>
+      <td class="tabular-nums whitespace-nowrap">{invoice.number}</td>
       <td>
         <div class="person">
           <Avatar name={invoice.customer} size="sm" tone="neutral" />
           <span class="min-w-0">
             <span class="person-name block">{invoice.customer}</span>
-            <span class="person-meta block">{invoice.email}</span>
+            {/* On a phone the status and amount columns are off to the side, so the row says them here. */}
+            <span class="person-meta block sm:hidden">
+              {formatMoney(invoice.amount)} · {invoice.status}
+            </span>
+            {selection ? <span class="person-meta hidden sm:block">{invoice.email}</span> : null}
           </span>
         </div>
       </td>
-      <td>{formatDate(invoice.due)}</td>
+      <td class="whitespace-nowrap">{formatDate(invoice.due)}</td>
       <td>
         <InvoiceStatusBadge status={invoice.status} />
       </td>

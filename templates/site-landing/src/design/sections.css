@@ -134,6 +134,11 @@
   }
 
   /* ---------- customers: quotes ---------- */
+  .lp-quotes { --slide: 88%; --gap: 1.25rem; gap: 1.25rem; }
+  .lp-quotes .lp-quote { height: 100%; }
+  .lp-quotes blockquote { align-self: start; }
+  @media (min-width: 40rem) { .lp-quotes { --slide: calc((100% - var(--gap)) / 2); } }
+  @media (min-width: 64rem) { .lp-quotes { --slide: calc((100% - 2 * var(--gap)) / 3); } }
   .lp-quote {
     position: relative;
     overflow: hidden;

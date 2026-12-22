@@ -14,7 +14,7 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     assets,
     title: SITE.name,
     lang: 'en',
-    head: { description: SITE.tagline, scripts: [{ inline: THEME_SCRIPT }] },
+    head: { description: SITE.tagline, scripts: [{ inline: THEME_SCRIPT }], links: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] },
     headers: {
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

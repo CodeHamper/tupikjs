@@ -1,108 +1,112 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { island } from '@tupik/pages';
+import { matchEntries } from '../content/search.js';
 import type { SearchEntry } from '../types.js';
 
-const MAX_RESULTS = 8;
-let indexRequest: Promise<SearchEntry[]> | undefined;
+/** `/search.json` is fetched on the first open and kept; a failed request is not kept, so the next try asks again. */
+let index: readonly SearchEntry[] | undefined;
 
-/** `/search.json` is fetched once, on the first open. */
-function loadIndex(): Promise<SearchEntry[]> {
-  indexRequest ??= fetch('/search.json').then((response) => response.json() as Promise<SearchEntry[]>);
-  return indexRequest;
+async function loadIndex(): Promise<readonly SearchEntry[]> {
+  if (index !== undefined) return index;
+  const response = await fetch('/search.json');
+  if (!response.ok) throw new Error(`search index: ${response.status}`);
+  index = (await response.json()) as SearchEntry[];
+  return index;
 }
 
-/** Entries whose title, section, description or heading contain every word of the query. */
-function matchEntries(index: readonly SearchEntry[], query: string): SearchEntry[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
-  return index
-    .filter((entry) => {
-      const text = [entry.title, entry.section, entry.description, entry.heading ?? ''].join(' ').toLowerCase();
-      return words.every((word) => text.includes(word));
-    })
-    .slice(0, MAX_RESULTS);
-}
-
-/** Island: the search box and its dialog. Ctrl K (Cmd K on Mac) opens it; arrows move and Enter opens a result. */
+/** Island: the search box and its command palette. Ctrl K (Cmd K on Mac) opens and closes it; arrows move, Enter opens a result. */
 function Search() {
-  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
-  const [index, setIndex] = useState<SearchEntry[]>([]);
+  const [entries, setEntries] = useState<readonly SearchEntry[]>([]);
+  const [load, setLoad] = useState<'busy' | 'ready' | 'failed'>('busy');
   const [active, setActive] = useState(0);
   const [shortcut, setShortcut] = useState('Ctrl K');
-  const results = matchEntries(index, query);
+  const results = matchEntries(entries, query);
+  const typed = query.trim() !== '';
 
-  const openSearch = () => {
+  const fetchIndex = () => {
+    setLoad('busy');
+    loadIndex().then(
+      (rows) => {
+        setEntries(rows);
+        setLoad('ready');
+      },
+      () => setLoad('failed'),
+    );
+  };
+  const open = () => {
+    if (dialog.current?.open) return;
     dialog.current?.showModal();
-    input.current?.focus();
-    void loadIndex().then(setIndex);
+    fetchIndex();
   };
 
   useEffect(() => {
-    if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('⌘K');
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('⌘ K');
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        trigger.current?.click();
-      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (dialog.current?.open) dialog.current.close();
+      else open();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // The focus stays in the field, so the browser does not scroll the list to the active option by itself.
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, query]);
+
   const onInputKey = (event: KeyboardEvent) => {
+    if (event.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       setActive((current) => (results.length === 0 ? 0 : (current + step + results.length) % results.length));
-    } else if (event.key === 'Enter' && results[active] !== undefined) {
-      window.location.assign(results[active].href);
+    } else if (event.key === 'Enter') {
+      list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.click();
     }
   };
 
   return (
     <>
-      <button ref={trigger} type="button" class="search" aria-haspopup="dialog" onClick={openSearch}>
+      <button type="button" class="search" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Search the docs" onClick={open}>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.5-3.5" />
         </svg>
-        <span class="hidden sm:inline text-muted">Search the docs</span>
-        <kbd>{shortcut}</kbd>
+        <span class="text-muted">
+          Search<span class="hidden sm:inline"> the docs</span>
+        </span>
+        <kbd class="hidden sm:inline">{shortcut}</kbd>
       </button>
       <dialog
         ref={dialog}
-        class="modal modal-lg"
-        aria-labelledby="search-title"
-        onClose={() => setQuery('')}
+        class="modal command"
+        aria-label="Search the docs"
+        onClose={() => {
+          setQuery('');
+          setActive(0);
+        }}
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();
         }}
       >
-        <div class="modal-header">
-          <h2 id="search-title" class="title">
-            Search the docs
-          </h2>
-          <button type="button" class="btn btn-ghost btn-icon" aria-label="Close search" onClick={() => dialog.current?.close()}>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </div>
-        <div class="modal-body stack stack-sm">
-          <label class="label sr-only" for="search-input">
-            Search titles and headings
-          </label>
+        <div class="command-search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
           <input
-            ref={input}
-            id="search-input"
-            class="input"
-            type="search"
+            class="command-input"
+            type="text"
             role="combobox"
             autocomplete="off"
-            aria-expanded={results.length > 0 ? 'true' : 'false'}
+            autofocus
+            aria-label="Search titles and headings"
+            aria-expanded={results.length > 0}
             aria-controls="search-results"
             aria-autocomplete="list"
             aria-activedescendant={results[active] !== undefined ? 'search-result-' + active : undefined}
@@ -114,28 +118,49 @@ function Search() {
             }}
             onKeyDown={onInputKey}
           />
-          <div id="search-results" role="listbox" class="menu" aria-label="Results">
-            {query.trim() === '' && <p class="text-sm text-muted">Type to search the titles and headings.</p>}
-            {query.trim() !== '' && results.length === 0 && <p class="text-sm text-muted">No page matches that search.</p>}
-            {results.map((result, position) => (
-              <a
-                key={result.href}
-                id={'search-result-' + position}
-                role="option"
-                aria-selected={position === active ? 'true' : 'false'}
-                class="menu-item"
-                href={result.href}
-              >
-                <span class="stack stack-xs">
-                  <span class="text-sm font-semibold">{result.heading ?? result.title}</span>
-                  <span class="text-xs text-muted">
-                    {result.section} · {result.title}
-                  </span>
-                </span>
-              </a>
-            ))}
-          </div>
+          <button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="Close search" onClick={() => dialog.current?.close()}>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
+        <div ref={list} id="search-results" role="listbox" class="command-list" aria-label="Results" hidden={results.length === 0}>
+          {results.map((result, position) => (
+            <a
+              key={result.href}
+              id={'search-result-' + position}
+              role="option"
+              tabIndex={-1}
+              aria-selected={position === active}
+              class="command-item"
+              href={result.href}
+              onClick={() => dialog.current?.close()}
+            >
+              <span class="stack stack-xs">
+                <span class="font-semibold">{result.heading ?? result.title}</span>
+                <span class="text-xs text-muted">
+                  {result.section} · {result.title}
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+        {load === 'failed' ? (
+          <div class="command-empty" role="alert">
+            <p>The search could not be loaded.</p>
+            <button type="button" class="btn btn-sm mt-3" onClick={fetchIndex}>
+              Try again
+            </button>
+          </div>
+        ) : load === 'busy' ? (
+          <div class="loading" role="status">
+            Loading the search…
+          </div>
+        ) : (
+          <p class={results.length > 0 ? 'sr-only' : 'command-empty'} role="status">
+            {!typed ? 'Type to search the titles and headings.' : results.length === 0 ? `No page matches "${query.trim()}".` : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
+          </p>
+        )}
       </dialog>
     </>
   );

@@ -48,7 +48,8 @@ titles and headings. The feedback question is an island named `Helpful`. It reme
 browser, and a "no" links to the editor.
 
 The theme switch is not an island. A small inline script in the head applies the saved theme before the first paint and
-handles the clicks, so the page does not wait for a bundle.
+handles the clicks, so the page does not wait for a bundle. The copy buttons are not islands either: one listener in
+`src/copy-code.ts` serves every code block.
 
 > [!TIP]
 > Keep islands small. A component that only shows text belongs in the page, not in an island.

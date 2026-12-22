@@ -9,6 +9,11 @@ export const THEME_SCRIPT = `(function () {
   try { saved = localStorage.getItem(key); } catch { saved = null; }
   var system = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   root.dataset.theme = saved === 'dark' || saved === 'light' ? saved : system;
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+    });
+  });
   document.addEventListener('click', function (event) {
     var target = event.target;
     var button = target instanceof Element ? target.closest('[data-theme-toggle]') : null;

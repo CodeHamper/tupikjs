@@ -14,7 +14,7 @@ export default definePage({
     <Layout current="/customers">
       <PageHeader
         title="Customers"
-        description={`${CUSTOMERS.length} customers shown · 3 with overdue invoices`}
+        description={`${CUSTOMERS.length} customers shown · ${CUSTOMERS.filter((customer) => customer.status === 'overdue').length} with overdue invoices`}
         actions={<ToastButton label="Add customer" message="Customer form opens here in the real app" tone="neutral" />}
       />
       <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 list-none p-0" aria-label="Customers">

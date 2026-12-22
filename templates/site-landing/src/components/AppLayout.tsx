@@ -23,7 +23,28 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-/** Shell of the signed-in area: sidebar, top bar with the theme toggle and the account menu, then the content. */
+function SidebarContent({ current }: Pick<AppLayoutProps, 'current'>) {
+  return (
+    <>
+      <a class="sidebar-brand" href="/">
+        <Logo />
+        {SITE.name}
+      </a>
+      <nav class="sidebar-section" aria-label="Workspace">
+        <p class="sidebar-label">Workspace</p>
+        {APP_NAV.map((item) => (
+          // data-close shuts the phone menu too: two of the links are anchors on the open page.
+          <a key={item.href} class="sidebar-link" href={item.href} data-close="" aria-current={item.href === current ? 'page' : undefined}>
+            <Icon name={item.icon} />
+            {item.label}
+          </a>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+/** Shell of the signed-in area: sidebar (a drawer on phones), top bar with the theme toggle and the account menu, then the content. */
 export function AppLayout({ current, name, email, children }: AppLayoutProps) {
   return (
     <>
@@ -32,22 +53,13 @@ export function AppLayout({ current, name, email, children }: AppLayoutProps) {
       </a>
       <div class="app-shell lp-app">
         <aside class="sidebar" aria-label="App navigation">
-          <a class="sidebar-brand" href="/">
-            <Logo />
-            {SITE.name}
-          </a>
-          <nav class="sidebar-section">
-            <p class="sidebar-label">Workspace</p>
-            {APP_NAV.map((item) => (
-              <a key={item.href} class="sidebar-link" href={item.href} aria-current={item.href === current ? 'page' : undefined}>
-                <Icon name={item.icon} />
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          <SidebarContent current={current} />
         </aside>
         <div class="app-main">
           <header class="topbar">
+            <button class="btn btn-ghost btn-icon topbar-mobile-only" type="button" data-open="app-menu" aria-label="Open menu">
+              <Icon name="menu" />
+            </button>
             <nav class="breadcrumb" aria-label="Breadcrumb">
               <a href="/">Home</a>
               <Icon name="arrow-right" size="sm" />
@@ -77,10 +89,12 @@ export function AppLayout({ current, name, email, children }: AppLayoutProps) {
                     Security
                   </a>
                   <div class="menu-divider" />
-                  <a class="menu-item menu-item-danger" href="/sign-in">
-                    <Icon name="power" />
-                    Sign out
-                  </a>
+                  <form method="post" action="/sign-out">
+                    <button class="menu-item menu-item-danger" type="submit">
+                      <Icon name="power" />
+                      Sign out
+                    </button>
+                  </form>
                 </div>
               </details>
             </div>
@@ -90,6 +104,14 @@ export function AppLayout({ current, name, email, children }: AppLayoutProps) {
           </main>
         </div>
       </div>
+      <dialog id="app-menu" class="modal drawer drawer-start" aria-label="App navigation" style={{ '--modal-w': '20rem' }}>
+        <div class="stack p-4">
+          <button class="btn btn-ghost btn-icon ml-auto" type="button" data-close="" aria-label="Close menu">
+            <Icon name="x" />
+          </button>
+          <SidebarContent current={current} />
+        </div>
+      </dialog>
     </>
   );
 }

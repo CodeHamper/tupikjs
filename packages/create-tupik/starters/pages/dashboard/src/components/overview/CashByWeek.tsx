@@ -11,7 +11,7 @@ export function CashByWeek({ layout = 'vertical' }: { readonly layout?: 'vertica
       series={[{ name: 'Cash in', values: CASH_IN_BY_WEEK.values }]}
       format="currency"
       layout={layout}
-      height={240}
+      height={layout === 'vertical' ? 340 : 240}
     />
   );
 }

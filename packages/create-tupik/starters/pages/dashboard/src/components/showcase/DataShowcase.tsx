@@ -4,6 +4,7 @@ import { ActivityFeed } from '../ActivityFeed.js';
 import { EmptyState } from '../EmptyState.js';
 import { Gauge } from '../Gauge.js';
 import { Panel } from '../Panel.js';
+import { TableSkeleton } from '../invoices/TableSkeleton.js';
 import { StatCard } from '../StatCard.js';
 import { SpecialFields } from '../settings/SpecialFields.js';
 import { Dropzone } from '../settings/Dropzone.js';
@@ -21,7 +22,7 @@ export function DataShowcase() {
       </Panel>
 
       <Panel id="table-title" title="Tables" flush description="table.css: table, table-hover, table-striped, table-compact, table-sticky, table-wrap, num, text-right, toolbar.">
-        <div class="table-wrap">
+        <div class="table-wrap" tabIndex={0} role="group" aria-label="Example table">
           <table class="table table-striped table-hover table-compact">
             <thead>
               <tr>
@@ -41,6 +42,24 @@ export function DataShowcase() {
                 </tr>
               ))}
             </tbody>
+          </table>
+        </div>
+      </Panel>
+
+      <Panel id="table-loading-title" title="Table while it loads" flush description="feedback.css: skeleton rows with the columns of the real table. For a refresh, cover the rows with loading-overlay instead (see Invoices).">
+        <div class="table-wrap">
+          <table class="table">
+            <caption class="sr-only">Invoices, loading</caption>
+            <thead>
+              <tr>
+                {['Number', 'Customer', 'Due', 'Amount'].map((label) => (
+                  <th scope="col" key={label}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <TableSkeleton columns={4} rows={3} />
           </table>
         </div>
       </Panel>

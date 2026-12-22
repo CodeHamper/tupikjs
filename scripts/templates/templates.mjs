@@ -112,8 +112,8 @@ export const TEMPLATES = [
     image: 'scripts/templates/previews/site-landing.png',
     title: { en: 'Landing page', pt: 'Landing page' },
     summary: {
-      en: 'A Preact SSR landing page with islands, pricing and an authenticated account page.',
-      pt: 'Uma landing page com SSR em Preact, islands, preços e uma página de conta autenticada.',
+      en: 'A Preact SSR landing page with islands, pricing, a sign-in form and an authenticated account page.',
+      pt: 'Uma landing page com SSR em Preact, islands, preços, formulário de login e uma página de conta autenticada.',
     },
     tags: ['site', 'preact', 'ssr', 'landing'],
   },
@@ -141,8 +141,8 @@ export const TEMPLATES = [
     demo: 'https://tupik-site-docs.codehamper.workers.dev',
     title: { en: 'Documentation site', pt: 'Site de documentação' },
     summary: {
-      en: 'A Preact SSR docs site with sidebar navigation, previous and next links and a feedback island.',
-      pt: 'Um site de documentação com SSR em Preact, navegação lateral, links anterior e próximo e uma island de feedback.',
+      en: 'A Preact SSR docs site with sidebar navigation, a search palette, code blocks with a copy button and a feedback island.',
+      pt: 'Um site de documentação com SSR em Preact, navegação lateral, busca em paleta, blocos de código com botão de copiar e uma island de feedback.',
     },
     tags: ['site', 'preact', 'ssr', 'docs'],
   },
@@ -155,8 +155,8 @@ export const TEMPLATES = [
     image: 'scripts/templates/previews/site-dashboard.png',
     title: { en: 'Dashboard', pt: 'Dashboard' },
     summary: {
-      en: 'A Preact SSR app dashboard with stats, charts, tables, a board, an inbox and settings, using every Tupik UI component.',
-      pt: 'Um dashboard com SSR em Preact, indicadores, gráficos, tabelas, quadro, caixa de entrada e configurações, usando todos os componentes do Tupik UI.',
+      en: 'A Preact SSR app dashboard with stats, charts, tables, date filters, a command palette, a board, an inbox and settings, built with Tupik UI.',
+      pt: 'Um dashboard com SSR em Preact, indicadores, gráficos, tabelas, filtro por data, paleta de comandos, quadro, caixa de entrada e configurações, com o Tupik UI.',
     },
     tags: ['site', 'preact', 'ssr', 'dashboard'],
   },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createSite } from '../src/site.js';
+import { matchEntries } from '../src/content/search.js';
 import docs from '../src/pages/docs/[...path].js';
 import notFoundPage from '../src/pages/_404.js';
 import index from '../src/pages/index.js';
@@ -87,5 +88,38 @@ describe('docs', () => {
   it('answers 404 for an unknown page and an unknown Markdown copy', async () => {
     expect((await makeApp().fetch(new Request('http://localhost/docs/nope'))).status).toBe(404);
     expect((await makeApp().fetch(new Request('http://localhost/docs/nope.md'))).status).toBe(404);
+  });
+});
+
+describe('code blocks', () => {
+  it('have a title, a copy button and keyboard scrolling', async () => {
+    const html = await (await makeApp().fetch(new Request('http://localhost/docs/installation'))).text();
+    const blocks = html.match(/<div class="code-block">/g) ?? [];
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(html.match(/<button type="button" data-copy/g)).toHaveLength(blocks.length);
+    expect(html.match(/<pre tabindex="0">/g)).toHaveLength(blocks.length);
+  });
+});
+
+describe('search', () => {
+  const entry = (title: string, heading?: string) => ({ title, section: 'Guides', description: 'About islands.', href: '/' + title, ...(heading === undefined ? {} : { heading }) });
+
+  it('needs every word, ignores case and accents, and puts name matches first', () => {
+    const index = [entry('Pages'), entry('Islands'), entry('Pages', 'Configuração')];
+    expect(matchEntries(index, 'islands').map((item) => item.title)[0]).toBe('Islands');
+    expect(matchEntries(index, 'configuracao')).toHaveLength(1);
+    expect(matchEntries(index, 'islands nowhere')).toEqual([]);
+    expect(matchEntries(index, '  ')).toEqual([]);
+  });
+
+  it('caps the list', () => {
+    expect(matchEntries(Array.from({ length: 30 }, (_, n) => entry('Page ' + n)), 'page')).toHaveLength(8);
+  });
+
+  it('renders the palette closed, with a named field and a visible trigger', async () => {
+    const html = await (await makeApp().fetch(new Request('http://localhost/'))).text();
+    expect(html).toContain('class="modal command"');
+    expect(html).not.toMatch(/<dialog[^>]* open/);
+    expect(html).toContain('aria-keyshortcuts="Control+K Meta+K"');
   });
 });

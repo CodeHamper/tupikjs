@@ -5,8 +5,8 @@
     "pt": "Landing page"
   },
   "summary": {
-    "en": "A Preact SSR landing page with islands, pricing and an authenticated account page.",
-    "pt": "Uma landing page com SSR em Preact, islands, preços e uma página de conta autenticada."
+    "en": "A Preact SSR landing page with islands, pricing, a sign-in form and an authenticated account page.",
+    "pt": "Uma landing page com SSR em Preact, islands, preços, formulário de login e uma página de conta autenticada."
   },
   "kind": "site",
   "runtime": "workers",

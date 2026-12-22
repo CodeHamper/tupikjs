@@ -113,6 +113,7 @@
     opacity: 0.5;
   }
   .dc-step .code-block-header { justify-content: flex-start; }
+  .dc-step .code-block-header > button { margin-left: auto; }
   @media (min-width: 64rem) {
     .dc-steps { padding-top: 2.25rem; }
     .dc-steps::before {

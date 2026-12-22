@@ -4,7 +4,7 @@ import { InvoiceRow } from '../invoices/InvoiceRow.js';
 /** The five latest invoices as a read-only table (the full table with bulk actions lives on /invoices). */
 export function RecentInvoices() {
   return (
-    <div class="table-wrap">
+    <div class="table-wrap" tabIndex={0} role="group" aria-label="Recent invoices table">
       <table class="table table-hover">
         <caption class="sr-only">Five most recent invoices</caption>
         <thead>

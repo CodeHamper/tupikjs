@@ -19,7 +19,7 @@ export function FeedbackShowcase() {
             <Icon name="check-circle" />
             <div>
               <p class="alert-title">Payment received</p>
-              <p class="alert-body">Studio Lume paid $1,240.00 for INV-1046.</p>
+              <p class="alert-body">Padaria Aurora paid $415.00 for INV-1049.</p>
             </div>
           </div>
           <div class="alert alert-warning" role="status">
@@ -66,7 +66,7 @@ export function FeedbackShowcase() {
             <span class="spinner" aria-hidden="true" />
             <span class="spinner spinner-lg" aria-hidden="true" />
           </div>
-          <div class="stack stack-sm" aria-busy="true" aria-label="Loading the report">
+          <div class="stack stack-sm" role="group" aria-busy="true" aria-label="Loading the report">
             <span class="skeleton skeleton-text" />
             <span class="skeleton skeleton-text w-full" />
             <span class="skeleton skeleton-circle" />

@@ -25,7 +25,10 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     title: SITE.name,
     head: {
       description: SITE.description,
-      links: [{ rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml' }],
+      links: [
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml' },
+      ],
       scripts: [{ inline: THEME_SCRIPT }],
     },
     headers: SECURITY_HEADERS,

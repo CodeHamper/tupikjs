@@ -90,4 +90,7 @@
     background: linear-gradient(90deg, var(--tk-brand-500), var(--tk-brand-300), var(--tk-accent-400));
   }
   .lp-stage .stat-value { font-family: var(--tk-font-mono); letter-spacing: -0.05em; }
+
+  /* ---------- announcement: the link takes the text color, the brand blue is too dark on this bar ---------- */
+  .banner a { color: inherit; text-underline-offset: 0.2em; }
 }

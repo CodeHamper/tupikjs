@@ -15,7 +15,7 @@ export function SurfaceShowcase() {
           <div class="card card-compact"><div class="card-body"><p class="card-title">Compact</p><p class="card-description">Less padding.</p></div></div>
         </div>
         <div class="card card-spacious mt-6">
-          <div class="card-media aspect-video" role="img" aria-label="Placeholder preview" />
+          <div class="card-media bg-mesh" role="img" aria-label="Placeholder preview" style={{ '--ratio': '5 / 1' }} />
           <div class="card-body">
             <p class="card-title">Spacious with media</p>
             <p class="card-description">card-media takes the top edge; card-spacious adds room.</p>
@@ -48,24 +48,28 @@ export function SurfaceShowcase() {
 
       <Panel id="content-title" title="Content" description="content.css: accordion and accordion-card, code-block, prose, quote, divider.">
         <div class="stack">
-          <details class="accordion" open>
-            <summary>How are late fees calculated?</summary>
-            <div class="accordion-body">
-              <p>A late fee is 1.5% per month on the open balance, from the day after the due date.</p>
-            </div>
-          </details>
-          <details class="accordion-card">
-            <summary>Can a customer pay in parts?</summary>
-            <div class="accordion-body">
-              <p>Yes. Split the amount into up to four payments, each with its own due date.</p>
-            </div>
-          </details>
+          <div class="accordion">
+            <details open>
+              <summary>How are late fees calculated?</summary>
+              <div class="accordion-body">
+                <p>A late fee is 1.5% per month on the open balance, from the day after the due date.</p>
+              </div>
+            </details>
+          </div>
+          <div class="accordion accordion-card">
+            <details>
+              <summary>Can a customer pay in parts?</summary>
+              <div class="accordion-body">
+                <p>Yes. Split the amount into up to four payments, each with its own due date.</p>
+              </div>
+            </details>
+          </div>
           <div class="code-block">
             <div class="code-block-header">
               <span class="text-xs">Webhook payload</span>
             </div>
-            <pre>
-              <code>{'{ "event": "invoice.paid", "number": "INV-1046" }'}</code>
+            <pre tabIndex={0} aria-label="Webhook payload">
+              <code>{'{ "event": "invoice.paid", "number": "INV-1049" }'}</code>
             </pre>
           </div>
           <div class="prose prose-sm">

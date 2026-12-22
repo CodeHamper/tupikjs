@@ -24,4 +24,16 @@ export const TESTIMONIALS: readonly Testimonial[] = [
     role: 'Finance manager, Atlas Clinic',
     initials: 'PS',
   },
+  {
+    quote: 'New people used to need a week to learn where things were. Now they open the shared view and start on the first day.',
+    name: 'Rui Tavares',
+    role: 'Studio manager, Northwind Studio',
+    initials: 'RT',
+  },
+  {
+    quote: 'We moved 140 open orders in one afternoon, from a spreadsheet. The import told us which five rows had no owner.',
+    name: 'Ellen Pine',
+    role: 'Partner, Pine and Co',
+    initials: 'EP',
+  },
 ];

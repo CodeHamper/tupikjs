@@ -30,7 +30,7 @@ const THEME_SUMMARY: Readonly<Record<PagesTheme, string>> = {
   landing: 'a SaaS landing page: hero, features, pricing with a billing toggle island, FAQ, and an authenticated account page',
   blog: 'a blog: a post list and a post page loaded from a typed array (author email is pii, editor notes are secret)',
   docs: 'a documentation site: sidebar, article, previous/next links and a feedback island',
-  dashboard: 'an app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings, built with every Tupik UI component',
+  dashboard: 'an app dashboard: sidebar shell, stats, charts, tables, filters by date, a command palette, a board, an inbox and settings, built with Tupik UI',
 };
 
 /** UI packages beyond `@tupik/ui` and `@tupik/ui-blocks`, all on the UI lockstep range. */
