@@ -123,6 +123,14 @@
 .ui-cat-section-title a { color: inherit; text-decoration: none; }
 .ui-cat-section-title a:hover { color: var(--tk-primary); }
 
+/* Desenho adiado: com `data-lazy`, o navegador só calcula e pinta o item perto da janela e os outros guardam uma altura
+   estimada. O script da página (DRAW_SCRIPT) põe o atributo, desenha o que falta em tempo ocioso (`data-drawn`) e o
+   tira no fim, ou antes de tudo que depende da altura real: âncora, filtro e impressão. Sem script nada é adiado. */
+.ui-cat-body[data-lazy] .ui-cat-tile:not([data-drawn]) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 22rem;
+}
+
 /* Grade: colunas de no mínimo 20rem; `wide` ocupa duas e `full` a linha toda. No estreito tudo vira uma coluna. */
 .ui-cat-grid {
   display: grid;
