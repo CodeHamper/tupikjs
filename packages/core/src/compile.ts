@@ -65,27 +65,21 @@ export function compileRoute<TDeps extends Record<string, unknown>>(
   scope: Lifecycle<TDeps>,
   settings: CompileSettings,
 ): RouteEntry<TDeps> {
-  const label = contract.method + ' ' + contract.path;
+  const { method, path, schema } = contract;
+  const label = method + ' ' + path;
   const plan = planAccess(contract.access, label);
-  const handler = guardHandler(contract.handler, {
-    plan,
-    authenticate: settings.authenticate,
-    principalId: settings.principalId,
-    label,
-  });
+  const handler = guardHandler(contract.handler, { ...settings, plan, label });
   const run = createRunner<TDeps>(contract.middlewares, handler);
   const pipeline = promised(run);
-  const meta: RouteMeta = { ...contract.meta, access: plan.kind, auth: plan.auth };
-  const route: CompiledRoute<TDeps> =
-    contract.schema === undefined
-      ? { method: contract.method, path: contract.path, pipeline, meta }
-      : { method: contract.method, path: contract.path, pipeline, schema: contract.schema, meta };
-  const shaper = compileResponseShaper(contract.schema?.response, {
+  const unshaped: number[] = [];
+  const shaper = compileResponseShaper(schema?.response, {
+    ...settings,
     mode: settings.response,
-    converter: settings.converter,
-    dev: settings.dev,
     label,
+    onUnshaped: (status) => void unshaped.push(status),
   });
+  const meta: RouteMeta = { ...contract.meta, access: plan.kind, auth: plan.auth, ...(unshaped.length > 0 && { unshaped }) };
+  const route: CompiledRoute<TDeps> = { method, path, pipeline, meta, ...(schema !== undefined && { schema }) };
   return { route, scope, shaper, run, pipeline: run, version: -1 };
 }
 

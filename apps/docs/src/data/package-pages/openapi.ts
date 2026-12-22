@@ -89,7 +89,7 @@ export const openapi: PackageLanding = {
         id: 'accept',
         icon: 'check-circle',
         title: l('Accept a finding on purpose', 'Aceite um achado de propósito'),
-        text: l('`acceptAudit(rule, reason)` keeps the finding as a note. The reason is mandatory and shows in every format.', '`acceptAudit(rule, reason)` mantém o achado como nota. O motivo é obrigatório e aparece em todo formato.'),
+        text: l('`acceptAudit(rule, reason)` keeps the finding as a note. The reason is mandatory and shows in every format. For pii and health, pass `{ classes, fields }` to limit the acceptance to that data: a field added later reopens the finding.', '`acceptAudit(rule, reason)` mantém o achado como nota. O motivo é obrigatório e aparece em todo formato. Para pii e health, passe `{ classes, fields }` para limitar o aceite a esses dados: um campo adicionado depois reabre o achado.'),
       },
       {
         id: 'subject',

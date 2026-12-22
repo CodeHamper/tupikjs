@@ -246,6 +246,10 @@ export const pagesBuildSections: readonly GuideSection[] = [
     p('On Node.js, <code>withStatic</code> serves the client files and falls back to the app:', 'No Node.js, o <code>withStatic</code> serve os arquivos do cliente e passa o resto ao app:'),
     code(snippet.node, 'server.mjs'),
     p(
+      '<code>withStatic</code> sends the security headers of the build with every file (from <code>_headers</code>, or the <code>headers</code> option) and answers <code>If-None-Match</code> with <code>304</code>: each file has a strong <code>ETag</code>.',
+      'O <code>withStatic</code> envia os headers de segurança do build em cada arquivo (do <code>_headers</code>, ou da opção <code>headers</code>) e responde <code>If-None-Match</code> com <code>304</code>: cada arquivo tem um <code>ETag</code> forte.',
+    ),
+    p(
       'A fully static site builds with the <code>node</code> target and publishes only <code>dist/client</code>. Cloudflare Pages has no <code>html_handling</code> setting and serves <code>about.html</code> at <code>/about</code>, so pair it with <code>htmlFiles: \'file\'</code>.',
       'Um site todo estático gera com o target <code>node</code> e publica só o <code>dist/client</code>. O Cloudflare Pages não tem a opção <code>html_handling</code> e serve <code>about.html</code> em <code>/about</code>, então combine com <code>htmlFiles: \'file\'</code>.',
     ),

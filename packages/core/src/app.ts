@@ -1,18 +1,18 @@
 import { defaultPrincipalId } from './access.js';
 import type { Authenticate } from './access.js';
 import { cancelBody, parseJsonBytes, readJsonBody } from './body.js';
-import { failureProblem, problemResponse, RouteFailure } from './catalog.js';
+import { problemJson, RouteFailure } from './catalog.js';
 import { compileRoute, FALLBACK_META, withAppTags } from './compile.js';
 import type { CompileSettings, RouteEntry, RoutePipeline } from './compile.js';
 import { createContext } from './context.js';
 import type { ResponseMode, SchemaConverter } from './data-classes.js';
 import { HttpError } from './errors.js';
-import { allowHeader, encodeRoutePath, finalize, internalErrorResponse, jsonError, pathnameOf } from './http.js';
+import { allowHeader, encodeRoutePath, errorResponse, finalize, internalErrorResponse, pathnameOf } from './http.js';
 import { deferBody, isThenable, promised, setResponseShaper, setRouteMeta, withContextHeaders } from './internal.js';
-import { Lifecycle } from './lifecycle.js';
+import { Lifecycle, runAll } from './lifecycle.js';
 import type { ErrorHook, RequestHook, SendHook, ShutdownHook, StartupHook } from './lifecycle.js';
 import type { ModuleBuilder } from './module.js';
-import { compose, createRunner, toResponse } from './pipeline.js';
+import { createRunner } from './pipeline.js';
 import { RadixRouter } from './router/radix.js';
 import type {
   CompiledRoute,
@@ -35,6 +35,12 @@ import type { ValidationIssue } from './validation.js';
  * Registered via `Symbol.for` so drivers can test it without importing core.
  */
 export const ACCEPTS_REQUEST_LIKE: unique symbol = Symbol.for('tupik.acceptsRequestLike');
+
+/**
+ * Set (value `true`) on an app created with `errorFormat: 'problem'`, and on the contexts of its requests, so
+ * drivers and middleware answer their own errors in the same format. Via `Symbol.for`: no import needed.
+ */
+const PROBLEM_ERRORS: unique symbol = Symbol.for('tupik.problemErrors');
 
 export interface AppOptions<TDeps extends Record<string, unknown> = Record<string, unknown>, TPrincipal = RegisteredPrincipal> {
   services?: TDeps;
@@ -61,6 +67,19 @@ export interface AppOptions<TDeps extends Record<string, unknown> = Record<strin
   schemaConverter?: SchemaConverter;
   /** Development mode: configuration mistakes found per request (a secret field in a response) fail loudly. Default `false`. */
   dev?: boolean;
+  /**
+   * Runs the app middleware (`app.use`) before the engine decodes the path parameters, reads the body and validates
+   * the input, so a refused request (400, 413, 415) passes through CORS, logging and rate limiting. A middleware then
+   * sees the raw `ctx.query` and `ctx.headers`, and `ctx.body` is not read yet. Default `false`: the engine refuses
+   * such a request before any middleware runs.
+   */
+  middlewareFirst?: boolean;
+  /**
+   * Body of the errors the engine answers for an unknown route or method, a refused body or parameter, `HttpError`
+   * and a 500: `'json'` (default) is `{ code, message }`; `'problem'` is RFC 9457 `application/problem+json` with
+   * `{ status, title, code }`, the format validation, `access` and `ctx.fail` always use.
+   */
+  errorFormat?: 'json' | 'problem';
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
@@ -104,7 +123,9 @@ function methodOf(request: Request | RequestLike): HTTPMethod {
  * access (`authenticate` → 401, `check` → 403, `owner` → 404) → handler →
  * module `onSend` → app `onSend`. Access runs last so CORS/logging/rate-limit
  * middleware see its 401/403 and a session middleware can feed `authenticate`;
- * the price is that a schema-invalid request gets its 400 before the 401.
+ * the price is that a schema-invalid request gets its 400 before the 401, and
+ * that a refused request runs no middleware: `middlewareFirst` moves the app
+ * middleware to right after the `onRequest` hooks.
  * `onRequest`/`preHandler` hooks may return a `Response` to short-circuit.
  * Errors go to module `onError`, then app `onError` (`ctx.fail` and `HttpError`
  * skip them). Startup/shutdown hooks of every registered module stay global.
@@ -128,6 +149,8 @@ export class TupikApp<
   declare readonly '~principal'?: TPrincipal;
   /** `fetch` accepts `RequestLike`: drivers may skip building a native `Request`. */
   readonly [ACCEPTS_REQUEST_LIKE] = true as const;
+  readonly [PROBLEM_ERRORS]: boolean;
+  readonly #middlewareFirst: boolean;
   readonly #services: TDeps;
   readonly #exposeErrors: boolean;
   readonly #bodyLimit: number;
@@ -141,19 +164,23 @@ export class TupikApp<
   readonly #state = this.#router.createState();
   readonly #routes: CompiledRoute<TDeps>[] = [];
   readonly #lifecycle = new Lifecycle<TDeps>();
-  readonly #scopes: Lifecycle<TDeps>[] = [];
+  /** Startup order: the app's own hooks, then each module's. */
+  readonly #scopes: Lifecycle<TDeps>[] = [this.#lifecycle];
   readonly #middlewares: MiddlewareHandler<TDeps>[] = [];
-  #middlewareVersion = 0;
   #notFound: RoutePipeline<TDeps> | undefined = undefined;
   /** Pseudo-route for unmatched requests (global hooks only, no module scope). */
   readonly #fallback: RouteEntry<TDeps>;
-  #started = false;
+  /** The start in progress or done; cleared by a failed start and by `stop`. */
+  #started: Promise<void> | undefined = undefined;
+  #stopping: Promise<void> | undefined = undefined;
 
   constructor(options: AppOptions<TDeps, TPrincipal> = {}) {
     // An app created without services has an empty dependency record; callers
     // that need typed services always pass them explicitly.
     this.#services = options.services ?? ({} as unknown as TDeps);
     this.#exposeErrors = options.exposeErrors ?? false;
+    this.#middlewareFirst = options.middlewareFirst ?? false;
+    this[PROBLEM_ERRORS] = options.errorFormat === 'problem';
     const bodyLimit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
     if (!Number.isFinite(bodyLimit) || bodyLimit < 0) {
       throw new RangeError('bodyLimit must be a non-negative number');
@@ -211,45 +238,28 @@ export class TupikApp<
     ...modules: TModules
   ): TupikApp<TDeps, TAppRoutes | ModulesRoutes<TModules>, TPrincipal>;
   register(...modules: readonly AnyModuleBuilder<TDeps, TPrincipal>[]): TupikApp<TDeps, unknown, TPrincipal> {
-    const inserted: RouteEntry<TDeps>[][] = [];
-    try {
-      for (const module of modules) inserted.push(this.#insertModule(module));
-    } catch (error) {
-      // All or nothing: a refused route (duplicate, conflicting parameter) leaves the app as it was.
-      for (const entries of inserted) for (const entry of entries) this.#router.remove(entry.route.method, encodeRoutePath(entry.route.path));
-      throw error;
-    }
-    modules.forEach((module, index) => {
-      for (const entry of inserted[index] ?? []) this.#routes.push(entry.route);
-      if (!this.#scopes.includes(module.lifecycle)) this.#scopes.push(module.lifecycle);
-    });
-    return this;
-  }
-
-  /**
-   * Compiles every route first (a configuration error registers nothing), then
-   * inserts them. Returns the entries inserted; a refused route rolls back the
-   * ones of this module already inserted.
-   */
-  #insertModule(module: AnyModuleBuilder<TDeps, TPrincipal>): RouteEntry<TDeps>[] {
-    const entries = module.routes.map((contract) => compileRoute(contract, module.lifecycle, this.#settings));
     const inserted: RouteEntry<TDeps>[] = [];
     try {
-      for (const entry of entries) {
-        this.#router.insert(entry.route.method, encodeRoutePath(entry.route.path), entry);
-        inserted.push(entry);
+      for (const module of modules) {
+        for (const contract of module.routes) {
+          const entry = compileRoute(contract, module.lifecycle, this.#settings);
+          this.#router.insert(entry.route.method, encodeRoutePath(entry.route.path), entry);
+          inserted.push(entry);
+        }
       }
     } catch (error) {
-      for (const entry of inserted) this.#router.remove(entry.route.method, encodeRoutePath(entry.route.path));
+      // All or nothing: a refused route (configuration error, duplicate, conflicting parameter) leaves the app as it was.
+      for (const { route } of inserted) this.#router.remove(route.method, encodeRoutePath(route.path));
       throw error;
     }
-    return inserted;
+    for (const { route } of inserted) this.#routes.push(route);
+    for (const { lifecycle } of modules) if (!this.#scopes.includes(lifecycle)) this.#scopes.push(lifecycle);
+    return this;
   }
 
   /** App-level middleware, applied to every route before module middleware. */
   use(middleware: MiddlewareHandler<TDeps>): this {
     this.#middlewares.push(middleware);
-    this.#middlewareVersion += 1;
     return this;
   }
 
@@ -324,112 +334,107 @@ export class TupikApp<
     const entry = matched ?? this.#fallback;
     const { scope } = entry;
     // Copy params out of the shared state synchronously (before any await).
-    let params: Record<string, string> | undefined = {};
-    let paramError: unknown;
+    let params: Record<string, string> = {};
+    let failure: unknown;
     if (matched !== undefined) {
       try {
         params = state.params();
       } catch (error) {
-        params = undefined;
-        paramError = error;
+        failure = error instanceof URIError ? HttpError.badRequest('Malformed URI component in path', 'INVALID_PARAM') : error;
       }
     }
     const ctx: TupikContext<TDeps, Record<string, unknown>> = createContext<TDeps>({
       req: request,
       deps: this.#services,
-      params: params ?? {},
+      params,
       runtime: { env, executionCtx },
       authenticate: this.#settings.authenticate,
     });
     if (entry.shaper !== undefined) setResponseShaper(ctx, entry.shaper);
     if (matched !== undefined) setRouteMeta(ctx, matched.route.meta);
+    if (this[PROBLEM_ERRORS]) Object.assign(ctx, { [PROBLEM_ERRORS]: true });
 
     try {
-      if (params === undefined) {
-        if (paramError instanceof URIError) {
-          throw HttpError.badRequest('Malformed URI component in path', 'INVALID_PARAM');
-        }
-        throw paramError;
-      }
-      // Hooks and body reading always wait; the rest runs synchronously when it can.
+      const first = this.#middlewareFirst;
+      const input = (branch?: Request | RequestLike): Response | Promise<Response> => {
+        if (failure !== undefined) throw failure;
+        return this.#input(entry, ctx, branch);
+      };
+      const run = first ? (branch?: Request | RequestLike) => createRunner(this.#middlewares, () => input(branch))(ctx) : input;
+      // Hooks and body reading always wait; the rest runs synchronously when it can. A malformed parameter is
+      // refused before the hooks, unless the app middleware has to see it.
       const response =
-        this.#lifecycle.hasRequest || scope.hasRequest || request.body !== null
-          ? this.#prelude(method, entry, ctx).then((early) => early ?? this.#main(method, entry, ctx))
-          : this.#main(method, entry, ctx);
-      if (!isThenable(response)) return response;
-      return Promise.resolve(response).then(undefined, (error: unknown) => this.#fail(error, method, entry, ctx, pathname));
+        (first && request.body !== null) || ((first || failure === undefined) && (this.#lifecycle.hasRequest || scope.hasRequest))
+          ? this.#prelude(scope, ctx, run)
+          : run();
+      const sent = isThenable(response)
+        ? Promise.resolve(response).then((settled) => this.#send(method, scope, ctx, settled))
+        : this.#send(method, scope, ctx, response);
+      return isThenable(sent) ? Promise.resolve(sent).then(undefined, (error: unknown) => this.#fail(error, method, entry, ctx, pathname)) : sent;
     } catch (error) {
       return this.#fail(error, method, entry, ctx, pathname);
     }
   }
 
-  /** `onRequest` hooks and body; resolves with an early response, if any. */
+  /**
+   * `onRequest` hooks, then `run`, which gets a clone of the body: hooks and
+   * early middleware may read `ctx.req` (signature check, any media type).
+   */
   async #prelude(
-    method: string,
-    entry: RouteEntry<TDeps>,
+    scope: Lifecycle<TDeps>,
     ctx: TupikContext<TDeps, Record<string, unknown>>,
-  ): Promise<Response | undefined> {
-    const { route, scope } = entry;
-    const global = this.#lifecycle;
+    run: (branch: Request | RequestLike | undefined) => Response | Promise<Response>,
+  ): Promise<Response> {
     const request = ctx.req;
     let branch: Request | RequestLike | undefined;
     try {
-      if (global.hasRequest || scope.hasRequest) {
-        // A hook may read `ctx.req`'s body (signature check, any media type): keep a branch for the engine.
-        if (request.body !== null) branch = request.clone();
-        const early = (await global.runRequest(ctx)) ?? (await scope.runRequest(ctx));
-        if (early !== undefined) {
-          // The body was not read: release the source too, not only the branch.
-          cancelBody(request);
-          return this.#send(method, scope, ctx, early);
-        }
-      }
-
-      // The byte limit (413) is enforced here, before the handler; JSON
-      // parsing is deferred to the first `ctx.body` read unless a body schema
-      // needs the value now (validation runs before the handler).
-      if (request.body !== null) {
-        const bodySchema = route.schema?.body;
-        const bytes = await readJsonBody(request, branch, bodySchema !== undefined, this.#bodyLimit);
-        if (bytes !== undefined) {
-          if (bodySchema !== undefined) ctx.body = parseJsonBytes(bytes);
-          else deferBody(ctx, () => parseJsonBytes(bytes));
-        }
-      }
-      return undefined;
+      if (request.body !== null) branch = request.clone();
+      const early = (await this.#lifecycle.runRequest(ctx)) ?? (await scope.runRequest(ctx));
+      if (early === undefined) return await run(branch);
+      // The body was not read: release the source too, not only the branch.
+      cancelBody(request);
+      return early;
     } finally {
       // An early answer or a throwing hook leaves the clone unread: release it, or a tee would buffer the body.
-      if (branch !== undefined) cancelBody(branch);
+      cancelBody(branch);
     }
   }
 
-  #main(method: string, entry: RouteEntry<TDeps>, ctx: TupikContext<TDeps, Record<string, unknown>>): Response | Promise<Response> {
-    const schema = entry.route.schema;
-    const issues = schema === undefined ? undefined : validateRouteInput(schema, ctx);
-    return isThenable(issues)
-      ? Promise.resolve(issues).then((found) => this.#proceed(method, entry, ctx, found))
-      : this.#proceed(method, entry, ctx, issues);
-  }
-
-  #proceed(
-    method: string,
+  /** Body and validation, then the rest of the pipeline. */
+  #input(
     entry: RouteEntry<TDeps>,
     ctx: TupikContext<TDeps, Record<string, unknown>>,
-    issues: ValidationIssue[] | undefined,
+    branch: Request | RequestLike | undefined,
   ): Response | Promise<Response> {
-    const { scope } = entry;
-    if (issues !== undefined) return this.#send(method, scope, ctx, withContextHeaders(validationResponse(issues), ctx));
-    if (this.#lifecycle.hasPreHandler || scope.hasPreHandler) return this.#preHandle(method, entry, ctx);
-    const response = this.#pipelineFor(entry)(ctx);
-    return isThenable(response)
-      ? Promise.resolve(response).then((settled) => this.#send(method, scope, ctx, settled))
-      : this.#send(method, scope, ctx, response);
-  }
-
-  async #preHandle(method: string, entry: RouteEntry<TDeps>, ctx: TupikContext<TDeps, Record<string, unknown>>): Promise<Response> {
-    const { scope } = entry;
-    const blocked = (await this.#lifecycle.runPreHandler(ctx)) ?? (await scope.runPreHandler(ctx));
-    return this.#send(method, scope, ctx, blocked ?? (await this.#pipelineFor(entry)(ctx)));
+    const { route, scope } = entry;
+    const schema = route.schema;
+    const proceed = (issues: ValidationIssue[] | undefined): Response | Promise<Response> => {
+      if (issues !== undefined) return withContextHeaders(validationResponse(issues), ctx);
+      // With `middlewareFirst` the app middleware is already around this call.
+      const pipeline = this.#middlewareFirst ? entry.run : this.#pipelineFor(entry);
+      if (!this.#lifecycle.hasPreHandler && !scope.hasPreHandler) return pipeline(ctx);
+      return this.#lifecycle
+        .runPreHandler(ctx)
+        .then(async (blocked) => blocked ?? (await scope.runPreHandler(ctx)) ?? pipeline(ctx));
+    };
+    const main = (): Response | Promise<Response> => {
+      const issues = schema === undefined ? undefined : validateRouteInput(schema, ctx);
+      return isThenable(issues) ? Promise.resolve(issues).then(proceed) : proceed(issues);
+    };
+    if (ctx.req.body === null) return main();
+    // The byte limit (413) is enforced here, before the handler; JSON
+    // parsing is deferred to the first `ctx.body` read unless a body schema
+    // needs the value now (validation runs before the handler).
+    const eager = schema?.body !== undefined;
+    return readJsonBody(ctx.req, branch, eager, this.#bodyLimit).then((bytes) => {
+      // Unread (not JSON): an open tee branch would buffer what the handler reads.
+      cancelBody(branch);
+      if (bytes !== undefined) {
+        if (eager) ctx.body = parseJsonBytes(bytes);
+        else deferBody(ctx, () => parseJsonBytes(bytes));
+      }
+      return main();
+    });
   }
 
   async #fail(
@@ -444,7 +449,7 @@ export class TupikApp<
       return await this.#send(method, entry.scope, ctx, response);
     } catch (sendError) {
       // An `onSend` hook threw on the failure response too: answer 500 without running the hooks again.
-      return finalize(method, withContextHeaders(internalErrorResponse(sendError, this.#exposeErrors), ctx, true));
+      return finalize(method, withContextHeaders(this.#internalError(sendError), ctx, true));
     }
   }
 
@@ -466,7 +471,7 @@ export class TupikApp<
     // A status `new Response` refuses (204, 700...) makes `toResponse` throw: that becomes a 500 like any bug.
     if (error instanceof HttpError) {
       try {
-        return error.toResponse();
+        return error.toResponse(this[PROBLEM_ERRORS]);
       } catch (invalid) {
         error = invalid;
       }
@@ -475,7 +480,7 @@ export class TupikApp<
     if (error instanceof RouteFailure) {
       const code = error.code;
       const definition = route.meta.errors.find((candidate) => candidate.code === code);
-      if (definition !== undefined) return problemResponse(failureProblem(definition, error.detail));
+      if (definition !== undefined) return problemJson({ ...definition, detail: error.detail }, definition.status);
       error = new Error(
         `${route.method} ${route.path}: ctx.fail('${code}') is not in the route's errors; add it: errors: [catalog.${code}]`,
       );
@@ -483,13 +488,22 @@ export class TupikApp<
     // Hooks always get an Error: a thrown string or object rides in `cause`, and the message names only its `typeof`,
     // since the value itself may carry request data.
     if (!(error instanceof Error)) error = new Error('thrown ' + typeof error, { cause: error });
-    // Separate guards: a throwing module hook must still reach the global one.
-    const report = (hookError: unknown): undefined => void console.error('[tupik] onError hook threw:', hookError);
     // A registered hook owns the log (it may log safely or report elsewhere); a hook that throws is always logged.
     if (!scope.hasError && !this.#lifecycle.hasError) console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
-    let handled = await scope.runError(error, ctx).then(undefined, report);
-    handled ??= await this.#lifecycle.runError(error, ctx).then(undefined, report);
-    return handled ?? internalErrorResponse(error, this.#exposeErrors);
+    for (const hooks of [scope, this.#lifecycle]) {
+      // Separate guards: a throwing module hook must still reach the global one.
+      try {
+        const handled = await hooks.runError(error, ctx);
+        if (handled !== undefined) return handled;
+      } catch (hookError) {
+        console.error('[tupik] onError hook threw:', hookError);
+      }
+    }
+    return this.#internalError(error);
+  }
+
+  #internalError(error: unknown): Response {
+    return internalErrorResponse(error, this.#exposeErrors, this[PROBLEM_ERRORS]);
   }
 
   /** Terminal handler of the fallback pipeline: 405, automatic OPTIONS or 404. */
@@ -497,13 +511,13 @@ export class TupikApp<
     const methods = this.#router.allowedMethods(pathnameOf(ctx.req.url));
     if (methods.length === 0) {
       if (this.#notFound !== undefined) return this.#notFound(ctx);
-      return withContextHeaders(jsonError(404, 'NOT_FOUND', 'Route not found'), ctx);
+      return withContextHeaders(errorResponse(this[PROBLEM_ERRORS], 404, 'NOT_FOUND', 'Route not found'), ctx);
     }
     const allow = allowHeader(methods);
     const response =
       ctx.req.method.toUpperCase() === 'OPTIONS'
         ? new Response(null, { status: 204, headers: { allow } })
-        : jsonError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed', { allow });
+        : errorResponse(this[PROBLEM_ERRORS], 405, 'METHOD_NOT_ALLOWED', 'Method not allowed', { allow });
     return withContextHeaders(response, ctx);
   }
 
@@ -526,34 +540,52 @@ export class TupikApp<
       });
   }
 
-  async start(): Promise<void> {
-    if (this.#started) return;
-    await this.#lifecycle.runStartup(this.#services);
-    for (const scope of this.#scopes) await scope.runStartup(this.#services);
-    this.#started = true;
+  /** True when `start` has a hook to run, here or in a module. */
+  get hasStartup(): boolean {
+    return this.#scopes.some((scope) => scope.hasStartup);
   }
 
-  async stop(): Promise<void> {
-    if (!this.#started) return;
-    for (let index = this.#scopes.length - 1; index >= 0; index -= 1) {
-      const scope = this.#scopes[index];
-      if (scope !== undefined) await scope.runShutdown(this.#services);
-    }
-    await this.#lifecycle.runShutdown(this.#services);
-    this.#started = false;
+  /**
+   * Runs the `onStartup` hooks once, in order (app, then modules); concurrent
+   * calls share the same run. After a failure, the next call tries again.
+   * `serve` of `@tupik/node` calls it before listening.
+   */
+  start(): Promise<void> {
+    return (this.#started ??= (async () => {
+      try {
+        await this.#stopping?.catch(() => undefined);
+        for (const scope of this.#scopes) await scope.runStartup(this.#services);
+      } catch (error) {
+        this.#started = undefined;
+        throw error;
+      }
+    })());
+  }
+
+  /**
+   * Runs every `onShutdown` hook once, in reverse order, even when one fails:
+   * a single failure rejects as it is, several as an `AggregateError`. Does
+   * nothing when the app did not start. `serve` of `@tupik/node` calls it once
+   * the server is drained.
+   */
+  stop(): Promise<void> {
+    return (this.#stopping ??= (async () => {
+      try {
+        const started = await this.#started?.then(() => true, () => false);
+        this.#started = undefined;
+        if (started) await runAll(this.#scopes.map((scope) => () => scope.runShutdown(this.#services)).reverse());
+      } finally {
+        this.#stopping = undefined;
+      }
+    })());
   }
 
   #pipelineFor(entry: RouteEntry<TDeps>): RoutePipeline<TDeps> {
-    if (entry.version === this.#middlewareVersion) return entry.pipeline;
+    if (entry.version === this.#middlewares.length) return entry.pipeline;
 
-    const routeRun = entry.run;
-    if (this.#middlewares.length === 0) {
-      entry.pipeline = routeRun;
-    } else {
-      const run = compose<TDeps>([...this.#middlewares, (ctx) => Promise.resolve(routeRun(ctx))]);
-      entry.pipeline = async (ctx) => (await run(ctx)) ?? toResponse(undefined, ctx);
-    }
-    entry.version = this.#middlewareVersion;
+    // Without middleware the route's own runner is used as is.
+    entry.pipeline = this.#middlewares.length === 0 ? entry.run : createRunner(this.#middlewares, entry.run);
+    entry.version = this.#middlewares.length;
     return entry.pipeline;
   }
 }

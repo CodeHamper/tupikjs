@@ -42,6 +42,34 @@ export const DEFAULT_REDACT_KEYS: readonly string[] = [
  */
 const CREDENTIAL_KEY_WORDS: readonly string[] = ['authorization', 'token', 'secret', 'signature', 'passw', 'session', 'apikey', 'cookie', 'csrf', 'xsrf'];
 
+/**
+ * Words that redact a key when one of the key's words is one of them (`userPin`, `otp_code`, `cvv2`). They match
+ * whole words only, so `shipping`, `pinned`, `spinner` and `opinion` stay visible.
+ */
+const CREDENTIAL_WORDS: ReadonlySet<string> = new Set(['pwd', 'pin', 'cvv', 'otp']);
+
+/** Lowercase words of a key: its last dotted segment, split at separators and camelCase boundaries. */
+function wordsOf(key: string): string[] {
+  return key
+    .slice(key.lastIndexOf('.') + 1)
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z\d])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.toLowerCase().replace(/\d+$/, ''));
+}
+
+/**
+ * `scheme://user:password@host`: the user and the scheme stay, the password is replaced. It runs to the last `@` of
+ * the authority (an unescaped `@` in a password). The scheme length is bounded, so long text costs linear time.
+ */
+const URL_PASSWORD = /(\b[a-z][a-z0-9+.-]{0,30}:\/\/)([^\s/?#@:]*):[^\s/?#]+@/gi;
+
+/** Replaces the password of every `scheme://user:password@host` URL inside a text. */
+export function maskUrlPasswords(text: string): string {
+  return text.replace(URL_PASSWORD, '$1$2:[redacted]@');
+}
+
 /** Keys whose values are IP addresses, masked when `maskIp` is on (matched like `DEFAULT_REDACT_KEYS`). */
 export const IP_LOG_KEYS: readonly string[] = ['cf-connecting-ip', 'true-client-ip', 'x-client-ip', 'x-forwarded-for', 'x-real-ip', 'ip'];
 
@@ -121,7 +149,7 @@ function errorFields(error: Error, detail: ErrorDetail): Record<string, unknown>
 /** Redacted, IP-masked copy of one field, matched by its normalized name. */
 function cleanField(key: string, value: unknown, config: RedactConfig, ancestors: Set<object>, depth: number): unknown {
   const name = normalizeKey(key);
-  if (config.redact.has(name) || CREDENTIAL_KEY_WORDS.some((word) => name.includes(word))) return REDACTED;
+  if (config.redact.has(name) || CREDENTIAL_KEY_WORDS.some((word) => name.includes(word)) || wordsOf(key).some((word) => CREDENTIAL_WORDS.has(word))) return REDACTED;
   if (config.maskIp && IP_KEYS.has(name)) return maskIpValue(value);
   return cleanValue(value, config, ancestors, depth);
 }
@@ -134,6 +162,7 @@ function cleanField(key: string, value: unknown, config: RedactConfig, ancestors
  */
 function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>, depth: number): unknown {
   if (typeof value === 'bigint') return value.toString();
+  if (typeof value === 'string') return maskUrlPasswords(value);
   if (value === null || typeof value !== 'object') return value;
   if (depth >= MAX_LOG_DEPTH) return '[truncated]';
   if (ancestors.has(value)) return '[circular]';
@@ -154,7 +183,8 @@ function cleanValue(value: unknown, config: RedactConfig, ancestors: Set<object>
 
 /**
  * Returns a function that copies a value with `DEFAULT_REDACT_KEYS` (plus
- * `redact`) replaced by `'[redacted]'` at any depth, IP keys masked, errors
+ * `redact`) replaced by `'[redacted]'` at any depth, passwords in URLs
+ * masked, IP keys masked, errors
  * reduced per `errorDetail`, cycles as `'[circular]'` and values nested deeper
  * than `MAX_LOG_DEPTH` (counting the root's fields as level 0) as
  * `'[truncated]'`. Inputs are never mutated.

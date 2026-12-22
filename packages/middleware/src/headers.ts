@@ -54,8 +54,15 @@ export function applyHeaders(response: Response, entries: HeaderEntries, overwri
   }
 }
 
-/** JSON error response used by the middlewares that short-circuit. */
-export function jsonError(status: number, code: string, message: string, headers: HeaderEntries): Response {
+/** Set by `@tupik/core` on the contexts of an app created with `errorFormat: 'problem'`. */
+const PROBLEM_ERRORS = Symbol.for('tupik.problemErrors');
+
+/**
+ * JSON error response used by the middlewares that short-circuit: `{ code, message }`, or an RFC 9457 problem when
+ * the app asks for that format.
+ */
+export function jsonError(ctx: object, status: number, code: string, message: string, headers: HeaderEntries): Response {
+  if ((ctx as { [PROBLEM_ERRORS]?: unknown })[PROBLEM_ERRORS] === true) return problem(status, code, message, headers);
   const out = new Headers({ 'content-type': 'application/json; charset=utf-8' });
   for (const [name, value] of headers) out.set(name, value);
   return new Response(JSON.stringify({ code, message }), { status, headers: out });
@@ -68,7 +75,7 @@ export function jsonError(status: number, code: string, message: string, headers
 export function problem(status: number, code: string, title: string, headers: HeaderEntries = []): Response {
   const out = new Headers({ 'content-type': 'application/problem+json; charset=utf-8' });
   for (const [name, value] of headers) out.set(name, value);
-  const type = 'https://tupik.dev/problems/' + code.toLowerCase().replace(/_/g, '-');
+  const type = 'https://tupik.org/problems/' + code.toLowerCase().replace(/_/g, '-');
   return new Response(JSON.stringify({ type, title, status, code }), { status, headers: out });
 }
 

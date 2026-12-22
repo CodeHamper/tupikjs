@@ -34,6 +34,9 @@ export function createBunRoutes(app: BunApp, handler: BunRouteHandler): Record<s
  * native router (`routes`), anything else through `fetch`. Uses `app.handle`
  * (synchronous when it can) when the app has it. Every other `Bun.serve`
  * option is forwarded as given. Runtime injectable for tests (`bun`).
+ *
+ * It does not run the app's lifecycle hooks nor listen for signals: call
+ * `await app.start()` before it, and `app.stop()` after `server.stop()`.
  */
 export function serveBun(
   app: BunApp,

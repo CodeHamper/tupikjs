@@ -212,7 +212,7 @@ describe('home sections', () => {
       expect(start).toContain(step.name.pt);
     }
     expect(start).toContain('pnpm create tupik my-api --template node');
-    expect(start).toContain('cd my-api &amp;&amp; npm install &amp;&amp; npm run dev');
+    expect(start).toContain('cd my-api &amp;&amp; pnpm install &amp;&amp; pnpm dev');
     expect(start.match(/data-copy/g)?.length).toBe(startSteps.length);
     expect(start).toContain('href="/docs/quickstart/"');
     expect(start).toContain('href="/examples/"');

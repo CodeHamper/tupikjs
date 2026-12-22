@@ -68,6 +68,9 @@ describe('examples marketplace', () => {
       expect(card).toContain(template.create);
       expect(card).toContain(sourceHref(template));
       if (template.image) expect(card).toContain(`src="${template.image}"`);
+      // A template without a public demo shows its source instead of a preview link that does not answer.
+      if (template.demo) expect(card).toContain(template.demo);
+      else expect(card).not.toMatch(/Live preview|Ver prévia/);
       expect(card).not.toMatch(/\shidden(?:[\s>=])/);
     }
     expect(html).toContain('class="template-filters"');

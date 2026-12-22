@@ -206,7 +206,7 @@ export function rateLimit<TDeps extends Record<string, unknown> = Record<string,
     const key = await keyFor(ctx);
     if (key === undefined || key === '') {
       if (onMissingKey === 'allow') return next();
-      if (onMissingKey === 'reject') return jsonError(400, 'CLIENT_KEY_MISSING', 'Could not identify the client', []);
+      if (onMissingKey === 'reject') return jsonError(ctx, 400, 'CLIENT_KEY_MISSING', 'Could not identify the client', []);
       return (await onMissingKey(ctx)) ?? next();
     }
     const { count, resetAt, limited } = await store.increment(key, windowMs, ctx.runtime);
@@ -220,7 +220,7 @@ export function rateLimit<TDeps extends Record<string, unknown> = Record<string,
 
     if (limited ?? count > limit) {
       if (emitHeaders) entries.push(['retry-after', String(resetSec)]);
-      return jsonError(429, 'RATE_LIMITED', 'Too many requests', entries);
+      return jsonError(ctx, 429, 'RATE_LIMITED', 'Too many requests', entries);
     }
 
     for (const [name, value] of entries) ctx.header(name, value);

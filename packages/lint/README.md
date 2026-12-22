@@ -89,6 +89,10 @@ run(script); // tupik-lint-disable-line tupik/no-dynamic-code
 Without rule ids the comment silences every rule on that line (or file). Name the rule: a bare comment also hides
 the next finding somebody adds there.
 
+An id must be a rule id with the `tupik/` prefix. Any other token (`no-weak-crypto`, `tupik/no-such-rule`) silences
+nothing, and the comment is reported as `tupik/invalid-suppression` (error) in every output format, so the finding it
+meant to hide still shows. Other valid ids in the same comment still apply.
+
 ## How request data is followed
 
 Several rules ask the same question: does a value the client controls reach this call? The analysis follows, inside
@@ -97,6 +101,12 @@ one file, `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`, `ctx.cookies`, `
 names on `c`, `req`, `request` and `event`, and in browser code `location` and `document.referrer`. It goes through
 local variables (per function, so the same name elsewhere is not confused), templates, `+`, `??`/`||`, ternaries,
 string methods, `new URL(...)`, `JSON.stringify`, `decodeURIComponent` and path `join`/`resolve`.
+
+A variable holds every value it is given: its initializer, then each assignment, `+=` included. Request data written
+into it at any point reaches the uses of the variable (`let sql = 'SELECT ...'; sql += ctx.query.x; db.query(sql)`).
+A string built from variables is read through them, so a constant bound to a `const` and concatenated with request
+data is still reported, while a string made only of constants is not (`const dir = '/tmp'; exec('ls ' + dir)`).
+A reassignment does not clear an earlier request value: `let q = ctx.query.q; q = 'x'` is still followed as request data.
 
 It stops at:
 

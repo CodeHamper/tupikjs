@@ -124,7 +124,8 @@ export default defineFrameworkDocPage({
           <>
             On <code>SIGTERM</code> or <code>SIGINT</code>, <code>serve</code> stops accepting connections, lets the
             requests in flight finish and closes each keep-alive socket as soon as it is idle. What is still running
-            after <code>shutdownTimeout</code> (10 s) is dropped. The process then ends with the same signal, unless
+            after <code>shutdownTimeout</code> (10 s) is dropped. The app's <code>onShutdown</code> hooks run next, all
+            of them even when one fails (<code>onStartup</code> ran before the server listened). The process then ends with the same signal, unless
             your code has its own listener for it, which then decides when to exit. A second signal ends the process
             at once. <code>gracefulShutdown: false</code> turns this off, and the listeners are removed when the
             server closes.
@@ -134,7 +135,9 @@ export default defineFrameworkDocPage({
           <>
             Ao receber <code>SIGTERM</code> ou <code>SIGINT</code>, o <code>serve</code> para de aceitar conexões,
             deixa as requisições em andamento terminarem e fecha cada socket keep-alive assim que fica ocioso. O que
-            ainda estiver rodando depois de <code>shutdownTimeout</code> (10 s) é derrubado. Em seguida o processo
+            ainda estiver rodando depois de <code>shutdownTimeout</code> (10 s) é derrubado. Depois rodam os hooks{' '}
+            <code>onShutdown</code> do app, todos, mesmo que um falhe (os <code>onStartup</code> rodaram antes de o
+            servidor escutar). Em seguida o processo
             termina com o mesmo sinal, a não ser que o seu código tenha o próprio listener para ele, que então decide
             quando sair. Um segundo sinal encerra o processo na hora. <code>gracefulShutdown: false</code> desliga
             esse comportamento, e os listeners são removidos quando o servidor fecha.

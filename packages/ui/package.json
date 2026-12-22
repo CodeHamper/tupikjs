@@ -24,7 +24,9 @@
   "type": "module",
   "sideEffects": [
     "*.css",
-    "./dist/ui.js"
+    "./dist/css/**/*.css",
+    "./dist/ui.js",
+    "./dist/ui.min.js"
   ],
   "publishConfig": {
     "access": "public"
@@ -37,9 +39,28 @@
   "exports": {
     ".": "./dist/ui.css",
     "./css": "./dist/ui.css",
+    "./css/base": "./dist/css/base.css",
+    "./css/base/min": "./dist/css/base.min.css",
+    "./css/actions": "./dist/css/actions.css",
+    "./css/actions/min": "./dist/css/actions.min.css",
+    "./css/forms": "./dist/css/forms.css",
+    "./css/forms/min": "./dist/css/forms.min.css",
+    "./css/navigation": "./dist/css/navigation.css",
+    "./css/navigation/min": "./dist/css/navigation.min.css",
+    "./css/overlays": "./dist/css/overlays.css",
+    "./css/overlays/min": "./dist/css/overlays.min.css",
+    "./css/data": "./dist/css/data.css",
+    "./css/data/min": "./dist/css/data.min.css",
+    "./css/chat": "./dist/css/chat.css",
+    "./css/chat/min": "./dist/css/chat.min.css",
+    "./css/effects": "./dist/css/effects.css",
+    "./css/effects/min": "./dist/css/effects.min.css",
+    "./css/utilities": "./dist/css/utilities.css",
+    "./css/utilities/min": "./dist/css/utilities.min.css",
     "./tokens": "./dist/tokens.css",
     "./min": "./dist/ui.min.css",
-    "./js": "./dist/ui.js",
+    "./js": "./dist/ui.min.js",
+    "./js/readable": "./dist/ui.js",
     "./classes": "./dist/classes.txt",
     "./manifest": "./dist/manifest.json",
     "./config": "./ui.config.mjs",
@@ -57,6 +78,7 @@
   },
   "dependencies": {},
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"
   }

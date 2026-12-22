@@ -20,9 +20,13 @@ describe('auditApp', () => {
       'warning write-without-rate-limit PUT /notes/:noteId/pin',
       'warning id-without-owner PUT /notes/:noteId/pin',
       'note public-route POST /accounts',
+      'note response-not-shaped GET /notes',
+      'note response-not-shaped DELETE /notes/:id',
+      'note response-not-shaped PUT /notes/:noteId/pin',
+      'note response-not-shaped GET /feed',
       'note public-route GET /feed',
     ]);
-    expect(report.counts).toEqual({ error: 1, warning: 5, note: 2 });
+    expect(report.counts).toEqual({ error: 1, warning: 5, note: 6 });
     expect(report.routes).toBe(6);
   });
 
@@ -42,12 +46,16 @@ describe('auditApp', () => {
       'warning write-without-rate-limit POST /accounts',
       'warning write-without-rate-limit DELETE /notes/:id',
       'warning write-without-rate-limit PUT /notes/:noteId/pin',
+      'note response-not-shaped GET /notes',
+      'note response-not-shaped DELETE /notes/:id',
+      'note response-not-shaped PUT /notes/:noteId/pin',
+      'note response-not-shaped GET /feed',
     ]);
   });
 
   it('treats a named wildcard like a :param for id-without-owner', () => {
     const app = createApp({ authenticate: () => null }).register(createModule('/docs').get('/*docId', { access: 'authenticated', handler: () => ({}) }));
-    expect(keys(auditApp(app).findings)).toEqual(['warning id-without-owner GET /docs/*docId']);
+    expect(keys(auditApp(app).findings)).toEqual(['warning id-without-owner GET /docs/*docId', 'note response-not-shaped GET /docs/*docId']);
   });
 
   it('reports contract changes against a baseline', () => {
@@ -57,6 +65,7 @@ describe('auditApp', () => {
     expect(keys(audit.findings)).toEqual([
       'error breaking-change GET /a',
       'error breaking-change GET /a/b',
+      'note response-not-shaped GET /a',
     ]);
     expect(audit.findings[0]?.message).toContain('access-changed');
   });
@@ -103,7 +112,7 @@ describe('audit output formats', () => {
     const text = formatAuditText(report);
     expect(text.split('\n')[0]).toMatch(/^ERROR +public-sensitive-data +POST \/accounts$/);
     expect(text.split('\n')[1]).toMatch(/^ +POST \/accounts is public and handles/);
-    expect(text.split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 2 notes');
+    expect(text.split('\n').at(-1)).toBe('6 routes: 1 error, 5 warnings, 6 notes');
     expect(formatAuditText(auditApp(createApp()))).toBe('0 routes: no findings');
   });
 

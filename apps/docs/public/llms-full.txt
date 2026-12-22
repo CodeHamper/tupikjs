@@ -22,7 +22,9 @@ that true. Code that breaks them may still compile; it is still wrong.
   (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
-  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. Middleware that
+  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. A request refused
+  before the middleware (400, 413, 415) has no CORS, log or rate-limit hit; `createApp({ middlewareFirst: true })`
+  runs app middleware first (`ctx.body` is then not read yet in it). Middleware that
   needs the caller (rate limit or idempotency per user, tenant membership) uses `await ctx.getPrincipal()`:
   it runs `authenticate` once per request and `access` reuses the result.
 - **Principal:** declare its type once with `TupikRegister`; `ctx.principal` is then typed per route
@@ -360,7 +362,8 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
 
 - `'strip'` (default): fields the response schema does not declare are cut. The engine needs the schema's
   fields: a JSON Schema on the schema, Standard JSON Schema, `createApp({ schemaConverter })`, or
-  `classify(schema, classes, { fields: [...] })`. Without any of them nothing is cut (only `secret` fields).
+  `classify(schema, classes, { fields: [...] })`. Without any of them nothing is cut (only `secret` fields):
+  `dev: true` warns, and `tupik audit` reports `response-not-shaped`.
 - `'validate'`: also runs the schema on the response (synchronous schemas only) and sends its output.
 - `'off'`: sends what the handler returned (secret fields are still removed).
 
@@ -434,6 +437,9 @@ const projects = createModule('/projects').post('/', {
 export const app = createApp({ authenticate: (): User | null => null }).register(projects);
 ```
 
+- Every error body has a `code`. Validation, `access` and `ctx.fail` answer `application/problem+json`; an unknown
+  route, 405, 413, 415, invalid JSON, `HttpError` and 500 answer `{ code, message }` unless the app is created with
+  `errorFormat: 'problem'`.
 - `ctx.fail(code, detail?)` only accepts the codes in the route `errors` (type error otherwise) and answers
   RFC 9457 `application/problem+json` with `status`, `title`, `code` and the optional `type` and `detail`.
 - The typed client (`@tupik/client`) sees `error.code` as the union of those codes plus the access denials
@@ -498,7 +504,7 @@ export const app = createApp({
 | --- | --- | --- |
 | `rateLimit({ windowMs, limit, trust \| keyGenerator, store? })` | `trust: 'cloudflare'` on Workers, `'proxy'` behind a proxy you run; `keyGenerator: getClientIp` with `clientIp()`, or per user `async (ctx) => (await ctx.getPrincipal())?.id`; on Workers a shared store (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`) | trust `x-forwarded-for` without a proxy; rely on `MemoryStore` across isolates |
 | `clientIp({ trust, trustedHops? })`, `getClientIp(ctx)` | one trusted client IP for `logger`, `audit`, `captcha`, `ipAllow` | read `x-forwarded-for` yourself |
-| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore`/`KVSessionStore` in production; `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs |
+| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore` in production (its `touch` is atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
 | `csrf({ secret, session, origins })` | every cookie-authenticated app; register after `session` | skip it because the API "is JSON" |
 | `jwt({ secret, audience?, issuer? })`, `signJwt`, `verifyJwt` | secret of 32+ bytes from env; short `expiresInSec`; `kid` map for rotation | tokens without `exp`; secrets in code |
 | `apiKey({ prefix, lookup, scopes? })`, `generateApiKey`, `hashApiKey` | store only `hashApiKey(key)`; scopes per key | store or log the raw key |
@@ -507,8 +513,8 @@ export const app = createApp({
 | `helmet()` | always, at app level | turn headers off without a reason |
 | `bodyLimit({ maxBytes })`, `getRawBody(ctx)` | small limits on public routes | read unbounded bodies |
 | `timeout({ ms })`, `getSignal(ctx)` | pass `getSignal(ctx)` to `fetch` and database calls | long work without a signal |
-| `webhookSignature({ preset \| secret, header, store? })` | presets `github`, `stripe`, `asaas`; a `D1TtlStore` for dedup | parse the body before verifying; compare signatures with `===` |
-| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id` | `KVTtlStore` when races matter (use `D1TtlStore`) |
+| `webhookSignature({ preset \| secret, header, store? })` | presets `github`, `stripe`, `asaas`; a `D1TtlStore` for dedup (a repeat that is still running gets 503 + `Retry-After`, which providers retry; a failed attempt is released) | parse the body before verifying; compare signatures with `===`; answer 200 to a repeat that is still running |
+| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id`; `principal: false` only when sharing keys between callers is deliberate | `KVTtlStore` when races matter (use `D1TtlStore`); no `principal` on an authenticated route (callers would replay each other's responses; the route is tagged `idempotency-without-principal` and warns once) |
 | `captcha({ secret, production: true })` | sign-up and public forms; fails closed | `allowMissingSecretInDev` in production |
 | `audit({ sink, principal?, params? })` | trail of who touched which record (LGPD/GDPR); never logs bodies | log bodies "for audit" |
 | `errorReporter({ dsn })` | Sentry-compatible, redacted before sending | send raw errors with request data |
@@ -1220,6 +1226,29 @@ export const auth = createModule('/auth', { access: 'public' }).post('/login', {
 });
 ```
 
+Scope the acceptance to the fields it was written for, so a later `health` field reopens the finding instead of
+passing silently. The scope is `{ classes, fields }`, with the paths the report shows (`body.email`,
+`response.200.profile.diagnosis`); a field must match every dimension you list:
+
+```ts compile
+import { classify, createModule } from '@tupik/core';
+import { acceptAudit } from '@tupik/openapi';
+import * as s from '@tupik/schema/builders';
+
+const SignUp = classify(s.object({ email: s.string({ format: 'email', max: 254 }), name: s.string({ max: 80 }) }), { email: 'pii' });
+
+export const signUp = createModule('/sign-up', { access: 'public' }).post('/', {
+  tags: [acceptAudit('public-sensitive-data', 'sign-up needs the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+  schema: { body: SignUp },
+  handler: () => ({ ok: true }),
+});
+```
+
+Two rules want a decision in code, not an acceptance. `idempotency-without-principal` (warning on an authenticated
+route): pass `principal` to `idempotency()` so keys are per caller, or `principal: false` to say that sharing is
+deliberate. `response-not-shaped` (warning): a status whose schema has no field list is sent as is, so declare its
+fields with a JSON Schema or `classify(schema, classes, { fields })`. A route with no response schema is only a note.
+
 ## Other helpers from `@tupik/testing`
 
 - `createTestApp(app)`: `get`/`post`/`put`/`patch`/`delete`/`inject` through `app.fetch`, no socket.
@@ -1265,6 +1294,20 @@ const server = serveBun(app, { port: 3000 });
 const response = await fetch('http://localhost:3000/');
 console.log(await response.json()); // { runtime: 'bun' }
 server.stop();
+```
+
+## Lifecycle hooks
+
+`serveBun` returns the server synchronously and does not listen for signals, so the app's hooks are yours to call:
+
+```ts
+await app.start(); // onStartup
+const server = serveBun(app, { port: 3000 });
+process.once('SIGTERM', async () => {
+  await server.stop();
+  await app.stop(); // onShutdown
+  process.exit(0);
+});
 ```
 
 ## Key API
@@ -1332,13 +1375,19 @@ sends `retry: 3000` on connect no longer needs `reconnect.delayMs` to match.
 `streamSse` accepts CRLF, LF and a lone CR as line endings, and a CRLF split across two chunks counts as one break.
 
 `params` fills the `:name` and `*name` placeholders (a bare `*` takes the key `*`). A plain param is one encoded
-segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`, and so does
-a missing param. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
+segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`. A param with
+no value (missing, `undefined`, `null` or `''`, plain or wildcard) throws before any request is sent, with an error like
+`Missing route param: id (GET /users/:id): it is undefined. Pass a value for id in the params option.`, so no literal
+`:id` ever goes out. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
 
 Reconnect delays (`baseDelayMs`, `maxDelayMs`, `delayMs`, `maxAttempts`) must be numbers of 0 or more: NaN or a negative
 value throws a `RangeError` when the connection starts. Delays are at least 100 ms and at most the `setTimeout` maximum
 (`Infinity` is clamped). A listener that throws does not stop a reconnect: the error goes to
 `reportError`, or to `console.error` where it does not exist.
+
+WebSocket reconnects back off: each attempt doubles the delay from `baseDelayMs` up to `maxDelayMs`. The count starts over
+only after a connection has stayed open for 5 s. A server that accepts and closes at once therefore sees growing intervals,
+and `maxAttempts` counts those attempts too.
 
 ## Key API
 
@@ -1398,7 +1447,7 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 | Export | Purpose |
 | --- | --- |
 | `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
-| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `dev` |
+| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `middlewareFirst`, `errorFormat`, `dev`. `start()` and `stop()` run the `onStartup` and `onShutdown` hooks (`serve` of `@tupik/node` calls them) |
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
@@ -1414,6 +1463,56 @@ Without a `params` schema, `ctx.params` is a `Record<string, string>` read from 
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
 `schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
 such as Zod or Valibot) to get a validated `string`.
+
+## Request order
+
+1. Path parameters are decoded (400 `INVALID_PARAM`), then `onRequest` hooks run: app, then module.
+2. The body is read (413, 415, 400 for invalid JSON) and the input validated against the schemas (400).
+3. `preHandler` hooks: app, then module.
+4. App middleware (`app.use`), then module middleware.
+5. `access`: `authenticate` (401), `check` (403), `owner` (404).
+6. Handler, response shaping, `onSend` hooks: module, then app.
+
+A request refused in steps 1 and 2 therefore runs **no middleware**: its answer has no CORS header, no log line and
+does not count against a rate limit. That covers invalid query, params, headers and body, a wrong media type and a
+malformed path parameter, not only the 413. `createApp({ middlewareFirst: true })` moves the app middleware to right
+after the `onRequest` hooks, around everything else, so those answers pass through it:
+
+```ts
+const app = createApp({ middlewareFirst: true })
+  .use(cors({ origin: 'https://app.example' }))
+  .use(logger())
+  .use(rateLimit({ windowMs: 60_000, limit: 100, trust: 'cloudflare' }));
+```
+
+With the option on, app middleware sees the raw `ctx.query` and `ctx.headers`, `ctx.params` is empty when a parameter
+is malformed, and `ctx.body` is not read yet (`undefined`): a middleware that needs the body reads it from `ctx.req`,
+or goes in a module, where the order does not change. The default stays off, because the order is part of the contract.
+
+## Lifecycle
+
+`onStartup` hooks (app, then modules) and `onShutdown` hooks (in reverse) run through `app.start()` and `app.stop()`.
+
+| Runtime | Who calls them |
+| --- | --- |
+| `@tupik/node` `serve` | the driver: `start` before listening, `stop` after the drain on `SIGTERM`/`SIGINT` |
+| `@tupik/bun`, `@tupik/uws` | you: `await app.start()` before serving, `await app.stop()` after closing the server |
+| Workers and other edge runtimes | nobody: there is no shutdown event; open resources per request or lazily |
+
+Concurrent `start()` calls share one run, and a failed start can be retried. `stop()` runs every hook even when one
+fails; one failure rejects as it is, several as an `AggregateError`.
+
+## Error format
+
+| Error | Default body |
+| --- | --- |
+| Validation (`VALIDATION_ERROR`), `access` (`UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`), `ctx.fail` | RFC 9457 `application/problem+json` with `code` |
+| Unknown route, wrong method, 413, 415, invalid JSON, malformed parameter, `HttpError`, 500 | `application/json`: `{ code, message }` |
+
+`createApp({ errorFormat: 'problem' })` uses `application/problem+json` for all of them: `{ status, title, code }`, plus
+`details` of an `HttpError`. The drivers (`@tupik/node`, `@tupik/uws`) and the middleware that answer `{ code, message }`
+(`rateLimit`, `jwt`, `csrf`) follow it. `code` is the same in both formats: branch on it. The default does not change
+in 1.x, so existing clients keep working.
 
 ## Security notes
 
@@ -1466,6 +1565,14 @@ segment `*` (`settings.*.token`), and a secret under it is removed from every va
 Response shaping runs on values returned by the handler and on `ctx.json`; a hand-built `Response` or `ctx.stream`
 bypasses it. A status with no response schema is not stripped, but the `secret` fields of every schema of the route
 are still removed.
+
+Secret removal works on what is serialized: `toJSON` is resolved first, and a secret field that is a getter also removes
+the data it reads from the object's other fields, matched by name and by value. A copy of the secret under another name
+that no getter exposes cannot be recognized: declare a response schema so undeclared fields are cut.
+
+A schema whose fields cannot be read (no JSON Schema, no `schemaConverter`, no `fields` in `classify`) cuts nothing.
+`dev: true` warns about it at registration, and about a success status without a schema; `inspectRoutes` lists the
+statuses in `meta.unshaped`, which `tupik audit` reports as `response-not-shaped`.
 
 Response shaping (undeclared fields cut, `secret` fields removed), OpenAPI `x-data-class`, the audit, MCP, fuzzing
 and tracing all read the same marks. Limit: a path inside an opaque schema the walker cannot reach stays on that
@@ -1531,6 +1638,10 @@ cd my-api
 npm install
 npm run dev
 ```
+
+The next steps name the package manager that started the CLI: `pnpm create tupik` prints `pnpm install` and
+`pnpm run dev`, and npm is the default when the caller is unknown. The bun template always prints its bun commands.
+The generated files (this README, `AGENTS.md`) show npm commands, so they do not change with the caller.
 
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with four themes:
 
@@ -1740,6 +1851,11 @@ A failed queue message is logged with the error name and message id only, never 
 since those can carry personal data or tokens. Pass `onError(error, { queue, messageId, attempts })` to report it
 elsewhere (a throwing `onError` is logged by name and does not stop the batch). To handle the whole batch yourself, pass a function instead: `queue: (batch, env, ctx) => { ... }`.
 
+## Lifecycle hooks
+
+Edge runtimes have no startup or shutdown event, so the adapter never calls the app's `onStartup` and `onShutdown`
+hooks. Open what a request needs in the request, or lazily on first use.
+
 ## Key API
 
 | Export | Purpose |
@@ -1773,7 +1889,7 @@ npm install @tupik/env
 
 ## Node, Bun
 
-Validate before `serve`: a bad environment throws one `EnvError` listing every problem (names only, never values).
+Validate before `serve`: a bad environment throws one `EnvError` listing every problem (names only, never values). Messages of schemas from other libraries are not shown, because they may quote the value they rejected: the issue names the variable and the schema's vendor instead.
 
 ```ts
 import { defineEnv, number, oneOf, secret, url } from '@tupik/env';
@@ -1979,7 +2095,7 @@ console.log(tracer.enabled, value); // false 42
 | --- | --- |
 | `createMemoryStorage({ now? })` | In-memory `Storage` (`get`/`set` with `ttlMs`/`delete`/`clear`/`keys`); writes also sweep expired entries |
 | `namespaced(storage, prefix)` | View over any `Storage` that stores keys as `prefix:key` |
-| `createLogger({ level?, base?, sink?, redact?, maskIp?, errorDetail?, now? })` | JSON-lines logger with `child(bindings)`; redacts `DEFAULT_REDACT_KEYS` at any depth and masks IPs by default. Keys match ignoring case, `-` and `_`, by the last segment of a dotted key (`api_key` also hides `apiKey`; `headers.cookie` is matched as `cookie`), and any key containing `authorization`, `token`, `secret`, `signature`, `passw`, `session`, `apikey`, `cookie`, `csrf` or `xsrf` is redacted too |
+| `createLogger({ level?, base?, sink?, redact?, maskIp?, errorDetail?, now? })` | JSON-lines logger with `child(bindings)`; redacts `DEFAULT_REDACT_KEYS` at any depth and masks IPs by default. Words `pwd`, `pin`, `cvv` and `otp` redact a key when they are a whole word of it (`userPin`, `otp_code`); `shipping` or `pinned` stay. The password of a `scheme://user:password@host` URL is replaced by `[redacted]` in every string and message. Keys match ignoring case, `-` and `_`, by the last segment of a dotted key (`api_key` also hides `apiKey`; `headers.cookie` is matched as `cookie`), and any key containing `authorization`, `token`, `secret`, `signature`, `passw`, `session`, `apikey`, `cookie`, `csrf` or `xsrf` is redacted too |
 | `maskIp(value)`, `DEFAULT_REDACT_KEYS`, `IP_LOG_KEYS` | IP masking (IPv4 /24, IPv6 /48), the default redaction list and the IP keys (an array under an IP key is masked per item, any other non-string value becomes `'[redacted]'`) |
 | `createRedactor({ redact?, maskIp?, errorDetail? })` | The logger's deep redaction as a function (single source, also inlined by `@tupik/middleware`) |
 | `createRuntimeTracer({ tracer?, attributes?, errorDetail? })` | `span(name, fn, { attributes, kind, links, context }?)` over any OTel-compatible tracer; `errorDetail: 'name'` keeps only `error.type` |
@@ -2085,6 +2201,10 @@ run(script); // tupik-lint-disable-line tupik/no-dynamic-code
 Without rule ids the comment silences every rule on that line (or file). Name the rule: a bare comment also hides
 the next finding somebody adds there.
 
+An id must be a rule id with the `tupik/` prefix. Any other token (`no-weak-crypto`, `tupik/no-such-rule`) silences
+nothing, and the comment is reported as `tupik/invalid-suppression` (error) in every output format, so the finding it
+meant to hide still shows. Other valid ids in the same comment still apply.
+
 ## How request data is followed
 
 Several rules ask the same question: does a value the client controls reach this call? The analysis follows, inside
@@ -2093,6 +2213,12 @@ one file, `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`, `ctx.cookies`, `
 names on `c`, `req`, `request` and `event`, and in browser code `location` and `document.referrer`. It goes through
 local variables (per function, so the same name elsewhere is not confused), templates, `+`, `??`/`||`, ternaries,
 string methods, `new URL(...)`, `JSON.stringify`, `decodeURIComponent` and path `join`/`resolve`.
+
+A variable holds every value it is given: its initializer, then each assignment, `+=` included. Request data written
+into it at any point reaches the uses of the variable (`let sql = 'SELECT ...'; sql += ctx.query.x; db.query(sql)`).
+A string built from variables is read through them, so a constant bound to a `const` and concatenated with request
+data is still reported, while a string made only of constants is not (`const dir = '/tmp'; exec('ls ' + dir)`).
+A reassignment does not clear an earlier request value: `let q = ctx.query.q; q = 'x'` is still followed as request data.
 
 It stops at:
 
@@ -2586,14 +2712,14 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 
 | Export | Purpose |
 | --- | --- |
-| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. Pass it to `csrf({ session })` |
-| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration) |
+| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back. Pass it to `csrf({ session })` |
+| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Store contracts](#store-contracts) |
 | `tenant<TTenant>(options: TenantOptions<TTenant>): TenantMiddleware<TTenant>`, `getTenantId(ctx)` | Workspace from header (`x-workspace-id`), subdomain or function; mandatory `verify(ctx, tenantId)` |
 | `clientIp(options: ClientIpOptions): MiddlewareHandler`, `getClientIp(ctx)` | One trusted client IP (same rules as `rateLimit`) for `logger`, `audit`, `captcha`, `ipAllow`, `rateLimit({ keyGenerator: getClientIp })` |
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
-| `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup; presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async |
+| `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async, `principal: false` shares keys on purpose |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
@@ -2607,6 +2733,68 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `maintenance(options: MaintenanceOptions): MiddlewareHandler` | 503 + `Retry-After`, with an `allow` rule |
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |
 | `ipAllow(options: IpAllowOptions): MiddlewareHandler` | IPv4/IPv6 CIDR allowlist over `clientIp()` |
+
+### Store contracts
+
+The session, webhook and idempotency middlewares keep their records in a store you pass in:
+
+- `MemorySessionStore` and `MemoryTtlStore`: one process (tests, a single Node or Bun instance).
+- `D1SessionStore` and `D1TtlStore`: atomic. The choice for production on Cloudflare Workers.
+- `KVSessionStore` and `KVTtlStore`: eventually consistent. See the limits below.
+
+A custom store implements the methods below (a sketch of the signatures, not a program):
+
+```text
+SessionStore
+  get(key, ctx?)                    live record, or undefined when absent or expired
+  set(key, record, ctx?)            create or replace
+  delete(key, ctx?)
+  deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
+  touch?(key, record, ctx?)         optional; see below
+
+TtlStore
+  get(key, ctx?)                    live value, or undefined
+  add(key, value, ttlMs, ctx?)      store only when absent or expired; true when stored; should be atomic
+  set(key, value, ttlMs, ctx?)
+  delete(key, ctx?)
+```
+
+Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
+
+**`touch` (optional).** It replaces the record of `key` only when that key holds a live record, returns whether it did,
+and never creates a record. The middleware uses it for sliding renewals, `update()` and `rotate()`, so a request that
+loaded a session before a logout or `revokeAll()` cannot bring it back. `update()` on a destroyed session drops the
+write; `rotate()` then issues no session. Neither touches the cookie, which may already be that of a new sign-in. A store without `touch` keeps working: the middleware
+reads with `get` and then writes with `set`, which leaves a short window where a logout from another request can be
+overwritten.
+
+Where `touch` is implemented:
+
+- `MemorySessionStore` and `D1SessionStore` (one conditional `UPDATE ... WHERE`): atomic.
+- `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
+  location. A request that started before a logout can still write the session back. The window is one KV round trip
+  per write, not the whole request. Use `D1SessionStore` when a logout must always win.
+- `rotate()` also writes a new key, so a logout that lands during the rotation is narrower but not closed in any store.
+
+### Webhook deliveries and idempotency keys
+
+With `webhookSignature({ store })`, the first attempt of a delivery id holds the id as pending for `pendingTtlMs`
+(default 5 minutes; keep it above the longest run of the handler):
+
+- A repeat while the first attempt runs answers `503` with `Retry-After: 5`. Providers retry on 5xx, while a 4xx can end
+  the delivery for good, so the answer is a 5xx and not a 409.
+- After a success, a repeat answers `200 { "duplicate": true }` for `dedupeTtlMs` (24 hours by default), without running
+  the handler.
+- A failed first attempt (a throw, or a 4xx or 5xx answer) releases the id, so the provider's retry runs the handler.
+- A first attempt that crashed releases the id once `pendingTtlMs` has passed. Entries written by earlier versions count
+  as done.
+
+`idempotency()` without `principal` shares its keys between all callers: a second caller who sends the same key and
+body gets the first caller's response. That is the documented behaviour, and it is safe only when the same key means
+the same operation for every caller. Otherwise pass `principal`, or `principal: false` to say that the sharing is
+deliberate. Routes behind an `idempotency()` without `principal` carry the route tag `idempotency-without-principal`
+(`IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG`), and an authenticated route logs one `console.warn` per route at the first request
+that uses a key. Nothing is required in 1.x. A future major will require `principal` or `principal: false`.
 
 ### Keying on the caller
 
@@ -2665,15 +2853,19 @@ Numeric options are checked when the middleware is created: `NaN`, `Infinity` or
 `RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
 `limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
 (`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `maxBytes`), `webhookSignature`
-(`toleranceSec`, `dedupeTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
+(`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
 
 ### Early answers and headers
 
-The core answers two cases before the middleware pipeline runs: a body over the app's `bodyLimit` option (413) and a
-body that fails the route's body schema (400). Those answers carry no header set by middlewares (CSP, CORS, `requestId`,
-`Vary`) and no line in `logger`. When the 413 must carry them, use `bodyLimit()` in the pipeline instead of the app option.
+By default the core refuses a request before any middleware runs when a path parameter is malformed (400), the body is
+over the app's `bodyLimit` (413), is not JSON on a route with a body schema (415) or is invalid JSON (400), or the
+query, params, headers or body fail their schema (400). Those answers carry no header set by middlewares (CSP, CORS,
+`requestId`, `Vary`), no line in `logger` and no hit in `rateLimit`. `createApp({ middlewareFirst: true })` runs the app
+middleware (`app.use`) before those steps, so they pass through it; see "Request order" in the `@tupik/core` README for
+what a middleware can read then. Module middleware keeps its place.
 
-New middlewares answer errors as RFC 9457 (`application/problem+json` with a `code` member).
+Errors are RFC 9457 (`application/problem+json` with a `code` member), except in `rateLimit`, `jwt` and `csrf`, which
+answer `{ code, message }` unless the app sets `errorFormat: 'problem'`.
 
 Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOptions`,
 `CompressOptions`, `HelmetOptions`, `RequestIdOptions`, `TimingOptions`, `CsrfOptions`,
@@ -2769,7 +2961,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 
 | Export | Purpose |
 | --- | --- |
-| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server; returns the `Server` |
+| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server once the app's `onStartup` hooks are done; returns the `Server` |
 | `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
@@ -2782,6 +2974,27 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
 
+## Lifecycle hooks
+
+`serve` runs the hooks of a Tupik app: `onStartup` before it listens, `onShutdown` after the drain on a signal.
+
+```ts
+const app = createApp()
+  .onStartup(() => pool.connect())
+  .onShutdown(() => pool.end());
+
+const server = serve(app, { port: 3000 }); // listens after pool.connect()
+```
+
+- Without `onStartup` hooks the server listens at once. If you already call `await app.start()` yourself, the hooks
+  run once.
+- A startup hook that fails keeps the server from listening and is emitted as its `'error'` event, like a port in use:
+  with no listener for it, the process ends with an error.
+- Every `onShutdown` hook runs, in reverse order, even when one fails; failures are logged. They get up to
+  `shutdownTimeout` of their own, after the drain.
+- With `workers`, each worker runs the hooks; there the primary bounds the drain and the hooks together.
+- `server.close()` from your own code, or `gracefulShutdown: false`, does not run `onShutdown`: call `await app.stop()`.
+
 ## Graceful shutdown
 
 On `SIGTERM` or `SIGINT`, `serve` stops accepting connections, lets the requests in flight finish and closes each
@@ -2790,7 +3003,7 @@ were busy). Open WebSockets get a 1001 close.
 
 - `shutdownTimeout` (ms, default 10 000) bounds the wait; what is still running after it is dropped. It must be a
   number `>= 0` (`Infinity` waits without a limit); `NaN` or a negative value throws a `RangeError` at startup.
-- When the servers of the process are drained, the process ends with the same signal, as it would without a listener,
+- When the servers of the process are drained and the `onShutdown` hooks ran, the process ends with the same signal, as it would without a listener,
   even if timers or connection pools are still open. If your code has its own listener for the signal, it decides when
   to exit and nothing is sent.
 - A second signal while draining ends the process at once.
@@ -2869,8 +3082,10 @@ The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is 
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), personal data in the query string (`sensitive-data-in-query`, error), public state-changing routes
-(`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and,
-with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
+(`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy,
+`idempotency()` without a `principal` (`idempotency-without-principal`, warning; a note on a public route), responses
+the core sends as is because their schema has no field list (`response-not-shaped`, warning; a note for a route with no
+response schema) and, with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
 `--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored.
 
 `tupik scan` runs one security gate over an app in one command: route audit (plus contract baseline with `--baseline`),
@@ -2906,9 +3121,40 @@ createModule('/auth').post('/sign-up', {
 });
 ```
 
-`tupik-contract snapshot|check` stays as a standalone bin. Snapshots record routes, methods, declared statuses,
-request schema presence, the access kind, auth level and data classes, and required body fields when the body schema
-exposes a JSON Schema. With a `security` resolver, a route that states no security records `[]`, and a route that
+Prefer a scope for `pii` and `health` findings. `acceptAudit(rule, reason, { classes, fields })` covers only the listed
+data classes and field paths, as the report names them (`body.email`, `query.page`, `response.200.profile.diagnosis`).
+A field is covered when it matches every dimension you list. When the route later gains a field outside the scope, the
+finding reopens at its original severity and names the field the acceptance does not cover:
+
+```ts
+tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+```
+
+Without a scope the acceptance covers the whole finding, including fields added later. It stays a note, so a `health`
+field added next year does not fail the audit. The scope is written into the route tag as
+`audit-accept:<rule>;classes:<...>;fields:<...>=<reason>`; a hand-written tag with a malformed scope is ignored, and the
+finding says so. Scopes apply to `public-sensitive-data`, `sensitive-data` and `sensitive-data-in-query`; other rules
+take no scope (`acceptAudit` throws). The JSON report has `acceptedScope`, the text report prints it after `accepted:`,
+and SARIF puts it in the suppression justification.
+
+`tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
+statuses, request schema presence, the access kind, auth level and data classes. When a schema exposes a JSON Schema
+they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
+paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
+
+| Change | Request slot | Response slot |
+| --- | --- | --- |
+| required field added | breaking | compatible |
+| required field removed | compatible | warning |
+| field removed | compatible | breaking |
+| field added | compatible | compatible |
+| enum value removed | breaking | compatible |
+| enum value added | compatible | warning |
+| enum constraint added / removed | breaking / compatible | compatible / warning |
+
+Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
+report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
+comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
 before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
 
@@ -2934,7 +3180,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
 | `buildScanReport` / `formatScanText` / `scanToSarif` / `parseLintResult` | Unified scan report over audit, lint and data map |
-| `acceptAudit(rule, reason)` | Route tag that accepts one audit finding, with the reason shown in every report format |
+| `acceptAudit(rule, reason, scope?)` | Route tag that accepts one audit finding, with the reason shown in every report format; `scope` (`classes`, `fields`) limits it for `pii`/`health` findings |
 | `buildDataMap(app, config)` / `formatDataMapMarkdown` / `parseDataMapConfig` | Personal data map |
 | `defineSubjectRequests({ export, erase })` | Export/erase routes for data subject requests |
 | `@tupik/openapi/cli`: `runTupikCli(argv)`, `runContractCli(argv)` | Programmatic CLIs |
@@ -3475,8 +3721,15 @@ hydrateIslands(import.meta.glob('./islands/*.tsx'));
   and a call on the server do nothing too. A malformed DSN throws a `TypeError` that names the expected format.
 - Each event is one `POST` to `<host>/api/<projectId>/store/?sentry_key=<key>`, sent without credentials, with the
   address of the page, the message and `tags.source`; the stack goes as the string the browser gave, in
-  `extra.stacktrace`. No cookies, headers or DOM content are read. An address or a message may still hold personal
-  data: whether to report from a page is your call.
+  `extra.stacktrace`. No cookies, headers, referrer or DOM content are read.
+- **Query and fragment are removed.** Every address in the event loses its fragment and its query string: the page
+  address in `request.url`, and the URLs inside `message` and `extra.stacktrace` (a `?token=` in a `fetch` error, a
+  frame of a script). The line and column of a stack frame stay. The fragment is never sent, because a token often
+  sits there (`#access_token=`). `reportErrors({ dsn, includeQuery: true })` keeps the query, still without the
+  fragment; use it only when the query holds nothing private.
+- **Paths are sent as they are.** A path can carry data too (`/users/ana@example.com`, `/reset/<token>`), and a message
+  may quote text from the page. Keep such values out of the URL, or stop reporting from that page. Whether to report
+  from a page at all is your call.
 - A failed request is dropped, without a retry, and never breaks the page. The same message from the same source
   within two seconds is sent once. `endpoint` replaces the base address (a relay or a self-hosted collector), and
   the returned function removes the two listeners.
@@ -3824,6 +4077,15 @@ One option covers both sides, from the same list:
 `_headers` only reaches the files the host serves itself; it does not touch what the app renders dynamically. The app
 headers cover that part, so one option keeps the two in step. Like `_redirects`, the file is written by the static
 build, which runs when `prerender` is on (the default for `node`).
+
+On Node, `withStatic` is the host for the files, and it uses the same list. Without a `headers` option it reads the
+`_headers` file the build wrote in `dir` and sends its header blocks with every file it answers (HTML, assets, the
+speculation rules). With `withStatic(app, { dir, headers })` it uses that object instead, validated the same way; `{}`
+sends none. The app's own responses are never changed by `withStatic`.
+
+Limits: the package makes no per-page nonces or hashes. Its own output runs under `script-src 'self'`, except the
+inline speculation rules (see `prefetchRules: 'header'`). A head script you write inline (`head.scripts`) needs a
+hash or `'unsafe-inline'` in the policy yourself.
 
 Names must be HTTP tokens (`Content-Security-Policy`, not `Content Security Policy`), and values may not contain line
 breaks or control characters: `createPages` throws a clear error for either, so a value cannot inject a header.
@@ -4623,8 +4885,16 @@ import app from './dist/server/server.mjs';
 serve(withStatic(app, { dir: 'dist/client' /*, prefix? */ }), { port: 3000 });
 ```
 
-`withStatic(app, { dir, prefix? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
+`withStatic(app, { dir, prefix?, headers? })` serves files from `dir` (e.g. `dist/client`) and falls back to `app.fetch`. A prerendered
 `/about` is served from `about.html` or `about/index.html`, whichever the build wrote.
+
+- **Headers.** Each file carries the security headers of the static build (see [Security headers](#security-headers)).
+- **Validators.** Each file has a strong `ETag`: the SHA-256 of its bytes, cut to 128 bits, cached per path, size and
+  modification time. A `GET` or `HEAD` whose `If-None-Match` lists that tag (weak comparison, a list, or `*`) gets
+  `304 Not Modified` with no body. The 304 keeps the `ETag`, `Cache-Control`, `Vary: accept-encoding` and the security
+  headers. `withStatic` does not encode files or serve byte ranges, so one tag covers the only representation.
+- **Cache.** Files under `/assets/` are `immutable`; the rest are `no-cache`, so a browser revalidates them and a
+  changed page is sent again with a new tag.
 
 ### Cloudflare Pages
 
@@ -4675,7 +4945,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
-| `withStatic(app, { dir, prefix? })` (`@tupik/pages/node`) | Node static + app fallback. |
+| `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
@@ -5303,9 +5573,18 @@ npm install @tupik/ui
 ```
 
 ```js
-import '@tupik/ui/css';   // dist/ui.css
+import '@tupik/ui/css';   // dist/ui.css: everything
 import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
-import '@tupik/ui/js';    // dist/ui.js (optional behaviors)
+import '@tupik/ui/js';    // dist/ui.min.js (optional behaviors)
+```
+
+A page that uses only some components can load the groups it needs instead of the whole file (see [CSS entries](#css-entries)):
+
+```js
+import '@tupik/ui/css/base';    // tokens, reset, layout: always first
+import '@tupik/ui/css/actions'; // buttons, badges, alerts, cards
+import '@tupik/ui/css/forms';   // fields, checkboxes, switches, upload
+import '@tupik/ui/js';          // behaviors
 ```
 
 Via a plain `<link>` (no build step):
@@ -5334,7 +5613,32 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+
+### CSS entries
+
+Each group is also a subpath: `@tupik/ui/css/<group>` (readable) and `@tupik/ui/css/<group>/min` (minified). Every entry declares the cascade layers in the same order (`tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities`), so the order of your imports never changes which layer wins. Together the groups hold the same rules as `./css`.
+
+Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, measured on the build of this version:
+
+| Entry | Holds | gzip |
+| --- | --- | --- |
+| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 kB |
+| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
+| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `picks` (rating, chips), `upload` | 4.1 kB |
+| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `app-shell` | 2.8 kB |
+| `css/overlays` | `modal` (dialog, drawer, popover), `feedback` (toast, skeleton, progress) | 1.9 kB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks) | 3.1 kB |
+| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
+| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
+| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
+| `./css` (all of it) | everything above | 34.2 kB |
+
+A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 14 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
+
+The script: `dist/ui.min.js` is 8.6 kB gzip (the readable `ui.js` is 13.9 kB gzip). Minifying removes whitespace and comments and keeps the licence comment; identifiers are not renamed, so nothing the script defines changes name.
+
+The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
 ## Manifest
 
@@ -5454,7 +5758,7 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 ## Build and test
 
 ```bash
-pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, classes.txt, manifest.json
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, css/<group>(.min).css, classes.txt, manifest.json
 pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
 pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
 ```
@@ -6079,6 +6383,11 @@ rounds on the same machine (2026-12-02):
 | `onError` | logs the error name | Unexpected failures (the client gets a generic 500) |
 | `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS routes next to the Tupik app |
 | `webSocket` | `true` | `upgradeWebSocket` through the app on `ws('/*')`; `{ maxPayloadLength }` sets the uWS ceiling (16 MiB); `false` turns it off |
+
+## Lifecycle hooks
+
+`serveUws` returns the server synchronously and does not listen for signals: call `await app.start()` (`onStartup`)
+before it, and `await app.stop()` (`onShutdown`) after `server.close()`.
 
 ## Several cores
 

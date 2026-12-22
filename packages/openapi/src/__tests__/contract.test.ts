@@ -61,7 +61,7 @@ describe('snapshotContract', () => {
     const app = createApp();
     app.register(createModule('/users').access('public').get('/:id', { handler: (ctx) => ctx.text('ok') }));
     const snap = snapshotContract(app);
-    expect(snap.version).toBe(1);
+    expect(snap.version).toBe(2);
     expect(snap.generatedWith).toBe('@tupik/openapi');
     expect(snap.routes).toEqual([
       {
@@ -239,7 +239,7 @@ describe('runContractCli', () => {
   });
 
   it('invalid baseline returns 3 with an error: prefix', async () => {
-    const h = harness({ './app.js': { default: v1 } }, { 'base.json': JSON.stringify({ version: 2, routes: [] }), 'bad.json': '{nope' });
+    const h = harness({ './app.js': { default: v1 } }, { 'base.json': JSON.stringify({ version: 3, routes: [] }), 'bad.json': '{nope' });
     expect(await runContractCli(['check', './app.js', '--baseline', 'base.json'], h.deps)).toBe(3);
     expect(h.lines).toHaveLength(1);
     expect(h.lines[0]).toMatch(/^error: invalid baseline/);

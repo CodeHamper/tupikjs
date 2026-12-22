@@ -15,9 +15,18 @@ npm install @tupik/ui
 ```
 
 ```js
-import '@tupik/ui/css';   // dist/ui.css
+import '@tupik/ui/css';   // dist/ui.css: everything
 import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
-import '@tupik/ui/js';    // dist/ui.js (optional behaviors)
+import '@tupik/ui/js';    // dist/ui.min.js (optional behaviors)
+```
+
+A page that uses only some components can load the groups it needs instead of the whole file (see [CSS entries](#css-entries)):
+
+```js
+import '@tupik/ui/css/base';    // tokens, reset, layout: always first
+import '@tupik/ui/css/actions'; // buttons, badges, alerts, cards
+import '@tupik/ui/css/forms';   // fields, checkboxes, switches, upload
+import '@tupik/ui/js';          // behaviors
 ```
 
 Via a plain `<link>` (no build step):
@@ -46,7 +55,32 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+
+### CSS entries
+
+Each group is also a subpath: `@tupik/ui/css/<group>` (readable) and `@tupik/ui/css/<group>/min` (minified). Every entry declares the cascade layers in the same order (`tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities`), so the order of your imports never changes which layer wins. Together the groups hold the same rules as `./css`.
+
+Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, measured on the build of this version:
+
+| Entry | Holds | gzip |
+| --- | --- | --- |
+| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 kB |
+| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
+| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `picks` (rating, chips), `upload` | 4.1 kB |
+| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `app-shell` | 2.8 kB |
+| `css/overlays` | `modal` (dialog, drawer, popover), `feedback` (toast, skeleton, progress) | 1.9 kB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks) | 3.1 kB |
+| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
+| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
+| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
+| `./css` (all of it) | everything above | 34.2 kB |
+
+A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 14 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
+
+The script: `dist/ui.min.js` is 8.6 kB gzip (the readable `ui.js` is 13.9 kB gzip). Minifying removes whitespace and comments and keeps the licence comment; identifiers are not renamed, so nothing the script defines changes name.
+
+The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
 ## Manifest
 
@@ -166,7 +200,7 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 ## Build and test
 
 ```bash
-pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, classes.txt, manifest.json
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, css/<group>(.min).css, classes.txt, manifest.json
 pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
 pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
 ```

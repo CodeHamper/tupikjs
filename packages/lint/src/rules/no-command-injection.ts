@@ -3,6 +3,7 @@ import { isCall, memberPath, propertyOf, stringValue, unwrap, walk } from '../as
 import { moduleImports } from '../imports.js';
 import { createTaint } from '../taint.js';
 import type { Taint } from '../taint.js';
+
 import type { RuleDefinition } from '../types.js';
 
 const MODULES = new Set(['child_process', 'node:child_process']);
@@ -12,12 +13,9 @@ const SHELL_CALLS = new Set(['exec', 'execSync']);
 const SPAWN_CALLS = new Set(['spawn', 'spawnSync', 'execFile', 'execFileSync']);
 const SHELLS = /^(.*\/)?(sh|bash|zsh|dash|ksh|cmd|cmd\.exe|powershell|pwsh)$/i;
 
-/** A string the code wrote, directly or through a `const`. */
+/** A string the code wrote: literal text, or a `const`/`let` whose every value is such text (`+=` included). */
 function isStatic(node: Node | undefined, ancestors: readonly Node[], taint: Taint): boolean {
-  if (!node) return true;
-  if (stringValue(node) !== undefined) return true;
-  const init = taint.initOf(node, ancestors);
-  return init !== undefined && stringValue(init) !== undefined;
+  return !node || taint.isConstantText(node, ancestors);
 }
 
 function elementsOf(node: Node | undefined): Node[] | undefined {

@@ -22,9 +22,34 @@ export type ErrorHook<TDeps extends Record<string, unknown>> = (
   ctx: TupikContext<TDeps, Record<string, unknown>>,
 ) => Response | void | Promise<Response | void>;
 
+async function firstResponse<TDeps extends Record<string, unknown>>(
+  hooks: readonly RequestHook<TDeps>[],
+  ctx: TupikContext<TDeps, Record<string, unknown>>,
+): Promise<Response | undefined> {
+  for (const hook of hooks) {
+    const response = await hook(ctx);
+    if (response instanceof Response) return response;
+  }
+  return undefined;
+}
+
+/** Runs every task in order. One failure rejects as it is; several reject with one flat `AggregateError`. */
+export async function runAll(tasks: readonly (() => void | Promise<void>)[]): Promise<void> {
+  const errors: unknown[] = [];
+  for (const task of tasks) {
+    try {
+      await task();
+    } catch (error) {
+      errors.push(...(error instanceof AggregateError ? (error.errors as unknown[]) : [error]));
+    }
+  }
+  if (errors.length > 0) throw errors.length > 1 ? new AggregateError(errors, 'shutdown hooks failed') : errors[0];
+}
+
 /**
  * Deterministic hook registry. Startup and request hooks run in registration
- * order; shutdown runs in reverse so resources unwind like a stack.
+ * order; shutdown runs in reverse so resources unwind like a stack, and a
+ * failing shutdown hook does not keep the others from running.
  */
 export class Lifecycle<TDeps extends Record<string, unknown> = Record<string, unknown>> {
   readonly #startup: StartupHook<TDeps>[] = [];
@@ -95,35 +120,30 @@ export class Lifecycle<TDeps extends Record<string, unknown> = Record<string, un
     return this;
   }
 
+  /** True when at least one `onStartup` hook is registered (a driver without one listens at once). */
+  get hasStartup(): boolean {
+    return this.#startup.length > 0;
+  }
+
   async runStartup(deps: TDeps): Promise<void> {
     for (const hook of this.#startup) {
       await hook(deps);
     }
   }
 
-  async runShutdown(deps: TDeps): Promise<void> {
-    for (let index = this.#shutdown.length - 1; index >= 0; index -= 1) {
-      const hook = this.#shutdown[index];
-      if (hook) await hook(deps);
-    }
+  /** Runs every hook, even after one fails, then rejects with what failed (see `runAll`). */
+  runShutdown(deps: TDeps): Promise<void> {
+    return runAll(this.#shutdown.map((hook) => () => hook(deps)).reverse());
   }
 
   /** Runs hooks in order; resolves with the first `Response` a hook returns. */
-  async runRequest(ctx: TupikContext<TDeps, Record<string, unknown>>): Promise<Response | undefined> {
-    for (const hook of this.#request) {
-      const response = await hook(ctx);
-      if (response instanceof Response) return response;
-    }
-    return undefined;
+  runRequest(ctx: TupikContext<TDeps, Record<string, unknown>>): Promise<Response | undefined> {
+    return firstResponse(this.#request, ctx);
   }
 
   /** Runs hooks in order; resolves with the first `Response` a hook returns. */
-  async runPreHandler(ctx: TupikContext<TDeps, Record<string, unknown>>): Promise<Response | undefined> {
-    for (const hook of this.#preHandler) {
-      const response = await hook(ctx);
-      if (response instanceof Response) return response;
-    }
-    return undefined;
+  runPreHandler(ctx: TupikContext<TDeps, Record<string, unknown>>): Promise<Response | undefined> {
+    return firstResponse(this.#preHandler, ctx);
   }
 
   async runSend(

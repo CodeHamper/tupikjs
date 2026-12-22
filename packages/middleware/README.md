@@ -81,14 +81,14 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 
 | Export | Purpose |
 | --- | --- |
-| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. Pass it to `csrf({ session })` |
-| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration) |
+| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back. Pass it to `csrf({ session })` |
+| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Store contracts](#store-contracts) |
 | `tenant<TTenant>(options: TenantOptions<TTenant>): TenantMiddleware<TTenant>`, `getTenantId(ctx)` | Workspace from header (`x-workspace-id`), subdomain or function; mandatory `verify(ctx, tenantId)` |
 | `clientIp(options: ClientIpOptions): MiddlewareHandler`, `getClientIp(ctx)` | One trusted client IP (same rules as `rateLimit`) for `logger`, `audit`, `captcha`, `ipAllow`, `rateLimit({ keyGenerator: getClientIp })` |
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
-| `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup; presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async |
+| `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async, `principal: false` shares keys on purpose |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
@@ -102,6 +102,68 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `maintenance(options: MaintenanceOptions): MiddlewareHandler` | 503 + `Retry-After`, with an `allow` rule |
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |
 | `ipAllow(options: IpAllowOptions): MiddlewareHandler` | IPv4/IPv6 CIDR allowlist over `clientIp()` |
+
+### Store contracts
+
+The session, webhook and idempotency middlewares keep their records in a store you pass in:
+
+- `MemorySessionStore` and `MemoryTtlStore`: one process (tests, a single Node or Bun instance).
+- `D1SessionStore` and `D1TtlStore`: atomic. The choice for production on Cloudflare Workers.
+- `KVSessionStore` and `KVTtlStore`: eventually consistent. See the limits below.
+
+A custom store implements the methods below (a sketch of the signatures, not a program):
+
+```text
+SessionStore
+  get(key, ctx?)                    live record, or undefined when absent or expired
+  set(key, record, ctx?)            create or replace
+  delete(key, ctx?)
+  deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
+  touch?(key, record, ctx?)         optional; see below
+
+TtlStore
+  get(key, ctx?)                    live value, or undefined
+  add(key, value, ttlMs, ctx?)      store only when absent or expired; true when stored; should be atomic
+  set(key, value, ttlMs, ctx?)
+  delete(key, ctx?)
+```
+
+Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
+
+**`touch` (optional).** It replaces the record of `key` only when that key holds a live record, returns whether it did,
+and never creates a record. The middleware uses it for sliding renewals, `update()` and `rotate()`, so a request that
+loaded a session before a logout or `revokeAll()` cannot bring it back. `update()` on a destroyed session drops the
+write; `rotate()` then issues no session. Neither touches the cookie, which may already be that of a new sign-in. A store without `touch` keeps working: the middleware
+reads with `get` and then writes with `set`, which leaves a short window where a logout from another request can be
+overwritten.
+
+Where `touch` is implemented:
+
+- `MemorySessionStore` and `D1SessionStore` (one conditional `UPDATE ... WHERE`): atomic.
+- `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
+  location. A request that started before a logout can still write the session back. The window is one KV round trip
+  per write, not the whole request. Use `D1SessionStore` when a logout must always win.
+- `rotate()` also writes a new key, so a logout that lands during the rotation is narrower but not closed in any store.
+
+### Webhook deliveries and idempotency keys
+
+With `webhookSignature({ store })`, the first attempt of a delivery id holds the id as pending for `pendingTtlMs`
+(default 5 minutes; keep it above the longest run of the handler):
+
+- A repeat while the first attempt runs answers `503` with `Retry-After: 5`. Providers retry on 5xx, while a 4xx can end
+  the delivery for good, so the answer is a 5xx and not a 409.
+- After a success, a repeat answers `200 { "duplicate": true }` for `dedupeTtlMs` (24 hours by default), without running
+  the handler.
+- A failed first attempt (a throw, or a 4xx or 5xx answer) releases the id, so the provider's retry runs the handler.
+- A first attempt that crashed releases the id once `pendingTtlMs` has passed. Entries written by earlier versions count
+  as done.
+
+`idempotency()` without `principal` shares its keys between all callers: a second caller who sends the same key and
+body gets the first caller's response. That is the documented behaviour, and it is safe only when the same key means
+the same operation for every caller. Otherwise pass `principal`, or `principal: false` to say that the sharing is
+deliberate. Routes behind an `idempotency()` without `principal` carry the route tag `idempotency-without-principal`
+(`IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG`), and an authenticated route logs one `console.warn` per route at the first request
+that uses a key. Nothing is required in 1.x. A future major will require `principal` or `principal: false`.
 
 ### Keying on the caller
 
@@ -160,15 +222,19 @@ Numeric options are checked when the middleware is created: `NaN`, `Infinity` or
 `RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
 `limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
 (`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `maxBytes`), `webhookSignature`
-(`toleranceSec`, `dedupeTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
+(`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
 
 ### Early answers and headers
 
-The core answers two cases before the middleware pipeline runs: a body over the app's `bodyLimit` option (413) and a
-body that fails the route's body schema (400). Those answers carry no header set by middlewares (CSP, CORS, `requestId`,
-`Vary`) and no line in `logger`. When the 413 must carry them, use `bodyLimit()` in the pipeline instead of the app option.
+By default the core refuses a request before any middleware runs when a path parameter is malformed (400), the body is
+over the app's `bodyLimit` (413), is not JSON on a route with a body schema (415) or is invalid JSON (400), or the
+query, params, headers or body fail their schema (400). Those answers carry no header set by middlewares (CSP, CORS,
+`requestId`, `Vary`), no line in `logger` and no hit in `rateLimit`. `createApp({ middlewareFirst: true })` runs the app
+middleware (`app.use`) before those steps, so they pass through it; see "Request order" in the `@tupik/core` README for
+what a middleware can read then. Module middleware keeps its place.
 
-New middlewares answer errors as RFC 9457 (`application/problem+json` with a `code` member).
+Errors are RFC 9457 (`application/problem+json` with a `code` member), except in `rateLimit`, `jwt` and `csrf`, which
+answer `{ code, message }` unless the app sets `errorFormat: 'problem'`.
 
 Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOptions`,
 `CompressOptions`, `HelmetOptions`, `RequestIdOptions`, `TimingOptions`, `CsrfOptions`,

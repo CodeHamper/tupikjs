@@ -35,6 +35,10 @@ npm install
 npm run dev
 ```
 
+The next steps name the package manager that started the CLI: `pnpm create tupik` prints `pnpm install` and
+`pnpm run dev`, and npm is the default when the caller is unknown. The bun template always prints its bun commands.
+The generated files (this README, `AGENTS.md`) show npm commands, so they do not change with the caller.
+
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with four themes:
 
 | Theme | What it is |

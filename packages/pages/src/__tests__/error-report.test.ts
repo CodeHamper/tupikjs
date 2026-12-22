@@ -131,7 +131,7 @@ describe('reportErrors', () => {
       level: 'error',
       message: 'Uncaught RangeError: boom',
       exception: { values: [{ type: 'RangeError', value: 'Uncaught RangeError: boom' }] },
-      request: { url: PAGE },
+      request: { url: 'https://site.example.test/docs/' },
       tags: { source: 'window.onerror' },
       extra: { stacktrace: error.stack },
     });
@@ -165,7 +165,7 @@ describe('reportErrors', () => {
       message: 'no such thing',
       level: 'error',
       exception: { values: [{ type: 'TypeError', value: 'no such thing' }] },
-      request: { url: PAGE },
+      request: { url: 'https://site.example.test/docs/' },
       tags: { source: 'unhandledrejection' },
       extra: { stacktrace: reason.stack },
     });
@@ -276,5 +276,89 @@ describe('reportErrors', () => {
     const detach = reportErrors({ dsn: DSN });
     expect(() => detach()).not.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('reportErrors and URLs in the event', () => {
+  const SECRET_PAGE = 'https://site.example.test/reset?token=SECRET#access_token=SECRET';
+
+  function setupAt(href: string) {
+    const env = setup();
+    env.win.location.href = href;
+    return env;
+  }
+
+  it('sends the address without its query and fragment by default', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN });
+    win.dispatch('error', { message: 'x' });
+    expect(sent()[0]?.body).toMatchObject({ request: { url: 'https://site.example.test/reset' } });
+  });
+
+  it('never sends the SECRET of a query or a fragment anywhere in the payload', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN });
+    const error = new TypeError('fetch failed at https://api.example.test/v1/me?token=SECRET#access_token=SECRET');
+    error.stack = [
+      'TypeError: fetch failed',
+      '    at load (https://site.example.test/assets/app.js?token=SECRET#access_token=SECRET:10:5)',
+      '    at go (https://site.example.test/assets/app.js:12:3)',
+    ].join('\n');
+    win.dispatch('error', { message: 'Uncaught TypeError: fetch failed at https://site.example.test/hook?token=SECRET', error });
+    win.dispatch('unhandledrejection', { reason: error });
+
+    const calls = sent();
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(JSON.stringify(call.body)).not.toContain('SECRET');
+      expect(call.url).not.toContain('SECRET');
+    }
+  });
+
+  it('keeps the line and column of a stack frame after its query is removed', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN });
+    const error = new Error('x');
+    error.stack = 'Error: x\n    at f (https://site.example.test/assets/app.js?v=SECRET:10:5)';
+    win.dispatch('error', { message: 'x', error });
+    expect(sent()[0]?.body).toMatchObject({ extra: { stacktrace: 'Error: x\n    at f (https://site.example.test/assets/app.js:10:5)' } });
+  });
+
+  it('removes a relative address with a query from the message', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN });
+    win.dispatch('error', { message: 'Failed to load /api/session?token=SECRET#x' });
+    expect(sent()[0]?.body).toMatchObject({ message: 'Failed to load /api/session' });
+  });
+
+  it('keeps the query of the address and of the text with includeQuery, and still drops the fragment', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN, includeQuery: true });
+    const error = new Error('at https://site.example.test/reset?step=2#access_token=SECRET');
+    win.dispatch('error', { message: 'at https://site.example.test/reset?step=2#access_token=SECRET', error });
+    const body = sent()[0]?.body;
+    expect(body).toMatchObject({ request: { url: 'https://site.example.test/reset?token=SECRET' }, message: 'at https://site.example.test/reset?step=2' });
+    expect(JSON.stringify(body)).not.toContain('access_token');
+  });
+
+  it('sends a page address without a query or fragment unchanged', () => {
+    const { win, sent } = setupAt('https://site.example.test/docs/');
+    reportErrors({ dsn: DSN });
+    win.dispatch('error', { message: 'x' });
+    expect(sent()[0]?.body).toMatchObject({ request: { url: 'https://site.example.test/docs/' } });
+  });
+
+  it('keeps a message without any address unchanged', () => {
+    const { win, sent } = setupAt(SECRET_PAGE);
+    reportErrors({ dsn: DSN });
+    win.dispatch('error', { message: 'Unexpected token } in JSON at position 4' });
+    expect(sent()[0]?.body).toMatchObject({ message: 'Unexpected token } in JSON at position 4' });
+  });
+
+  it('drops the query and fragment of the collector address given as endpoint', () => {
+    const { win, sent } = setup();
+    reportErrors({ dsn: DSN, endpoint: 'https://relay.example.test/base?token=SECRET#access_token=SECRET' });
+    win.dispatch('error', { message: 'x' });
+    expect(sent()[0]?.url).toBe('https://relay.example.test/base/api/42/store/?sentry_key=abc123');
   });
 });

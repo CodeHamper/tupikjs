@@ -162,7 +162,7 @@
   flex-shrink: 0;
   width: 2.25rem;
   height: 1.25rem;
-  background: var(--tk-surface-3);
+  background: var(--tk-border-strong);
   border-radius: var(--tk-radius-full);
   cursor: pointer;
   transition: background-color var(--tk-duration) var(--tk-ease-out);

@@ -33,6 +33,8 @@ export interface CliIO {
   readonly input: NodeJS.ReadableStream;
   readonly stdout: Writable;
   readonly stderr: Writable;
+  /** The environment of the caller; `npm_config_user_agent` names the package manager that started the CLI. */
+  readonly env?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface CliOptions {
@@ -259,13 +261,27 @@ export function scaffoldFiles(
       : renderTemplate(template, name);
 }
 
-/** The line the CLI prints after writing a scaffold, with the next steps for its template. */
+export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
+
+const PACKAGE_MANAGERS: readonly PackageManager[] = ['npm', 'pnpm', 'yarn', 'bun'];
+
+/**
+ * The package manager that started the CLI, from the name at the start of `npm_config_user_agent`
+ * (`pnpm/10.34.9 npm/? node/v22.12.0 linux x64`). npm when the agent is missing or not one of the four.
+ */
+export function detectPackageManager(userAgent: string | undefined): PackageManager {
+  const name = /^([a-z]+)\//.exec((userAgent ?? '').trim())?.[1];
+  return PACKAGE_MANAGERS.find((manager) => manager === name) ?? 'npm';
+}
+
+/** The line the CLI prints after writing a scaffold, with the next steps for its template. `packageManager` names the commands. */
 export function createdMessage(
   example: ExampleName | undefined,
   template: TemplateChoice,
   from: MigrationSource | undefined,
   theme: PagesTheme | undefined,
   shown: string,
+  packageManager: PackageManager = 'npm',
 ): string {
   return (
     'Created ' +
@@ -280,7 +296,8 @@ export function createdMessage(
     '\n\nNext steps:\n  cd ' +
     shown +
     '\n  ' +
-    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : 'npm install\n  npm run dev') +
+    // The bun template runs `src/index.ts` with Bun, so it keeps its bun commands whatever started the CLI.
+    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : packageManager + ' install\n  ' + packageManager + ' run dev') +
     '\n' +
     (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : '')
   );
@@ -318,7 +335,7 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
     }
 
     const shown = relative(io.cwd, target) || '.';
-    io.stdout.write(createdMessage(example, template, from, theme, shown));
+    io.stdout.write(createdMessage(example, template, from, theme, shown, detectPackageManager(io.env?.npm_config_user_agent)));
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

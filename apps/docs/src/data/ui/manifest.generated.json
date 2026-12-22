@@ -751,8 +751,7 @@
     {
       "name": "--tk-border-strong",
       "kind": "theme",
-      "value": "var(--tk-neutral-500)",
-      "dark": "oklch(1 0 0 / 0.15)"
+      "value": "var(--tk-neutral-500)"
     },
     {
       "name": "--tk-fg",
@@ -769,26 +768,26 @@
     {
       "name": "--tk-fg-subtle",
       "kind": "theme",
-      "value": "var(--tk-neutral-500)",
-      "dark": "color-mix(in oklch, var(--tk-neutral-400) 40%, var(--tk-neutral-500))"
+      "value": "color-mix(in oklch, var(--tk-neutral-500) 70%, var(--tk-neutral-600))",
+      "dark": "color-mix(in oklch, var(--tk-neutral-400) 55%, var(--tk-neutral-500))"
     },
     {
       "name": "--tk-primary",
       "kind": "theme",
       "value": "var(--tk-brand-700)",
-      "dark": "var(--tk-brand-500)"
+      "dark": "var(--tk-brand-400)"
     },
     {
       "name": "--tk-primary-hover",
       "kind": "theme",
       "value": "var(--tk-brand-800)",
-      "dark": "var(--tk-brand-400)"
+      "dark": "var(--tk-brand-300)"
     },
     {
       "name": "--tk-primary-soft",
       "kind": "theme",
       "value": "var(--tk-brand-50)",
-      "dark": "color-mix(in oklch, var(--tk-brand-500) 16%, transparent)"
+      "dark": "color-mix(in oklch, var(--tk-brand-400) 16%, transparent)"
     },
     {
       "name": "--tk-primary-soft-fg",
@@ -799,12 +798,19 @@
     {
       "name": "--tk-on-primary",
       "kind": "theme",
-      "value": "oklch(1 0 0)"
+      "value": "oklch(1 0 0)",
+      "dark": "var(--tk-neutral-950)"
+    },
+    {
+      "name": "--tk-on-danger",
+      "kind": "theme",
+      "value": "oklch(1 0 0)",
+      "dark": "var(--tk-neutral-950)"
     },
     {
       "name": "--tk-ring",
       "kind": "theme",
-      "value": "var(--tk-brand-500)",
+      "value": "var(--tk-brand-600)",
       "dark": "var(--tk-brand-400)"
     },
     {
@@ -823,13 +829,13 @@
       "name": "--tk-success",
       "kind": "theme",
       "value": "var(--tk-success-600)",
-      "dark": "var(--tk-success-500)"
+      "dark": "var(--tk-success-400)"
     },
     {
       "name": "--tk-success-soft",
       "kind": "theme",
       "value": "var(--tk-success-50)",
-      "dark": "color-mix(in oklch, var(--tk-success-500) 15%, transparent)"
+      "dark": "color-mix(in oklch, var(--tk-success-400) 15%, transparent)"
     },
     {
       "name": "--tk-success-fg",
@@ -841,13 +847,13 @@
       "name": "--tk-warning",
       "kind": "theme",
       "value": "var(--tk-warning-500)",
-      "dark": "var(--tk-warning-400)"
+      "dark": "var(--tk-warning-300)"
     },
     {
       "name": "--tk-warning-soft",
       "kind": "theme",
       "value": "var(--tk-warning-50)",
-      "dark": "color-mix(in oklch, var(--tk-warning-400) 15%, transparent)"
+      "dark": "color-mix(in oklch, var(--tk-warning-300) 15%, transparent)"
     },
     {
       "name": "--tk-warning-fg",
@@ -859,13 +865,13 @@
       "name": "--tk-danger",
       "kind": "theme",
       "value": "var(--tk-danger-600)",
-      "dark": "var(--tk-danger-500)"
+      "dark": "var(--tk-danger-400)"
     },
     {
       "name": "--tk-danger-soft",
       "kind": "theme",
       "value": "var(--tk-danger-50)",
-      "dark": "color-mix(in oklch, var(--tk-danger-500) 16%, transparent)"
+      "dark": "color-mix(in oklch, var(--tk-danger-400) 16%, transparent)"
     },
     {
       "name": "--tk-danger-fg",
@@ -877,13 +883,13 @@
       "name": "--tk-info",
       "kind": "theme",
       "value": "var(--tk-info-600)",
-      "dark": "var(--tk-info-500)"
+      "dark": "var(--tk-info-400)"
     },
     {
       "name": "--tk-info-soft",
       "kind": "theme",
       "value": "var(--tk-info-50)",
-      "dark": "color-mix(in oklch, var(--tk-info-500) 15%, transparent)"
+      "dark": "color-mix(in oklch, var(--tk-info-400) 15%, transparent)"
     },
     {
       "name": "--tk-info-fg",
@@ -2185,6 +2191,7 @@
         "--tk-fs-sm",
         "--tk-fs-xs",
         "--tk-inverse",
+        "--tk-on-danger",
         "--tk-on-inverse",
         "--tk-on-primary",
         "--tk-primary",
@@ -2838,6 +2845,7 @@
         "--tk-fs-xs",
         "--tk-primary",
         "--tk-primary-soft",
+        "--tk-primary-soft-fg",
         "--tk-radius-full",
         "--tk-surface-2",
         "--tk-surface-3"
@@ -5129,6 +5137,7 @@
       },
       "tokens": [
         "--tk-danger",
+        "--tk-on-danger",
         "--tk-radius-full",
         "--tk-surface"
       ],
@@ -5594,7 +5603,7 @@
       },
       "tokens": [
         "--tk-border",
-        "--tk-danger",
+        "--tk-danger-fg",
         "--tk-danger-soft",
         "--tk-fg",
         "--tk-fg-muted",
@@ -5603,6 +5612,7 @@
         "--tk-fs-xs",
         "--tk-primary",
         "--tk-radius-md",
+        "--tk-ring",
         "--tk-surface-2"
       ],
       "doc": {
@@ -5727,6 +5737,7 @@
         "--tk-fs-sm",
         "--tk-radius-lg",
         "--tk-radius-md",
+        "--tk-ring",
         "--tk-shadow-inset",
         "--tk-shadow-lg",
         "--tk-surface",
@@ -8679,12 +8690,12 @@
         ]
       },
       "tokens": [
+        "--tk-border-strong",
         "--tk-duration",
         "--tk-ease-out",
         "--tk-primary",
         "--tk-radius-full",
-        "--tk-shadow-sm",
-        "--tk-surface-3"
+        "--tk-shadow-sm"
       ],
       "doc": {
         "slug": "forms",

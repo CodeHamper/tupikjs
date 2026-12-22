@@ -33,7 +33,7 @@
   <text x="20" y="472" fill="#8b949e" xml:space="preserve">content-type: application/problem+json; charset=utf-8</text>
   <text x="20" y="491" fill="#c9d1d9" xml:space="preserve"></text>
   <text x="20" y="510" fill="#c9d1d9" xml:space="preserve">{</text>
-  <text x="20" y="529" fill="#c9d1d9" xml:space="preserve">  &quot;type&quot;: &quot;https://tupik.dev/problems/validation-error&quot;,</text>
+  <text x="20" y="529" fill="#c9d1d9" xml:space="preserve">  &quot;type&quot;: &quot;https://tupik.org/problems/validation-error&quot;,</text>
   <text x="20" y="548" fill="#c9d1d9" xml:space="preserve">  &quot;title&quot;: &quot;Validation failed&quot;,</text>
   <text x="20" y="567" fill="#c9d1d9" xml:space="preserve">  &quot;status&quot;: 400,</text>
   <text x="20" y="586" fill="#c9d1d9" xml:space="preserve">  &quot;detail&quot;: &quot;The request contains 1 validation issue(s).&quot;,</text>

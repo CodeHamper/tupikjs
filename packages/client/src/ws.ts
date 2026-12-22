@@ -1,4 +1,4 @@
-import { assertReconnectNumber, clampDelay } from './reconnect-delay.js';
+import { assertReconnectNumber, clampDelay, STABLE_CONNECTION_MS } from './reconnect-delay.js';
 
 export type WebSocketEventType = 'open' | 'message' | 'close' | 'error';
 export type WebSocketListener = (event: unknown) => void;
@@ -13,9 +13,13 @@ export interface WebSocketLike {
 
 export type WebSocketConstructor = new (url: string, protocols?: string | string[]) => WebSocketLike;
 
-/** Reconnection policy: exponential backoff, reset once a socket opens. */
+/**
+ * Reconnection policy: exponential backoff. The count starts over only after a
+ * connection has stayed open for 5 s, so a server that accepts and closes at once
+ * sees growing intervals.
+ */
 export interface WebSocketReconnectOptions {
-  /** Consecutive reconnects without an `open` before giving up. Default unlimited. */
+  /** Consecutive reconnects that did not end in a connection that stayed open for 5 s, before giving up. Default unlimited. */
   maxAttempts?: number;
   /** First delay, doubled on each attempt. Default 500 ms. Floor 100 ms. */
   baseDelayMs?: number;
@@ -54,6 +58,8 @@ export class ReconnectingWebSocket implements WebSocketLike {
   #attempts = 0;
   #closed = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  /** Runs while a socket is open: when it fires the connection counts as stable and the attempts start over. */
+  #stableTimer: ReturnType<typeof setTimeout> | undefined;
   /** Incremented per opened socket: events from a replaced socket must not schedule another reconnect. */
   #generation = 0;
 
@@ -73,6 +79,7 @@ export class ReconnectingWebSocket implements WebSocketLike {
   close(): void {
     this.#closed = true;
     clearTimeout(this.#timer);
+    clearTimeout(this.#stableTimer);
     this.#socket.close();
   }
 
@@ -103,7 +110,7 @@ export class ReconnectingWebSocket implements WebSocketLike {
     for (const type of EVENT_TYPES) {
       socket.addEventListener(type, (event) => {
         const current = generation === this.#generation;
-        if (type === 'open' && current) this.#attempts = 0;
+        if (type === 'open' && current) this.#waitForStable();
         this.#emit(type, event);
         if (type === 'close' && current) this.#schedule();
       });
@@ -111,7 +118,16 @@ export class ReconnectingWebSocket implements WebSocketLike {
     return socket;
   }
 
+  #waitForStable(): void {
+    clearTimeout(this.#stableTimer);
+    this.#stableTimer = setTimeout(() => {
+      this.#attempts = 0;
+    }, STABLE_CONNECTION_MS);
+  }
+
   #schedule(): void {
+    // A connection that closed did not stay up: it cannot reset the count.
+    clearTimeout(this.#stableTimer);
     // One timer at most: a second scheduled reconnect must replace the first, or the first would reopen after close().
     clearTimeout(this.#timer);
     if (this.#closed || this.#attempts >= (this.#options.maxAttempts ?? Infinity)) return;

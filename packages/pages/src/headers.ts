@@ -45,3 +45,54 @@ export function headersFile(headers: readonly Header[]): StaticFile {
 export function isHtmlResponse(response: Response): boolean {
   return (response.headers.get('content-type') ?? '').includes('text/html');
 }
+
+/** The headers one path pattern of a `_headers` file sets, in file order. */
+export interface HeaderRule {
+  readonly pattern: string;
+  readonly headers: readonly Header[];
+}
+
+/**
+ * Reads the rules of a `_headers` file the way the static build writes it: a path line (`/*`, `/assets/*`, `/about`)
+ * and the indented `Name: value` lines under it. Lines this reader does not understand (comments, `! Name` removals,
+ * a name or value that is not valid) are skipped, so a file the host accepts never stops the server. Patterns with a
+ * placeholder (`/:id`) or a `*` in the middle are kept out: `headersFor` never matches them.
+ */
+export function parseHeadersFile(text: string): HeaderRule[] {
+  const rules: { pattern: string; headers: Header[] }[] = [];
+  let current: { pattern: string; headers: Header[] } | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.trim() === '' || line.trimStart().startsWith('#')) continue;
+    if (/^\s/.test(line)) {
+      const header = headerLine(line);
+      if (header !== undefined) current?.headers.push(header);
+    } else {
+      current = { pattern: line.trim(), headers: [] };
+      rules.push(current);
+    }
+  }
+  return rules;
+}
+
+function headerLine(line: string): Header | undefined {
+  const match = /^\s+([^:]+):(.*)$/.exec(line);
+  if (match === null) return undefined;
+  const name = (match[1] ?? '').trim();
+  const value = (match[2] ?? '').trim();
+  if (!TOKEN.test(name) || !FIELD_VALUE.test(value)) return undefined;
+  return { name, value };
+}
+
+/** True when a `_headers` path pattern covers `pathname`: `/*`, a prefix ending in `/*`, or the exact path. */
+function matchesPattern(pattern: string, pathname: string): boolean {
+  if (pattern.endsWith('/*')) {
+    const stem = pattern.slice(0, -1);
+    return stem.startsWith('/') && !/[*:]/.test(stem) && pathname.startsWith(stem);
+  }
+  return pattern.startsWith('/') && !/[*:]/.test(pattern) && pattern === pathname;
+}
+
+/** The headers of every rule whose pattern covers `pathname`, in file order. A later rule may set a name again. */
+export function headersFor(rules: readonly HeaderRule[], pathname: string): Header[] {
+  return rules.filter(({ pattern }) => matchesPattern(pattern, pathname)).flatMap(({ headers }) => headers);
+}

@@ -50,6 +50,8 @@ const auditGuide: ContentGuide = {
           ['<code>public-write</code>', 'warning', l('A public POST, PUT, PATCH or DELETE changes state without a principal.', 'POST, PUT, PATCH ou DELETE público que altera estado sem principal.')],
           ['<code>write-without-rate-limit</code>', 'warning', l('POST, PUT, PATCH or DELETE without a middleware tagged <code>\'rate-limited\'</code>.', 'POST, PUT, PATCH ou DELETE sem middleware marcado <code>\'rate-limited\'</code>.')],
           ['<code>id-without-owner</code>', 'warning', l('A <code>:id</code>, <code>:somethingId</code> or <code>:something_id</code> route without <code>owner</code> or a policy (BOLA risk).', 'Rota com <code>:id</code>, <code>:algoId</code> ou <code>:algo_id</code> sem <code>owner</code> ou política (risco de BOLA).')],
+          ['<code>idempotency-without-principal</code>', 'warning', l('<code>idempotency()</code> without a <code>principal</code> on an authenticated route: callers that send the same key share a response. A note on a public route.', '<code>idempotency()</code> sem <code>principal</code> em rota autenticada: chamadores que enviam a mesma chave compartilham uma resposta. Nota em rota pública.')],
+          ['<code>response-not-shaped</code>', 'warning', l('A declared status whose schema has no field list, so the undeclared fields are sent as is. A route with no response schema at all is a note.', 'Status declarado cujo schema não tem lista de campos, então os campos não declarados seguem como estão. Rota sem schema de resposta é nota.')],
           ['<code>public-route</code>', 'note', l('The route is public.', 'A rota é pública.')],
           ['<code>breaking-change</code>', 'error', l('Contract change against <code>--baseline</code> that breaks clients.', 'Mudança de contrato contra o <code>--baseline</code> que quebra clientes.')],
           ['<code>contract-warning</code>', 'warning', l('Contract change reviewers should notice: access, required fields, new sensitive output.', 'Mudança de contrato que a revisão deve ver: acesso, campo obrigatório, nova saída sensível.')],
@@ -70,12 +72,16 @@ const auditGuide: ContentGuide = {
         l('The reason is mandatory: <code>acceptAudit</code> throws on an empty one, and an acceptance tag without a reason is ignored, with a message in the finding saying so.', 'O motivo é obrigatório: <code>acceptAudit</code> lança erro com motivo vazio, e uma marca de aceite sem motivo é ignorada, com uma mensagem no achado dizendo isso.'),
       ),
       p(
-        '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes and required body fields. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
-        'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado e campos obrigatórios do corpo. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
+        'For <code>pii</code> and <code>health</code> findings, scope the acceptance: <code>acceptAudit(rule, reason, { classes, fields })</code> covers only those data classes and field paths. When the route later gains a field outside the scope, the finding reopens at its original severity and names the field. Without a scope the acceptance also covers fields added later, so it is the riskier form.',
+        'Para achados de <code>pii</code> e <code>health</code>, limite o aceite: <code>acceptAudit(rule, reason, { classes, fields })</code> cobre só essas classes de dado e esses caminhos de campo. Quando a rota ganha depois um campo fora do escopo, o achado volta com a gravidade original e aponta o campo. Sem escopo, o aceite também cobre campos adicionados depois, por isso é a forma mais arriscada.',
+      ),
+      p(
+        '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes and, for each schema, fields, required fields and enum values. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
+        'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado e, para cada schema, campos, campos obrigatórios e valores de enum. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
       ),
       note(
-        'Measured on 2026-12-01 over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 4 warnings, 12 notes</code>. The four warnings are <code>id-without-owner</code> on <code>/users/:id</code>.',
-        'Medido em 2026-12-01 sobre a fixture do repositório <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 4 warnings, 12 notes</code>. Os quatro avisos são <code>id-without-owner</code> em <code>/users/:id</code>.',
+        'Measured on 2026-12-21 over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. The warnings are <code>public-write</code> and <code>id-without-owner</code> on the user routes, and <code>response-not-shaped</code> on the three responses whose schema has no field list.',
+        'Medido em 2026-12-21 sobre a fixture do repositório <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. Os avisos são <code>public-write</code> e <code>id-without-owner</code> nas rotas de usuários, e <code>response-not-shaped</code> nas três respostas cujo schema não tem lista de campos.',
       ),
     ),
     section(

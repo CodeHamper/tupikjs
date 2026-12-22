@@ -50,7 +50,7 @@ export const app = createApp({
 | --- | --- | --- |
 | `rateLimit({ windowMs, limit, trust \| keyGenerator, store? })` | `trust: 'cloudflare'` on Workers, `'proxy'` behind a proxy you run; `keyGenerator: getClientIp` with `clientIp()`, or per user `async (ctx) => (await ctx.getPrincipal())?.id`; on Workers a shared store (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`) | trust `x-forwarded-for` without a proxy; rely on `MemoryStore` across isolates |
 | `clientIp({ trust, trustedHops? })`, `getClientIp(ctx)` | one trusted client IP for `logger`, `audit`, `captcha`, `ipAllow` | read `x-forwarded-for` yourself |
-| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore`/`KVSessionStore` in production; `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs |
+| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore` in production (its `touch` is atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
 | `csrf({ secret, session, origins })` | every cookie-authenticated app; register after `session` | skip it because the API "is JSON" |
 | `jwt({ secret, audience?, issuer? })`, `signJwt`, `verifyJwt` | secret of 32+ bytes from env; short `expiresInSec`; `kid` map for rotation | tokens without `exp`; secrets in code |
 | `apiKey({ prefix, lookup, scopes? })`, `generateApiKey`, `hashApiKey` | store only `hashApiKey(key)`; scopes per key | store or log the raw key |
@@ -59,8 +59,8 @@ export const app = createApp({
 | `helmet()` | always, at app level | turn headers off without a reason |
 | `bodyLimit({ maxBytes })`, `getRawBody(ctx)` | small limits on public routes | read unbounded bodies |
 | `timeout({ ms })`, `getSignal(ctx)` | pass `getSignal(ctx)` to `fetch` and database calls | long work without a signal |
-| `webhookSignature({ preset \| secret, header, store? })` | presets `github`, `stripe`, `asaas`; a `D1TtlStore` for dedup | parse the body before verifying; compare signatures with `===` |
-| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id` | `KVTtlStore` when races matter (use `D1TtlStore`) |
+| `webhookSignature({ preset \| secret, header, store? })` | presets `github`, `stripe`, `asaas`; a `D1TtlStore` for dedup (a repeat that is still running gets 503 + `Retry-After`, which providers retry; a failed attempt is released) | parse the body before verifying; compare signatures with `===`; answer 200 to a repeat that is still running |
+| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id`; `principal: false` only when sharing keys between callers is deliberate | `KVTtlStore` when races matter (use `D1TtlStore`); no `principal` on an authenticated route (callers would replay each other's responses; the route is tagged `idempotency-without-principal` and warns once) |
 | `captcha({ secret, production: true })` | sign-up and public forms; fails closed | `allowMissingSecretInDev` in production |
 | `audit({ sink, principal?, params? })` | trail of who touched which record (LGPD/GDPR); never logs bodies | log bodies "for audit" |
 | `errorReporter({ dsn })` | Sentry-compatible, redacted before sending | send raw errors with request data |

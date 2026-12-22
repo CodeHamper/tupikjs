@@ -27,6 +27,9 @@ export class Invalid {
   constructor(readonly message: string) {}
 }
 
+/** `vendor` of the schemas this package builds. Their messages name no value; other schemas' messages are not trusted. */
+export const OWN_VENDOR = 'tupik-env';
+
 const fail = (message: string): StandardSchemaV1.FailureResult => ({ issues: [{ message }] });
 
 /** Shared missing/default handling; `convert` only sees present values. */
@@ -40,7 +43,7 @@ export function field<TOutput>(
     kind,
     '~standard': {
       version: 1,
-      vendor: 'tupik-env',
+      vendor: OWN_VENDOR,
       validate(raw) {
         if (raw === undefined || raw === null || raw === '') {
           if (options?.default !== undefined) return { value: options.default as TOutput };

@@ -90,7 +90,7 @@ export type {
   WebhookPreset,
   WebhookSignatureOptions,
 } from './webhook-signature.js';
-export { idempotency } from './idempotency.js';
+export { idempotency, IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG } from './idempotency.js';
 export type { IdempotencyOptions } from './idempotency.js';
 export { audit } from './audit.js';
 export type { AuditEvent, AuditOptions } from './audit.js';

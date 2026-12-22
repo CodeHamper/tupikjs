@@ -103,6 +103,29 @@ export const auth = createModule('/auth', { access: 'public' }).post('/login', {
 });
 ```
 
+Scope the acceptance to the fields it was written for, so a later `health` field reopens the finding instead of
+passing silently. The scope is `{ classes, fields }`, with the paths the report shows (`body.email`,
+`response.200.profile.diagnosis`); a field must match every dimension you list:
+
+```ts compile
+import { classify, createModule } from '@tupik/core';
+import { acceptAudit } from '@tupik/openapi';
+import * as s from '@tupik/schema/builders';
+
+const SignUp = classify(s.object({ email: s.string({ format: 'email', max: 254 }), name: s.string({ max: 80 }) }), { email: 'pii' });
+
+export const signUp = createModule('/sign-up', { access: 'public' }).post('/', {
+  tags: [acceptAudit('public-sensitive-data', 'sign-up needs the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+  schema: { body: SignUp },
+  handler: () => ({ ok: true }),
+});
+```
+
+Two rules want a decision in code, not an acceptance. `idempotency-without-principal` (warning on an authenticated
+route): pass `principal` to `idempotency()` so keys are per caller, or `principal: false` to say that sharing is
+deliberate. `response-not-shaped` (warning): a status whose schema has no field list is sent as is, so declare its
+fields with a JSON Schema or `classify(schema, classes, { fields })`. A route with no response schema is only a note.
+
 ## Other helpers from `@tupik/testing`
 
 - `createTestApp(app)`: `get`/`post`/`put`/`patch`/`delete`/`inject` through `app.fetch`, no socket.

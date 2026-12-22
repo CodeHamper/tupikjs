@@ -176,7 +176,7 @@
   cursor: pointer;
 }
 [data-menu] [role="menuitem"]:hover,
-[data-menu] [role="menuitem"]:focus-visible { background: var(--tk-surface-2); outline: none; }
+[data-menu] [role="menuitem"]:focus-visible { background: var(--tk-surface-2); outline: 2px solid var(--tk-ring); outline-offset: -2px; }
 [data-menu] [role="menuitem"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
 
 /* Combobox: [data-combobox] com input[role="combobox"] e [role="listbox"].

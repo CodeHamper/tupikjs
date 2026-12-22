@@ -101,7 +101,22 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/password`](packages/password) | Argon2id in WebAssembly for Workers, Node and Bun |
 | [`@tupik/infra`](packages/infra) | Redacting logger, storage, OpenTelemetry tracing |
 | [`@tupik/mcp`](packages/mcp) | MCP server from the app, with the same access rules |
+| [`@tupik/pages`](packages/pages) | Preact SSR and islands on Tupik routes; loaders cut to their declared props, secret fields never reach the HTML (`0.x`) |
+| [`@tupik/ui`](packages/ui), [`@tupik/ui-motion`](packages/ui-motion), [`@tupik/ui-charts`](packages/ui-charts), [`@tupik/ui-icons`](packages/ui-icons), [`@tupik/ui-blocks`](packages/ui-blocks) | Zero-dependency CSS components with design tokens, light and dark themes; motion, charts, icons and blocks as add-ons (`0.x`) |
 | [`create-tupik`](packages/create-tupik) | Project scaffold with `AGENTS.md`, `llms.txt` and the skill |
+
+## Pages and UI
+
+[`@tupik/pages`](packages/pages) builds server-rendered pages on the same routes as the API: each page is a `GET` route
+with a required `access`, and its loader output is cut to the page's declared props. [`@tupik/ui`](packages/ui) is the
+stylesheet and component set the pages use; the four `@tupik/ui-*` packages add motion, charts, icons and blocks, each
+loaded only when a page uses it. Both are in `0.x`, so a minor release may change their API; their changelogs list every
+change. Start a site with `pnpm create tupik@latest my-site -- --template pages --theme docs` (themes: `landing`, `blog`,
+`docs`, `dashboard`). The [templates](templates/README.md) show each theme; a template without a public demo is run
+locally with `npm install` and `npm run dev`.
+
+- Pages: [`packages/pages`](packages/pages), docs at [tupik.org/docs/pages](https://tupik.org/docs/pages/)
+- UI: [`packages/ui`](packages/ui), docs at [tupik.org/ui](https://tupik.org/ui/)
 
 Runtimes: Node.js 22.12 or later, Bun and Cloudflare Workers are tested. Other fetch-based runtimes may work
 through `@tupik/edge` but are not supported yet.
@@ -110,6 +125,7 @@ through `@tupik/edge` but are not supported yet.
 
 - Documentation: [tupik.org/docs](https://tupik.org/docs/)
 - Examples you can run: [`examples/`](examples)
+- Templates you can create or deploy: [`templates/`](templates/README.md)
 - For AI assistants: [`skills/tupik/SKILL.md`](skills/tupik/SKILL.md), [`llms.txt`](https://tupik.org/llms.txt)
 - [Changelog](CHANGELOG.md), [security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md)
 

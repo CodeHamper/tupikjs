@@ -61,8 +61,10 @@ The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is 
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), personal data in the query string (`sensitive-data-in-query`, error), public state-changing routes
-(`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy and,
-with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
+(`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy,
+`idempotency()` without a `principal` (`idempotency-without-principal`, warning; a note on a public route), responses
+the core sends as is because their schema has no field list (`response-not-shaped`, warning; a note for a route with no
+response schema) and, with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
 `--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored.
 
 `tupik scan` runs one security gate over an app in one command: route audit (plus contract baseline with `--baseline`),
@@ -98,9 +100,40 @@ createModule('/auth').post('/sign-up', {
 });
 ```
 
-`tupik-contract snapshot|check` stays as a standalone bin. Snapshots record routes, methods, declared statuses,
-request schema presence, the access kind, auth level and data classes, and required body fields when the body schema
-exposes a JSON Schema. With a `security` resolver, a route that states no security records `[]`, and a route that
+Prefer a scope for `pii` and `health` findings. `acceptAudit(rule, reason, { classes, fields })` covers only the listed
+data classes and field paths, as the report names them (`body.email`, `query.page`, `response.200.profile.diagnosis`).
+A field is covered when it matches every dimension you list. When the route later gains a field outside the scope, the
+finding reopens at its original severity and names the field the acceptance does not cover:
+
+```ts
+tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+```
+
+Without a scope the acceptance covers the whole finding, including fields added later. It stays a note, so a `health`
+field added next year does not fail the audit. The scope is written into the route tag as
+`audit-accept:<rule>;classes:<...>;fields:<...>=<reason>`; a hand-written tag with a malformed scope is ignored, and the
+finding says so. Scopes apply to `public-sensitive-data`, `sensitive-data` and `sensitive-data-in-query`; other rules
+take no scope (`acceptAudit` throws). The JSON report has `acceptedScope`, the text report prints it after `accepted:`,
+and SARIF puts it in the suppression justification.
+
+`tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
+statuses, request schema presence, the access kind, auth level and data classes. When a schema exposes a JSON Schema
+they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
+paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
+
+| Change | Request slot | Response slot |
+| --- | --- | --- |
+| required field added | breaking | compatible |
+| required field removed | compatible | warning |
+| field removed | compatible | breaking |
+| field added | compatible | compatible |
+| enum value removed | breaking | compatible |
+| enum value added | compatible | warning |
+| enum constraint added / removed | breaking / compatible | compatible / warning |
+
+Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
+report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
+comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
 before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
 
@@ -126,7 +159,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
 | `buildScanReport` / `formatScanText` / `scanToSarif` / `parseLintResult` | Unified scan report over audit, lint and data map |
-| `acceptAudit(rule, reason)` | Route tag that accepts one audit finding, with the reason shown in every report format |
+| `acceptAudit(rule, reason, scope?)` | Route tag that accepts one audit finding, with the reason shown in every report format; `scope` (`classes`, `fields`) limits it for `pii`/`health` findings |
 | `buildDataMap(app, config)` / `formatDataMapMarkdown` / `parseDataMapConfig` | Personal data map |
 | `defineSubjectRequests({ export, erase })` | Export/erase routes for data subject requests |
 | `@tupik/openapi/cli`: `runTupikCli(argv)`, `runContractCli(argv)` | Programmatic CLIs |

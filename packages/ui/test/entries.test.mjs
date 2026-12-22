@@ -1,0 +1,138 @@
+// The published CSS and JS entries: the group entries declare the same layers as the full file, together they hold
+// the same rules, every class of the manifest is in one of them, and each one stays under its gzip budget.
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { COMPONENTS, CSS_GROUPS, buildManifestFile, buildScript, buildUi, minifyScript } from '../scripts/build.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const budgets = JSON.parse(await readFile(path.join(root, 'test/budgets.json'), 'utf8'));
+const ui = await buildUi();
+const manifest = await buildManifestFile(ui.tokens);
+const LAYERS = 'tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities';
+
+/** Splits CSS into [layer, rule] pairs. Only the top-level blocks of each layer are read; comments and spacing are dropped. */
+export function rulesOf(css) {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const layerRe = /@layer ([\w.]+) \{/g;
+  let m;
+  while ((m = layerRe.exec(text)) !== null) {
+    const layer = m[1];
+    let depth = 1;
+    let start = layerRe.lastIndex;
+    let i = start;
+    for (; i < text.length && depth > 0; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') depth--;
+    }
+    const body = text.slice(start, i - 1);
+    // Top-level items of the body: a rule or an at-rule with its whole block.
+    let d = 0;
+    let from = 0;
+    for (let k = 0; k < body.length; k++) {
+      if (body[k] === '{') d++;
+      else if (body[k] === '}') {
+        d--;
+        if (d === 0) {
+          out.push([layer, body.slice(from, k + 1).replace(/\s+/g, ' ').trim()]);
+          from = k + 1;
+        }
+      } else if (body[k] === ';' && d === 0) {
+        out.push([layer, body.slice(from, k + 1).replace(/\s+/g, ' ').trim()]);
+        from = k + 1;
+      }
+    }
+    layerRe.lastIndex = i;
+  }
+  return out.filter(([, rule]) => rule !== '');
+}
+
+const gz = (text) => gzipSync(text).length;
+const escapeClass = (name) => name.replace(/([.:/%])/g, '\\$1');
+
+describe('@tupik/ui CSS groups', () => {
+  it('puts every component in exactly one group', () => {
+    const listed = Object.values(CSS_GROUPS).flatMap((group) => group.components ?? []);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect([...listed].sort()).toEqual([...COMPONENTS].sort());
+  });
+
+  it('declares the layer order at the top of every entry, so the import order does not change it', () => {
+    for (const [name, group] of Object.entries(ui.groups)) {
+      expect(group.css, name).toContain(`@layer ${LAYERS};`);
+      // The minified file drops the spaces after the commas.
+      expect(group.min, name).toContain(`@layer ${LAYERS.replace(/, /g, ',')};`);
+      const declared = group.css.indexOf(`@layer ${LAYERS};`);
+      const firstBlock = group.css.search(/@layer tk\.\w+ \{/);
+      expect(declared, name).toBeGreaterThanOrEqual(0);
+      expect(declared, name).toBeLessThan(firstBlock);
+    }
+  });
+
+  it('only the base entry carries the tokens; the others read them from it', () => {
+    expect(ui.groups.base?.css).toContain(':root {');
+    for (const [name, group] of Object.entries(ui.groups)) {
+      if (name !== 'base') expect(group.css, name).not.toContain('@layer tk.tokens {');
+    }
+  });
+
+  it('holds, together, the same rules as the full entry, and nothing else', () => {
+    const full = new Set(rulesOf(ui.css).map(([layer, rule]) => `${layer} ${rule}`));
+    const union = new Set();
+    for (const group of Object.values(ui.groups)) for (const [layer, rule] of rulesOf(group.css)) union.add(`${layer} ${rule}`);
+    expect([...union].filter((rule) => !full.has(rule))).toEqual([]);
+    expect([...full].filter((rule) => !union.has(rule))).toEqual([]);
+  });
+
+  it('has every class of classes.txt and of the manifest in at least one group entry', () => {
+    const all = Object.values(ui.groups).map((group) => group.css).join('\n');
+    // Variants (hover:, md:, group-hover:, focus:) are selectors of their own, so each class is looked up as written.
+    const listed = ui.classesTxt.split('\n').filter((line) => line && !line.startsWith('#'));
+    const fromManifest = manifest.components.flatMap((component) => component.classes.map((cls) => cls.name));
+    const missing = [...new Set([...listed, ...fromManifest])].filter((cls) => !all.includes(`.${escapeClass(cls)}`));
+    expect(missing).toEqual([]);
+  });
+
+  it('exports every group in package.json, as the readable and the minified file', () => {
+    for (const name of Object.keys(CSS_GROUPS)) {
+      expect(pkg.exports[`./css/${name}`], name).toBe(`./dist/css/${name}.css`);
+      expect(pkg.exports[`./css/${name}/min`], name).toBe(`./dist/css/${name}.min.css`);
+    }
+    expect(pkg.exports['./css']).toBe('./dist/ui.css');
+    expect(pkg.exports['./min']).toBe('./dist/ui.min.css');
+    expect(pkg.exports['./tokens']).toBe('./dist/tokens.css');
+    expect(pkg.exports['./js']).toBe('./dist/ui.min.js');
+    expect(pkg.exports['./js/readable']).toBe('./dist/ui.js');
+    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/css/**/*.css']));
+  });
+});
+
+describe('@tupik/ui gzip budgets', () => {
+  it('has a budget for every CSS entry and for the script, and no others', async () => {
+    expect(Object.keys(budgets.css).sort()).toEqual([...Object.keys(CSS_GROUPS), 'full'].sort());
+    expect(Object.keys(budgets.js)).toEqual(['min']);
+  });
+
+  it.each(Object.keys(CSS_GROUPS))('the %s entry is under its budget', (name) => {
+    const size = gz(ui.groups[name].min);
+    expect(size, `${name}: ${size} bytes gzip, budget ${budgets.css[name]}`).toBeLessThanOrEqual(budgets.css[name]);
+  });
+
+  it('the full entry is under its budget', () => {
+    const size = gz(ui.min);
+    expect(size, `full: ${size} bytes gzip, budget ${budgets.css.full}`).toBeLessThanOrEqual(budgets.css.full);
+  });
+
+  it('the minified script is under its budget and keeps its licence comment', async () => {
+    const source = await buildScript();
+    const min = await minifyScript(source);
+    const size = gz(min);
+    expect(size, `script: ${size} bytes gzip, budget ${budgets.js.min}`).toBeLessThanOrEqual(budgets.js.min);
+    expect(min).toContain('/*! Tupik UI:');
+    expect(min.length).toBeLessThan(source.length);
+  });
+});

@@ -2,7 +2,7 @@ import { l } from '../i18n';
 import type { PackageLanding } from './types';
 
 const usage = `$ pnpm create tupik my-api --template node
-$ cd my-api && npm install && npm run dev
+$ cd my-api && pnpm install && pnpm run dev
 
 # my-api/src/app.ts, as generated
 const hello = createModule()
@@ -120,6 +120,10 @@ export const createTupik: PackageLanding = {
     points: [
       l('`npm create tupik@latest`, `pnpm create tupik` and `npx create-tupik` run the same CLI.', '`npm create tupik@latest`, `pnpm create tupik` e `npx create-tupik` rodam a mesma CLI.'),
       l('`--theme` implies `--template pages`; `--example` implies the Node.js runtime.', '`--theme` implica `--template pages`; `--example` implica o runtime Node.js.'),
+      l(
+        'The next steps print the commands of the package manager that started the CLI (`pnpm create tupik` prints pnpm commands); npm when it cannot tell. The bun template keeps its bun commands.',
+        'Os próximos passos mostram os comandos do gerenciador de pacotes que iniciou a CLI (`pnpm create tupik` mostra comandos do pnpm); npm quando não dá para saber. O template bun mantém os comandos do bun.',
+      ),
       l('Requires Node.js 22.12 or later.', 'Exige Node.js 22.12 ou mais novo.'),
     ],
     code: usage,

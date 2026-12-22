@@ -44,9 +44,15 @@ export interface SessionHandle<TData> {
    * session of this request is deleted (no session fixation).
    */
   create(data: TData, options?: { userId?: string }): Promise<void>;
-  /** Replaces the data of the current session (keeps its id). Throws without a session. */
+  /**
+   * Replaces the data of the current session (keeps its id). Throws without a session. If the session was
+   * destroyed meanwhile (logout in another request), the write is dropped.
+   */
   update(data: TData): Promise<void>;
-  /** Moves the current session to a new id (after a privilege change). Throws without a session. */
+  /**
+   * Moves the current session to a new id (after a privilege change). Throws without a session. If the session
+   * was destroyed meanwhile, no new session is issued.
+   */
   rotate(): Promise<void>;
   /** Deletes the current session and clears the cookie. */
   destroy(): Promise<void>;
@@ -77,6 +83,18 @@ function positive(value: number | undefined, fallback: number, label: string): n
 /** Stores see only `sha256(id)`: a leaked table cannot be replayed as cookies. */
 function storeKey(id: string): Promise<string> {
   return sha256Hex(id);
+}
+
+/**
+ * Replaces the record of `key` only if it is still live. Uses the store's `touch` when it has one (atomic in the
+ * bundled stores); otherwise a best-effort read then write. Never creates a record: a session destroyed by
+ * another request stays destroyed.
+ */
+async function renew(store: SessionStore, key: string, record: SessionRecord, context: StoreContext): Promise<boolean> {
+  if (typeof store.touch === 'function') return store.touch(key, record, context);
+  if ((await store.get(key, context)) === undefined) return false;
+  await store.set(key, record, context);
+  return true;
 }
 
 /**
@@ -139,6 +157,13 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
       record = nextRecord;
       written = true;
     };
+    // The session was destroyed by another request while this one was running: stop using it. The cookie is left
+    // alone: the browser may hold a newer one already (logout, then sign-in), and an unknown one is cleared on load.
+    const lost = (): void => {
+      id = undefined;
+      record = undefined;
+      written = true;
+    };
     const drop = async (): Promise<void> => {
       if (id !== undefined) await store.delete(await storeKey(id), context);
       id = undefined;
@@ -178,13 +203,34 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
       },
       async update(data) {
         const active = current('update');
-        await save(active.id, { ...active.record, data });
+        const next: SessionRecord = { ...active.record, data };
+        if (await renew(store, await storeKey(active.id), next, context)) {
+          record = next;
+          written = true;
+        } else {
+          lost();
+        }
       },
       async rotate() {
         const active = current('rotate');
-        await store.delete(await storeKey(active.id), context);
+        const oldKey = await storeKey(active.id);
+        if (!(await renew(store, oldKey, active.record, context))) {
+          lost();
+          return;
+        }
         const freshId = randomToken();
-        await save(freshId, active.record);
+        const freshKey = await storeKey(freshId);
+        await store.set(freshKey, active.record, context);
+        // A destroy that landed between the renewal and the write must not leave the copy alive.
+        if ((await store.get(oldKey, context)) === undefined) {
+          await store.delete(freshKey, context);
+          lost();
+          return;
+        }
+        await store.delete(oldKey, context);
+        id = freshId;
+        record = active.record;
+        written = true;
         cookies.push(issue(freshId, active.record, now()));
       },
       async destroy() {
@@ -209,7 +255,11 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
     // Sliding expiry: written again only when it moved by at least `touchInterval`.
     if (!written && id !== undefined && record !== undefined) {
       const expiresAt = Math.min(now() + idle, record.absoluteExpiresAt);
-      if (expiresAt - record.expiresAt >= touchInterval) await save(id, { ...record, expiresAt });
+      if (expiresAt - record.expiresAt >= touchInterval) {
+        const renewed: SessionRecord = { ...record, expiresAt };
+        if (await renew(store, await storeKey(id), renewed, context)) record = renewed;
+        else lost();
+      }
     }
     return writeSetCookies(response, ctx.resHeaders, cookies);
   };

@@ -237,7 +237,7 @@ describe('expectContract', () => {
     expect(body).toMatchObject({ status: 400 });
     const problem = await expectProblem(response, {
       status: 400,
-      type: 'https://tupik.dev/problems/validation-error',
+      type: 'https://tupik.org/problems/validation-error',
     });
     expect(problem.errors?.length).toBeGreaterThan(0);
   });

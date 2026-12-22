@@ -5,20 +5,37 @@ import { isRecord, jsonSchemaOf } from './schema-json.js';
 import type { SchemaConverter } from './schema-json.js';
 
 /**
- * Contract snapshots capture only what is inspectable at runtime: the route
- * set, methods, paths, declared response status codes and whether a request
- * schema exists for `body`/`query`/`params`/`headers`. The TypeScript types
+ * Contract snapshots capture what is inspectable at runtime: the route set,
+ * methods, paths, declared response status codes and whether a request schema
+ * exists for `body`/`query`/`params`/`headers`. Routes with metadata
+ * (`CompiledRoute.meta`) also record their access kind, auth level and data
+ * classes. When a schema exposes a JSON Schema, its property paths, required
+ * fields and enum values are recorded per slot (`schemas`, version 2), for the
+ * request slots and for each declared response status. The TypeScript types
  * behind a Standard Schema (`~standard.types`) are erased at runtime, so shape
- * changes *inside* a schema are NOT detected — use typecheck/tests for that.
- * Routes with metadata (`CompiledRoute.meta`) also record their access kind,
- * auth level and data classes; required body fields are recorded when the body
- * schema exposes a JSON Schema. Route security (scheme names) is recorded only
- * when `snapshotContract` gets a `security` resolver.
+ * changes that no JSON Schema describes are NOT detected: use typecheck/tests for those.
+ * Route security (scheme names) is recorded only when `snapshotContract` gets a
+ * `security` resolver.
  */
 export interface ContractSnapshot {
-  version: 1;
+  /** 2 since the schema facts (`schemas`) were added; 1 baselines are still read (they lack those facts). */
+  version: 1 | 2;
   generatedWith: string;
   routes: ContractRoute[];
+}
+
+/**
+ * What a JSON Schema says about one slot (`body`, `query`, `params`, `headers`
+ * or `response.<status>`). Paths are relative to the slot: `email`,
+ * `address.zip`, `tags[].name`. Recorded only when the schema exposes a JSON Schema.
+ */
+export interface ContractSchemaFacts {
+  /** Every property path, sorted. */
+  fields: string[];
+  /** Property paths that must be present, sorted (not those inside `anyOf`/`oneOf` branches). */
+  required: string[];
+  /** Enum values per path: each value as JSON (`"a"`, `1`), sorted. */
+  enums: Record<string, string[]>;
 }
 
 export interface ContractRequestFlags {
@@ -49,6 +66,8 @@ export interface ContractRoute {
   dataClasses?: string[];
   /** Required top-level body fields, sorted (only when the body schema has a JSON Schema). */
   requiredBody?: string[];
+  /** Schema facts per slot (version 2 snapshots only); a slot without a JSON Schema has no entry. */
+  schemas?: Record<string, ContractSchemaFacts>;
 }
 
 export type ContractChangeKind =
@@ -65,7 +84,13 @@ export type ContractChangeKind =
   | 'data-class-added'
   | 'data-class-removed'
   | 'required-field-added'
-  | 'required-field-removed';
+  | 'required-field-removed'
+  | 'field-added'
+  | 'field-removed'
+  | 'enum-added'
+  | 'enum-removed'
+  | 'enum-value-added'
+  | 'enum-value-removed';
 
 /** `warning`: not a removal, but clients may need to handle it (e.g. a new 4xx/5xx). */
 export type ContractChangeSeverity = 'breaking' | 'warning' | 'compatible';
@@ -112,6 +137,13 @@ const SEVERITY: Readonly<Record<ContractChangeKind, ContractChangeSeverity>> = {
   'data-class-removed': 'compatible',
   'required-field-added': 'breaking',
   'required-field-removed': 'compatible',
+  // Request-side defaults; the response side and the direction of each change are set in `diffSchemas`.
+  'field-added': 'compatible',
+  'field-removed': 'compatible',
+  'enum-added': 'breaking',
+  'enum-removed': 'compatible',
+  'enum-value-added': 'compatible',
+  'enum-value-removed': 'breaking',
 };
 
 const AUTH_RANK: Readonly<Record<AuthLevel, number>> = { none: 0, optional: 1, required: 2 };
@@ -128,6 +160,90 @@ export function flattenDataClasses(classes: RouteDataClasses): string[] {
     ...Object.entries(classes.response ?? {}).flatMap(([status, paths]) => classEntries(`response.${status}`, paths)),
   ];
   return entries.sort();
+}
+
+const MAX_FACT_STEPS = 4096;
+/** Target of a local `#/...` JSON pointer, or `undefined` when it does not resolve. */
+function pointerTarget(root: Record<string, unknown>, ref: string): Record<string, unknown> | undefined {
+  if (!ref.startsWith('#/')) return undefined;
+  let node: unknown = root;
+  for (const raw of ref.slice(2).split('/')) {
+    if (!isRecord(node)) return undefined;
+    node = node[raw.replace(/~1/g, '/').replace(/~0/g, '~')];
+  }
+  return isRecord(node) ? node : undefined;
+}
+
+function arrayOf(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+/**
+ * Fields, required paths and enum values of a JSON Schema. Local `$ref`s are
+ * followed; a `$ref` already on the current branch is not expanded again, and a
+ * total step budget keeps very large schemas bounded (the budget is deterministic).
+ */
+export function schemaFacts(root: Record<string, unknown>): ContractSchemaFacts {
+  const fields = new Set<string>();
+  const required = new Set<string>();
+  const enums = new Map<string, Set<string>>();
+  let steps = 0;
+
+  const visit = (node: Record<string, unknown>, prefix: string, optional: boolean, refs: readonly string[]): void => {
+    if (steps++ > MAX_FACT_STEPS) return;
+    const ref = node['$ref'];
+    if (typeof ref === 'string') {
+      const target = pointerTarget(root, ref);
+      if (target !== undefined && !refs.includes(ref)) visit(target, prefix, optional, [...refs, ref]);
+      return;
+    }
+    if (Array.isArray(node['enum']) && prefix !== '') {
+      const values = enums.get(prefix) ?? new Set<string>();
+      for (const value of node['enum']) values.add(JSON.stringify(value));
+      enums.set(prefix, values);
+    }
+    for (const branch of arrayOf(node['allOf'])) visit(branch, prefix, optional, refs);
+    for (const key of ['anyOf', 'oneOf'] as const) {
+      for (const branch of arrayOf(node[key])) visit(branch, prefix, true, refs);
+    }
+    const items = node['items'];
+    if (isRecord(items)) visit(items, `${prefix}[]`, optional, refs);
+    // `required` may name a property another allOf branch declares, so each name is a field too.
+    const names = Array.isArray(node['required']) ? node['required'].filter(isString) : [];
+    for (const name of names) {
+      const path = prefix === '' ? name : `${prefix}.${name}`;
+      fields.add(path);
+      if (!optional) required.add(path);
+    }
+    const properties = node['properties'];
+    if (!isRecord(properties)) return;
+    for (const [name, child] of Object.entries(properties)) {
+      const path = prefix === '' ? name : `${prefix}.${name}`;
+      fields.add(path);
+      if (isRecord(child)) visit(child, path, optional, refs);
+    }
+  };
+  visit(root, '', false, []);
+
+  const sortedEnums: Record<string, string[]> = {};
+  for (const path of [...enums.keys()].sort()) sortedEnums[path] = [...(enums.get(path) ?? [])].sort();
+  return { fields: [...fields].sort(), required: [...required].sort(), enums: sortedEnums };
+}
+
+/** Facts of every slot of `schema` that exposes a JSON Schema; `undefined` when none does. */
+function schemaSlotsOf(schema: RouteSchema | undefined, converter: SchemaConverter | undefined): Record<string, ContractSchemaFacts> | undefined {
+  if (schema === undefined) return undefined;
+  const slots: Record<string, ContractSchemaFacts> = {};
+  for (const part of REQUEST_PARTS) {
+    const slot = schema[part];
+    const json = slot === undefined ? undefined : jsonSchemaOf(slot, 'input', converter);
+    if (json !== undefined) slots[part] = schemaFacts(json);
+  }
+  for (const [status, response] of Object.entries(schema.response ?? {})) {
+    const json = jsonSchemaOf(response, 'output', converter);
+    if (json !== undefined) slots[`response.${status}`] = schemaFacts(json);
+  }
+  return Object.keys(slots).length === 0 ? undefined : slots;
 }
 
 function requiredBodyOf(schema: RouteSchema | undefined, converter: SchemaConverter | undefined): string[] | undefined {
@@ -189,10 +305,12 @@ export function snapshotContract(app: ContractAppLike, options: SnapshotContract
     }
     const requiredBody = requiredBodyOf(schema, options.schemaConverter);
     if (requiredBody !== undefined) route.requiredBody = requiredBody;
+    const schemas = schemaSlotsOf(schema, options.schemaConverter);
+    if (schemas !== undefined) route.schemas = schemas;
     return route;
   });
   routes.sort(compareRoutes);
-  return { version: 1, generatedWith: options.generatedWith ?? '@tupik/openapi', routes };
+  return { version: 2, generatedWith: options.generatedWith ?? '@tupik/openapi', routes };
 }
 
 function indexRoutes(snapshot: ContractSnapshot): Map<string, ContractRoute> {
@@ -223,6 +341,12 @@ const KIND_ORDER: readonly ContractChangeKind[] = [
   'access-changed',
   'required-field-added',
   'required-field-removed',
+  'field-removed',
+  'field-added',
+  'enum-value-removed',
+  'enum-added',
+  'enum-removed',
+  'enum-value-added',
   'data-class-added',
   'data-class-removed',
 ];
@@ -282,6 +406,7 @@ export function diffContracts(previous: ContractSnapshot, current: ContractSnaps
       }
     }
     diffMetaFacts(before, after, push);
+    diffSchemas(before, after, push);
   }
   for (const [key, after] of curr) {
     if (!prev.has(key)) push(prevPaths.has(after.path) ? 'method-added' : 'route-added', after.method, after.path);
@@ -311,12 +436,59 @@ function diffMetaFacts(before: ContractRoute, after: ContractRoute, push: PushCh
     (entry) => push('data-class-added', method, path, entry, entry.startsWith('response.') ? 'warning' : 'compatible'),
     (entry) => push('data-class-removed', method, path, entry),
   );
-  diffLists(
-    before.requiredBody,
-    after.requiredBody,
-    (field) => push('required-field-added', method, path, `body.${field}`),
-    (field) => push('required-field-removed', method, path, `body.${field}`),
-  );
+  // Once both sides carry body facts, `diffSchemas` compares the body's required fields as well.
+  if (before.schemas?.['body'] === undefined || after.schemas?.['body'] === undefined) {
+    diffLists(
+      before.requiredBody,
+      after.requiredBody,
+      (field) => push('required-field-added', method, path, `body.${field}`),
+      (field) => push('required-field-removed', method, path, `body.${field}`),
+    );
+  }
+}
+
+/**
+ * Fields, required paths and enum values per slot. Request side: a new required
+ * field and a removed enum value break callers; a removed field is compatible.
+ * Response side: a removed field breaks readers, a new enum value and a field that
+ * stops being guaranteed are warnings. Slots missing on either side are not compared.
+ */
+function diffSchemas(before: ContractRoute, after: ContractRoute, push: PushChange): void {
+  const { method, path } = after;
+  for (const slot of Object.keys(after.schemas ?? {})) {
+    const was = before.schemas?.[slot];
+    const now = after.schemas?.[slot];
+    if (was === undefined || now === undefined) continue;
+    const response = slot.startsWith('response.');
+    const at = (name: string): string => `${slot}.${name}`;
+    diffLists(
+      was.fields,
+      now.fields,
+      (field) => push('field-added', method, path, at(field), 'compatible'),
+      (field) => push('field-removed', method, path, at(field), response ? 'breaking' : 'compatible'),
+    );
+    diffLists(
+      was.required,
+      now.required,
+      (field) => push('required-field-added', method, path, at(field), response ? 'compatible' : 'breaking'),
+      (field) => push('required-field-removed', method, path, at(field), response ? 'warning' : 'compatible'),
+    );
+    const names = [...new Set([...Object.keys(was.enums), ...Object.keys(now.enums)])].sort();
+    for (const name of names) {
+      const wasValues = was.enums[name];
+      const nowValues = now.enums[name];
+      if (wasValues === undefined && nowValues !== undefined) push('enum-added', method, path, at(name), response ? 'compatible' : 'breaking');
+      else if (wasValues !== undefined && nowValues === undefined) push('enum-removed', method, path, at(name), response ? 'warning' : 'compatible');
+      else if (wasValues !== undefined && nowValues !== undefined) {
+        diffLists(
+          wasValues,
+          nowValues,
+          (value) => push('enum-value-added', method, path, `${at(name)}: ${value}`, response ? 'warning' : 'compatible'),
+          (value) => push('enum-value-removed', method, path, `${at(name)}: ${value}`, response ? 'compatible' : 'breaking'),
+        );
+      }
+    }
+  }
 }
 
 export function hasBreakingChanges(changes: readonly ContractChange[]): boolean {
@@ -333,6 +505,27 @@ export function formatContractChanges(changes: readonly ContractChange[]): strin
     .join('\n');
 }
 
+function isSchemaFacts(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const enums = value['enums'];
+  return isStringList(value['fields']) && isStringList(value['required'])
+    && isRecord(enums) && Object.values(enums).every(isStringList);
+}
+
+function isSchemas(value: unknown): boolean {
+  return value === undefined || (isRecord(value) && Object.values(value).every(isSchemaFacts));
+}
+
+function copySchemas(schemas: Record<string, ContractSchemaFacts>): Record<string, ContractSchemaFacts> {
+  const copy: Record<string, ContractSchemaFacts> = {};
+  for (const [slot, facts] of Object.entries(schemas)) {
+    const enums: Record<string, string[]> = {};
+    for (const [path, values] of Object.entries(facts.enums)) enums[path] = [...values];
+    copy[slot] = { fields: [...facts.fields], required: [...facts.required], enums };
+  }
+  return copy;
+}
+
 function isRoute(value: unknown): value is ContractRoute {
   if (!isRecord(value)) return false;
   const request = value['request'];
@@ -346,12 +539,19 @@ function isRoute(value: unknown): value is ContractRoute {
     && optionalStrings(value['security'])
     && optionalStrings(value['dataClasses'])
     && optionalStrings(value['requiredBody'])
+    && isSchemas(value['schemas'])
     && (value['access'] === undefined || ACCESS_KINDS.includes(value['access'] as AccessKind))
     && (value['auth'] === undefined || Object.hasOwn(AUTH_RANK, value['auth'] as string));
 }
 
+const isString = (value: unknown): value is string => typeof value === 'string';
+
 function optionalStrings(value: unknown): boolean {
   return value === undefined || (Array.isArray(value) && value.every((item) => typeof item === 'string'));
+}
+
+function isStringList(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isString);
 }
 
 const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBody'] as const;
@@ -359,7 +559,8 @@ const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBo
 /** Validates untrusted JSON (e.g. a baseline file) as a `ContractSnapshot`; throws on mismatch. */
 export function parseContractSnapshot(value: unknown): ContractSnapshot {
   if (!isRecord(value)) throw new Error('invalid baseline: expected a JSON object');
-  if (value['version'] !== 1) throw new Error(`invalid baseline: unsupported version ${JSON.stringify(value['version'])} (expected 1)`);
+  const version = value['version'];
+  if (version !== 1 && version !== 2) throw new Error(`invalid baseline: unsupported version ${JSON.stringify(version)} (expected 1 or 2)`);
   const routes = value['routes'];
   if (!Array.isArray(routes)) throw new Error('invalid baseline: "routes" must be an array');
   const parsed: ContractRoute[] = [];
@@ -371,6 +572,7 @@ export function parseContractSnapshot(value: unknown): ContractSnapshot {
       request: { body: r.request.body, query: r.request.query, params: r.request.params, headers: r.request.headers },
       responses: [...r.responses],
     };
+    if (r.schemas !== undefined) route.schemas = copySchemas(r.schemas);
     for (const fact of OPTIONAL_FACTS) {
       const value = r[fact];
       // Copies keep the parsed snapshot independent of the input JSON.
@@ -379,5 +581,5 @@ export function parseContractSnapshot(value: unknown): ContractSnapshot {
     parsed.push(route);
   });
   const generatedWith = value['generatedWith'];
-  return { version: 1, generatedWith: typeof generatedWith === 'string' ? generatedWith : 'unknown', routes: parsed };
+  return { version, generatedWith: typeof generatedWith === 'string' ? generatedWith : 'unknown', routes: parsed };
 }

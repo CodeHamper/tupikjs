@@ -45,7 +45,7 @@ describe('tupik-contract with real filesystem and import()', () => {
   it('resolves relative module and file paths against `cwd`', async () => {
     expect(await runContractCli(['snapshot', './app-v1.mjs', '--out', 'out/c.json'], { stdout, stderr: stdout, cwd: dir + '/' })).toBe(0);
     expect(lines).toEqual(['snapshot written: out/c.json (2 routes)']);
-    expect(JSON.parse(await readFile(join(dir, 'out', 'c.json'), 'utf8'))).toMatchObject({ version: 1 });
+    expect(JSON.parse(await readFile(join(dir, 'out', 'c.json'), 'utf8'))).toMatchObject({ version: 2 });
     expect(await runContractCli(['check', './app-v1.mjs', '--baseline', 'out/c.json'], { stdout, stderr: stdout, cwd: dir })).toBe(0);
   });
 

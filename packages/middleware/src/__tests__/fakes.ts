@@ -96,6 +96,16 @@ export class FakeD1 implements D1DatabaseLike {
         return { changes: 1 };
       };
     }
+    if ((match = /^UPDATE (\w+) SET user_id = \?2, record = \?3, expires_at = \?4 WHERE key = \?1 AND expires_at > \?5$/.exec(sql))) {
+      const name = match[1] ?? '';
+      return ([key, userId, record, expiresAt, now], tables) => {
+        const table = FakeD1.table(tables, name);
+        const current = table.get(String(key));
+        if (current === undefined || Number(current['expires_at']) <= Number(now)) return { changes: 0 };
+        table.set(String(key), { user_id: userId, record, expires_at: expiresAt });
+        return { changes: 1 };
+      };
+    }
     if ((match = /^DELETE FROM (\w+) WHERE (key|user_id) = \?1$/.exec(sql))) {
       const [, name = '', column = ''] = match;
       return ([value], tables) => {

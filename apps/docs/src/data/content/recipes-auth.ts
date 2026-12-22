@@ -67,8 +67,8 @@ const sessionCsrf: ContentGuide = {
           'Cookies <code>__Host-</code> exigem HTTPS. Em <code>http://localhost</code> puro, use <code>cookie: { name, secure: false }</code> no <code>session</code> e <code>cookieName</code> com <code>secure: false</code> no <code>csrf</code>, só em desenvolvimento.',
         ),
         l(
-          'With <code>KVSessionStore</code>, logout can take about a minute to reach every location. Use <code>D1SessionStore</code> when revocation must be immediate.',
-          'Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
+          'A request that was running when its session was destroyed cannot write it back (memory and D1 stores). With <code>KVSessionStore</code>, logout can take about a minute to reach every location, and a request that started before the logout can still write the session back in that window. Use <code>D1SessionStore</code> when revocation must be immediate.',
+          'Uma requisição que estava rodando quando a sessão foi destruída não consegue regravá-la (lojas de memória e D1). Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais, e uma requisição iniciada antes do logout ainda pode regravar a sessão nessa janela. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
         ),
       ),
     ),
@@ -142,15 +142,15 @@ const webhooks: ContentGuide = {
     section(
       l('Drop repeated deliveries', 'Descartar entregas repetidas'),
       p(
-        'Providers retry. With a <code>store</code>, the delivery id (<code>x-github-delivery</code>, or the event <code>id</code> for Stripe and Asaas) is remembered for <code>dedupeTtlMs</code> (24 h). A repeat answers <code>200 { duplicate: true }</code> without running the handler. If the handler throws or answers 5xx, the id is forgotten so the next retry runs.',
-        'Os provedores tentam de novo. Com um <code>store</code>, o id da entrega (<code>x-github-delivery</code>, ou o <code>id</code> do evento no Stripe e no Asaas) fica guardado por <code>dedupeTtlMs</code> (24 h). A repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Se o handler lançar ou responder 5xx, o id é esquecido e a próxima tentativa roda.',
+        'Providers retry. With a <code>store</code>, the delivery id (<code>x-github-delivery</code>, or the event <code>id</code> for Stripe and Asaas) is remembered for <code>dedupeTtlMs</code> (24 h). While the first attempt is still running, a repeat answers <code>503</code> with <code>Retry-After</code>, so the provider retries later. After a success, a repeat answers <code>200 { duplicate: true }</code> without running the handler. If the handler throws or answers 4xx or 5xx, the id is released so the next retry runs. A crashed attempt is released after <code>pendingTtlMs</code> (5 min).',
+        'Os provedores tentam de novo. Com um <code>store</code>, o id da entrega (<code>x-github-delivery</code>, ou o <code>id</code> do evento no Stripe e no Asaas) fica guardado por <code>dedupeTtlMs</code> (24 h). A repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Enquanto a primeira tentativa ainda roda, uma repetição responde <code>503</code> com <code>Retry-After</code>, para o provedor tentar mais tarde. Depois do sucesso, uma repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Se o handler lançar ou responder 4xx ou 5xx, o id é liberado e a próxima tentativa roda. Uma tentativa que travou é liberada depois de <code>pendingTtlMs</code> (5 min).',
       ),
     ),
     section(
       l('Idempotent writes for your clients', 'Escritas idempotentes para os seus clientes'),
       p(
-        '<a href="/docs/middleware/idempotency/"><code>idempotency</code></a> covers your own POST and PATCH routes. The first response per <code>Idempotency-Key</code>, principal and route is stored and replayed with <code>idempotent-replayed: true</code>. The same key with another body answers <code>422 IDEMPOTENCY_KEY_REUSED</code>; a retry while the first is running answers <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Errors are not stored.',
-        '<a href="/docs/middleware/idempotency/"><code>idempotency</code></a> cobre as suas rotas POST e PATCH. A primeira resposta por <code>Idempotency-Key</code>, principal e rota fica guardada e é repetida com <code>idempotent-replayed: true</code>. A mesma chave com outro corpo responde <code>422 IDEMPOTENCY_KEY_REUSED</code>; nova tentativa enquanto a primeira roda responde <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Erros não são guardados.',
+        '<a href="/docs/middleware/idempotency/"><code>idempotency</code></a> covers your own POST and PATCH routes. The first response per <code>Idempotency-Key</code>, principal and route is stored and replayed with <code>idempotent-replayed: true</code>. The same key with another body answers <code>422 IDEMPOTENCY_KEY_REUSED</code>; a retry while the first is running answers <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Errors are not stored. Without a <code>principal</code>, every caller shares the keys; on an authenticated route, pass one.',
+        '<a href="/docs/middleware/idempotency/"><code>idempotency</code></a> cobre as suas rotas POST e PATCH. A primeira resposta por <code>Idempotency-Key</code>, principal e rota fica guardada e é repetida com <code>idempotent-replayed: true</code>. A mesma chave com outro corpo responde <code>422 IDEMPOTENCY_KEY_REUSED</code>; nova tentativa enquanto a primeira roda responde <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Erros não são guardados. Sem <code>principal</code>, todos os chamadores compartilham as chaves; em rota autenticada, passe um.',
       ),
       code(webhooksApp, 'app.ts'),
     ),

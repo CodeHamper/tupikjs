@@ -1,4 +1,4 @@
-import { createRedactor } from './redaction.js';
+import { createRedactor, maskUrlPasswords } from './redaction.js';
 import type { ErrorDetail } from './redaction.js';
 
 export { DEFAULT_REDACT_KEYS, IP_LOG_KEYS, MAX_LOG_DEPTH, maskIp } from './redaction.js';
@@ -66,8 +66,9 @@ interface LoggerConfig {
 
 function write(config: LoggerConfig, bindings: Record<string, unknown>, level: LogLevel, msg: string, fields: Record<string, unknown> | undefined): void {
   if (LEVELS[level] < config.threshold) return;
+  const text = maskUrlPasswords(msg);
   try {
-    const record: LogRecord = { level, time: config.now(), msg };
+    const record: LogRecord = { level, time: config.now(), msg: text };
     let line: string;
     try {
       const merged = fields === undefined ? bindings : { ...bindings, ...fields };
@@ -78,7 +79,7 @@ function write(config: LoggerConfig, bindings: Record<string, unknown>, level: L
       }
       line = JSON.stringify(record);
     } catch {
-      line = JSON.stringify({ level, time: record.time, msg, logError: 'unserializable fields' });
+      line = JSON.stringify({ level, time: record.time, msg: text, logError: 'unserializable fields' });
     }
     config.sink(line);
   } catch {
@@ -99,7 +100,8 @@ function build(config: LoggerConfig, bindings: Record<string, unknown>): Logger 
 /**
  * Structured JSON logger: one JSON object per call, written to `sink`.
  * Runtime-agnostic. Redacts `DEFAULT_REDACT_KEYS` (plus `redact`) at any
- * depth and masks IPs by default.
+ * depth, masks IPs by default and masks the password of `scheme://user:password@host`
+ * URLs in strings and messages.
  */
 export function createLogger(options: LoggerOptions = {}): Logger {
   const level = options.level ?? 'info';

@@ -1,5 +1,10 @@
 /** Floor for reconnect delays: a zero or tiny delay with an instantly failing server would busy-loop. */
 export const RECONNECT_MIN_DELAY_MS = 100;
+/**
+ * A connection must stay open this long before its reconnect attempts count as over. A server that accepts and
+ * closes at once keeps the delay growing; a connection that stays up resets it.
+ */
+export const STABLE_CONNECTION_MS = 5_000;
 /** Ceiling: `setTimeout` fires immediately for delays past 2^31-1 ms. */
 export const RECONNECT_MAX_DELAY_MS = 2_147_483_647;
 

@@ -109,8 +109,8 @@ const lintGuide: ContentGuide = {
         ],
       ),
       p(
-        'Set <code>"preset"</code> in the config or pass <code>--preset</code>, which wins; <code>rules</code> then overrides per rule. A comment silences one finding where it is, and the text after <code> -- </code> keeps the reason next to the code. Name the rule: a comment without ids silences every rule on that line.',
-        'Defina <code>"preset"</code> na configuração ou passe <code>--preset</code>, que vence; <code>rules</code> depois sobrescreve por regra. Um comentário cala um achado onde ele está, e o texto depois de <code> -- </code> deixa o motivo ao lado do código. Dê o nome da regra: comentário sem ids cala todas as regras daquela linha.',
+        'Set <code>"preset"</code> in the config or pass <code>--preset</code>, which wins; <code>rules</code> then overrides per rule. A comment silences one finding where it is, and the text after <code> -- </code> keeps the reason next to the code. Name the rule: a comment without ids silences every rule on that line. An id without the <code>tupik/</code> prefix, or an unknown id, silences nothing and is reported as <code>tupik/invalid-suppression</code>.',
+        'Defina <code>"preset"</code> na configuração ou passe <code>--preset</code>, que vence; <code>rules</code> depois sobrescreve por regra. Um comentário cala um achado onde ele está, e o texto depois de <code> -- </code> deixa o motivo ao lado do código. Dê o nome da regra: comentário sem ids cala todas as regras daquela linha. Um id sem o prefixo <code>tupik/</code>, ou um id desconhecido, não cala nada e aparece como <code>tupik/invalid-suppression</code>.',
       ),
       code(lintSuppress, 'etag.ts'),
       p(

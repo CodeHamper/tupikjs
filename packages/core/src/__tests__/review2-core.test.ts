@@ -67,16 +67,16 @@ describe('matches()', () => {
 
 describe('request and response bodies are released', () => {
   it('serves a body read through ctx.req.text() only once, also to a stream taken before', async () => {
-    let streamRead: ReadableStreamReadResult<Uint8Array> | undefined;
-    let afterUse: Promise<unknown> | undefined;
+    let readTaken: (() => unknown) | undefined;
+    let readAgain: (() => unknown) | undefined;
     const app = createApp().register(
       createModule().post('/echo', {
         access: 'public',
         handler: async (ctx) => {
           const stream = ctx.req.body;
           const text = await ctx.req.text();
-          streamRead = await stream?.getReader().read();
-          afterUse = ctx.req.body?.getReader().read();
+          readTaken = () => stream?.getReader();
+          readAgain = () => ctx.req.body?.getReader();
           return text;
         },
       }),
@@ -85,8 +85,9 @@ describe('request and response bodies are released', () => {
       new Request('http://l/echo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '"hi"' }),
     );
     expect(await response.json()).toBe('hi');
-    expect(streamRead?.done).toBe(true);
-    await expect(afterUse).rejects.toThrow(/already been used/);
+    // Same as a native Request: the stream is spent, taken before or after the read.
+    expect(readTaken).toThrow(TypeError);
+    expect(readAgain).toThrow(TypeError);
   });
 
   it('cancels the response body when an onSend hook throws', async () => {

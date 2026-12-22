@@ -14,6 +14,7 @@ describe('package barrel', () => {
       'D1SessionStore',
       'D1TtlStore',
       'DurableObjectRateLimitStore',
+      'IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG',
       'KVSessionStore',
       'KVTtlStore',
       'MemorySessionStore',

@@ -91,22 +91,34 @@ function joinUrl(baseUrl: string, path: string): string {
 /** One route placeholder per path segment, as the router reads them: `:name`, or `*name` (bare `*` is the key `*`). */
 const PLACEHOLDER = /^([:*])([A-Za-z0-9_]*)$/;
 
+/** Why a route param has no value to fill it with, or `undefined` when it has one. */
+function missingReason(value: unknown): string | undefined {
+  if (value === undefined) return 'it is undefined';
+  if (value === null) return 'it is null';
+  if (value === '') return 'it is an empty string';
+  return undefined;
+}
+
 /**
  * Fills `:name` and `*name` placeholders. A plain param is one encoded segment;
  * a wildcard takes the rest of the path, so its slashes stay and each
- * subsegment is encoded (`encodeSegment` refuses `.` and `..`).
+ * subsegment is encoded (`encodeSegment` refuses `.` and `..`). A placeholder
+ * without a value throws, naming the param, the method and the path, so no
+ * request goes out with a literal `:name` in it.
  */
-function interpolate(path: string, params?: Record<string, string>): string {
-  if (params === undefined) return path;
+function interpolate(method: HTTPMethod, path: string, params?: Record<string, string>): string {
   return path.split('/').map((segment) => {
     const match = PLACEHOLDER.exec(segment);
     if (match === null || (match[1] === ':' && match[2] === '')) return segment;
     const isWildcard = match[1] === '*';
     const name = match[2] === '' ? '*' : match[2] as string;
     // Own keys only: `params.toString` must not be read as a value.
-    const value = Object.hasOwn(params, name) ? params[name] : undefined;
-    if (value === undefined) throw new Error('Missing route param: ' + name);
-    if (!isWildcard) return encodeSegment(value);
+    const value: unknown = params !== undefined && Object.hasOwn(params, name) ? params[name] : undefined;
+    const reason = missingReason(value);
+    if (reason !== undefined) {
+      throw new Error(`Missing route param: ${name} (${method} ${path}): ${reason}. Pass a value for ${name} in the params option.`);
+    }
+    if (!isWildcard) return encodeSegment(String(value));
     return String(value).split('/').map(encodeSegment).join('/');
   }).join('/');
 }
@@ -227,7 +239,7 @@ export class TupikClient {
       throw new TypeError(method + ' requests cannot carry a body; send the data in query or params');
     }
     // Interpolate before joining: a baseUrl port (`:3000`) must not be read as a route param.
-    const url = applyQuery(joinUrl(this.#options.baseUrl, interpolate(path, options?.params)), options?.query);
+    const url = applyQuery(joinUrl(this.#options.baseUrl, interpolate(method, path, options?.params)), options?.query);
     const headers = new Headers(resolveHeaders(this.#options.headers));
     if (options?.headers !== undefined) {
       for (const key of Object.keys(options.headers)) headers.set(key, options.headers[key] as string);

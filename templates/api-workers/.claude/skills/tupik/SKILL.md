@@ -18,7 +18,9 @@ that true. Code that breaks them may still compile; it is still wrong.
   (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
-  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. Middleware that
+  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. A request refused
+  before the middleware (400, 413, 415) has no CORS, log or rate-limit hit; `createApp({ middlewareFirst: true })`
+  runs app middleware first (`ctx.body` is then not read yet in it). Middleware that
   needs the caller (rate limit or idempotency per user, tenant membership) uses `await ctx.getPrincipal()`:
   it runs `authenticate` once per request and `access` reuses the result.
 - **Principal:** declare its type once with `TupikRegister`; `ctx.principal` is then typed per route

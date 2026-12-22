@@ -31,9 +31,7 @@ export function defineErrors<const TSpecs extends Record<string, ErrorSpec>>(spe
     if (!Number.isInteger(spec.status) || spec.status < 400 || spec.status > 599) {
       throw new RangeError(`defineErrors: ${code} has status ${spec.status}; use a 4xx or 5xx status`);
     }
-    catalog[code] = spec.type === undefined
-      ? { code, status: spec.status, title: spec.title }
-      : { code, status: spec.status, title: spec.title, type: spec.type };
+    catalog[code] = { code, status: spec.status, title: spec.title, ...(spec.type !== undefined && { type: spec.type }) };
   }
   // Built from `specs` key by key above, so every declared code is present.
   return catalog as ErrorCatalog<TSpecs>;
@@ -71,16 +69,4 @@ export function problemJson(body: object, status: number): Response {
 /** RFC 9457 response (`application/problem+json`) with the `code` extension member. */
 export function problemResponse(problem: Problem): Response {
   return problemJson(problem, problem.status);
-}
-
-/** Problem for a `ctx.fail` of a declared code. */
-export function failureProblem(definition: ErrorDefinition, detail: string | undefined): Problem {
-  const problem: { -readonly [K in keyof Problem]: Problem[K] } = {
-    status: definition.status,
-    title: definition.title,
-    code: definition.code,
-  };
-  if (definition.type !== undefined) problem.type = definition.type;
-  if (detail !== undefined) problem.detail = detail;
-  return problem;
 }

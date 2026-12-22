@@ -12,10 +12,19 @@ type DeliveryId<TDeps extends Record<string, unknown>> = string | ((ctx: Webhook
 interface WebhookCommon<TDeps extends Record<string, unknown>> {
   /** Delivery id used for deduplication (needs `store`). */
   deliveryId?: DeliveryId<TDeps>;
-  /** Remembers delivery ids: a repeated delivery answers `200 { duplicate: true }` without the handler. */
+  /**
+   * Remembers delivery ids. While the first attempt runs, a repeat answers `503` with `Retry-After`; after a
+   * success it answers `200 { duplicate: true }` without the handler; after a failure (a throw or a 4xx/5xx
+   * answer) the id is released so the provider's retry runs the handler.
+   */
   store?: TtlStore;
-  /** How long a delivery id is remembered. Default 24 h. */
+  /** How long a successful delivery id is remembered. Default 24 h. */
   dedupeTtlMs?: number;
+  /**
+   * How long an attempt that has not finished holds its id (a process that died mid-handler releases it after
+   * this). Default 5 min; set it above the longest handler run, or a slow retry can run beside the first attempt.
+   */
+  pendingTtlMs?: number;
   /** Largest body read. Default 1 MiB; larger answers 413. */
   maxBytes?: number;
   /** Clock in epoch ms (timestamp window). Default `Date.now`. */
@@ -59,6 +68,16 @@ export type WebhookSignatureOptions<TDeps extends Record<string, unknown> = Reco
   | HmacWebhookOptions<TDeps>
   | TokenWebhookOptions<TDeps>
   | PresetWebhookOptions<TDeps>;
+
+/** Stored while the first attempt of a delivery runs. Any other stored value (including `1`, the old format) is done. */
+const PENDING = { state: 'pending' } as const;
+const DONE = { state: 'done' } as const;
+/** Seconds a provider should wait before the retry of a delivery that is still running. */
+const RETRY_AFTER_SEC = '5';
+
+function isPending(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && (value as { state?: unknown }).state === 'pending';
+}
 
 /** `id` of a JSON event body (Stripe `evt_…`, Asaas `evt_…`). */
 function jsonEventId(_ctx: unknown, body: string): string | undefined {
@@ -134,8 +153,11 @@ function importKeys(secrets: readonly string[]): Promise<CryptoKey[]> {
  *   secret of a rotation list;
  * - a timestamp window (`toleranceSec`, default 5 min) against replays;
  * - static tokens (`mode: 'token'`, Asaas) compared in constant time;
- * - delivery deduplication by id with a `TtlStore` (released when the
- *   handler fails or answers 5xx, so the provider's retry goes through).
+ * - delivery deduplication by id with a `TtlStore`: a repeat while the first
+ *   attempt runs answers `503` + `Retry-After` (providers retry on 5xx; a 4xx
+ *   can end the delivery for good), a repeat after success answers
+ *   `200 { duplicate: true }`, and a failed attempt (throw, 4xx or 5xx) releases
+ *   the id so the retry is processed.
  * Presets: `github`, `stripe`, `asaas`. The raw body is read from a clone:
  * the handler still reads `ctx.req`, and `getRawBody(ctx)` returns the bytes.
  * Failures answer `401 WEBHOOK_SIGNATURE_INVALID`.
@@ -148,6 +170,7 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
   if (typeof options.header !== 'string' || options.header === '') throw new TypeError('webhookSignature: header is required');
   const maxBytes = optionalNumber('webhookSignature', 'maxBytes', options.maxBytes, 1_048_576);
   const dedupeTtlMs = optionalNumber('webhookSignature', 'dedupeTtlMs', options.dedupeTtlMs, 86_400_000);
+  const pendingTtlMs = optionalNumber('webhookSignature', 'pendingTtlMs', options.pendingTtlMs, 300_000, 1);
   const toleranceSec = optionalNumber('webhookSignature', 'toleranceSec', 'toleranceSec' in options ? options.toleranceSec : undefined, 300);
   const now = options.now ?? Date.now;
   const { store, deliveryId } = options;
@@ -197,14 +220,25 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
       typeof deliveryId === 'string' ? (ctx.req.headers.get(deliveryId) ?? undefined) : deliveryId(ctx, new TextDecoder().decode(body));
     if (id === undefined || id === '') return next();
     const key = 'webhook:' + id;
-    if (!(await store.add(key, 1, dedupeTtlMs, ctx.runtime))) return Response.json({ duplicate: true });
+    if (!(await store.add(key, PENDING, pendingTtlMs, ctx.runtime))) {
+      const current = await store.get(key, ctx.runtime);
+      if (current !== undefined && !isPending(current)) return Response.json({ duplicate: true });
+      return problem(503, 'WEBHOOK_DELIVERY_IN_PROGRESS', 'The first attempt of this delivery is still running', [
+        ['retry-after', RETRY_AFTER_SEC],
+      ]);
+    }
+    let response: Response | void;
     try {
-      const response = await next();
-      if (response !== undefined && response.status >= 500) await store.delete(key, ctx.runtime);
-      return response;
+      response = await next();
     } catch (error) {
       await store.delete(key, ctx.runtime);
       throw error;
     }
+    if (response !== undefined && response.status >= 400) {
+      await store.delete(key, ctx.runtime);
+      return response;
+    }
+    await store.set(key, DONE, dedupeTtlMs, ctx.runtime);
+    return response;
   };
 }

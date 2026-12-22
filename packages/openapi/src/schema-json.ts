@@ -19,8 +19,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 export function ownJsonSchema(schema: StandardSchemaV1, direction: SchemaDirection): JsonSchemaObject | undefined {
   const own = (schema as { jsonSchema?: unknown }).jsonSchema;
   if (isRecord(own)) return own;
-  const standard = schema['~standard'] as { jsonSchema?: Partial<Record<SchemaDirection, (options: { target: string }) => unknown>> };
-  const converted = standard.jsonSchema?.[direction]?.({ target: 'draft-2020-12' });
+  // Not every value in a slot is a Standard Schema (a plain object, for instance): those have no JSON Schema.
+  const standard = schema['~standard'] as { jsonSchema?: Partial<Record<SchemaDirection, (options: { target: string }) => unknown>> } | undefined;
+  const converted = standard?.jsonSchema?.[direction]?.({ target: 'draft-2020-12' });
   return isRecord(converted) ? converted : undefined;
 }
 

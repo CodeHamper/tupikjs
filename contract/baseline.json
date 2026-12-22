@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -100,7 +100,24 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "schemas": {
+        "query": {
+          "fields": [
+            "q",
+            "sort"
+          ],
+          "required": [
+            "q"
+          ],
+          "enums": {
+            "sort": [
+              "\"asc\"",
+              "\"desc\""
+            ]
+          }
+        }
+      }
     },
     {
       "method": "POST",
@@ -117,7 +134,32 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "requiredBody": [
+        "email"
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "email",
+            "name"
+          ],
+          "required": [
+            "email"
+          ],
+          "enums": {}
+        },
+        "response.201": {
+          "fields": [
+            "email",
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "DELETE",

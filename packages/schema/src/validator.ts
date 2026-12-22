@@ -22,6 +22,8 @@ export interface ProblemDetails {
   readonly type: string;
   readonly title: string;
   readonly status: number;
+  /** Always `'VALIDATION_ERROR'`, as in the core's own validation response. */
+  readonly code?: string;
   readonly detail?: string;
   readonly instance?: string;
   readonly errors?: readonly SchemaIssue[];
@@ -36,7 +38,7 @@ export interface ProblemOptions {
   readonly instance?: string;
 }
 
-export const VALIDATION_PROBLEM_TYPE = 'https://tupik.dev/problems/validation-error';
+export const VALIDATION_PROBLEM_TYPE = 'https://tupik.org/problems/validation-error';
 
 const FIELDS = ['body', 'query', 'params', 'headers'] as const;
 type Field = (typeof FIELDS)[number];
@@ -137,6 +139,7 @@ export function toProblemDetails(
     type: options?.type ?? VALIDATION_PROBLEM_TYPE,
     title: options?.title ?? 'Validation failed',
     status: problemStatus(options?.status),
+    code: 'VALIDATION_ERROR',
     detail: options?.detail ?? 'The request contains ' + count + ' validation issue' + plural + '.',
     ...(options?.instance === undefined ? {} : { instance: options.instance }),
     ...(count === 0 ? {} : { errors: issues }),

@@ -28,6 +28,20 @@ console.log(await response.json()); // { runtime: 'bun' }
 server.stop();
 ```
 
+## Lifecycle hooks
+
+`serveBun` returns the server synchronously and does not listen for signals, so the app's hooks are yours to call:
+
+```ts
+await app.start(); // onStartup
+const server = serveBun(app, { port: 3000 });
+process.once('SIGTERM', async () => {
+  await server.stop();
+  await app.stop(); // onShutdown
+  process.exit(0);
+});
+```
+
 ## Key API
 
 | Export | Purpose |

@@ -467,7 +467,7 @@ const records = createModule('/patients')
     errors: [
       l('A missing <code>sink</code> throws at creation.', '<code>sink</code> ausente lança na criação.'),
       l('A failing sink never breaks the request; on Node and Bun the write is detached, so a crash right after the response can lose it.', 'Um sink que falha nunca quebra a requisição; em Node e Bun a gravação é desacoplada, então uma queda logo após a resposta pode perdê-la.'),
-      l('Engine responses (404, 413, validation 400) do not pass through middleware and are not recorded.', 'Respostas do engine (404, 413, 400 de validação) não passam pelos middlewares e não são registradas.'),
+      l('Requests the engine refuses before middleware (413, 415, validation 400) are not recorded, unless the app is created with <code>middlewareFirst: true</code>.', 'Requisições que o engine recusa antes dos middlewares (413, 415, 400 de validação) não são registradas, a não ser que o app seja criado com <code>middlewareFirst: true</code>.'),
     ],
     whenNot: l('It records access, not content: it never stores bodies, so it is not a change history. If an access must be saved before the data leaves, write it inside the handler.', 'Ele registra acesso, não conteúdo: nunca guarda corpos, então não é histórico de alterações. Se o acesso precisa ser gravado antes do dado sair, grave dentro do handler.'),
   },
@@ -506,7 +506,7 @@ const app = createApp()
     errors: [
       l('An invalid DSN or <code>sampleRate</code> outside 0 to 1 throws at creation.', 'DSN inválido ou <code>sampleRate</code> fora de 0 a 1 lança na criação.'),
       l('Transport failures are swallowed; on Node and Bun the send is detached, so a crash right after can lose it.', 'Falhas de envio são engolidas; em Node e Bun o envio é desacoplado, então uma queda logo depois pode perdê-lo.'),
-      l('Errors answered by the engine before middleware (404, 413, validation) are not reported.', 'Erros respondidos pelo engine antes dos middlewares (404, 413, validação) não são relatados.'),
+      l('Errors answered by the engine before middleware (413, 415, validation) are not reported.', 'Erros respondidos pelo engine antes dos middlewares (413, 415, validação) não são relatados.'),
     ],
     whenNot: l('Error messages are kept by default and may still carry personal data the redaction cannot see; use <code>errorDetail: \'name\'</code> where that matters. It sends no stack traces.', 'Mensagens de erro ficam por padrão e ainda podem levar dados pessoais que a redação não enxerga; use <code>errorDetail: \'name\'</code> onde isso importa. Ele não envia stack traces.'),
   },
@@ -780,7 +780,7 @@ app.register(
     ],
     shape: 'interface TracingMiddlewareOptions { app; tracer?; principal?; redact?; parentContext? }',
     errors: [
-      l('A request that fails schema validation (400) is answered before app middleware runs, so it produces no span.', 'Requisição que falha na validação do schema (400) é respondida antes dos middlewares do app, então não gera span.'),
+      l('A request that fails schema validation (400) is answered before app middleware runs, so it produces no span, unless the app is created with <code>middlewareFirst: true</code>.', 'Requisição que falha na validação do schema (400) é respondida antes dos middlewares do app, então não gera span, a não ser que o app seja criado com <code>middlewareFirst: true</code>.'),
       l('The incoming <code>traceparent</code> is validated; an invalid one is ignored. To make it the real parent, pass <code>parentContext: (parent) => trace.setSpanContext(context.active(), parent)</code>.', 'O <code>traceparent</code> recebido é validado; um inválido é ignorado. Para torná-lo o pai de verdade, passe <code>parentContext: (parent) => trace.setSpanContext(context.active(), parent)</code>.'),
       l('<code>getTraceparent</code> returns <code>undefined</code> when the tracer gives no <code>spanContext()</code>. A secret read on its own and set as an attribute under a neutral key is not detected: name keys honestly.', '<code>getTraceparent</code> devolve <code>undefined</code> quando o tracer não dá <code>spanContext()</code>. Um segredo posto como atributo sob uma chave neutra não é detectado: dê nomes honestos às chaves.'),
     ],

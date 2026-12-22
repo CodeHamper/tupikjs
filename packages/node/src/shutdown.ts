@@ -56,15 +56,16 @@ export function drain(server: Server, timeoutMs: number): Promise<boolean> {
  * Signal handling shared by the servers of one process: `watch(server,
  * timeoutMs)` drains the server on `SIGTERM`/`SIGINT`. One listener per
  * signal serves every watched server and is removed when the last one closes.
+ * `stop` (the app's `onShutdown` hooks) runs once every server is drained.
  *
  * On a signal the listeners are removed first, so a second signal ends the
- * process at once. When every server is drained the signal is sent again,
+ * process at once. When every `stop` is done the signal is sent again,
  * which ends the process the way it would have ended without a listener, even
  * with timers or pools still open; an application with its own listener for
  * the signal keeps control of the exit instead.
  */
-export function signalDrain(proc: SignalProcess = process): (server: Server, timeoutMs: number) => void {
-  const watched = new Map<Server, number>();
+export function signalDrain(proc: SignalProcess = process): (server: Server, timeoutMs: number, stop?: () => Promise<void>) => void {
+  const watched = new Map<Server, { readonly timeoutMs: number; readonly stop: (() => Promise<void>) | undefined }>();
   const uninstall = (): void => {
     for (const signal of SIGNALS) proc.off(signal, onSignal);
   };
@@ -72,18 +73,21 @@ export function signalDrain(proc: SignalProcess = process): (server: Server, tim
     const servers = [...watched];
     watched.clear();
     uninstall();
-    void Promise.all(servers.map(([server, timeoutMs]) => drain(server, timeoutMs))).then(() => {
-      if (proc.listenerCount(signal) === 0) proc.kill(proc.pid, signal);
-    });
+    void Promise.all(servers.map(([server, { timeoutMs }]) => drain(server, timeoutMs)))
+      // After every drain: one app may answer on several servers.
+      .then(() => Promise.all(servers.map(([, { stop }]) => stop?.())))
+      .then(() => {
+        if (proc.listenerCount(signal) === 0) proc.kill(proc.pid, signal);
+      });
   };
-  return (server, timeoutMs) => {
+  return (server, timeoutMs, stop) => {
     if (watched.size === 0) for (const signal of SIGNALS) proc.on(signal, onSignal);
-    watched.set(server, timeoutMs);
+    watched.set(server, { timeoutMs, stop });
     server.once('close', () => {
       if (watched.delete(server) && watched.size === 0) uninstall();
     });
   };
 }
 
-/** Drains `server` when this process receives `SIGTERM` or `SIGINT`. */
+/** Drains `server`, then runs `stop`, when this process receives `SIGTERM` or `SIGINT`. */
 export const drainOnSignals = signalDrain();

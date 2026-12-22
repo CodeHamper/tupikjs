@@ -32,22 +32,45 @@ const DIRECTIVE = /^[\s*]*tupik-lint-disable(-next-line|-line)?(?=[\s,]|$)([^\n]
 interface Suppression {
   /** Line the directive silences; `undefined` for the whole file. */
   readonly line: number | undefined;
-  /** Rule ids; empty for every rule. */
+  /** Known rule ids it names. */
   readonly rules: ReadonlySet<string>;
+  /** A bare directive (no ids) silences every rule. */
+  readonly all: boolean;
 }
 
-/** Reads the suppression comments of a file. Text after ` -- ` is the reason and is ignored. */
-function suppressions(comments: ReadonlyArray<{ value: string; start: number; end: number }>, locate: (offset: number) => { line: number }): Suppression[] {
+/**
+ * Reads the suppression comments of a file. Text after ` -- ` is the reason and is ignored. A token that is not
+ * the id of a rule silences nothing and is reported as `tupik/invalid-suppression`, so a typo cannot hide a finding.
+ */
+function suppressions(
+  comments: ReadonlyArray<{ value: string; start: number; end: number }>,
+  locate: (offset: number) => { line: number },
+  position: (start: number, end: number) => Pick<Diagnostic, 'line' | 'column' | 'endLine' | 'endColumn'>,
+  file: string,
+  known: ReadonlySet<string>,
+): { found: Suppression[]; problems: Diagnostic[] } {
   const found: Suppression[] = [];
+  const problems: Diagnostic[] = [];
   for (const comment of comments) {
     const match = DIRECTIVE.exec(comment.value);
     if (!match) continue;
     const ids = (match[2] ?? '').split(' -- ')[0] ?? '';
-    const rules = new Set(ids.split(/[\s,]+/).filter((id) => id.startsWith('tupik/')));
+    const tokens = ids.split(/[\s,]+/).filter((token) => token !== '');
+    const rules = new Set<string>();
+    for (const token of tokens) {
+      if (known.has(token)) {
+        rules.add(token);
+        continue;
+      }
+      const message = token.startsWith('tupik/')
+        ? `Unknown rule id "${token}" in a suppression comment: it silences nothing. Check the id against \`tupik-lint --help\`.`
+        : `"${token}" in a suppression comment is not a rule id: it silences nothing. Write the id with the prefix, "tupik/${token}".`;
+      problems.push({ ruleId: 'tupik/invalid-suppression', severity: 'error', message, file, ...position(comment.start, comment.end) });
+    }
     const line = match[1] === '-next-line' ? locate(comment.end).line + 1 : match[1] === '-line' ? locate(comment.start).line : undefined;
-    found.push({ line, rules });
+    found.push({ line, rules, all: tokens.length === 0 });
   }
-  return found;
+  return { found, problems };
 }
 
 /** Lints one source text. Parse errors come back as `tupik/parse-error` diagnostics. */
@@ -64,11 +87,13 @@ export function lintSource(source: string, options: LintSourceOptions = {}): Dia
     const span = error.labels[0];
     return { ruleId: 'tupik/parse-error', severity: 'error', message: error.message, file, ...at(span?.start ?? 0, span?.end ?? 0) };
   });
+  const known: ReadonlySet<string> = new Set(RULES.map((rule) => rule.id));
+  const { found: disabled, problems } = suppressions(comments, locate, at, file, known);
+  diagnostics.push(...problems);
   if (errors.length > 0) return diagnostics;
   const routes = findRoutes(program);
-  const disabled = suppressions(comments, locate);
   const isSuppressed = (rule: RuleId, line: number): boolean =>
-    disabled.some((entry) => (entry.line === undefined || entry.line === line) && (entry.rules.size === 0 || entry.rules.has(rule)));
+    disabled.some((entry) => (entry.line === undefined || entry.line === line) && (entry.all || entry.rules.has(rule)));
   for (const rule of RULES) {
     const severity = severityOf(rule, options.config);
     if (severity === 'off') continue;

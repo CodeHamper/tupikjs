@@ -23,8 +23,6 @@ npm test
 
 ## Deploy
 
-Live preview: https://tupik-site-blog.codehamper.workers.dev
-
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/CodeHamper/tupikjs/tree/main/templates/site-blog)
 
 ### Docker

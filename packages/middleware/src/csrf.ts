@@ -180,7 +180,7 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
 
   // One imported key per middleware instance, reused by every request.
   const keyPromise = importKey(options.secret);
-  const reject = (): Response => jsonError(403, 'CSRF_INVALID', 'Invalid CSRF token', []);
+  const reject = (ctx: object): Response => jsonError(ctx, 403, 'CSRF_INVALID', 'Invalid CSRF token', []);
 
   return async (ctx, next) => {
     const key = await keyPromise;
@@ -200,11 +200,11 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
       return writeSetCookies(response, ctx.resHeaders, [serializeCookie(cookieName, issued, cookieOptions)]);
     }
 
-    if (!originAllowed(ctx.req.headers, origins)) return reject();
+    if (!originAllowed(ctx.req.headers, origins)) return reject(ctx);
 
     const header = ctx.req.headers.get(headerName);
-    if (header === null || cookie === undefined || header !== cookie) return reject();
-    if (!(await verifyToken(header, key, session))) return reject();
+    if (header === null || cookie === undefined || header !== cookie) return reject(ctx);
+    if (!(await verifyToken(header, key, session))) return reject(ctx);
     return next();
   };
 }
