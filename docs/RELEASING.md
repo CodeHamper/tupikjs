@@ -23,7 +23,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `create-tupik` | CLI only (`bin`), no `exports` |
 | `@tupik/pages` | the page framework (Preact SSR, islands, static build); its own version line, first published by hand at 0.1.0, released by CI since |
 | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
-| `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies. Not on npm yet: the first version is published by hand (see [A new package](#a-new-package)) |
+| `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
 
 Never published: the examples, `@tupik/docs` (site) and `benchmarks` (the last two `private` and in `.changeset/config.json#ignore`).
 
@@ -108,8 +108,8 @@ Flow: **Version Packages pull request** (changesets/action).
    `npm publish <tarball> --access public --provenance` (`@tupik/core` first). The git tags (`<name>@<version>`)
    are created by `changeset tag` and pushed only after a complete publish. Then `.github/scripts/github-releases.mjs`
    creates one GitHub Release for the train: one per line that got a new version and has no release covering it yet
-   (core fixed group, `@tupik/pages`, UI group, in that anchor priority). The notes come from each package's
-   `CHANGELOG.md` for that version, skipping packages whose entry only lists dependency bumps. The release is
+   (core fixed group, `@tupik/pages`, UI group, `@tupik/ui-native`, in that anchor priority). The notes come from each
+   package's `CHANGELOG.md` for that version, skipping packages whose entry only lists dependency bumps. The release is
    anchored on the tag of the first uncovered line (for example `@tupik/core@1.7.0`) and carries a
    `<!-- tupik-release:... -->` marker in the body.
 5. A partial failure is safe to repeat: rerun the workflow (`workflow_dispatch`, or "Re-run" in the Actions tab);
@@ -182,7 +182,8 @@ npm install -g npm@latest   # needs npm >= 11.15.0 for `npm trust`
 npm login
 for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/uws @tupik/hono @tupik/client \
   @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
-  @tupik/password create-tupik @tupik/ui @tupik/ui-motion @tupik/ui-charts @tupik/ui-icons @tupik/ui-blocks; do
+  @tupik/password create-tupik @tupik/ui @tupik/ui-motion @tupik/ui-charts @tupik/ui-icons @tupik/ui-blocks \
+  @tupik/pages @tupik/ui-native; do
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
   sleep 2
 done
