@@ -102,6 +102,7 @@ const page: UiDocPage = {
             | Arrows | One day, or one week |
             | Home, End | First and last day of the week |
             | Page Up, Page Down | Previous and next month; with Shift, the year |
+            | Tab, Shift+Tab | Previous month, next month and the day, in a circle inside the calendar |
             | Enter, Space | Choose the day and go back to the button |
             | Escape | Close without changing the field |
 
@@ -113,6 +114,7 @@ const page: UiDocPage = {
             | Setas | Um dia, ou uma semana |
             | Home, End | Primeiro e último dia da semana |
             | Page Up, Page Down | Mês anterior e próximo; com Shift, o ano |
+            | Tab, Shift+Tab | Mês anterior, próximo mês e o dia, em círculo dentro do calendário |
             | Enter, Espaço | Escolhe o dia e volta ao botão |
             | Esc | Fecha sem mudar o campo |
 

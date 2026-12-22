@@ -43,7 +43,7 @@
   text-align: center;
   background: var(--tk-inverse);
 }
-.banner a { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
+.banner a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* Botão de fechar (alerta, modal, toast). */
 .close {

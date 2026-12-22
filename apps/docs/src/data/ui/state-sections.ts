@@ -260,7 +260,7 @@ export const copySection: UiSection = {
       <span>${t(lang, 'terminal', 'terminal')}</span>
       <button type="button" data-copy="#copy-install">${t(lang, 'Copy', 'Copiar')}</button>
     </div>
-    <pre id="copy-install" tabindex="0"><code>npm install @tupik/ui</code></pre>
+    <pre id="copy-install"><code>npm install @tupik/ui</code></pre>
   </div>
   <div class="input-group">
     <input class="input" id="copy-link" readonly value="https://contaboa.app/pay/8f3k2" aria-label="${t(lang, 'Payment link', 'Link de pagamento')}">

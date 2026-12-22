@@ -41,7 +41,7 @@ describe('base shell', () => {
     const html = await (await get('/')).text();
     expect(html).toContain('data-docs-search');
     expect(html).toContain('id="docs-search-input"');
-    expect(html.match(/data-docs-search/g)?.length).toBe(1);
+    expect(html.match(/<div[^>]*\sdata-docs-search/g)?.length).toBe(1);
     expect(html).toContain('data-set-lang="pt-BR"');
     expect(html).not.toContain('data-island="LangSwitch"');
   });

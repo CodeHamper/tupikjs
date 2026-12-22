@@ -14,50 +14,52 @@ const avatar = '<span class="avatar avatar-sm" aria-hidden="true">CB</span>';
 
 const overview = (lang: Lang): string => `
 <div class="stack max-w-3xl mx-auto" style="--gap: 1.5rem">
-  <ol class="chat" role="log" aria-label="${t(lang, 'Conversation with the assistant', 'Conversa com o assistente')}">
-    <li class="message" data-role="user">
-      <div class="message-body">
-        <span class="sr-only">${t(lang, 'You', 'Você')}</span>
-        <div class="message-content"><p>${t(lang, 'How much did we invoice in March, and which customers are late?', 'Quanto faturamos em março e quais clientes estão atrasados?')}</p></div>
-      </div>
-    </li>
-    <li class="message" data-role="assistant">
-      ${avatar}
-      <div class="message-body">
-        <div class="message-meta"><strong>${t(lang, 'Contaboa assistant', 'Assistente Contaboa')}</strong><time datetime="10:42">10:42</time></div>
-        <div class="message-content">
-          <details class="tool-call" data-state="done">
-            <summary class="tool-call-header">
-              <span class="tool-call-name">${t(lang, 'search_invoices', 'buscar_cobrancas')}</span>
-              <span class="tool-call-status">${t(lang, 'Done in 1.2 s', 'Concluído em 1,2 s')}</span>
-            </summary>
-            <div class="tool-call-body">
-              <pre tabindex="0"><code>{ "month": "2026-03", "status": "all" }</code></pre>
-              <p>${t(lang, '148 invoices found.', '148 cobranças encontradas.')}</p>
-            </div>
-          </details>
-          <p>${t(
-            lang,
-            'You invoiced <strong>$84,320.00</strong> in March, 12% more than in February.<a class="citation" href="#source-1" aria-label="Source 1">1</a> Two customers are late:<a class="citation" href="#source-2" aria-label="Source 2">2</a>',
-            'Vocês faturaram <strong>R$ 84.320,00</strong> em março, 12% a mais que em fevereiro.<a class="citation" href="#source-1" aria-label="Fonte 1">1</a> Dois clientes estão atrasados:<a class="citation" href="#source-2" aria-label="Fonte 2">2</a>',
-          )}</p>
-          <ul>
-            <li>${t(lang, 'Padaria Estrela: $1,250.00, 14 days late', 'Padaria Estrela: R$ 1.250,00, 14 dias de atraso')}</li>
-            <li>${t(lang, 'Oficina Dois Irmãos: $980.00, 9 days late', 'Oficina Dois Irmãos: R$ 980,00, 9 dias de atraso')}</li>
-          </ul>
-          <ol class="sources">
-            <li><a class="source" id="source-1" href="#source-1"><span class="source-title">${t(lang, 'Revenue report, March 2026', 'Relatório de faturamento, março de 2026')}</span><span class="source-meta">${t(lang, 'Reports · updated today', 'Relatórios · atualizado hoje')}</span></a></li>
-            <li><a class="source" id="source-2" href="#source-2"><span class="source-title">${t(lang, 'Receivables by due date', 'Contas a receber por vencimento')}</span><span class="source-meta">${t(lang, 'Billing · 2 customers', 'Cobranças · 2 clientes')}</span></a></li>
-          </ol>
+  <div role="log" aria-label="${t(lang, 'Conversation with the assistant', 'Conversa com o assistente')}">
+    <ol class="chat">
+      <li class="message" data-role="user">
+        <div class="message-body">
+          <span class="sr-only">${t(lang, 'You', 'Você')}</span>
+          <div class="message-content"><p>${t(lang, 'How much did we invoice in March, and which customers are late?', 'Quanto faturamos em março e quais clientes estão atrasados?')}</p></div>
         </div>
-        <div class="message-actions">
-          <button type="button" class="btn btn-ghost btn-xs" data-copy-text="${t(lang, 'You invoiced $84,320.00 in March.', 'Vocês faturaram R$ 84.320,00 em março.')}">${t(lang, 'Copy', 'Copiar')}</button>
-          <button type="button" class="btn btn-ghost btn-xs" aria-pressed="true">${t(lang, 'Useful', 'Útil')}</button>
-          <button type="button" class="btn btn-ghost btn-xs" aria-pressed="false">${t(lang, 'Not useful', 'Não ajudou')}</button>
+      </li>
+      <li class="message" data-role="assistant">
+        ${avatar}
+        <div class="message-body">
+          <div class="message-meta"><strong>${t(lang, 'Contaboa assistant', 'Assistente Contaboa')}</strong><time datetime="10:42">10:42</time></div>
+          <div class="message-content">
+            <details class="tool-call" data-state="done">
+              <summary class="tool-call-header">
+                <span class="tool-call-name">${t(lang, 'search_invoices', 'buscar_cobrancas')}</span>
+                <span class="tool-call-status">${t(lang, 'Done in 1.2 s', 'Concluído em 1,2 s')}</span>
+              </summary>
+              <div class="tool-call-body">
+                <pre tabindex="0" role="group" aria-label="${t(lang, 'Filters sent', 'Filtros enviados')}"><code>{ "month": "2026-03", "status": "all" }</code></pre>
+                <p>${t(lang, '148 invoices found.', '148 cobranças encontradas.')}</p>
+              </div>
+            </details>
+            <p>${t(
+              lang,
+              'You invoiced <strong>$84,320.00</strong> in March, 12% more than in February.<a class="citation" href="#source-1" aria-label="Source 1">1</a> Two customers are late:<a class="citation" href="#source-2" aria-label="Source 2">2</a>',
+              'Vocês faturaram <strong>R$ 84.320,00</strong> em março, 12% a mais que em fevereiro.<a class="citation" href="#source-1" aria-label="Fonte 1">1</a> Dois clientes estão atrasados:<a class="citation" href="#source-2" aria-label="Fonte 2">2</a>',
+            )}</p>
+            <ul>
+              <li>${t(lang, 'Padaria Estrela: $1,250.00, 14 days late', 'Padaria Estrela: R$ 1.250,00, 14 dias de atraso')}</li>
+              <li>${t(lang, 'Oficina Dois Irmãos: $980.00, 9 days late', 'Oficina Dois Irmãos: R$ 980,00, 9 dias de atraso')}</li>
+            </ul>
+            <ol class="sources">
+              <li><a class="source" id="source-1" href="#source-1"><span class="source-title">${t(lang, 'Revenue report, March 2026', 'Relatório de faturamento, março de 2026')}</span><span class="source-meta">${t(lang, 'Reports · updated today', 'Relatórios · atualizado hoje')}</span></a></li>
+              <li><a class="source" id="source-2" href="#source-2"><span class="source-title">${t(lang, 'Receivables by due date', 'Contas a receber por vencimento')}</span><span class="source-meta">${t(lang, 'Billing · 2 customers', 'Cobranças · 2 clientes')}</span></a></li>
+            </ol>
+          </div>
+          <div class="message-actions">
+            <button type="button" class="btn btn-ghost btn-xs" data-copy-text="${t(lang, 'You invoiced $84,320.00 in March.', 'Vocês faturaram R$ 84.320,00 em março.')}">${t(lang, 'Copy', 'Copiar')}</button>
+            <button type="button" class="btn btn-ghost btn-xs" aria-pressed="true">${t(lang, 'Useful', 'Útil')}</button>
+            <button type="button" class="btn btn-ghost btn-xs" aria-pressed="false">${t(lang, 'Not useful', 'Não ajudou')}</button>
+          </div>
         </div>
-      </div>
-    </li>
-  </ol>
+      </li>
+    </ol>
+  </div>
   <form class="composer" data-composer onsubmit="return false">
     <label class="sr-only" for="overview-message">${t(lang, 'Message', 'Mensagem')}</label>
     <textarea id="overview-message" class="composer-input" rows="1" placeholder="${t(lang, 'Ask about invoices, customers or reports', 'Pergunte sobre cobranças, clientes ou relatórios')}"></textarea>
@@ -72,49 +74,53 @@ const overview = (lang: Lang): string => `
 </div>`;
 
 const roles = (lang: Lang): string => `
-<ol class="chat max-w-2xl" role="log" aria-label="${t(lang, 'Message roles', 'Papéis das mensagens')}">
-  <li class="message" data-role="system">
-    <div class="message-body"><div class="message-content"><p>${t(lang, 'Conversation started today at 10:41', 'Conversa iniciada hoje às 10:41')}</p></div></div>
-  </li>
-  <li class="message" data-role="user">
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'You', 'Você')}</span>
-      <div class="message-content"><p>${t(lang, 'Send a reminder to the customers who are late.', 'Mande um lembrete para os clientes atrasados.')}</p></div>
-    </div>
-  </li>
-  <li class="message" data-role="assistant">
-    ${avatar}
-    <div class="message-body">
-      <div class="message-meta"><strong>${t(lang, 'Contaboa assistant', 'Assistente Contaboa')}</strong><time datetime="10:42">10:42</time></div>
-      <div class="message-content"><p>${t(lang, 'Done. Two reminders are scheduled for tomorrow at 9:00.', 'Feito. Dois lembretes estão agendados para amanhã às 9h.')}</p></div>
-    </div>
-  </li>
-</ol>`;
+<div role="log" aria-label="${t(lang, 'Message roles', 'Papéis das mensagens')}">
+  <ol class="chat max-w-2xl">
+    <li class="message" data-role="system">
+      <div class="message-body"><div class="message-content"><p>${t(lang, 'Conversation started today at 10:41', 'Conversa iniciada hoje às 10:41')}</p></div></div>
+    </li>
+    <li class="message" data-role="user">
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'You', 'Você')}</span>
+        <div class="message-content"><p>${t(lang, 'Send a reminder to the customers who are late.', 'Mande um lembrete para os clientes atrasados.')}</p></div>
+      </div>
+    </li>
+    <li class="message" data-role="assistant">
+      ${avatar}
+      <div class="message-body">
+        <div class="message-meta"><strong>${t(lang, 'Contaboa assistant', 'Assistente Contaboa')}</strong><time datetime="10:42">10:42</time></div>
+        <div class="message-content"><p>${t(lang, 'Done. Two reminders are scheduled for tomorrow at 9:00.', 'Feito. Dois lembretes estão agendados para amanhã às 9h.')}</p></div>
+      </div>
+    </li>
+  </ol>
+</div>`;
 
 const states = (lang: Lang): string => `
-<ol class="chat max-w-2xl" role="log" aria-label="${t(lang, 'Message states', 'Estados da mensagem')}">
-  <li class="message" data-role="assistant">
-    ${avatar}
-    <div class="message-body">
-      <span class="typing" role="status"><span class="sr-only">${t(lang, 'The assistant is writing', 'O assistente está escrevendo')}</span></span>
-    </div>
-  </li>
-  <li class="message" data-role="assistant" aria-busy="true">
-    ${avatar}
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'Assistant', 'Assistente')}</span>
-      <div class="message-content"><p>${t(lang, 'I am drafting the reminder for the two customers', 'Estou escrevendo o lembrete para os dois clientes')}</p></div>
-    </div>
-  </li>
-  <li class="message" data-role="assistant" data-state="error">
-    ${avatar}
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'Assistant', 'Assistente')}</span>
-      <div class="message-content" role="alert"><p>${t(lang, 'The answer could not be completed. Check the connection and try again.', 'Não foi possível concluir a resposta. Confira a conexão e tente de novo.')}</p></div>
-      <div class="message-actions"><button type="button" class="btn btn-xs">${t(lang, 'Try again', 'Tentar de novo')}</button></div>
-    </div>
-  </li>
-</ol>`;
+<div role="log" aria-label="${t(lang, 'Message states', 'Estados da mensagem')}">
+  <ol class="chat max-w-2xl">
+    <li class="message" data-role="assistant">
+      ${avatar}
+      <div class="message-body">
+        <span class="typing" role="status"><span class="sr-only">${t(lang, 'The assistant is writing', 'O assistente está escrevendo')}</span></span>
+      </div>
+    </li>
+    <li class="message" data-role="assistant" aria-busy="true">
+      ${avatar}
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'Assistant', 'Assistente')}</span>
+        <div class="message-content"><p>${t(lang, 'I am drafting the reminder for the two customers', 'Estou escrevendo o lembrete para os dois clientes')}</p></div>
+      </div>
+    </li>
+    <li class="message" data-role="assistant" data-state="error">
+      ${avatar}
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'Assistant', 'Assistente')}</span>
+        <div class="message-content" role="alert"><p>${t(lang, 'The answer could not be completed. Check the connection and try again.', 'Não foi possível concluir a resposta. Confira a conexão e tente de novo.')}</p></div>
+        <div class="message-actions"><button type="button" class="btn btn-xs">${t(lang, 'Try again', 'Tentar de novo')}</button></div>
+      </div>
+    </li>
+  </ol>
+</div>`;
 
 const toolCalls = (lang: Lang): string => `
 <div class="stack max-w-2xl" style="--gap: .5rem">
@@ -137,7 +143,7 @@ const toolCalls = (lang: Lang): string => `
       <span class="tool-call-status">${t(lang, 'Done in 1.2 s', 'Concluído em 1,2 s')}</span>
     </summary>
     <div class="tool-call-body">
-      <pre tabindex="0"><code>{ "month": "2026-03", "status": "all" }</code></pre>
+      <pre tabindex="0" role="group" aria-label="${t(lang, 'Filters sent', 'Filtros enviados')}"><code>{ "month": "2026-03", "status": "all" }</code></pre>
       <p>${t(lang, '148 invoices found.', '148 cobranças encontradas.')}</p>
     </div>
   </details>
@@ -218,28 +224,30 @@ const composer = (lang: Lang): string => `
 </div>`;
 
 const bubbles = (lang: Lang): string => `
-<ol class="chat chat-bubbles chat-compact max-w-md" role="log" aria-label="${t(lang, 'Support chat', 'Conversa com o suporte')}">
-  <li class="message" data-role="assistant">
-    <span class="avatar avatar-sm" aria-hidden="true">S</span>
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'Support', 'Suporte')}</span>
-      <div class="message-content"><p>${t(lang, 'Hi! How can I help with your order?', 'Oi! Como posso ajudar com o seu pedido?')}</p></div>
-    </div>
-  </li>
-  <li class="message" data-role="user">
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'You', 'Você')}</span>
-      <div class="message-content"><p>${t(lang, 'It was due yesterday and has not arrived.', 'Era para chegar ontem e ainda não chegou.')}</p></div>
-    </div>
-  </li>
-  <li class="message" data-role="assistant">
-    <span class="avatar avatar-sm" aria-hidden="true">S</span>
-    <div class="message-body">
-      <span class="sr-only">${t(lang, 'Support', 'Suporte')}</span>
-      <div class="message-content"><p>${t(lang, 'I found it: the carrier will deliver tomorrow morning.', 'Achei: a transportadora entrega amanhã de manhã.')}</p></div>
-    </div>
-  </li>
-</ol>`;
+<div role="log" aria-label="${t(lang, 'Support chat', 'Conversa com o suporte')}">
+  <ol class="chat chat-bubbles chat-compact max-w-md">
+    <li class="message" data-role="assistant">
+      <span class="avatar avatar-sm" aria-hidden="true">S</span>
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'Support', 'Suporte')}</span>
+        <div class="message-content"><p>${t(lang, 'Hi! How can I help with your order?', 'Oi! Como posso ajudar com o seu pedido?')}</p></div>
+      </div>
+    </li>
+    <li class="message" data-role="user">
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'You', 'Você')}</span>
+        <div class="message-content"><p>${t(lang, 'It was due yesterday and has not arrived.', 'Era para chegar ontem e ainda não chegou.')}</p></div>
+      </div>
+    </li>
+    <li class="message" data-role="assistant">
+      <span class="avatar avatar-sm" aria-hidden="true">S</span>
+      <div class="message-body">
+        <span class="sr-only">${t(lang, 'Support', 'Suporte')}</span>
+        <div class="message-content"><p>${t(lang, 'I found it: the carrier will deliver tomorrow morning.', 'Achei: a transportadora entrega amanhã de manhã.')}</p></div>
+      </div>
+    </li>
+  </ol>
+</div>`;
 
 const page: UiDocPage = {
   slug: 'chat',
@@ -281,7 +289,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            \`.chat\` is the list (\`<ol role="log">\` with an \`aria-label\`) and each item is a \`.message\`. \`data-role\` says who wrote it:
+            \`.chat\` is the list (an \`<ol>\` inside a \`<div role="log">\` with an \`aria-label\`) and each item is a \`.message\`. \`data-role\` says who wrote it:
 
             | \`data-role\` | Look |
             | --- | --- |
@@ -294,7 +302,7 @@ const page: UiDocPage = {
             \`--gap\` on \`.chat\` changes the space between messages.
             `,
             `
-            \`.chat\` é a lista (\`<ol role="log">\` com \`aria-label\`) e cada item é uma \`.message\`. \`data-role\` diz quem escreveu:
+            \`.chat\` é a lista (um \`<ol>\` dentro de um \`<div role="log">\` com \`aria-label\`) e cada item é uma \`.message\`. \`data-role\` diz quem escreveu:
 
             | \`data-role\` | Aparência |
             | --- | --- |
@@ -488,7 +496,7 @@ form.addEventListener('submit', async (event) => {
           kind: 'md',
           text: l(
             `
-            - The list of messages is an \`<ol class="chat" role="log">\` with an \`aria-label\`. New messages are appended at the end; the focus stays where it was.
+            - The list of messages is an \`<ol class="chat">\` inside a \`<div role="log" aria-label="…">\`. The role goes on the wrapper: on the \`<ol>\` it would replace the list role. New messages are appended at the end; the focus stays where it was.
             - Say who wrote each message in text. Side, bubble and color are not enough.
             - One state at a time per answer: \`.typing\` before the first word, \`aria-busy="true"\` while it arrives, nothing when it is done, \`data-state="error"\` when it fails.
             - Every tool call that started ends in \`done\` or \`error\`, with the state written in \`.tool-call-status\`.
@@ -498,7 +506,7 @@ form.addEventListener('submit', async (event) => {
             - Keep the conversation readable: limit its width (\`max-w-3xl\` on the wrapper) and leave the composer visible at the bottom.
             `,
             `
-            - A lista de mensagens é um \`<ol class="chat" role="log">\` com \`aria-label\`. Mensagens novas entram no fim; o foco fica onde estava.
+            - A lista de mensagens é um \`<ol class="chat">\` dentro de um \`<div role="log" aria-label="…">\`. O papel fica no invólucro: no \`<ol>\` ele substituiria o papel de lista. Mensagens novas entram no fim; o foco fica onde estava.
             - Diga em texto quem escreveu cada mensagem. Lado, balão e cor não bastam.
             - Um estado por vez em cada resposta: \`.typing\` antes da primeira palavra, \`aria-busy="true"\` enquanto chega, nada quando termina, \`data-state="error"\` quando falha.
             - Toda chamada de ferramenta que começou termina em \`done\` ou \`error\`, com o estado escrito em \`.tool-call-status\`.

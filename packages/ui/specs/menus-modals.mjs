@@ -45,6 +45,7 @@ export default [
     script: true,
     a11y: [
       l('`showModal()` gives the native behavior: focus moves into the dialog and is kept there, the rest of the page is inert, and Escape closes it.', '`showModal()` dá o comportamento nativo: o foco entra no diálogo e fica nele, o resto da página fica inerte, e Esc fecha.'),
+      l('While it is open, the page behind does not scroll and keeps its position; the space of the scrollbar stays reserved, so nothing moves sideways. The same holds for the drawer, the sheet and the command palette.', 'Enquanto está aberto, a página atrás não rola e mantém a posição; o espaço da barra de rolagem fica reservado, então nada se mexe para o lado. O mesmo vale para a gaveta, a folha e a paleta de comandos.'),
       l('A click that starts and ends on the backdrop closes it; dragging out of a field does not.', 'Um clique que começa e termina no fundo escuro fecha; arrastar para fora de um campo, não.'),
       l('Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`.', 'Nomeie o diálogo com `aria-labelledby` apontando para o `.modal-title`, e dê `aria-label` ao botão de fechar.'),
       l('The open and close transitions are turned off under `prefers-reduced-motion`.', 'As transições de abrir e fechar são desligadas com `prefers-reduced-motion`.'),

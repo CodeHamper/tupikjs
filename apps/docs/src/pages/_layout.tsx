@@ -8,7 +8,7 @@ import { layoutOf } from '../lib/layout.js';
 import { familyOf } from '../lib/family.js';
 import { layoutStyles } from '../lib/head.js';
 import { ASSET_BASE } from '../lib/ui-assets.js';
-import { CODE_COPY_SCRIPT } from '../lib/scripts.js';
+import { CODE_COPY_SCRIPT, CODE_SCROLL_SCRIPT, NAV_REVEAL_SCRIPT } from '../lib/scripts.js';
 
 /** `/ui/**` uses the showcase shell; every other route uses the docs shell. */
 function contextOf(path: string): 'docs' | 'showcase' {
@@ -36,7 +36,9 @@ function Layout({ children, page }: LayoutProps) {
           <script src="/ui/site.js" defer />
         </>
       )}
+      <script dangerouslySetInnerHTML={{ __html: NAV_REVEAL_SCRIPT }} />
       <script dangerouslySetInnerHTML={{ __html: CODE_COPY_SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: CODE_SCROLL_SCRIPT }} />
     </>
   );
 }

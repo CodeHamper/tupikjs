@@ -47,7 +47,7 @@ export function CodeBlock({ code, label = 'app.ts' }: CodeBlockProps) {
         </button>
       </figcaption>
       {versions(code).map((version) => (
-        <pre lang={version.lang} tabIndex={0} key={version.lang ?? 'single'}>
+        <pre lang={version.lang} key={version.lang ?? 'single'}>
           <code dangerouslySetInnerHTML={{ __html: version.html }} />
         </pre>
       ))}

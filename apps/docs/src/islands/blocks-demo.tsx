@@ -114,7 +114,14 @@ function BlocksDemo({ blocks }: BlocksDemoProps) {
         </div>
 
         <div class="blocks-demo__code">
-          <pre class="blocks-demo__pre" tabIndex={0}>
+          <pre
+            class="blocks-demo__pre"
+            tabIndex={0}
+            role="group"
+            aria-label="HTML of the block"
+            data-aria-en="HTML of the block"
+            data-aria-pt="HTML do bloco"
+          >
             <code>{body ?? ''}</code>
           </pre>
           {body !== undefined && <CopyButton key={file} text={body} />}

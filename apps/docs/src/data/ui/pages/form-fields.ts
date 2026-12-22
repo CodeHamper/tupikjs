@@ -181,19 +181,19 @@ const fields: readonly SpecialField[] = [
     id: 'progress-ring',
     title: l('Progress ring', 'Anel de progresso'),
     text: l(
-      'Use `.progress-ring` with `--value` for a circular progress. The text inside is the number. It is a `role="progressbar"` with `aria-valuenow`, so the value reaches screen readers. The colors of the bar work here too: `progress-success`, `progress-warning` and `progress-danger`. It is pure CSS.',
-      'Use `.progress-ring` com `--value` para um progresso circular. O texto dentro é o número. Ele é um `role="progressbar"` com `aria-valuenow`, então o valor chega aos leitores de tela. As cores da barra também valem aqui: `progress-success`, `progress-warning` e `progress-danger`. É só CSS.',
+      'Use `.progress-ring` with `--value` for a circular progress. The text inside is the number. It is a `role="progressbar"` with a name and `aria-valuenow`, so the value reaches screen readers. The colors of the bar work here too: `progress-success`, `progress-warning` and `progress-danger`. It is pure CSS.',
+      'Use `.progress-ring` com `--value` para um progresso circular. O texto dentro é o número. Ele é um `role="progressbar"` com um nome e `aria-valuenow`, então o valor chega aos leitores de tela. As cores da barra também valem aqui: `progress-success`, `progress-warning` e `progress-danger`. É só CSS.',
     ),
     html: l(
       `
 <div class="cluster">
-  <div class="progress-ring" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="--value: 62%">62%</div>
-  <div class="progress-ring progress-success" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" style="--value: 90%">90%</div>
+  <div class="progress-ring" role="progressbar" aria-label="Invoices paid" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="--value: 62%">62%</div>
+  <div class="progress-ring progress-success" role="progressbar" aria-label="Reconciled" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" style="--value: 90%">90%</div>
 </div>`,
       `
 <div class="cluster">
-  <div class="progress-ring" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="--value: 62%">62%</div>
-  <div class="progress-ring progress-success" role="progressbar" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" style="--value: 90%">90%</div>
+  <div class="progress-ring" role="progressbar" aria-label="Cobranças pagas" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="--value: 62%">62%</div>
+  <div class="progress-ring progress-success" role="progressbar" aria-label="Conciliado" aria-valuenow="90" aria-valuemin="0" aria-valuemax="100" style="--value: 90%">90%</div>
 </div>`,
     ),
   },

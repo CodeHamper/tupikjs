@@ -1,7 +1,8 @@
 /* Conversa com assistente: lista de mensagens, campo de escrita, chamada de ferramenta, indicador de escrita e fontes.
    Tudo é HTML comum com estado por atributo; o script só acrescenta o envio com Enter no campo de escrita. */
 
-/* Lista de mensagens: <ol class="chat" role="log" aria-label="Conversa"><li class="message" data-role="user">…</li></ol> */
+/* Lista de mensagens: <div role="log" aria-label="Conversa"><ol class="chat"><li class="message" data-role="user">…</li></ol></div>.
+   O role="log" fica no invólucro: no próprio <ol> ele apaga o papel de lista. O estilo é só da classe e vale nos dois casos. */
 .chat {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

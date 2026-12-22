@@ -29,7 +29,7 @@ setups.push(['[data-date-field]', (box) => {
 
   const name = [say(box, 'Escolher data', 'Choose date'), input.labels?.[0]?.textContent?.trim() ?? input.getAttribute('aria-label')].filter(Boolean).join(': ');
   const button = /** @type {HTMLButtonElement} */ (make('button', { type: 'button', class: 'date-field-button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': name }));
-  const panel = make('div', { class: 'calendar', popover: 'auto', role: 'dialog', 'aria-label': name });
+  const panel = make('div', { class: 'calendar', popover: 'auto', role: 'dialog', tabindex: '-1', 'aria-label': name });
   const header = make('div', { class: 'calendar-header' });
   const title = make('p', { class: 'calendar-title', 'aria-live': 'polite' });
   /** @param {number} dir @param {string} label */
@@ -99,6 +99,15 @@ setups.push(['[data-date-field]', (box) => {
       if (open) target.addEventListener(type, place, true);
       else target.removeEventListener(type, place, true);
     }
+  });
+  // Tab circula entre os botões de mês e o dia: o foco não vai para a página com o calendário aberto por cima dela.
+  // O painel recebe foco (tabindex -1) para um clique numa área vazia não tirar o teclado daqui.
+  panel.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    e.preventDefault();
+    const stops = /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('.calendar-nav, [tabindex="0"]')]);
+    const at = stops.findIndex((stop) => stop === doc.activeElement);
+    stops[e.shiftKey ? (at < 1 ? stops.length : at) - 1 : (at + 1) % stops.length]?.focus();
   });
   /** O clique no botão com o calendário aberto já o fecha no pointerdown (popover auto): não reabre. */
   let wasOpen = false;

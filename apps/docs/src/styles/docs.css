@@ -1181,3 +1181,51 @@ html[data-lang='pt-BR'] .callout[data-aria-pt]::before {
   font-family: var(--tk-font-mono);
   font-size: var(--tk-fs-xs);
 }
+
+/* ---------- 404 ---------- */
+
+/* Acima do rodapé (os dois têm z-index 1), que cobriria o fim da lista de resultados. */
+main:has(> .not-found) {
+  z-index: 2;
+}
+
+.not-found {
+  display: grid;
+  gap: calc(var(--tk-spacing) * 5);
+  justify-items: start;
+  padding-block: clamp(2.5rem, 8vw, 5rem);
+}
+
+.not-found .docs-search {
+  width: min(100%, 34rem);
+}
+
+.not-found .docs-search__input {
+  padding-block: 0.7rem;
+  font-size: 1rem;
+}
+
+.not-found .docs-search__panel {
+  right: auto;
+  left: 0;
+  width: 100%;
+}
+
+.not-found__links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: calc(var(--tk-spacing) * 5);
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+.not-found__links a {
+  font-weight: 600;
+}
+
+.not-found__links p {
+  margin-top: 0.25rem;
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-sm);
+}

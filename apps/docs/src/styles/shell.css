@@ -27,6 +27,9 @@
   --space: calc(var(--tk-spacing) * 5);
   --max-width: 76rem;
   --header-h: 3.25rem;
+  /* Texto sobre --tk-brand-800, que é escuro nos dois temas. O --tk-on-primary não serve: ele acompanha o --tk-primary e
+     fica escuro no tema escuro. */
+  --on-brand-800: oklch(1 0 0);
 }
 
 /* ---------- i18n: inglês por padrão; PT-BR via <html data-lang="pt-BR"> ---------- */
@@ -54,12 +57,12 @@ html[data-lang='pt-BR'] [lang='en'] {
   background: var(--tk-brand-800);
   border: 1px solid var(--tk-primary);
   border-radius: var(--tk-radius-md);
-  color: var(--tk-on-primary);
+  color: var(--on-brand-800);
 }
 
 .skip-link:focus-visible {
   top: 0.6rem;
-  color: var(--tk-on-primary);
+  color: var(--on-brand-800);
 }
 
 /* ---------- header fixo ---------- */
@@ -206,7 +209,7 @@ html[data-lang='pt-BR'] [lang='en'] {
 
 .lang-switch__btn[aria-pressed='true'] {
   background: var(--tk-brand-800);
-  color: var(--tk-on-primary);
+  color: var(--on-brand-800);
 }
 
 .theme-switch {

@@ -13,6 +13,15 @@ const CONTROL = 3;
 const t = (name) => `var(--tk-${name})`;
 const mix = (percent, color, with_) => `color-mix(in oklch, ${color} ${percent}%, ${with_})`;
 
+/** The colour of a rule as the built CSS declares it, so the pair follows the rule and not a copy of it. */
+function declared(selector, property) {
+  const start = ui.css.indexOf(`${selector} {`);
+  const body = start === -1 ? '' : ui.css.slice(ui.css.indexOf('{', start) + 1, ui.css.indexOf('}', start));
+  const entry = body.split(';').map((line) => line.trim()).find((line) => line.startsWith(`${property}:`));
+  if (!entry) throw new Error(`no ${property} in ${selector}`);
+  return entry.slice(property.length + 1).trim();
+}
+
 /** [name, text colour, background, minimum]. Backgrounds are the ones the rule sets, hover and active included. */
 export const PAIRS = [
   // Botões
@@ -124,6 +133,14 @@ export const PAIRS = [
   ['code macro on inverse', t('code-macro'), t('inverse'), TEXT],
   ['code attribute on inverse', t('code-attribute'), t('inverse'), TEXT],
   ['code block copy button on inverse', t('on-inverse'), t('inverse'), TEXT],
+  ['code block header on inverse', mix(60, t('on-inverse'), 'transparent'), t('inverse'), TEXT],
+  ['diff added line', t('on-inverse'), `color-mix(in oklch, ${t('success')} 20%, ${t('inverse')})`, TEXT],
+  ['diff removed line', t('on-inverse'), `color-mix(in oklch, ${t('danger')} 22%, ${t('inverse')})`, TEXT],
+  ['diff hunk line', declared('.diff-line[data-diff="hunk"]', 'color'), t('inverse'), TEXT],
+  // Arquivos: o estado muda a cor do texto pequeno
+  ['file meta on surface', declared('.file-item-meta', 'color'), t('surface'), TEXT],
+  ['file meta failed on surface', declared('.file-item[data-state="error"] .file-item-meta', 'color'), t('surface'), TEXT],
+  ['file meta done on surface', declared('.file-item[data-state="done"] .file-item-meta', 'color'), t('surface'), TEXT],
   // Data, comandos, árvore, painéis e carrossel
   ['calendar day chosen', t('on-primary'), t('primary'), TEXT],
   ['calendar day blocked on surface', t('fg-subtle'), t('surface'), TEXT],

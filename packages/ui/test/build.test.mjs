@@ -134,6 +134,14 @@ describe('@tupik/ui build', () => {
     }
   });
 
+  it('stops the page behind any open modal and keeps the place of its scrollbar', () => {
+    expect(out.css).toMatch(/html:has\(dialog\.modal:modal\) \{ overflow: hidden; scrollbar-gutter: stable; \}/);
+  });
+
+  it('gives links in a banner the text colour of the banner, made for the inverted background', () => {
+    expect(out.css).toMatch(/\.banner a \{ color: inherit;/);
+  });
+
   it('puts the focus ring of the composer on the whole box and keeps the error and disabled states', () => {
     expect(out.css).toMatch(/\.composer:focus-within \{[^}]*border-color: var\(--tk-primary\);[^}]*box-shadow: 0 0 0 4px/);
     expect(out.css).toContain('.composer:has(.composer-input[aria-invalid="true"]) { border-color: var(--tk-danger); }');
