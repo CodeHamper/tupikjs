@@ -61,6 +61,8 @@ describe('product', () => {
     expect(screen.getByText(/Polvilho azedo/)).toBeOnTheScreen();
     await press('Como funciona a entrega');
     expect(screen.getByText(/sete da manhã/)).toBeOnTheScreen();
+    // Without it, the modal of iOS turns the app to portrait.
+    expect(JSON.stringify(screen.toJSON())).toContain('"supportedOrientations":["portrait","portrait-upside-down","landscape"');
     await press('Entendi');
     await waitFor(() => expect(screen.queryByText(/sete da manhã/)).toBeNull());
     await press('Voltar');
