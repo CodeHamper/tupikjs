@@ -138,7 +138,11 @@ describe('@tupik/ui-native landing', () => {
       expect(html).toContain(text.pt.trim());
     }
     expect(html).toContain('npx expo install @tupik/ui-native');
+    // The guide is the call to action; the README and the AGENTS.md stay one click away.
+    expect(landing.docs.href).toBe('/docs/ui-native/');
+    expect(html).toContain('<a class="btn btn-primary btn-lg btn-shine" href="/docs/ui-native/">');
     expect(html).toContain(`href="${REPO_URL}/tree/main/packages/ui-native#readme"`);
+    expect(html).toContain(`href="${REPO_URL}/blob/main/packages/ui-native/AGENTS.md"`);
     expect(html).toContain(`href="${REPO_URL}/tree/main/examples/ui-native-demo"`);
     expect(staticPaths()).toContain('/og/packages/ui-native.png');
     for (const island of ['icon-explorer', 'motion-demo', 'blocks-demo', 'charts-demo']) expect(html).not.toContain(`data-island="${island}"`);

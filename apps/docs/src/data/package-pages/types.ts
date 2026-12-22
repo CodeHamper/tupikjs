@@ -73,6 +73,8 @@ export interface PackageLanding {
   readonly description: Localized;
   readonly install: string;
   readonly docs: LandingLink;
+  /** Links discretos sob as ações do herói: a referência no README ou o AGENTS.md, quando `docs` já é um guia do site. */
+  readonly links?: readonly LandingLink[];
   readonly facts: readonly Fact[];
   readonly demo?: PackageDemo;
   readonly benefits: { readonly heading: Heading; readonly items: readonly Benefit[] };

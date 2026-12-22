@@ -34,9 +34,9 @@ export function docMarkdown(doc: DocPage, html: string, lang: MarkdownLang): str
  * The folder of /docs one twin route answers: `''` for `/docs/<slug>.md`, or a group served one level down
  * (`/docs/middleware/<slug>.md`). Each folder holds its `[slug].md.tsx` and `[slug].pt-BR.md.tsx` next to the HTML route.
  */
-export type DocMarkdownFolder = '' | 'middleware' | 'recipes';
+export type DocMarkdownFolder = '' | 'middleware' | 'recipes' | 'ui-native';
 
-export const DOC_MARKDOWN_FOLDERS: readonly DocMarkdownFolder[] = ['', 'middleware', 'recipes'];
+export const DOC_MARKDOWN_FOLDERS: readonly DocMarkdownFolder[] = ['', 'middleware', 'recipes', 'ui-native'];
 
 const folderPrefix = (folder: DocMarkdownFolder): string => (folder === '' ? '' : `${folder}/`);
 
