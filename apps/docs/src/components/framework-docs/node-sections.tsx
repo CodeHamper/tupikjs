@@ -80,13 +80,21 @@ export function ThroughputTable() {
         <tbody>
           {throughput.map((row) => (
             <tr data-measured="true">
-              <th scope="row" dangerouslySetInnerHTML={{ __html: row.name }} />
+              <th scope="row">
+                <Html html={row.name.en} lang="en" />
+                <Html html={row.name.pt} lang="pt-BR" />
+              </th>
               <td>
-                <code>{row.result}</code>
+                <code>
+                  <T en={row.result.en} pt={row.result.pt} />
+                </code>
                 <br />
                 <T en={row.detail.en} pt={row.detail.pt} />
               </td>
-              <td dangerouslySetInnerHTML={{ __html: row.condition }} />
+              <td>
+                <Html html={row.condition.en} lang="en" />
+                <Html html={row.condition.pt} lang="pt-BR" />
+              </td>
             </tr>
           ))}
         </tbody>

@@ -1,5 +1,6 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { SIZES, kilobytes, measuredOn } from '../tupik-measurements';
 
 const usage = `import { compileSerializer, isStandardSchema, validateSchema } from '@tupik/schema';
 import type { StandardSchemaV1 } from '@tupik/schema';
@@ -48,9 +49,9 @@ export const schema: PackageLanding = {
     { value: l('13', '13'), label: l('runtime exports', 'exports de runtime') },
     { value: l('3', '3'), label: l('precompiled adapters: Ajv, TypeBox, Typia', 'adaptadores pré-compilados: Ajv, TypeBox, Typia') },
     {
-      value: l('2.5 KB', '2,5 KB'),
+      value: kilobytes(SIZES.schemaGzip),
       label: l('the whole build, gzipped', 'o build inteiro, com gzip'),
-      condition: l('dist/index.mjs · gzip', 'dist/index.mjs · gzip'),
+      condition: l(`dist/index.mjs · gzip · ${measuredOn}`, `dist/index.mjs · gzip · ${measuredOn}`),
     },
   ],
   benefits: {

@@ -1,4 +1,5 @@
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
+import { MEASURED, commitLink } from '../tupik-measurements';
 import { l } from '../i18n';
 import lintCli from '../snippets/lint-cli.txt?raw';
 import lintExample from '../snippets/lint-example.fragment.ts?raw';
@@ -175,15 +176,15 @@ const passwordGuide: ContentGuide = {
       l('Cost and the Workers CPU limit', 'Custo e o limite de CPU do Workers'),
       table(
         l('Hash cost per profile', 'Custo do hash por perfil'),
-        [l('Profile', 'Perfil'), l('m / t / p', 'm / t / p'), l('WASM (Node.js 24)', 'WASM (Node.js 24)'), l('WASM (Cloudflare Worker)', 'WASM (Cloudflare Worker)'), l('Native @node-rs/argon2', 'Nativo @node-rs/argon2')],
+        [l('Profile', 'Perfil'), l('m / t / p', 'm / t / p'), l(`WASM (Node.js 24, ${MEASURED.version})`, `WASM (Node.js 24, ${MEASURED.version})`), l('WASM (Cloudflare Worker, 1.1.0)', 'WASM (Cloudflare Worker, 1.1.0)'), l('Native @node-rs/argon2', 'Nativo @node-rs/argon2')],
         [
-          ['<code>owasp</code>', '19456 KiB / 2 / 1', l('about 40 to 55 ms', 'cerca de 40 a 55 ms'), l('about 40 to 60 ms', 'cerca de 40 a 60 ms'), l('about 25 ms', 'cerca de 25 ms')],
-          ['<code>light</code>', '4096 KiB / 1 / 1', l('about 4 to 6 ms', 'cerca de 4 a 6 ms'), l('about 6 to 9 ms', 'cerca de 6 a 9 ms'), l('about 2 ms', 'cerca de 2 ms')],
+          ['<code>owasp</code>', '19456 KiB / 2 / 1', l('about 37 to 40 ms', 'cerca de 37 a 40 ms'), l('about 40 to 60 ms', 'cerca de 40 a 60 ms'), l('about 15 to 17 ms', 'cerca de 15 a 17 ms')],
+          ['<code>light</code>', '4096 KiB / 1 / 1', l('about 3 to 4 ms', 'cerca de 3 a 4 ms'), l('about 6 to 9 ms', 'cerca de 6 a 9 ms'), l('about 2 ms', 'cerca de 2 ms')],
         ],
       ),
       p(
-        'Measured on 2026-12-01, Node.js 24.21.0, x86-64, one hash at a time, on a loaded machine: read the numbers as ranges. Workers limit <strong>CPU time</strong> per request: 10 ms on the free plan, 30 s by default on paid plans. <code>owasp</code> does not fit the free plan. <code>light</code> does, but each guess against a stolen database is about 10 times cheaper, below the OWASP minimum. Use <code>light</code> only if the plan forces it, then move the target to <code>owasp</code>: <code>needsRehash</code> returns <code>true</code> for the old hashes and upgrades each user at the next login. Rate limit sign-in routes either way.',
-        'Medido em 2026-12-01, Node.js 24.21.0, x86-64, um hash por vez, com a máquina carregada: leia os números como faixas. O Workers limita o <strong>tempo de CPU</strong> por requisição: 10 ms no plano grátis, 30 s por padrão nos pagos. O <code>owasp</code> não cabe no plano grátis. O <code>light</code> cabe, mas cada tentativa contra um banco vazado fica cerca de 10 vezes mais barata, abaixo do mínimo da OWASP. Use <code>light</code> só se o plano obrigar e depois troque o alvo para <code>owasp</code>: o <code>needsRehash</code> devolve <code>true</code> para os hashes antigos e atualiza cada usuário no próximo login. Limite a taxa das rotas de login em qualquer caso.',
+        `The Node.js columns: <code>@tupik/password</code> ${MEASURED.version} (commit ${commitLink}), measured on ${MEASURED.date} with <code>pnpm bench:password</code>, Node.js ${MEASURED.node}, ${MEASURED.platform}, ${MEASURED.cpu}. CPU time of one hash or one verification at a time, 10th to 90th percentile of 40 samples each. Workers limit <strong>CPU time</strong> per request: 10 ms on the free plan, 30 s by default on paid plans. <code>owasp</code> does not fit the free plan. <code>light</code> does, but each guess against a stolen database is about 10 times cheaper, below the OWASP minimum. Use <code>light</code> only if the plan forces it, then move the target to <code>owasp</code>: <code>needsRehash</code> returns <code>true</code> for the old hashes and upgrades each user at the next login. Rate limit sign-in routes either way.`,
+        `As colunas do Node.js: <code>@tupik/password</code> ${MEASURED.version} (commit ${commitLink}), medido em ${MEASURED.date} com <code>pnpm bench:password</code>, Node.js ${MEASURED.node}, ${MEASURED.platform}, ${MEASURED.cpu}. Tempo de CPU de um hash ou uma verificação por vez, do percentil 10 ao 90 de 40 amostras cada. O Workers limita o <strong>tempo de CPU</strong> por requisição: 10 ms no plano grátis, 30 s por padrão nos pagos. O <code>owasp</code> não cabe no plano grátis. O <code>light</code> cabe, mas cada tentativa contra um banco vazado fica cerca de 10 vezes mais barata, abaixo do mínimo da OWASP. Use <code>light</code> só se o plano obrigar e depois troque o alvo para <code>owasp</code>: o <code>needsRehash</code> devolve <code>true</code> para os hashes antigos e atualiza cada usuário no próximo login. Limite a taxa das rotas de login em qualquer caso.`,
       ),
       note(
         'The Worker column was measured on 2026-12-02 on a deployed Worker that installed the published 1.1.0 package, with the CPU time reported by <code>wrangler tail</code>. Each figure is one hash or one verification; a sign-in that hashes and verifies costs about twice as much.',

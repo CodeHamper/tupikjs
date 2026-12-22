@@ -1,5 +1,6 @@
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
 import { l } from '../i18n';
+import { MEASURED, commitLink } from '../tupik-measurements';
 import auditCli from '../snippets/audit-cli.txt?raw';
 import openapiCode from '../snippets/openapi-code.fragment.ts?raw';
 import testsCode from '../snippets/tests-code.fragment.ts?raw';
@@ -13,7 +14,8 @@ import subjectCode from '../snippets/subject-code.fragment.ts?raw';
 /**
  * Guias de auditoria, testes de autorização/fuzz e mapa de dados. Conferidos contra
  * packages/openapi/src (audit.ts, tupik-cli.ts, data-map.ts, subject-requests.ts) e
- * packages/testing/src (access-tests.ts, routes.ts, contract.ts, fuzz/*). Saídas medidas em 2026-12-01 sobre contract/app.mjs.
+ * packages/testing/src (access-tests.ts, routes.ts, contract.ts, fuzz/*). As saídas sobre
+ * contract/app.mjs foram geradas com a versão e o commit de data/tupik-measurements.ts.
  */
 
 const auditGuide: ContentGuide = {
@@ -80,8 +82,8 @@ const auditGuide: ContentGuide = {
         'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado e, para cada schema, campos, campos obrigatórios e valores de enum. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
       ),
       note(
-        'Measured on 2026-12-21 over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. The warnings are <code>public-write</code> and <code>id-without-owner</code> on the user routes, and <code>response-not-shaped</code> on the three responses whose schema has no field list.',
-        'Medido em 2026-12-21 sobre a fixture do repositório <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. Os avisos são <code>public-write</code> e <code>id-without-owner</code> nas rotas de usuários, e <code>response-not-shaped</code> nas três respostas cujo schema não tem lista de campos.',
+        `Measured with Tupik ${MEASURED.version} (commit ${commitLink}) on ${MEASURED.date} over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. The warnings are <code>public-write</code> and <code>id-without-owner</code> on the user routes, and <code>response-not-shaped</code> on the three responses whose schema has no field list.`,
+        `Medido com o Tupik ${MEASURED.version} (commit ${commitLink}) em ${MEASURED.date} sobre a fixture do repositório <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. Os avisos são <code>public-write</code> e <code>id-without-owner</code> nas rotas de usuários, e <code>response-not-shaped</code> nas três respostas cujo schema não tem lista de campos.`,
       ),
     ),
     section(
@@ -183,8 +185,8 @@ await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { 
         'Um caso falha com 5xx, erro lançado, campo <code>secret</code> em qualquer resposta, campo <code>health</code> para quem não é o dono, sucesso no registro de outro, ou valor plantado em <code>Object.prototype</code>. O fuzz nunca lança erro por achado: leia <code>report.failures</code>.',
       ),
       note(
-        'Measured on 2026-12-01 over <code>contract/app.mjs</code>: <code>300 cases on 12 routes (seed 1): 0 failures</code>.',
-        'Medido em 2026-12-01 sobre <code>contract/app.mjs</code>: <code>300 cases on 12 routes (seed 1): 0 failures</code>.',
+        `Measured with Tupik ${MEASURED.version} (commit ${commitLink}) on ${MEASURED.date} over <code>contract/app.mjs</code>: <code>320 cases on 12 routes (seed 1): 0 failures</code>.`,
+        `Medido com o Tupik ${MEASURED.version} (commit ${commitLink}) em ${MEASURED.date} sobre <code>contract/app.mjs</code>: <code>320 cases on 12 routes (seed 1): 0 failures</code>.`,
       ),
     ),
   ],

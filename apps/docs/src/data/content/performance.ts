@@ -1,9 +1,17 @@
 import { l } from '../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../guide-blocks';
+import { DRIVERS, MEASURED, ROUTER, commitLink, nanoseconds, thousands } from '../tupik-measurements';
 import precompiled from '../snippets/precompiled.fragment.ts?raw';
 import workers from '../snippets/performance-workers.fragment.ts?raw';
 
-/** Guia de desempenho (Fase 7). Números medidos em 2026-12-01 no Node 24.21.0. */
+const { node, workers4 } = DRIVERS;
+const getOne = thousands(node.get.reqPerSec);
+const postOne = thousands(node.post.reqPerSec);
+const getFour = thousands(workers4.get.reqPerSec);
+const postFour = thousands(workers4.post.reqPerSec);
+const gate = nanoseconds(ROUTER.gateWorst);
+
+/** Guia de desempenho. Os números vêm de data/tupik-measurements.ts. */
 
 export const performanceGuide: ContentGuide = {
   slug: 'performance',
@@ -64,26 +72,32 @@ export const performanceGuide: ContentGuide = {
     section(
       l('Measured numbers', 'Números medidos'),
       p(
-        'Measured on 2026-12-01, Node.js 24.21.0, on a loaded machine. The numbers depend on the machine: compare before and after on the same one.',
-        'Medido em 2026-12-01, Node.js 24.21.0, com a máquina carregada. Os números dependem da máquina: compare antes e depois na mesma.',
+        `Tupik ${MEASURED.version} (commit ${commitLink}), measured on ${MEASURED.date} with Node.js ${MEASURED.node} on ${MEASURED.platform}, ${MEASURED.cpu}. Each req/s is the mean of ${DRIVERS.rounds} interleaved rounds of autocannon with ${DRIVERS.connections} connections for ${DRIVERS.duration} s. The load generator runs on the same machine and competes for its cores, so compare results only within one run.`,
+        `Tupik ${MEASURED.version} (commit ${commitLink}), medido em ${MEASURED.date} com Node.js ${MEASURED.node} em ${MEASURED.platform}, ${MEASURED.cpu}. Cada req/s é a média de ${DRIVERS.rounds} rodadas intercaladas do autocannon com ${DRIVERS.connections} conexões por ${DRIVERS.duration} s. O gerador de carga roda na mesma máquina e disputa os núcleos, então compare resultados só dentro de uma mesma execução.`,
       ),
       table(
         l('Performance measurements', 'Medições de desempenho'),
         [l('Measurement', 'Medição'), l('Result', 'Resultado'), l('Command', 'Comando')],
         [
-          [l('GET JSON on Node, before and after Phase 7', 'GET JSON no Node, antes e depois da Fase 7'), l('26.9k to 29.4k req/s', '26,9k para 29,4k req/s'), l('Phase 7 before/after run, autocannon, 8 interleaved rounds', 'rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas')],
-          [l('POST with a validated JSON body', 'POST com corpo JSON validado'), l('9.0k to 12.0k req/s', '9,0k para 12,0k req/s'), l('Phase 7 before/after run, autocannon, 8 interleaved rounds', 'rodada antes/depois da Fase 7, autocannon, 8 rodadas intercaladas')],
-          [l('<code>serve({ workers: 4 })</code>', '<code>serve({ workers: 4 })</code>'), l('about 68k req/s (about 26k with 1 process)', 'cerca de 68k req/s (cerca de 26k com 1 processo)'), l('Phase 7 run, autocannon, Linux', 'rodada da Fase 7, autocannon, Linux')],
+          [l('<code>GET</code> JSON on Node, 1 process', '<code>GET</code> JSON no Node, 1 processo'), l(`${getOne.en} req/s, p99 ${node.get.p99} ms`, `${getOne.pt} req/s, p99 ${node.get.p99} ms`), '<code>pnpm bench:drivers</code>'],
+          [l('<code>POST</code> with a validated JSON body, 1 process', '<code>POST</code> com corpo JSON validado, 1 processo'), l(`${postOne.en} req/s, p99 ${node.post.p99} ms`, `${postOne.pt} req/s, p99 ${node.post.p99} ms`), '<code>pnpm bench:drivers</code>'],
+          ['<code>serve({ workers: 4 })</code>', l(`${getFour.en} req/s on the <code>GET</code>, ${postFour.en} on the <code>POST</code>`, `${getFour.pt} req/s no <code>GET</code>, ${postFour.pt} no <code>POST</code>`), '<code>pnpm bench:drivers</code>'],
+          [l('Worst <code>RadixRouter.match()</code>', 'Pior <code>RadixRouter.match()</code>'), gate, '<code>pnpm bench:ci</code>'],
         ],
       ),
     ),
     section(
       l('How to measure', 'Como medir'),
+      p(
+        'Run them in the repository after <code>pnpm build</code>. Each one prints the Tupik versions and the commit it measured.',
+        'Rode no repositório depois do <code>pnpm build</code>. Cada um imprime as versões do Tupik e o commit que mediu.',
+      ),
       table(
         l('Benchmark commands', 'Comandos de benchmark'),
         [l('Command', 'Comando'), l('What it measures', 'O que mede')],
         [
           ['<code>pnpm bench:ci</code>', l('Worst <code>RadixRouter.match()</code> lookup, gated at 200 ns.', 'Pior lookup do <code>RadixRouter.match()</code>, limitado a 200 ns no gate de CI.')],
+          ['<code>pnpm bench:drivers</code>', l('Requests per second of the same app on <code>@tupik/node</code>, with 1 process and with 4 workers, and on <code>@tupik/uws</code>.', 'Requisições por segundo do mesmo app no <code>@tupik/node</code>, com 1 processo e com 4 workers, e no <code>@tupik/uws</code>.')],
           ['<code>pnpm bench:parity</code>', l('Requests per second of a <code>GET</code> JSON route on Node, with autocannon.', 'Requisições por segundo de uma rota <code>GET</code> JSON no Node, com autocannon.')],
           ['<code>pnpm bench:body</code>', l('POST with a JSON body: synchronous vs asynchronous validator.', 'POST com corpo JSON: validador síncrono vs assíncrono.')],
         ],

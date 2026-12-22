@@ -1,5 +1,13 @@
 import { l } from '../i18n';
 import type { PackageLanding } from './types';
+import { DRIVERS, MEASURED, driversMethod, measuredOn, thousands } from '../tupik-measurements';
+
+const { node, uws: uwsResult } = DRIVERS;
+const uwsGet = thousands(uwsResult.get.reqPerSec);
+const nodeGet = thousands(node.get.reqPerSec);
+const uwsPost = thousands(uwsResult.post.reqPerSec);
+const nodePost = thousands(node.post.reqPerSec);
+const condition = l(`pnpm bench:drivers · ${driversMethod.en} · ${measuredOn}`, `pnpm bench:drivers · ${driversMethod.pt} · ${measuredOn}`);
 
 const usage = `import uWS from 'uWebSockets.js';
 import { createApp, createModule } from '@tupik/core';
@@ -41,8 +49,8 @@ export const uws: PackageLanding = {
   install: 'npm i @tupik/uws',
   docs: { label: l('Read the API reference', 'Ler a referência da API'), href: '/docs/api/#uws' },
   facts: [
-    { value: l('~39.5k', '~39,5 mil'), label: l('req/s on GET /json (~28.4k on @tupik/node)', 'req/s em GET /json (~28,4 mil no @tupik/node)') },
-    { value: l('~17k', '~17 mil'), label: l('req/s on POST /echo (~12.6k on @tupik/node)', 'req/s em POST /echo (~12,6 mil no @tupik/node)') },
+    { value: uwsGet, label: l(`req/s on GET /json (${nodeGet.en} on @tupik/node)`, `req/s em GET /json (${nodeGet.pt} no @tupik/node)`), condition },
+    { value: uwsPost, label: l(`req/s on POST /echo (${nodePost.en} on @tupik/node)`, `req/s em POST /echo (${nodePost.pt} no @tupik/node)`), condition },
     { value: l('20.72.0', '20.72.0'), label: l('uWebSockets.js version verified', 'versão do uWebSockets.js verificada') },
     { value: l('1 MiB', '1 MiB'), label: l('default body limit, 413 above it', 'limite de corpo padrão, 413 acima') },
   ],
@@ -50,7 +58,10 @@ export const uws: PackageLanding = {
     heading: {
       eyebrow: l('What the adapter does', 'O que o adaptador faz'),
       title: l('A faster server, the same contract', 'Um servidor mais rápido, o mesmo contrato'),
-      lead: l('Measured on Node 24 with autocannon, 64 connections for 8 s, two rounds on the same machine.', 'Medido no Node 24 com autocannon, 64 conexões por 8 s, duas rodadas na mesma máquina.'),
+      lead: l(
+        `Tupik ${MEASURED.version} (commit ${MEASURED.commit}), measured on ${MEASURED.date} on Node ${MEASURED.node}: ${driversMethod.en}, on the same machine (${MEASURED.platform}, ${MEASURED.cpu}).`,
+        `Tupik ${MEASURED.version} (commit ${MEASURED.commit}), medido em ${MEASURED.date} no Node ${MEASURED.node}: ${driversMethod.pt}, na mesma máquina (${MEASURED.platform}, ${MEASURED.cpu}).`,
+      ),
     },
     items: [
       {
@@ -136,7 +147,8 @@ export const uws: PackageLanding = {
     columns: ['@tupik/uws', '@tupik/node'],
     rows: [
       { feature: l('Routing, access and validation', 'Roteamento, access e validação'), cells: [true, true] },
-      { feature: l('GET /json, req/s', 'GET /json, req/s'), cells: [l('~39.5k', '~39,5 mil'), l('~28.4k', '~28,4 mil')] },
+      { feature: l(`GET /json, req/s (${MEASURED.version})`, `GET /json, req/s (${MEASURED.version})`), cells: [uwsGet, nodeGet] },
+      { feature: l(`POST /echo, req/s (${MEASURED.version})`, `POST /echo, req/s (${MEASURED.version})`), cells: [uwsPost, nodePost] },
       { feature: l('upgradeWebSocket', 'upgradeWebSocket'), cells: [true, true] },
       { feature: l('closeTimeout for the close handshake', 'closeTimeout no fechamento'), cells: [false, true] },
       { feature: l('Built-in cluster workers', 'Workers de cluster embutidos'), cells: [l('one process per core', 'um processo por núcleo'), true] },
