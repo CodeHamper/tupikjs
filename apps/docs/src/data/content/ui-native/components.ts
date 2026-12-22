@@ -1,6 +1,6 @@
 import { l } from '../../i18n';
 import { list, p, section, table, type Cell, type ContentGuide } from '../../guide-blocks';
-import { README_URL, component, snippet } from './shared';
+import { REFERENCE_PATH, component, snippet } from './shared';
 
 const HEAD = [l('Component', 'Componente'), l('Use it for', 'Use para'), l('Main props', 'Props principais')] as const;
 
@@ -17,8 +17,8 @@ export const componentsGuide: ContentGuide = {
     section(
       l('How to read the tables', 'Como ler as tabelas'),
       p(
-        `Each name links to its complete reference in the <a href="${README_URL}">README</a>, with the type and the default of every prop. The tables list the props you will reach for first.`,
-        `Cada nome leva à referência completa no <a href="${README_URL}">README</a>, com o tipo e o padrão de toda prop. As tabelas mostram as props que você vai usar primeiro.`,
+        `Each name links to its entry in the <a href="${REFERENCE_PATH}">component reference</a>, with the type and the default of every prop. The tables list the props you will reach for first.`,
+        `Cada nome leva à entrada dele na <a href="${REFERENCE_PATH}">referência dos componentes</a>, com o tipo e o padrão de toda prop. As tabelas mostram as props que você vai usar primeiro.`,
       ),
     ),
     section(

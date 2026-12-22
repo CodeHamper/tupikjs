@@ -61,7 +61,7 @@ describe('@tupik/ui-native guide: routes and navigation', () => {
   it('has its own docs group, in the order of the guide', () => {
     const entries = docs.filter((doc) => doc.section === 'ui-native').sort((a, b) => a.order - b.order);
     expect(entries.map((doc) => doc.slug)).toEqual(slugs);
-    expect(slugs).toHaveLength(7);
+    expect(slugs).toHaveLength(9);
   });
 
   it('is prerendered, with a share image, Markdown twins and a place in the sitemap and in the llms files', () => {
@@ -109,10 +109,8 @@ describe('@tupik/ui-native guide: routes and navigation', () => {
         ]);
       for (const href of strings.flatMap((text) => [...text.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!))) {
         if (href.startsWith('/')) expect(built(href.split('#')[0]!), `${guide.slug}: ${href}`).toBe(true);
-        const repo = /\/(?:tree|blob)\/main\/([^#]+)(?:#(.+))?$/.exec(href);
-        if (repo === null) continue;
-        expect(existsSync(resolve(REPO_ROOT, repo[1]!)), href).toBe(true);
-        if (repo[2] !== undefined && repo[2] !== 'readme') expect(readme.toLowerCase(), href).toContain(`\n### ${repo[2]}\n`);
+        const repo = /\/(?:tree|blob)\/main\/([^#]+)/.exec(href);
+        if (repo !== null) expect(existsSync(resolve(REPO_ROOT, repo[1]!)), href).toBe(true);
       }
     }
   });

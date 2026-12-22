@@ -7,7 +7,7 @@ import { packageLandings, packagePath } from '../src/data/package-pages/index.js
 import { ogCards } from '../src/data/og.js';
 import { catalogGroups } from '../src/data/package-pages/catalog.js';
 import { isUnreleased, publicPackages, versionLabel, versionOf } from '../src/data/packages.js';
-import { AGENTS_URL } from '../src/data/content/ui-native/shared.js';
+import { AGENTS_PATH, REFERENCE_PATH, componentHref } from '../src/data/content/ui-native/shared.js';
 import { docs } from '../src/data/docs.js';
 import { menuTexts } from '../src/data/package-pages/menu-text.js';
 import { REPO_URL } from '../src/data/site.js';
@@ -142,11 +142,11 @@ describe('@tupik/ui-native landing', () => {
     expect(html).toContain('npx expo install @tupik/ui-native');
     // site.js only answers an empty `data-copy`: any value is a selector, which belongs to ui.js.
     expect(html).toMatch(/landing-install"><div class="code-block-header">.*?data-copy(?:="")?[ >]/);
-    // The guide is the call to action; the README and the AGENTS.md stay one click away.
+    // The guide is the call to action; the reference and the rules for agents stay one click away, in the site.
     expect(landing.docs.href).toBe('/docs/ui-native/');
     expect(html).toContain('<a class="btn btn-primary btn-lg btn-shine" href="/docs/ui-native/">');
-    expect(html).toContain(`href="${REPO_URL}/tree/main/packages/ui-native#readme"`);
-    expect(html).toContain(`href="${AGENTS_URL}"`);
+    expect(html).toContain(`href="${REFERENCE_PATH}"`);
+    expect(html).toContain(`href="${AGENTS_PATH}"`);
     expect(html).toContain('href="https://www.npmjs.com/package/@tupik/ui-native"');
     expect(html).toContain(`href="${REPO_URL}/tree/main/examples/ui-native-demo"`);
     expect(staticPaths()).toContain('/og/packages/ui-native.png');
@@ -247,10 +247,10 @@ describe('@tupik/ui-native landing', () => {
     expect(landing.secondary!.label.en).toContain(count);
     expect(landing.parts!.heading.title.en).toContain(count);
     expect(landing.parts!.heading.title.pt).toContain(count);
-    // The list by task has every component once, each with a link to its table of props.
+    // The list by task has every component once, each with a link to its entry in the reference.
     const listed = landing.parts!.groups.flatMap((group) => group.parts);
     expect(listed.map((part) => part.name).sort()).toEqual([...components].sort());
-    for (const { name, href } of listed) expect(href).toBe(`${REPO_URL}/tree/main/packages/ui-native#${name.toLowerCase()}`);
+    for (const { name, href } of listed) expect(href).toBe(componentHref(name));
     const icons = /`IconName` has (\d+) names/.exec(reference)![1]!;
     const text = landing.benefits.items.find((item) => item.id === 'icons')!.text;
     expect(text.en).toContain(`${icons} icons`);
@@ -290,8 +290,8 @@ describe('@tupik/ui-native landing', () => {
   it('links to pages of the guide and to anchors that exist', async () => {
     const html = await (await get(PATH)).text();
     const main = html.slice(html.indexOf('class="pkg-page"'));
-    const guides = [...main.matchAll(/href="\/docs\/(ui-native[^"#]*)\/"/g)].map((match) => match[1]!);
-    for (const slug of ['', '/components', '/forms', '/theme', '/icons', '/motion', '/accessibility']) expect(guides).toContain(`ui-native${slug}`);
+    const guides = [...main.matchAll(/href="\/docs\/(ui-native[^"#]*)\/(?:#[^"]*)?"/g)].map((match) => match[1]!);
+    for (const slug of ['', '/components', '/forms', '/theme', '/icons', '/motion', '/accessibility', '/reference', '/agents']) expect(guides).toContain(`ui-native${slug}`);
     for (const slug of guides) expect(docs.some((doc) => doc.slug === slug), slug).toBe(true);
     for (const [, id] of main.matchAll(/href="#([^"]+)"/g)) expect(html, id).toContain(`id="${id}"`);
   });

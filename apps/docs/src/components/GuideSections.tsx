@@ -31,17 +31,19 @@ function block(item: Block, key: number) {
     );
   }
   if (item.kind === 'list') {
+    const List = item.ordered ? 'ol' : 'ul';
+    const className = item.ordered ? undefined : 'docs-guide__points';
     return [
-      <ul class="docs-guide__points" lang="en" key={`${key}-en`}>
+      <List class={className} lang="en" key={`${key}-en`}>
         {item.items.map((entry, index) => (
           <li key={index} dangerouslySetInnerHTML={{ __html: entry.en }} />
         ))}
-      </ul>,
-      <ul class="docs-guide__points" lang="pt-BR" key={`${key}-pt`}>
+      </List>,
+      <List class={className} lang="pt-BR" key={`${key}-pt`}>
         {item.items.map((entry, index) => (
           <li key={index} dangerouslySetInnerHTML={{ __html: entry.pt }} />
         ))}
-      </ul>,
+      </List>,
     ];
   }
   return (
@@ -84,7 +86,7 @@ export function GuideSections({ sections }: GuideSectionsProps) {
     <>
       {sections.map((section) => (
         <section key={section.title.en}>
-          <h2>
+          <h2 id={section.id}>
             <T en={section.title.en} pt={section.title.pt} />
           </h2>
           {section.blocks.map((item, index) => block(item, index))}

@@ -1,6 +1,6 @@
 import { l } from '../../i18n';
-import { list, note, p, section, table, type ContentGuide } from '../../guide-blocks';
-import { AGENTS_URL, DEMO_URL, README_URL } from './shared';
+import { list, note, p, section, type ContentGuide } from '../../guide-blocks';
+import { AGENTS_PATH, CHANGELOG_URL, DEMO_URL } from './shared';
 
 /** /docs/ui-native/accessibility/: o que os componentes fazem, o que sobra para a tela, os arquivos para agentes e os limites. */
 export const accessibilityGuide: ContentGuide = {
@@ -62,48 +62,8 @@ export const accessibilityGuide: ContentGuide = {
     section(
       l('Files for coding agents', 'Arquivos para agentes de código'),
       p(
-        'The package ships its rules and its API in files a tool can read:',
-        'O pacote traz as regras e a API em arquivos que uma ferramenta consegue ler:',
-      ),
-      table(
-        l('Files for tools and agents', 'Arquivos para ferramentas e agentes'),
-        [l('File', 'Arquivo'), l('What it has', 'O que tem')],
-        [
-          [
-            `<a href="${AGENTS_URL}"><code>AGENTS.md</code></a>`,
-            l('Which component to use, design and accessibility rules, an example and a checklist.', 'Qual componente usar, regras de design e acessibilidade, um exemplo e uma lista de conferência.'),
-          ],
-          [
-            '<code>@tupik/ui-native/manifest</code>',
-            l('Components, props, accepted values and tokens as JSON.', 'Componentes, props, valores aceitos e tokens em JSON.'),
-          ],
-          [
-            '<a href="/docs/llms.txt"><code>/docs/llms.txt</code></a>',
-            l('Every page of the documentation in Markdown, this guide included.', 'Toda página da documentação em Markdown, com este guia.'),
-          ],
-        ],
-      ),
-      p(
-        'Copy <code>AGENTS.md</code> to the root of the app, or point the editor to <code>node_modules/@tupik/ui-native/AGENTS.md</code>. The rules that matter most:',
-        'Copie o <code>AGENTS.md</code> para a raiz do app, ou aponte o editor para <code>node_modules/@tupik/ui-native/AGENTS.md</code>. As regras que mais importam:',
-      ),
-      list(
-        l(
-          'Use a component of the package first, then a <code>View</code> with <code>makeStyles</code>.',
-          'Use primeiro um componente do pacote, depois uma <code>View</code> com <code>makeStyles</code>.',
-        ),
-        l(
-          'Do not invent a prop, a variant or a token. Run <code>tsc --noEmit</code>: strict TypeScript refuses them.',
-          'Não invente prop, variante ou token. Rode <code>tsc --noEmit</code>: o TypeScript estrito recusa.',
-        ),
-        l(
-          'Take colours, spacing and radius from the theme, and icons from the set.',
-          'Tire cores, espaços e raios do tema, e ícones do conjunto.',
-        ),
-        l(
-          'Every list and form shows its empty, waiting and error states.',
-          'Toda lista e formulário mostra os estados vazio, esperando e com erro.',
-        ),
+        `The package ships its rules in <code>AGENTS.md</code> and its API as JSON. <a href="${AGENTS_PATH}">Rules for coding agents</a> has the full text and the list of files.`,
+        `O pacote traz as regras no <code>AGENTS.md</code> e a API em JSON. <a href="${AGENTS_PATH}">Regras para agentes de código</a> tem o texto completo e a lista de arquivos.`,
       ),
     ),
     section(
@@ -148,8 +108,8 @@ export const accessibilityGuide: ContentGuide = {
         ),
       ),
       p(
-        `The <a href="${README_URL}">README</a> keeps this list up to date with each release.`,
-        `O <a href="${README_URL}">README</a> mantém esta lista em dia a cada versão.`,
+        `The <a href="${CHANGELOG_URL}">changelog</a> says what each release changes.`,
+        `O <a href="${CHANGELOG_URL}">changelog</a> diz o que muda em cada versão.`,
       ),
     ),
   ],

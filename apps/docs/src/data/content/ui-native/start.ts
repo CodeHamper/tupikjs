@@ -1,6 +1,6 @@
 import { l } from '../../i18n';
 import { code, list, note, p, section, table, type ContentGuide } from '../../guide-blocks';
-import { AGENTS_URL, DEMO_URL, README_URL, snippet } from './shared';
+import { AGENTS_PATH, DEMO_URL, REFERENCE_PATH, componentHref, snippet } from './shared';
 
 /** /docs/ui-native/: instalação, raiz do app, primeira tela e estrutura das telas. */
 export const startGuide: ContentGuide = {
@@ -127,6 +127,10 @@ export const startGuide: ContentGuide = {
           ],
         ],
       ),
+      p(
+        `The type of each prop is in the <a href="${componentHref('ThemeProvider')}">reference</a>.`,
+        `O tipo de cada prop está na <a href="${componentHref('ThemeProvider')}">referência</a>.`,
+      ),
     ),
     section(
       l('Write the first screen', 'Escrever a primeira tela'),
@@ -186,8 +190,12 @@ export const startGuide: ContentGuide = {
           '<a href="/docs/ui-native/theme/">Tema e marcas</a>: cores, espaços e estilos próprios.',
         ),
         l(
-          `<a href="${README_URL}">README</a>: every prop, type and default. <a href="${AGENTS_URL}">AGENTS.md</a>: the rules for writing screens.`,
-          `<a href="${README_URL}">README</a>: toda prop, tipo e padrão. <a href="${AGENTS_URL}">AGENTS.md</a>: as regras para escrever telas.`,
+          `<a href="${REFERENCE_PATH}">Component reference</a>: every prop, type and default.`,
+          `<a href="${REFERENCE_PATH}">Referência dos componentes</a>: toda prop, tipo e padrão.`,
+        ),
+        l(
+          `<a href="${AGENTS_PATH}">Rules for coding agents</a>: how to write a screen, for people too.`,
+          `<a href="${AGENTS_PATH}">Regras para agentes de código</a>: como escrever uma tela, também para pessoas.`,
         ),
       ),
     ),

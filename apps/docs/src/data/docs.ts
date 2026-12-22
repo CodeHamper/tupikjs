@@ -322,8 +322,16 @@ export const docs: readonly DocPage[] = [
     'O que se move no @tupik/ui-native, os hooks usePresence e usePressScale e como o movimento reduzido é respeitado.',
   ), false),
   page('ui-native', 7, 'ui-native/accessibility', l('Accessibility and limits', 'Acessibilidade e limites'), l(
-    'What @tupik/ui-native does for screen readers, what is left to you, the files for coding agents and the known limits.',
-    'O que o @tupik/ui-native faz pelos leitores de tela, o que fica com você, os arquivos para agentes e os limites.',
+    'What @tupik/ui-native does for screen readers, what is left to you, what was not tried on a device and the known limits.',
+    'O que o @tupik/ui-native faz pelos leitores de tela, o que fica com você, o que falta testar num aparelho e os limites.',
+  ), false),
+  page('ui-native', 8, 'ui-native/reference', l('Component reference', 'Referência dos componentes'), l(
+    'Every prop of the 25 components of @tupik/ui-native and of its theme: type, default, usage and accessibility.',
+    'Todas as props dos 25 componentes do @tupik/ui-native e do tema: tipo, padrão, uso e acessibilidade.',
+  ), false),
+  page('ui-native', 9, 'ui-native/agents', l('Rules for coding agents', 'Regras para agentes de código'), l(
+    'How to write React Native screens with @tupik/ui-native: which component to use, design rules, forms and a checklist.',
+    'Como escrever telas React Native com o @tupik/ui-native: qual componente usar, regras de design, formulários e conferência.',
   ), false),
   page('reference', 1, 'api', l('API reference', 'Referência de API'), l(
     'Public exports of every @tupik/* package, read from each src/index.ts.',
