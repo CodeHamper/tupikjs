@@ -1,5 +1,20 @@
 # @tupik/testing
 
+## 1.11.0
+
+### Patch Changes
+
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/openapi@1.11.0
+  - @tupik/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

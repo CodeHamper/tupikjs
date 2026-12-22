@@ -1,5 +1,25 @@
 # @tupik/node
 
+## 1.11.0
+
+### Minor Changes
+
+- ffc0d09: `createApp({ errorFormat: 'problem' })` answers every engine error as RFC 9457 `application/problem+json` with `{ status, title, code }`: unknown route (404), wrong method (405), body limit (413), media type (415), invalid JSON, malformed parameter, `HttpError` and 500. The Node and uWebSockets.js drivers and the middleware that answered `{ code, message }` (`rateLimit`, `jwt`, `csrf`) follow the same option. The default stays `{ code, message }`.
+  
+  Validation errors now carry `code: 'VALIDATION_ERROR'`. The problem `type` URIs of validation and of the middleware point to `tupik.org`, the project site, instead of `tupik.dev`; a client that compares `type` must use the new value, or `code`.
+- ffc0d09: `serve()` runs the app's lifecycle hooks. It waits for `app.start()` (`onStartup`) before it listens, and on `SIGTERM`/`SIGINT` calls `app.stop()` (`onShutdown`) once the requests in flight are done, also in the workers of a cluster. If a startup hook fails the server does not listen and emits `'error'`, which ends the process when nobody listens for it. An app without `onStartup` hooks listens at once, as before. If you call `app.start()` or `app.stop()` yourself, the hooks still run once.
+  
+  `app.start()` shares one run between concurrent calls and can be retried after a failure. `app.stop()` runs every hook even when one fails: a single failure rejects as it is, several as an `AggregateError`. New: `app.hasStartup`.
+
+### Patch Changes
+
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

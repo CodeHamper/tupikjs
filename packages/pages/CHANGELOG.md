@@ -1,5 +1,37 @@
 # @tupik/pages
 
+## 0.11.0
+
+### Minor Changes
+
+- ffc0d09: `withStatic` (`@tupik/pages/node`) now answers the static files with the security headers of the static build and
+  with validators.
+  
+  - Every file carries the headers of `_headers`, the file the static build writes: the same list as the `headers`
+    option of `createPages`. Before, the prerendered HTML served by Node had none of them. The new `headers` option
+    replaces that list for `withStatic` (`{}` sends none); it is validated when the server is created.
+  - Each file has a strong `ETag` (SHA-256 of its bytes, cached by path, size and modification time). A `GET` or `HEAD`
+    whose `If-None-Match` matches it, by a list, a weak tag or `*`, gets `304 Not Modified` with no body, and the 304 keeps
+    `ETag`, `Cache-Control`, `Vary` and the security headers.
+  
+  Responses that the app renders are not changed. The cache rules and the path checks are the same as before.
+
+### Patch Changes
+
+- ffc0d09: `reportErrors` no longer sends the query string or the fragment of any address in an error event. Before, the page
+  address was sent whole, so a `?token=` or `#access_token=` in the URL reached the collector. Now the page address
+  (`request.url`) and the URLs inside `message` and `extra.stacktrace` lose their query and their fragment. Line and
+  column numbers of stack frames are kept.
+  
+  The new `includeQuery: true` option keeps the query string in those addresses; the fragment is still never sent. Paths
+  are not changed, so a path that carries data is still sent as written.
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/core@1.11.0
+
 ## 0.10.0
 
 ### Minor Changes

@@ -1,5 +1,16 @@
 # create-tupik
 
+## 1.11.0
+
+### Patch Changes
+
+- ffc0d09: `create-tupik --from astro` writes a `MIGRATION.md` section for middleware and environment variables. It maps
+  `src/middleware.ts` to `module.use(...)` with `@tupik/middleware`, and `import.meta.env` settings to `defineEnv` and
+  `publicEnv` from `@tupik/env`, each with a `TODO(migration)` item. The site migration guide gets the matching Astro row.
+- ffc0d09: The next steps printed after a scaffold name the package manager that started the CLI: `pnpm create tupik` prints
+  `pnpm install` and `pnpm run dev`, `yarn` and `bun` likewise. The default is npm, also when the caller is unknown. The bun
+  template keeps its bun commands. The generated files still show npm commands.
+
 ## 1.10.0
 
 No changes in this release.

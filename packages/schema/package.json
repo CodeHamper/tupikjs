@@ -1,6 +1,6 @@
 {
   "name": "@tupik/schema",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Standard Schema v1 validation for Tupik: route input validation, RFC 9457 problem details, a compiled JSON serializer and opt-in schema builders.",
   "license": "MIT",
   "keywords": [
