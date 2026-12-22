@@ -2,4 +2,6 @@ packages:
   - 'packages/*'
   - 'apps/*'
   - 'examples/*'
+  # The Expo demo has its own lockfile: its toolchain (about 700 packages) stays out of every install of the monorepo.
+  - '!examples/ui-native-demo'
   - 'benchmarks'
