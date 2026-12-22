@@ -61,7 +61,17 @@ export function HomeBrands() {
                 </span>
                 <span class="stat-value">$18,240</span>
               </div>
-              <div class="progress" role="progressbar" aria-valuenow={72} aria-valuemin={0} aria-valuemax={100} style="--value: 72%" />
+              <div
+                class="progress"
+                role="progressbar"
+                aria-label={TEXT.progress.en}
+                data-aria-en={TEXT.progress.en}
+                data-aria-pt={TEXT.progress.pt}
+                aria-valuenow={72}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                style="--value: 72%"
+              />
               <p class="text-sm text-muted">
                 <T en={TEXT.due.en} pt={TEXT.due.pt} />
               </p>
