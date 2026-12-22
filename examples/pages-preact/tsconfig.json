@@ -4,7 +4,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "types": ["@tupik/pages/virtual", "vite/client"]
+    "types": ["node", "@tupik/pages/virtual", "vite/client"]
   },
   "include": ["src", "test"]
 }

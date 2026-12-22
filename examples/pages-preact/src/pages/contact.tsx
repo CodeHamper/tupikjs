@@ -36,6 +36,7 @@ function Field({ field, form }: { readonly field: (typeof FIELDS)[number]; reado
     name: field.name,
     'aria-invalid': error ? 'true' : undefined,
     'aria-describedby': describedBy,
+    required: true,
   } as const;
   return (
     <div class="field">
@@ -51,7 +52,7 @@ function Field({ field, form }: { readonly field: (typeof FIELDS)[number]; reado
         {field.hint}
       </p>
       {error && (
-        <p class="field-error" id={errorId} role="alert">
+        <p class="field-error" id={errorId}>
           {error}
         </p>
       )}
@@ -80,13 +81,22 @@ export default definePage({
         />
         {sent && (
           <div class="alert alert-success" role="status">
-            <div class="alert-body">
-              <p class="alert-title">Message sent</p>
-              <p>Thanks, your message was sent.</p>
+            <div>
+              <p class="alert-title">Your message passed every check</p>
+              <p class="alert-body">This example has no inbox, so it was not stored. Send it to one in the action of src/pages/contact.tsx.</p>
             </div>
           </div>
         )}
-        <form class="card ex-stage" method="post">
+        {form && (
+          <div class="alert alert-danger" role="alert">
+            <div>
+              <p class="alert-title">The message was not sent</p>
+              <p class="alert-body">Check the fields marked below. What you typed is still there.</p>
+            </div>
+          </div>
+        )}
+        {/* noValidate: this example shows the answer of the server. Remove it to let the browser check first. */}
+        <form class="card ex-stage" method="post" noValidate>
           <div class="card-body stack">
             {FIELDS.map((field) => (
               <Field key={field.name} field={field} form={form} />

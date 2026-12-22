@@ -7,6 +7,7 @@ import docsPage from '../src/pages/docs/[...path].js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
 import contactPage from '../src/pages/contact.js';
+import signInPage from '../src/pages/sign-in.js';
 
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
@@ -14,6 +15,7 @@ const PAGES = {
   '/pages/users/[id].tsx': userPage,
   '/pages/docs/[...path].tsx': docsPage,
   '/pages/contact.tsx': contactPage,
+  '/pages/sign-in.tsx': signInPage,
   '/pages/_layout.tsx': layout, // wraps every page, not a route
   '/pages/_404.tsx': notFoundPage,
 } as const;
@@ -44,6 +46,26 @@ describe('pages-preact example', () => {
   it('GET /users/1 without the demo cookie is 401', async () => {
     const res = await makeApp().fetch(new Request('http://localhost/users/1'));
     expect(res.status).toBe(401);
+  });
+
+  it('a browser without a session goes to the sign-in page, and its form opens the profile', async () => {
+    const res = await makeApp().fetch(new Request('http://localhost/users/1', { headers: { accept: 'text/html' } }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('http://localhost/sign-in');
+    const post = (action: string) =>
+      makeApp().fetch(
+        new Request('http://localhost/sign-in?action=' + action, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', origin: 'http://localhost' },
+          body: '',
+        }),
+      );
+    const enter = await post('enter');
+    expect(enter.status).toBe(303);
+    expect(enter.headers.get('location')).toBe('/users/1');
+    const cookie = enter.headers.get('set-cookie')?.split(';')[0] ?? '';
+    expect((await makeApp().fetch(new Request('http://localhost/users/1', { headers: { cookie } }))).status).toBe(200);
+    expect((await post('leave')).headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
   it('GET /users/1 with session=demo renders the name and never the secret', async () => {
@@ -91,7 +113,7 @@ describe('pages-preact example', () => {
     expect(valid.status).toBe(303);
     expect(valid.headers.get('location')).toBe('/contact?sent=1');
     const sent = await makeApp().fetch(new Request('http://localhost/contact?sent=1'));
-    expect(await sent.text()).toContain('your message was sent');
+    expect(await sent.text()).toContain('Your message passed every check');
   });
 
   it('a cross-site post is refused', async () => {
