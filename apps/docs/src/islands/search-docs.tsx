@@ -4,8 +4,16 @@ import { searchCopy } from '@site-data/search';
 import { bindDocsSearch } from '../components/guides/search-engine.js';
 import { T } from '../components/shell/T.js';
 
-/** Static docs search: loads the Pagefind index from `/pagefind/` on first use and stays silent without a build. */
-function DocsSearch() {
+interface DocsSearchProps {
+  /** Prefix of the ids. A page with a second search (the 404) gives it another one. */
+  readonly id?: string;
+}
+
+/**
+ * Static docs search: loads the Pagefind index from `/pagefind/` on first use and stays silent without a build.
+ * The shortcuts that focus it are in components/shell/search-shortcut-script.ts.
+ */
+function DocsSearch({ id = 'docs-search' }: DocsSearchProps) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,11 +32,11 @@ function DocsSearch() {
       data-aria-pt={searchCopy.label.pt}
       data-docs-search
     >
-      <label class="visually-hidden" for="docs-search-input">
+      <label class="visually-hidden" for={`${id}-input`}>
         <T en={searchCopy.label.en} pt={searchCopy.label.pt} />
       </label>
       <input
-        id="docs-search-input"
+        id={`${id}-input`}
         class="docs-search__input"
         type="search"
         placeholder={searchCopy.placeholder.en}
@@ -37,14 +45,14 @@ function DocsSearch() {
         role="combobox"
         aria-autocomplete="list"
         aria-expanded="false"
-        aria-controls="docs-search-results"
-        aria-keyshortcuts="/"
+        aria-controls={`${id}-results`}
+        aria-keyshortcuts="/ Control+K Meta+K"
       />
       <kbd class="docs-search__kbd" aria-hidden="true">
         /
       </kbd>
       <div
-        id="docs-search-results"
+        id={`${id}-results`}
         class="docs-search__panel"
         role="listbox"
         aria-label={searchCopy.results.en}
@@ -57,4 +65,5 @@ function DocsSearch() {
   );
 }
 
-export default island('DocsSearch', DocsSearch, { hydrate: 'visible' });
+// The name is the file name: that is how the client finds the module (see test/islands.test.ts).
+export default island('search-docs', DocsSearch, { hydrate: 'visible' });

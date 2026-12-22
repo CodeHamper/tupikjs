@@ -198,13 +198,13 @@ const progressBlock = (lang: Lang): string =>
     <span class="spinner" role="status" aria-label="Loading"></span>
     <span class="spinner spinner-lg" role="status" aria-label="Loading"></span>
   </div>
-  <div class="card" aria-busy="true" aria-label="Loading invoices">
-    <div class="card-body stack stack-sm">
+  <section class="card" aria-busy="true" aria-label="Loading invoices">
+    <div class="card-body stack stack-sm" aria-hidden="true">
       <div class="person"><span class="skeleton skeleton-circle w-10 h-10"></span><span class="stack stack-xs w-full"><span class="skeleton skeleton-text w-1/3"></span><span class="skeleton skeleton-text w-1/2"></span></span></div>
       <span class="skeleton h-4 w-full"></span>
       <span class="skeleton h-4 w-3/4"></span>
     </div>
-  </div>
+  </section>
 </div>`
     : `
 <div class="stack">
@@ -219,13 +219,13 @@ const progressBlock = (lang: Lang): string =>
     <span class="spinner" role="status" aria-label="Carregando"></span>
     <span class="spinner spinner-lg" role="status" aria-label="Carregando"></span>
   </div>
-  <div class="card" aria-busy="true" aria-label="Carregando cobranças">
-    <div class="card-body stack stack-sm">
+  <section class="card" aria-busy="true" aria-label="Carregando cobranças">
+    <div class="card-body stack stack-sm" aria-hidden="true">
       <div class="person"><span class="skeleton skeleton-circle w-10 h-10"></span><span class="stack stack-xs w-full"><span class="skeleton skeleton-text w-1/3"></span><span class="skeleton skeleton-text w-1/2"></span></span></div>
       <span class="skeleton h-4 w-full"></span>
       <span class="skeleton h-4 w-3/4"></span>
     </div>
-  </div>
+  </section>
 </div>`;
 
 const page: UiDocPage = {
@@ -592,12 +592,12 @@ const page: UiDocPage = {
             `
             **Progress** (\`.progress\`): set \`--value\` as a percentage and use \`role="progressbar"\` with \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` and a name. Variants: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` changes the thickness.
 
-            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content on its way; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\`. For the ring with a visible text, and for the page bar, see [Loading](/ui/docs/loading/).
+            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content on its way; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\` and a name on an element that has a role, such as a \`<section>\`: an \`aria-label\` on a plain \`<div>\` is not read. For the ring with a visible text, and for the page bar, see [Loading](/ui/docs/loading/).
             `,
             `
             **Progresso** (\`.progress\`): defina \`--value\` em porcentagem e use \`role="progressbar"\` com \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` e um nome. Variantes: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` muda a espessura.
 
-            **Rodinha** (\`.spinner\`, \`spinner-lg\`) para esperas curtas e sem conteúdo previsível. **Esqueleto** (\`.skeleton\`) imita a forma do conteúdo que vai chegar; use \`skeleton-text\` para linhas de texto e \`skeleton-circle\` para avatares. Regiões em carregamento levam \`aria-busy="true"\`. Para o anel com texto visível e para a barra da página, veja [Carregamento](/ui/docs/loading/).
+            **Rodinha** (\`.spinner\`, \`spinner-lg\`) para esperas curtas e sem conteúdo previsível. **Esqueleto** (\`.skeleton\`) imita a forma do conteúdo que vai chegar; use \`skeleton-text\` para linhas de texto e \`skeleton-circle\` para avatares. Regiões em carregamento levam \`aria-busy="true"\` e um nome num elemento que tem papel, como uma \`<section>\`: um \`aria-label\` numa \`<div>\` comum não é lido. Para o anel com texto visível e para a barra da página, veja [Carregamento](/ui/docs/loading/).
             `,
           ),
         },

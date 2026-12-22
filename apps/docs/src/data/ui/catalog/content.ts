@@ -44,7 +44,7 @@ const entries: readonly UiCatalogEntry[] = [
     <span>reminder.js</span>
     <button type="button" data-copy="#cat-code-block-snippet" data-copied-label="${t(lang, 'Code copied', 'Código copiado')}">${t(lang, 'Copy', 'Copiar')}</button>
   </div>
-  <pre id="cat-code-block-snippet" tabindex="0" aria-label="${t(lang, 'Reminder code', 'Código do lembrete')}"><code>const days = 3;
+  <pre id="cat-code-block-snippet" tabindex="0" role="group" aria-label="${t(lang, 'Reminder code', 'Código do lembrete')}"><code>const days = 3;
 sendReminder({ channel: 'email', daysBefore: days });</code></pre>
 </div>`,
   },

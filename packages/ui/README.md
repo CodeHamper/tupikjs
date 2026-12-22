@@ -69,7 +69,7 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
 | `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 kB |
 | `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 kB |
-| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.7 kB |
+| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 kB |
 | `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 kB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
@@ -189,7 +189,7 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 
 | Class | What it is | State |
 | --- | --- | --- |
-| `.chat`, `.message` | The list of messages (`<ol role="log">`) and one message | `data-role="user\|assistant\|system"`, `aria-busy="true"` while the answer arrives, `data-state="error"` |
+| `.chat`, `.message` | The list of messages (`<ol class="chat">` inside a `<div role="log" aria-label="…">`) and one message | `data-role="user\|assistant\|system"`, `aria-busy="true"` while the answer arrives, `data-state="error"` |
 | `.composer` + `data-composer` | The box to write in: a `<form>` with a textarea that grows with the text | `aria-invalid`, `disabled`, `aria-busy="true"` while an answer is generated |
 | `.tool-call` | One step the assistant took, on `<details>` or `<div>` | `data-state="running\|done\|error"` |
 | `.typing` | Three dots before the first word of an answer | None |

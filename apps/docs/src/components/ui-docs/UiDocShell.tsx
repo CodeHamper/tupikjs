@@ -24,7 +24,7 @@ export function UiDocShell({ page, children }: UiDocShellProps) {
   return (
     <>
       <div class="container container-wide doc-layout">
-        <aside class="doc-sidebar" aria-label="Documentation" data-aria-en="Documentation" data-aria-pt="Documentação">
+        <aside class="doc-sidebar" data-nav-scroll aria-label="Documentation" data-aria-en="Documentation" data-aria-pt="Documentação">
           <UiNav groups={GROUPS} active={page.slug} />
         </aside>
 
@@ -35,6 +35,7 @@ export function UiDocShell({ page, children }: UiDocShellProps) {
             </summary>
             <nav
               class="doc-drawer-panel"
+              data-nav-scroll
               aria-label="Documentation"
               data-aria-en="Documentation"
               data-aria-pt="Documentação"

@@ -25,6 +25,7 @@ import { staticPaths } from '../src/static/index.js';
 import catalogPage from '../src/pages/ui/components/index.js';
 import uiHomePage from '../src/pages/ui/index.js';
 import uiDocPage from '../src/pages/ui/docs/[slug].js';
+import { DRAW_SCRIPT } from '../src/components/ui-catalog/catalog-scripts.js';
 import siteAssetPage from '../src/pages/assets/site/[...file].js';
 import layout from '../src/pages/_layout.js';
 
@@ -58,6 +59,31 @@ function hasRoot(html: string, selector: string): boolean {
   if (selector.startsWith('.')) return classesOf(html).includes(selector.slice(1));
   const attribute = /^\[([\w-]+)/.exec(selector)?.[1];
   return attribute !== undefined && new RegExp(`\\s${attribute}[\\s=>]`).test(html);
+}
+
+/** The browser objects DRAW_SCRIPT uses, with every timer and idle callback run at once. */
+function drawPage(hash = '') {
+  const listeners = new Map<string, ((event: unknown) => void)[]>();
+  const on = (scope: string) => (type: string, run: (event: unknown) => void) => void listeners.set(`${scope}:${type}`, [...(listeners.get(`${scope}:${type}`) ?? []), run]);
+  const element = () => {
+    const attrs = new Set<string>();
+    return Object.assign(attrs, {
+      setAttribute: (name: string) => void attrs.add(name),
+      removeAttribute: (name: string) => void attrs.delete(name),
+      toggleAttribute: (name: string, force: boolean) => void (force ? attrs.add(name) : attrs.delete(name)),
+    });
+  };
+  const tiles = Array.from({ length: 5 }, element);
+  const body = Object.assign(element(), { querySelectorAll: () => tiles });
+  class IntersectionObserver {
+    observe(): void {}
+  }
+  const now = (run: () => void): void => run();
+  const window = { location: { hash }, scrollY: 0, IntersectionObserver, requestIdleCallback: now, requestAnimationFrame: now, addEventListener: on('window') };
+  const document = { querySelector: () => body, addEventListener: on('document') };
+  const globals = { window, document, IntersectionObserver, performance: { getEntriesByType: () => [] }, sessionStorage: {}, setTimeout: () => 0, clearTimeout: () => undefined };
+  new Function(...Object.keys(globals), DRAW_SCRIPT)(...Object.values(globals));
+  return { tiles, lazy: () => body.has('data-lazy'), fire: (name: string, event: unknown = {}) => listeners.get(name)?.forEach((run) => run(event)) };
 }
 
 describe('catalog data', () => {
@@ -275,18 +301,50 @@ describe('/ui/components/', () => {
     }
   });
 
-  it('defers the drawing of the examples by script only', async () => {
+  it('skips the tiles far from the window, by script only, and never one near it', async () => {
     const html = await (await get(UI_CATALOG_PATH)).text();
     // The attribute is not in the HTML: without the script everything is drawn at once and no anchor moves.
     expect(html).not.toMatch(/<div[^>]*\sdata-lazy/);
     // The script comes before the first category, or the browser would lay it out first.
-    const script = html.indexOf("body.setAttribute('data-lazy','')");
+    const script = html.indexOf(DRAW_SCRIPT);
     expect(script).toBeGreaterThan(html.indexOf('data-catalog-body'));
     expect(script).toBeLessThan(html.indexOf('data-catalog-category='));
     const css = readFileSync(resolve(SITE_DIR, 'src/styles/ui-catalog.css'), 'utf8');
     const deferred = [...css.matchAll(/([^{}]*)\{[^{}]*content-visibility: auto;[^{}]*\}/g)].map((match) => match[1]?.trim());
     expect(deferred).toHaveLength(1);
-    expect(deferred[0]).toMatch(/\.ui-cat-body\[data-lazy\] \.ui-cat-tile:not\(\[data-drawn\]\)$/);
+    // A skipped tile clips its menus and tooltips, so the ones near the window (`data-near`) are out.
+    expect(deferred[0]).toMatch(/\.ui-cat-body\[data-lazy\] \.ui-cat-tile:not\(\[data-near\], \[data-drawn\]\)$/);
+  });
+
+  it('keeps skipping after the load, and stops for an anchor, the filter and printing', () => {
+    const page = drawPage();
+    expect(page.lazy()).toBe(true);
+    page.fire('window:load');
+    expect(page.lazy()).toBe(true);
+    expect(page.tiles.every((tile) => !tile.has('data-drawn'))).toBe(true);
+
+    page.fire('window:click', { target: { closest: () => ({}) } });
+    expect(page.lazy()).toBe(false);
+    page.fire('document:scrollend');
+    expect(page.lazy()).toBe(true);
+    page.fire('window:click', { target: { closest: () => null } });
+    expect(page.lazy()).toBe(true);
+
+    const type = (value: string) => page.fire('document:input', { target: { hasAttribute: () => true, value } });
+    type('table');
+    expect(page.lazy()).toBe(false);
+    page.fire('window:beforeprint');
+    type('');
+    expect(page.lazy()).toBe(false);
+    page.fire('window:afterprint');
+    expect(page.lazy()).toBe(true);
+  });
+
+  it('draws everything for an address with an anchor, then starts to skip', () => {
+    const page = drawPage('#c-modal');
+    expect(page.lazy()).toBe(false);
+    page.fire('window:load');
+    expect(page.lazy()).toBe(true);
   });
 
   it('shows the structure of each group of components', async () => {
@@ -295,7 +353,7 @@ describe('/ui/components/', () => {
       actions: ['class="btn btn-primary"', 'class="btn-group"', 'data-copy-text=', 'class="close"'],
       forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
       data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
-      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'data-hotkey="mod+k"', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
+      feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
       navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
       layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar', 'data-resizable', 'data-orientation="vertical"'],
       chat: ['class="chat', 'data-role="user"', 'data-role="assistant"', 'data-composer', 'class="tool-call"', 'class="typing"', 'class="citation"', 'class="sources"'],

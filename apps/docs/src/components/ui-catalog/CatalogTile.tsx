@@ -1,4 +1,5 @@
 import { catalogAnchor, catalogDocHref, catalogNeedsScript, type UiCatalogEntry } from '@site-data/ui/catalog';
+import { catalogSearchText } from '@site-lib/catalog-search';
 import { catalogVariants } from '@site-lib/ui-catalog';
 import { Icon } from '../shell/Icon.js';
 import { T } from '../shell/T.js';
@@ -19,7 +20,7 @@ export function CatalogTile({ entry }: CatalogTileProps) {
       data-catalog-entry={entry.id}
       data-covers={entry.covers.join(' ')}
       data-size={entry.size ?? 'md'}
-      data-search={`${entry.name.en} ${entry.name.pt} ${entry.covers.join(' ')}`.toLowerCase()}
+      data-search={catalogSearchText(entry)}
     >
       {catalogVariants(entry).map((variant) => (
         <div class={stage} lang={variant.lang} key={variant.lang ?? 'all'} dangerouslySetInnerHTML={{ __html: variant.html }} />

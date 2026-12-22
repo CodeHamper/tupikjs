@@ -79,14 +79,16 @@
 [data-family] .landing-title .text-gradient {
   background-image: linear-gradient(120deg, var(--family-text), var(--family-accent));
 }
-[data-family] .badge-brand {
+/* Dentro de um palco de demonstração (:not(.demo-stage *)) valem as cores do pacote, com o tema e a marca do palco: a cor
+   da família segue o tema da página e ficaria ilegível no palco do outro tema. */
+[data-family] .badge-brand:not(.demo-stage *) {
   --badge-bg: var(--family-soft);
   --badge-fg: var(--family-text);
   --badge-ring: var(--family-line);
 }
 [data-family] :focus-visible { outline-color: var(--family-accent); }
-main[data-family] a:not(.btn):not(.pill):hover,
-main[data-family] a:not(.btn):not(.pill):focus-visible { color: var(--family-text); }
+main[data-family] a:not(.btn, .demo-stage *):not(.pill):hover,
+main[data-family] a:not(.btn, .demo-stage *):not(.pill):focus-visible { color: var(--family-text); }
 
 /* Item ativo do menu do cabeçalho. */
 .site-header[data-family] .site-nav a[aria-current='page'] {
@@ -95,12 +97,10 @@ main[data-family] a:not(.btn):not(.pill):focus-visible { color: var(--family-tex
 }
 
 /* Destaque fora do herói: números da faixa, títulos de seção, eyebrows, links e a seta da Pages. */
-main[data-family] .text-gradient {
+main[data-family] .text-gradient:not(.demo-stage *) {
   background-image: linear-gradient(120deg, var(--family-text), var(--family-accent));
 }
-main[data-family] .eyebrow,
-main[data-family] .text-highlight,
-main[data-family] .btn-link { color: var(--family-text); }
+main[data-family] :is(.eyebrow, .text-highlight, .btn-link):not(.demo-stage *) { color: var(--family-text); }
 main[data-family] .props-cut__arrow { color: var(--family-accent); }
 
 /* Diagrama do Radix (Framework): traços, caixas de rota e rótulos na cor da família. O mascote fica como está. */

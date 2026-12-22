@@ -44,7 +44,7 @@ describe('docs index', () => {
     expect(html).toContain('Comece pelo quickstart e pelo modelo de segurança.');
     expect(html).toContain('href="/docs/quickstart/"');
     expect(html).toContain('href="/docs/security/"');
-    expect(html).toContain('data-island="DocsSearch"');
+    expect(html).toContain('data-island="search-docs"');
     expect(html).toContain('rel="canonical" href="https://tupik.org/docs/"');
   });
 });
@@ -69,7 +69,7 @@ describe('content guides', () => {
       expect(html).toContain(firstSection.title.en.replace(/<[^>]+>/g, ''));
       expect(html).toContain(firstSection.title.pt.replace(/<[^>]+>/g, ''));
       expect(html).toContain(`rel="canonical" href="https://tupik.org/docs/${guide.slug}/"`);
-      expect(html).toContain('data-island="DocsSearch"');
+      expect(html).toContain('data-island="search-docs"');
     });
   }
 

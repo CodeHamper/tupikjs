@@ -34,7 +34,7 @@ export function DocsShell({ page, children, toc }: DocsShellProps) {
 
   return (
     <div class="docs-shell">
-      <nav class="docs-sidebar" aria-label="Documentation guides" data-aria-en="Documentation guides" data-aria-pt="Guias de documentação">
+      <nav class="docs-sidebar" data-nav-scroll aria-label="Documentation guides" data-aria-en="Documentation guides" data-aria-pt="Guias de documentação">
         <details class="docs-sidebar__panel" data-docs-sidebar-panel open>
           <summary class="docs-sidebar__toggle">
             <span class="docs-sidebar__toggle-path" aria-hidden="true">

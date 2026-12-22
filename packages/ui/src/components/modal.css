@@ -10,6 +10,9 @@
   box-shadow: var(--tk-shadow-xl);
   overflow: auto;
 }
+/* Com um modal aberto (gaveta, folha e paleta também são .modal), a página atrás não rola e fica na mesma posição.
+   O espaço da barra de rolagem continua reservado, para o conteúdo não pular de lado. */
+html:has(dialog.modal:modal) { overflow: hidden; scrollbar-gutter: stable; }
 /* Entrada e saída: transição de display e overlay (allow-discrete). Sem suporte, o modal aparece direto. */
 .modal {
   opacity: 0;

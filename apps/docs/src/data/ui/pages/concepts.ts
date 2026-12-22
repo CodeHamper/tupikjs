@@ -140,13 +140,13 @@ const page: UiDocPage = {
           html: l(
             `
 <div class="grid sm:grid-cols-2 gap-4">
-  <div data-theme="light" class="bg-canvas p-6 rounded-xl border stack stack-sm">
+  <div data-theme="light" class="bg-canvas text-fg p-6 rounded-xl border stack stack-sm">
     <span class="badge badge-brand w-fit">Light</span>
     <p class="font-semibold">Received in March</p>
     <p class="text-3xl font-bold tracking-tight">$48,230</p>
     <button class="btn btn-primary btn-sm w-fit">View statement</button>
   </div>
-  <div data-theme="dark" class="bg-canvas p-6 rounded-xl border stack stack-sm">
+  <div data-theme="dark" class="bg-canvas text-fg p-6 rounded-xl border stack stack-sm">
     <span class="badge badge-brand w-fit">Dark</span>
     <p class="font-semibold">Received in March</p>
     <p class="text-3xl font-bold tracking-tight">$48,230</p>
@@ -155,13 +155,13 @@ const page: UiDocPage = {
 </div>`,
             `
 <div class="grid sm:grid-cols-2 gap-4">
-  <div data-theme="light" class="bg-canvas p-6 rounded-xl border stack stack-sm">
+  <div data-theme="light" class="bg-canvas text-fg p-6 rounded-xl border stack stack-sm">
     <span class="badge badge-brand w-fit">Claro</span>
     <p class="font-semibold">Recebido em março</p>
     <p class="text-3xl font-bold tracking-tight">R$ 48.230</p>
     <button class="btn btn-primary btn-sm w-fit">Ver extrato</button>
   </div>
-  <div data-theme="dark" class="bg-canvas p-6 rounded-xl border stack stack-sm">
+  <div data-theme="dark" class="bg-canvas text-fg p-6 rounded-xl border stack stack-sm">
     <span class="badge badge-brand w-fit">Escuro</span>
     <p class="font-semibold">Recebido em março</p>
     <p class="text-3xl font-bold tracking-tight">R$ 48.230</p>
