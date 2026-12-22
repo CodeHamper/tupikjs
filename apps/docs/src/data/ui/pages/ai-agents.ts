@@ -186,7 +186,7 @@ const page: UiDocPage = {
             | Builds a button from six utilities | Use \`btn\` + a variant |
             | \`style="color: #666"\` | \`class="text-muted"\` |
             | A grid with \`grid-cols-3\` and no responsive version | \`grid-auto\` or \`grid gap-6 md:grid-cols-3\` |
-            | Forgets the empty and loading states | \`empty\` and \`skeleton\` |
+            | Forgets the empty and loading states | \`empty\`, \`skeleton\` and \`loading\` |
             | Emoji as icons | SVG with \`class="icon"\` (the set in [Icons](/ui/docs/icons/)) |
             | Changes the button color with \`bg-*\` | Change the brand with \`--tk-brand-h\` |
             `,
@@ -198,7 +198,7 @@ const page: UiDocPage = {
             | Monta botão com seis utilitários | Usar \`btn\` + variante |
             | \`style="color: #666"\` | \`class="text-muted"\` |
             | Grade com \`grid-cols-3\` sem responsivo | \`grid-auto\` ou \`grid gap-6 md:grid-cols-3\` |
-            | Esquece estados vazio e carregando | \`empty\` e \`skeleton\` |
+            | Esquece estados vazio e carregando | \`empty\`, \`skeleton\` e \`loading\` |
             | Ícones em emoji | SVG com \`class="icon"\` (o conjunto em [Ícones](/ui/docs/icons/)) |
             | Muda a cor do botão com \`bg-*\` | Mudar a marca com \`--tk-brand-h\` |
             `,

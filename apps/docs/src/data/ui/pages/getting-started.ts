@@ -94,12 +94,12 @@ const page: UiDocPage = {
             | \`actions\` | 3.2 kB |
             | \`forms\` | 4.7 kB |
             | \`navigation\` | 3.5 kB |
-            | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton) | 2.3 kB |
+            | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton, loading) | 2.7 kB |
             | \`data\` (tables, stats, lists, prose, carousel) | 3.3 kB |
             | \`chat\` | 2.4 kB |
             | \`effects\` | 1.5 kB |
             | \`utilities\` (every utility class) | 16.8 kB |
-            | all of it (\`ui.min.css\`) | 35.9 kB |
+            | all of it (\`ui.min.css\`) | 36.2 kB |
 
             The script is 11.9 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
             `,
@@ -153,12 +153,12 @@ const page: UiDocPage = {
             | \`actions\` | 3,2 kB |
             | \`forms\` | 4,7 kB |
             | \`navigation\` | 3,5 kB |
-            | \`overlays\` (modal, gaveta, folha, paleta de comandos, popover, aviso, esqueleto) | 2,3 kB |
+            | \`overlays\` (modal, gaveta, folha, paleta de comandos, popover, aviso, esqueleto, carregamento) | 2,7 kB |
             | \`data\` (tabelas, indicadores, listas, texto longo, carrossel) | 3,3 kB |
             | \`chat\` | 2,4 kB |
             | \`effects\` | 1,5 kB |
             | \`utilities\` (todas as classes utilitárias) | 16,8 kB |
-            | tudo (\`ui.min.css\`) | 35,9 kB |
+            | tudo (\`ui.min.css\`) | 36,2 kB |
 
             O script tem 11,9 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista-os com a definição completa de cada entrada.
             `,

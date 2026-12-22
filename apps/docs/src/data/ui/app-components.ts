@@ -1,7 +1,7 @@
 import { icon, icons, type Lang } from './snippets';
 
 /**
- * Exemplos dos componentes de aplicação (data, paleta de comandos, folha, árvore, painéis e carrossel), usados pela
+ * Exemplos dos componentes de aplicação (data, paleta de comandos, folha, árvore, painéis, carrossel e carregamento), usados pela
  * página de documentação de cada um e pelo catálogo visual. `id` é o prefixo dos ids, para o exemplo poder aparecer
  * nas duas páginas; `href` é o destino dos links de demonstração.
  */
@@ -13,6 +13,34 @@ const folderIcon = icon('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2
 const fileIcon = icon('<path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4"/>');
 const arrowLeft = icon('<path d="m15 6-6 6 6 6"/>');
 const arrowRight = icon('<path d="m9 6 6 6-6 6"/>');
+
+/** Estado de carregamento: a região, a linha e a atualização de um conteúdo que já está na tela. */
+export const loadingRegion = (lang: Lang): string => `
+<div class="card" aria-busy="true">
+  <div class="loading" role="status">${t(lang, 'Loading invoices…', 'Carregando cobranças…')}</div>
+</div>`;
+
+export const loadingInline = (lang: Lang): string => `
+<p class="loading loading-inline" role="status">${t(lang, 'Saving the customer…', 'Salvando o cliente…')}</p>`;
+
+export const loadingOverlay = (lang: Lang): string => `
+<div class="card loading-region" aria-busy="true">
+  <div class="card-body stack stack-xs" inert>
+    <p class="text-sm text-muted">${t(lang, 'Received in March', 'Recebido em março')}</p>
+    <p class="text-2xl font-semibold tabular-nums">${t(lang, '$48,210.00', 'R$ 48.210,00')}</p>
+    <p class="text-sm">${t(lang, '37 invoices paid, 4 due this week', '37 cobranças pagas, 4 vencem nesta semana')}</p>
+  </div>
+  <div class="loading loading-overlay" role="status">${t(lang, 'Updating the total…', 'Atualizando o total…')}</div>
+</div>`;
+
+export const loadingBar = (lang: Lang): string => `
+<div class="card loading-region" aria-busy="true">
+  <div class="loading-bar loading-bar-local" role="progressbar" aria-label="${t(lang, 'Loading March payments', 'Carregando os pagamentos de março')}"></div>
+  <div class="card-body stack stack-xs">
+    <p class="font-semibold">${t(lang, 'March payments', 'Pagamentos de março')}</p>
+    <p class="text-sm text-muted">${t(lang, 'February stays on screen until March arrives.', 'Fevereiro continua na tela até março chegar.')}</p>
+  </div>
+</div>`;
 
 export const dateField = (lang: Lang, id: string): string => `
 <div class="field max-w-xs">

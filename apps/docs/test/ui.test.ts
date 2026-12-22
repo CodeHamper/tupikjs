@@ -51,6 +51,7 @@ describe('ui docs', () => {
       ['tree', 'data-tree', 'keyboard'],
       ['resizable', 'data-resizable', 'events'],
       ['carousel', 'data-carousel', 'behavior'],
+      ['loading', 'loading-overlay', 'choose'],
       ['command-palette', 'data-hotkey="mod+k"', 'hotkey'],
     ] as const;
     for (const [slug, attribute, section] of pages) {

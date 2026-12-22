@@ -1,9 +1,9 @@
 import { l } from '../../i18n';
-import { commandPalette, drawerStart, sheet } from '../app-components';
+import { commandPalette, drawerStart, loadingBar, loadingInline, loadingOverlay, loadingRegion, sheet } from '../app-components';
 import { icon, icons } from '../snippets';
 import { t, type UiCatalogEntry } from './types';
 
-/** Retorno: selos, indicadores, status, alertas, banner, toast, dicas, modal, drawer, popover, dropdown e menu. */
+/** Retorno: selos, indicadores, status, alertas, banner, toast, dicas, modal, drawer, popover, dropdown, menu e carregamento. */
 
 const closeIcon = icon('<path d="M6 6l12 12M18 6 6 18"/>');
 const copyIcon = icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>');
@@ -365,6 +365,27 @@ const entries: readonly UiCatalogEntry[] = [
     section: 'overview',
     states: ['aria-selected', 'aria-disabled'],
     html: (lang) => commandPalette(lang, 'cat-command', '#c-command'),
+  },
+  {
+    id: 'loading',
+    name: l('Loading state', 'Estado de carregamento'),
+    text: l('A ring with a visible text: for a region, in a line, or over content that is being refreshed.', 'Um anel com texto visível: para uma região, na linha ou sobre um conteúdo que está sendo atualizado.'),
+    covers: ['loading'],
+    section: 'overview',
+    size: 'wide',
+    layout: 'block',
+    states: ['aria-busy', 'inert'],
+    html: (lang) => `<div class="grid-auto" style="--min: 13rem">${loadingRegion(lang)}${loadingOverlay(lang)}
+</div>${loadingInline(lang)}`,
+  },
+  {
+    id: 'loading-bar',
+    name: l('Loading bar', 'Barra de carregamento'),
+    text: l('A thin bar for a page or a region on its way. This site shows it on slow page changes.', 'Uma barra fina para uma página ou região a caminho. Este site a mostra nas trocas de página lentas.'),
+    covers: ['loading-bar'],
+    section: 'bar',
+    layout: 'block',
+    html: (lang) => loadingBar(lang),
   },
 ];
 
