@@ -28,6 +28,8 @@
     "llms:check": "node scripts/build-llms.mjs --check",
     "ui:manifest": "node scripts/build-ui-manifest.mjs",
     "ui:manifest:check": "node scripts/build-ui-manifest.mjs --check",
+    "ui-native:reference": "node scripts/build-ui-native-reference.mjs",
+    "ui-native:reference:check": "node scripts/build-ui-native-reference.mjs --check",
     "templates:sync": "node scripts/templates/sync.mjs",
     "templates:check": "node scripts/templates/sync.mjs --check",
     "test:smoke": "node --test scripts/templates/smoke.test.mjs scripts/templates/smoke-table.test.mjs scripts/templates/demos.test.mjs",

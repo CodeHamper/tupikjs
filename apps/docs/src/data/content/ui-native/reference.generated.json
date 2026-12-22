@@ -1,0 +1,1975 @@
+{
+  "theme": {
+    "name": "ThemeProvider",
+    "props": [
+      {
+        "name": "children",
+        "type": "ReactNode",
+        "required": true,
+        "description": "Content."
+      },
+      {
+        "name": "scheme",
+        "type": "SchemePreference",
+        "required": false,
+        "default": "'auto'",
+        "description": "`light`, `dark` or `auto` (the system setting)."
+      },
+      {
+        "name": "brand",
+        "type": "Brand",
+        "required": false,
+        "default": "'signal'",
+        "description": "Brand preset, the same names as `data-brand` on the web."
+      },
+      {
+        "name": "colors",
+        "type": "{ readonly [S in ColorScheme]?: Partial<ThemeColors> }",
+        "required": false,
+        "description": "Colours that replace the preset in each scheme, for a brand that is not one of the presets."
+      },
+      {
+        "name": "fonts",
+        "type": "Partial<ThemeFonts>",
+        "required": false,
+        "description": "Families already loaded by the app (expo-font, for example). The system font is used without them."
+      },
+      {
+        "name": "insets",
+        "type": "Partial<ThemeInsets>",
+        "required": false,
+        "description": "Safe area of the screen. Pass the value of your safe-area library; sheets and toasts keep out of it."
+      },
+      {
+        "name": "icons",
+        "type": "IconRenderer",
+        "required": false,
+        "description": "Draws the icons: `svgIcons` of `@tupik/ui-native/icons`, which needs `react-native-svg`. Without it, the components use a text mark for the few icons of their own."
+      },
+      {
+        "name": "locale",
+        "type": "string",
+        "required": false,
+        "default": "'en-US'",
+        "description": "BCP 47 tag used to format dates."
+      },
+      {
+        "name": "messages",
+        "type": "Partial<Messages>",
+        "required": false,
+        "description": "Text the components write by themselves."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Text",
+      "summary": "Text with the type scale and the semantic colours of the theme.",
+      "use": "Every text on the screen.",
+      "avoid": "Do not set `fontSize` or `color` in `style`: use `variant` and `tone`.",
+      "accessibility": [
+        "`display`, `title` and `heading` have the heading role; on the web they also have level 1, 2 and 3.",
+        "Text grows with the font size of the system. Do not turn `allowFontScaling` off."
+      ],
+      "example": "<Text variant=\"title\">Invoices</Text>",
+      "inherits": "TextProps",
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Content."
+        },
+        {
+          "name": "variant",
+          "type": "TextVariant",
+          "required": false,
+          "default": "'body'",
+          "description": "Role of the text: `display` once per screen, `title` for a section, `heading` for a block."
+        },
+        {
+          "name": "tone",
+          "type": "TextTone",
+          "required": false,
+          "default": "'default'",
+          "description": "Semantic colour."
+        },
+        {
+          "name": "weight",
+          "type": "'regular' | 'medium' | 'semibold' | 'bold'",
+          "required": false,
+          "description": "Weight, when the one of the variant does not fit."
+        },
+        {
+          "name": "ref",
+          "type": "Ref<TextRef>",
+          "required": false,
+          "description": "Ref of the native component."
+        }
+      ]
+    },
+    {
+      "name": "Icon",
+      "summary": "One icon of the Tupik UI set, in the size of the text and in a colour of the theme.",
+      "use": "Next to a text it reinforces. `Button`, `Input`, `Tabs`, `ListItem`, `Badge` and `EmptyState` take the name in `icon`.",
+      "avoid": "Not alone as a control: use `Button` with `iconOnly`. Never an emoji or a character in its place.",
+      "accessibility": [
+        "Hidden from assistive technology, unless it has a `label`.",
+        "Grows with the font size of the system, up to 1.6 times.",
+        "Arrows and chevrons to the side are mirrored in a right-to-left language.",
+        "Needs `icons` in `ThemeProvider`. Without it, only the few icons of the components have a text mark; the others are blank, with an error in the console."
+      ],
+      "example": "<Icon name=\"calendar\" size=\"sm\" tone=\"muted\" />",
+      "props": [
+        {
+          "name": "name",
+          "type": "IconName",
+          "required": true,
+          "description": "Name of the icon, the same as in `@tupik/ui-icons`."
+        },
+        {
+          "name": "size",
+          "type": "IconSize | number",
+          "required": false,
+          "default": "'md'",
+          "description": "Side of the icon: a step or a number of dp. It grows with the font size of the system, like the text next to it."
+        },
+        {
+          "name": "tone",
+          "type": "TextTone",
+          "required": false,
+          "default": "'default'",
+          "description": "Semantic colour, the same names as in `Text`."
+        },
+        {
+          "name": "color",
+          "type": "string",
+          "required": false,
+          "description": "Colour of the theme that has no tone, as `colors.onPrimary`. Wins over `tone`."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": false,
+          "description": "Accessible name, for an icon that says something no text says. Without it, the icon is hidden from assistive technology."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Button",
+      "summary": "Action, in five weights and three sizes, with loading and disabled states.",
+      "use": "Something the person does: save, send, delete.",
+      "avoid": "No more than one `primary` per area. Not for choosing a view (`Tabs`).",
+      "accessibility": [
+        "Touch target of at least 44 dp in every size.",
+        "`label` is always the accessible name, with `iconOnly` too.",
+        "The drawing gives in a little under the finger, the touch area does not, and nothing moves with reduced motion.",
+        "`loading` sets busy and disabled; the label stays, so the width does not jump."
+      ],
+      "example": "<Button label=\"Save\" icon=\"check\" variant=\"primary\" loading={saving} onPress={save} />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Text of the button and its accessible name."
+        },
+        {
+          "name": "onPress",
+          "type": "(event: GestureResponderEvent) => void",
+          "required": false,
+          "description": "Called on press. Not called while `disabled` or `loading`."
+        },
+        {
+          "name": "variant",
+          "type": "ButtonVariant",
+          "required": false,
+          "default": "'outline'",
+          "description": "Weight of the action. One `primary` per area; `danger` only for what cannot be undone."
+        },
+        {
+          "name": "size",
+          "type": "ButtonSize",
+          "required": false,
+          "default": "'md'",
+          "description": "Height of the drawing. The touch target is at least 44 dp in every size."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Shows a spinner over the label, blocks the press and tells assistive technology the button is busy."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the press and fades the button."
+        },
+        {
+          "name": "icon",
+          "type": "ButtonIcon",
+          "required": false,
+          "description": "Icon before the label, hidden from assistive technology: a name of the set, or a function that draws another one with the colour of the label and a size in dp."
+        },
+        {
+          "name": "iconRight",
+          "type": "ButtonIcon",
+          "required": false,
+          "description": "Icon after the label: a direction (`arrow-right`) or something that opens (`chevron-down`)."
+        },
+        {
+          "name": "iconOnly",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Shows only the icon. `label` stays as the accessible name."
+        },
+        {
+          "name": "accessibilityHint",
+          "type": "string",
+          "required": false,
+          "description": "What happens after the press, when the label does not say it."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the touch area: margins, `flex`, `alignSelf`."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "required": false,
+          "description": "Identifier for tests."
+        },
+        {
+          "name": "ref",
+          "type": "Ref<ViewRef>",
+          "required": false,
+          "description": "Ref of the native component."
+        }
+      ]
+    },
+    {
+      "name": "Input",
+      "summary": "Text field with its label, hint and error.",
+      "use": "Free text, numbers, e-mail, password, search. Takes every prop of the native `TextInput`, plus `icon`, `prefix`, `suffix`, `clearable` and `loading`.",
+      "avoid": "A placeholder does not replace `label` or `hint`. Dates go in `DateField`.",
+      "accessibility": [
+        "Web: `aria-invalid`, `aria-required` and `aria-describedby`.",
+        "Native has no invalid state: the name becomes \"E-mail, invalid: <error>\" and the hint is the accessibility hint.",
+        "The error is announced when it appears.",
+        "`prefix` and `suffix` are said with the label. The clear and the show password buttons have names of their own.",
+        "Set `autoComplete`, `textContentType` and `keyboardType` so the system can help."
+      ],
+      "example": "<Input label=\"E-mail\" value={email} onChangeText={setEmail} error={errors.email} keyboardType=\"email-address\" />",
+      "inherits": "TextInputProps",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Name of the field, written above the control. A placeholder is not a label."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false,
+          "description": "Help that stays on screen while the person types."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "required": false,
+          "description": "Marks the field as required."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Hides the written label, which stays as the accessible name."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks editing and fades the field."
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Shows a value the person can select and copy, but not change."
+        },
+        {
+          "name": "icon",
+          "type": "IconName",
+          "required": false,
+          "description": "Icon at the start, for the kind of value: `search`, `mail`, `phone`."
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "required": false,
+          "description": "Short text before the value, as a currency. Said with the label."
+        },
+        {
+          "name": "suffix",
+          "type": "string",
+          "required": false,
+          "description": "Short text after the value, as a unit. Said with the label."
+        },
+        {
+          "name": "clearable",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Shows a button that empties the field while it has a value."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Shows a spinner at the end, for a check that runs while the person types."
+        },
+        {
+          "name": "secureTextEntry",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Hides the text, with a button that shows it."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the whole field, label included."
+        },
+        {
+          "name": "ref",
+          "type": "Ref<TextInputRef>",
+          "required": false,
+          "description": "Ref of the native component."
+        }
+      ]
+    },
+    {
+      "name": "Field",
+      "summary": "Label, hint and error around a control of your own.",
+      "use": "A control this package does not have (a native switch, a picker).",
+      "avoid": "Do not wrap `Input` or `DateField`: they already have it.",
+      "accessibility": [
+        "Spread `a11y` on the component that takes the focus: without it the control has no name."
+      ],
+      "example": "<Field label=\"Receipts\">{({ a11y }) => <Switch {...a11y} value={on} onValueChange={setOn} />}</Field>",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Name of the field, written above the control."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false,
+          "description": "Help that stays on screen while the person types."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "required": false,
+          "description": "Marks the field as required."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Hides the written label, which stays as the accessible name. Only where the screen already says it."
+        },
+        {
+          "name": "children",
+          "type": "(control: { a11y: object; invalid: boolean }) => ReactNode",
+          "required": true,
+          "description": "Draws the control. Spread `a11y` on the native component that takes the focus."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the whole field."
+        }
+      ]
+    },
+    {
+      "name": "DateField",
+      "summary": "Field for one day, with a calendar in a sheet and limits.",
+      "use": "A day near today: delivery, due date, booking.",
+      "avoid": "For a birth date, prefer an `Input` with a numeric keyboard: the calendar goes by months and years, not by decades.",
+      "accessibility": [
+        "Each day is a button named with the full date and the weekday; blocked days are disabled and struck through.",
+        "The month is announced when it changes. A press on it opens the months of the year.",
+        "A value that is not a real day is shown as empty and does not break the calendar."
+      ],
+      "example": "<DateField label=\"Delivery\" value={day} onChange={setDay} min=\"2026-12-22\" disabledDays={[0, 6]} />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Name of the field, written above the control."
+        },
+        {
+          "name": "value",
+          "type": "string | null",
+          "required": true,
+          "description": "Chosen day as `YYYY-MM-DD`, or `null`. The same text an HTML date input uses."
+        },
+        {
+          "name": "onChange",
+          "type": "(value: string | null) => void",
+          "required": true,
+          "description": "Called with the new day, or `null` when cleared."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false,
+          "description": "Help that stays on screen."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "required": false,
+          "description": "Marks the field as required, which also removes the clear button."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "required": false,
+          "description": "Text shown with no value. The default is the \"choose a date\" message of the theme."
+        },
+        {
+          "name": "min",
+          "type": "string",
+          "required": false,
+          "description": "First day that can be chosen (`YYYY-MM-DD`)."
+        },
+        {
+          "name": "max",
+          "type": "string",
+          "required": false,
+          "description": "Last day that can be chosen (`YYYY-MM-DD`)."
+        },
+        {
+          "name": "disabledDays",
+          "type": "readonly number[]",
+          "required": false,
+          "description": "Days of the week that cannot be chosen, 0 (Sunday) to 6."
+        },
+        {
+          "name": "weekStart",
+          "type": "number",
+          "required": false,
+          "default": "0",
+          "description": "First column of the calendar, 0 (Sunday) to 6."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the field."
+        },
+        {
+          "name": "renderPicker",
+          "type": "(props: DatePickerRenderProps) => ReactNode",
+          "required": false,
+          "description": "Replaces the built-in calendar, for example with the date picker of the platform."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Card",
+      "summary": "Surface that groups one subject, with title, description and actions.",
+      "use": "An item of a list, a block of a detail screen.",
+      "avoid": "No card inside a card. With `onPress`, no other control inside.",
+      "accessibility": [
+        "A pressable card is one button: `accessibilityLabel` is required and says what it opens."
+      ],
+      "example": "<Card title=\"Basic plan\" description=\"Up to 3 people\" footer={<Button label=\"Choose\" />} />",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "description": "Title of the card, a heading."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "One or two lines under the title."
+        },
+        {
+          "name": "trailing",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Drawing or badge at the end of the title row."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Content."
+        },
+        {
+          "name": "variant",
+          "type": "CardVariant",
+          "required": false,
+          "default": "'default'",
+          "description": "Surface: `muted` for secondary content, `elevated` for the one card that stands out."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "required": false,
+          "description": "Identifier for tests."
+        },
+        {
+          "name": "onPress",
+          "type": "() => void",
+          "required": false,
+          "description": "Makes the whole card one button. Do not put another control inside it."
+        },
+        {
+          "name": "accessibilityLabel",
+          "type": "string",
+          "required": false,
+          "description": "Accessible name of the pressable card: what it opens."
+        },
+        {
+          "name": "footer",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Actions of the card, in a row at the end."
+        }
+      ]
+    },
+    {
+      "name": "Badge",
+      "summary": "Short status next to what it describes.",
+      "use": "State of an item: paid, late, new.",
+      "avoid": "Not a button and not a filter. No sentences.",
+      "accessibility": [
+        "The text says the status. The colour and the dot only reinforce it."
+      ],
+      "example": "<Badge label=\"Paid\" tone=\"success\" dot />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "One or two words. The text says the status: the colour only reinforces it."
+        },
+        {
+          "name": "tone",
+          "type": "BadgeTone",
+          "required": false,
+          "default": "'neutral'",
+          "description": "Meaning of the badge."
+        },
+        {
+          "name": "dot",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Dot before the text, for a live status."
+        },
+        {
+          "name": "icon",
+          "type": "IconName",
+          "required": false,
+          "description": "Icon before the text, in place of the dot."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Alert",
+      "summary": "Message in the flow of the screen, with an optional action and close button.",
+      "use": "Something that stays true while the person is on the screen: a failure to load, a limit reached.",
+      "avoid": "The result of an action that already ended goes in a toast. An error of one field goes in `error`.",
+      "accessibility": [
+        "Set `live=\"polite\"` when it appears after an action, and `live=\"assertive\"` for an error that stops the person.",
+        "An icon for each tone carries the meaning without the colour."
+      ],
+      "example": "<Alert tone=\"danger\" title=\"Could not load the invoices\" action={{ label: \"Try again\", onPress: reload }} />",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "What happened, in one sentence."
+        },
+        {
+          "name": "children",
+          "type": "string",
+          "required": false,
+          "description": "Detail and what to do next."
+        },
+        {
+          "name": "tone",
+          "type": "StatusTone",
+          "required": false,
+          "default": "'info'",
+          "description": "Meaning of the message."
+        },
+        {
+          "name": "action",
+          "type": "{ label: string; onPress: () => void }",
+          "required": false,
+          "description": "One action, written as a link."
+        },
+        {
+          "name": "onDismiss",
+          "type": "() => void",
+          "required": false,
+          "description": "Shows a close button and is called by it."
+        },
+        {
+          "name": "live",
+          "type": "'off' | 'polite' | 'assertive'",
+          "required": false,
+          "default": "'off'",
+          "description": "How it is announced. `off` for a message that is part of the screen, `polite` for one that appears after an action, `assertive` for an error that stops the person."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Sheet",
+      "summary": "Content over the screen, from the bottom (`sheet`) or centred (`dialog`).",
+      "use": "`sheet` for the detail of an item, filters and short choices; `dialog` for a decision.",
+      "avoid": "Never one inside another (the calendar of a `DateField` can be). A long form deserves its own screen.",
+      "accessibility": [
+        "The screen reader goes to the title on opening; the rest of the app cannot be reached.",
+        "Closes with the button, the area outside, the Android back button and the iOS escape gesture.",
+        "Pass `returnFocusRef` with the ref of the button that opened it: it gets the focus after the exit.",
+        "`initialFocusRef` gives the focus to a field instead of the title.",
+        "With reduced motion it opens and closes at once."
+      ],
+      "example": "<Sheet open={open} onClose={close} title=\"Filters\" footer={<Button label=\"Apply\" variant=\"primary\" />}>…</Sheet>",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether it is on screen."
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "required": true,
+          "description": "Called by the close button, the area outside, the Android back button and the escape gesture."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Title and accessible name."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "One or two lines under the title."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Content."
+        },
+        {
+          "name": "footer",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Actions, in a row that stays below the content."
+        },
+        {
+          "name": "presentation",
+          "type": "'sheet' | 'dialog'",
+          "required": false,
+          "default": "'sheet'",
+          "description": "`sheet` rises from the bottom; `dialog` is centred, for a short decision."
+        },
+        {
+          "name": "dismissOnBackdrop",
+          "type": "boolean",
+          "required": false,
+          "default": "true",
+          "description": "Whether a press outside closes it. Turn it off when closing loses what the person typed."
+        },
+        {
+          "name": "scroll",
+          "type": "boolean",
+          "required": false,
+          "default": "true",
+          "description": "Whether the content scrolls. Turn it off when the content is a list that scrolls by itself."
+        },
+        {
+          "name": "initialFocusRef",
+          "type": "RefObject<TextInputRef | null>",
+          "required": false,
+          "description": "Field that takes the focus on opening, with the keyboard. The default is the title, read by the screen reader."
+        },
+        {
+          "name": "onClosed",
+          "type": "() => void",
+          "required": false,
+          "description": "Called when it has left the screen. Open another `Sheet` here, not in `onClose`: iOS shows one at a time."
+        },
+        {
+          "name": "returnFocusRef",
+          "type": "RefObject<FocusTarget | null>",
+          "required": false,
+          "description": "Component that gets the focus back after closing: usually the button that opened it."
+        },
+        {
+          "name": "testID",
+          "type": "string",
+          "required": false,
+          "description": "Identifier for tests."
+        }
+      ]
+    },
+    {
+      "name": "Tabs",
+      "summary": "Chooses one view among a few that share the same place.",
+      "use": "`underline` for the sections of a screen; `segmented` for two to four short options.",
+      "avoid": "Not the main navigation of the app: that is the job of the router.",
+      "accessibility": [
+        "`label` names the group; each tab says whether it is selected.",
+        "The panel is named after the tab.",
+        "The mark slides to the new tab, or jumps with reduced motion."
+      ],
+      "example": "<Tabs label=\"Period\" items={periods} value={period} onChange={setPeriod} variant=\"segmented\" />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Accessible name of the group: what the tabs choose."
+        },
+        {
+          "name": "items",
+          "type": "readonly TabItem<V>[]",
+          "required": true,
+          "description": "The tabs, in order."
+        },
+        {
+          "name": "value",
+          "type": "V",
+          "required": true,
+          "description": "Value of the selected tab."
+        },
+        {
+          "name": "onChange",
+          "type": "(value: V) => void",
+          "required": true,
+          "description": "Called with the value of the pressed tab. Not called for the selected one."
+        },
+        {
+          "name": "variant",
+          "type": "'underline' | 'segmented'",
+          "required": false,
+          "default": "'underline'",
+          "description": "`underline` for the sections of a screen; `segmented` for two to four short options."
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Content of the selected tab."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "ToastProvider",
+      "summary": "Region of the short messages shown by `useToast().show()`.",
+      "use": "The result of an action: saved, sent, removed (with undo).",
+      "avoid": "Not for errors the person has to fix. It is drawn below an open `Sheet`: close the sheet first.",
+      "accessibility": [
+        "Announced without taking the focus.",
+        "Stays 5 seconds, or longer when Android asks for it. With an action, it stays until closed.",
+        "At most three on screen: the oldest leaves first, and one with an action only when all have one.",
+        "Goes above the keyboard."
+      ],
+      "example": "const toast = useToast();\ntoast.show({ title: \"Order sent\", action: { label: \"Undo\", onPress: undo } });",
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": true,
+          "description": "Content."
+        }
+      ]
+    },
+    {
+      "name": "Loading",
+      "summary": "Spinner with text, for a wait with no known shape.",
+      "use": "First load of a screen, or `inline` for a part of it.",
+      "avoid": "Inside a button, use `loading`. For content of known shape, use `Skeleton`.",
+      "accessibility": [
+        "The text is visible and announced."
+      ],
+      "example": "<Loading label=\"Loading invoices…\" />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is loading, written next to the spinner (\"Loading invoices…\")."
+        },
+        {
+          "name": "inline",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Spinner and text in one line, for a part of the screen."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Skeleton",
+      "summary": "Place of content whose shape is known: a list, a card, a paragraph.",
+      "use": "While the first data of a list or card arrives.",
+      "avoid": "Not for waits under a third of a second, and not over content that is already there.",
+      "accessibility": [
+        "Hidden from assistive technology. Give the region `aria-busy` and a name, or announce the wait with `Loading`.",
+        "Does not pulse with reduced motion."
+      ],
+      "example": "<Skeleton lines={3} />",
+      "props": [
+        {
+          "name": "width",
+          "type": "DimensionValue",
+          "required": false,
+          "default": "'100%'",
+          "description": "Width, in dp or percent."
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "required": false,
+          "default": "16",
+          "description": "Height of each line, in dp."
+        },
+        {
+          "name": "lines",
+          "type": "number",
+          "required": false,
+          "default": "1",
+          "description": "Number of lines. The last of several is shorter, like a paragraph."
+        },
+        {
+          "name": "radius",
+          "type": "RadiusName",
+          "required": false,
+          "default": "'sm'",
+          "description": "Corner radius of each line."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "CommandPalette",
+      "summary": "Search over the pages and actions of the app, in a sheet.",
+      "use": "An app with more destinations than the navigation shows.",
+      "avoid": "Not for searching data on the server, and not as the only way to an action.",
+      "accessibility": [
+        "The search field takes the focus on opening. With a keyboard, the arrows choose and Enter runs; Enter with no choice runs the first result.",
+        "The number of results is written and announced.",
+        "The search ignores case and accents."
+      ],
+      "example": "<CommandPalette open={open} onClose={close} title=\"Go to\" searchLabel=\"Search pages\" items={items} onSelect={go} />",
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether it is on screen."
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "required": true,
+          "description": "Called when it closes, after a choice included."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Title and accessible name."
+        },
+        {
+          "name": "searchLabel",
+          "type": "string",
+          "required": true,
+          "description": "Label of the search field, also used as its placeholder."
+        },
+        {
+          "name": "items",
+          "type": "readonly CommandItem<V>[]",
+          "required": true,
+          "description": "Pages and actions, in the order they are shown."
+        },
+        {
+          "name": "onSelect",
+          "type": "(value: V) => void",
+          "required": true,
+          "description": "Called with the value of the chosen item."
+        },
+        {
+          "name": "loadingText",
+          "type": "string",
+          "required": false,
+          "description": "Shows a spinner with this text in place of the list, while the items arrive."
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "required": false,
+          "description": "Text shown when nothing matches."
+        },
+        {
+          "name": "returnFocusRef",
+          "type": "RefObject<FocusTarget | null>",
+          "required": false,
+          "description": "Component that gets the focus back after closing."
+        }
+      ]
+    },
+    {
+      "name": "Screen",
+      "summary": "Base of a screen: background, safe area, keyboard, scroll and width on a tablet.",
+      "use": "The outside of every screen, with the main action in `footer` when it has to stay in sight.",
+      "avoid": "Not inside another `Screen` or a `Sheet`. With a `FlatList`, set `scroll={false}`.",
+      "accessibility": [
+        "The footer goes above the keyboard, and a press on a button works while the keyboard is open."
+      ],
+      "example": "<Screen onRefresh={reload} refreshing={loading} footer={<Button label=\"New order\" variant=\"primary\" />}>…</Screen>",
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Content, in a column with 20 dp between its parts."
+        },
+        {
+          "name": "scroll",
+          "type": "boolean",
+          "required": false,
+          "default": "true",
+          "description": "Whether the content scrolls. Turn it off when it is a list that scrolls by itself."
+        },
+        {
+          "name": "footer",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Actions that stay at the bottom, above the keyboard and the system bar."
+        },
+        {
+          "name": "safeTop",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Keeps the content out of the status bar. Turn it on when there is no header above the screen."
+        },
+        {
+          "name": "maxWidth",
+          "type": "number",
+          "required": false,
+          "default": "640",
+          "description": "Largest width of the content, centred on a tablet."
+        },
+        {
+          "name": "onRefresh",
+          "type": "() => void",
+          "required": false,
+          "description": "Loads the content again when the person pulls it down. Not on the web, and not with `scroll` off."
+        },
+        {
+          "name": "refreshing",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Whether that load is running."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the content: `gap`, padding."
+        }
+      ]
+    },
+    {
+      "name": "ListItem",
+      "summary": "One row: icon or avatar, title, description, value and an arrow when it opens something.",
+      "use": "Settings, people, files: many items of the same kind.",
+      "avoid": "With `onPress`, no other control inside. An item with a picture and actions is a `Card`.",
+      "accessibility": [
+        "A pressable row is one button named with the title, the description and the value.",
+        "What `trailing` says goes in `accessibilityLabel`."
+      ],
+      "example": "<ListItem icon=\"bell\" title=\"Notifications\" value=\"On\" onPress={open} />",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "Text of the row."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "Second line."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "required": false,
+          "description": "Short value at the end of the row, as the current choice of a setting."
+        },
+        {
+          "name": "icon",
+          "type": "IconName",
+          "required": false,
+          "description": "Icon at the start."
+        },
+        {
+          "name": "leading",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Drawing at the start in place of the icon, as an `Avatar`."
+        },
+        {
+          "name": "trailing",
+          "type": "ReactNode",
+          "required": false,
+          "description": "Drawing at the end, as a `Badge`. It takes the place of the arrow of a pressable row."
+        },
+        {
+          "name": "onPress",
+          "type": "() => void",
+          "required": false,
+          "description": "Makes the whole row one button, with an arrow at the end. Do not put another control inside it."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the press and fades the row."
+        },
+        {
+          "name": "accessibilityLabel",
+          "type": "string",
+          "required": false,
+          "description": "Accessible name of a pressable row. The default is the title, the description and the value: add what `trailing` says."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Divider",
+      "summary": "Line between two groups, with an optional short text in the middle.",
+      "use": "Rows of a list, or two ways to do the same thing (\"or\").",
+      "avoid": "Not where space already separates the groups.",
+      "accessibility": [
+        "The line is hidden from assistive technology; the text is read."
+      ],
+      "example": "<Divider label=\"or\" />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": false,
+          "description": "Short text in the middle of the line (\"or\")."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Avatar",
+      "summary": "Picture of a person or of a company, or the initials of the name.",
+      "use": "Who sent, who is responsible, the account of the person.",
+      "avoid": "Not for a product or a file: use a picture or an `Icon`.",
+      "accessibility": [
+        "It is an image named with the person. With the name written next to it, set `decorative`.",
+        "A picture that does not load gives place to the initials."
+      ],
+      "example": "<Avatar name=\"Ana Lima\" source={{ uri: photo }} />",
+      "props": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "Name of the person or of the company: the accessible name, and the source of the initials."
+        },
+        {
+          "name": "source",
+          "type": "ImageSourcePropType",
+          "required": false,
+          "description": "Picture. The initials are shown without it, and when it does not load."
+        },
+        {
+          "name": "size",
+          "type": "AvatarSize",
+          "required": false,
+          "default": "'md'",
+          "description": "Side of the circle: 32, 40 or 56 dp."
+        },
+        {
+          "name": "decorative",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Hides it from assistive technology. Turn it on when the name is written next to it."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "summary": "One thing to accept or to include, with its description and error.",
+      "use": "Terms, items to include, several choices of a list. It is sent with the form.",
+      "avoid": "A setting that takes effect at once is a `Switch`. One choice among several is a `Select` or `Tabs`.",
+      "accessibility": [
+        "The whole row is the target. The state can be `mixed`.",
+        "The error follows the rule of the fields: part of the name on native, `aria-invalid` on the web."
+      ],
+      "example": "<Checkbox label=\"Include a card\" checked={card} onChange={setCard} />",
+      "props": [
+        {
+          "name": "checked",
+          "type": "boolean | 'mixed'",
+          "required": true,
+          "description": "Whether it is marked. `'mixed'` is for a box over a list where only some are."
+        },
+        {
+          "name": "onChange",
+          "type": "(checked: boolean) => void",
+          "required": true,
+          "description": "Called with the new state. A `'mixed'` box becomes marked."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "required": false,
+          "description": "Marks the box as required, as the acceptance of the terms."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is on when it is marked. A press on it counts as a press on the control."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "Help under the label."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the press and fades the control."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Switch",
+      "summary": "One setting that takes effect at once, with the whole row as the target.",
+      "use": "On or off, with no button to save.",
+      "avoid": "Inside a form with a submit button, use `Checkbox`.",
+      "accessibility": [
+        "One element with the switch role, the label, the description and the state.",
+        "The thumb jumps with reduced motion."
+      ],
+      "example": "<Switch label=\"Order updates\" value={on} onChange={setOn} />",
+      "props": [
+        {
+          "name": "value",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether it is on."
+        },
+        {
+          "name": "onChange",
+          "type": "(value: boolean) => void",
+          "required": true,
+          "description": "Called with the new state."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is on when it is marked. A press on it counts as a press on the control."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "Help under the label."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the press and fades the control."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Select",
+      "summary": "Field for one choice among several, in a sheet, with an optional search.",
+      "use": "Five options or more, or options with a description. From about ten up, pass `searchLabel`.",
+      "avoid": "Two to four short options are visible at once in `Tabs` with `variant=\"segmented\"`.",
+      "accessibility": [
+        "The control says its label, its value and its error. The options are radio buttons that say which one is chosen.",
+        "The focus goes back to the control after the choice."
+      ],
+      "example": "<Select label=\"Time\" options={times} value={time} onChange={setTime} />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Name of the field, written above the control."
+        },
+        {
+          "name": "options",
+          "type": "readonly SelectOption<V>[]",
+          "required": true,
+          "description": "The options, in order."
+        },
+        {
+          "name": "value",
+          "type": "V | null",
+          "required": true,
+          "description": "Value of the chosen option, or `null`."
+        },
+        {
+          "name": "onChange",
+          "type": "(value: V) => void",
+          "required": true,
+          "description": "Called with the value of the chosen option."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false,
+          "description": "Help that stays on screen."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "required": false,
+          "description": "Marks the field as required."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "required": false,
+          "description": "Text shown with no value. The default is the \"choose an option\" message of the theme."
+        },
+        {
+          "name": "searchLabel",
+          "type": "string",
+          "required": false,
+          "description": "Label of a search field over the options. Use it from about ten options up."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the field."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "Stepper",
+      "summary": "Field for a small number, changed one step at a time, with limits.",
+      "use": "Quantity, people, nights.",
+      "avoid": "For a number that may be large, use `Input` with a numeric keyboard.",
+      "accessibility": [
+        "Native: one adjustable control. A swipe up or down changes the number, which is spoken.",
+        "Web: a group with two named buttons, and the number is announced."
+      ],
+      "example": "<Stepper label=\"Quantity\" value={quantity} onChange={setQuantity} min={1} max={50} />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Name of the field, written above the control."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": true,
+          "description": "Current number."
+        },
+        {
+          "name": "onChange",
+          "type": "(value: number) => void",
+          "required": true,
+          "description": "Called with the new number, inside the limits."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "required": false,
+          "default": "0",
+          "description": "Smallest number."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "required": false,
+          "default": "Number.POSITIVE_INFINITY",
+          "description": "Largest number."
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "required": false,
+          "default": "1",
+          "description": "How much each press adds or takes."
+        },
+        {
+          "name": "format",
+          "type": "(value: number) => string",
+          "required": false,
+          "description": "Writes the number, with its unit. The default is the format of the theme's locale."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "required": false,
+          "description": "Help that stays on screen."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "description": "What is wrong and how to fix it. Its presence is the invalid state."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Blocks the field."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "ProgressBar",
+      "summary": "Advance of something with a known length, with the label and the value.",
+      "use": "An upload, the steps of a form, a limit of the plan.",
+      "avoid": "For a wait with no known length, use `Loading`.",
+      "accessibility": [
+        "One element with the progress role, the label and the value. The changes are not announced: say the end in a toast."
+      ],
+      "example": "<ProgressBar label=\"Uploading photo\" value={sent} max={total} />",
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is advancing, written above the bar."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": true,
+          "description": "How much is done. A number out of the limits is moved to the nearest one."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "required": false,
+          "default": "100",
+          "description": "The value of a full bar."
+        },
+        {
+          "name": "valueText",
+          "type": "string",
+          "required": false,
+          "description": "Text of the value, written at the end of the label. The default is the percentage."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "required": false,
+          "default": "false",
+          "description": "Hides the label and the value, which stay for assistive technology."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    },
+    {
+      "name": "EmptyState",
+      "summary": "What a list or a screen shows when it is empty or did not load, with the way out.",
+      "use": "First use, a search or a filter with no result, and a load that failed (`tone=\"danger\"`).",
+      "avoid": "A failure next to content that is still there goes in an `Alert`.",
+      "accessibility": [
+        "The title is a heading. With `tone=\"danger\"` it is announced at once."
+      ],
+      "example": "<EmptyState icon=\"package\" title=\"No orders yet\" action={{ label: \"Order\", onPress: order }} />",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "What is missing or what failed, in one sentence."
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "Why, and what to do now."
+        },
+        {
+          "name": "icon",
+          "type": "IconName",
+          "required": false,
+          "description": "Icon over the title."
+        },
+        {
+          "name": "tone",
+          "type": "'neutral' | 'danger'",
+          "required": false,
+          "default": "'neutral'",
+          "description": "`danger` for content that did not load. It is announced when it appears."
+        },
+        {
+          "name": "action",
+          "type": "{ label: string; onPress: () => void; icon?: IconName }",
+          "required": false,
+          "description": "The way out: create the first item, clear the filter, try again."
+        },
+        {
+          "name": "style",
+          "type": "StyleProp<ViewStyle>",
+          "required": false,
+          "description": "Style of the outer view: margins, `flex`, `alignSelf`."
+        }
+      ]
+    }
+  ],
+  "values": {
+    "AvatarSize": [
+      "sm",
+      "md",
+      "lg"
+    ],
+    "BadgeTone": [
+      "neutral",
+      "brand",
+      "info",
+      "success",
+      "warning",
+      "danger"
+    ],
+    "ButtonSize": [
+      "sm",
+      "md",
+      "lg"
+    ],
+    "ButtonVariant": [
+      "outline",
+      "primary",
+      "secondary",
+      "ghost",
+      "danger"
+    ],
+    "CardVariant": [
+      "default",
+      "muted",
+      "elevated"
+    ],
+    "IconSize": [
+      "sm",
+      "md",
+      "lg"
+    ],
+    "TextTone": [
+      "default",
+      "muted",
+      "subtle",
+      "primary",
+      "success",
+      "warning",
+      "danger",
+      "info",
+      "inverse"
+    ],
+    "TextVariant": [
+      "display",
+      "title",
+      "heading",
+      "body",
+      "small",
+      "caption",
+      "code"
+    ],
+    "StatusTone": [
+      "info",
+      "success",
+      "warning",
+      "danger"
+    ],
+    "SchemePreference": [
+      "auto",
+      "dark",
+      "light"
+    ],
+    "Brand": [
+      "ember",
+      "emerald",
+      "graphite",
+      "rose",
+      "signal",
+      "violet"
+    ],
+    "ColorScheme": [
+      "dark",
+      "light"
+    ],
+    "RadiusName": [
+      "2xl",
+      "3xl",
+      "card",
+      "control",
+      "full",
+      "lg",
+      "md",
+      "sm",
+      "xl",
+      "xs"
+    ]
+  },
+  "rules": {
+    "intro": [
+      {
+        "kind": "p",
+        "text": "Instructions for coding agents, and for people, that write React Native and Expo screens with this package. Copy this file to the root of the project, or point the instructions of the editor to `node_modules/@tupik/ui-native/AGENTS.md`. Props, accepted values and tokens, as data: `node_modules/@tupik/ui-native/dist/manifest.json` (`@tupik/ui-native/manifest`)."
+      },
+      {
+        "kind": "p",
+        "text": "This is not the CSS package. There are no classes, no `className` and no CSS variables here. For the web, use `@tupik/ui`."
+      }
+    ],
+    "sections": [
+      {
+        "title": "Before writing",
+        "blocks": [
+          {
+            "kind": "list",
+            "ordered": true,
+            "items": [
+              "The root of the app has `ThemeProvider` and, inside it, `ToastProvider`. `insets` gets the value of the safe-area library and `icons` gets `svgIcons` from `@tupik/ui-native/icons`, which needs `react-native-svg` installed.",
+              "Read the entry of each component you will use in the manifest. **Do not invent a prop, a variant or a token**: strict TypeScript rejects them, so run `tsc --noEmit` before delivering."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Order of preference",
+        "blocks": [
+          {
+            "kind": "list",
+            "ordered": true,
+            "items": [
+              "**A component of this package**: it brings colour, space, states and accessibility.",
+              "**`View` with `makeStyles`**, using only tokens of the theme.",
+              "**`Field` around a native control** (a slider, a map), when there is no component for it.",
+              "Another library, only if nothing above solves it."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Which component",
+        "blocks": [
+          {
+            "kind": "table",
+            "head": [
+              "Need",
+              "Use",
+              "Not"
+            ],
+            "rows": [
+              [
+                "Any text",
+                "`Text` with `variant` and `tone`",
+                "`Text` of `react-native` with a size and a colour"
+              ],
+              [
+                "The outside of a screen",
+                "`Screen`",
+                "`ScrollView` with safe area and keyboard by hand"
+              ],
+              [
+                "An icon",
+                "`Icon`, or the `icon` prop of the component",
+                "An emoji, a character or another icon library"
+              ],
+              [
+                "An action",
+                "`Button`, with `icon` or `iconRight`",
+                "A `Pressable` with a text"
+              ],
+              [
+                "Text, number, search",
+                "`Input`",
+                "`TextInput` with a label next to it"
+              ],
+              [
+                "A day",
+                "`DateField`",
+                "`Input` with a mask, except for a birth date"
+              ],
+              [
+                "One choice among several",
+                "`Select`, with `searchLabel` from ten options up",
+                "A sheet with buttons"
+              ],
+              [
+                "One of two to four short options",
+                "`Tabs` with `variant=\"segmented\"`",
+                "`Select`"
+              ],
+              [
+                "A small number",
+                "`Stepper`",
+                "`Input` for a quantity"
+              ],
+              [
+                "Something to accept or include in a form",
+                "`Checkbox`",
+                "`Switch`"
+              ],
+              [
+                "A setting that takes effect at once",
+                "`Switch`",
+                "`Checkbox`, or the switch of `react-native` with no name"
+              ],
+              [
+                "A control without a component",
+                "`Field`",
+                "A loose label"
+              ],
+              [
+                "An item or a block",
+                "`Card`",
+                "Card inside a card"
+              ],
+              [
+                "Many rows of the same kind",
+                "`ListItem`, with `Divider` between groups",
+                "A `Card` for each row"
+              ],
+              [
+                "A person or a company",
+                "`Avatar`",
+                "A letter in a `View`"
+              ],
+              [
+                "State of an item",
+                "`Badge`",
+                "A coloured dot alone"
+              ],
+              [
+                "A message that stays",
+                "`Alert`",
+                "A toast"
+              ],
+              [
+                "The result of an action",
+                "`ToastProvider` and `useToast()`",
+                "`Alert` of `react-native`"
+              ],
+              [
+                "Detail, filters, short choice",
+                "`Sheet`",
+                "A sheet inside a sheet"
+              ],
+              [
+                "A decision",
+                "`Sheet` with `presentation=\"dialog\"`",
+                "A sheet with a long form"
+              ],
+              [
+                "Views in the same place",
+                "`Tabs`",
+                "The main navigation, which belongs to the router"
+              ],
+              [
+                "Wait with a known shape",
+                "`Skeleton`",
+                "A spinner in the middle of the list"
+              ],
+              [
+                "Wait with no known shape",
+                "`Loading`",
+                "`ActivityIndicator` with no text"
+              ],
+              [
+                "Advance with a known length",
+                "`ProgressBar`",
+                "`Loading` with a number in the text"
+              ],
+              [
+                "Nothing to show, or a list that failed",
+                "`EmptyState`",
+                "A loose text"
+              ],
+              [
+                "Wait of an action",
+                "`Button` with `loading`",
+                "Covering the whole screen"
+              ],
+              [
+                "Many destinations",
+                "`CommandPalette`",
+                "The only way to an action"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Design rules",
+        "blocks": [
+          {
+            "kind": "list",
+            "ordered": false,
+            "items": [
+              "**One `variant=\"primary\"` per area** (screen, card, sheet). The others are `outline` (the default), `secondary` or `ghost`. `danger` only for what cannot be undone, after a `dialog` that says what will be lost.",
+              "**Colours only from `theme.colors`.** Never a hex, `rgb()` or a named colour. A pair is a background with its text: `primary` with `onPrimary`, `danger` with `onDanger`, `inverse` with `onInverse`, `successSoft` with `successFg`.",
+              "**Space only from `theme.space`** (`space[4]` is 16), radius from `theme.radius`, shadow from `theme.shadows`. Prefer `gap` to margins: 16 inside a group, 24 or more between groups.",
+              "**Hierarchy**: one `display` per screen, `title` for sections, `heading` for blocks. At most three sizes per block.",
+              "**Real content**: specific texts, numbers and dates in the format of the person (`theme.locale`). No lorem ipsum.",
+              "**Every list and form has its states**: empty (what to do now), waiting, error (what happened and \"try again\").",
+              "**Icons**: names of the set only (`IconName`), in a tone of the theme. Never an emoji or a character. An icon reinforces a text; alone, only in a `Button` with `iconOnly` and a known meaning (search, close, back).",
+              "**Motion** has a job: show where something came from or that a press worked. Use `usePresence` for what comes and goes and `usePressScale` for a control of your own, and move only `opacity` and `transform`. Both respect reduced motion.",
+              "**Do not build styles inside the render**: `makeStyles` outside the component, once per theme."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Accessibility",
+        "blocks": [
+          {
+            "kind": "p",
+            "text": "What the components already do: role, name, state, targets of 44 dp, announcements, focus on opening a sheet, room for the keyboard, reduced motion. What is left to the screen:"
+          },
+          {
+            "kind": "list",
+            "ordered": false,
+            "items": [
+              "`label` says what the field is; the placeholder is only an example. `error` says how to fix it.",
+              "A pressable `Card` has an `accessibilityLabel` with what it opens, and no other control inside.",
+              "`returnFocusRef` on a `Sheet` gets the ref of the button that opened it. To open a second sheet after the first, wait for `onClosed`: iOS shows one at a time.",
+              "An `Icon` that says something no text says has a `label`. A `Badge` or an icon in `trailing` of a pressable `ListItem` goes into its `accessibilityLabel`.",
+              "`live=\"polite\"` on an `Alert` that appears after an action; `live=\"assertive\"` only for an error that stops the person.",
+              "A region that shows `Skeleton` has `aria-busy` and an `aria-label`.",
+              "Never turn `allowFontScaling` off, and never fix the height of something with text: use `minHeight`.",
+              "An animation of your own that does not use these hooks checks `theme.motion.reduced`."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Data and forms",
+        "blocks": [
+          {
+            "kind": "list",
+            "ordered": false,
+            "items": [
+              "Validate with a Standard Schema (`schema['~standard'].validate(values)`) and give each field its first message. Use the same schema as the route when the server is Tupik.",
+              "`DateField` holds `YYYY-MM-DD` or `null`, never a `Date`: a day has no time zone.",
+              "Passwords use `secureTextEntry`, which brings the button that shows the text. Units go in `prefix` and `suffix`, not in the label or in the value.",
+              "On submit: `loading` on the button, then a toast for success or an `Alert` above the form for a failure of the request."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Example",
+        "blocks": [
+          {
+            "kind": "code",
+            "code": "import { useState } from 'react';\nimport { Alert, Button, DateField, Input, Screen, Text, useToast } from '@tupik/ui-native';\n\nexport function NewDelivery({ send }: { send: (order: { name: string; day: string }) => Promise<void> }) {\n  const toast = useToast();\n  const [name, setName] = useState('');\n  const [day, setDay] = useState<string | null>(null);\n  const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');\n  const [checked, setChecked] = useState(false);\n\n  async function submit() {\n    setChecked(true);\n    if (name === '' || day === null) return;\n    setState('sending');\n    try {\n      await send({ name, day });\n      setState('idle');\n      toast.show({ title: 'Delivery booked' });\n    } catch {\n      setState('failed');\n    }\n  }\n\n  return (\n    <Screen\n      footer={<Button label=\"Book delivery\" icon=\"truck\" variant=\"primary\" loading={state === 'sending'} onPress={submit} />}\n    >\n      <Text variant=\"display\">New delivery</Text>\n      {state === 'failed' ? <Alert tone=\"danger\" live=\"assertive\" title=\"The delivery was not booked. Try again.\" /> : null}\n      <Input\n        label=\"Customer\"\n        value={name}\n        onChangeText={setName}\n        error={checked && name === '' ? 'Type the name of the customer.' : undefined}\n      />\n      <DateField\n        label=\"Day\"\n        value={day}\n        onChange={setDay}\n        disabledDays={[0, 6]}\n        error={checked && day === null ? 'Choose a weekday.' : undefined}\n      />\n    </Screen>\n  );\n}"
+          }
+        ]
+      },
+      {
+        "title": "Checklist",
+        "blocks": [
+          {
+            "kind": "list",
+            "ordered": true,
+            "items": [
+              "`tsc --noEmit` passes with `strict`.",
+              "No colour, size or space outside the theme, and no emoji or character as an icon.",
+              "One primary action per area.",
+              "Empty, waiting and error states where there is data.",
+              "Light and dark checked, and the largest font size of the system.",
+              "The screen was walked through once with VoiceOver or TalkBack."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
