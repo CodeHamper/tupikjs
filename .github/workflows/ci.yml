@@ -117,7 +117,7 @@ jobs:
       # node.bench.ts / compare.mjs depend on sockets and hardware and stay local.
       - name: Router regression gate
         run: pnpm bench:ci
-      # Pure unit tests of the parity gate (no server is started).
+      # Unit tests of the parity gate and of the version header (no server is started).
       - name: Benchmark helper tests
         run: pnpm test:parity
 

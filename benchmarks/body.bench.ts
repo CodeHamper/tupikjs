@@ -10,6 +10,7 @@ import autocannon from 'autocannon';
 import { createApp, createModule } from '@tupik/core';
 import type { StandardSchemaV1 } from '@tupik/core';
 import { serve } from '@tupik/node';
+import { tupikLine } from './versions.mjs';
 
 const CONNECTIONS = Number(process.env.BENCH_CONNECTIONS ?? 50);
 const DURATION = Number(process.env.BENCH_DURATION ?? 5);
@@ -30,6 +31,7 @@ const schemas: Record<string, StandardSchemaV1<unknown, Item>> = {
   async: { '~standard': { version: 1, vendor: 'bench', validate: async (value) => check(value) } },
 };
 
+console.log(tupikLine(['@tupik/core', '@tupik/node']));
 console.log(`body bench: POST /items JSON, connections=${CONNECTIONS} duration=${DURATION}s node=${process.version}`);
 for (const [label, schema] of Object.entries(schemas)) {
   const app = createApp().register(

@@ -13,6 +13,7 @@
  */
 import { performance } from 'node:perf_hooks';
 import { RadixRouter } from '@tupik/core';
+import { benchmarkEnvironment, formatTupikLine } from './versions.mjs';
 
 const DEFAULT_MAX_NS = 200;
 const rawLimit = process.env['TUPIK_BENCH_MAX_NS'];
@@ -69,8 +70,10 @@ function measure(paths: readonly string[], mustMatch: boolean): { best: number; 
 
 const fmt = (ns: number): string => ns.toFixed(1);
 
+const environment = benchmarkEnvironment(['@tupik/core']);
+console.log(formatTupikLine(environment));
 console.log(
-  `router CI gate: node=${process.version} iterations=${N}x${SAMPLES} per scenario, limit=${MAX_NS}ns/op (best of ${SAMPLES})`,
+  `router CI gate: @tupik/core=${environment.tupik['@tupik/core']} commit=${environment.commit} node=${environment.node} iterations=${N}x${SAMPLES} per scenario, limit=${MAX_NS}ns/op (best of ${SAMPLES})`,
 );
 /** One full pass over the gated scenarios; returns the worst best-of-SAMPLES. */
 function gatePass(attempt: number): { worst: number; worstName: string } {

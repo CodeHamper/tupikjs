@@ -1,6 +1,7 @@
 /** Router hot path: `match()` (allocating convenience) vs `matchInto()` (reusable state), in ns/op. */
 import { performance } from 'node:perf_hooks';
 import { RadixRouter } from '@tupik/core';
+import { tupikLine } from './versions.mjs';
 
 const router = new RadixRouter<string>();
 router.insert('GET', '/', 'root');
@@ -45,6 +46,7 @@ const ns = (ms: number): string => ((ms * 1e6) / N).toFixed(1);
 const TARGET = 150;
 let worst = 0;
 
+console.log(tupikLine(['@tupik/core']));
 console.log(`match bench: iterations=${N} per scenario (target <${TARGET}ns/op)`);
 for (const [name, paths] of Object.entries(scenarios)) {
   runMatch(paths, WARMUP);

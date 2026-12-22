@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import autocannon from 'autocannon';
+import { tupikLine } from './versions.mjs';
 
 const CONNECTIONS = Number(process.env.CONNECTIONS ?? 100);
 const DURATION = Number(process.env.DURATION ?? 10);
@@ -121,7 +122,7 @@ async function parentMain() {
     '',
     `- Arquivo: \`${file}\``,
     `- Throughput durante o perfil: ${Math.round(result.requests.average)} req/s (p50 ${result.latency.p50} ms, p99 ${result.latency.p99} ms, erros ${result.errors}, non2xx ${result.non2xx})`,
-    `- Node ${process.version}`,
+    `- ${tupikLine(['@tupik/core', '@tupik/node'])}`,
     '',
     '| # | função | arquivo:linha | self % | acionável? |',
     '| ---: | --- | --- | ---: | --- |',

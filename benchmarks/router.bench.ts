@@ -1,6 +1,7 @@
 /** Step 10 router benchmark: measures `RadixRouter.match` latency (ns/op). */
 import { performance } from 'node:perf_hooks';
 import { RadixRouter } from '@tupik/core';
+import { tupikLine } from './versions.mjs';
 
 const router = new RadixRouter<string>();
 router.insert('GET', '/', 'root');
@@ -27,6 +28,7 @@ for (let i = 0; i < N; i++) {
 const elapsedMs = performance.now() - start;
 const nsPerOp = (elapsedMs * 1e6) / N;
 
+console.log(tupikLine(['@tupik/core']));
 console.log(`routes=${router.size} iterations=${N} total=${elapsedMs.toFixed(2)}ms`);
 console.log(`latency=${nsPerOp.toFixed(1)}ns/op (target <150ns/op)`);
 console.log(`cache=${JSON.stringify(router.cacheStats)}`);

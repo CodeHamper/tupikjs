@@ -22,6 +22,7 @@ import { spawnSync } from 'node:child_process';
 import { PerformanceObserver } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { RadixRouter } from '@tupik/core';
+import { tupikLine } from './versions.mjs';
 
 const N = Number(process.env.ALLOC_N ?? 200_000);
 const WARMUP = 50_000;
@@ -134,6 +135,7 @@ function runParent(): void {
   }
   const totalTraced = lines.filter(isGcLine).length;
 
+  console.log(tupikLine(['@tupik/core']));
   console.log(`alloc bench: N=${N} lookups per scenario, warmup=${WARMUP}, node=${process.version}`);
   console.log('  child flags: --expose-gc --trace-gc --min-semi-space-size=128 --max-semi-space-size=128');
   for (const r of results) {

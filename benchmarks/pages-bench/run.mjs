@@ -7,15 +7,17 @@
 // before anything is timed; build 1 starts with no output and no framework cache, build 2 removes only the output.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { arch, platform } from 'node:os';
 import { dirname, extname, join, relative } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { benchmarkEnvironment, formatTupikLine } from '../versions.mjs';
 import { POST_COUNT, TARGETS } from './corpus/gerar.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const RUNS = 2;
+/** The Tupik packages of the fixture, linked from `packages/`. */
+const TUPIK_PACKAGES = ['@tupik/pages', '@tupik/core', '@tupik/schema'];
 
 /**
  * `bin` is the framework's own CLI, called straight from `node_modules/.bin` so no package manager start-up is
@@ -30,7 +32,7 @@ const FIXTURES = [
     output: 'dist',
     site: 'dist/client',
     caches: ['node_modules/.vite'],
-    versions: ['@tupik/pages', 'vite', 'preact'],
+    versions: [...TUPIK_PACKAGES, 'vite', 'preact'],
   },
   {
     name: 'astro',
@@ -167,6 +169,16 @@ function main() {
     run('pnpm', ['install', '--ignore-workspace', '--frozen-lockfile'], dir);
   }
 
+  const environment = benchmarkEnvironment(TUPIK_PACKAGES);
+  console.error(`pages-bench: ${formatTupikLine(environment)}`);
+  if (selected.some((fixture) => fixture.name === 'tupik')) {
+    // The version reported must be the version built: the fixture has to resolve to the workspace packages.
+    for (const [name, version] of Object.entries(environment.tupik)) {
+      const installed = versionOf(join(HERE, 'fixtures', 'tupik'), name);
+      if (installed !== version) fail(`the Tupik fixture has ${name} ${installed}, the workspace has ${version}; remove its node_modules and run again`);
+    }
+  }
+
   const results = [];
   for (const fixture of selected) {
     const dir = join(HERE, 'fixtures', fixture.name);
@@ -196,9 +208,11 @@ function main() {
   }
 
   const report = {
-    date: new Date().toISOString().slice(0, 10),
-    node: process.version,
-    platform: `${platform()} ${arch()}`,
+    date: environment.date.slice(0, 10),
+    node: environment.node,
+    platform: environment.platform,
+    tupik: environment.tupik,
+    commit: environment.commit,
     runs: RUNS,
     expectedPages: ROUTES.length,
     results,
@@ -220,6 +234,7 @@ function main() {
       result.largestJs === null ? '0.0' : kb(result.largestJs.bytes),
     ]);
   }
+  console.log(formatTupikLine(report));
   console.log(`Node ${report.node}, ${report.platform}, ${report.date}. Build 1 is cold, build ${RUNS} keeps the framework cache. Sizes are not compressed.\n`);
   console.log(table(rows));
   console.log(`\nresults: ${relative(process.cwd(), join(HERE, 'results.json'))}`);

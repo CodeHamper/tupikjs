@@ -18,6 +18,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { tupikLine } from './versions.mjs';
 
 interface ChildProcessLike {
   readonly stdout: ReadableStream<Uint8Array>;
@@ -174,6 +175,7 @@ try {
   const errors = raw.errors + tupik.errors;
   const pass = ratio >= budget && errors === 0;
 
+  console.log(tupikLine(['@tupik/core', '@tupik/bun']));
   console.log(`Bun ${bun.version} · server in child process, ${TOTAL} req, ${CONCURRENCY} workers · GET / → ${PAYLOAD_TEXT}`);
   console.log('note: the load client is a single-process event loop (one core); absolute req/s is client-bound, the ratio is gated.');
   console.log('name      |   req/s | ratio vs raw');
