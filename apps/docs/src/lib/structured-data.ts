@@ -97,7 +97,8 @@ export interface SoftwareInput {
   readonly path: string;
   readonly name: string;
   readonly description: string;
-  readonly version: string;
+  /** Versão publicada; ausente antes da primeira. */
+  readonly version?: string;
   /** Onde roda, como o schema.org pede em `operatingSystem` / `runtimePlatform`. */
   readonly runtime?: string;
 }
@@ -113,7 +114,7 @@ export function softwareJsonLd({ path, name, description, version, runtime }: So
     url: canonicalUrl(path),
     applicationCategory: 'DeveloperApplication',
     ...(runtime ? { operatingSystem: runtime } : {}),
-    softwareVersion: version,
+    ...(version ? { softwareVersion: version } : {}),
     license: LICENSE_URL,
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

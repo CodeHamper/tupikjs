@@ -1,5 +1,6 @@
-import { versionOf } from '@site-data/packages';
+import { versionLabel } from '@site-data/packages';
 import { Icon } from '../shell/Icon.js';
+import { T } from '../shell/T.js';
 
 export interface PackageEmblemProps {
   /** Nome no npm, mostrado na barra da janela. */
@@ -27,6 +28,7 @@ function orbit(count: number): readonly { readonly x: number; readonly y: number
 export function PackageEmblem({ name, icon, parts }: PackageEmblemProps) {
   const shown = parts.slice(0, MAX_PARTS);
   const nodes = orbit(shown.length);
+  const version = versionLabel(name);
   return (
     <div class="pkg-emblem" aria-hidden="true">
       <div class="pkg-emblem__bar">
@@ -34,7 +36,9 @@ export function PackageEmblem({ name, icon, parts }: PackageEmblemProps) {
         <i />
         <i />
         <span class="pkg-emblem__name">{name}</span>
-        <span class="pkg-emblem__version">v{versionOf(name)}</span>
+        <span class="pkg-emblem__version">
+          <T en={version.en} pt={version.pt} />
+        </span>
       </div>
       <div class="pkg-emblem__stage">
         <svg class="pkg-emblem__links" viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">

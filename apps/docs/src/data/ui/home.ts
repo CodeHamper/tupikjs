@@ -1,6 +1,7 @@
 import icons from '@tupik/ui-icons/json';
 import { l, type Localized } from '../i18n';
 import type { Benefit, CatalogItem, Fact, Heading, LandingLink } from '../landing';
+import { isUnreleased, versionLabel } from '../packages';
 import { UI_VERSION } from './index';
 import { catalogEntries, UI_CATALOG_PATH } from './catalog';
 import { uiManifest } from './manifest';
@@ -130,7 +131,7 @@ Leia o AGENTS.md antes. Comece de um bloco, use só classes
 do classes.txt e cores só pelos tokens semânticos.`,
 );
 
-/** Pacotes publicados, na ordem de instalação. */
+/** Pacotes do Tupik UI, na ordem de instalação; o do React Native por último, porque não depende dos outros. */
 export const packagesHeading: Heading = { eyebrow: l('Packages', 'Pacotes'), title: l('Install only what you use.', 'Instale só o que usar.') };
 
 export const packages: readonly CatalogItem[] = [
@@ -139,6 +140,7 @@ export const packages: readonly CatalogItem[] = [
   { name: '@tupik/ui-charts', href: '/ui/docs/charts/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-charts', text: l('SVG charts as one web component.', 'Gráficos SVG num web component.') },
   { name: '@tupik/ui-icons', href: '/ui/docs/icons/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-icons', text: l('Stroke icons as a sprite or single files.', 'Ícones de traço em sprite ou arquivos soltos.') },
   { name: '@tupik/ui-blocks', href: '/ui/docs/blocks/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-blocks', text: l('Sections and full page templates in HTML.', 'Seções e páginas completas em HTML.') },
+  { name: '@tupik/ui-native', href: '/packages/ui-native/', badge: isUnreleased('@tupik/ui-native') ? versionLabel('@tupik/ui-native') : l('optional', 'opcional'), code: 'npx expo install @tupik/ui-native', text: l('The same design in React Native and Expo apps.', 'O mesmo design em apps React Native e Expo.') },
 ];
 
 /** Templates da vitrine (arquivos do @tupik/ui-blocks publicados em /ui/templates/). */

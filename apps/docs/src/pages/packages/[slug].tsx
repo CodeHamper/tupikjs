@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { findPackageLanding, packageLandings, packagePath, type PackageLanding } from '@site-data/package-pages';
 import { PackageLandingPage } from '../../components/packages/PackageLandingPage.js';
 import { packageTitle } from '@site-data/package-pages/menu-text';
-import { versionOf } from '@site-data/packages';
+import { isUnreleased, versionOf } from '@site-data/packages';
 import { pageHead } from '../../lib/head.js';
 import { softwareJsonLd } from '../../lib/structured-data.js';
 
@@ -36,7 +36,7 @@ export default definePage({
         path: packagePath(props.landing.slug),
         name: props.landing.name,
         description: props.landing.description.en,
-        version: versionOf(props.landing.name),
+        ...(isUnreleased(props.landing.name) ? {} : { version: versionOf(props.landing.name) }),
       }),
     }),
   component: ({ landing }) => <PackageLandingPage landing={landing} />,
