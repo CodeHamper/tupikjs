@@ -40,6 +40,7 @@ test('formatTupikLine is one stable line', () => {
     formatTupikLine({ tupik: { '@tupik/core': '1.2.3', '@tupik/node': '1.2.4' }, commit: 'abc1234', node: 'v24.0.0' }),
     'Tupik @tupik/core 1.2.3 · @tupik/node 1.2.4 · commit abc1234 · Node v24.0.0',
   );
+  assert.equal(formatTupikLine({ tupik: { '@tupik/bun': '1.2.3' }, commit: 'abc1234', node: 'v24.0.0', bun: '1.4.0' }), 'Tupik @tupik/bun 1.2.3 · commit abc1234 · Bun 1.4.0');
 });
 
 test('outside git the commit is unknown and the versions are still reported', (t) => {

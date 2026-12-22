@@ -56,7 +56,7 @@ export function gitCommit(root = REPO_ROOT) {
  * The tested Tupik and where it ran, as data for the JSON reports.
  * @param {readonly string[]} packages
  * @param {string} [root]
- * @returns {{ tupik: Record<string, string>, commit: string, date: string, node: string, platform: string }}
+ * @returns {{ tupik: Record<string, string>, commit: string, date: string, node: string, bun?: string, platform: string }}
  */
 export function benchmarkEnvironment(packages, root = REPO_ROOT) {
   return {
@@ -64,18 +64,20 @@ export function benchmarkEnvironment(packages, root = REPO_ROOT) {
     commit: gitCommit(root),
     date: new Date().toISOString(),
     node: process.version,
+    // Bun reports the Node version it is compatible with in `process.version`; its own is what ran.
+    ...(process.versions.bun === undefined ? {} : { bun: process.versions.bun }),
     platform: `${platform()} ${arch()}`,
   };
 }
 
 /**
  * One line for logs: `Tupik @tupik/core 1.12.0 · @tupik/node 1.12.0 · commit 2278b99 · Node v24.21.0`.
- * @param {{ tupik: Record<string, string>, commit: string, node: string }} environment
+ * @param {{ tupik: Record<string, string>, commit: string, node: string, bun?: string }} environment
  * @returns {string}
  */
-export function formatTupikLine({ tupik, commit, node }) {
+export function formatTupikLine({ tupik, commit, node, bun }) {
   const versions = Object.entries(tupik).map(([name, version]) => `${name} ${version}`);
-  return `Tupik ${[...versions, `commit ${commit}`, `Node ${node}`].join(' · ')}`;
+  return `Tupik ${[...versions, `commit ${commit}`, bun === undefined ? `Node ${node}` : `Bun ${bun}`].join(' · ')}`;
 }
 
 /**
