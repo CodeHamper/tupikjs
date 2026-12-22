@@ -2,6 +2,8 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
+    // react-native-svg does not declare @types/react, so its classes would extend `any`: every import of react gets these types.
+    "paths": { "react": ["./node_modules/@types/react/index.d.ts"] },
     "types": ["node"],
     "noEmit": true,
     "allowJs": true

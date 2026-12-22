@@ -136,6 +136,7 @@ export async function buildManifest() {
     version: pkg.version,
     description: pkg.description,
     peerDependencies: pkg.peerDependencies,
+    optionalPeers: Object.keys(pkg.peerDependenciesMeta).filter((peer) => pkg.peerDependenciesMeta[peer].optional),
     links: {
       readme: pkg.homepage,
       agents: 'https://github.com/CodeHamper/tupikjs/blob/main/packages/ui-native/AGENTS.md',
@@ -163,7 +164,7 @@ export function propsMarkdown(manifest) {
       ),
     ].join('\n');
   const values = Object.entries(manifest.values)
-    .filter(([name]) => !['ColorName', 'FontSizeName', 'SpaceStep', 'RadiusName', 'ShadowName', 'ColorScheme'].includes(name))
+    .filter(([name]) => !['IconName', 'ColorName', 'FontSizeName', 'SpaceStep', 'RadiusName', 'ShadowName', 'ColorScheme'].includes(name))
     .map(([name, list]) => `- \`${name}\`: ${list.map((value) => `\`${value}\``).join(', ')}`);
   return [
     '### ThemeProvider',
@@ -176,5 +177,6 @@ export function propsMarkdown(manifest) {
     ]),
     '### Accepted values',
     values.join('\n'),
+    `\`IconName\` has ${manifest.values.IconName.length} names, the ones of [\`@tupik/ui-icons\`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-icons): the editor completes them, and the manifest lists them in \`values.IconName\`.`,
   ].join('\n\n');
 }
