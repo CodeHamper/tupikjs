@@ -69,12 +69,12 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
 | `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 kB |
 | `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 kB |
-| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress) | 2.3 kB |
+| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.7 kB |
 | `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 kB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
 | `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
-| `./css` (all of it) | everything above | 35.9 kB |
+| `./css` (all of it) | everything above | 36.2 kB |
 
 A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 16 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
@@ -163,6 +163,25 @@ Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`),
 | `.carousel` + `data-carousel` | A strip that scrolls and snaps, with its scrollbar | Previous and next buttons and the count |
 
 `data-hotkey="mod+k"` on a button, link or field gives it a keyboard shortcut (Cmd on a Mac, Ctrl elsewhere). A shortcut without `mod` or `alt` is ignored.
+
+## Loading
+
+| Class | Use it when |
+| --- | --- |
+| `.loading` | A region is loading and the shape of the result is unknown: ring and visible text in one element |
+| `.loading.loading-inline` | The wait belongs to a line: next to a field, in a list item |
+| `.loading.loading-overlay` in a `.loading-region` | Content already on screen is being refreshed |
+| `.loading-bar`, `.loading-bar-local` | A page or a view is loading (top edge of the window), or a region is (its top edge) |
+| `.skeleton` | The shape of the content is known: a list, a table, a card |
+| `.progress` | The amount is known |
+| `.spinner` | Only the ring, inside another component |
+
+```html
+<div class="loading" role="status">Loading invoices…</div>
+<div class="loading-bar" role="progressbar" aria-label="Loading page" hidden></div>
+```
+
+It is CSS only. Your code removes `hidden` from the bar when a wait starts and puts it back when it ends. The bar shows after `--loading-delay` (150ms), so a fast load does not flash.
 
 ## Chat and assistant screens
 

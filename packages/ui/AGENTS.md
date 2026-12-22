@@ -33,7 +33,8 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - **Estados**: onde há dados, desenhe vazio (`empty`), carregando (`skeleton`, `aria-busy="true"`) e erro (`alert-danger`, `aria-invalid="true"` + `field-error`; os marcadores `[data-field-error]`/`[data-error-for]` do `enhanceForms` já recebem o mesmo estilo).
 - **Estado por atributo, não por classe**: `aria-current="page"`, `aria-selected`, `aria-pressed`, `aria-invalid`, `aria-busy`, `disabled`, `data-trend="up|down"`.
 - **Conversa com assistente** (página Conversa e assistente da doc): lista `<ol class="chat" role="log">` com `message` e `data-role="user|assistant|system"`; resposta chegando com `aria-busy="true"`, falha com `data-state="error"`, espera com `typing`. Etapas do assistente em `tool-call` com `data-state="running|done|error"` e o estado escrito em `tool-call-status`. Afirmação com `citation` apontando para uma `source` da lista `sources`. Caixa de escrever: `<form class="composer" data-composer>` com `composer-input`, rótulo no textarea e um só botão primário.
-- **Estado ao vivo**: `status` com `data-status` e texto (nunca o ponto sozinho); espera sem quantidade conhecida usa `progress progress-indeterminate` sem `aria-valuenow`; valor conferido usa `data-valid="true"` + `field-success`; ação indisponível num menu fica visível com `aria-disabled="true"`.
+- **Estado ao vivo**: `status` com `data-status` e texto (nunca o ponto sozinho); trilha sem quantidade conhecida usa `progress progress-indeterminate` sem `aria-valuenow`; valor conferido usa `data-valid="true"` + `field-success`; ação indisponível num menu fica visível com `aria-disabled="true"`.
+- **Carregamento**: forma conhecida (lista, tabela, cartão) usa `skeleton`; quantidade conhecida usa `progress`; o resto usa `loading` com `role="status"` e texto visível (`loading-inline` na linha; `loading-overlay` dentro de `loading-region` para atualizar o que já está na tela, com `inert` no conteúdo e `aria-busy="true"` na região). Troca de página ou de tela: uma `loading-bar` só, com `role="progressbar"`, `aria-label`, sem `aria-valuenow`, e `hidden` quando parada. `spinner` sozinho só dentro de outro componente. Nunca cubra a página inteira.
 - **Copiar**: `<button type="button" data-copy="#id">` (ou `data-copy-text`); não escreva script próprio para isso.
 - **Responsivo**: escreva para 375px e acrescente `sm:`, `md:`, `lg:`, `xl:`. Tabelas dentro de `table-wrap`. Nada pode rolar na horizontal.
 - **Tema**: tudo precisa funcionar com `data-theme="dark"`; isso acontece sozinho se as regras de cor forem seguidas.
@@ -159,6 +160,17 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
     <button type="button" class="btn btn-icon" data-carousel-step="1" aria-label="Próxima foto">›</button>
   </div>
 </section>
+```
+
+```html
+<!-- Carregamento: região, linha, atualização de um conteúdo e barra da página. -->
+<div class="loading" role="status">Carregando cobranças…</div>
+<p class="loading loading-inline" role="status">Salvando…</p>
+<div class="loading-region" aria-busy="true">
+  <div inert>…conteúdo atual…</div>
+  <div class="loading loading-overlay" role="status">Atualizando…</div>
+</div>
+<div class="loading-bar" role="progressbar" aria-label="Carregando a página" hidden></div>
 ```
 
 ## 7. Esqueleto de página

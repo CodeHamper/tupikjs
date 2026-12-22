@@ -22,7 +22,7 @@ const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 // Sem 'marketing' (Task 7): os padrões de herói/preços/rodapé vivem só no @tupik/ui-blocks (blocks.css).
 export const COMPONENTS = [
   'button', 'forms', 'fields', 'date', 'picks', 'upload', 'card', 'badge', 'alert', 'avatar', 'navigation', 'tabs',
-  'menu', 'tree', 'modal', 'command', 'table', 'data', 'feedback', 'content', 'carousel', 'chat', 'app-shell', 'resizable', 'effects',
+  'menu', 'tree', 'modal', 'command', 'table', 'data', 'feedback', 'loading', 'content', 'carousel', 'chat', 'app-shell', 'resizable', 'effects',
 ];
 
 // Entradas por grupo (dist/css/<nome>.css e .min.css, exportadas como @tupik/ui/css/<nome>). Cada uma declara a ordem
@@ -33,7 +33,7 @@ export const CSS_GROUPS = {
   actions: { components: ['button', 'badge', 'alert', 'avatar', 'card'] },
   forms: { components: ['forms', 'fields', 'date', 'picks', 'upload'] },
   navigation: { components: ['navigation', 'tabs', 'menu', 'tree', 'app-shell', 'resizable'] },
-  overlays: { components: ['modal', 'command', 'feedback'] },
+  overlays: { components: ['modal', 'command', 'feedback', 'loading'] },
   data: { components: ['table', 'data', 'content', 'carousel'] },
   chat: { components: ['chat'] },
   effects: { components: ['effects'] },

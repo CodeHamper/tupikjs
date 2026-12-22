@@ -160,6 +160,26 @@ describe('@tupik/ui build', () => {
     expect(out.min).toContain('::details-content');
   });
 
+  it('keeps the loading state readable with no motion and with forced colors', async () => {
+    const css = await readFile(path.join(srcDir, 'components', 'loading.css'), 'utf8');
+    const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'), css.indexOf('@media (forced-colors: active)'));
+    expect(reduced).toContain('.loading::before, .loading-bar::before { animation: none; }');
+    expect(reduced).toContain('.loading-bar::before { width: 100%; }');
+    const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
+    expect(forced).toContain('border-top-color: Highlight');
+    expect(forced).toContain('.loading-bar::before { background: Highlight;');
+  });
+
+  it('leaves `hidden` in charge of the idle loading bar and keeps it out of the way', async () => {
+    const css = await readFile(path.join(srcDir, 'components', 'loading.css'), 'utf8');
+    const bar = /\n\.loading-bar \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    // With no `display` of its own, the browser rule for [hidden] wins even where the package reset is not loaded.
+    expect(bar).not.toMatch(/(^|[\s;])display\s*:/);
+    expect(bar).toContain('pointer-events: none;');
+    // The entrance waits, so a fast load does not flash.
+    expect(bar).toContain('var(--loading-delay, 150ms)');
+  });
+
   it('gives every component with its own animation or entrance transition a reduced-motion block', async () => {
     const files = (await readdir(path.join(srcDir, 'components'))).filter((f) => f.endsWith('.css'));
     const missing = [];

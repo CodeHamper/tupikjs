@@ -141,6 +141,14 @@ export const PAIRS = [
   ['resizable grip on canvas', t('border-strong'), t('canvas'), CONTROL],
   ['resizable grip active on canvas', t('primary'), t('canvas'), CONTROL],
   ['carousel count on canvas', t('fg-muted'), t('canvas'), TEXT],
+  // Carregamento: a cobertura é translúcida, então o pior caso é ficar sobre o próprio texto
+  ['loading text on canvas', t('fg-muted'), t('canvas'), TEXT],
+  ['loading text on surface', t('fg-muted'), t('surface'), TEXT],
+  ['loading ring on canvas', t('primary'), t('canvas'), CONTROL],
+  ['loading overlay text over content text', t('fg'), mix(90, t('surface'), t('fg')), TEXT],
+  ['loading overlay ring over content text', t('primary'), mix(90, t('surface'), t('fg')), CONTROL],
+  ['loading bar on canvas', t('primary'), t('canvas'), CONTROL],
+  ['loading bar on its track', t('primary'), mix(20, t('primary'), 'transparent'), CONTROL],
   // Foco
   ['focus ring on canvas', t('ring'), t('canvas'), CONTROL],
   ['focus ring on surface', t('ring'), t('surface'), CONTROL],
