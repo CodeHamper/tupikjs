@@ -47,9 +47,9 @@ function GuideRoute({ doc, guide }: DocsData) {
 
 /**
  * The page of the guides written as data, for one folder of /docs: `''` serves `/docs/<slug>/` and `'recipes'`
- * serves `/docs/recipes/<slug>/`. The route file is `[slug].tsx`, next to the Markdown twins of the same folder.
+ * serves `/docs/recipes/<slug>/`, as `'ui-native'` does for `/docs/ui-native/<slug>/`. The route file is `[slug].tsx`, next to the Markdown twins of the same folder.
  */
-export function defineGuidePage(folder: '' | 'recipes') {
+export function defineGuidePage(folder: '' | 'recipes' | 'ui-native') {
   const prefix = folder === '' ? '' : `${folder}/`;
   return definePage({
     access: 'public',

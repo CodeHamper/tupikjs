@@ -905,6 +905,11 @@ html[data-lang='pt-BR'] .callout[data-aria-pt]::before {
   word-break: break-word;
 }
 
+/* Tabelas de componentes e tokens têm uma coluna de texto: no celular a região rola em vez de espremer essa coluna. */
+.docs-guide[data-doc-section='ui-native'] .api-table {
+  min-width: 34rem;
+}
+
 /* Índice de pacotes da referência de API: atalhos em pílula. */
 .api-index {
   display: flex;
