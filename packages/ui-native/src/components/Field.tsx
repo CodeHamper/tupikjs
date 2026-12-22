@@ -49,7 +49,8 @@ const useStyles = makeStyles(({ colors, space, radius, fontSizes, fonts }) => ({
     // No lineHeight: a single-line TextInput with one draws the text off centre on iOS.
     fontSize: fontSizes.base.fontSize,
     ...(fonts.sans === undefined ? {} : { fontFamily: fonts.sans }),
-    // The box draws the focus of the browser too.
+    // The box draws the focus. The style is needed too: the outline of a browser is `auto`, which ignores the width.
+    outlineStyle: 'solid',
     outlineWidth: 0,
   },
   before: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingLeft: space[3], marginRight: -space[1] },
