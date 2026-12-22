@@ -3,17 +3,19 @@
 An Expo app (SDK 58, React Native 0.88) built with [`@tupik/ui-native`](../../packages/ui-native): the orders of a bakery,
 in Brazilian Portuguese.
 
-![Catalog, sheet, form with errors, calendar, appearance and catalog in the dark scheme](./docs/screens.webp)
+![Catalog, search, product, form with errors, calendar and appearance in the dark scheme](./docs/screens.webp)
 
 <sub>The web build in Chrome, 390 by 844.</sub>
 
 | Screen | Shows |
 | --- | --- |
-| Encomendas (`src/screens/Catalog.tsx`) | `Tabs` as a filter, pressable `Card`, `Badge`, `Skeleton`, `Alert` with "try again" |
-| Product (`src/screens/ProductDetail.tsx`) | `Tabs` with a panel, `Sheet` that gives the focus back, toast |
-| Encomendar (`src/screens/OrderForm.tsx`) | `Input` and `DateField` with the messages of a Standard Schema, `loading`, the typed client |
-| Aparência (`src/screens/Appearance.tsx`) | Schemes, brand presets, button variants, `Loading` |
-| Buscar, in the header (`src/App.tsx`) | `CommandPalette` over screens and products |
+| Encomendas (`src/screens/Catalog.tsx`) | `Screen` with pull to refresh, `Tabs` as a filter, pressable `Card`, `Badge`, `Skeleton`, `EmptyState` with "try again" |
+| Product (`src/screens/ProductDetail.tsx`) | `Tabs` with a panel, `ProgressBar`, `Sheet` that gives the focus back, toast |
+| Encomendar (`src/screens/OrderForm.tsx`) | `Input`, `Stepper`, `DateField`, `Select` and `Checkbox` with the messages of a Standard Schema, a footer above the keyboard, `loading`, the typed client |
+| Aparência (`src/screens/Appearance.tsx`) | Schemes, brand presets, `Switch`, `ListItem`, `Avatar`, `Divider`, `Icon`, button variants, `Loading` |
+| Buscar, in the header (`src/App.tsx`) | `CommandPalette` over screens and products, with the arrow keys and Enter |
+
+The icons are drawn by `react-native-svg`, passed once in `icons={svgIcons}` (`src/App.tsx`).
 
 ## Run
 
@@ -50,7 +52,8 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 pnpm start      # on a phone, the addr
 
 - **Checked**: types, the tests on the JavaScript of React Native (iOS preset, native views mocked), the three bundles
   (Android and iOS compiled to Hermes bytecode) and the web build in Chrome.
-- **Not checked**: a device or a simulator. VoiceOver, TalkBack, the keyboard over a sheet and the API running inside
+- **Not checked**: a device or a simulator. VoiceOver, TalkBack, the smoothness of the animations, the keyboard over a sheet
+  or a footer, and the API running inside
   Hermes have not been tried. If the products do not load on a device, use `pnpm api`.
 - `timeout` of `@tupik/client` needs `DOMException`, which Expo installs and bare React Native may not have. The demo
   does not use it.

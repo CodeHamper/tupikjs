@@ -12,6 +12,8 @@ const PRODUCTS: readonly ProductType[] = [
     category: 'paes',
     priceCents: 2800,
     available: true,
+    batch: 24,
+    ordered: 18,
   },
   {
     id: 'pao-de-queijo',
@@ -21,6 +23,8 @@ const PRODUCTS: readonly ProductType[] = [
     category: 'paes',
     priceCents: 2450,
     available: true,
+    batch: 40,
+    ordered: 12,
   },
   {
     id: 'bolo-de-fuba',
@@ -30,6 +34,8 @@ const PRODUCTS: readonly ProductType[] = [
     category: 'doces',
     priceCents: 4600,
     available: true,
+    batch: 10,
+    ordered: 9,
   },
   {
     id: 'sonho',
@@ -39,6 +45,8 @@ const PRODUCTS: readonly ProductType[] = [
     category: 'doces',
     priceCents: 1150,
     available: false,
+    batch: 30,
+    ordered: 30,
   },
 ];
 
