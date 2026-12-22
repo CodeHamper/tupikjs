@@ -184,11 +184,13 @@ describe('roles and names', () => {
     return [...(await Promise.all(paths.map(async (path) => [path, await htmlOf(path)] as const))), ...files.map(([name, file]) => [name, String(file.body)] as const)];
   }
 
-  it('keeps the list role of the lists, names every progress bar and puts no name on a plain div', async () => {
+  it('keeps the list role of the lists, names every progress bar and focusable code, and puts no name on a plain div', async () => {
     const wrong: string[] = [];
     for (const [where, html] of await documents()) {
       for (const [tag] of html.matchAll(/<(?:ol|ul)\b[^>]*\srole="log"[^>]*>/g)) wrong.push(`${where}: ${tag}`);
       for (const [tag] of html.matchAll(/<[a-z][^>]*\srole="progressbar"[^>]*>/g)) if (!/\saria-label(ledby)?="[^"]/.test(tag)) wrong.push(`${where}: ${tag}`);
+      // An example written with its own tabindex is skipped by CODE_SCROLL_SCRIPT, so it brings its own role and name.
+      if (where.startsWith('/')) for (const [tag] of html.matchAll(/<pre\b[^>]*\stabindex="0"[^>]*>/g)) if (!/\srole="(group|region)"/.test(tag) || !/\saria-label="[^"]/.test(tag)) wrong.push(`${where}: ${tag}`);
       if (where.startsWith('/')) for (const [tag] of html.matchAll(/<div\b[^>]*\saria-busy="true"[^>]*>/g)) if (/\saria-label=/.test(tag) && !/\srole=/.test(tag)) wrong.push(`${where}: ${tag}`);
     }
     expect(wrong).toEqual([]);

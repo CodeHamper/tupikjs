@@ -46,7 +46,7 @@ const chatHtml = (lang: Lang): string => `
                 <span class="tool-call-status">${t(lang, 'Done in 1.2 s', 'Concluído em 1,2 s')}</span>
               </summary>
               <div class="tool-call-body">
-                <pre tabindex="0"><code>{ "month": "2026-03", "status": "all" }</code></pre>
+                <pre tabindex="0" role="group" aria-label="${t(lang, 'Filters sent', 'Filtros enviados')}"><code>{ "month": "2026-03", "status": "all" }</code></pre>
                 <p>${t(lang, '148 invoices found.', '148 cobranças encontradas.')}</p>
               </div>
             </details>
@@ -198,7 +198,7 @@ const toolCallsHtml = (lang: Lang): string => `
       <span class="tool-call-status">${t(lang, 'Done in 1.2 s', 'Concluído em 1,2 s')}</span>
     </summary>
     <div class="tool-call-body">
-      <pre tabindex="0"><code>{ "month": "2026-03", "status": "all" }</code></pre>
+      <pre tabindex="0" role="group" aria-label="${t(lang, 'Filters sent', 'Filtros enviados')}"><code>{ "month": "2026-03", "status": "all" }</code></pre>
       <p>${t(lang, '148 invoices found.', '148 cobranças encontradas.')}</p>
     </div>
   </details>
