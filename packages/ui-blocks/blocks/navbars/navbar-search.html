@@ -1,12 +1,12 @@
 <header class="topbar">
-  <a class="navbar-brand" href="#">
+  <a class="navbar-brand" href="#" aria-label="Fluxo, home">
     <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--tk-primary)"/><path d="M10 11h12M16 11v11" stroke="var(--tk-on-primary)" stroke-width="3.2" stroke-linecap="round"/></svg>
   </a>
-  <label class="search">
+  <button class="search" type="button" data-open="command-menu" data-hotkey="mod+k" aria-haspopup="dialog" aria-label="Search pages, actions and customers">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input type="search" placeholder="Search customers, invoices, files" aria-label="Search">
-    <kbd>/</kbd>
-  </label>
+    <span class="truncate">Search<span class="hidden sm:inline"> pages, actions and customers</span></span>
+    <kbd class="hidden sm:inline ml-auto">Ctrl K</kbd>
+  </button>
   <div class="cluster ml-auto" style="--gap: .25rem">
     <button class="btn btn-ghost btn-icon" aria-label="Notifications, 2 new">
       <span class="indicator"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="indicator-count">2</span></span>
@@ -14,3 +14,32 @@
     <span class="avatar avatar-sm" role="img" aria-label="Carla Souza">CS</span>
   </div>
 </header>
+<!-- The search box opens this palette, and so does Ctrl K (Cmd K on a Mac). An option that is a button fires tk:command with its data-value. -->
+<dialog class="modal command" id="command-menu" data-command aria-label="Command menu">
+  <div class="command-search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input class="command-input" type="text" role="combobox" aria-expanded="true" aria-controls="command-list" aria-label="Search pages, actions and customers" placeholder="Search pages, actions and customers" autocomplete="off">
+    <button class="btn btn-ghost btn-icon btn-sm" type="button" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="command-list" id="command-list" role="listbox" aria-label="Results">
+    <div role="group" aria-labelledby="command-actions">
+      <p class="command-group" id="command-actions">Actions</p>
+      <button class="command-item" type="button" role="option" data-value="new-invoice" data-keywords="create bill charge"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New invoice</button>
+      <a class="command-item" role="option" href="#" data-keywords="late unpaid"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg>See overdue invoices</a>
+    </div>
+    <div role="group" aria-labelledby="command-pages">
+      <p class="command-group" id="command-pages">Go to</p>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v11h14V9M10 20v-6h4v6"/></svg>Home</a>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Invoices</a>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Reports</a>
+    </div>
+    <div role="group" aria-labelledby="command-customers">
+      <p class="command-group" id="command-customers">Customers</p>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Studio Lume<span class="text-xs text-subtle ml-auto">Austin</span></a>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Oficina Norte<span class="text-xs text-subtle ml-auto">Portland</span></a>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Casa Brisa<span class="text-xs text-subtle ml-auto">Miami</span></a>
+      <a class="command-item" role="option" href="#"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Padaria Aurora<span class="text-xs text-subtle ml-auto">Seattle</span></a>
+    </div>
+  </div>
+  <p class="command-empty" hidden>Nothing found. Try a page, a customer or a city.</p>
+</dialog>

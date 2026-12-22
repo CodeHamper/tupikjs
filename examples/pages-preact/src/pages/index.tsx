@@ -9,7 +9,7 @@ const ROUTES: readonly RouteCardData[] = [
   {
     href: '/users/1',
     title: 'Profile',
-    description: 'A parameterized route that requires a signed-in visitor and cuts a secret field before rendering.',
+    description: 'A route with a parameter that asks for a sign-in and cuts a secret field before rendering.',
     access: 'authenticated',
   },
   {

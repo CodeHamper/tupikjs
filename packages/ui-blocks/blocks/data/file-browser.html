@@ -1,0 +1,57 @@
+<!-- Tree and detail side by side, stacked on phones. Write only the lists: ui.js adds the tree roles and the keys, and fires tk:tree-select with the data-value, which the app uses to fill the detail. -->
+<section class="card overflow-hidden" aria-labelledby="file-browser-title">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" id="file-browser-title">Documents</h2>
+      <p class="card-description">Contracts and bank statements of Studio Lume</p>
+    </div>
+    <button class="btn btn-sm" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V9M7 14l5-5 5 5M5 4h14"/></svg>Upload</button>
+  </div>
+  <div class="resizable" data-resizable data-min="25" data-max="60" style="--pane: 38%">
+    <div class="resizable-pane p-3" id="file-browser-tree">
+      <ul class="tree" data-tree aria-label="Documents">
+        <li data-value="contracts" data-expanded="true">
+          <span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"/></svg>Contracts</span>
+          <ul>
+            <li data-value="contracts-2026" data-expanded="true">
+              <span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"/></svg>2026</span>
+              <ul>
+                <li data-value="casa-brisa"><span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>casa-brisa.pdf</span></li>
+                <li data-value="oficina-norte"><span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>oficina-norte.pdf</span></li>
+              </ul>
+            </li>
+            <li data-value="contracts-2025" data-expanded="false">
+              <span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"/></svg>2025</span>
+              <ul>
+                <li data-value="padaria-aurora"><span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>padaria-aurora.pdf</span></li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li data-value="statements" data-expanded="false">
+          <span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6Z"/></svg>Bank statements</span>
+          <ul>
+            <li data-value="statement-february"><span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>february-2026.csv</span></li>
+            <li data-value="statement-january"><span class="tree-item"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>january-2026.csv</span></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div class="resizable-handle" role="separator" aria-controls="file-browser-tree" aria-label="Resize the document list"></div>
+    <div class="resizable-pane p-6 stack">
+      <div>
+        <h3 class="font-semibold">casa-brisa.pdf</h3>
+        <p class="text-sm text-muted">Supplier contract, 4 pages, 212 kB</p>
+      </div>
+      <dl class="dl text-sm">
+        <div><dt class="text-subtle">Signed on</dt><dd>February 9, 2026</dd></div>
+        <div><dt class="text-subtle">Renews on</dt><dd>February 9, 2027</dd></div>
+        <div><dt class="text-subtle">Shared with</dt><dd>Marina Alves, Rafael Mendes</dd></div>
+      </dl>
+      <div class="cluster">
+        <a class="btn btn-primary btn-sm" href="#">Open</a>
+        <a class="btn btn-sm" href="#">Download</a>
+      </div>
+    </div>
+  </div>
+</section>

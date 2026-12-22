@@ -73,9 +73,11 @@ export default definePage({
           <a class="btn" href="/">
             Back to home
           </a>
-          <a class="btn btn-ghost" href="/contact">
-            Contact
-          </a>
+          <form method="post" action="/sign-in?action=leave">
+            <button class="btn btn-ghost" type="submit">
+              Sign out
+            </button>
+          </form>
         </div>
       </div>
     </section>

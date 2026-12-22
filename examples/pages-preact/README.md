@@ -13,6 +13,7 @@ look of the example (backdrop, numbered route cards, framed panels) using only t
 
 - `src/pages/index.tsx`: public page, route cards and the `Counter` island
 - `src/pages/users/[id].tsx`: `access: 'authenticated'`, props schema with `classify` (`email` `pii`, `passwordHash` `secret`), 404 for unknown ids
+- `src/pages/sign-in.tsx`: named `actions` that set and clear the demo cookie; a browser without a session is sent here
 - `src/pages/docs/[...path].tsx`: public wildcard
 - `src/pages/_layout.tsx`: shared `Layout` component (not a route)
 - `src/islands/Counter.tsx`: `island('Counter', Counter)` with `preact/hooks` `useState`
@@ -24,7 +25,7 @@ look of the example (backdrop, numbered route cards, framed panels) using only t
 - `src/client.ts`: `hydrateIslands(import.meta.glob('./islands/*.tsx'))` after the stylesheets
 - `src/node.ts`: Node production entry on port 3000
 
-> **Demo only:** `authenticate` reads a `session=demo` cookie and returns `{ id: 'u1', name: 'Ana' }`. The user table
+> **Demo only:** `authenticate` reads the `session=demo` cookie the sign-in page sets and returns `{ id: 'u1', name: 'Ana' }`. The user table
 > is hardcoded. Replace both with a real session/user store before shipping.
 
 ## Run
@@ -34,7 +35,7 @@ pnpm install
 pnpm dev          # vite → http://localhost:5173
 ```
 
-Try `/users/1` with and without a `session=demo` cookie, and `/docs/a/b`.
+Open `/users/1`: without a session it goes to `/sign-in`, where one button signs in as Ana. An API client gets a 401. Try `/docs/a/b` too.
 
 ## Build & start (Node)
 

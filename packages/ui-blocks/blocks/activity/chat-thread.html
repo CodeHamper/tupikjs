@@ -40,14 +40,12 @@
       </li>
     </ol>
   </div>
-  <form class="chat-composer">
-    <button class="btn btn-ghost btn-icon" type="button" aria-label="Attach a file">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg>
-    </button>
+  <form class="composer mx-4 mb-4" data-composer>
     <label class="sr-only" for="chat-thread-message">Message</label>
-    <textarea class="textarea" id="chat-thread-message" rows="1" placeholder="Write a message"></textarea>
-    <button class="btn btn-primary btn-icon" type="submit" aria-label="Send message">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/></svg>
-    </button>
+    <textarea class="composer-input" id="chat-thread-message" rows="1" placeholder="Write a message"></textarea>
+    <div class="composer-toolbar">
+      <button class="btn btn-ghost btn-icon" type="button" aria-label="Attach a file"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11.5-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.6-7.6"/></svg></button>
+      <div class="composer-actions"><button class="btn btn-primary btn-icon" type="submit" aria-label="Send message"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/></svg></button></div>
+    </div>
   </form>
 </section>

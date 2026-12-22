@@ -129,7 +129,7 @@
   gap: 1.5rem 3rem;
   color: var(--tk-fg-subtle);
 }
-.logo-cloud > * { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--tk-fs-lg); font-weight: 700; letter-spacing: -0.03em; opacity: 0.8; filter: grayscale(1); }
+.logo-cloud > * { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--tk-fs-lg); font-weight: 700; letter-spacing: -0.03em; filter: grayscale(1); }
 
 /* Recurso: ícone + título + texto. */
 .feature { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; }
