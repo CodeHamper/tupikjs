@@ -11,6 +11,7 @@ import type { AddressInfo } from 'node:net';
 import autocannon from 'autocannon';
 import { createApp, createModule } from '@tupik/core';
 import { serve } from '@tupik/node';
+import { tupikLine } from './versions.mjs';
 
 const CONNECTIONS = Number(process.env.BENCH_CONNECTIONS ?? 100);
 const DURATION = Number(process.env.BENCH_DURATION ?? 5);
@@ -48,6 +49,7 @@ for (const server of [bare, tupik]) {
 const bareRps = totals.bare / ROUNDS;
 const tupikRps = totals.tupik / ROUNDS;
 const ratio = tupikRps / bareRps;
+console.log(tupikLine(['@tupik/core', '@tupik/node']));
 console.log(`node bench: GET / JSON, connections=${CONNECTIONS} duration=${DURATION}s x${ROUNDS} rounds node=${process.version}`);
 console.log(`  bare node:http req/s avg=${bareRps.toFixed(0)}`);
 console.log(`  @tupik/node    req/s avg=${tupikRps.toFixed(0)} (${(ratio * 100).toFixed(0)}% of bare)`);

@@ -18,6 +18,7 @@ import { fork } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { benchmarkEnvironment, formatTupikLine } from './versions.mjs';
 
 const BENCH_DIR = dirname(fileURLToPath(import.meta.url));
 const BUDGETS_PATH = join(BENCH_DIR, 'budgets.json');
@@ -265,6 +266,8 @@ async function main() {
   const rawRps = node.raw?.reqPerSec ?? null;
   const rows = names.map((n) => ({ name: n, reqPerSec: node[n].reqPerSec, p99: node[n].p99, ratio: ratio(node[n].reqPerSec, rawRps) }));
 
+  const { tupik, commit } = benchmarkEnvironment(['@tupik/core', '@tupik/node']);
+  console.log(formatTupikLine({ tupik, commit, node: process.version }));
   console.log(`Node ${process.version} · autocannon ${connections} conns, ${duration}s · GET / → {"ok":true}`);
   console.log(formatParityTable(rows));
   console.log('');
@@ -279,7 +282,7 @@ async function main() {
 
   const report = {
     generatedAt: new Date().toISOString(),
-    env: { node: process.version, connections, duration },
+    env: { node: process.version, tupik, commit, connections, duration },
     node,
     ratios,
     checks,

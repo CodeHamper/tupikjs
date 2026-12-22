@@ -1,5 +1,13 @@
 /* Página /benchmarks/: reusa o hero, os painéis e a tabela de /metrics/ (metrics.css); aqui só o que é dela. */
 
+.benchmarks-tested {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  margin: 0.6rem 0 0;
+}
+
 .benchmarks-table {
   min-width: 62rem;
 }

@@ -129,4 +129,5 @@ test('instantiation guard fails the run when a size exceeds TUPIK_TYPES_MAX_INST
   const passing = run(10_000_000);
   assert.equal(passing.status, 0, passing.stdout + passing.stderr);
   assert.match(passing.stdout, /instantiations <= 10000000/);
+  assert.match(passing.stdout, /^Tupik @tupik\/core \d+\.\d+\.\d+\S* · @tupik\/client \d+\.\d+\.\d+\S* · commit \S+ · Node v/);
 });

@@ -15,6 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tupikLine } from '../versions.mjs';
 import { applyTypeVariant, FIXTURE_HANDLERS, FIXTURE_SHAPES, generateFixture, TYPE_VARIANTS } from './load-fixture.mjs';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
@@ -133,6 +134,7 @@ try {
 }
 
 if (rows.length > 0) {
+  console.log(tupikLine(['@tupik/core', '@tupik/client']));
   console.log(`shape: ${shape}${handler === 'json' ? '' : ` handler: ${handler}`}${client ? '' : ' (app only, no typed client)'}${variant === 'baseline' ? '' : ` [variant: ${variant}]`}`);
   const header = ['routes', 'check ms', 'total ms', 'instantiations', 'types'];
   console.log(`| ${header.join(' | ')} |`);

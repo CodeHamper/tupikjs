@@ -11,6 +11,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import autocannon from 'autocannon';
+import { benchmarkEnvironment, formatTupikLine } from './versions.mjs';
 
 const BENCH_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(BENCH_DIR, '..');
@@ -387,6 +388,8 @@ function renderMarkdown(env, results, aud) {
   const L = [];
   L.push(`## Benchmark comparativo HTTP (${env.date})`);
   L.push('');
+  L.push(formatTupikLine(env));
+  L.push('');
   L.push(`Node ${env.node} · ${env.cpu} (${env.cpus} CPUs) · ${env.platform} · autocannon ${CONNECTIONS} conns, ${DURATION_S}s, pipelining 1, warmup ${WARMUP_S}s · servidor em processo filho isolado, autocannon no processo pai (mesma máquina)`);
   L.push('');
   for (const route of ROUTES) {
@@ -474,6 +477,9 @@ if (serverIdx !== -1) {
 }
 
 async function parentMain() {
+const { tupik, commit } = benchmarkEnvironment(['@tupik/core', '@tupik/node']);
+Object.assign(env, { tupik, commit });
+console.error(formatTupikLine(env));
 console.error(`Node ${env.node} · ${env.cpu} x${env.cpus}`);
 const results = [];
 for (const fw of frameworks) {
