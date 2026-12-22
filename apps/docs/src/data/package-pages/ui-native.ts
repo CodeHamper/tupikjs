@@ -3,36 +3,45 @@ import { REPO_URL } from '../site';
 import type { PackageLanding } from './types';
 
 const usage = `import { useState } from 'react';
-import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Input, Text, ThemeProvider, ToastProvider, makeStyles, useToast } from '@tupik/ui-native';
+import {
+  Button, Input, Screen, Select, Switch, Text,
+  ThemeProvider, ToastProvider, useToast,
+} from '@tupik/ui-native';
+import { svgIcons } from '@tupik/ui-native/icons';
 
-const useStyles = makeStyles(({ colors, space, insets }) => ({
-  screen: {
-    flex: 1,
-    gap: space[4],
-    padding: space[4],
-    paddingTop: insets.top + space[4],
-    backgroundColor: colors.canvas,
-  },
-}));
+const roles = [
+  { value: 'editor', label: 'Editor' },
+  { value: 'viewer', label: 'Viewer', description: 'Reads, but does not change' },
+];
 
 function Invite() {
-  const styles = useStyles();
   const toast = useToast();
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState('editor');
+  const [updates, setUpdates] = useState(true);
+  const send = () => toast.show({ title: 'Invitation sent' });
   return (
-    <View style={styles.screen}>
+    <Screen
+      safeTop
+      footer={<Button label="Invite" icon="send" variant="primary" onPress={send} />}
+    >
       <Text variant="display">Invite your team</Text>
-      <Input label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />
-      <Button label="Invite" variant="primary" onPress={() => toast.show({ title: 'Invitation sent' })} />
-    </View>
+      <Input label="E-mail" icon="mail" value={email} onChangeText={setEmail} />
+      <Select label="Role" options={roles} value={role} onChange={setRole} />
+      <Switch label="Send me updates" value={updates} onChange={setUpdates} />
+    </Screen>
   );
 }
 
 function Root() {
   return (
-    <ThemeProvider scheme="auto" brand="signal" insets={useSafeAreaInsets()}>
+    <ThemeProvider
+      scheme="auto"
+      brand="signal"
+      insets={useSafeAreaInsets()}
+      icons={svgIcons}
+    >
       <ToastProvider>
         <Invite />
       </ToastProvider>
@@ -56,18 +65,18 @@ export const uiNative: PackageLanding = {
   title: l('Your design system, ', 'Seu design system, '),
   accent: l('on the phone.', 'no celular.'),
   lead: l(
-    'Accessible components for React Native and Expo, drawn with the same tokens as `@tupik/ui`. The site and the app share colours, spacing and brand, with no native code to link.',
-    'Componentes acessíveis para React Native e Expo, desenhados com os mesmos tokens do `@tupik/ui`. O site e o app dividem cores, espaços e marca, sem código nativo para linkar.',
+    'Accessible components for React Native and Expo, drawn with the same tokens as `@tupik/ui`. The site and the app share colours, spacing, brand and icons, and the motion follows the settings of the phone.',
+    'Componentes acessíveis para React Native e Expo, desenhados com os mesmos tokens do `@tupik/ui`. O site e o app dividem cores, espaços, marca e ícones, e o movimento segue os ajustes do celular.',
   ),
   description: l(
-    'Tupik UI for React Native and Expo: 14 accessible components and a typed theme built from the design tokens of @tupik/ui. Light, dark and six brands, no runtime dependencies.',
-    'Tupik UI para React Native e Expo: 14 componentes acessíveis e um tema tipado, feitos dos tokens do @tupik/ui. Claro, escuro e seis marcas, sem dependências em produção.',
+    'Tupik UI for React Native and Expo: 25 accessible components, motion, optional icons and a typed theme from the tokens of @tupik/ui. No runtime dependencies.',
+    'Tupik UI para React Native e Expo: 25 componentes acessíveis, movimento, ícones opcionais e tema tipado com os tokens do @tupik/ui. Sem dependências em produção.',
   ),
   install: 'npx expo install @tupik/ui-native',
   docs: { label: l('Read the component reference', 'Ler a referência dos componentes'), href: `${REPO_URL}/tree/main/packages/ui-native#readme` },
   facts: [
-    { value: l('14', '14'), label: l('components, from Text to CommandPalette', 'componentes, do Text ao CommandPalette') },
-    { value: l('0', '0'), label: l('runtime dependencies', 'dependências em produção') },
+    { value: l('25', '25'), label: l('components, from Text to CommandPalette', 'componentes, do Text ao CommandPalette') },
+    { value: l('0', '0'), label: l('runtime dependencies; the icons use an optional peer', 'dependências em produção; os ícones usam um peer opcional') },
     { value: l('6', '6'), label: l('brand presets, in light and dark', 'marcas prontas, no claro e no escuro') },
     { value: l('0.81+', '0.81+'), label: l('React Native, with React 19 or later', 'React Native, com React 19 ou mais novo') },
   ],
@@ -86,32 +95,32 @@ export const uiNative: PackageLanding = {
       {
         id: 'catalog',
         title: l('Catalog', 'Catálogo'),
-        alt: l('List of breads and sweets as cards with prices, under a segmented filter.', 'Lista de pães e doces em cartões com preço, embaixo de um filtro segmentado.'),
+        alt: l('List of breads and sweets as cards with prices, under a segmented filter. One has a badge that says it is out of stock.', 'Lista de pães e doces em cartões com preço, embaixo de um filtro segmentado. Um deles tem um selo de em falta.'),
       },
       {
-        id: 'sheet',
-        title: l('Product and sheet', 'Produto e folha'),
-        alt: l('Product page with a sheet over it that explains how delivery works.', 'Página de produto com uma folha por cima que explica a entrega.'),
+        id: 'search',
+        title: l('Search', 'Busca'),
+        alt: l('Search in a sheet over the catalog, with screens and products in two groups, each with its icon.', 'Busca numa folha sobre o catálogo, com telas e produtos em dois grupos, cada um com seu ícone.'),
+      },
+      {
+        id: 'product',
+        title: l('Product', 'Produto'),
+        alt: l('Product page with tabs, a bar that shows 18 of 24 units reserved and a button to order.', 'Página de produto com abas, uma barra que mostra 18 de 24 unidades reservadas e um botão para encomendar.'),
       },
       {
         id: 'form',
         title: l('Form with errors', 'Formulário com erros'),
-        alt: l('Order form with a message under each empty required field.', 'Formulário de encomenda com uma mensagem embaixo de cada campo obrigatório vazio.'),
+        alt: l('Order form with icons in the fields, a stepper for the quantity, a message under each empty required field and the send button at the bottom.', 'Formulário de encomenda com ícones nos campos, um contador para a quantidade, uma mensagem embaixo de cada campo obrigatório vazio e o botão de enviar no rodapé.'),
       },
       {
         id: 'calendar',
         title: l('Date field', 'Campo de data'),
-        alt: l('Calendar of January 2027 in a sheet, with the weekends crossed out.', 'Calendário de janeiro de 2027 numa folha, com os fins de semana riscados.'),
+        alt: l('Calendar of December 2026 in a sheet, with the weekends and the days before the first delivery crossed out.', 'Calendário de dezembro de 2026 numa folha, com os fins de semana e os dias antes da primeira entrega riscados.'),
       },
       {
         id: 'appearance',
         title: l('Theme and brand', 'Tema e marca'),
-        alt: l('Appearance screen in the dark scheme with the violet brand and samples of buttons.', 'Tela de aparência no tema escuro com a marca violet e amostras de botões.'),
-      },
-      {
-        id: 'dark',
-        title: l('Catalog in dark', 'Catálogo no escuro'),
-        alt: l('The same catalog in the dark scheme, with a toast that confirms the order.', 'O mesmo catálogo no tema escuro, com um aviso que confirma o pedido.'),
+        alt: l('Appearance screen in the dark scheme with the violet brand, two switches and a row with the initials of the account.', 'Tela de aparência no tema escuro com a marca violet, dois interruptores e uma linha com as iniciais da conta.'),
       },
     ],
     source: { label: l('Open the demo source', 'Abrir o código do demo'), href: `${REPO_URL}/tree/main/examples/ui-native-demo` },
@@ -142,21 +151,48 @@ export const uiNative: PackageLanding = {
         ),
       },
       {
+        id: 'screens',
+        icon: 'smartphone',
+        title: l('Parts for a complete screen', 'Peças para uma tela completa'),
+        text: l(
+          '`Screen` handles the safe area, the keyboard and a fixed footer. `ListItem`, `Avatar`, `Divider`, `ProgressBar` and `EmptyState` fill it, and `Sheet` opens over it.',
+          'O `Screen` cuida da área segura, do teclado e de um rodapé fixo. `ListItem`, `Avatar`, `Divider`, `ProgressBar` e `EmptyState` preenchem a tela, e o `Sheet` abre por cima.',
+        ),
+      },
+      {
+        id: 'fields',
+        icon: 'edit',
+        title: l('Fields for a real form', 'Campos para um formulário de verdade'),
+        text: l(
+          '`Select`, `Stepper`, `Checkbox`, `Switch` and `DateField` join an `Input` with icon, prefix, suffix, clear button and password toggle. The error goes in as text, so any Standard Schema works.',
+          '`Select`, `Stepper`, `Checkbox`, `Switch` e `DateField` se juntam ao `Input` com ícone, prefixo, sufixo, botão de limpar e de mostrar a senha. O erro entra como texto, então qualquer Standard Schema serve.',
+        ),
+      },
+      {
+        id: 'icons',
+        icon: 'image',
+        title: l('Icons, if you want them', 'Ícones, se você quiser'),
+        text: l(
+          '`Icon` draws the 277 icons of `@tupik/ui-icons` with `react-native-svg`, an optional peer. Without it, the components write their own marks, such as close and next, as characters.',
+          'O `Icon` desenha os 277 ícones do `@tupik/ui-icons` com o `react-native-svg`, um peer opcional. Sem ele, os componentes escrevem as próprias marcas, como fechar e avançar, em caracteres.',
+        ),
+      },
+      {
+        id: 'motion',
+        icon: 'activity',
+        title: l('Motion that knows when to stop', 'Movimento que sabe parar'),
+        text: l(
+          'Sheets and toasts enter and leave, tabs slide and buttons give in to the press. `usePresence` and `usePressScale` do it for your own components. With reduced motion on, changes are immediate.',
+          'Folhas e avisos entram e saem, as abas deslizam e os botões cedem ao toque. `usePresence` e `usePressScale` fazem o mesmo nos seus componentes. Com movimento reduzido, a mudança é imediata.',
+        ),
+      },
+      {
         id: 'a11y',
         icon: 'accessibility',
         title: l('Accessibility in the component', 'Acessibilidade no componente'),
         text: l(
-          'Role, name, state, announcements and reduced motion come built in. A `Button` has a touch target of at least 44 dp in every size.',
-          'Papel, nome, estado, anúncios e movimento reduzido já vêm prontos. O `Button` tem área de toque de pelo menos 44 dp em todo tamanho.',
-        ),
-      },
-      {
-        id: 'light',
-        icon: 'package',
-        title: l('Only React Native underneath', 'Só React Native por baixo'),
-        text: l(
-          'React and React Native are peers. There is no other dependency and no native module, so there is nothing to link.',
-          'React e React Native são peers. Não há outra dependência nem módulo nativo, então não há nada para linkar.',
+          'Role, name, state and announcements come built in, and a sheet can give the focus back to the button that opened it. A `Button` has a touch target of at least 44 dp in every size.',
+          'Papel, nome, estado e anúncios já vêm prontos, e uma folha pode devolver o foco ao botão que a abriu. O `Button` tem área de toque de pelo menos 44 dp em todo tamanho.',
         ),
       },
       {
@@ -173,8 +209,8 @@ export const uiNative: PackageLanding = {
         icon: 'info',
         title: l('What it does not do yet', 'O que ainda não faz'),
         text: l(
-          'It is in `0.x`, so a minor release may change the API. `Sheet` has no drag to close, a toast is drawn below an open sheet, and VoiceOver and TalkBack have not been tried on a device.',
-          'Está na `0.x`, então um minor pode mudar a API. O `Sheet` não fecha arrastando, o aviso aparece por baixo de uma folha aberta, e o VoiceOver e o TalkBack ainda não foram testados num aparelho.',
+          'It is in `0.x`, so a minor release may change the API. `Sheet` has no drag to close, and a toast is drawn below an open sheet. VoiceOver, TalkBack, the smoothness of the motion and the keyboard over a sheet or a `Screen` have not been tried on a device.',
+          'Está na `0.x`, então um minor pode mudar a API. O `Sheet` não fecha arrastando, e o aviso aparece por baixo de uma folha aberta. VoiceOver, TalkBack, a fluidez do movimento e o teclado sobre uma folha ou um `Screen` ainda não foram testados num aparelho.',
         ),
       },
     ],
@@ -186,8 +222,12 @@ export const uiNative: PackageLanding = {
       lead: l('Put the theme at the root of the app, then write screens with typed props.', 'Coloque o tema na raiz do app e escreva as telas com props tipadas.'),
     },
     points: [
+      l(
+        'The sample uses icons, so it also needs `npx expo install react-native-svg`. To go without them, remove `svgIcons` and the `icon` props.',
+        'O exemplo usa ícones, então também precisa de `npx expo install react-native-svg`. Para ficar sem eles, tire o `svgIcons` e as props `icon`.',
+      ),
       l('`makeStyles` builds a `StyleSheet` from the tokens, once per theme.', '`makeStyles` monta um `StyleSheet` a partir dos tokens, uma vez por tema.'),
-      l('`insets` takes the value of any safe-area library, and sheets and toasts keep out of that space.', '`insets` recebe o valor de qualquer biblioteca de área segura, e folhas e avisos ficam fora desse espaço.'),
+      l('`insets` takes the value of any safe-area library, and screens, sheets and toasts keep out of that space.', '`insets` recebe o valor de qualquer biblioteca de área segura, e telas, folhas e avisos ficam fora desse espaço.'),
       l('`messages={ptBRMessages}` and `locale="pt-BR"` translate the texts the components write.', '`messages={ptBRMessages}` e `locale="pt-BR"` traduzem os textos que os componentes escrevem.'),
       l('Without Expo, install it with `npm i @tupik/ui-native`.', 'Sem Expo, instale com `npm i @tupik/ui-native`.'),
     ],
@@ -205,6 +245,7 @@ export const uiNative: PackageLanding = {
       { feature: l('Where it runs', 'Onde roda'), cells: [l('React Native and Expo', 'React Native e Expo'), l('Browsers', 'Navegadores')] },
       { feature: l('How you write it', 'Como se escreve'), cells: [l('Components with typed props', 'Componentes com props tipadas'), l('HTML with CSS classes', 'HTML com classes CSS')] },
       { feature: l('Same tokens and brand presets', 'Mesmos tokens e marcas prontas'), cells: [true, true] },
+      { feature: l('Same icon set', 'Mesmo conjunto de ícones'), cells: [l('With react-native-svg, optional', 'Com react-native-svg, opcional'), l('With @tupik/ui-icons', 'Com @tupik/ui-icons')] },
       { feature: l('Light and dark themes', 'Tema claro e escuro'), cells: [true, true] },
       { feature: l('Works without React', 'Funciona sem React'), cells: [l('Only the tokens', 'Só os tokens'), true] },
     ],
