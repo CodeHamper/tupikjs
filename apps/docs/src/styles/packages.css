@@ -125,6 +125,33 @@
   border-radius: var(--tk-radius-md);
 }
 
+/* Telas de um app: cada quadro mostra um trecho da mesma imagem. */
+.app-screens {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 40rem) {
+  .app-screens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 64rem) {
+  .app-screens { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+.app-screens__item { display: grid; gap: 0.75rem; margin: 0; text-align: center; }
+.app-screens__frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--tk-surface-2);
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-xl);
+  box-shadow: var(--tk-shadow-md);
+}
+.app-screens__frame img { position: absolute; top: 0; max-width: none; height: 100%; }
+.app-screens__source { justify-content: center; }
+
 /* Motion: efeitos só de CSS (motion.css já vem na página); o botão de repetir reinicia a animação pela chave. */
 .motion-demo__row { display: grid; gap: 0.75rem; min-width: 0; }
 .motion-demo__label { margin: 0; font-weight: 600; }
