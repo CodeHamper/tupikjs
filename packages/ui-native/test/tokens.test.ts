@@ -82,6 +82,14 @@ function pairs(c: ThemeColors): [string, string, string, number][] {
     ['chosen day', c.onPrimary, c.primary, TEXT],
     ['toast', c.onInverse, c.inverse, TEXT],
     ['invalid border', c.danger, c.surface, CONTROL],
+    ['switch off, thumb on the track', c.surface, c.borderStrong, CONTROL],
+    ['switch on, thumb on the track', c.onPrimary, c.primary, CONTROL],
+    ['switch on, track on the canvas', c.primary, c.canvas, CONTROL],
+    ['checkbox border on the canvas', c.borderStrong, c.canvas, CONTROL],
+    ['checkbox mark', c.onPrimary, c.primary, CONTROL],
+    ['progress on its track', c.primary, c.surface3, CONTROL],
+    ['initials of an avatar', c.primarySoftFg, c.primarySoft, TEXT],
+    ['icon of a failed load', c.dangerFg, c.dangerSoft, CONTROL],
   ];
 }
 
