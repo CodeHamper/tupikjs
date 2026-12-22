@@ -1,5 +1,37 @@
 # @tupik/middleware
 
+## 1.11.0
+
+### Minor Changes
+
+- ffc0d09: `createApp({ errorFormat: 'problem' })` answers every engine error as RFC 9457 `application/problem+json` with `{ status, title, code }`: unknown route (404), wrong method (405), body limit (413), media type (415), invalid JSON, malformed parameter, `HttpError` and 500. The Node and uWebSockets.js drivers and the middleware that answered `{ code, message }` (`rateLimit`, `jwt`, `csrf`) follow the same option. The default stays `{ code, message }`.
+  
+  Validation errors now carry `code: 'VALIDATION_ERROR'`. The problem `type` URIs of validation and of the middleware point to `tupik.org`, the project site, instead of `tupik.dev`; a client that compares `type` must use the new value, or `code`.
+- ffc0d09: `idempotency()` makes the missing `principal` visible. Without a `principal`, every caller shares the keys, so a second caller who sends the same key and body gets the first caller's response. That behaviour is unchanged.
+  
+  - Routes behind an `idempotency()` without `principal` carry the route tag `idempotency-without-principal` (`IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG`), which `tupik audit` can read.
+  - New `principal: false` states that sharing keys is deliberate. It removes the tag and the warning below.
+  - A request on an authenticated route that reaches `idempotency()` without `principal` logs one `console.warn` per route, naming the route and the fix. Nothing becomes mandatory in 1.x; a future major will require `principal` or `principal: false`.
+- ffc0d09: Sessions destroyed by another request no longer come back. A request that loaded a session before a logout or a `revokeAll()` used to rewrite the record when it ended (sliding renewal), when it called `update()`, or when it called `rotate()`. Those writes now only replace a record that still exists, so the logout wins.
+  
+  - `update()` on a destroyed session drops the write; `rotate()` issues no new session in that case.
+  - `SessionStore` gets an optional `touch(key, record)` method: it replaces a live record and returns `true`, or returns `false` and writes nothing. `MemorySessionStore` and `D1SessionStore` implement it atomically (D1 as one conditional `UPDATE`); `KVSessionStore` reads then writes, because KV has no compare-and-set. Stores without `touch` keep working: the middleware falls back to `get` then `set`.
+
+### Patch Changes
+
+- ffc0d09: `webhookSignature({ store })` no longer answers `200 { duplicate: true }` to a repeat delivery whose first attempt is still running, which made providers stop retrying a delivery that had not finished.
+  
+  - While the first attempt runs, a repeat answers `503 WEBHOOK_DELIVERY_IN_PROGRESS` with `Retry-After: 5`.
+  - After a success, repeats answer `200 { duplicate: true }` as before.
+  - A failed first attempt (a throw, or a 4xx or 5xx answer) releases the delivery id, so the provider's retry runs the handler. Before, only throws and 5xx did.
+  - A crashed attempt holds its id for `pendingTtlMs` (default 5 minutes), then the retry is processed. Entries written by earlier versions still count as done.
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

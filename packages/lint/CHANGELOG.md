@@ -1,5 +1,12 @@
 # @tupik/lint
 
+## 1.11.0
+
+### Patch Changes
+
+- ffc0d09: `tupik/no-sql-injection` and `tupik/no-command-injection` follow request data through variables. A `const`/`let` is read through every value it receives, so `sql += ctx.query.x` and `query(sql + x)` with a `const sql` are reported, and so is `cmd = ctx.query.dir` followed by `exec(cmd)`. A variable that only ever holds constant text is still not reported (`let cmd = 'ls'; cmd = 'ls -la'; exec(cmd)`). The initializer of a reassigned variable is no longer treated as its only value, in any rule.
+- ffc0d09: A suppression comment whose id is not a rule id with the `tupik/` prefix no longer silences every rule. Such an id (`tupik-lint-disable no-dynamic-code`, `tupik/no-such-rule`) silences nothing and is reported as `tupik/invalid-suppression`, an error, in the text, JSON and SARIF outputs. A bare `tupik-lint-disable` with no ids still silences every rule on its line or in its file.
+
 ## 1.10.0
 
 No changes in this release.

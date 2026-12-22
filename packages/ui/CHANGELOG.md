@@ -1,5 +1,17 @@
 # @tupik/ui
 
+## 0.5.0
+
+### Minor Changes
+
+- ffc0d09: New CSS entries per group: `@tupik/ui/css/base`, `actions`, `forms`, `navigation`, `overlays`, `data`, `chat`, `effects` and `utilities`, each also as `/min`. A page loads only the groups it uses; every entry declares the same cascade layers, and together the groups hold the same rules as `@tupik/ui/css`. Only `base` carries the tokens, so import it first. The current entries (`./css`, `./min`, `./tokens`, `./classes`, `./manifest`) are unchanged.
+  
+  The behaviour script is minified: `@tupik/ui/js` now loads `dist/ui.min.js` (8.6 kB gzip, down from 13.9 kB), and the readable source is `@tupik/ui/js/readable`. Names and behaviour are unchanged; the licence comment is kept.
+
+### Patch Changes
+
+- ffc0d09: Dark theme contrast: the primary button uses dark text on the brighter brand blue (white text on the old fill was 3.15:1, 2.41:1 on hover). Field, checkbox, button and switch borders are solid in the dark theme (1.55:1 before, now 3:1 or more). Status text, badge and alert text, the focus ring and the danger button text meet WCAG AA in both themes. Menu items get a visible `:focus-visible` outline that survives forced colors. The utilities `text-success` and `text-info` use the readable `-fg` tone. A test in the package checks every pair the components use in both themes.
+
 ## 0.4.0
 
 ### Minor Changes
