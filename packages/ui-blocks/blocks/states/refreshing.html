@@ -1,0 +1,18 @@
+<!-- Refresh of a list that is already on the page: the rows stay in place under loading-overlay, out of reach (inert), and the region is aria-busy. When the answer arrives, remove the overlay, inert and aria-busy. For the first load, use skeleton rows. -->
+<section class="card overflow-hidden" aria-labelledby="refreshing-title">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title" id="refreshing-title">Bank entries</h2>
+      <p class="card-description">Last update at 09:42</p>
+    </div>
+    <button class="btn btn-sm" type="button" aria-disabled="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14.6 4.5L20 15M20 20v-5h-5"/></svg>Refresh</button>
+  </div>
+  <div class="loading-region" aria-busy="true">
+    <ul class="list list-padded" inert>
+      <li class="list-item"><div class="list-item-main"><p class="text-sm font-semibold">Studio Lume</p><p class="text-sm text-muted">Card payment, invoice #1048</p></div><span class="num font-semibold">$1,240.00</span></li>
+      <li class="list-item"><div class="list-item-main"><p class="text-sm font-semibold">Padaria Aurora</p><p class="text-sm text-muted">Bank transfer, invoice #1049</p></div><span class="num font-semibold">$415.00</span></li>
+      <li class="list-item"><div class="list-item-main"><p class="text-sm font-semibold">Energy company</p><p class="text-sm text-muted">Automatic debit</p></div><span class="num font-semibold">-$318.20</span></li>
+    </ul>
+    <div class="loading loading-overlay" role="status">Checking the bank for new entries…</div>
+  </div>
+</section>

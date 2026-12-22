@@ -168,6 +168,20 @@
     "height": 710
   },
   {
+    "id": "testimonials-carousel",
+    "category": "testimonials",
+    "title": {
+      "en": "Testimonials carousel",
+      "pt": "Carrossel de depoimentos"
+    },
+    "description": {
+      "en": "Quotes in a row that scrolls, with buttons and a count. It never moves on its own.",
+      "pt": "Depoimentos numa faixa que rola, com botões e contagem. Nunca anda sozinha."
+    },
+    "file": "testimonials/testimonials-carousel.html",
+    "height": 560
+  },
+  {
     "id": "testimonial-featured",
     "category": "testimonials",
     "title": {
@@ -574,6 +588,20 @@
     "height": 640
   },
   {
+    "id": "file-browser",
+    "category": "data",
+    "title": {
+      "en": "File browser",
+      "pt": "Navegador de arquivos"
+    },
+    "description": {
+      "en": "A tree of folders beside the selected document, with a divider to drag.",
+      "pt": "Árvore de pastas ao lado do documento escolhido, com divisor que se arrasta."
+    },
+    "file": "data/file-browser.html",
+    "height": 420
+  },
+  {
     "id": "hold-to-confirm",
     "category": "interactions",
     "title": {
@@ -642,6 +670,20 @@
     },
     "file": "states/empty-search.html",
     "height": 300
+  },
+  {
+    "id": "refreshing",
+    "category": "states",
+    "title": {
+      "en": "List being refreshed",
+      "pt": "Lista sendo atualizada"
+    },
+    "description": {
+      "en": "The current rows stay in place, covered, while new data arrives.",
+      "pt": "As linhas atuais ficam no lugar, cobertas, enquanto os dados novos chegam."
+    },
+    "file": "states/refreshing.html",
+    "height": 340
   },
   {
     "id": "not-found",

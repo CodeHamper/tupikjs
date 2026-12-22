@@ -17,6 +17,7 @@
       <button class="chip" type="button" aria-pressed="false">Overdue</button>
       <button class="chip" type="button" aria-pressed="false">New this month</button>
     </div>
+    <button class="btn btn-sm" type="button" data-open="table-filters-sheet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>More filters</button>
   </form>
   <div class="cluster px-6 py-3 border-b text-sm" style="--gap: .5rem">
     <span class="text-muted">Applied:</span>
@@ -24,7 +25,7 @@
     <span class="chip" data-dismissible>Spent over $1,000 <button class="chip-remove" type="button" data-dismiss aria-label="Remove filter Spent over $1,000"></button></span>
     <button class="btn btn-link btn-xs" type="button">Clear all</button>
   </div>
-  <div class="table-wrap">
+  <div class="table-wrap" tabindex="0" role="group" aria-label="Customers table">
     <table class="table table-hover">
       <thead>
         <tr><th scope="col">Customer</th><th scope="col">Status</th><th scope="col">Last order</th><th scope="col" class="text-right">Total spent</th></tr>
@@ -61,4 +62,41 @@
       </div>
     </nav>
   </div>
+  <dialog class="modal sheet" id="table-filters-sheet" aria-labelledby="table-filters-sheet-title">
+    <div class="modal-header">
+      <h3 class="modal-title" id="table-filters-sheet-title">More filters</h3>
+      <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="Close filters"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <form class="modal-body stack" id="table-filters-form" method="get">
+      <fieldset class="stack stack-sm">
+        <legend class="label">Last order</legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="field">
+            <label class="label" for="table-filters-from">From</label>
+            <div class="date-field" data-date-field><input class="input" id="table-filters-from" name="from" type="date"></div>
+          </div>
+          <div class="field">
+            <label class="label" for="table-filters-to">Until</label>
+            <div class="date-field" data-date-field><input class="input" id="table-filters-to" name="to" type="date"></div>
+          </div>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label class="label" for="table-filters-city">City</label>
+        <div data-combobox data-combobox-filter>
+          <input class="input" id="table-filters-city" name="city" role="combobox" aria-expanded="false" aria-controls="table-filters-cities" aria-autocomplete="list" autocomplete="off">
+          <div id="table-filters-cities" role="listbox" aria-label="Cities" hidden>
+            <div role="option">Austin</div>
+            <div role="option">Miami</div>
+            <div role="option">Portland</div>
+            <div role="option">Seattle</div>
+          </div>
+        </div>
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn" type="reset" form="table-filters-form">Clear</button>
+      <button class="btn btn-primary" type="submit" form="table-filters-form">Show customers</button>
+    </div>
+  </dialog>
 </section>

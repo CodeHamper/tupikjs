@@ -1,6 +1,6 @@
 # @tupik/ui-blocks
 
-Ready-made pages and sections for [Tupik UI](https://tupik.org/ui/), in plain HTML. There are eight complete templates, in English and Portuguese, and 47 blocks (heroes, pricing, footers, sign-in and verification screens, account menus, inboxes, boards, dashboard widgets and more) that you copy into your own page.
+Ready-made pages and sections for [Tupik UI](https://tupik.org/ui/), in plain HTML. There are eight complete templates, in English and Portuguese, and 50 blocks (heroes, pricing, footers, sign-in and verification screens, account menus, inboxes, boards, file browsers, dashboard widgets and more) that you copy into your own page.
 
 Everything here uses only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts` and this package's own patterns: marketing (`src/blocks.css`: hero, pricing, footer and friends) and app pieces (`src/app.css`: kanban board, chat, notification list, activity feed, inbox list, hold to confirm, undo timer), both generated into `dist/blocks.css`. Load `blocks.css` after `ui.css`. Colors come from design tokens, so each page follows the light and dark themes with no changes.
 
@@ -19,15 +19,15 @@ Everything here uses only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/
 | --- | --- |
 | `heroes` | `hero-split`, `hero-center`, `hero-product` |
 | `features`, `bento`, `logos`, `stats` | `features-icons`, `features-cards`, `features-list`, `bento-grid`, `logo-cloud`, `stats-band` |
-| `pricing`, `testimonials`, `faq`, `cta` | `pricing-tiers`, `pricing-single`, `testimonials-grid`, `testimonial-featured`, `faq-accordion`, `cta-band`, `cta-split` |
+| `pricing`, `testimonials`, `faq`, `cta` | `pricing-tiers`, `pricing-single`, `testimonials-grid`, `testimonials-carousel`, `testimonial-featured`, `faq-accordion`, `cta-band`, `cta-split` |
 | `navbars`, `footers` | `navbar-links`, `navbar-search`, `footer-columns`, `footer-simple` |
 | `auth` | `auth-split`, `auth-card` (sign up), `auth-verify-code`, `auth-forgot-password`, `auth-check-email`, `auth-two-factor` |
 | `account` | `account-menu`, `account-sessions`, `org-switcher` |
 | `dashboard`, `settings` | `dashboard-stats`, `dashboard-chart`, `dashboard-table`, `dashboard-activity`, `settings-profile`, `settings-notifications`, `settings-danger` |
 | `activity` | `activity-feed`, `chat-thread`, `notification-center` |
-| `data` | `kanban-board`, `table-filters` |
+| `data` | `kanban-board`, `table-filters`, `file-browser` |
 | `interactions` | `hold-to-confirm`, `undo-toast`, `file-upload` |
-| `states` | `empty-state`, `empty-search`, `not-found` |
+| `states` | `empty-state`, `empty-search`, `refreshing`, `not-found` |
 
 The verification, sign-up and account blocks use the form fields of `@tupik/ui` (`.otp`, `.password`, `.chip`, `.dropzone`); `ui.js` draws the code slots and the password toggle. Blocks that need app logic say so in a comment at the top: `hold-to-confirm` runs its action on `animationend` and sets `data-holding` while Enter is held (`:active` only covers mouse, touch and Space), `undo-toast` restores the item when Undo is pressed, and `file-upload` fills the list with each upload's progress.
 
@@ -56,7 +56,7 @@ Then open a template in any browser, replace the text and the images, and keep t
 
 ## Use a block
 
-Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, code fields and password toggles come from `ui.js` of `@tupik/ui`, and entrance motion from `@tupik/ui-motion` (`data-motion`).
+Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, dialogs, the command palette, calendars, trees, code fields and password toggles come from `ui.js` of `@tupik/ui`, and entrance motion from `@tupik/ui-motion` (`data-motion`).
 
 ```html
 <section class="section">
