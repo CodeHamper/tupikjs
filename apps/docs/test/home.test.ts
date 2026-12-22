@@ -213,7 +213,8 @@ describe('home sections', () => {
     }
     expect(start).toContain('pnpm create tupik my-api --template node');
     expect(start).toContain('cd my-api &amp;&amp; pnpm install &amp;&amp; pnpm dev');
-    expect(start.match(/data-copy/g)?.length).toBe(startSteps.length);
+    // site.js only answers an empty `data-copy`: any value is a selector, which belongs to ui.js.
+    expect(start.match(/data-copy(?:="")?[ >]/g)?.length).toBe(startSteps.length);
     expect(start).toContain('href="/docs/quickstart/"');
     expect(start).toContain('href="/examples/"');
   });
