@@ -145,7 +145,7 @@
 }
 .diff-line[data-diff="add"] { --diff-accent: var(--tk-success); --diff-sign: "+"; background: color-mix(in oklch, var(--tk-success) 20%, transparent); }
 .diff-line[data-diff="del"] { --diff-accent: var(--tk-danger); --diff-sign: "−"; background: color-mix(in oklch, var(--tk-danger) 22%, transparent); }
-.diff-line[data-diff="hunk"] { color: color-mix(in oklch, var(--tk-on-inverse) 55%, transparent); }
+.diff-line[data-diff="hunk"] { color: color-mix(in oklch, var(--tk-on-inverse) 65%, transparent); }
 
 /* Botão de copiar: <button class="btn btn-sm" data-copy="#trecho">Copiar</button>. O script copia e marca data-copied por dois segundos. */
 [data-copy][data-copied] { --btn-fg: var(--tk-success); color: var(--tk-success); }

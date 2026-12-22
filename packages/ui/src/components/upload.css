@@ -50,4 +50,4 @@
 .file-item .progress { --h: 0.25rem; }
 .file-item[data-state="error"] { border-color: color-mix(in oklch, var(--tk-danger) 45%, transparent); }
 .file-item[data-state="error"] .file-item-meta { color: var(--tk-danger); }
-.file-item[data-state="done"] .file-item-meta { color: var(--tk-success); }
+.file-item[data-state="done"] .file-item-meta { color: var(--tk-success-fg); }

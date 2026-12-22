@@ -141,6 +141,30 @@ describe('date field', () => {
     expect(p.$('.calendar').popoverOpen).toBe(false);
   });
 
+  it('keeps Tab and Shift+Tab inside the open calendar', () => {
+    const p = page(field());
+    const day = open(p);
+    const [previous, next] = p.$$('.calendar-nav');
+    const press = (init) => {
+      expect(p.key('Tab', init).defaultPrevented).toBe(true);
+      return p.document.activeElement;
+    };
+    expect([press(), press(), press()]).toEqual([previous, next, day]);
+    expect([press({ shiftKey: true }), press({ shiftKey: true }), press({ shiftKey: true })]).toEqual([next, previous, day]);
+    // The month buttons draw the days again: the stop is the day that exists now.
+    next.focus();
+    next.click();
+    expect(press().getAttribute('data-date')).toBe('2027-01-21');
+    // A click on an empty area focuses the panel itself, and Tab still goes to a control inside it.
+    const panel = p.$('.calendar');
+    expect(panel.getAttribute('tabindex')).toBe('-1');
+    panel.focus();
+    expect(press()).toBe(previous);
+    panel.focus();
+    expect(press({ shiftKey: true }).getAttribute('data-date')).toBe('2027-01-21');
+    expect(panel.popoverOpen).toBe(true);
+  });
+
   it('mirrors the side arrows from right to left', () => {
     const p = page(field(), { direction: 'rtl' });
     open(p);
