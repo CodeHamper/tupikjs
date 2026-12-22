@@ -195,8 +195,11 @@ describe('@tupik/ui-native landing', () => {
     const manifest = JSON.parse(readFileSync(resolve(REPO_ROOT, 'packages/ui-native/package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
       peerDependencies: Record<string, string>;
+      peerDependenciesMeta?: Record<string, { optional?: boolean }>;
     };
     expect(Object.keys(manifest.dependencies ?? {})).toEqual([]);
-    expect(manifest.peerDependencies).toEqual({ react: '>=19.0.0', 'react-native': '>=0.81.0' });
+    expect(manifest.peerDependencies).toEqual({ react: '>=19.0.0', 'react-native': '>=0.81.0', 'react-native-svg': '>=15.0.0' });
+    // The page names two peers: the third is only for the icons, and an app without it installs with no warning.
+    expect(manifest.peerDependenciesMeta).toEqual({ 'react-native-svg': { optional: true } });
   });
 });

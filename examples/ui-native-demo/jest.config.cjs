@@ -8,11 +8,14 @@ module.exports = {
   preset: 'jest-expo/ios',
   testMatch: ['<rootDir>/test/**/*.test.tsx'],
   setupFilesAfterEnv: ['<rootDir>/test/setup.ts'],
+  // The first test also loads and compiles React Native, which takes about 4 s on a fast machine.
+  testTimeout: 30_000,
   moduleNameMapper: {
     // One React and one React Native, the same rule as metro.config.cjs.
     '^react$': own('react'),
     '^react/(.*)$': `${own('react')}/$1`,
     '^react-native$': own('react-native'),
+    '^react-native-svg$': own('react-native-svg'),
     // These packages export only the `import` condition, and Jest resolves with `require`. Metro needs no mapping.
     '^@tupik/(client|core|schema)$': '<rootDir>/../../packages/$1/dist/index.mjs',
     '^@tupik/schema/builders$': '<rootDir>/../../packages/schema/dist/builders.mjs',

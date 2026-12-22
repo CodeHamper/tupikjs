@@ -10,7 +10,7 @@ config.watchFolders = [...(config.watchFolders ?? []), packages];
 
 // @tupik/ui-native has its own copies of its peers for its tests. The app must have one React and one React Native, so
 // these always come from here. An app that installs the package from npm needs none of this file.
-const single = /^(react|react-dom|react-native|react-native-web)(\/|$)/;
+const single = /^(react|react-dom|react-native|react-native-web|react-native-svg)(\/|$)/;
 const resolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const from = single.test(moduleName) ? { ...context, originModulePath: path.join(root, 'index.ts') } : context;

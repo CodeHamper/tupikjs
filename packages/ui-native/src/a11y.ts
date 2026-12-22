@@ -31,7 +31,8 @@ export function announce(message: string): void {
 export function moveFocus(ref: RefObject<FocusTarget | null>): void {
   const target = ref.current;
   if (target === null) return;
-  if (Platform.OS === 'web') target.focus();
+  // The panel may still be below the screen, on its way in: scrolling to it would push the page.
+  if (Platform.OS === 'web') (target as { focus: (options?: { preventScroll: boolean }) => void }).focus({ preventScroll: true });
   else AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
 }
 
@@ -70,4 +71,19 @@ export function describeField(
 /** Selected state of a control that is not a tab: `aria-selected` on native, `aria-pressed` on a web button. */
 export function selectedState(selected: boolean): object {
   return Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+}
+
+/**
+ * On the web, a press with the space bar for the roles react-native-web only gives Enter to (tab, checkbox, switch,
+ * radio). Native platforms do this by themselves.
+ */
+export function pressOnSpace(press: () => void): object {
+  if (Platform.OS !== 'web') return {};
+  return {
+    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+      if (event.key !== ' ') return;
+      event.preventDefault();
+      press();
+    },
+  };
 }

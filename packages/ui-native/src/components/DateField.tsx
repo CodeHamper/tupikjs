@@ -2,13 +2,15 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { TOUCH_TARGET, announce, selectedState, webOnly } from '../a11y.js';
+import { TOUCH_TARGET, announce, selectedState } from '../a11y.js';
 import type { ViewRef } from '../a11y.js';
 import { addDays, addMonths, clampDate, formatDate, isIsoDate, monthGrid, todayIso, weekday } from '../date.js';
 import { makeStyles, useTheme } from '../theme.js';
 import { Button } from './Button.js';
 import { Field } from './Field.js';
-import { GlyphButton } from './GlyphButton.js';
+import { FieldButton } from './FieldButton.js';
+import { Icon } from './Icon.js';
+import { IconButton } from './IconButton.js';
 import { Sheet } from './Sheet.js';
 import { Text } from './Text.js';
 
@@ -56,27 +58,31 @@ export interface DateFieldProps {
 }
 
 const useStyles = makeStyles(({ colors, space, radius }) => ({
-  control: {
+  header: { flexDirection: 'row', alignItems: 'center' },
+  month: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[1],
     minHeight: TOUCH_TARGET,
-    paddingHorizontal: space[3],
-    borderWidth: 1,
     borderRadius: radius.control,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
   },
-  invalid: { borderColor: colors.danger },
-  pressed: { backgroundColor: colors.surface2 },
-  disabled: { opacity: 0.6, backgroundColor: colors.surface2 },
-  value: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center' },
-  month: { flex: 1, textAlign: 'center' },
+  months: { flexDirection: 'row', flexWrap: 'wrap' },
+  monthCell: {
+    width: '33.33%',
+    minHeight: space[14],
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.control,
+  },
+  blocked: { opacity: 0.5 },
+  footerSpace: { flex: 1 },
   week: { flexDirection: 'row' },
   cell: { flex: 1, minHeight: TOUCH_TARGET, alignItems: 'center', justifyContent: 'center' },
   day: {
-    width: 40,
-    height: 40,
+    minWidth: 40,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -108,12 +114,15 @@ export function DateField({
   style,
 }: DateFieldProps): ReactNode {
   const styles = useStyles();
-  const { colors, locale, messages } = useTheme();
+  const { locale, messages } = useTheme();
   const [open, setOpen] = useState(false);
   const controlRef = useRef<ViewRef>(null);
   // A value that is not a day (a half-typed text, a date with time) is shown as no value, instead of breaking the calendar.
   const day = value !== null && isIsoDate(value) ? value : null;
-  const start = clampDate(day ?? todayIso(), min, max);
+  const today = todayIso();
+  const start = clampDate(day ?? today, min, max);
+  const canClear = day !== null && !required;
+  const canChooseToday = !isBlocked(today, min, max, disabledDays);
   const text = day === null ? (placeholder ?? messages.chooseDate) : formatDate(day, locale, { dateStyle: 'long' });
 
   const close = (): void => setOpen(false);
@@ -126,62 +135,54 @@ export function DateField({
     <Field label={label} hint={hint} error={error} required={required} style={style}>
       {({ a11y, invalid }) => (
         <>
-          <Pressable
+          <FieldButton
             ref={controlRef}
-            role="button"
-            {...a11y}
-            {...webOnly({ 'aria-label': `${label}: ${text}`, 'aria-haspopup': 'dialog', 'aria-expanded': open })}
-            aria-valuetext={text}
-            aria-disabled={disabled}
+            a11y={a11y}
+            label={label}
+            text={text}
+            empty={day === null}
+            invalid={invalid}
             disabled={disabled}
+            open={open}
+            icon="calendar"
             onPress={() => setOpen(true)}
-            style={({ pressed }) => [
-              styles.control,
-              invalid && styles.invalid,
-              pressed && styles.pressed,
-              disabled && styles.disabled,
-            ]}
-          >
-            <Text tone={day === null ? 'subtle' : 'default'} style={styles.value}>
-              {text}
-            </Text>
-            <Text aria-hidden allowFontScaling={false} style={{ color: colors.fgMuted }}>
-              ▾
-            </Text>
-          </Pressable>
+          />
           {renderPicker === undefined ? (
             <Sheet
               open={open}
               onClose={close}
               title={label}
               returnFocusRef={controlRef}
-              {...(day === null || required
-                ? {}
-                : {
+              {...(canClear || canChooseToday
+                ? {
                     footer: (
-                      <Button
-                        label={messages.clear}
-                        variant="ghost"
-                        onPress={() => {
-                          onChange(null);
-                          close();
-                        }}
-                      />
+                      <>
+                        {canClear ? (
+                          <Button
+                            label={messages.clear}
+                            variant="ghost"
+                            onPress={() => {
+                              onChange(null);
+                              close();
+                            }}
+                          />
+                        ) : null}
+                        <View style={styles.footerSpace} />
+                        {canChooseToday ? <Button label={messages.today} onPress={() => select(today)} /> : null}
+                      </>
                     ),
-                  })}
+                  }
+                : {})}
             >
-              {/* Mounted with each opening, so it starts at the month of the value. */}
-              {open ? (
-                <Calendar
-                  start={start}
-                  value={day}
-                  min={min}
-                  max={max}
-                  disabledDays={disabledDays}
-                  weekStart={weekStart}
-                  onSelect={select}
-                />
-              ) : null}
+              <Calendar
+                start={start}
+                value={day}
+                min={min}
+                max={max}
+                disabledDays={disabledDays}
+                weekStart={weekStart}
+                onSelect={select}
+              />
             </Sheet>
           ) : (
             renderPicker({ open, value: start, min, max, onSelect: select, onClose: close })
@@ -190,6 +191,10 @@ export function DateField({
       )}
     </Field>
   );
+}
+
+function isBlocked(day: string, min?: string, max?: string, disabledDays: readonly number[] = []): boolean {
+  return clampDate(day, min, max) !== day || disabledDays.includes(weekday(day));
 }
 
 interface CalendarProps {
@@ -202,41 +207,100 @@ interface CalendarProps {
   onSelect: (value: string) => void;
 }
 
-function Calendar({ start, value, min, max, disabledDays = [], weekStart, onSelect }: CalendarProps): ReactNode {
+function Calendar({ start, value, min, max, disabledDays, weekStart, onSelect }: CalendarProps): ReactNode {
   const styles = useStyles();
   const { colors, locale, messages } = useTheme();
   const [cursor, setCursor] = useState(start);
-  const today = todayIso();
+  const [choosingMonth, setChoosingMonth] = useState(false);
   const month = cursor.slice(0, 7);
-  const title = formatDate(cursor, locale, { month: 'long', year: 'numeric' });
+  const year = cursor.slice(0, 4);
+  const step = choosingMonth ? 12 : 1;
+  const nameOf = (iso: string): string =>
+    formatDate(iso, locale, choosingMonth ? { year: 'numeric' } : { month: 'long', year: 'numeric' });
+  const title = nameOf(cursor);
+  const size = choosingMonth ? 4 : 7;
 
   const move = (months: number): void => {
     const next = clampDate(addMonths(cursor, months), min, max);
     setCursor(next);
-    announce(formatDate(next, locale, { month: 'long', year: 'numeric' }));
+    announce(nameOf(next));
   };
 
   return (
     <View>
       <View style={styles.header}>
-        <GlyphButton
-          label={messages.previousMonth}
-          glyph="‹"
+        <IconButton
+          label={choosingMonth ? messages.previousYear : messages.previousMonth}
+          icon="chevron-left"
           color={colors.fgMuted}
-          disabled={min !== undefined && month <= min.slice(0, 7)}
-          onPress={() => move(-1)}
+          disabled={min !== undefined && cursor.slice(0, size) <= min.slice(0, size)}
+          onPress={() => move(-step)}
         />
-        <Text aria-live="polite" weight="semibold" style={styles.month}>
-          {title}
-        </Text>
-        <GlyphButton
-          label={messages.nextMonth}
-          glyph="›"
+        <Pressable
+          role="button"
+          aria-label={`${title}, ${messages.chooseMonth}`}
+          aria-expanded={choosingMonth}
+          onPress={() => setChoosingMonth(!choosingMonth)}
+          style={({ pressed }) => [styles.month, pressed && styles.dayPressed]}
+        >
+          <Text aria-live="polite" weight="semibold">
+            {title}
+          </Text>
+          <Icon name="chevron-down" size="sm" tone="muted" />
+        </Pressable>
+        <IconButton
+          label={choosingMonth ? messages.nextYear : messages.nextMonth}
+          icon="chevron-right"
           color={colors.fgMuted}
-          disabled={max !== undefined && month >= max.slice(0, 7)}
-          onPress={() => move(1)}
+          disabled={max !== undefined && cursor.slice(0, size) >= max.slice(0, size)}
+          onPress={() => move(step)}
         />
       </View>
+      {choosingMonth ? (
+        <View style={styles.months}>
+          {Array.from({ length: 12 }, (_, index) => {
+            const first = `${year}-${String(index + 1).padStart(2, '0')}-01`;
+            const selected = first.slice(0, 7) === month;
+            const blocked = (min !== undefined && first.slice(0, 7) < min.slice(0, 7)) || (max !== undefined && first.slice(0, 7) > max.slice(0, 7));
+            return (
+              <Pressable
+                key={first}
+                role="button"
+                aria-label={formatDate(first, locale, { month: 'long', year: 'numeric' })}
+                {...selectedState(selected)}
+                aria-disabled={blocked}
+                disabled={blocked}
+                onPress={() => {
+                  setCursor(clampDate(first, min, max));
+                  setChoosingMonth(false);
+                }}
+                style={({ pressed }) => [
+                  styles.monthCell,
+                  pressed && styles.dayPressed,
+                  selected && styles.selected,
+                  blocked && styles.blocked,
+                ]}
+              >
+                <Text variant="small" weight={selected ? 'semibold' : 'regular'} style={selected && styles.selectedText}>
+                  {formatDate(first, locale, { month: 'short' })}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <Days {...{ cursor, value, min, max, disabledDays, weekStart, onSelect }} />
+      )}
+    </View>
+  );
+}
+
+function Days({ cursor, value, min, max, disabledDays, weekStart, onSelect }: Omit<CalendarProps, 'start'> & { cursor: string }): ReactNode {
+  const styles = useStyles();
+  const { locale } = useTheme();
+  const today = todayIso();
+  return (
+    <>
       {/* The label of each day already says its weekday. 2023-01-01 was a Sunday. */}
       <View aria-hidden style={styles.week}>
         {Array.from({ length: 7 }, (_, index) => (
@@ -252,7 +316,7 @@ function Calendar({ start, value, min, max, disabledDays = [], weekStart, onSele
           {week.map((day, column) => {
             if (day === null) return <View key={column} style={styles.cell} />;
             const selected = day === value;
-            const blocked = clampDate(day, min, max) !== day || disabledDays.includes(weekday(day));
+            const blocked = isBlocked(day, min, max, disabledDays);
             return (
               <Pressable
                 key={column}
@@ -288,6 +352,6 @@ function Calendar({ start, value, min, max, disabledDays = [], weekStart, onSele
           })}
         </View>
       ))}
-    </View>
+    </>
   );
 }

@@ -61,8 +61,10 @@ describe('product', () => {
     expect(screen.getByText(/Polvilho azedo/)).toBeOnTheScreen();
     await press('Como funciona a entrega');
     expect(screen.getByText(/sete da manhã/)).toBeOnTheScreen();
+    // Without it, the modal of iOS turns the app to portrait.
+    expect(JSON.stringify(screen.toJSON())).toContain('"supportedOrientations":["portrait","portrait-upside-down","landscape"');
     await press('Entendi');
-    expect(screen.queryByText(/sete da manhã/)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(/sete da manhã/)).toBeNull());
     await press('Voltar');
     expect(screen.getByRole('heading', { name: 'Encomendas' })).toBeOnTheScreen();
   });
@@ -84,6 +86,12 @@ describe('order', () => {
     await press('Encomendar');
   }
 
+  async function choosePeriod() {
+    await press(/^Horário/);
+    await userEvent.press(screen.getByRole('radio', { name: 'Tarde, Das 14h às 17h' }));
+    expect(screen.getByRole('button', { name: /^Horário/ })).toHaveAccessibilityValue({ text: 'Tarde' });
+  }
+
   it('shows the messages of the Standard Schema, in the name of each field', async () => {
     await openForm();
     await press('Enviar pedido');
@@ -91,6 +99,17 @@ describe('order', () => {
     expect(screen.getByLabelText('Quem vai receber, obrigatório, inválido: Escreva o nome de quem vai receber.')).toBeOnTheScreen();
     expect(screen.getByLabelText(/^E-mail, obrigatório, inválido: Escreva um e-mail completo/)).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Dia da entrega, obrigatório, inválido: Escolha o dia da entrega\.$/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Horário, obrigatório, inválido: Escolha o horário da entrega\.$/ })).toBeOnTheScreen();
+  });
+
+  it('changes the quantity as one adjustable control, inside the limits', async () => {
+    await openForm();
+    const quantity = screen.getByRole('adjustable', { name: 'Quantidade' });
+    expect(quantity).toHaveAccessibilityValue({ text: '1' });
+    await fireEvent(quantity, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(quantity).toHaveAccessibilityValue({ text: '1' });
+    await fireEvent(quantity, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(quantity).toHaveAccessibilityValue({ text: '2' });
   });
 
   it('sends a valid order through the typed client and says its number', async () => {
@@ -103,6 +122,7 @@ describe('order', () => {
     await userEvent.press(days[0] as (typeof days)[number]);
     const field = screen.getByRole('button', { name: /^Dia da entrega/ });
     expect(field).toHaveAccessibilityValue({ text: /^\d{1,2} de \S+ de \d{4}$/ });
+    await choosePeriod();
     await press('Enviar pedido');
     await waitFor(() => expect(screen.getByText(/^Pedido 10\d\d feito$/)).toBeOnTheScreen());
     expect(screen.getByRole('heading', { name: 'Encomendas' })).toBeOnTheScreen();
@@ -121,6 +141,7 @@ describe('order', () => {
     await press(/^Dia da entrega/);
     await press('Próximo mês');
     await userEvent.press(screen.getAllByRole('button', { name: /^terça-feira, / })[0] as ReturnType<typeof screen.getByRole>);
+    await choosePeriod();
     await press('Enviar pedido');
     expect(await screen.findByText('Este produto está em falta')).toBeOnTheScreen();
   });
@@ -136,6 +157,15 @@ describe('search and appearance', () => {
     // The header, behind the sheet, has a button with the same name: the result is the last one.
     await userEvent.press(screen.getAllByRole('button', { name: 'Aparência' }).at(-1) as ReturnType<typeof screen.getByRole>);
     expect(screen.getByRole('heading', { name: 'Aparência' })).toBeOnTheScreen();
+  });
+
+  it('names each switch and says its state', async () => {
+    await openApp();
+    await press('Aparência');
+    const control = screen.getByRole('switch', { name: 'Fornada nova' });
+    expect(control).not.toBeChecked();
+    await userEvent.press(control);
+    expect(control).toBeChecked();
   });
 
   it('changes the scheme and the brand', async () => {

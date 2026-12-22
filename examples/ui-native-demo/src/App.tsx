@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, CommandPalette, ThemeProvider, ToastProvider, makeStyles, ptBRMessages, useTheme } from '@tupik/ui-native';
+import { svgIcons } from '@tupik/ui-native/icons';
 import type { Brand, CommandItem, SchemePreference, ViewRef } from '@tupik/ui-native';
 import { api } from './api/client';
 import type { Product } from './api/schema';
+import { money } from './format';
 import { Appearance } from './screens/Appearance';
 import type { AppearanceProps } from './screens/Appearance';
 import { Catalog } from './screens/Catalog';
@@ -29,7 +31,7 @@ function Themed() {
   const [scheme, setScheme] = useState<SchemePreference>('auto');
   const [brand, setBrand] = useState<Brand>('signal');
   return (
-    <ThemeProvider scheme={scheme} brand={brand} insets={insets} locale="pt-BR" messages={ptBRMessages}>
+    <ThemeProvider scheme={scheme} brand={brand} insets={insets} icons={svgIcons} locale="pt-BR" messages={ptBRMessages}>
       <ToastProvider>
         <Shell scheme={scheme} brand={brand} onScheme={setScheme} onBrand={setBrand} />
       </ToastProvider>
@@ -85,9 +87,16 @@ function Shell(appearance: AppearanceProps) {
   const products = state.status === 'ready' ? state.products : [];
   const commands = useMemo<CommandItem[]>(
     () => [
-      { value: 'catalog', label: 'Encomendas', group: 'Telas', keywords: 'início catálogo' },
-      { value: 'appearance', label: 'Aparência', group: 'Telas', keywords: 'tema escuro claro marca cor' },
-      ...products.map((product) => ({ value: product.id, label: product.name, group: 'Produtos', keywords: product.ingredients })),
+      { value: 'catalog', label: 'Encomendas', icon: 'home', group: 'Telas', keywords: 'início catálogo' },
+      { value: 'appearance', label: 'Aparência', icon: 'palette', group: 'Telas', keywords: 'tema escuro claro marca cor' },
+      ...products.map((product) => ({
+        value: product.id,
+        label: product.name,
+        description: money(product.priceCents),
+        icon: 'package' as const,
+        group: 'Produtos',
+        keywords: product.ingredients,
+      })),
     ],
     [products],
   );
@@ -103,8 +112,12 @@ function Shell(appearance: AppearanceProps) {
     <View style={styles.app}>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <View style={styles.header}>
-        {canGoBack ? <Button label="Voltar" variant="ghost" onPress={pop} /> : <Button label="Aparência" variant="ghost" onPress={() => push({ name: 'appearance' })} />}
-        <Button ref={searchButton} label="Buscar" variant="ghost" onPress={() => setSearching(true)} />
+        {canGoBack ? (
+          <Button label="Voltar" icon="arrow-left" variant="ghost" onPress={pop} />
+        ) : (
+          <Button label="Aparência" icon="palette" variant="ghost" onPress={() => push({ name: 'appearance' })} />
+        )}
+        <Button ref={searchButton} label="Buscar" icon="search" variant="ghost" onPress={() => setSearching(true)} />
       </View>
       {route.name === 'catalog' ? <Catalog state={state} onReload={() => void load()} onOpen={(product) => push({ name: 'product', product })} /> : null}
       {route.name === 'product' ? <ProductDetail product={route.product} onOrder={() => push({ name: 'order', product: route.product })} /> : null}
@@ -116,6 +129,7 @@ function Shell(appearance: AppearanceProps) {
         title="Buscar"
         searchLabel="Tela ou produto"
         items={commands}
+        {...(state.status === 'loading' ? { loadingText: 'Carregando os produtos…' } : {})}
         onSelect={run}
         returnFocusRef={searchButton}
       />

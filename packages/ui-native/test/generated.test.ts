@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/generate.mjs';
@@ -71,9 +71,21 @@ describe('manifest', () => {
 describe('package', () => {
   const pkg = JSON.parse(read('package.json')) as Record<string, unknown>;
 
-  it('has no runtime dependency: React and React Native are peers', () => {
+  it('has no runtime dependency: React and React Native are peers, and the one of the icons is optional', () => {
     expect(pkg['dependencies']).toBeUndefined();
-    expect(Object.keys(pkg['peerDependencies'] as object).sort()).toEqual(['react', 'react-native']);
+    expect(Object.keys(pkg['peerDependencies'] as object).sort()).toEqual(['react', 'react-native', 'react-native-svg']);
+    expect(pkg['peerDependenciesMeta']).toEqual({ 'react-native-svg': { optional: true } });
+  });
+
+  it('only src/icons.tsx, a subpath, imports react-native-svg and the drawings', () => {
+    const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+    const importers = files.filter((file) => existsSync(new URL(`../${file}`, import.meta.url)) && /from '(react-native-svg|.*icon-paths\.js)'/.test(read(file)));
+    expect(importers).toEqual(['src/icons.tsx']);
+  });
+
+  it('writes no colour in the components: they all come from the theme', () => {
+    const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src/components'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+    for (const file of files) if (existsSync(new URL(`../${file}`, import.meta.url))) expect(read(file), file).not.toMatch(/['"`]#[\da-f]{3,8}['"`]|rgba?\(|hsla?\(/i);
   });
 
   it('AGENTS.md mentions every component', async () => {

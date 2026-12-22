@@ -1,11 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, View } from 'react-native';
 import { TOUCH_TARGET, announce } from '../a11y.js';
+import type { ViewRef } from '../a11y.js';
+import { usePresence } from '../animation.js';
+import { useKeyboardOverlap } from '../keyboard.js';
 import { makeStyles, useTheme } from '../theme.js';
-import { GlyphButton } from './GlyphButton.js';
+import { IconButton } from './IconButton.js';
+import { StatusIcon } from './StatusIcon.js';
 import { Text } from './Text.js';
-import { STATUS_MARK } from './tones.js';
 import type { StatusTone } from './tones.js';
 
 export interface ToastOptions {
@@ -30,20 +33,32 @@ export interface ToastApi {
 
 interface ToastEntry extends ToastOptions {
   id: number;
+  /** On its way out: still drawn, no longer counted. */
+  leaving: boolean;
 }
 
-/** Toasts on screen at the same time: a new one pushes the oldest out. */
+/** Toasts on screen at the same time. */
 const MAX_TOASTS = 3;
+
+/** One toast too many makes the oldest leave, and one with an action only when every other has one: it may be the undo. */
+function makeRoom(toasts: readonly ToastEntry[]): readonly ToastEntry[] {
+  const staying = toasts.filter((toast) => !toast.leaving);
+  if (staying.length <= MAX_TOASTS) return toasts;
+  const older = staying.slice(0, -1);
+  const out = older.find((toast) => toast.action === undefined) ?? older[0];
+  return toasts.map((toast) => (toast === out ? { ...toast, leaving: true } : toast));
+}
+
 const DEFAULT_DURATION = 5000;
 
 const ToastContext = createContext<ToastApi | undefined>(undefined);
 
 const useStyles = makeStyles(({ colors, space, radius, shadows, insets }) => ({
+  screen: { flex: 1 },
   region: {
     position: 'absolute',
     left: insets.left + space[4],
     right: insets.right + space[4],
-    bottom: insets.bottom + space[4],
     alignItems: 'center',
     gap: space[2],
   },
@@ -57,7 +72,8 @@ const useStyles = makeStyles(({ colors, space, radius, shadows, insets }) => ({
     borderRadius: radius.lg,
     boxShadow: shadows.lg,
   },
-  mark: { paddingTop: space[3] },
+  leaving: { pointerEvents: 'none' },
+  mark: { marginTop: space[3] },
   body: { flex: 1, paddingVertical: space[3], gap: space['0.5'] },
   action: { alignSelf: 'flex-start', minHeight: TOUCH_TARGET, justifyContent: 'center', marginBottom: -space[2] },
   actionText: { textDecorationLine: 'underline' },
@@ -71,15 +87,21 @@ export interface ToastProviderProps {
 /** Holds the region where toasts appear. Put it inside `ThemeProvider`, around the screens. */
 export function ToastProvider({ children }: ToastProviderProps): ReactNode {
   const styles = useStyles();
+  const { insets, space } = useTheme();
+  const screenRef = useRef<ViewRef>(null);
+  const keyboard = useKeyboardOverlap(screenRef);
   const [toasts, setToasts] = useState<readonly ToastEntry[]>([]);
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => {
+    setToasts((current) => current.map((toast) => (toast.id === id ? { ...toast, leaving: true } : toast)));
+  }, []);
+  const remove = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
   const show = useCallback((options: ToastOptions) => {
     const id = nextId.current++;
-    setToasts((current) => [...current, { ...options, id }].slice(-MAX_TOASTS));
+    setToasts((current) => makeRoom([...current, { ...options, id, leaving: false }]));
     announce(options.description === undefined ? options.title : `${options.title}. ${options.description}`);
     return id;
   }, []);
@@ -87,12 +109,17 @@ export function ToastProvider({ children }: ToastProviderProps): ReactNode {
 
   return (
     <ToastContext.Provider value={api}>
-      <View style={{ flex: 1 }}>
+      <View ref={screenRef} style={styles.screen}>
         {children}
         {/* Always mounted: a live region that appears with its content is not announced. */}
-        <View role="status" aria-live="polite" pointerEvents="box-none" style={styles.region}>
+        <View
+          role="status"
+          aria-live="polite"
+          pointerEvents="box-none"
+          style={[styles.region, { bottom: Math.max(insets.bottom, keyboard) + space[4] }]}
+        >
           {toasts.map((toast) => (
-            <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} />
+            <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} onLeft={remove} />
           ))}
         </View>
       </View>
@@ -100,24 +127,23 @@ export function ToastProvider({ children }: ToastProviderProps): ReactNode {
   );
 }
 
-function ToastCard({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: number) => void }): ReactNode {
+interface ToastCardProps {
+  toast: ToastEntry;
+  onDismiss: (id: number) => void;
+  /** The exit ended. */
+  onLeft: (id: number) => void;
+}
+
+function ToastCard({ toast, onDismiss, onLeft }: ToastCardProps): ReactNode {
   const styles = useStyles();
-  const { colors, messages, motion } = useTheme();
-  const { id, title, description, tone = 'success', action, duration = DEFAULT_DURATION } = toast;
-  const [opacity] = useState(() => new Animated.Value(motion.reduced ? 1 : 0));
-  const { duration: fade, easeOut } = motion;
+  const { colors, messages } = useTheme();
+  const { id, leaving, title, description, tone = 'success', action, duration = DEFAULT_DURATION } = toast;
+  const { mounted, progress } = usePresence(!leaving);
   const persistent = action !== undefined;
 
   useEffect(() => {
-    const animation = Animated.timing(opacity, {
-      toValue: 1,
-      duration: fade,
-      easing: Easing.bezier(...easeOut),
-      useNativeDriver: Platform.OS !== 'web',
-    });
-    animation.start();
-    return () => animation.stop();
-  }, [opacity, fade, easeOut]);
+    if (!mounted) onLeft(id);
+  }, [mounted, onLeft, id]);
 
   useEffect(() => {
     if (persistent) return undefined;
@@ -133,10 +159,14 @@ function ToastCard({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: nu
   }, [persistent, duration, id, onDismiss]);
 
   return (
-    <Animated.View style={[styles.toast, { opacity }]}>
-      <Text aria-hidden variant="small" weight="bold" tone="inverse" style={styles.mark}>
-        {STATUS_MARK[tone]}
-      </Text>
+    <Animated.View
+      style={[
+        styles.toast,
+        leaving && styles.leaving,
+        { opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
+      ]}
+    >
+      <StatusIcon tone={tone} color={colors.onInverse} style={styles.mark} />
       <View style={styles.body}>
         <Text variant="small" weight="semibold" tone="inverse">
           {title}
@@ -162,7 +192,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: nu
           </Pressable>
         )}
       </View>
-      <GlyphButton label={messages.close} glyph="×" color={colors.onInverse} onPress={() => onDismiss(id)} />
+      <IconButton label={messages.close} icon="x" color={colors.onInverse} onPress={() => onDismiss(id)} />
     </Animated.View>
   );
 }

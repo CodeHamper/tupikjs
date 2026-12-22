@@ -46,4 +46,11 @@ describe('dates', () => {
     expect(formatDate('2026-12-22', 'en-US', { dateStyle: 'long' })).toBe('2026-12-22');
     vi.unstubAllGlobals();
   });
+
+  it('builds one formatter for each locale and format', () => {
+    const build = vi.spyOn(Intl, 'DateTimeFormat');
+    const texts = ['2026-12-22', '2026-12-23', '2026-12-22'].map((day) => formatDate(day, 'en-GB', { day: 'numeric', month: 'long' }));
+    expect(texts).toEqual(['22 December', '23 December', '22 December']);
+    expect(build).toHaveBeenCalledOnce();
+  });
 });

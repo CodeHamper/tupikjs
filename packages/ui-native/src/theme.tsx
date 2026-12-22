@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
+import type { IconRenderer } from './icon.js';
 import { enMessages } from './messages.js';
 import type { Messages } from './messages.js';
 import { useReduceMotion } from './motion.js';
@@ -43,6 +44,8 @@ export interface Theme {
   };
   fonts: ThemeFonts;
   insets: ThemeInsets;
+  /** Draws the icons. Without it, the components use a text mark for the few icons of their own. */
+  icons: IconRenderer | undefined;
   /** BCP 47 tag used to format dates. */
   locale: string;
   messages: Messages;
@@ -60,6 +63,11 @@ export interface ThemeProviderProps {
   fonts?: Partial<ThemeFonts>;
   /** Safe area of the screen. Pass the value of your safe-area library; sheets and toasts keep out of it. */
   insets?: Partial<ThemeInsets>;
+  /**
+   * Draws the icons: `svgIcons` of `@tupik/ui-native/icons`, which needs `react-native-svg`. Without it, the components
+   * use a text mark for the few icons of their own.
+   */
+  icons?: IconRenderer;
   /** BCP 47 tag used to format dates. */
   locale?: string;
   /** Text the components write by themselves. */
@@ -78,6 +86,7 @@ export function ThemeProvider({
   colors,
   fonts,
   insets,
+  icons,
   locale = 'en-US',
   messages,
 }: ThemeProviderProps): ReactNode {
@@ -105,10 +114,11 @@ export function ThemeProvider({
       motion: { ...motion, reduced },
       fonts: { sans, display, mono },
       insets: { top, right, bottom, left },
+      icons,
       locale,
       messages: strings,
     }),
-    [scheme, brand, palette, reduced, sans, display, mono, top, right, bottom, left, locale, strings],
+    [scheme, brand, palette, reduced, sans, display, mono, top, right, bottom, left, icons, locale, strings],
   );
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }

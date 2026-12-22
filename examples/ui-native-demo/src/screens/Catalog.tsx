@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Alert, Badge, Card, Skeleton, Tabs, Text, makeStyles } from '@tupik/ui-native';
+import { Badge, Card, EmptyState, Screen, Skeleton, Tabs, Text, makeStyles } from '@tupik/ui-native';
 import type { Product } from '../api/schema';
 import { money } from '../format';
-import { Screen } from './Screen';
 
 export type ProductsState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; products: readonly Product[] };
 
@@ -28,7 +27,7 @@ export function Catalog({ state, onReload, onOpen }: CatalogProps) {
   const styles = useStyles();
   const [filter, setFilter] = useState<Filter>('todos');
   return (
-    <Screen>
+    <Screen onRefresh={onReload}>
       <Text variant="display">Encomendas</Text>
       <Tabs label="Tipo de produto" items={FILTERS} value={filter} onChange={setFilter} variant="segmented">
         {state.status === 'loading' ? (
@@ -40,14 +39,13 @@ export function Catalog({ state, onReload, onOpen }: CatalogProps) {
             ))}
           </View>
         ) : state.status === 'failed' ? (
-          <Alert
+          <EmptyState
             tone="danger"
-            live="assertive"
+            icon="wifi"
             title="Os produtos não carregaram."
-            action={{ label: 'Tentar de novo', onPress: onReload }}
-          >
-            Confira a conexão com a internet.
-          </Alert>
+            description="Confira a conexão com a internet."
+            action={{ label: 'Tentar de novo', onPress: onReload, icon: 'refresh' }}
+          />
         ) : (
           <ProductList products={state.products.filter((product) => filter === 'todos' || product.category === filter)} onOpen={onOpen} />
         )}
@@ -58,7 +56,9 @@ export function Catalog({ state, onReload, onOpen }: CatalogProps) {
 
 function ProductList({ products, onOpen }: { products: readonly Product[]; onOpen: (product: Product) => void }) {
   const styles = useStyles();
-  if (products.length === 0) return <Text tone="muted">Nenhum produto deste tipo hoje.</Text>;
+  if (products.length === 0) {
+    return <EmptyState icon="package" title="Nenhum produto deste tipo hoje." description="A próxima fornada sai às cinco da manhã." />;
+  }
   return (
     <View style={styles.list}>
       {products.map((product) => {
@@ -68,7 +68,7 @@ function ProductList({ products, onOpen }: { products: readonly Product[]; onOpe
             key={product.id}
             title={product.name}
             description={price}
-            trailing={product.available ? null : <Badge label="Em falta" tone="warning" />}
+            trailing={product.available ? null : <Badge label="Em falta" tone="warning" icon="clock" />}
             accessibilityLabel={`${product.name}, ${price}${product.available ? '' : ', em falta'}`}
             onPress={() => onOpen(product)}
           />
