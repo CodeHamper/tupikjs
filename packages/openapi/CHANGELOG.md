@@ -1,5 +1,60 @@
 # @tupik/openapi
 
+## 1.11.0
+
+### Minor Changes
+
+- ffc0d09: `acceptAudit(rule, reason, scope?)` accepts a finding for part of a route's data only. `scope` takes `classes`
+  (`'pii'`, `'health'`) and `fields` (the paths the report shows, such as `body.email` or
+  `response.200.profile.diagnosis`), and a field is covered when it matches every dimension given:
+  
+  ```ts
+  tags: [acceptAudit('public-sensitive-data', 'sign-up needs the e-mail', { classes: ['pii'], fields: ['body.email'] })]
+  ```
+  
+  When the route later gains a field outside the scope, the finding reopens at its original severity and the message names
+  the field the acceptance does not cover. Scopes apply to `public-sensitive-data`, `sensitive-data` and
+  `sensitive-data-in-query`; `acceptAudit` throws for a scope on another rule. The scope is part of the route tag, so the
+  JSON report has an `acceptedScope` field, the text report prints `accepted: <reason> (scope: ...)`, and SARIF puts the
+  scope in the suppression justification.
+  
+  The unscoped form is unchanged: `acceptAudit(rule, reason)` still covers the whole finding, including fields added
+  later. Use a scope for `pii` and `health` findings.
+- ffc0d09: The audit has two new rules, both warnings, so `tupik audit`, `tupik scan` and `auditApp` report more findings than before.
+  
+  - `idempotency-without-principal` (warning): an authenticated route whose `idempotency()` has no `principal` shares
+    replayed responses between callers that send the same key. On a public route the finding is a note, because anyone can
+    call that route anyway. `principal: false` states the decision and clears the finding; `acceptAudit` accepts it too.
+  - `response-not-shaped` (warning): a declared response status whose schema has no field list is sent as is by the core
+    (undeclared fields are not removed). `classify(schema, classes, { fields })`, a JSON Schema with properties, or a
+    `schemaConverter` given to the audit clears it. A route that declares no response schema at all is a note, because the
+    audit cannot tell whether its handler returns data.
+  
+  Upgrade note: a CI step that runs `tupik audit --fail-on warning` or `tupik scan --fail-on warning` can start to fail on
+  these warnings. Either give the fields a shape, state the decision with `principal: false` or `acceptAudit`, or lower the
+  gate to `error`. Responses that carry no body (1xx, 204, 205, 304) are not checked.
+- ffc0d09: The contract snapshot now records what the JSON Schema of each slot says: property paths, required fields and enum
+  values, for `body`, `query`, `params`, `headers` and each declared response status. Nested objects, array items and
+  local `$ref`s are followed, and recursive references are expanded once per branch. Snapshots are version 2; version 1
+  baselines still work, and a fact that a baseline does not record is not compared.
+  
+  `tupik-contract check` and `tupik scan --baseline` classify each direction. On the request side a new required field
+  or a removed enum value is `breaking`; on the response side a removed field is `breaking`, and a new enum value is a
+  warning. Three changes that used to pass silently are now breaking: a new required query parameter, a narrowed request
+  enum and an optional nested field that becomes required.
+  
+  Upgrade note: the new facts appear once a baseline is regenerated (`tupik-contract snapshot`). Regenerate it in the same
+  change that adds the new schema constraints, so the review shows them.
+
+### Patch Changes
+
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/core@1.11.0
+
 ## 1.10.0
 
 ### Minor Changes

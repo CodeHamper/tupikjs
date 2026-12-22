@@ -1,5 +1,18 @@
 # @tupik/client
 
+## 1.11.0
+
+### Patch Changes
+
+- ffc0d09: A route param without a value stops the call before any request is sent. Previously a route called without `params` (`client.get('/users/:id')`) sent the literal `/users/:id`, and `null` or `''` produced an empty segment. Now `undefined`, `null` and `''` (plain or wildcard params) throw `Missing route param: <name> (<METHOD> <path>): <reason>`, naming the param, the method and the route. The `Missing route param` prefix of the earlier message is kept.
+- ffc0d09: WebSocket reconnects back off for an accept-then-close server. The attempt count used to start over on every `open`, so a server that accepted and closed at once got a reconnect every `baseDelayMs` (500 ms by default) forever. Now the count starts over only after the connection has stayed open for 5 s; until then each attempt doubles the delay up to `maxDelayMs`, and `maxAttempts` counts those attempts too. Options and defaults are unchanged.
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+- Updated dependencies [ffc0d09]
+  - @tupik/core@1.11.0
+
 ## 1.10.0
 
 ### Patch Changes

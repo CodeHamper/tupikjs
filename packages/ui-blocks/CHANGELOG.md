@@ -1,5 +1,11 @@
 # @tupik/ui-blocks
 
+## 0.5.0
+
+### Patch Changes
+
+- ffc0d09: Subtle text on the inverse surfaces (hero, banners, footers, the call-to-action band) is 60% of the inverse text colour instead of 55%. In the dark theme the 55% value gave 4.35:1 for captions, under the 4.5:1 for text; 60% gives 5.2:1.
+
 ## 0.4.0
 
 No changes in this release.
