@@ -103,6 +103,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/mcp`](packages/mcp) | MCP server from the app, with the same access rules |
 | [`@tupik/pages`](packages/pages) | Preact SSR and islands on Tupik routes; loaders cut to their declared props, secret fields never reach the HTML (`0.x`) |
 | [`@tupik/ui`](packages/ui), [`@tupik/ui-motion`](packages/ui-motion), [`@tupik/ui-charts`](packages/ui-charts), [`@tupik/ui-icons`](packages/ui-icons), [`@tupik/ui-blocks`](packages/ui-blocks) | Zero-dependency CSS components with design tokens, light and dark themes; motion, charts, icons and blocks as add-ons (`0.x`) |
+| [`@tupik/ui-native`](packages/ui-native) | The same tokens and themes for React Native and Expo, with accessible components and no runtime dependencies (`0.x`) |
 | [`create-tupik`](packages/create-tupik) | Project scaffold with `AGENTS.md`, `llms.txt` and the skill |
 
 ## Pages and UI

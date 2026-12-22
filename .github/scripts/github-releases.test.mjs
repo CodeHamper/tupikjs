@@ -123,6 +123,26 @@ test('planRelease is idempotent and anchors on pages or UI when core is already 
   assert.equal(coveredLines([{ body: '<!-- tupik-release:core@1.7.0 -->' }, { body: null }]).has('core@1.7.0'), true);
 });
 
+test('@tupik/ui-native is a line of its own once it has a version, and is left out before that', () => {
+  const at = (version) => [...packages, { name: '@tupik/ui-native', version, dir: 'ui-native' }];
+  assert.deepEqual(groupPackages(at('0.0.0')).map((line) => line.key), ['core', 'pages', 'ui']);
+  assert.deepEqual(groupPackages(at('0.1.0')).map((line) => line.tag), [
+    '@tupik/core@1.7.0',
+    '@tupik/pages@0.8.0',
+    '@tupik/ui@0.2.0',
+    '@tupik/ui-native@0.1.0',
+  ]);
+  const plan = planRelease({
+    packages: at('0.1.0'),
+    releases: [{ body: '<!-- tupik-release:core@1.7.0 pages@0.8.0 ui@0.2.0 -->' }],
+    readChangelog,
+  });
+  assert.equal(plan.tag, '@tupik/ui-native@0.1.0');
+  assert.equal(plan.name, 'Tupik UI Native 0.1.0');
+  assert.deepEqual(plan.lines, ['ui-native@0.1.0']);
+  assert.equal(planRelease({ packages: at('0.1.0'), releases: [], readChangelog }).name, 'Tupik 1.7.0 · Pages 0.8.0 · UI 0.2.0 · UI Native 0.1.0');
+});
+
 test('runRelease lists releases, creates the missing train and is idempotent on a rerun', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tupik-releases-'));
   try {
