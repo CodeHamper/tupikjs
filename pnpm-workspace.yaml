@@ -2,4 +2,12 @@ packages:
   - 'packages/*'
   - 'apps/*'
   - 'examples/*'
+  # The Expo demo has its own lockfile: its toolchain (about 700 packages) stays out of every install of the monorepo.
+  - '!examples/ui-native-demo'
   - 'benchmarks'
+# @types/react comes in with ui-native only. Hoisted, it would also reach packages that do not declare it (satori, used by
+# the site) and change their types.
+hoistPattern:
+  - '*'
+  - '!@types/react'
+  - '!@types/react-dom'

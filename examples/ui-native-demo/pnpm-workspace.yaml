@@ -1,0 +1,7 @@
+# The demo is a project of its own, outside the workspace of the monorepo: Expo and its toolchain (about 700 packages)
+# are installed only by who runs it. The @tupik/* packages are links to ../../packages, so build them first.
+packages:
+  - '.'
+ignoredBuiltDependencies:
+  - esbuild
+  - '@parcel/watcher'

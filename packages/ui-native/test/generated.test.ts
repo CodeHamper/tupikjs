@@ -1,0 +1,84 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { staleFiles } from '../scripts/generate.mjs';
+import { buildManifest } from '../scripts/manifest.mjs';
+import type { Manifest } from '../scripts/manifest.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+describe('generated files', () => {
+  // The program of the type checker takes a few seconds on a cold machine.
+  it('src/generated/tokens.ts and the props of the README are up to date', async () => {
+    expect(await staleFiles(), 'run `pnpm --filter @tupik/ui-native generate`').toEqual([]);
+  }, 60_000);
+});
+
+describe('manifest', () => {
+  let manifest: Manifest;
+  beforeAll(async () => {
+    manifest = await buildManifest();
+  }, 60_000);
+
+  it('describes every component with props, contract and an example that uses it', () => {
+    expect(manifest.components.length).toBeGreaterThanOrEqual(12);
+    for (const component of manifest.components) {
+      for (const text of [component.summary, component.use, component.avoid]) expect(text.length).toBeGreaterThan(20);
+      expect(component.accessibility.length).toBeGreaterThan(0);
+      expect(component.props.length).toBeGreaterThan(0);
+      expect(component.example).toMatch(component.name === 'ToastProvider' ? /useToast/ : new RegExp(`<${component.name}\\b`));
+    }
+  });
+
+  it('writes only props that exist in the examples', () => {
+    for (const component of manifest.components) {
+      if (component.name === 'ToastProvider') continue;
+      const tag = component.example.slice(component.example.indexOf(`<${component.name}`));
+      const required = component.props.filter((prop) => prop.required && prop.name !== 'children');
+      for (const prop of required) expect(tag, `${component.name}.${prop.name}`).toMatch(new RegExp(`\\s${prop.name}[=\\s]`));
+    }
+  });
+
+  it('reads types, defaults and accepted values from the source', () => {
+    const button = manifest.components.find((component) => component.name === 'Button');
+    expect(button?.props.find((prop) => prop.name === 'variant')).toEqual({
+      name: 'variant',
+      type: 'ButtonVariant',
+      required: false,
+      default: "'outline'",
+      description: expect.stringContaining('primary') as string,
+    });
+    expect(manifest.values['ButtonVariant']).toEqual(['outline', 'primary', 'secondary', 'ghost', 'danger']);
+    expect(manifest.components.find((component) => component.name === 'Input')?.inherits).toBe('TextInputProps');
+  });
+
+  it('names classes of @tupik/ui that exist', () => {
+    const css = execFileSync('git', ['ls-files', '../ui/src/components/*.css'], { cwd: root, encoding: 'utf8' })
+      .trim()
+      .split('\n')
+      .map((file) => read(file))
+      .join('\n');
+    for (const component of manifest.components) {
+      if (component.name === 'Text') continue; // the type classes live in @tupik/ui-blocks
+      for (const name of (component.web ?? '').split(' ').filter(Boolean)) expect(css, `.${name}`).toMatch(new RegExp(`\\.${name}\\b`));
+    }
+  });
+});
+
+describe('package', () => {
+  const pkg = JSON.parse(read('package.json')) as Record<string, unknown>;
+
+  it('has no runtime dependency: React and React Native are peers', () => {
+    expect(pkg['dependencies']).toBeUndefined();
+    expect(Object.keys(pkg['peerDependencies'] as object).sort()).toEqual(['react', 'react-native']);
+  });
+
+  it('AGENTS.md mentions every component', async () => {
+    const { components } = await import('../specs/components.mjs');
+    const agents = read('AGENTS.md');
+    for (const { name } of components) expect(agents, name).toContain(`\`${name}\``);
+  });
+});

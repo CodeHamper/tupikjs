@@ -211,6 +211,38 @@ jobs:
       - name: Examples check
         run: pnpm --filter "./examples/*" check
 
+  ui-native-demo:
+    # The Expo demo of @tupik/ui-native, outside the workspace (own lockfile): types, tests on the JavaScript of React
+    # Native and the web, Android and iOS bundles. No native build. Not a required check on branch protection.
+    name: ui-native-demo
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            examples/ui-native-demo/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # The demo links the built dist of these packages.
+      - run: pnpm exec turbo run build --filter=@tupik/ui-native --filter=@tupik/client --filter=@tupik/node --filter=@tupik/middleware --filter=@tupik/schema
+      - run: pnpm install --frozen-lockfile
+        working-directory: examples/ui-native-demo
+      - run: pnpm check
+        working-directory: examples/ui-native-demo
+      - run: pnpm bundle
+        working-directory: examples/ui-native-demo
+
   templates:
     # Each template is a standalone npm project: this job proves it installs and builds without the workspace.
     # Not a required check on branch protection.

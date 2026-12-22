@@ -14,6 +14,12 @@ Each folder is a small, complete app and a private package of this workspace. Ev
 | [`mcp-server`](./mcp-server) | Node.js | Routes as MCP tools: access applies, `pii` and `health` never reach the model |
 | [`pages-preact`](./pages-preact) | Node.js or Workers (Vite) | Server-rendered pages with `@tupik/pages`: file routes, `access`, `secret` fields cut before render, a form action, an island, styled with `@tupik/ui` |
 
+Outside the workspace, with its own lockfile and instructions:
+
+| Example | Runtime | Shows |
+| --- | --- | --- |
+| [`ui-native-demo`](./ui-native-demo) | Expo (iOS, Android, web) | `@tupik/ui-native`: catalog, form validated by the same Standard Schema as the API, sheet, search, themes |
+
 ```bash
 pnpm install
 pnpm exec turbo run build --filter="./packages/*"   # the examples import the built packages

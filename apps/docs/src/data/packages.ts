@@ -30,8 +30,11 @@ export interface PublicPackage {
   version: string;
 }
 
+/** Versão de um pacote que ainda não saiu no npm (a mesma regra de .github/scripts/publish.mjs): o site não o anuncia. */
+const UNRELEASED = '0.0.0';
+
 export const publicPackages: readonly PublicPackage[] = Object.values(manifests)
-  .filter((manifest) => manifest.private !== true)
+  .filter((manifest) => manifest.private !== true && manifest.version !== UNRELEASED)
   .map(({ name, version }) => ({ name, version }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
