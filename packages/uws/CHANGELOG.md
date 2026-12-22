@@ -1,5 +1,15 @@
 # @tupik/uws
 
+## 1.12.1
+
+### Patch Changes
+
+- 3339eea: The measurements in the READMEs were taken again and name the version, the commit, the machine and the command that
+  produced them. `@tupik/uws` against `@tupik/node` comes from `pnpm bench:drivers`, and the Argon2id cost on Node.js from
+  `pnpm bench:password`, both in the repository. No code changed.
+- @tupik/core@1.12.1
+  - @tupik/node@1.12.1
+
 ## 1.12.0
 
 ### Patch Changes
