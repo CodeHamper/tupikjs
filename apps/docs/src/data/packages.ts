@@ -30,20 +30,27 @@ export interface PublicPackage {
   version: string;
 }
 
-/** Versão de um pacote que ainda não saiu no npm (a mesma regra de .github/scripts/publish.mjs): o site não o anuncia. */
+/** Versão de um pacote que ainda não saiu no npm (a mesma regra de .github/scripts/publish.mjs). */
 const UNRELEASED = '0.0.0';
 
-export const publicPackages: readonly PublicPackage[] = Object.values(manifests)
-  .filter((manifest) => manifest.private !== true && manifest.version !== UNRELEASED)
+const repositoryPackages: readonly PublicPackage[] = Object.values(manifests)
+  .filter((manifest) => manifest.private !== true)
   .map(({ name, version }) => ({ name, version }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** Versão de um pacote público do repositório (o selo "no npm" das landings). */
+/** Os pacotes que já estão no npm: as contagens e as métricas do site só falam destes. */
+export const publicPackages: readonly PublicPackage[] = repositoryPackages.filter((pkg) => pkg.version !== UNRELEASED);
+
+/** Versão de um pacote público do repositório; `0.0.0` antes da primeira publicação (veja `isUnreleased`). */
 export function versionOf(name: string): string {
-  const found = publicPackages.find((pkg) => pkg.name === name);
+  const found = repositoryPackages.find((pkg) => pkg.name === name);
   if (found === undefined) throw new Error(`packages: ${name} is not a public package of the repository`);
   return found.version;
 }
 
 /** O pacote ainda não saiu da 0.0.0: as páginas dele mostram "prévia" até a primeira versão publicada. */
-export const isUnreleased = (name: string): boolean => versionOf(name) === '0.0.0';
+export const isUnreleased = (name: string): boolean => versionOf(name) === UNRELEASED;
+
+/** Selo curto de um pacote: `v1.2.3`, ou "prévia" antes da primeira publicação. */
+export const versionLabel = (name: string): Localized =>
+  isUnreleased(name) ? l('preview', 'prévia') : l(`v${versionOf(name)}`, `v${versionOf(name)}`);

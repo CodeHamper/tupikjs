@@ -2,6 +2,7 @@ import { PRODUCT_FAMILY_BY_GROUP } from '@site-data/families';
 import { catalogGroups } from '@site-data/package-pages/catalog';
 import { menuTexts } from '@site-data/package-pages/menu-text';
 import { l, type Localized } from '@site-data/i18n';
+import { publicPackages } from '@site-data/packages';
 import { Icon } from './Icon.js';
 import { T } from './T.js';
 import { NavMenu } from './NavMenu.js';
@@ -22,12 +23,13 @@ const PANEL_ID = 'packages-menu';
 /** Grupo com mais pacotes que isto ocupa duas colunas no painel, para o painel não ficar mais alto que a tela. */
 const WIDE_GROUP = 6;
 
-const PACKAGE_COUNT = catalogGroups.reduce((sum, group) => sum + group.items.length, 0);
+/** Só os que estão no npm: uma prévia aparece na lista, mas ainda não se instala. */
+const PACKAGE_COUNT = publicPackages.length;
 const COUNT_LABEL = l(`${PACKAGE_COUNT} packages, each installs on its own`, `${PACKAGE_COUNT} pacotes, cada um instala sozinho`);
 
 const current = (path: string | undefined, href: string) => (path === href ? 'page' : undefined);
 
-/** Item "Pacotes" do cabeçalho: um painel com uma coluna por grupo do catálogo e todo pacote publicado. */
+/** Item "Pacotes" do cabeçalho: um painel com uma coluna por grupo do catálogo e todo pacote com página. */
 export function PackagesMenu({ label, href, active, path }: PackagesMenuProps) {
   return (
     <NavMenu id={PANEL_ID} label={label} active={active}>
