@@ -48,7 +48,7 @@ export function withCodeBlocks(html: string): string {
   return html
     .replace(/<pre><code(?: class="language-([\w-]+)")?>/g, (_match, language: string | undefined) => {
       const header = language === undefined ? '' : `<div class="code-block-header"><span>${language}</span></div>`;
-      return `<div class="code-block">${header}<pre><code>`;
+      return `<div class="code-block">${header}<pre tabindex="0"><code>`;
     })
     .replace(/<\/code><\/pre>/g, '</code></pre></div>');
 }
