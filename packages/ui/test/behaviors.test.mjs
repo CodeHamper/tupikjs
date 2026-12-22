@@ -1419,3 +1419,171 @@ describe('ui.js: dica dispensada com Esc ([data-tooltip])', () => {
     expect(page.btn.hasAttribute('data-tooltip-hidden')).toBe(false);
   });
 });
+
+/** Elementos com estado aberto: <details> e <dialog> do harness. */
+class FakeOpenable extends FakeEl {
+  get open() {
+    return this.hasAttribute('open');
+  }
+  set open(v) {
+    if (v) this.setAttribute('open', '');
+    else this.removeAttribute('open');
+  }
+}
+class FakeDetails extends FakeOpenable {}
+class FakeDialog extends FakeOpenable {
+  constructor() {
+    super('dialog');
+  }
+  showModal() {
+    this.open = true;
+  }
+  close() {
+    this.open = false;
+  }
+  getBoundingClientRect() {
+    return { left: 100, right: 300, top: 100, bottom: 300 };
+  }
+}
+const OPENABLE = { HTMLDetailsElement: FakeDetails, HTMLDialogElement: FakeDialog };
+const adopt = (doc, node, attrs = {}) => {
+  node.ownerDocument = doc;
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+};
+
+describe('ui.js: combobox mostra a opção ativa', () => {
+  it('rola a lista até a opção que as setas ativaram', () => {
+    const { input, options, fireKey } = behaviorPage((document) => {
+      const box = el(document, 'div', { 'data-combobox': '' });
+      const field = el(document, 'input', { role: 'combobox' });
+      const list = el(document, 'div', { role: 'listbox' });
+      const all = ['Manaus', 'Recife'].map((name) => el(document, 'div', { role: 'option' }, name));
+      for (const option of all) {
+        option.scrolled = 0;
+        option.scrollIntoView = (how) => {
+          expect(how.block).toBe('nearest');
+          option.scrolled += 1;
+        };
+        list.appendChild(option);
+      }
+      box.appendChild(field);
+      box.appendChild(list);
+      document.body.appendChild(box);
+      return { input: field, options: all };
+    });
+    fireKey(input, 'ArrowDown');
+    fireKey(input, 'ArrowDown');
+    expect(options.map((option) => option.scrolled)).toEqual([1, 1]);
+  });
+});
+
+describe('ui.js: abas', () => {
+  const addTabs = (document, attrs = {}) => {
+    const list = el(document, 'div', { role: 'tablist', ...attrs });
+    const tabs = ['a', 'b', 'c'].map((id) => el(document, 'button', { role: 'tab', 'aria-controls': `p-${id}` }, id));
+    for (const tab of tabs) list.appendChild(tab);
+    document.body.appendChild(list);
+    for (const id of ['a', 'b', 'c']) document.body.appendChild(el(document, 'div', { role: 'tabpanel', id: `p-${id}` }));
+    return tabs;
+  };
+
+  it('responde às setas em abas inseridas depois do carregamento', () => {
+    const page = behaviorPage(() => ({}));
+    const [first, second, third] = addTabs(page.document);
+    first.focus();
+    fireAndExpect(page, first, 'ArrowRight', second);
+    expect(second.getAttribute('aria-selected')).toBe('true');
+    expect(page.document.getElementById('p-a').hidden).toBe(true);
+    expect(page.document.getElementById('p-b').hidden).toBe(false);
+    fireAndExpect(page, second, 'End', third);
+    fireAndExpect(page, third, 'ArrowRight', first);
+  });
+
+  it('usa as setas verticais com aria-orientation="vertical" e deixa as laterais em paz', () => {
+    const page = behaviorPage((document) => ({ tabs: addTabs(document, { 'aria-orientation': 'vertical' }) }));
+    const [first, second] = page.tabs;
+    first.focus();
+    fireAndExpect(page, first, 'ArrowDown', second);
+    expect(page.fireKey(second, 'ArrowRight').defaultPrevented).toBe(false);
+    expect(page.document.activeElement).toBe(second);
+  });
+
+  function fireAndExpect(page, from, key, to) {
+    expect(page.fireKey(from, key).defaultPrevented).toBe(true);
+    expect(page.document.activeElement).toBe(to);
+  }
+});
+
+describe('ui.js: modal e dropdown', () => {
+  const press = (page, target, x, y) => page.document.dispatch('pointerdown', { target, clientX: x, clientY: y });
+  const click = (page, target, x, y) => {
+    const e = { target, clientX: x, clientY: y, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    page.document.dispatch('click', e);
+    return e;
+  };
+  const modalPage = () =>
+    behaviorPage((document) => {
+      const dialog = adopt(document, new FakeDialog(), { class: 'modal', id: 'dlg' });
+      const field = el(document, 'input');
+      dialog.appendChild(field);
+      const link = el(document, 'a', { href: '/buscar', 'data-open': 'dlg' });
+      document.body.appendChild(dialog);
+      document.body.appendChild(link);
+      return { dialog, field, link };
+    }, OPENABLE);
+
+  it('fecha com um clique inteiro no fundo', () => {
+    const page = modalPage();
+    page.dialog.open = true;
+    press(page, page.dialog, 10, 10);
+    click(page, page.dialog, 10, 10);
+    expect(page.dialog.open).toBe(false);
+  });
+
+  it('não fecha quando a seleção de texto começa num campo e termina no fundo', () => {
+    const page = modalPage();
+    page.dialog.open = true;
+    press(page, page.field, 150, 150);
+    // O navegador manda o clique para o ancestral comum: o próprio dialog, com as coordenadas de fora.
+    click(page, page.dialog, 10, 10);
+    expect(page.dialog.open).toBe(true);
+  });
+
+  it('data-open num link abre o modal sem seguir o href', () => {
+    const page = modalPage();
+    expect(click(page, page.link, 0, 0).defaultPrevented).toBe(true);
+    expect(page.dialog.open).toBe(true);
+  });
+
+  const dropdownPage = () =>
+    behaviorPage((document) => {
+      const details = adopt(document, new FakeDetails('details'), { class: 'dropdown', open: '' });
+      const summary = el(document, 'summary');
+      const item = el(document, 'button', { class: 'menu-item' });
+      details.appendChild(summary);
+      details.appendChild(item);
+      const field = el(document, 'input');
+      document.body.appendChild(details);
+      document.body.appendChild(field);
+      return { details, summary, item, field };
+    }, OPENABLE);
+
+  it('Esc num dropdown aberto o fecha e não chega ao modal em volta', () => {
+    const page = dropdownPage();
+    page.item.focus();
+    expect(page.fireKey(page.item, 'Escape').defaultPrevented).toBe(true);
+    expect(page.details.open).toBe(false);
+    expect(page.document.activeElement).toBe(page.summary);
+    // Nada aberto: o Esc segue para o navegador.
+    expect(page.fireKey(page.item, 'Escape').defaultPrevented).toBe(false);
+  });
+
+  it('Esc com o foco em outro campo fecha o dropdown sem tirar o foco de lá', () => {
+    const page = dropdownPage();
+    page.field.focus();
+    page.fireKey(page.field, 'Escape');
+    expect(page.details.open).toBe(false);
+    expect(page.document.activeElement).toBe(page.field);
+  });
+});

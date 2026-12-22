@@ -54,20 +54,23 @@
   for (const list of doc.querySelectorAll('[role="tablist"]')) {
     const current = list.querySelector('[aria-selected="true"]') || list.querySelector('[role="tab"]');
     if (current instanceof HTMLElement) selectTab(current, false);
-    list.addEventListener('keydown', (e) => {
-      if (!(e instanceof KeyboardEvent)) return;
-      const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="tab"]')]);
-      const i = doc.activeElement instanceof HTMLElement ? tabs.indexOf(doc.activeElement) : -1;
-      if (i < 0) return;
-      /** @type {Record<string, number>} */
-      const moves = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
-      const next = moves[e.key];
-      if (next === undefined) return;
-      e.preventDefault();
-      const target = tabs[(next + tabs.length) % tabs.length];
-      if (target) selectTab(target, true);
-    });
   }
+  /** Setas, Home e End numa aba. Chamado pelo ouvinte do documento: vale também para abas inseridas depois. */
+  /** @param {KeyboardEvent} e @param {Element} tab */
+  const moveTab = (e, tab) => {
+    const list = tab.closest('[role="tablist"]');
+    if (!list) return;
+    const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="tab"]')]);
+    const i = tabs.findIndex((other) => other === tab);
+    const vertical = list.getAttribute('aria-orientation') === 'vertical';
+    /** @type {Record<string, number>} */
+    const moves = { [vertical ? 'ArrowDown' : 'ArrowRight']: i + 1, [vertical ? 'ArrowUp' : 'ArrowLeft']: i - 1, Home: 0, End: tabs.length - 1 };
+    const next = moves[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    if (target) selectTab(target, true);
+  };
 
   // Menu: [data-menu] com botão [data-menu-button] e painel [role="menu"].
   // Sem JS o painel fica visível e acionável; ao carregar, o ui.js o fecha.
@@ -214,6 +217,8 @@
       active.setAttribute('id', id);
     }
     input.setAttribute('aria-activedescendant', id);
+    // O foco não sai do input, então o navegador não rola a lista sozinho.
+    active.scrollIntoView?.({ block: 'nearest' });
   };
   /** @param {HTMLElement} container @param {HTMLElement} option */
   const selectComboOption = (container, option) => {
@@ -517,6 +522,19 @@
   doc.addEventListener('pointerout', restoreTooltip);
   doc.addEventListener('focusout', restoreTooltip);
 
+  /** O ponto caiu no fundo escuro de um modal, e não na caixa dele. */
+  /** @param {EventTarget | null} target @param {MouseEvent} e @returns {target is HTMLDialogElement} */
+  const onBackdrop = (target, e) => {
+    if (!(target instanceof HTMLDialogElement) || !target.classList.contains('modal')) return false;
+    const r = target.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  // Selecionar o texto de um campo e soltar fora da caixa também gera um clique no dialog: só conta o que começou no fundo.
+  let pressedBackdrop = false;
+  doc.addEventListener('pointerdown', (e) => {
+    pressedBackdrop = onBackdrop(e.target, e);
+  });
+
   doc.addEventListener('click', (e) => {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
@@ -536,17 +554,17 @@
     const opener = t.closest('[data-open]');
     const target = opener instanceof HTMLElement ? doc.getElementById(opener.dataset.open ?? '') : null;
     // Dialog já aberto: showModal() lança InvalidStateError (e um modal aberto volta sem efeito); só abre o fechado.
-    if (target instanceof HTMLDialogElement && !target.open) target.showModal();
+    if (target instanceof HTMLDialogElement) {
+      // Num link, o href é o caminho de quem não tem JavaScript.
+      if (opener?.closest('a')) e.preventDefault();
+      if (!target.open) target.showModal();
+    }
 
     const closer = t.closest('[data-close]');
     if (closer instanceof HTMLElement) closer.closest('dialog')?.close(closer.dataset.close || '');
 
     // Clique no fundo escuro fecha o modal.
-    if (t instanceof HTMLDialogElement && t.classList.contains('modal')) {
-      const r = t.getBoundingClientRect();
-      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-      if (!inside) t.close();
-    }
+    if (pressedBackdrop && onBackdrop(t, e)) t.close();
 
     const dismiss = t.closest('[data-dismiss]');
     if (dismiss) dismiss.closest('.alert, .toast, .banner, [data-dismissible]')?.remove();
@@ -637,6 +655,8 @@
       return;
     }
     if (t) {
+      const tab = t.closest('[role="tab"]');
+      if (tab) moveTab(e, tab);
       const lazyMenu = t.closest('[data-menu]');
       if (lazyMenu) initMenu(lazyMenu);
       const lazyCombo = t.closest('[data-combobox]');
@@ -757,7 +777,10 @@
     for (const d of doc.querySelectorAll('details.dropdown[open], details.navbar-mobile[open]')) {
       if (!(d instanceof HTMLDetailsElement)) continue;
       d.open = false;
-      d.querySelector('summary')?.focus();
+      // Este Esc já fechou algo: não fecha também o modal em volta.
+      e.preventDefault();
+      // O foco só volta ao botão se estava no menu; quem estava em outro campo continua nele.
+      if (d.contains(doc.activeElement) || doc.activeElement === doc.body) d.querySelector('summary')?.focus();
     }
   });
 
