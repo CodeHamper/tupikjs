@@ -207,7 +207,8 @@
    computado do palco): borda superior do palco, visível mesmo em demos sem
    primitivas de marca. Fica sob a borda inferior da barra (elementos distintos,
    sem dupla linha) e dentro do raio/clipe do .demo. */
-.demo-stage { border-top: 2px solid var(--tk-stage-primary, var(--tk-primary)); }
+/* A cor do texto é declarada aqui, e não herdada: a herança traz a cor já calculada no <body>, com o tema da página. */
+.demo-stage { color: var(--tk-fg); border-top: 2px solid var(--tk-stage-primary, var(--tk-primary)); }
 .demo-toolbar .select { border-color: var(--tk-stage-primary, var(--tk-border-strong)); }
 .demo-toolbar [data-stage-theme-toggle][aria-pressed='true'] {
   box-shadow: inset 0 -2px 0 var(--tk-stage-primary, var(--tk-primary));

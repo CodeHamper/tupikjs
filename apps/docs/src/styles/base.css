@@ -82,7 +82,7 @@ a:hover {
 
 ::selection {
   background: var(--tk-brand-800);
-  color: var(--tk-on-primary);
+  color: var(--on-brand-800);
 }
 
 code,
