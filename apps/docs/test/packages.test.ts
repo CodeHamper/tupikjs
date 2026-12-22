@@ -199,7 +199,53 @@ describe('@tupik/ui-native landing', () => {
     };
     expect(Object.keys(manifest.dependencies ?? {})).toEqual([]);
     expect(manifest.peerDependencies).toEqual({ react: '>=19.0.0', 'react-native': '>=0.81.0', 'react-native-svg': '>=15.0.0' });
-    // The page names two peers: the third is only for the icons, and an app without it installs with no warning.
+    // The page calls the third peer optional: it is only for the icons, and an app without it installs with no warning.
     expect(manifest.peerDependenciesMeta).toEqual({ 'react-native-svg': { optional: true } });
+  });
+
+  it('counts the components and the icons that the generated reference of the package has', () => {
+    const readme = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/README.md'), 'utf8');
+    const reference = readme.slice(readme.indexOf('<!-- props:start'), readme.indexOf('<!-- props:end'));
+    // `ThemeProvider` is the theme and `Accepted values` is a list: the manifest has neither among the components.
+    const components = [...reference.matchAll(/^### (\w+)$/gm)].map((match) => match[1]!).filter((name) => name !== 'ThemeProvider');
+    const count = String(components.length);
+    expect(landing.facts[0]!.value).toEqual({ en: count, pt: count });
+    expect(landing.description.en).toContain(`${count} accessible components`);
+    expect(landing.description.pt).toContain(`${count} componentes acessíveis`);
+    const icons = /`IconName` has (\d+) names/.exec(reference)![1]!;
+    const text = landing.benefits.items.find((item) => item.id === 'icons')!.text;
+    expect(text.en).toContain(`${icons} icons`);
+    expect(text.pt).toContain(`${icons} ícones`);
+  });
+
+  it('presents the icons, the motion and the parts of a screen in both languages', () => {
+    const source = readFileSync(resolve(REPO_ROOT, 'packages/ui-native/src/index.ts'), 'utf8');
+    const named = {
+      screens: ['Screen', 'ListItem', 'Avatar', 'Divider', 'ProgressBar', 'EmptyState', 'Sheet'],
+      fields: ['Select', 'Stepper', 'Checkbox', 'Switch', 'DateField', 'Input'],
+      icons: ['Icon'],
+      motion: ['usePresence', 'usePressScale'],
+    };
+    for (const [id, names] of Object.entries(named)) {
+      const { text } = landing.benefits.items.find((item) => item.id === id)!;
+      for (const name of names) {
+        expect(source, name).toMatch(new RegExp(`export \\{[^}]*\\b${name}\\b`));
+        expect(text.en, id).toContain(`\`${name}\``);
+        expect(text.pt, id).toContain(`\`${name}\``);
+      }
+    }
+  });
+
+  it('says that the icons of the sample need the optional peer', () => {
+    expect(landing.showcase.code).toContain("import { svgIcons } from '@tupik/ui-native/icons'");
+    expect(landing.showcase.code).toContain('icons={svgIcons}');
+    const warned = landing.showcase.points.filter(({ en, pt }) => [en, pt].every((text) => text.includes('npx expo install react-native-svg')));
+    expect(warned).toHaveLength(1);
+  });
+
+  it('names the same code in English and in Portuguese', () => {
+    const code = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1]!).sort();
+    const texts = [landing.lead, landing.tagline, ...landing.benefits.items.map((item) => item.text), ...landing.showcase.points];
+    for (const { en, pt } of texts) expect(code(pt), en).toEqual(code(en));
   });
 });
