@@ -3,6 +3,8 @@ import { diffContracts, snapshotContract } from './contract.js';
 import type { ContractAppLike, ContractChange, ContractSnapshot } from './contract.js';
 import { isRecord, jsonSchemaOf } from './schema-json.js';
 import type { SchemaConverter } from './schema-json.js';
+import { detectWeakenings } from './weakening.js';
+import type { ContractWeakening } from './weakening.js';
 
 export type AuditSeverity = 'error' | 'warning' | 'note';
 /** `none` never fails; otherwise the lowest severity that fails the run. */
@@ -19,7 +21,8 @@ export type AuditRuleId =
   | 'response-not-shaped'
   | 'public-route'
   | 'breaking-change'
-  | 'contract-warning';
+  | 'contract-warning'
+  | 'security-weakened';
 
 export interface AuditRule {
   readonly severity: AuditSeverity;
@@ -39,6 +42,7 @@ export const AUDIT_RULES: Readonly<Record<AuditRuleId, AuditRule>> = {
   'public-route': { severity: 'note', description: 'The route is public: anyone may call it.' },
   'breaking-change': { severity: 'error', description: 'The route contract changed in a way that breaks clients.' },
   'contract-warning': { severity: 'warning', description: 'The route contract changed in a way clients or reviewers should notice.' },
+  'security-weakened': { severity: 'warning', description: 'A protection the contract baseline had is weaker or gone: access rule, data class, request schema, response shaping or rate limit.' },
 };
 
 const SEVERITY_ORDER: readonly AuditSeverity[] = ['error', 'warning', 'note'];
@@ -182,7 +186,7 @@ export interface AuditReport {
 }
 
 export interface AuditOptions {
-  /** Previous contract snapshot: breaking changes are errors, contract warnings are warnings. */
+  /** Previous contract snapshot: breaking changes are errors, contract warnings and weaker protections are warnings. */
   readonly baseline?: ContractSnapshot;
   /** Tag a rate-limit middleware adds to `meta.tags`. Default `'rate-limited'`. */
   readonly rateLimitTag?: string;
@@ -388,6 +392,13 @@ function contractFinding(change: ContractChange): AuditFinding | undefined {
   return { rule, severity: AUDIT_RULES[rule].severity, method: change.method, path: change.path, message: `${change.kind}${detail}` };
 }
 
+const WEAKENING_ADVICE = 'restore it, or write the baseline again (tupik contract snapshot) if a reviewer agreed to the change';
+
+function weakeningFinding({ kind, method, path, detail }: ContractWeakening): AuditFinding {
+  const rule = 'security-weakened';
+  return { rule, severity: AUDIT_RULES[rule].severity, method, path, message: `${kind}${detail === undefined ? '' : ` (${detail})`}: ${WEAKENING_ADVICE}` };
+}
+
 interface RouteFinding extends AuditFinding {
   readonly order: number;
 }
@@ -439,9 +450,15 @@ export function auditApp(app: ContractAppLike, options: AuditOptions = {}): Audi
     }
   });
   if (options.baseline !== undefined) {
-    const current = options.schemaConverter === undefined ? snapshotContract(app) : snapshotContract(app, { schemaConverter: options.schemaConverter });
-    diffContracts(options.baseline, current).forEach((change, index) => {
-      const finding = contractFinding(change);
+    const current = snapshotContract(app, {
+      rateLimitTag: resolved.rateLimitTag,
+      ...(options.schemaConverter === undefined ? {} : { schemaConverter: options.schemaConverter }),
+    });
+    const contractFindings = [
+      ...diffContracts(options.baseline, current).map(contractFinding),
+      ...detectWeakenings(options.baseline, current).map(weakeningFinding),
+    ];
+    contractFindings.forEach((finding, index) => {
       if (finding !== undefined) findings.push({ ...finding, order: routes.length + index });
     });
   }
@@ -460,6 +477,11 @@ export function shouldFail(report: AuditReport, failOn: AuditFailOn): boolean {
   if (failOn === 'none') return false;
   const threshold = SEVERITY_ORDER.indexOf(failOn);
   return report.findings.some((finding) => SEVERITY_ORDER.indexOf(finding.severity) <= threshold);
+}
+
+/** Whether `report` has a `security-weakened` finding (`--fail-on-weakening`, whatever `--fail-on` says). */
+export function hasWeakenings(report: AuditReport): boolean {
+  return report.findings.some((finding) => finding.rule === 'security-weakened');
 }
 
 function plural(count: number, word: string): string {

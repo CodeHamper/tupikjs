@@ -1,4 +1,4 @@
-import { auditApp, AUDIT_RULES, auditToSarif, formatAuditText, shouldFail } from './audit.js';
+import { auditApp, AUDIT_RULES, auditToSarif, formatAuditText, hasWeakenings, shouldFail } from './audit.js';
 import type { AuditFailOn, AuditReport, AuditRuleId } from './audit.js';
 import { buildScanReport, formatScanText, parseLintResult, scanToSarif } from './scan.js';
 import type { ScanPreset } from './scan.js';
@@ -41,11 +41,12 @@ export const TUPIK_CLI_USAGE = [
   'Commands:',
   '  audit <module>      security report of the route metadata',
   '      [--format text|json|sarif] [--out <file>] [--fail-on error|warning|note|none]',
-  '      [--baseline <contract.json>] [--disable <rule,...>] [--rate-limit-tag <tag>]',
+  '      [--baseline <contract.json> [--fail-on-weakening]] [--disable <rule,...>] [--rate-limit-tag <tag>]',
   '  scan <module>       one security gate: audit + lint (security) + data map + contract baseline',
   '      [--format text|json|sarif] [--out <file>] [--fail-on error|warning|note|none]',
   '      [--preset recommended|security|strict] [--target <path>] [--lint-config <file>]',
-  '      [--baseline <contract.json>] [--data-map-config <file>] [--disable <rule,...>] [--rate-limit-tag <tag>]',
+  '      [--baseline <contract.json> [--fail-on-weakening]] [--data-map-config <file>]',
+  '      [--disable <rule,...>] [--rate-limit-tag <tag>]',
   '  data-map <module>   personal data map (LGPD/GDPR) as Markdown (+ JSON with --out)',
   '      [--config <file>] [--out <file.md>] [--format markdown|json] [--strict]',
   '  routes <module>     every route with its access rule, auth, sensitive data and tags',
@@ -57,8 +58,8 @@ export const TUPIK_CLI_USAGE = [
   '',
   '<module> must export a Tupik app as `default` or `app`.',
   `Audit rules: ${Object.keys(AUDIT_RULES).join(', ')}.`,
-  'Exit codes: 0 ok, 1 findings at --fail-on (audit) or missing legal basis with --strict (data-map),',
-  '2 usage, 3 error.',
+  'Exit codes: 0 ok, 1 findings at --fail-on, a protection weaker than the baseline with',
+  '--fail-on-weakening, or missing legal basis with --strict (data-map), 2 usage, 3 error.',
 ].join('\n');
 
 const VALUE_FLAGS = new Set([
@@ -87,6 +88,14 @@ function disabledRules(args: ParsedArgs): AuditRuleId[] {
   return rules as AuditRuleId[];
 }
 
+/** `--fail-on-weakening`, refused when it could never fire: without a baseline, or with its rule disabled. */
+function failsOnWeakening(args: ParsedArgs): boolean {
+  if (!args.options.has('fail-on-weakening')) return false;
+  if (optionalValue(args, 'baseline') === undefined) throw new UsageError('--fail-on-weakening needs --baseline <contract.json>');
+  if (disabledRules(args).includes('security-weakened')) throw new UsageError('--fail-on-weakening cannot be used with --disable security-weakened');
+  return true;
+}
+
 const AUDIT_FORMATS = {
   text: (report: AuditReport) => formatAuditText(report),
   json: (report: AuditReport) => JSON.stringify(report, null, 2),
@@ -102,6 +111,7 @@ const audit: CommandRunner = async (io, args) => {
   const moduleSpec = requireModule(args);
   const format = choiceValue(args, 'format', Object.keys(AUDIT_FORMATS) as (keyof typeof AUDIT_FORMATS)[], 'text');
   const failOn = choiceValue(args, 'fail-on', FAIL_ON, 'error');
+  const failOnWeakening = failsOnWeakening(args);
   const disable = disabledRules(args);
   const baselinePath = optionalValue(args, 'baseline');
   const rateLimitTag = optionalValue(args, 'rate-limit-tag');
@@ -119,7 +129,7 @@ const audit: CommandRunner = async (io, args) => {
     await writeOutput(io, out, `${output}\n`);
     io.stdout(`audit written: ${out} (${report.findings.length} findings in ${report.routes} routes)`);
   }
-  return shouldFail(report, failOn) ? 1 : 0;
+  return shouldFail(report, failOn) || (failOnWeakening && hasWeakenings(report)) ? 1 : 0;
 };
 
 const SCAN_FORMATS = ['text', 'json', 'sarif'] as const;
@@ -132,6 +142,7 @@ const scan: CommandRunner = async (io, args) => {
   const moduleSpec = requireModule(args);
   const format = choiceValue(args, 'format', SCAN_FORMATS, 'text');
   const failOn = choiceValue(args, 'fail-on', FAIL_ON, 'error');
+  const failOnWeakening = failsOnWeakening(args);
   const preset = choiceValue(args, 'preset', SCAN_PRESETS, 'security');
   const target = optionalValue(args, 'target') ?? '.';
   const lintConfig = optionalValue(args, 'lint-config');
@@ -170,7 +181,7 @@ const scan: CommandRunner = async (io, args) => {
     dataMap = { config: dataMapConfigPath, routes: map.routes.length, unannotated: map.unannotated, unmatchedConfig: map.unmatchedConfig };
   }
 
-  const report = buildScanReport({ module: moduleSpec, preset, failOn, audit: auditReport, lint: lintResult, dataMap });
+  const report = buildScanReport({ module: moduleSpec, preset, failOn, failOnWeakening, audit: auditReport, lint: lintResult, dataMap });
   const output = format === 'json'
     ? JSON.stringify(report, null, 2)
     : format === 'sarif'
@@ -208,8 +219,8 @@ const contract: CommandRunner = (io, args) => runContractCommand(io, args.positi
 const COMMANDS: Readonly<Record<string, CommandRunner>> = { audit, scan, 'data-map': dataMap, contract, routes: runRoutes, request: runRequest };
 /** Options of the commands run here (`contract` checks its own, per subcommand); any other one is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  audit: new Set(['format', 'out', 'fail-on', 'baseline', 'disable', 'rate-limit-tag']),
-  scan: new Set(['format', 'out', 'fail-on', 'preset', 'target', 'lint-config', 'baseline', 'data-map-config', 'disable', 'rate-limit-tag']),
+  audit: new Set(['format', 'out', 'fail-on', 'baseline', 'fail-on-weakening', 'disable', 'rate-limit-tag']),
+  scan: new Set(['format', 'out', 'fail-on', 'preset', 'target', 'lint-config', 'baseline', 'fail-on-weakening', 'data-map-config', 'disable', 'rate-limit-tag']),
   'data-map': new Set(['config', 'out', 'format', 'strict']),
   routes: new Set(['format']),
   request: new Set(['header', 'body']),

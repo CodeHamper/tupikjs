@@ -47,7 +47,7 @@ npx tupik scan ./dist/app.js --fail-on error
 npx tupik scan ./dist/app.js --data-map-config privacy.json --baseline contract.json --format sarif --out scan.sarif
 npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
 npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md
-npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
+npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking --fail-on-weakening
 npx tupik fuzz ./dist/app.js        # runs tupik-fuzz from @tupik/testing
 npx tupik routes src/app.ts --format json
 npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":"a@b.c"}'
@@ -66,7 +66,8 @@ public), personal data in the query string (`sensitive-data-in-query`, error), p
 (`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy,
 `idempotency()` without a `principal` (`idempotency-without-principal`, warning; a note on a public route), responses
 the core sends as is because their schema has no field list (`response-not-shaped`, warning; a note for a route with no
-response schema) and, with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
+response schema) and, with `--baseline`, contract changes (breaking = error) and
+protections weaker than the baseline (`security-weakened`, warning; `--fail-on-weakening` makes them fail the run). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
 `--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored.
 
 `tupik scan` runs one security gate over an app in one command: route audit (plus contract baseline with `--baseline`),
@@ -137,11 +138,47 @@ The error codes of a route (`errors: [catalog.EMAIL_TAKEN]`) are compared by cod
 another status, is breaking, because clients branch on `code`; a new one is a warning. A changed title is not a change.
 The 401, 403 and 404 that come from `access` are not listed: a change there shows up as `access-changed`.
 
+#### Weaker protections
+
+Breaking or not is a question about clients, and opening a route breaks no client: `owner` to `'public'` is a warning
+and a removed data class is compatible. The same comparison is therefore read a second time, for security. `check`
+prints a `WEAKENED` line for each protection the baseline had and the app lost, and `--fail-on-weakening` turns them
+into exit `1`:
+
+```
+WARNING access-changed GET /notes/:id (owner/required -> public/none)
+WEAKENED access-weakened GET /notes/:id (owner/required -> public/none)
+```
+
+| Kind | Reported when |
+| --- | --- |
+| `access-weakened` | the rule goes down (`owner` > `policy` > `authenticated` > `public`), or a principal is no longer required |
+| `classification-weakened` | a field that is still in the schema loses its class or gets a lower one (`secret` > `health` > `pii` > none) |
+| `validation-removed` | `body`, `query`, `params` or `headers` had a schema and has none |
+| `response-schema-removed` | the route declared a success response and declares none |
+| `response-unshaped` | the undeclared fields of a status were cut and are now sent |
+| `rate-limit-removed` | the route had a middleware tagged `'rate-limited'` and has none |
+
+- **Not reported:** a removed route, a removed field (its class goes with it), a new route, a stricter rule. A route
+  whose path parameter was only renamed is still compared.
+- **Default:** without the flag nothing changes in the exit code, and `--fail-on-breaking` keeps its meaning.
+  `tupik audit` and `tupik scan` take the flag too, together with `--baseline`.
+- **An intended change** is accepted by writing the baseline again (`tupik contract snapshot`) in the same pull request:
+  the diff of that file is what the reviewer approves. `owner` to a policy is reported because the policy is opaque.
+- **Old baselines** need no migration. Access and data classes are compared if the baseline has them; the rate limit and
+  shaping facts start to count once it is written again. The snapshot stays at version 2.
+- **Limits:** the check sees what a route declares, not what its functions do: an `owner` that returns the wrong id, a
+  list without its filter, a looser limit inside a schema (`max`) and a field renamed without its class are not
+  reported. A schema that hides its fields cannot show that a field was removed, so the line says that it may be that.
+
+`detectWeakenings(previous, current)` and `formatWeakenings` give the same list in code.
+
 Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
 comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
-before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`), `2` usage, `3` error.
+before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`) or
+weaker protections (with `--fail-on-weakening`), `2` usage, `3` error.
 
 ### Data subject requests
 
@@ -163,6 +200,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 | --- | --- |
 | `generateOpenApiDocument(app, { info?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 document from routes and their metadata |
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
+| `detectWeakenings(a, b)` / `formatWeakenings` / `hasWeakenings(report)` | Protections the first snapshot had and the second lost |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
 | `buildScanReport` / `formatScanText` / `scanToSarif` / `parseLintResult` | Unified scan report over audit, lint and data map |
 | `acceptAudit(rule, reason, scope?)` | Route tag that accepts one audit finding, with the reason shown in every report format; `scope` (`classes`, `fields`) limits it for `pii`/`health` findings |

@@ -1,6 +1,7 @@
-import type { AccessKind, AuthLevel, ClassPaths, RouteDataClasses, RouteMeta, RouteSchema } from '@tupik/core';
+import type { AccessKind, AuthLevel, ClassPaths, RouteDataClasses, RouteMeta, RouteSchema, StandardSchemaV1 } from '@tupik/core';
 import { publicRouteSecurity } from './generator.js';
 import type { OpenApiSecurityRequirement, RouteSecurityResolver } from './generator.js';
+import { classPath, fieldPaths } from './field-paths.js';
 import { isRecord, jsonSchemaOf } from './schema-json.js';
 import type { SchemaConverter } from './schema-json.js';
 
@@ -14,6 +15,8 @@ import type { SchemaConverter } from './schema-json.js';
  * request slots and for each declared response status. The TypeScript types
  * behind a Standard Schema (`~standard.types`) are erased at runtime, so shape
  * changes that no JSON Schema describes are NOT detected: use typecheck/tests for those.
+ * The snapshot also records what `detectWeakenings` reads: statuses that are not
+ * shaped, whether the route is rate limited and the fields a JSON Schema does not list.
  * Route security (scheme names) is recorded only when `snapshotContract` gets a
  * `security` resolver.
  */
@@ -70,6 +73,15 @@ export interface ContractRoute {
   requiredBody?: string[];
   /** Schema facts per slot (version 2 snapshots only); a slot without a JSON Schema has no entry. */
   schemas?: Record<string, ContractSchemaFacts>;
+  /**
+   * Field paths per slot that `schemas` does not list, in the syntax of `dataClasses` (`settings.*.token`, or every
+   * field of a schema without a JSON Schema whose structure is readable). Read by `detectWeakenings`.
+   */
+  fields?: Record<string, string[]>;
+  /** Declared statuses whose undeclared fields are not cut (`RouteMeta.unshaped`), ascending. */
+  unshaped?: number[];
+  /** Whether a middleware tagged `rate-limited` (or `rateLimitTag`) guards the route. */
+  rateLimited?: boolean;
 }
 
 export type ContractChangeKind =
@@ -114,6 +126,8 @@ export interface SnapshotContractOptions {
   security?: RouteSecurityResolver;
   /** Standard Schema → JSON Schema, to learn required body fields of schemas without their own. */
   schemaConverter?: SchemaConverter;
+  /** Tag a rate-limit middleware adds to `meta.tags`. Default `'rate-limited'`. */
+  rateLimitTag?: string;
 }
 
 export interface ContractAppLike {
@@ -268,6 +282,20 @@ function schemaSlotsOf(schema: RouteSchema | undefined, converter: SchemaConvert
   return Object.keys(slots).length === 0 ? undefined : slots;
 }
 
+/** Readable field paths per slot that the slot's schema facts do not have; `undefined` when there are none. */
+function extraFieldsOf(schema: RouteSchema | undefined, facts: Record<string, ContractSchemaFacts> | undefined): Record<string, string[]> | undefined {
+  const slots: Record<string, string[]> = {};
+  const add = (slot: string, value: StandardSchemaV1 | undefined): void => {
+    if (value === undefined) return;
+    const known = new Set((facts?.[slot]?.fields ?? []).map(classPath));
+    const extra = [...fieldPaths(value)].filter((path) => !known.has(path)).sort();
+    if (extra.length > 0) slots[slot] = extra;
+  };
+  for (const part of REQUEST_PARTS) add(part, schema?.[part]);
+  for (const [status, response] of Object.entries(schema?.response ?? {})) add(`response.${status}`, response);
+  return Object.keys(slots).length === 0 ? undefined : slots;
+}
+
 function requiredBodyOf(schema: RouteSchema | undefined, converter: SchemaConverter | undefined): string[] | undefined {
   if (schema?.body === undefined) return undefined;
   const json = jsonSchemaOf(schema.body, 'input', converter);
@@ -325,11 +353,15 @@ export function snapshotContract(app: ContractAppLike, options: SnapshotContract
       route.auth = r.meta.auth;
       route.dataClasses = flattenDataClasses(r.meta.dataClasses);
       route.errors = errorEntries(r.meta.errors);
+      route.unshaped = [...(r.meta.unshaped ?? [])].sort((a, b) => a - b);
+      route.rateLimited = r.meta.tags.has(options.rateLimitTag ?? 'rate-limited');
     }
     const requiredBody = requiredBodyOf(schema, options.schemaConverter);
     if (requiredBody !== undefined) route.requiredBody = requiredBody;
     const schemas = schemaSlotsOf(schema, options.schemaConverter);
     if (schemas !== undefined) route.schemas = schemas;
+    const fields = extraFieldsOf(schema, schemas);
+    if (fields !== undefined) route.fields = fields;
     return route;
   });
   routes.sort(compareRoutes);
@@ -576,13 +608,15 @@ function isRoute(value: unknown): value is ContractRoute {
     && typeof value['path'] === 'string'
     && isRecord(request)
     && REQUEST_PARTS.every((part) => typeof request[part] === 'boolean')
-    && Array.isArray(responses)
-    && responses.every((code) => typeof code === 'number' && Number.isInteger(code))
+    && isStatusList(responses)
     && optionalStrings(value['security'])
     && optionalStrings(value['dataClasses'])
     && optionalStrings(value['requiredBody'])
     && optionalStrings(value['errors'])
     && isSchemas(value['schemas'])
+    && (value['fields'] === undefined || (isRecord(value['fields']) && Object.values(value['fields']).every(isStringList)))
+    && (value['unshaped'] === undefined || isStatusList(value['unshaped']))
+    && (value['rateLimited'] === undefined || typeof value['rateLimited'] === 'boolean')
     && (value['access'] === undefined || ACCESS_KINDS.includes(value['access'] as AccessKind))
     && (value['auth'] === undefined || Object.hasOwn(AUTH_RANK, value['auth'] as string));
 }
@@ -597,7 +631,11 @@ function isStringList(value: unknown): boolean {
   return Array.isArray(value) && value.every(isString);
 }
 
-const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBody', 'errors'] as const;
+function isStatusList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((code) => typeof code === 'number' && Number.isInteger(code));
+}
+
+const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBody', 'errors', 'unshaped', 'rateLimited'] as const;
 
 /** Validates untrusted JSON (e.g. a baseline file) as a `ContractSnapshot`; throws on mismatch. */
 export function parseContractSnapshot(value: unknown): ContractSnapshot {
@@ -616,6 +654,7 @@ export function parseContractSnapshot(value: unknown): ContractSnapshot {
       responses: [...r.responses],
     };
     if (r.schemas !== undefined) route.schemas = copySchemas(r.schemas);
+    if (r.fields !== undefined) route.fields = Object.fromEntries(Object.entries(r.fields).map(([slot, paths]) => [slot, [...paths]]));
     for (const fact of OPTIONAL_FACTS) {
       const value = r[fact];
       // Copies keep the parsed snapshot independent of the input JSON.
