@@ -6,7 +6,7 @@ cut to the declared `props` schema: undeclared fields are dropped and `secret` d
 Cloudflare Workers.
 
 > **Published on npm as `@tupik/pages`.** The package is in `0.x`: a minor release may change the API while the MVP
-> settles, and the [CHANGELOG](CHANGELOG.md) lists every change.
+> settles, and the [CHANGELOG](https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/CHANGELOG.md) lists every change.
 
 ## Install
 
@@ -72,11 +72,11 @@ export default { plugins: [tupikPages()] };
 export default { fetch: (r: Request) => app.fetch(r) };
 ```
 
-See [`examples/pages-preact`](../../examples/pages-preact) for a complete app.
+See [`examples/pages-preact`](https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact) for a complete app.
 
 ## `definePage`
 
-```ts
+```text
 definePage({
   access: 'public' | 'authenticated' | Access, // required; runs before `load`, like any Tupik route
   props: StandardSchemaV1,                     // required when `load` is set; output schema the props are cut to
@@ -91,7 +91,7 @@ definePage({
 - `props` uses any **Standard Schema v1** (the builders, Zod, Valibot, …); pass `schemaConverter` for schemas without
   JSON Schema.
 - Cutting: undeclared fields are dropped; `secret` fields are removed. `.secret()` and `.pii()` on a builder field
-  mark it, and so does `classify(schema, { field: 'pii' | 'secret' })` from `@tupik/core` for any schema. `dev: true`
+  mark it, and so does `classify(schema, { email: 'pii', passwordHash: 'secret' })` from `@tupik/core` for any schema (`classify(fieldSchema, 'pii')` marks one field). `dev: true`
   validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
@@ -102,7 +102,7 @@ export default definePage({
   access: 'public',
   cache: { maxAge: 300, staleWhileRevalidate: 3600 }, // seconds
   props: Post,
-  load: (ctx) => posts.get(ctx.params.slug),
+  load: (ctx) => posts.get(ctx.params['slug'] ?? ''),
   component: PostPage,
 });
 // Cache-Control: public, max-age=300, stale-while-revalidate=3600
@@ -171,7 +171,7 @@ export default definePage({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   lang: 'en',
   htmlAttrs: { 'data-app': 'tupik' },
   head: {
@@ -210,7 +210,7 @@ only where the page has the module's marker:
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   head: { scripts: [{ src: '/loader.js', type: 'module' }] },
 });
 ```
@@ -513,7 +513,7 @@ a DSN.
 // src/client.ts
 import { hydrateIslands, reportErrors } from '@tupik/pages/client';
 
-const dsn = import.meta.env.PUBLIC_ERROS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
+const dsn = import.meta.env.PUBLIC_ERRORS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
 if (dsn) reportErrors({ dsn });
 
 hydrateIslands(import.meta.glob('./islands/*.tsx'));
@@ -692,7 +692,7 @@ By default the rules are an inline script, which a CSP allows only with `script-
 For a strict `script-src`, set `prefetchRules: 'header'` (it needs `prefetch`):
 
 ```ts
-createPages({ pages, prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } });
+createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } });
 ```
 
 - The app serves the rules at `/speculation-rules.json` (content type `application/speculationrules+json`) and HTML
@@ -743,7 +743,7 @@ A large site whose data lives outside the bundle can skip the pages that did not
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
 });
 app.get('/llms.txt', () => new Response('...'));
@@ -761,7 +761,7 @@ app.get('/llms.txt', () => new Response('...'));
 ## Trailing slash
 
 ```ts
-const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never'
+const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), trailingSlash: 'always' }); // default 'never'
 ```
 
 - `'never'` (default): every canonical URL has no trailing slash; `/about/` answers `308` to `/about`. This is the
@@ -775,7 +775,7 @@ const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never
 ### Prerendered file layout (`htmlFiles`)
 
 ```ts
-const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
+const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
 ```
 
 - `'directory'` (default) writes `/about` to `about/index.html`. `'file'` writes it to `about.html`; `/` stays
@@ -794,7 +794,7 @@ import type { I18nOptions } from '@tupik/pages';
 
 export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
 
-createPages({ pages, i18n });
+createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), i18n });
 // pages/about.tsx      → /about (en) and /pt/about (pt)
 // pages/blog/[slug].tsx → /blog/:slug and /pt/blog/:slug
 ```
@@ -838,7 +838,7 @@ export default definePage({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   redirects: { '/old': '/new', '/docs': 'https://tupik.org/guides' },
   sitemap: {
     origin: 'https://tupik.org',
@@ -863,7 +863,7 @@ const pages = createPages({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   headers: {
     'Content-Security-Policy': "default-src 'self'",
     'X-Content-Type-Options': 'nosniff',
@@ -907,7 +907,7 @@ export const posts = defineCollection({
   schema: s.object({ title: s.string(), date: s.string(), reviewer: s.string().secret() }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
-posts.all(); // [{ slug, data, body, html, toc }]; posts.get('hello')
+posts.all(); // [{ slug, data, body, html, toc }], newest first by date, else by slug; posts.get('hello')
 ```
 
 Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reach `schema` as written, while `yes`,
@@ -915,10 +915,10 @@ Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reac
 aliases (`*name`) are refused. It is validated and cut to `schema` like page props (`secret` never leaves); every file
 is parsed once at startup and a bad one fails with its name. `body` is the Markdown as written, without the frontmatter and with line endings as `\n`, for a
 `.md` copy of the page or an `llms-full.txt`; it is raw text, so escape it before putting it in HTML. `draft: true` entries are skipped unless `drafts: true`.
-`render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut
-silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
-`'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
-`unknownFields: 'error'` to fail the build as well.
+`render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut silently with `unknownFields: 'strip'`, and
+`unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is `'error'` when the
+collection has `dev: true` (for example `dev: import.meta.env.DEV`) and `'strip'` otherwise, so a production build never
+breaks on a field it accepted before.
 
 `files` takes the glob result as it is: its values are typed `unknown`, and one that is not a string (a glob without
 `query: '?raw'`, or without `eager: true`) throws at startup with the file and the type received. The slug is the
@@ -1619,9 +1619,9 @@ export default definePage({
   access: 'public',
   prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
   // A string that changes whenever what this page shows changes: a revision, an updatedAt, a content hash.
-  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  prerenderKey: ({ slug }) => (slug === undefined ? undefined : cms.revisionOf(slug)),
   props: Post,
-  load: (ctx) => cms.post(ctx.params.slug),
+  load: (ctx) => cms.post(ctx.params['slug'] ?? ''),
   component: PostPage,
 });
 ```
@@ -1734,9 +1734,10 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
-| `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `prerenderPaths` / `collectPrerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
 | `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry; MDX modules give `Content`. |
 | `defineCollectionAsync` (`@tupik/pages/content`) | The same, for a `render` that returns a promise. |
+| `llmsFiles(entries)` (`@tupik/pages/content`) | The llms files of the entries a collection recorded; written by `tupikPages({ llms })`. |
 | `defineData` / `checkReferences` (`@tupik/pages/content`) | JSON/YAML collections, and a check that reference fields name existing entries. |
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
 | `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
@@ -1748,6 +1749,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
+| `checkLinks(files, options?)` | The internal-link check behind `tupikPages({ checkLinks })`, over the prerendered files. |
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
@@ -1772,7 +1774,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - A patch release (0.2.1 to 0.2.2) never breaks a documented API.
 - A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
 - Version 1.0 comes when `createPages`, `definePage` and `defineCollection` are stable. From then on their options and return types change only in a major release.
-- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](api-surface.json) and
+- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/api-surface.json) and
   checked in CI after the build (`pnpm pages:surface`). A pull request that adds, renames or removes an export updates
   the snapshot on purpose, in the same pull request (`pnpm pages:surface:update`), so the change is seen in review.
 
@@ -1826,8 +1828,9 @@ export function createSite(env: InferEnv<typeof definition>) {
 serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });
 ```
 
-On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => ...)` validates them
-once per isolate, and a loader reads them from `ctx.runtime.env`.
+On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => app.fetch(request, env, ctx))`
+validates them once per isolate and passes the typed values on, and `app.fetch` keeps them as `ctx.runtime.env`, where a
+loader reads them.
 
 **3. Give the values to the browser at runtime.** A page rendered per request passes them as props, from its
 loader to its islands. A prerendered page is one HTML file for every environment, so its islands ask the route:
