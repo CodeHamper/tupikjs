@@ -79,7 +79,7 @@ such as Zod or Valibot) to get a validated `string`.
 | `principalId` | `principal.id`, or the principal itself when it is a primitive | The id that `access.owner` is compared with |
 | `services` | `{}` | Dependencies, read as `ctx.deps` |
 | `bodyLimit` | 1 MiB | Largest JSON body, in bytes (413 above it) |
-| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` cuts nothing. `secret` fields are removed in every mode |
+| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` keeps undeclared fields. `secret` fields are removed in every mode. Covers returned values and `ctx.json` only, see [Data classes](#data-classes) |
 | `schemaConverter` | none | Standard Schema to JSON Schema, for a library that does not expose its fields |
 | `middlewareFirst` | `false` | App middleware before the input is read, see [Request order](#request-order) |
 | `errorFormat` | `'json'` | `'problem'` for RFC 9457 bodies, see [Error format](#error-format) |
@@ -186,9 +186,16 @@ Dictionaries are walked too: the builders' `s.record`, Zod `z.record`, `z.map`, 
 `v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
 segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
 
-Response shaping runs on values returned by the handler and on `ctx.json`; a hand-built `Response` or `ctx.stream`
-bypasses it. A status with no response schema is not stripped, but the `secret` fields of every schema of the route
-are still removed.
+Response shaping runs on objects returned by the handler and on `ctx.json`, and nowhere else:
+
+| The handler | Undeclared fields | `secret` fields | `pii` and `health` fields |
+| --- | --- | --- | --- |
+| returns an object or calls `ctx.json`, status with a schema | cut | removed | sent |
+| the same, status without a schema | sent | removed (those of every response schema of the route) | sent |
+| builds the response: `new Response`, `Response.json`, `ctx.text`, `ctx.html`, `ctx.stream`, a returned string, `HttpError` `details` | sent | **sent** | sent |
+
+For the last row, pick the fields yourself before you serialize them. `tupik-lint` (`tupik/no-raw-row-response`) warns
+about a database row in most of these forms. `pii` and `health` only mark a field: who may read it is up to `access`.
 
 Secret removal works on what is serialized: `toJSON` is resolved first, and a secret field that is a getter also removes
 the data it reads from the object's other fields, matched by name and by value. A copy of the secret under another name
