@@ -5,8 +5,9 @@ export interface StorageEntryOptions {
 }
 
 /**
- * Pluggable asynchronous key/value store. Implement it over KV, Redis, D1, etc.;
- * `keys` is optional and enables namespaced `clear()`.
+ * Asynchronous key/value store. The package has one implementation, in memory (`createMemoryStorage`); for another
+ * backend, implement this interface. `keys` is optional and enables namespaced `clear()`. The middlewares of
+ * `@tupik/middleware` do not use it: they have store interfaces of their own.
  */
 export interface Storage {
   get<T = unknown>(key: string): Promise<T | undefined>;

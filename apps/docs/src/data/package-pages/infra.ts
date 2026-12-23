@@ -3,7 +3,7 @@ import type { PackageLanding } from './types';
 
 const usage = `import { createLogger, createMemoryStorage, createRuntimeTracer, namespaced } from '@tupik/infra';
 
-// storage: swap the memory store for KV, Redis or D1 later
+// storage: in memory, with a TTL per entry
 const sessions = namespaced(createMemoryStorage(), 'session');
 await sessions.set('abc', { user: 1 }, { ttlMs: 60_000 });
 
@@ -74,8 +74,8 @@ export const infra: PackageLanding = {
       {
         id: 'storage',
         icon: 'database',
-        title: l('Storage you can swap', 'Armazenamento que dá para trocar'),
-        text: l('One `Storage` interface with `get`, `set` with `ttlMs`, `delete` and `clear`. Start in memory, implement it over KV, Redis or D1.', 'Uma interface `Storage` com `get`, `set` com `ttlMs`, `delete` e `clear`. Comece em memória e implemente-a sobre KV, Redis ou D1.'),
+        title: l('Storage in memory, behind an interface', 'Armazenamento em memória, atrás de uma interface'),
+        text: l('One `Storage` interface with `get`, `set` with `ttlMs`, `delete` and `clear`. The package has the memory version; another backend is a class you write.', 'Uma interface `Storage` com `get`, `set` com `ttlMs`, `delete` e `clear`. O pacote traz a versão em memória; outro backend é uma classe que você escreve.'),
       },
       {
         id: 'namespaces',

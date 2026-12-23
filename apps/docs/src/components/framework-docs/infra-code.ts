@@ -19,7 +19,7 @@ now = 100; await cache.get('token'); // «undefined, and the entry is dropped|un
 
 export const customStorage = `import type { Storage } from '@tupik/infra';
 
-// «Any backend fits the same four methods (KV, Redis, D1...).|Qualquer backend cabe nos mesmos quatro métodos (KV, Redis, D1...).»
+// «The package ships only the memory store. Another backend is yours to write: four methods.|O pacote traz só o storage em memória. Outro backend você mesmo escreve: quatro métodos.»
 export function kvStorage(kv: KVNamespace): Storage {
   return {
     get: async (key) => (await kv.get(key, 'json')) ?? undefined,
