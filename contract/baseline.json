@@ -14,7 +14,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "OPTIONS",
@@ -28,7 +29,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "GET",
@@ -42,7 +44,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "OPTIONS",
@@ -56,7 +59,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "GET",
@@ -70,7 +74,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "HEAD",
@@ -84,7 +89,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "GET",
@@ -101,6 +107,7 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
+      "errors": [],
       "schemas": {
         "query": {
           "fields": [
@@ -135,6 +142,7 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
+      "errors": [],
       "requiredBody": [
         "email"
       ],
@@ -175,7 +183,8 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "GET",
@@ -192,7 +201,8 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "PATCH",
@@ -206,7 +216,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     },
     {
       "method": "PUT",
@@ -220,7 +231,8 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": []
     }
   ]
 }

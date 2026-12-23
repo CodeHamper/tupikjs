@@ -8,8 +8,8 @@ import type { SchemaConverter } from './schema-json.js';
  * Contract snapshots capture what is inspectable at runtime: the route set,
  * methods, paths, declared response status codes and whether a request schema
  * exists for `body`/`query`/`params`/`headers`. Routes with metadata
- * (`CompiledRoute.meta`) also record their access kind, auth level and data
- * classes. When a schema exposes a JSON Schema, its property paths, required
+ * (`CompiledRoute.meta`) also record their access kind, auth level, data
+ * classes and declared errors. When a schema exposes a JSON Schema, its property paths, required
  * fields and enum values are recorded per slot (`schemas`, version 2), for the
  * request slots and for each declared response status. The TypeScript types
  * behind a Standard Schema (`~standard.types`) are erased at runtime, so shape
@@ -64,6 +64,8 @@ export interface ContractRoute {
   auth?: AuthLevel;
   /** Classified fields, sorted: `body.email:pii`, `response.200.profile.diagnosis:health`. */
   dataClasses?: string[];
+  /** Errors the route declares (`errors`), sorted: `EMAIL_TAKEN:409`. Those the access rule adds follow from `access`. */
+  errors?: string[];
   /** Required top-level body fields, sorted (only when the body schema has a JSON Schema). */
   requiredBody?: string[];
   /** Schema facts per slot (version 2 snapshots only); a slot without a JSON Schema has no entry. */
@@ -83,6 +85,9 @@ export type ContractChangeKind =
   | 'access-changed'
   | 'data-class-added'
   | 'data-class-removed'
+  | 'error-added'
+  | 'error-removed'
+  | 'error-status-changed'
   | 'required-field-added'
   | 'required-field-removed'
   | 'field-added'
@@ -135,6 +140,11 @@ const SEVERITY: Readonly<Record<ContractChangeKind, ContractChangeSeverity>> = {
   // A response field newly classified as pii/health/secret is new sensitive output.
   'data-class-added': 'warning',
   'data-class-removed': 'compatible',
+  // A code clients never saw; same severity as a new 4xx/5xx response.
+  'error-added': 'warning',
+  // Clients branch on `code`: once it is gone, that branch never runs.
+  'error-removed': 'breaking',
+  'error-status-changed': 'breaking',
   'required-field-added': 'breaking',
   'required-field-removed': 'compatible',
   // Request-side defaults; the response side and the direction of each change are set in `diffSchemas`.
@@ -160,6 +170,18 @@ export function flattenDataClasses(classes: RouteDataClasses): string[] {
     ...Object.entries(classes.response ?? {}).flatMap(([status, paths]) => classEntries(`response.${status}`, paths)),
   ];
   return entries.sort();
+}
+
+/** Sorted `CODE:status` list. A code listed twice counts once, with the status `ctx.fail` answers (the first). */
+function errorEntries(errors: RouteMeta['errors']): string[] {
+  const statuses = new Map<string, number>();
+  for (const { code, status } of errors) if (!statuses.has(code)) statuses.set(code, status);
+  return [...statuses].map(([code, status]) => `${code}:${status}`).sort();
+}
+
+/** `CODE:status` entries by code (a code may itself have a colon). */
+function errorStatuses(entries: readonly string[]): Map<string, string> {
+  return new Map(entries.map((entry) => [entry.slice(0, entry.lastIndexOf(':')), entry.slice(entry.lastIndexOf(':') + 1)]));
 }
 
 const MAX_FACT_STEPS = 4096;
@@ -302,6 +324,7 @@ export function snapshotContract(app: ContractAppLike, options: SnapshotContract
       route.access = r.meta.access;
       route.auth = r.meta.auth;
       route.dataClasses = flattenDataClasses(r.meta.dataClasses);
+      route.errors = errorEntries(r.meta.errors);
     }
     const requiredBody = requiredBodyOf(schema, options.schemaConverter);
     if (requiredBody !== undefined) route.requiredBody = requiredBody;
@@ -349,6 +372,9 @@ const KIND_ORDER: readonly ContractChangeKind[] = [
   'enum-value-added',
   'data-class-added',
   'data-class-removed',
+  'error-removed',
+  'error-status-changed',
+  'error-added',
 ];
 
 function compareChanges(a: ContractChange, b: ContractChange): number {
@@ -360,7 +386,8 @@ function compareChanges(a: ContractChange, b: ContractChange): number {
 /**
  * Diffs two snapshots. Removing a route/method/response or adding a request
  * schema is `breaking`; the inverse operations are `compatible`, except a new
- * 4xx/5xx response, which is a `warning`. When the previous snapshot recorded
+ * 4xx/5xx response, which is a `warning`. A declared error code that is gone or
+ * answers another status is `breaking`; a new one is a `warning`. When the previous snapshot recorded
  * security, a change is `security-changed` (`breaking` unless auth was removed). A method
  * removed from a path that still has other methods is `method-removed`; when
  * the whole path disappears it is `route-removed` (and symmetrically for adds).
@@ -406,6 +433,7 @@ export function diffContracts(previous: ContractSnapshot, current: ContractSnaps
       }
     }
     diffMetaFacts(before, after, push);
+    diffErrors(before, after, push);
     diffSchemas(before, after, push);
   }
   for (const [key, after] of curr) {
@@ -421,6 +449,20 @@ function diffLists(before: readonly string[] | undefined, after: readonly string
   if (before === undefined || after === undefined) return;
   for (const item of after) if (!before.includes(item)) onAdded(item);
   for (const item of before) if (!after.includes(item)) onRemoved(item);
+}
+
+/** Declared error codes. A baseline without them (written before they were recorded) is not compared. */
+function diffErrors(before: ContractRoute, after: ContractRoute, push: PushChange): void {
+  if (before.errors === undefined || after.errors === undefined) return;
+  const { method, path } = after;
+  const was = errorStatuses(before.errors);
+  const now = errorStatuses(after.errors);
+  for (const [code, status] of was) {
+    const current = now.get(code);
+    if (current === undefined) push('error-removed', method, path, `${code} (${status})`);
+    else if (current !== status) push('error-status-changed', method, path, `${code} (${status} -> ${current})`);
+  }
+  for (const [code, status] of now) if (!was.has(code)) push('error-added', method, path, `${code} (${status})`);
 }
 
 /** Access, data class and required-field changes; facts an older baseline lacks are not compared. */
@@ -539,6 +581,7 @@ function isRoute(value: unknown): value is ContractRoute {
     && optionalStrings(value['security'])
     && optionalStrings(value['dataClasses'])
     && optionalStrings(value['requiredBody'])
+    && optionalStrings(value['errors'])
     && isSchemas(value['schemas'])
     && (value['access'] === undefined || ACCESS_KINDS.includes(value['access'] as AccessKind))
     && (value['auth'] === undefined || Object.hasOwn(AUTH_RANK, value['auth'] as string));
@@ -554,7 +597,7 @@ function isStringList(value: unknown): boolean {
   return Array.isArray(value) && value.every(isString);
 }
 
-const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBody'] as const;
+const OPTIONAL_FACTS = ['security', 'access', 'auth', 'dataClasses', 'requiredBody', 'errors'] as const;
 
 /** Validates untrusted JSON (e.g. a baseline file) as a `ContractSnapshot`; throws on mismatch. */
 export function parseContractSnapshot(value: unknown): ContractSnapshot {
