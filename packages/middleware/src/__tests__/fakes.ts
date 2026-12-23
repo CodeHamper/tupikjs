@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
 import { D1SessionStore, D1TtlStore } from '../index.js';
-import type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike } from '../index.js';
+import type { D1BatchDatabaseLike, D1PreparedStatementLike, KVNamespaceLike } from '../index.js';
 
 /** In-memory Workers KV fake with expirationTtl on a controllable clock and paginated list. */
 export class FakeKV implements KVNamespaceLike {
@@ -46,9 +46,11 @@ function bindable(value: unknown): SQLInputValue {
  * the network, so concurrent calls interleave between statements and never inside one. Every executed SQL text is kept
  * in `log`.
  */
-export class SqliteD1 implements D1DatabaseLike {
+export class SqliteD1 implements D1BatchDatabaseLike {
   readonly sqlite = new DatabaseSync(':memory:');
   readonly log: string[] = [];
+  /** What `batch` runs for a statement of `prepare`. */
+  readonly #steps = new WeakMap<D1PreparedStatementLike, () => unknown>();
 
   constructor(schema = `${D1TtlStore.schema()}\n${D1SessionStore.schema()}`) {
     this.sqlite.exec(schema);
@@ -60,13 +62,31 @@ export class SqliteD1 implements D1DatabaseLike {
       this.log.push(query);
       return run();
     };
-    const make = (args: readonly SQLInputValue[]): D1PreparedStatementLike => ({
-      bind: (...values) => make(values.map(bindable)),
-      // The caller names the shape of the row its own statement selects.
-      first: <T,>() => execute(() => (this.sqlite.prepare(query).get(...args) ?? null) as T | null),
-      run: () => execute(() => ({ meta: { changes: Number(this.sqlite.prepare(query).run(...args).changes) } })),
-    });
+    const make = (args: readonly SQLInputValue[]): D1PreparedStatementLike => {
+      const run = () => ({ meta: { changes: Number(this.sqlite.prepare(query).run(...args).changes) } });
+      const statement: D1PreparedStatementLike = {
+        bind: (...values) => make(values.map(bindable)),
+        // The caller names the shape of the row its own statement selects.
+        first: <T,>() => execute(() => (this.sqlite.prepare(query).get(...args) ?? null) as T | null),
+        run: () => execute(run),
+      };
+      this.#steps.set(statement, run);
+      return statement;
+    };
     return make([]);
+  }
+
+  async batch(statements: D1PreparedStatementLike[]): Promise<unknown[]> {
+    await new Promise((resolve) => setImmediate(resolve));
+    this.sqlite.exec('BEGIN');
+    try {
+      const results = statements.map((statement) => this.#steps.get(statement)?.());
+      this.sqlite.exec('COMMIT');
+      return results;
+    } catch (error) {
+      this.sqlite.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   /** Every row of `table`, expired ones included. */
