@@ -27,43 +27,6 @@ export interface TtlStore {
   deleteIf?(key: string, expected: unknown, context?: StoreContext): Awaitable<boolean>;
 }
 
-/** What `idempotency` and `webhookSignature` store while an attempt runs. `attempt` says which run owns the entry. */
-export interface PendingAttempt {
-  readonly state: 'pending';
-  readonly attempt: string;
-}
-
-export function newAttempt(): PendingAttempt {
-  return { state: 'pending', attempt: crypto.randomUUID() };
-}
-
-/** For stores without `setIf`/`deleteIf`: whether the live value of `key` was visibly written by someone else. */
-async function heldByOther(store: TtlStore, key: string, own: PendingAttempt, context: StoreContext | undefined): Promise<boolean> {
-  const current = await store.get(key, context);
-  // Absent counts as ours: an eventually consistent store may not show the entry it just took.
-  return current !== undefined && (current as Partial<PendingAttempt> | null)?.attempt !== own.attempt;
-}
-
-/** Releases `key` after a failed attempt, unless another attempt holds it by now. */
-export async function releaseAttempt(store: TtlStore, key: string, own: PendingAttempt, context: StoreContext | undefined): Promise<void> {
-  if (store.deleteIf !== undefined) await store.deleteIf(key, own, context);
-  else if (!(await heldByOther(store, key, own, context))) await store.delete(key, context);
-}
-
-/** Replaces the pending entry of `own` with `value`; stores it too when the entry expired and nobody took the key. */
-export async function completeAttempt(
-  store: TtlStore,
-  key: string,
-  own: PendingAttempt,
-  value: unknown,
-  ttlMs: number,
-  context: StoreContext | undefined,
-): Promise<void> {
-  if (store.setIf !== undefined) {
-    if (!(await store.setIf(key, own, value, ttlMs, context))) await store.add(key, value, ttlMs, context);
-  } else if (!(await heldByOther(store, key, own, context))) await store.set(key, value, ttlMs, context);
-}
-
 export interface MemoryTtlStoreOptions {
   /** Clock in epoch ms. Default `Date.now`. */
   now?: () => number;

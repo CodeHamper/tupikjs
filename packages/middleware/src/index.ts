@@ -92,6 +92,7 @@ export type {
 } from './webhook-signature.js';
 export { idempotency, IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG } from './idempotency.js';
 export type { IdempotencyOptions } from './idempotency.js';
+export type { StoreErrorInfo, StoreFailureOptions } from './store-attempts.js';
 export { audit } from './audit.js';
 export type { AuditEvent, AuditOptions } from './audit.js';
 export { errorReporter } from './error-reporter.js';
