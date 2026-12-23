@@ -29,6 +29,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   mkdirSync(dist, { recursive: true });
   const pacote = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
   const blocks = `/*! @tupik/ui-blocks ${pacote.version} | MIT */\n@layer tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk.utilities;\n\n@layer tk.components {\n${css}\n}\n`;
+  // Tipo das entradas de CSS: o TypeScript 6+ recusa `import '@tupik/ui-blocks/css'` de um arquivo sem tipos (TS2882).
+  writeFileSync(join(dist, 'css.d.ts'), 'export {};\n');
   writeFileSync(join(dist, 'blocks.css'), blocks);
   writeFileSync(join(dist, 'blocks.min.css'), minify(blocks));
   writeFileSync(

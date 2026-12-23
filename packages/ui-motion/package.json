@@ -34,12 +34,12 @@
     "dist"
   ],
   "exports": {
-    ".": "./dist/motion.css",
-    "./css": "./dist/motion.css",
-    "./min": "./dist/motion.min.css",
+    ".": { "types": "./dist/css.d.ts", "default": "./dist/motion.css" },
+    "./css": { "types": "./dist/css.d.ts", "default": "./dist/motion.css" },
+    "./min": { "types": "./dist/css.d.ts", "default": "./dist/motion.min.css" },
     "./js": "./dist/motion.js",
-    "./view-transitions": "./dist/view-transitions.css",
-    "./view-transitions.min": "./dist/view-transitions.min.css",
+    "./view-transitions": { "types": "./dist/css.d.ts", "default": "./dist/view-transitions.css" },
+    "./view-transitions.min": { "types": "./dist/css.d.ts", "default": "./dist/view-transitions.min.css" },
     "./package.json": "./package.json"
   },
   "scripts": {

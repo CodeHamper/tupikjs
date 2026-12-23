@@ -30,8 +30,8 @@
     "dist"
   ],
   "exports": {
-    "./css": "./dist/blocks.css",
-    "./min": "./dist/blocks.min.css",
+    "./css": { "types": "./dist/css.d.ts", "default": "./dist/blocks.css" },
+    "./min": { "types": "./dist/css.d.ts", "default": "./dist/blocks.min.css" },
     "./classes": "./dist/classes.txt",
     "./templates/*": "./templates/*",
     "./blocks/*": "./blocks/*",

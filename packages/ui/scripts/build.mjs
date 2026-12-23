@@ -487,6 +487,8 @@ async function build() {
   const { css, min, tokens, groups, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
   const dist = path.join(root, 'dist');
   await mkdir(dist, { recursive: true });
+  // Tipo das entradas de CSS: o TypeScript 6+ recusa `import '@tupik/ui/css'` de um arquivo sem tipos (TS2882).
+  await writeFile(path.join(dist, 'css.d.ts'), 'export {};\n');
   await writeFile(path.join(dist, 'tokens.css'), tokens);
   await writeFile(path.join(dist, 'ui.css'), css);
   await writeFile(path.join(dist, 'ui.min.css'), min);
