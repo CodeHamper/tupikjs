@@ -3,8 +3,6 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "cache": false,
-      "passThroughEnv": ["CF_PAGES", "TUPIK_FETCH_DOWNLOADS"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/build-llms.mjs",

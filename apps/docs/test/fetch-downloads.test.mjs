@@ -340,6 +340,20 @@ test('mergeDownloads mantém os dados antigos de pacote que sumiu do registry e 
   assert.deepEqual(mergeDownloads(existing, next, ['@tupik/core']).packages.map((pkg) => pkg.name), ['@tupik/core']);
 });
 
+test('buildDownloads pula pacote recém-publicado que a API de downloads ainda responde com 404', async () => {
+  const fetchImpl = async (url) => {
+    const isNew = url.includes('novo');
+    if (url.startsWith('https://registry.npmjs.org/')) {
+      return json({ time: { created: isNew ? '2026-12-02T21:00:00.000Z' : '2026-12-01T00:00:00.000Z' } });
+    }
+    if (isNew) return new Response('{"error":"package @tupik/novo not found"}', { status: 404 });
+    return json({ downloads: [{ day: '2026-12-01', downloads: 3 }, { day: '2026-12-02', downloads: 4 }] });
+  };
+  const result = await buildDownloads({ names: ['@tupik/core', '@tupik/novo'], through: '2026-12-02', fetchImpl, attempts: 1 });
+  assert.deepEqual(result.packages.map((entry) => [entry.name, entry.total]), [['@tupik/core', 7]]);
+  assert.equal(result.through, '2026-12-02');
+});
+
 test('buildDownloads pula pacote ainda não publicado no npm', async () => {
   const fetchImpl = async (url) => {
     if (url.includes('%40tupik%2Fnovo')) return new Response('', { status: 404 });

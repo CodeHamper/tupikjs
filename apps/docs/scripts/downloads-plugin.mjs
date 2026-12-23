@@ -3,8 +3,8 @@
  * `vite build` of the site collects the npm downloads, whichever command started it.
  *
  * prebuild-downloads.mjs decides if the collection runs (`CF_PAGES=1` or `TUPIK_FETCH_DOWNLOADS=1`) and
- * turns any failure into a warning. Under Turborepo those variables must also be listed in
- * apps/docs/turbo.json: its strict env mode hides undeclared ones from the task.
+ * turns any failure into a warning. `turbo run build` (the root `pnpm build`) hides both variables from the
+ * task, so it never collects: use `pnpm --filter @tupik/docs build` or `vite build`.
  */
 import { prebuildDownloads } from './prebuild-downloads.mjs';
 

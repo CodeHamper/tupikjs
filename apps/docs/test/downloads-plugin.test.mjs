@@ -44,12 +44,6 @@ test('resolving the config again for each environment collects once', async () =
   assert.equal(await collectorRuns({ env: { CF_PAGES: '1' }, resolutions: 3 }), 1);
 });
 
-test('turbo passes the switches to the site build and never replays a cached one', async () => {
-  const turbo = JSON.parse(await readFile(new URL('../turbo.json', import.meta.url), 'utf8'));
-  assert.deepEqual([...turbo.tasks.build.passThroughEnv].sort(), ['CF_PAGES', 'TUPIK_FETCH_DOWNLOADS']);
-  assert.equal(turbo.tasks.build.cache, false);
-});
-
 test('vite.config.ts registers the plugin', async () => {
   const config = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
   assert.match(config, /plugins: \[downloadsPlugin\(\), /);
