@@ -2757,15 +2757,36 @@ gets `NOT_FOUND`, and the doctor gets the record without `email` and `diagnosis`
 | `forwardHeaders` | `['authorization', 'cookie']` | Headers copied to the app call |
 | `allowedOrigins` | `[]` | `Origin` values accepted (DNS rebinding guard); requests without `Origin` pass |
 | `maxBodyBytes` | `1048576` (1 MiB) | Largest JSON-RPC request body; bigger ones get 413 |
-| `name`, `version`, `instructions` | `tupik`, `0.0.0` | Sent on `initialize` |
+| `name`, `version`, `instructions` | `tupik`, `0.0.0` | Sent on `initialize` and `server/discover` |
+| `cache` | `{ ttlMs: 300000, scope: 'private' }` | How long a client may keep `tools/list` (version `2026-07-28`); `public` lets a shared proxy serve the list to anyone |
 | `schemaConverter` | none | Standard Schema to JSON Schema for the tool input schemas |
 
 A call always targets its own route: path params must be non-empty and free of `.`/`..` segments, a `body`
 argument is refused on methods without a body (`-32602`), and a reply status the contract does not declare is
 redacted with the classified fields of every declared status.
 
-Protocol: `initialize` (versions `2025-06-18`, `2025-03-26`), `ping`, `tools/list`, `tools/call`; notifications get
-202; batches, GET streams and sessions are not offered (405 / error). No SDK dependency: it runs wherever `fetch` does.
+## Protocol versions
+
+One endpoint serves both kinds of client, and each request chooses. There is nothing to configure.
+
+| Client | Methods |
+| --- | --- |
+| `2026-07-28` (no handshake: version and capabilities in `params._meta` of every request) | `server/discover`, `tools/list`, `tools/call` |
+| `2025-11-25`, `2025-06-18`, `2025-03-26` | `initialize`, `ping`, `tools/list`, `tools/call` |
+
+With `2026-07-28`:
+
+- The `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers must agree with the body, or the request gets 400 with
+  `-32020`. An unknown version gets 400 with `-32022` and the supported list, an unknown method 404 with `-32601`.
+- An argument whose JSON Schema has `'x-mcp-header': 'Region'` is repeated by the client in `Mcp-Param-Region`, so a
+  gateway can route on it, and the server refuses a header that differs from the body. An annotation that is not valid, or on
+  a field classified with `classify`, throws at startup.
+- `traceparent` and `tracestate` in `_meta` become headers of the app call, so the span of the route joins the trace of
+  the agent. `baggage` is not forwarded.
+- Wrong arguments come back as a tool result with `isError: true`, which the model can read and correct.
+
+Notifications get 202; batches, GET streams, sessions, `subscriptions/listen`, tasks and `input_required` results are not
+offered. No SDK dependency: it runs wherever `fetch` does.
 
 ## License
 
@@ -3217,7 +3238,7 @@ MIT
 
 # @tupik/openapi
 
-OpenAPI 3.1 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog),
+OpenAPI 3.1 and 3.2 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog),
 plus the `tupik` CLI: security audit, personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.
 
 Documentation: [tupik.org/docs/openapi](https://tupik.org/docs/openapi/)
@@ -3255,6 +3276,28 @@ What the document gets from each route's metadata:
   A `secret` field loses its `default`, `examples` and `example` values, so a sample secret never reaches the document.
 - `application/problem+json` responses for the route's `errors` and its access denials (401/403/404), with a
   `code` enum per status.
+
+### OpenAPI 3.2 and event streams
+
+The document is 3.1.0 unless `openapiVersion: '3.2.0'` asks for the newer version. Tools read every 3.2 patch release the
+same way, so `3.2.0` is also right for 3.2.1. The two documents differ only for routes that answer Server-Sent Events:
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { generateOpenApiDocument } from '@tupik/openapi';
+import * as s from '@tupik/schema/builders';
+
+const Message = s.object({ text: s.string() });
+const app = createApp().register(createModule('/events').get('/', { access: 'public', handler: () => new Response('data: {"text":"hi"}\n\n') }));
+
+const doc = generateOpenApiDocument(app, {
+  openapiVersion: '3.2.0',
+  eventStream: (route) => (route.path === '/events' ? Message : undefined), // the JSON in `data` of each event
+});
+```
+
+In 3.2 the 200 response has an `itemSchema` that describes each event, data classes included. In 3.1, which has no field for
+it, the response says `text/event-stream` with text.
 
 ### CLI
 
@@ -3339,7 +3382,7 @@ and SARIF puts it in the suppression justification.
 `tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
 statuses, request schema presence, the access kind, auth level, data classes and declared error codes. When a schema exposes a JSON Schema
 they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
-paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
+paths, the JSON types and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
 
 | Change | Request slot | Response slot |
 | --- | --- | --- |
@@ -3347,6 +3390,8 @@ paths and the enum values, nested objects, array items and local `$ref`s include
 | required field removed | compatible | warning |
 | field removed | compatible | breaking |
 | field added | compatible | compatible |
+| type no longer accepted / possible (`string` to `integer`, `number` to `integer`) | breaking | breaking when another type takes its place, else compatible |
+| type added (a field that can now be `null`) | compatible | warning |
 | enum value removed | breaking | compatible |
 | enum value added | compatible | warning |
 | enum constraint added / removed | breaking / compatible | compatible / warning |
@@ -3360,7 +3405,7 @@ The 401, 403 and 404 that come from `access` are not listed: a change there show
 Breaking or not is a question about clients, and opening a route breaks no client: `owner` to `'public'` is a warning
 and a removed data class is compatible. The same comparison is therefore read a second time, for security. `check`
 prints a `WEAKENED` line for each protection the baseline had and the app lost, and `--fail-on-weakening` turns them
-into exit `1`:
+into exit `1`. With `--format json` it prints one object, `{ version, status, changes, weakenings }`, for a script to read:
 
 ```
 WARNING access-changed GET /notes/:id (owner/required -> public/none)
@@ -3415,7 +3460,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 
 | Export | Purpose |
 | --- | --- |
-| `generateOpenApiDocument(app, { info?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 document from routes and their metadata |
+| `generateOpenApiDocument(app, { info?, openapiVersion?, eventStream?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 or 3.2 document from routes and their metadata |
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
 | `detectWeakenings(a, b)` / `formatWeakenings` / `hasWeakenings(report)` | Protections the first snapshot had and the second lost |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
@@ -4879,6 +4924,7 @@ without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 | `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
 | `incremental` | `false` | Reuse the prerendered pages of the last build whose `prerenderKey` did not change (see [Incremental builds](#incremental-builds-incremental)). |
+| `timings` | `false` | Print one line after the build with the time of each phase: `client`, `server`, and `prerender` with its steps `import`, `render`, `write` and `audit`. |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`

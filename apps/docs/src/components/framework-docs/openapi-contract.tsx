@@ -75,8 +75,8 @@ export function OpenApiContractSections() {
             request schema or body field, or a route that now asks for more access fails CI as <code>breaking</code>. A
             new 4xx/5xx status or a new sensitive field in a response is a <code>WARNING</code>. The snapshot records
             routes, methods, declared statuses, which request schemas exist, the access kind and auth level, data
-            classes and required body fields (when the body schema exposes a JSON Schema). Type-level shapes are erased
-            at runtime and are not compared. Opening a route breaks no client, so a protection that got weaker (looser
+            classes and, for schemas with a JSON Schema, fields, required fields, types and enum values. Limits such as{' '}
+            <code>maxLength</code> are not compared. Opening a route breaks no client, so a protection that got weaker (looser
             access, a field without its data class, a schema or rate limit that is gone) has its own{' '}
             <code>WEAKENED</code> lines, and <code>--fail-on-weakening</code> makes them fail CI.
           </>
@@ -88,8 +88,9 @@ export function OpenApiContractSections() {
             campo obrigatório novo na requisição, ou rota que passou a exigir mais acesso falham o CI como{' '}
             <code>breaking</code>. Um novo status 4xx/5xx ou um novo campo sensível na resposta sai como{' '}
             <code>WARNING</code>. O snapshot grava rotas, métodos, status declarados, quais schemas de requisição
-            existem, o tipo de acesso e o nível de auth, classes de dado e campos obrigatórios do corpo (quando o
-            schema expõe JSON Schema). Formas de tipo somem em runtime e não são comparadas. Abrir uma rota não
+            existem, o tipo de acesso e o nível de auth, classes de dado e, nos schemas com
+            JSON Schema, campos, campos obrigatórios, tipos e valores de enum. Limites como <code>maxLength</code> não
+            são comparados. Abrir uma rota não
             quebra cliente, então uma proteção que enfraqueceu (acesso mais aberto, campo sem a classe de dado, schema
             ou rate limit que sumiu) sai em linhas <code>WEAKENED</code> próprias, e{' '}
             <code>--fail-on-weakening</code> faz o CI falhar.

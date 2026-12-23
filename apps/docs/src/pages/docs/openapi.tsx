@@ -70,6 +70,12 @@ const security = `const document = generateOpenApiDocument(app, {
 });`;
 
 
+const events = `const document = generateOpenApiDocument(app, {
+  openapiVersion: '3.2.0',
+  // «the JSON in data of each event; undefined for the other routes|o JSON em data de cada evento; undefined nas outras rotas»
+  eventStream: (route) => (route.path === '/events' ? Message : undefined),
+});`;
+
 const serveDoc = `const docs = createModule().get('/openapi.json', {
   access: 'public',
   handler: (ctx) => ctx.json(document),
@@ -78,8 +84,8 @@ const serveDoc = `const docs = createModule().get('/openapi.json', {
 export default defineFrameworkDocPage({
   slug: 'openapi',
   lead: l(
-    'The generator turns the routes registered in the app into an OpenAPI 3.1.0 document.',
-    'O gerador converte as rotas registradas no app em um documento OpenAPI 3.1.0.',
+    'The generator turns the routes registered in the app into an OpenAPI 3.1 or 3.2 document.',
+    'O gerador converte as rotas registradas no app em um documento OpenAPI 3.1 ou 3.2.',
   ),
   children: (
     <>
@@ -110,6 +116,27 @@ export default defineFrameworkDocPage({
       />
       <CodeBlock code={generate} label="openapi.ts" />
       <CodeBlock code={output} label="openapi.json" />
+
+      <h2>
+        <T en="OpenAPI 3.2 and event streams" pt="OpenAPI 3.2 e streams de eventos" />
+      </h2>
+      <P
+        en={
+          <>
+            The default is 3.1.0. With <code>openapiVersion: '3.2.0'</code>, a route that answers{' '}
+            <code>text/event-stream</code> has each event described by <code>itemSchema</code>, data classes included.
+            The rest of the document is the same in both versions.
+          </>
+        }
+        pt={
+          <>
+            O padrão é 3.1.0. Com <code>openapiVersion: '3.2.0'</code>, uma rota que responde{' '}
+            <code>text/event-stream</code> tem cada evento descrito em <code>itemSchema</code>, com as classes de dado.
+            O resto do documento é igual nas duas versões.
+          </>
+        }
+      />
+      <CodeBlock code={events} label="openapi.ts" />
 
       <h2>schemaConverter</h2>
       <P
