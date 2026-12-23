@@ -1132,7 +1132,7 @@ Types catch a missing `access`. These tools catch the rest. Run all of them befo
 | `tupik-lint <paths>` | `@tupik/lint` | injection (SQL, shell, HTML, `eval`), SSRF, path traversal, open redirects, unscoped lookups by id (BOLA), whole body written to the database, raw rows and stack traces returned, request data in logs, weak cookies, CORS and crypto, hard-coded secrets |
 | `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
 | `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
-| `tupik contract check` | `@tupik/openapi` | removed routes, new required inputs, access changes against a baseline |
+| `tupik contract check` | `@tupik/openapi` | removed routes and error codes, new required inputs, access changes against a baseline |
 
 `<module>` is a file that exports the app as `default` or `app` (built JS, or `src/app.ts` through `tsx`/`bun`).
 
@@ -1145,6 +1145,9 @@ npx tupik-lint src                                     # --format sarif for GitH
 npx tupik data-map src/app.ts --out docs/data-map.md
 npx tupik contract check src/app.ts --baseline contract.json --fail-on-breaking
 ```
+
+A fuzz failure prints a reduced input (`minimal`) and `--replay tf1_...`: run `tupik fuzz` again with that flag and the
+same `--principals` and `--fixtures` to send only that request, before and after the fix.
 
 Exit codes: `0` clean, `1` findings (or failures), `2` bad usage, `3` error (audit, fuzz, contract).
 `tupik-lint` exits `1` only on `error` findings; treat its warnings as review items, not noise.
@@ -1252,6 +1255,8 @@ fields with a JSON Schema or `classify(schema, classes, { fields })`. A route wi
 ## Other helpers from `@tupik/testing`
 
 - `createTestApp(app)`: `get`/`post`/`put`/`patch`/`delete`/`inject` through `app.fetch`, no socket.
+- `createTestClock()`: `new MemoryStore({ now: clock.now })`, then `clock.advance(60_000)` instead of a sleep.
+- `injectFaults(store, { increment: 3 })`: the third `increment` fails; assert that the request is not let through.
 - `expectContract(app, { method, path, request, expect })`: the response matches `schema.response[status]`.
 - `expectProblem(response, { status, type })`: an RFC 9457 problem; takes a `Response` or the result of `createTestApp`.
 
@@ -2836,8 +2841,8 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async, `principal: false` shares keys on purpose |
-| `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running or, after a crash, until `pendingTtlMs`; `principal` may be async, `principal: false` shares keys on purpose |
+| `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add`, `setIf` and `deleteIf` are atomic in memory and D1; KV has no conditional write) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
 | `audit(options: AuditOptions): MiddlewareHandler` | Access trail (principal, tenant, record ids, status, masked IP) to a sink; never the body |
@@ -2874,6 +2879,8 @@ TtlStore
   add(key, value, ttlMs, ctx?)      store only when absent or expired; true when stored; should be atomic
   set(key, value, ttlMs, ctx?)
   delete(key, ctx?)
+  setIf?(key, expected, value, ttlMs, ctx?)   optional; set only over a live value equal to expected
+  deleteIf?(key, expected, ctx?)              optional; delete only a live value equal to expected
 ```
 
 Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
@@ -2905,6 +2912,30 @@ With `webhookSignature({ store })`, the first attempt of a delivery id holds the
 - A failed first attempt (a throw, or a 4xx or 5xx answer) releases the id, so the provider's retry runs the handler.
 - A first attempt that crashed releases the id once `pendingTtlMs` has passed. Entries written by earlier versions count
   as done.
+
+With `idempotency({ store })`, the first request with a key holds it while the handler runs, and its response is
+replayed for `ttlMs` (24 hours by default):
+
+- A retry while the key is held answers `409 IDEMPOTENCY_IN_PROGRESS`. The client should wait and send the same key
+  again: it gets the stored response, or runs the handler if the first attempt failed.
+- A throw or a 5xx releases the key, so the retry runs the handler.
+- If the process dies inside the handler (a deploy, no memory left, a Workers time limit), nothing releases the key.
+  Retries answer 409 until `pendingTtlMs`, which is `ttlMs` unless you set it. The 409 is the safe side: nobody knows
+  whether the charge went through. With a shorter `pendingTtlMs` the retry runs the handler again sooner, so use one
+  only when the handler can repeat or checks what the first attempt did (a unique constraint, the id at the provider).
+- `pendingTtlMs` must be above the longest run of the handler. Past it, a retry runs next to an attempt that is still
+  working. No store prevents that.
+
+**Who owns the entry.** Each attempt of `idempotency` and `webhookSignature` stores a random id with its pending entry
+and finishes only that entry. An attempt that comes back after its entry expired still answers its own client, but it
+does not replace or release what a newer attempt stored. If nobody took the key, its response is stored. (A webhook
+delivery that succeeded late is always marked as done.)
+
+The check and the write are one step in stores with `setIf` and `deleteIf`. `expected` is the value given to `add`,
+compared as JSON: in SQL, one more `AND value = ?`; in Redis, a script that compares before `SET` or `DEL`. In a store
+without them (`KVTtlStore`, or a custom store written before they existed) the middleware reads, compares and then
+writes, so an attempt can still overwrite another one between the two calls. `ttlStoreContract` of `@tupik/testing`
+checks both methods when a store has them.
 
 `idempotency()` without `principal` shares its keys between all callers: a second caller who sends the same key and
 body gets the first caller's response. That is the documented behaviour, and it is safe only when the same key means
@@ -2969,7 +3000,7 @@ or on Workers use a shared store (`DurableObjectRateLimitStore`, `CloudflareRate
 Numeric options are checked when the middleware is created: `NaN`, `Infinity` or a value out of range throws a
 `RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
 `limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
-(`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `maxBytes`), `webhookSignature`
+(`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `pendingTtlMs`, `maxBytes`), `webhookSignature`
 (`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
 
 ### Early answers and headers
@@ -3270,7 +3301,7 @@ take no scope (`acceptAudit` throws). The JSON report has `acceptedScope`, the t
 and SARIF puts it in the suppression justification.
 
 `tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
-statuses, request schema presence, the access kind, auth level and data classes. When a schema exposes a JSON Schema
+statuses, request schema presence, the access kind, auth level, data classes and declared error codes. When a schema exposes a JSON Schema
 they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
 paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
 
@@ -3283,6 +3314,10 @@ paths and the enum values, nested objects, array items and local `$ref`s include
 | enum value removed | breaking | compatible |
 | enum value added | compatible | warning |
 | enum constraint added / removed | breaking / compatible | compatible / warning |
+
+The error codes of a route (`errors: [catalog.EMAIL_TAKEN]`) are compared by code: one that is gone, or that answers
+another status, is breaking, because clients branch on `code`; a new one is a warning. A changed title is not a change.
+The 401, 403 and 404 that come from `access` are not listed: a change there shows up as `access-changed`.
 
 Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
@@ -5579,11 +5614,13 @@ await t.close();
 | `expectRedirect(response, { status?, location? })` | Asserts a redirect (303 by default) and returns its `location` |
 | `expectFormErrors(response, { status?, errors?, values? })` | Asserts a rejected form post (422 by default): the page rendered again with the messages and the echoed values, or the `INVALID_FORM` JSON |
 | `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "rejects an anonymous request (401)" for routes that require a principal and, for `owner` routes, "serves the owner" and "hides the owner's record from another principal" (403 or 404) |
-| `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
-| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
+| `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs?, shrinkRuns?, replay? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution. Each failure has a reduced input and a replay token |
+| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--shrink-runs`, `--replay`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
+| `createTestClock(start?)` | `{ now, advance(ms), set(time) }`: a clock for the `now` option of stores and middleware |
+| `injectFaults(target, { method: calls })` | `{ target, calls(method) }`: the same object with chosen calls failing |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
-| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
+| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
 
 ### Page forms
 
@@ -5653,6 +5690,77 @@ otherwise; body-shape and prototype-pollution attacks always run, the rest is sa
 answers 403 on writes before `access` gives its 401. With it, the generated tests, the fuzzer and `tupik-fuzz --principals`
 (`{ owner, other, anonymous? }` in the JSON file) send those values and still check for the 401. A principal's values
 win over a fixture's.
+
+#### From a failure to a fix
+
+Each failure in the report has the smallest input that was found to fail the same way, and a token that sends it again:
+
+```text
+FAIL server-error POST /orders | body.note: huge string
+     POST /orders
+     500 boom
+     minimal: POST /orders body {"note":"AAAA..."}
+     replay: --replay tf1_TcyxCsIwGIXRV_n...
+```
+
+```bash
+npx tupik fuzz ./dist/app.js --principals principals.json --fixtures fixtures.json --replay tf1_TcyxCsIwGIXRV_n...
+```
+
+In a test, `fuzz(app, { principals, fixtures, replay: 'tf1_...' })` keeps the case after the fix.
+
+- The reduction removes fields, query keys and list items, shortens strings and simplifies numbers while the request
+  still fails for the same reason (for a 5xx, with the same status). Two bugs that answer alike cannot be told apart, so
+  the reduced input may show another one than the original.
+- It sends up to 200 more requests per failure, after all the cases (`shrinkRuns` or `--shrink-runs`; `0` turns it off).
+  Run the fuzzer against data you can throw away, as before.
+- The token holds the route, the kind of principal and the input, including what the fixture put in the path, the query
+  and the body. It has no headers and no cookies: pass the same `principals` and `fixtures` again. A token that needs
+  them, or a route that is gone, is an error and not a pass.
+- `reproducible: false` means that the request did not fail when sent by itself, so the failure depends on what earlier
+  requests left behind. Its input is not reduced; run the seed again.
+
+### Time and failures without waiting
+
+The stores and the time-based middleware of `@tupik/middleware` take a `now` option. `createTestClock` gives them a
+clock that the test moves, and `injectFaults` makes chosen calls of a store fail:
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { MemoryStore, rateLimit } from '@tupik/middleware';
+import type { RateLimitStore } from '@tupik/middleware';
+import { createTestApp, createTestClock, injectFaults } from '@tupik/testing';
+import { expect, it } from 'vitest';
+
+const login = (store: RateLimitStore) =>
+  createTestApp(
+    createApp().register(
+      createModule('/login', { access: 'public' })
+        .use(rateLimit({ windowMs: 60_000, limit: 1, store, keyGenerator: () => 'one-client' }))
+        .post('/', { handler: () => ({ ok: true }) }),
+    ),
+  );
+
+it('opens a new window after a minute', async () => {
+  const clock = createTestClock();
+  const t = login(new MemoryStore({ now: clock.now }));
+  expect((await t.post('/login')).status).toBe(200);
+  expect((await t.post('/login')).status).toBe(429);
+  clock.advance(60_000);
+  expect((await t.post('/login')).status).toBe(200);
+});
+
+it('does not let a request through when the store fails', async () => {
+  const faulty = injectFaults<RateLimitStore>(new MemoryStore(), { increment: 1 });
+  expect((await login(faulty.target).post('/login')).status).toBe(500);
+  expect(faulty.calls('increment')).toBe(1);
+});
+```
+
+- A fault is a call number (from 1), a list of them or `'all'`. The long form is `{ calls, when, error }`:
+  `when: 'after'` lets the call do its work and then fails, as when a write lands and its answer is lost.
+- Only calls made through `faulty.target` count, not those the object makes to itself.
+- The clock does not replace `Date` or timers. For code that has no `now` option, use the fake timers of your runner.
 
 ### Contract suites for adapters
 

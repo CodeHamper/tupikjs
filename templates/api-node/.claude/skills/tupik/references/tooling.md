@@ -9,7 +9,7 @@ Types catch a missing `access`. These tools catch the rest. Run all of them befo
 | `tupik-lint <paths>` | `@tupik/lint` | injection (SQL, shell, HTML, `eval`), SSRF, path traversal, open redirects, unscoped lookups by id (BOLA), whole body written to the database, raw rows and stack traces returned, request data in logs, weak cookies, CORS and crypto, hard-coded secrets |
 | `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
 | `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
-| `tupik contract check` | `@tupik/openapi` | removed routes, new required inputs, access changes against a baseline |
+| `tupik contract check` | `@tupik/openapi` | removed routes and error codes, new required inputs, access changes against a baseline |
 
 `<module>` is a file that exports the app as `default` or `app` (built JS, or `src/app.ts` through `tsx`/`bun`).
 
@@ -22,6 +22,9 @@ npx tupik-lint src                                     # --format sarif for GitH
 npx tupik data-map src/app.ts --out docs/data-map.md
 npx tupik contract check src/app.ts --baseline contract.json --fail-on-breaking
 ```
+
+A fuzz failure prints a reduced input (`minimal`) and `--replay tf1_...`: run `tupik fuzz` again with that flag and the
+same `--principals` and `--fixtures` to send only that request, before and after the fix.
 
 Exit codes: `0` clean, `1` findings (or failures), `2` bad usage, `3` error (audit, fuzz, contract).
 `tupik-lint` exits `1` only on `error` findings; treat its warnings as review items, not noise.
@@ -129,6 +132,8 @@ fields with a JSON Schema or `classify(schema, classes, { fields })`. A route wi
 ## Other helpers from `@tupik/testing`
 
 - `createTestApp(app)`: `get`/`post`/`put`/`patch`/`delete`/`inject` through `app.fetch`, no socket.
+- `createTestClock()`: `new MemoryStore({ now: clock.now })`, then `clock.advance(60_000)` instead of a sleep.
+- `injectFaults(store, { increment: 3 })`: the third `increment` fails; assert that the request is not let through.
 - `expectContract(app, { method, path, request, expect })`: the response matches `schema.response[status]`.
 - `expectProblem(response, { status, type })`: an RFC 9457 problem; takes a `Response` or the result of `createTestApp`.
 

@@ -22,7 +22,7 @@ export const CONTRACT_CLI_USAGE = [
   '',
   'Note: only runtime-inspectable facts are compared: routes, methods, paths, declared',
   'response status codes, presence of body/query/params/headers schemas, the access kind,',
-  'auth level and data classes of each route (route metadata), and, for every schema that',
+  'auth level, data classes and error codes of each route (route metadata), and, for every schema that',
   'exposes a JSON Schema, the fields, required fields and enum values of each request slot',
   'and of each declared response. Other changes inside a schema are not detected.',
 ].join('\n');

@@ -132,6 +132,42 @@ describe.each(stores)('webhook delivery dedupe on %s', (_name, make) => {
     expect(calls()).toBe(2);
   });
 
+  it.each([
+    ['the retry still runs', false],
+    ['the retry already succeeded', true],
+  ])('a late failure of an expired attempt does not release the id while %s', async (_case, retryDone) => {
+    const clock: Clock = { now: 1_000_000 };
+    const first = deferred();
+    const second = deferred();
+    const { deliver, calls } = setup(
+      make(clock),
+      async (call) => {
+        await (call === 1 ? first : second).promise;
+        if (call === 1) throw new Error('timed out');
+        return { ok: true };
+      },
+      1_000,
+    );
+    const waitForCall = async (count: number): Promise<void> => {
+      while (calls() < count) await new Promise((done) => setTimeout(done, 0));
+    };
+    const old = deliver('d-late');
+    await waitForCall(1);
+    clock.now += 1_001;
+    const retry = deliver('d-late');
+    await waitForCall(2);
+    if (retryDone) {
+      second.resolve();
+      await retry;
+    }
+    first.resolve();
+    expect((await old).status).toBe(500);
+    expect((await deliver('d-late')).status).toBe(retryDone ? 200 : 503);
+    expect(calls()).toBe(2);
+    second.resolve();
+    await retry;
+  });
+
   it('reads entries written by the previous version (any stored value) as done', async () => {
     const clock: Clock = { now: 1_000_000 };
     const store = make(clock);

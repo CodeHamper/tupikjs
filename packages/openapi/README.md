@@ -119,7 +119,7 @@ take no scope (`acceptAudit` throws). The JSON report has `acceptedScope`, the t
 and SARIF puts it in the suppression justification.
 
 `tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
-statuses, request schema presence, the access kind, auth level and data classes. When a schema exposes a JSON Schema
+statuses, request schema presence, the access kind, auth level, data classes and declared error codes. When a schema exposes a JSON Schema
 they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
 paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
 
@@ -132,6 +132,10 @@ paths and the enum values, nested objects, array items and local `$ref`s include
 | enum value removed | breaking | compatible |
 | enum value added | compatible | warning |
 | enum constraint added / removed | breaking / compatible | compatible / warning |
+
+The error codes of a route (`errors: [catalog.EMAIL_TAKEN]`) are compared by code: one that is gone, or that answers
+another status, is breaking, because clients branch on `code`; a new one is a warning. A changed title is not a change.
+The 401, 403 and 404 that come from `access` are not listed: a change there shows up as `access-changed`.
 
 Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start

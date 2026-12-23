@@ -17,6 +17,51 @@ export interface TtlStore {
   add(key: string, value: unknown, ttlMs: number, context?: StoreContext): Awaitable<boolean>;
   set(key: string, value: unknown, ttlMs: number, context?: StoreContext): Awaitable<void>;
   delete(key: string, context?: StoreContext): Awaitable<void>;
+  /**
+   * Optional: `set`, but only while `key` holds a live value equal to `expected` (compared as JSON). One atomic
+   * step; answers whether it wrote. With `deleteIf` it lets an attempt that outlived its entry finish without
+   * touching the entry of the attempt that took over. Without them the middleware reads, compares and then writes.
+   */
+  setIf?(key: string, expected: unknown, value: unknown, ttlMs: number, context?: StoreContext): Awaitable<boolean>;
+  /** Optional: `delete`, under the same condition as `setIf`. Answers whether it deleted. */
+  deleteIf?(key: string, expected: unknown, context?: StoreContext): Awaitable<boolean>;
+}
+
+/** What `idempotency` and `webhookSignature` store while an attempt runs. `attempt` says which run owns the entry. */
+export interface PendingAttempt {
+  readonly state: 'pending';
+  readonly attempt: string;
+}
+
+export function newAttempt(): PendingAttempt {
+  return { state: 'pending', attempt: crypto.randomUUID() };
+}
+
+/** For stores without `setIf`/`deleteIf`: whether the live value of `key` was visibly written by someone else. */
+async function heldByOther(store: TtlStore, key: string, own: PendingAttempt, context: StoreContext | undefined): Promise<boolean> {
+  const current = await store.get(key, context);
+  // Absent counts as ours: an eventually consistent store may not show the entry it just took.
+  return current !== undefined && (current as Partial<PendingAttempt> | null)?.attempt !== own.attempt;
+}
+
+/** Releases `key` after a failed attempt, unless another attempt holds it by now. */
+export async function releaseAttempt(store: TtlStore, key: string, own: PendingAttempt, context: StoreContext | undefined): Promise<void> {
+  if (store.deleteIf !== undefined) await store.deleteIf(key, own, context);
+  else if (!(await heldByOther(store, key, own, context))) await store.delete(key, context);
+}
+
+/** Replaces the pending entry of `own` with `value`; stores it too when the entry expired and nobody took the key. */
+export async function completeAttempt(
+  store: TtlStore,
+  key: string,
+  own: PendingAttempt,
+  value: unknown,
+  ttlMs: number,
+  context: StoreContext | undefined,
+): Promise<void> {
+  if (store.setIf !== undefined) {
+    if (!(await store.setIf(key, own, value, ttlMs, context))) await store.add(key, value, ttlMs, context);
+  } else if (!(await heldByOther(store, key, own, context))) await store.set(key, value, ttlMs, context);
 }
 
 export interface MemoryTtlStoreOptions {
@@ -65,6 +110,21 @@ export class MemoryTtlStore implements TtlStore {
   delete(key: string): void {
     this.#entries.delete(key);
   }
+
+  setIf(key: string, expected: unknown, value: unknown, ttlMs: number): boolean {
+    if (!this.#holds(key, expected)) return false;
+    this.set(key, value, ttlMs);
+    return true;
+  }
+
+  deleteIf(key: string, expected: unknown): boolean {
+    return this.#holds(key, expected) && this.#entries.delete(key);
+  }
+
+  #holds(key: string, expected: unknown): boolean {
+    const current = this.get(key);
+    return current !== undefined && JSON.stringify(current) === JSON.stringify(expected);
+  }
 }
 
 export interface KVTtlStoreOptions {
@@ -86,7 +146,8 @@ function isEnvelope(value: unknown): value is KvEnvelope {
 
 /**
  * Workers KV store. KV keeps entries at least 60 s and is eventually
- * consistent across locations; the exact expiry is checked on read.
+ * consistent across locations; the exact expiry is checked on read. It has no
+ * `setIf`/`deleteIf`: KV cannot compare and write in one step.
  */
 export class KVTtlStore implements TtlStore {
   readonly #namespace: BindingSource<KVNamespaceLike>;
@@ -136,7 +197,7 @@ export interface D1TtlStoreOptions {
   now?: () => number;
 }
 
-/** D1 store; `add` is a single conditional upsert, so it is atomic. */
+/** D1 store; `add`, `setIf` and `deleteIf` are one conditional statement each, so they are atomic. */
 export class D1TtlStore implements TtlStore {
   readonly #database: BindingSource<D1DatabaseLike>;
   readonly #table: string;
@@ -198,6 +259,23 @@ export class D1TtlStore implements TtlStore {
 
   async delete(key: string, context?: StoreContext): Promise<void> {
     await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE key = ?1`).bind(key).run();
+  }
+
+  async setIf(key: string, expected: unknown, value: unknown, ttlMs: number, context?: StoreContext): Promise<boolean> {
+    const now = this.#now();
+    const result = await this.#db(context)
+      .prepare(`UPDATE ${this.#table} SET value = ?2, expires_at = ?3 WHERE key = ?1 AND value = ?4 AND expires_at > ?5`)
+      .bind(key, JSON.stringify(value), now + ttlMs, JSON.stringify(expected), now)
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async deleteIf(key: string, expected: unknown, context?: StoreContext): Promise<boolean> {
+    const result = await this.#db(context)
+      .prepare(`DELETE FROM ${this.#table} WHERE key = ?1 AND value = ?2 AND expires_at > ?3`)
+      .bind(key, JSON.stringify(expected), this.#now())
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
   }
 
   /** Deletes expired rows (run it from a cron trigger); returns how many. */

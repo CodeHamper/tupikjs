@@ -60,6 +60,22 @@ describe('tupik-fuzz', () => {
     expect(h.lines.join('\n')).toContain('unknown option --principal');
   });
 
+  it('replays one failure from its token, and passes once the bug is fixed', async () => {
+    const flags = ['--principals', 'principals.json', '--fixtures', 'fixtures.json'];
+    const found = harness(files, notesApp({ leaky: true }));
+    expect(await runFuzzCli(['./app.mjs', ...flags, '--shrink-runs', '10'], found.deps)).toBe(1);
+    const token = /--replay (tf1_\S+)/.exec(found.lines.join('\n'))?.[1] ?? '';
+    const again = harness(files, notesApp({ leaky: true }));
+    expect(await runFuzzCli(['./app.mjs', ...flags, '--replay', token], again.deps)).toBe(1);
+    expect(again.lines.at(-1)).toMatch(/^1 cases on 1 routes/m);
+    const fixed = harness(files);
+    expect(await runFuzzCli(['./app.mjs', ...flags, '--replay', token], fixed.deps)).toBe(0);
+
+    const cut = harness(files);
+    expect(await runFuzzCli(['./app.mjs', ...flags, '--replay', token.slice(0, -8)], cut.deps)).toBe(3);
+    expect(cut.lines.join('\n')).toContain('invalid replay token');
+  });
+
   it('ships a bin that runs the built CLI', () => {
     const source = readFileSync(new URL('../../bin/tupik-fuzz.mjs', import.meta.url), 'utf8');
     expect(source).toContain("import { runFuzzCli } from '../dist/cli.mjs'");

@@ -26,6 +26,8 @@ export const FUZZ_CLI_USAGE = [
   '  --principals <file>     JSON { owner: { headers?, cookies? }, other: { ... }, anonymous?: { ... } }',
   '  --fixtures <file>       JSON { "GET /notes/:id": { params?, query?, body?, headers? } }',
   '  --foreign-ids <a,b>     ids of records principals.owner must not reach',
+  '  --shrink-runs <n>       requests spent on reducing each failing input (default 200, 0 turns it off)',
+  '  --replay <token>        send only the request of a reported failure (same --principals and --fixtures)',
   '  --format text|json      report format (default text)',
   '  --out <file>            write the report to a file',
   '',
@@ -33,7 +35,7 @@ export const FUZZ_CLI_USAGE = [
   'Exit codes: 0 no failures, 1 failures, 2 usage, 3 error.',
 ].join('\n');
 
-const VALUE_FLAGS = new Set(['seed', 'runs', 'principals', 'fixtures', 'foreign-ids', 'format', 'out']);
+const VALUE_FLAGS = new Set(['seed', 'runs', 'principals', 'fixtures', 'foreign-ids', 'shrink-runs', 'replay', 'format', 'out']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -89,6 +91,8 @@ export async function runFuzzCli(argv: readonly string[], deps: CliDeps = {}): P
     const moduleSpec = requireModule(args, 0);
     const seed = integerOption(args, 'seed');
     const runs = integerOption(args, 'runs');
+    const shrinkRuns = integerOption(args, 'shrink-runs');
+    const replay = optionalValue(args, 'replay');
     const format = choiceValue(args, 'format', ['text', 'json'] as const, 'text');
     const principalsPath = optionalValue(args, 'principals');
     const fixturesPath = optionalValue(args, 'fixtures');
@@ -101,6 +105,8 @@ export async function runFuzzCli(argv: readonly string[], deps: CliDeps = {}): P
       ...(principalsPath === undefined ? {} : { principals: parsePrincipals(await readJson(io, principalsPath, 'principals')) }),
       ...(fixturesPath === undefined ? {} : { fixtures: parseFixtures(await readJson(io, fixturesPath, 'fixtures')) }),
       ...(foreignIds === undefined ? {} : { foreignIds }),
+      ...(shrinkRuns === undefined ? {} : { shrinkRuns }),
+      ...(replay === undefined ? {} : { replay }),
     };
     const app = await loadApp(io, moduleSpec);
     if (typeof (app as Partial<InspectableApp>).fetch !== 'function') throw new Error(`module "${moduleSpec}" must export an app with fetch(request)`);

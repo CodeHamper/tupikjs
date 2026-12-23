@@ -17,6 +17,7 @@ import {
   shuffle,
   wrongTypes,
 } from './values.js';
+import type { FuzzInput } from './shrink.js';
 import type { JsonSchemaObject, NamedValue } from './values.js';
 
 export type FuzzPrincipal = 'anonymous' | 'owner' | 'other';
@@ -28,7 +29,7 @@ export interface FuzzCase {
   readonly name: string;
   readonly as: FuzzPrincipal;
   readonly expect: FuzzExpectation;
-  readonly request: InjectOptions;
+  readonly input: FuzzInput;
 }
 
 export interface CaseOptions {
@@ -146,27 +147,29 @@ function defaultPrincipal(route: InspectableRoute, options: CaseOptions): FuzzPr
   return route.meta?.auth !== 'none' && options.principals.owner !== undefined ? 'owner' : 'anonymous';
 }
 
-function buildRequest(route: InspectableRoute, base: RouteFixture, variation: Variation, principal: PrincipalRequest | undefined): InjectOptions {
-  const headers: Record<string, string> = { ...base.headers, ...principal?.headers };
-  const params = { ...base.params, ...variation.params };
-  const query = variation.query === undefined ? base.query : { ...base.query, ...variation.query };
-  const request: InjectOptions = { method: route.method, path: fillPath(route.path, params), headers };
-  if (principal?.cookies !== undefined) request.cookies = principal.cookies;
-  if (query !== undefined) {
-    // Repeated keys go in the path: `inject`'s query map holds one value per key.
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) {
-      for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) search.append(key, String(item));
-    }
-    const text = search.toString();
-    if (text !== '') request.path += `?${text}`;
-  }
+/** The parts of the request `variation` makes out of the fixture. */
+function caseInput(path: string, base: RouteFixture, variation: Variation): FuzzInput {
+  const given = { ...base.params, ...variation.params };
+  const params = Object.fromEntries(pathParams(path).flatMap((name) => (given[name] === undefined ? [] : [[name, given[name]]])));
+  // Pairs, not a map: a key may repeat.
+  const query = Object.entries({ ...base.query, ...variation.query }).flatMap(([key, value]) =>
+    (Array.isArray(value) ? value : [value]).flatMap((item): [string, string][] => (item === undefined ? [] : [[key, String(item)]])),
+  );
   const body = variation.body ?? (base.body === undefined ? undefined : { value: base.body });
-  if (body !== undefined) {
-    Object.assign(headers, JSON_HEADERS);
-    request.body = 'raw' in body ? body.raw : JSON.stringify(body.value);
-  }
-  return request;
+  return { params, query, ...(body === undefined ? {} : { body: 'raw' in body ? body.raw : JSON.stringify(body.value) }) };
+}
+
+/** The request of `input` on `route`, with the headers of the fixture and the credentials of the principal. */
+export function buildRequest(route: InspectableRoute, input: FuzzInput, fixture: RouteFixture | undefined, principal: PrincipalRequest | undefined): InjectOptions {
+  const headers: Record<string, string> = { ...fixture?.headers, ...principal?.headers, ...(input.body === undefined ? {} : JSON_HEADERS) };
+  const search = new URLSearchParams(input.query.map(([key, value]) => [key, value])).toString();
+  return {
+    method: route.method,
+    path: fillPath(route.path, input.params) + (search === '' ? '' : `?${search}`),
+    headers,
+    ...(principal?.cookies === undefined ? {} : { cookies: principal.cookies }),
+    ...(input.body === undefined ? {} : { body: input.body }),
+  };
 }
 
 /**
@@ -186,23 +189,23 @@ export function routeCases(route: InspectableRoute, options: CaseOptions): FuzzC
     ...paramVariations(params),
   ];
   const as = defaultPrincipal(route, options);
-  const principal = options.principals[as];
+  const input = (variation: Variation): FuzzInput => caseInput(route.path, base, variation);
   const chosen = [
     ...variations.filter((variation) => variation.always === true),
     ...shuffle(options.random, variations.filter((variation) => variation.always !== true)).slice(0, options.runs),
   ];
-  const cases: FuzzCase[] = chosen.map((variation) => ({ name: variation.name, as, expect: 'default', request: buildRequest(route, base, variation, principal) }));
+  const cases: FuzzCase[] = chosen.map((variation) => ({ name: variation.name, as, expect: 'default', input: input(variation) }));
 
   const needsPrincipal = route.meta !== undefined && route.meta.auth !== 'none';
   if (needsPrincipal && options.principals.owner !== undefined) {
     for (const id of options.foreignIds) {
       for (const param of params) {
-        cases.push({ name: `params.${param}: foreign id ${id}`, as: 'owner', expect: 'foreign', request: buildRequest(route, base, { name: id, params: { [param]: id } }, options.principals.owner) });
+        cases.push({ name: `params.${param}: foreign id ${id}`, as: 'owner', expect: 'foreign', input: input({ name: id, params: { [param]: id } }) });
       }
     }
   }
   if (needsPrincipal && params.length > 0 && options.fixture?.params !== undefined && options.principals.other !== undefined) {
-    cases.push({ name: "cross access: principals.other with the owner's fixture", as: 'other', expect: 'foreign', request: buildRequest(route, base, { name: 'cross' }, options.principals.other) });
+    cases.push({ name: "cross access: principals.other with the owner's fixture", as: 'other', expect: 'foreign', input: input({ name: 'cross' }) });
   }
   return cases;
 }

@@ -66,7 +66,7 @@ describe('snapshotContract', () => {
     expect(snap.routes).toEqual([
       {
         method: 'GET', path: '/users/:id', request: { body: false, query: false, params: false, headers: false }, responses: [],
-        access: 'public', auth: 'none', dataClasses: [],
+        access: 'public', auth: 'none', dataClasses: [], errors: [],
       },
     ]);
   });
