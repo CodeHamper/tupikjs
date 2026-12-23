@@ -5,7 +5,7 @@ import { OG_SIZE, ogImagePath } from '@site-data/og';
 import { absoluteUrl, canonicalUrl } from '@site-data/site';
 import { layoutOf, normalizePath } from './layout.js';
 import { pageJsonLd } from './structured-data.js';
-import { SITE_CSS_BASE } from './site-assets.js';
+import { SITE_CSS_BASE, siteCssHref } from './site-assets.js';
 import { ASSET_BASE, UI_STYLESHEETS } from './ui-asset-paths.js';
 
 export interface PageHeadInput {
@@ -73,7 +73,7 @@ const LANDING_STYLES: readonly string[] = [
 const PAGE_STYLES: Readonly<Record<string, readonly string[]>> = {
   '/': [...LANDING_STYLES, `${SITE_CSS_BASE}/hero-scene.css`, `${SITE_CSS_BASE}/home.css`],
   '/framework/': LANDING_STYLES,
-  '/benchmarks/': [`${SITE_CSS_BASE}/benchmarks.css`],
+  '/benchmarks/': [siteCssHref('benchmarks.css')],
   '/pages/': [...LANDING_STYLES, `${SITE_CSS_BASE}/pages-home.css`],
   '/examples/': [...LANDING_STYLES, `${SITE_CSS_BASE}/examples.css`, `${SITE_CSS_BASE}/examples-cards.css`],
   '/packages/create-tupik/': [
