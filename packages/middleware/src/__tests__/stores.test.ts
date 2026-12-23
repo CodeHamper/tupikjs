@@ -142,6 +142,48 @@ describe.each([
   });
 });
 
+describe.each([
+  ['MemorySessionStore', (clock: { now: number }) => new MemorySessionStore({ now: () => clock.now })],
+  ['D1SessionStore', (clock: { now: number }) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now })],
+  ['KVSessionStore', (clock: { now: number }) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
+] as const)('%s extend()', (_name, make) => {
+  it('moves the expiry and keeps the rest of the record, whatever text it holds', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    const data = { text: 'a\u0000b "quoted" \\ \ud800 é 🌩', none: null, nested: [1.5, { deep: true }] };
+    await store.set('a', { ...record('u1', 120_000), data });
+    expect(await store.extend('a', 1_700_000_000_123)).toBe(true);
+    clock.now = 200_000;
+    expect(await store.get('a')).toEqual({ ...record('u1', 120_000), data, expiresAt: 1_700_000_000_123 });
+    expect(await store.deleteByUser('u1')).toBe(1);
+  });
+
+  it('reports false for an absent or expired key and creates nothing', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    expect(await store.extend('missing', 120_000)).toBe(false);
+    expect(await store.get('missing')).toBeUndefined();
+    await store.set('old', record('u1', 60_000));
+    clock.now = 60_000;
+    expect(await store.extend('old', 240_000)).toBe(false);
+    expect(await store.get('old')).toBeUndefined();
+  });
+});
+
+describe('D1SessionStore extend() is one conditional UPDATE', () => {
+  it('writes the column and the JSON record in the same statement', async () => {
+    const database = new SqliteD1();
+    const store = new D1SessionStore({ database, now: () => 0 });
+    await store.set('a', record('u1', 120_000));
+    database.log.length = 0;
+    expect(await store.extend('a', 240_000)).toBe(true);
+    expect(database.log).toHaveLength(1);
+    const [row] = database.rows('tupik_sessions');
+    expect(row?.['expires_at']).toBe(240_000);
+    expect(JSON.parse(String(row?.['record']))).toEqual({ ...record('u1', 120_000), expiresAt: 240_000 });
+  });
+});
+
 describe('D1SessionStore touch() is one conditional UPDATE', () => {
   it('issues a single UPDATE guarded by the key and the expiry', async () => {
     const clock = { now: 0 };
