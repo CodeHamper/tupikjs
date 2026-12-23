@@ -9,7 +9,8 @@ const FINDERS = new Set(['findUnique', 'findUniqueOrThrow', 'findFirst', 'findFi
 const KEY_FINDERS = new Set(['findById', 'findByPk', 'findOneBy', 'findBy']);
 const FIELD_PICKERS = ['select', 'columns', 'omit', 'attributes'] as const;
 const STAR_SQL = /\bselect\s+(?:\w+\.)?\*|\breturning\s+\*/i;
-const RESPONDERS = new Set(['json']);
+/** Context methods that send a string as is. */
+const TEXT_RESPONDERS = new Set(['text', 'html']);
 
 type QueryShape = 'raw' | 'picked';
 
@@ -56,6 +57,12 @@ const MESSAGE =
   'Handler returns a database row as is: every column (password hash, tokens, internal flags, other tenants\' ids) goes to the client, including columns added later. ' +
   'Map it to a response object (`({ id: row.id, name: row.name })`), select the columns in the query, or declare `schema.response` so Tupik strips unknown fields.';
 
+/** Used where the response shaper does not run, so a response schema would not help. */
+const BYPASS_MESSAGE =
+  'Handler sends a database row in a hand-built response: every column goes to the client, and `schema.response` does not apply here ' +
+  '(only returned values and `ctx.json` are cut, `secret` fields included). ' +
+  'Return the object or use `ctx.json(...)` with a response schema, or build the object field by field (`({ id: row.id, name: row.name })`).';
+
 /** Locals of the handler that hold a raw query result (`const row = await db...first()`). */
 function rawLocals(route: RouteInfo): Set<string> {
   const names = new Set<string>();
@@ -74,6 +81,20 @@ function isRawValue(node: Node, locals: Set<string>): boolean {
   return isRaw(target);
 }
 
+/** `x` of `JSON.stringify(x)`. */
+function stringified(node: Node | undefined): Node | undefined {
+  const target = node ? unwrap(node) : undefined;
+  return target?.type === 'CallExpression' && memberPath(target.callee) === 'JSON.stringify' ? target.arguments[0] : undefined;
+}
+
+/** What a response that skips the shaper sends: `Response.json(x)`, or `JSON.stringify(x)` in `new Response`, `ctx.text` and `ctx.html`. */
+function handBuiltValue(node: Node): Node | undefined {
+  if (node.type === 'NewExpression') return memberPath(node.callee) === 'Response' ? stringified(node.arguments[0]) : undefined;
+  if (node.type !== 'CallExpression') return undefined;
+  if (memberPath(node.callee) === 'Response.json') return node.arguments[0];
+  return TEXT_RESPONDERS.has(calledMethod(node) ?? '') ? stringified(node.arguments[0]) : undefined;
+}
+
 export const noRawRowResponse: RuleDefinition = {
   id: 'tupik/no-raw-row-response',
   defaultSeverity: 'warn',
@@ -82,20 +103,23 @@ export const noRawRowResponse: RuleDefinition = {
   description: 'Handler returns a database row/result as is instead of mapping or selecting the fields to expose.',
   check({ routes, report }) {
     for (const route of routes) {
-      // A declared response schema runs through the response shaper, which strips unknown fields.
-      if (route.responseSchema !== false) continue;
       const { body } = route.handler;
       if (!body) continue;
+      // A declared response schema runs through the response shaper, which strips unknown fields.
+      const shaped = route.responseSchema !== false;
       const locals = rawLocals(route);
-      if (body.type !== 'BlockStatement') {
-        if (isRawValue(body, locals)) report(body, MESSAGE);
-        continue;
-      }
+      if (!shaped && body.type !== 'BlockStatement' && isRawValue(body, locals)) report(body, MESSAGE);
       walk(body, (node) => {
         // Nested functions (callbacks, `.map`) return their own values.
         if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression' || node.type === 'FunctionDeclaration') return false;
+        const sent = handBuiltValue(node);
+        if (sent) {
+          if (isRawValue(sent, locals)) report(sent, BYPASS_MESSAGE);
+          return undefined;
+        }
+        if (shaped) return undefined;
         if (node.type === 'ReturnStatement' && node.argument && isRawValue(node.argument, locals)) report(node.argument, MESSAGE);
-        if (node.type === 'CallExpression' && RESPONDERS.has(calledMethod(node) ?? '')) {
+        if (node.type === 'CallExpression' && calledMethod(node) === 'json') {
           const [value] = node.arguments;
           if (value && value.type !== 'SpreadElement' && isRawValue(value, locals)) report(value, MESSAGE);
         }

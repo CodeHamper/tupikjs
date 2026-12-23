@@ -300,6 +300,9 @@ The handler returns (or passes to `ctx.json`) a query result as is: `SELECT *`, 
 including the ones added later. Map the row, select the columns, or declare `schema.response` (Tupik's response
 shaper strips unknown fields; routes with a schema, or a schema that is not an inline object, are skipped).
 
+The shaper does not run on a hand-built response, so `Response.json(row)`, `new Response(JSON.stringify(row))`,
+`ctx.text(JSON.stringify(row))` and `ctx.html(JSON.stringify(row))` are reported with or without a response schema.
+
 ### `tupik/no-leaky-response`
 
 A response (`ctx.json`, `ctx.text`, `ctx.html`, `new Response`, or the object a handler returns) that carries a
