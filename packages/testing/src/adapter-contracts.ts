@@ -58,6 +58,8 @@ export interface SessionStoreAdapter {
   touch?(key: string, record: SessionRecordShape): Awaitable<boolean>;
   /** Optional: moves the expiry of a live record and nothing else; answers whether there was one. */
   extend?(key: string, expiresAt: number): Awaitable<boolean>;
+  /** Optional: moves a live record to another key in one step and answers it; `undefined` when there was none. */
+  rotate?(key: string, newKey: string): Awaitable<SessionRecordShape | undefined>;
 }
 
 /** Fixed-window counters (the shape of `RateLimitStore` in `@tupik/middleware`). */
@@ -95,7 +97,7 @@ export interface TtlStoreContractOptions extends AdapterContractOptions<TtlStore
 
 export interface SessionStoreContractOptions extends AdapterContractOptions<SessionStoreAdapter> {
   /**
-   * Include the cases that run `touch` and `extend` next to other writes of the same key. Default true; set `false`
+   * Include the cases that run `touch`, `extend` and `rotate` next to other writes of the same key. Default true; set `false`
    * for a backend without a conditional write: there, a logout or an update can be undone by a request that overlaps.
    */
   atomic?: boolean;
@@ -420,8 +422,9 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
 }
 
 /**
- * The contract of a session store (`get`, `set`, `delete`, `deleteByUser` and, when present, `touch` and `extend`), as
- * `session` of `@tupik/middleware` uses it: a revoked session never comes back, and a renewal never undoes an update.
+ * The contract of a session store (`get`, `set`, `delete`, `deleteByUser` and, when present, `touch`, `extend` and
+ * `rotate`), as `session` of `@tupik/middleware` uses it: a revoked session never comes back, and neither a renewal nor
+ * a rotation undoes an update.
  * Returns the cases to register with a test runner; each one creates its own adapter through `options.create`. The
  * lifetime of the records in the expiry cases is `ttlMs`.
  */
@@ -520,6 +523,28 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
       expectValue('extend after deleteByUser', await store.extend('k', now() + LONG), false);
       expectValue('get after both', await store.get('k'), undefined);
     }),
+    test('rotate, when the store has it, moves a live record to the new key and nothing else', async (store, elapse, now) => {
+      if (store.rotate === undefined) return;
+      expectValue('rotate of an absent key', await store.rotate('k', 'n'), undefined);
+      expectValue('get of the new key after a refused rotate', await store.get('n'), undefined);
+      const first = record(now(), TEXT, 'u');
+      await store.set('k', first);
+      expectValue('rotate of a live key', await store.rotate('k', 'n'), first);
+      expectValue('get of the old key after rotate', await store.get('k'), undefined);
+      expectValue('get of the new key after rotate', await store.get('n'), first);
+      expectValue('a second rotate of the old key', await store.rotate('k', 'm'), undefined);
+      await elapse(ttlMs + half);
+      expectValue('get of the new key after expiresAt', await store.get('n'), undefined);
+      expectValue('rotate of an expired key', await store.rotate('n', 'm'), undefined);
+      expectValue('get after a rotate of an expired key', await store.get('m'), undefined);
+    }),
+    test('rotate, when the store has it, leaves the session in the index of its user', async (store, _elapse, now) => {
+      if (store.rotate === undefined) return;
+      await store.set('k', record(now(), VALUE, 'u', LONG));
+      await store.rotate('k', 'n');
+      expectValue('deleteByUser after rotate', await store.deleteByUser('u'), 1);
+      expectValue('get of the new key after deleteByUser', await store.get('n'), undefined);
+    }),
   ];
   if (options.atomic !== false) {
     cases.push(
@@ -544,6 +569,33 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
             store.extend?.('k', now() + LONG),
           ]);
           expectValue('get after delete ran next to touch and extend', await store.get('k'), undefined);
+        }
+      }),
+      test('rotate is atomic: a concurrent touch moves along or is refused, and one of two rotations wins', async (store, _elapse, now) => {
+        const { touch, rotate } = store;
+        if (touch === undefined || rotate === undefined) return;
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          const [old, first, second] = [`k${round}`, `a${round}`, `b${round}`];
+          await store.set(old, record(now(), 'before', 'u', LONG));
+          const move = async (to: string): Promise<boolean> => (await rotate.call(store, old, to)) !== undefined;
+          const write = async (): Promise<boolean> => touch.call(store, old, record(now(), 'after', 'u', LONG));
+          // The order of the calls changes, so that either write can come first in a store that answers in order.
+          const [wrote, toFirst, toSecond] =
+            round % 2 === 0
+              ? await Promise.all([write(), move(first), move(second)])
+              : await Promise.all([move(first), move(second), write()]).then(([a, b, c]) => [c, a, b] as const);
+          expectValue('whether exactly one of two concurrent rotations moved the record', toFirst !== toSecond, true);
+          expectValue(`data at the new key when touch answered ${String(wrote)}`, (await store.get(toFirst ? first : second))?.data, wrote ? 'after' : 'before');
+          expectValue('get of the old key', await store.get(old), undefined);
+        }
+      }),
+      test('rotate is atomic: next to a concurrent deleteByUser, no session is left', async (store, _elapse, now) => {
+        if (store.rotate === undefined) return;
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          await store.set('k', record(now(), round, 'u', LONG));
+          await Promise.all([store.rotate('k', 'n'), store.deleteByUser('u')]);
+          expectValue('get of the old key', await store.get('k'), undefined);
+          expectValue('get of the new key', await store.get('n'), undefined);
         }
       }),
     );

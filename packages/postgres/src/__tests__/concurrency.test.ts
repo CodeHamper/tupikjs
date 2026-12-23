@@ -79,6 +79,25 @@ describe.skipIf(SERVER_URL === undefined)('with 20 connections to a server', { t
     }
   });
 
+  it('a rotation keeps an update that was accepted, happens once and does not escape a revocation', async () => {
+    const table = freshTable();
+    await migrate(backend.client, PgSessionStore.schema(table));
+    const store = new PgSessionStore({ client: backend.client, table });
+    const now = Date.now();
+    const record = (v: number): SessionRecord => ({ data: { v }, userId: 'u', createdAt: now, expiresAt: now + 60_000, absoluteExpiresAt: now + 600_000 });
+    for (let round = 1; round <= 100; round += 1) {
+      const names = Array.from({ length: 5 }, (_, index) => `n${round}-${index}`);
+      await store.set('k', record(0));
+      const [updated, ...moved] = await Promise.all([store.touch('k', record(round)), ...names.map((name) => store.rotate('k', name))]);
+      const winner = names[moved.findIndex((each) => each !== undefined)] ?? '';
+      expect(moved.filter((each) => each !== undefined)).toHaveLength(1);
+      expect((await store.get(winner))?.data).toEqual({ v: updated ? round : 0 });
+      expect(await store.get('k')).toBeUndefined();
+      await Promise.all([store.rotate(winner, 'next'), store.deleteByUser('u')]);
+      expect([await store.get(winner), await store.get('next')]).toEqual([undefined, undefined]);
+    }
+  });
+
   it('several purges at once share the rows and spare a key that is being taken over', async () => {
     const { store, table } = await ttlStore();
     await backend.client.query(`INSERT INTO "${table}" (key, expires_at, value) SELECT 'k' || g, now() - interval '1 second', '1' FROM generate_series(1, 5000) g`);

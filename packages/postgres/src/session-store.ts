@@ -15,9 +15,9 @@ function toRecord(row: Record<string, unknown>): SessionRecord | undefined {
 }
 
 /**
- * `SessionStore` for `session`, with an index on the user. Revocation is one statement and immediate. `touch` and
- * `extend` are one conditional `UPDATE` each: they never bring back a session that another request destroyed, and
- * `extend` leaves the data alone.
+ * `SessionStore` for `session`, with an index on the user. Revocation is one statement and immediate. `touch`,
+ * `extend` and `rotate` are one conditional `UPDATE` each: they never bring back a session that another request
+ * destroyed, and only `touch` changes the data.
  */
 export class PgSessionStore extends PgTable implements SessionStore {
   /** Migration SQL for the table and its index. The store never runs it. */
@@ -78,5 +78,15 @@ export class PgSessionStore extends PgTable implements SessionStore {
       values,
     );
     return rows.length > 0;
+  }
+
+  async rotate(key: string, newKey: string, context?: StoreContext): Promise<SessionRecord | undefined> {
+    const values: unknown[] = [key, newKey];
+    const [row] = await this.rows(
+      context,
+      `UPDATE ${this.table} SET key = $2 WHERE key = $1 AND expires_at > ${this.nowSql(values)} RETURNING record, ${epochMs('expires_at')} AS expires_ms`,
+      values,
+    );
+    return row === undefined ? undefined : toRecord(row);
   }
 }

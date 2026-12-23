@@ -153,6 +153,7 @@ describe('planted defects of a session store', () => {
     deleteByUser: (userId) => base.deleteByUser(userId),
     touch: (key, record) => base.touch(key, record),
     extend: (key, expiresAt) => base.extend(key, expiresAt),
+    rotate: (key, newKey) => base.rotate(key, newKey) as SessionRecordShape | undefined,
     ...methods,
   });
 
@@ -174,6 +175,37 @@ describe('planted defects of a session store', () => {
       },
       'extend, when the store has it, leaves the session in the index of its user',
     ],
+    ['rotate leaves the old key', (now) => {
+      const base = memory(now);
+      return with_(base, { rotate: (key, newKey) => { const record = base.get(key); if (record !== undefined) base.set(newKey, record); return record as SessionRecordShape | undefined; } });
+    }, 'rotate, when the store has it, moves a live record to the new key and nothing else'],
+    ['rotate drops the user', (now) => {
+      const base = memory(now);
+      return with_(base, {
+        rotate: (key, newKey) => {
+          const record = base.rotate(key, newKey);
+          if (record === undefined) return undefined;
+          const { userId: _dropped, ...rest } = record;
+          base.set(newKey, rest);
+          return record as SessionRecordShape;
+        },
+      });
+    }, 'rotate, when the store has it, leaves the session in the index of its user'],
+    ...['rotate is atomic: a concurrent touch moves along or is refused, and one of two rotations wins', 'rotate is atomic: next to a concurrent deleteByUser, no session is left'].map(
+      (expected): [string, (now: () => number) => SessionStoreAdapter, string] => ['rotate reads, writes and then deletes', (now) => {
+        const base = memory(now);
+        return with_(base, {
+          rotate: async (key, newKey) => {
+            const record = base.get(key);
+            await turn();
+            if (record === undefined) return undefined;
+            base.set(newKey, record);
+            base.delete(key);
+            return record as SessionRecordShape;
+          },
+        });
+      }, expected],
+    ),
     ['deleteByUser ignores the user', (now) => { const base = memory(now); return with_(base, { deleteByUser: () => 0 }); }, 'deleteByUser removes every session of that user and of nobody else'],
     ['deletes by the prefix of the user', (now) => {
       const base = memory(now);
@@ -189,9 +221,9 @@ describe('planted defects of a session store', () => {
     expect(await failing(sessionStoreContract({ create }))).toContain(expected);
   });
 
-  it('a store without touch and extend passes', async () => {
+  it('a store without touch, extend and rotate passes', async () => {
     const create = (now: () => number): SessionStoreAdapter => {
-      const { touch: _touch, extend: _extend, ...basic } = with_(memory(now), {});
+      const { touch: _touch, extend: _extend, rotate: _rotate, ...basic } = with_(memory(now), {});
       return basic;
     };
     expect(await failing(sessionStoreContract({ create }))).toEqual([]);
