@@ -90,6 +90,9 @@
 }
 
 .bench-chart {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
   padding: 1.2rem 1.25rem 1.3rem;
   border: 1px solid var(--tk-border);
   background: var(--tk-surface);
@@ -119,6 +122,8 @@
 }
 
 .bench-chart__row {
+  position: relative;
+  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.35rem 1rem;
@@ -126,7 +131,11 @@
 }
 
 .bench-chart__label {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
   color: var(--tk-fg-muted);
+  overflow-wrap: anywhere;
 }
 
 .bench-chart__row[data-highlight='true'] .bench-chart__label {
@@ -135,6 +144,9 @@
 }
 
 .bench-chart__value {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -153,6 +165,7 @@
   position: relative;
   grid-row: 2;
   grid-column: 1 / -1;
+  min-width: 0;
   height: 0.8rem;
   overflow: hidden;
   border-radius: 0 4px 4px 0;
@@ -172,28 +185,31 @@
   background: var(--tk-primary);
 }
 
-/* Faixa do menor ao maior valor em uma linha própria abaixo da barra, na mesma escala, sem cortar o preenchimento. */
-.bench-chart__range-track {
+/* Faixa do menor ao maior valor em uma linha própria abaixo da barra, na mesma escala, confinada ao próprio item.
+   Nomes novos (`__band*`) evitam colisão com `.bench-chart__range` de caches antigos. */
+.bench-chart__band-track {
   position: relative;
   grid-row: 3;
   grid-column: 1 / -1;
+  min-width: 0;
   height: 0.4rem;
   margin-top: -0.15rem;
+  overflow: hidden;
 }
 
-.bench-chart__range {
+.bench-chart__band {
   position: absolute;
   inset-block: 0;
-  left: min(var(--from), calc(100% - 4px));
+  left: clamp(0%, var(--from), calc(100% - 4px));
   width: max(4px, calc(var(--to) - var(--from)));
-  max-width: calc(100% - min(var(--from), calc(100% - 4px)));
+  max-width: calc(100% - clamp(0%, var(--from), calc(100% - 4px)));
   border-inline: 2px solid var(--tk-fg-muted);
-  background: color-mix(in srgb, var(--tk-fg-muted) 30%, transparent);
+  background: color-mix(in oklch, var(--tk-fg-muted) 30%, transparent);
 }
 
-.bench-chart__row[data-highlight='true'] .bench-chart__range {
+.bench-chart__row[data-highlight='true'] .bench-chart__band {
   border-inline-color: var(--tk-primary);
-  background: color-mix(in srgb, var(--tk-primary) 32%, transparent);
+  background: color-mix(in oklch, var(--tk-primary) 32%, transparent);
 }
 
 .bench-key {
@@ -297,6 +313,30 @@
   line-height: 1.7;
 }
 
+@media (max-width: 30rem) {
+  .bench-chart__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .bench-chart__value {
+    grid-row: 2;
+    grid-column: 1;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .bench-chart__track {
+    grid-row: 3;
+    margin-top: 0.1rem;
+  }
+
+  .bench-chart__band-track {
+    grid-row: 4;
+    margin-top: 0;
+  }
+}
+
 @media (max-width: 40rem) {
   .benchmarks-table {
     font-size: 0.78rem;
@@ -321,14 +361,14 @@
   }
 
   .bench-chart__fill,
-  .bench-chart__row[data-highlight='true'] .bench-chart__fill,
-  .bench-chart__range {
+  .bench-chart__row[data-highlight='true'] .bench-chart__fill {
     forced-color-adjust: none;
     background: Highlight;
   }
 
-  .bench-chart__range,
-  .bench-chart__row[data-highlight='true'] .bench-chart__range {
+  .bench-chart__band,
+  .bench-chart__row[data-highlight='true'] .bench-chart__band {
+    forced-color-adjust: none;
     border-inline-color: CanvasText;
     background: CanvasText;
   }

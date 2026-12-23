@@ -9,7 +9,7 @@ import { DRIVERS, MEASURED, ROUTER, commitUrl, nanoseconds, thousands } from '..
 import { ROUTER_LIMIT_NS } from '../src/components/benchmarks/sections.js';
 import { timesAsMuch } from '../src/lib/benchmark-charts.js';
 import { bilingual } from '../src/lib/numbers.js';
-import { SITE_CSS } from '../src/lib/site-assets.js';
+import { SITE_CSS, siteCssHref } from '../src/lib/site-assets.js';
 import { createSite } from '../src/site.js';
 import { paths as extrasPaths } from '../src/static/extras.js';
 import benchmarksPage from '../src/pages/benchmarks.js';
@@ -111,9 +111,11 @@ describe('benchmarks page', () => {
     expect(res.headers.get('location')).toBe('/benchmarks/');
   });
 
-  it('loads its stylesheet, served as a CSS file', async () => {
+  it('loads its stylesheet with a content hash, served as a CSS file', async () => {
     const html = await (await get('/benchmarks/')).text();
-    expect(html).toContain('/assets/site/benchmarks.css');
+    const href = siteCssHref('benchmarks.css');
+    expect(href).toMatch(/^\/assets\/site\/benchmarks\.css\?v=[0-9a-f]{8}$/);
+    expect(html).toContain(`href="${href}"`);
     expect(html).toContain('/assets/site/metrics.css');
     expect(SITE_CSS['benchmarks.css']?.body.length ?? 0).toBeGreaterThan(0);
   });
@@ -252,11 +254,24 @@ describe('benchmarks charts', () => {
     const tracks = html.match(/<span class="bench-chart__track"[^>]*>/g) ?? [];
     expect(tracks).toHaveLength(3 * 3 + 3 * 2 + 3);
     for (const track of tracks) expect(track).toContain('aria-hidden="true"');
-    const rangeTracks = html.match(/<span class="bench-chart__range-track"[^>]*>/g) ?? [];
-    expect(rangeTracks).toHaveLength(3 * 2 + 3 * 2 + 2);
-    for (const track of rangeTracks) expect(track).toContain('aria-hidden="true"');
-    // The range span lives in its own lane below the bar, never nested inside `.bench-chart__track`.
-    expect(html).not.toMatch(/<span class="bench-chart__track"[^>]*><span class="bench-chart__fill"[^>]*><\/span><span class="bench-chart__range"/);
+    const bandTracks = html.match(/<span class="bench-chart__band-track"[^>]*>/g) ?? [];
+    expect(bandTracks).toHaveLength(3 * 2 + 3 * 2 + 2);
+    for (const track of bandTracks) expect(track).toContain('aria-hidden="true"');
+    // The band lives in its own lane under the bar and avoids the legacy `.bench-chart__range` class from older caches.
+    expect(html).not.toContain('bench-chart__range');
+    expect(html).not.toMatch(/<span class="bench-chart__track"[^>]*><span class="bench-chart__fill"[^>]*><\/span><span class="bench-chart__band"/);
+    // Reading order inside every row: label, value, bar track, then optional band track.
+    for (const row of html.matchAll(/<li class="bench-chart__row"[\s\S]*?<\/li>/g)) {
+      const markup = row[0];
+      const positions = ['bench-chart__label', 'bench-chart__value', 'bench-chart__track'].map((name) => markup.indexOf(name));
+      expect(positions[0]).toBeLessThan(positions[1] ?? -1);
+      expect(positions[1]).toBeLessThan(positions[2] ?? -1);
+      const bandPos = markup.indexOf('bench-chart__band-track');
+      if (bandPos !== -1) {
+        expect(positions[2]).toBeLessThan(bandPos);
+        expect(markup.indexOf('class="bench-chart__band"')).toBeGreaterThan(bandPos);
+      }
+    }
     const http = panel(html, 'http');
     for (const driver of [DRIVERS.node, DRIVERS.workers4, DRIVERS.uws]) {
       for (const result of [driver.get, driver.post]) {
@@ -351,13 +366,26 @@ describe('benchmarks stylesheet', () => {
     expect(css('benchmarks.css')).toContain('forced-colors: active');
   });
 
-  it('draws the repetition range in a separate lane with no halo overlay over the bar', () => {
+  it('confines every bar and repetition band inside its own row and card, with no stale class collision', () => {
     const sheet = css('benchmarks.css');
-    expect(sheet).toMatch(/\.bench-chart__track \{[^}]*overflow: hidden;/);
-    expect(sheet).toMatch(/\.bench-chart__range-track \{[^}]*grid-row: 3;/);
-    const rangeRule = /\.bench-chart__range \{[^}]*\}/.exec(sheet)?.[0] ?? '';
-    expect(rangeRule).not.toContain('box-shadow');
-    expect(rangeRule).toContain('border-inline:');
+    expect(sheet).not.toContain('bench-chart__range');
+    expect(sheet).toMatch(/\.bench-chart \{[^}]*position: relative;[^}]*min-width: 0;[^}]*overflow: hidden;/);
+    expect(sheet).toMatch(/\.bench-chart__row \{[^}]*position: relative;[^}]*min-width: 0;/);
+    expect(sheet).toMatch(/\.bench-chart__label \{[^}]*grid-row: 1;[^}]*grid-column: 1;/);
+    expect(sheet).toMatch(/\.bench-chart__value \{[^}]*grid-row: 1;[^}]*grid-column: 2;/);
+    expect(sheet).toMatch(/\.bench-chart__track \{[^}]*position: relative;[^}]*grid-row: 2;[^}]*overflow: hidden;/);
+    expect(sheet).toMatch(/\.bench-chart__band-track \{[^}]*position: relative;[^}]*grid-row: 3;[^}]*overflow: hidden;/);
+    const bandRule = /\.bench-chart__band \{[^}]*\}/.exec(sheet)?.[0] ?? '';
+    expect(bandRule).not.toContain('box-shadow');
+    expect(bandRule).toContain('left: clamp(0%, var(--from), calc(100% - 4px));');
+    expect(bandRule).toContain('max-width: calc(100% - clamp(0%, var(--from), calc(100% - 4px)));');
+    expect(bandRule).toContain('border-inline:');
+    expect(bandRule).toContain('color-mix(in oklch,');
+    expect(sheet).toMatch(/\.bench-chart__row\[data-highlight='true'\] \.bench-chart__band \{[^}]*color-mix\(in oklch,/);
+    expect(sheet).toMatch(/@media \(max-width: 30rem\) \{[\s\S]*?\.bench-chart__value \{[^}]*grid-row: 2;/);
+    const forced = /@media \(forced-colors: active\) \{[\s\S]*?\}\s*$/.exec(sheet)?.[0] ?? '';
+    expect(forced).toMatch(/\.bench-chart__band,[\s\S]*?background: CanvasText;/);
+    expect(forced).not.toMatch(/\.bench-chart__band[^{]*\{[^}]*background: Highlight;/);
   });
 });
 

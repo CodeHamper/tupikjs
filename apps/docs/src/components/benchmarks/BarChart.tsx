@@ -45,14 +45,6 @@ export function BarChart({ id, title, direction, rows, max = scaleMax(rows) }: B
             <span class="bench-chart__label">
               <T en={row.label.en} pt={row.label.pt} />
             </span>
-            <span class="bench-chart__track" aria-hidden="true">
-              <span class="bench-chart__fill" style={`--bar: ${sharePercent(row.value, max)}%`} />
-            </span>
-            {row.range === undefined ? null : (
-              <span class="bench-chart__range-track" aria-hidden="true">
-                <span class="bench-chart__range" style={`--from: ${sharePercent(row.range.min, max)}%; --to: ${sharePercent(row.range.max, max)}%`} />
-              </span>
-            )}
             <span class="bench-chart__value">
               <strong>
                 <T en={row.text.en} pt={row.text.pt} />
@@ -63,6 +55,14 @@ export function BarChart({ id, title, direction, rows, max = scaleMax(rows) }: B
                 </span>
               )}
             </span>
+            <span class="bench-chart__track" aria-hidden="true">
+              <span class="bench-chart__fill" style={`--bar: ${sharePercent(row.value, max)}%`} />
+            </span>
+            {row.range === undefined ? null : (
+              <span class="bench-chart__band-track" aria-hidden="true">
+                <span class="bench-chart__band" style={`--from: ${sharePercent(row.range.min, max)}%; --to: ${sharePercent(row.range.max, max)}%`} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

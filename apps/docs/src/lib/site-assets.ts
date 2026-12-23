@@ -45,6 +45,23 @@ export const SITE_CSS: Readonly<Record<string, AssetBody>> = {
   'home.css': css(homeCss),
 };
 
+/** Short deterministic FNV-1a hex hash of a stylesheet body so deploys bust cached CSS URLs. */
+function assetHash(body: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < body.length; i += 1) {
+    hash ^= body.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Public stylesheet URL with a content hash query string. */
+export function siteCssHref(file: string): string {
+  const entry = SITE_CSS[file];
+  if (entry === undefined) throw new Error(`Unknown site stylesheet: ${file}`);
+  return `${SITE_CSS_BASE}/${file}?v=${assetHash(String(entry.body))}`;
+}
+
 /** Every served site stylesheet path. */
 export function siteCssPaths(): readonly string[] {
   return Object.keys(SITE_CSS).map((file) => `${SITE_CSS_BASE}/${file}`);
