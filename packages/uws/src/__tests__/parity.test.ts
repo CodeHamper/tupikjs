@@ -226,6 +226,108 @@ describe('@tupik/uws error reporting', () => {
     }
   });
 
+  it('does not log a client that leaves in the middle of an upload, as @tupik/node; a real failure is still logged', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const hook = vi.fn();
+    const started = vi.fn();
+    const answered = vi.fn();
+    const routes = () =>
+      createModule()
+        .post('/text', { access: 'public', handler: async (ctx) => ({ body: await ctx.req.text() }) })
+        // Read by the engine, before the handler.
+        .post('/json', { access: 'public', handler: (ctx) => ({ body: ctx.body }) })
+        .post('/stream', {
+          access: 'public',
+          handler: async (ctx) => {
+            for await (const _chunk of ctx.req.body as unknown as AsyncIterable<Uint8Array>); // missing from the DOM lib
+            return {};
+          },
+        })
+        .post('/bug', {
+          access: 'public',
+          handler: async (ctx) => {
+            await ctx.req.text().catch(() => undefined);
+            throw new Error('a bug, not the client');
+          },
+        });
+    const base = () =>
+      createApp()
+        .onRequest(() => void started())
+        .onSend((_ctx, response) => void answered(response.status))
+        .register(routes());
+    const headers = ['Content-Length: 100\r\n\r\n{"partial":', 'Transfer-Encoding: chunked\r\n\r\n5\r\n{"a":\r\n'];
+    for (const app of [base(), base().onError(hook)]) {
+      const uws = serve(app, { onError });
+      const node = serveNode(app, { onError });
+      if (!node.listening) await once(node, 'listening');
+      /** Leaves with the upload open; resolves with the status an access log or a trace sees. */
+      const leave = async (port: number, path: string, rest: string): Promise<unknown> => {
+        started.mockClear();
+        answered.mockClear();
+        const type = path === '/json' ? 'application/json' : 'text/plain';
+        const conn = client(port);
+        conn.socket.write('POST ' + path + ' HTTP/1.1\r\nHost: x\r\nContent-Type: ' + type + '\r\n' + rest);
+        await vi.waitFor(() => expect(started).toHaveBeenCalled());
+        expect(answered).not.toHaveBeenCalled();
+        conn.socket.destroy();
+        await vi.waitFor(() => expect(answered).toHaveBeenCalledOnce());
+        return answered.mock.calls[0]?.[0];
+      };
+      try {
+        for (const port of [uws.port, (node.address() as AddressInfo).port]) {
+          for (const path of ['/text', '/json', '/stream']) {
+            for (const rest of headers) expect(await leave(port, path, rest), path).toBe(499);
+          }
+          expect([logged, hook, onError].map((spy) => spy.mock.calls)).toEqual([[], [], []]);
+          expect(await leave(port, '/bug', headers[0] ?? '')).toBe(500);
+          expect(logged.mock.calls.length + hook.mock.calls.length).toBe(1);
+          logged.mockClear();
+          hook.mockClear();
+        }
+      } finally {
+        node.closeAllConnections();
+        node.close();
+      }
+    }
+  });
+
+  it('does not report a client that leaves in the middle of an upload to a plain fetch app, as @tupik/node', async () => {
+    const onError = vi.fn();
+    const failed = vi.fn();
+    const started = vi.fn();
+    const app = {
+      fetch: async (request: Request): Promise<Response> => {
+        started();
+        return new Response(await request.text().catch((error: unknown) => {
+          failed(error);
+          throw error;
+        }));
+      },
+    };
+    const uws = serve(app, { onError });
+    const node = serveNode(app, { onError });
+    if (!node.listening) await once(node, 'listening');
+    try {
+      for (const port of [uws.port, (node.address() as AddressInfo).port]) {
+        started.mockClear();
+        failed.mockClear();
+        const conn = client(port);
+        conn.socket.write('POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\npartial');
+        await vi.waitFor(() => expect(started).toHaveBeenCalled());
+        conn.socket.destroy();
+        await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+        expect(failed.mock.calls[0]?.[0]).toMatchObject({ status: 499, code: 'CLIENT_DISCONNECTED' });
+        // The driver hears of the rejection after the app does.
+        await delay(20);
+      }
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      node.closeAllConnections();
+      node.close();
+    }
+  });
+
   it('answers 413 when the app swallows the overflow and throws something else', async () => {
     const onError = vi.fn();
     const server = serve(

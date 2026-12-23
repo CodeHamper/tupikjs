@@ -1,3 +1,4 @@
+import { HttpError } from '@tupik/core';
 import { PayloadTooLargeError, requestHasBody, requestUrl } from '@tupik/node';
 import uWS from 'uWebSockets.js';
 import type { HttpRequest, HttpResponse, TemplatedApp, us_listen_socket } from 'uWebSockets.js';
@@ -144,7 +145,8 @@ function readBody(exchange: Exchange, limit: number): Body {
   });
   exchange.onAbort(() => {
     try {
-      controller.error(new Error('Client disconnected'));
+      // The same error as on `@tupik/node`: an `HttpError`, so a Tupik app does not log it as a failure of the handler.
+      controller.error(new HttpError('Client disconnected', { status: 499, code: 'CLIENT_DISCONNECTED' }));
     } catch {
       // Already closed.
     }
