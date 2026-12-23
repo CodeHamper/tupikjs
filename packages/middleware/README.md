@@ -2,7 +2,7 @@
 
 Official universal middlewares for **Tupik**: `cors`, `rateLimit`, `jwt`, `logger`, `compress`, `helmet`, `requestId`, `cookies`, `timing` and `csrf`,
 plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `webhookSignature`, `idempotency`, `captcha`, `apiKey`, `audit`,
-`errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
+`tracing`, `errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
 Web Standards only (WebCrypto, `CompressionStream`), no `node:*` imports. Each middleware lives in its own module (`sideEffects: false`), so
 bundlers keep only what you import. Cloudflare bindings (D1, KV, Durable Objects) are duck-typed: no `cloudflare:workers` import.
 
@@ -20,6 +20,13 @@ npm install @tupik/middleware @tupik/core
 import { createApp, createModule } from '@tupik/core';
 import { defineEnv, secret } from '@tupik/env';
 import { cookies, cors, csrf, helmet, jwt, rateLimit, signJwt, type JwtPayload } from '@tupik/middleware';
+
+// Declared once per project: every module types `ctx.principal` with it (see `@tupik/core`).
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: { id: string };
+  }
+}
 
 const env = defineEnv({ JWT_SECRET: secret({ minLength: 32 }), CSRF_SECRET: secret({ minLength: 32 }) }).parse();
 
@@ -197,7 +204,7 @@ never counted. On routes that guess credentials, either key by client IP (`trust
 that sets it) and refuse the keyless ones:
 
 ```ts
-import { createModule, HttpError } from '@tupik/core';
+import { createModule } from '@tupik/core';
 import { MemoryStore, rateLimit } from '@tupik/middleware';
 
 // One store per process; `trust: 'proxy', trustedHops: 1` means one proxy of yours sets x-forwarded-for.
@@ -238,12 +245,12 @@ answer `{ code, message }` unless the app sets `errorFormat: 'problem'`.
 
 Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOptions`,
 `CompressOptions`, `HelmetOptions`, `RequestIdOptions`, `TimingOptions`, `CsrfOptions`,
-`CookieOptions` and one `<Name>Options` per SaaS middleware.
+`CookieOptions` and one `<Name>Options` per SaaS middleware (`TracingMiddlewareOptions` for `tracing`).
 
 The redaction rules (`DEFAULT_REDACT_KEYS`, `maskIp`, `createRedactor`) come from `@tupik/infra` and are inlined at build
 time: the published package still depends only on `@tupik/core`. On top of them, `logger({ includeHeaders: true })` and
 `errorReporter` redact every request header whose name contains `auth`, `token`, `secret`, `signature`, `passw`,
-`session`, `api-key`, `cookie`, `csrf` or `xsrf` (webhook tokens such as `asaas-access-token`, `x-hub-signature-256`).
+`session`, `api-key` (or `apikey`), `cookie`, `csrf` or `xsrf` (webhook tokens such as `asaas-access-token`, `x-hub-signature-256`).
 
 ## License
 

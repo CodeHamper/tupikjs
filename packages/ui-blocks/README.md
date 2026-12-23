@@ -33,7 +33,7 @@ The verification, sign-up and account blocks use the form fields of `@tupik/ui` 
 
 ## Use a template
 
-Templates load the stylesheet and script from `/ui/assets/`:
+Templates load the stylesheets and scripts from `/ui/assets/`:
 
 ```html
 <link rel="stylesheet" href="/ui/assets/ui.css">
@@ -41,10 +41,12 @@ Templates load the stylesheet and script from `/ui/assets/`:
 <script src="/ui/assets/ui.js" defer></script>
 ```
 
+The landing template also loads `motion.css` and `motion.js` (`@tupik/ui-motion`), and the dashboard loads `charts.css` and `charts.js` (`@tupik/ui-charts`). Copy those lines too when you use those templates.
+
 On tupik.org (and on any copy served from `/ui/templates/`) those paths work as they are. In your own project, change them to one of:
 
-- the CDN: `https://tupik.org/ui/assets/ui.css`, `https://tupik.org/ui/assets/blocks.css` and `https://tupik.org/ui/assets/ui.js`;
-- the installed package: `node_modules/@tupik/ui/dist/ui.css`, `node_modules/@tupik/ui-blocks/dist/blocks.css` and `node_modules/@tupik/ui/dist/ui.js`, relative to the HTML file.
+- the CDN: `https://tupik.org/ui/assets/ui.css`, `https://tupik.org/ui/assets/blocks.css`, `https://tupik.org/ui/assets/ui.js`, and for those templates `https://tupik.org/ui/assets/motion.css`, `https://tupik.org/ui/assets/motion.js`, `https://tupik.org/ui/assets/charts.css` and `https://tupik.org/ui/assets/charts.js`;
+- the installed package: `node_modules/@tupik/ui/dist/ui.css`, `node_modules/@tupik/ui-blocks/dist/blocks.css` and `node_modules/@tupik/ui/dist/ui.js`, relative to the HTML file, with `node_modules/@tupik/ui-motion/dist/motion.css` and so on for the other packages.
 
 Install the packages with:
 
@@ -52,11 +54,13 @@ Install the packages with:
 pnpm add @tupik/ui @tupik/ui-blocks
 ```
 
+Add `@tupik/ui-motion` and `@tupik/ui-charts` when you use the landing or dashboard template, or the `dashboard-chart` block. They are not dependencies of this package.
+
 Then open a template in any browser, replace the text and the images, and keep the classes.
 
 ## Use a block
 
-Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, dialogs, the command palette, calendars, trees, code fields and password toggles come from `ui.js` of `@tupik/ui`, and entrance motion from `@tupik/ui-motion` (`data-motion`).
+Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, dialogs, the command palette, calendars, trees, code fields and password toggles come from `ui.js` of `@tupik/ui`. The `dashboard-chart` block draws a `<tk-chart>` from `@tupik/ui-charts`, so it needs that package loaded; its data sits in a JSON `<script>` inside the element, which is not executed. No block has an entrance effect: add `data-motion` from `@tupik/ui-motion` where you want one.
 
 ```html
 <section class="section">
@@ -83,8 +87,9 @@ The validation fails when:
 
 - a class does not exist in `@tupik/ui` (`dist/classes.txt`), `@tupik/ui-motion`, `@tupik/ui-charts` or this package's patterns (`src/blocks.css`, `src/app.css`);
 - an `id` repeats in the same file, or a `<label for>` points to no field;
-- a color is written as hex, `rgb()`, `hsl()` or `oklch()` in a `style` or a color attribute;
-- visible text has an em dash or an en dash;
+- a color is written as hex, `rgb()`, `hsl()`, `oklch()` or a color name in a `style` or a color attribute;
+- a file has an em dash or an en dash anywhere in its HTML, comments included;
+- a page has a `<style>` element (the CSS lives in the package), an `aria-label` sits on a `div` or `span` without a `role`, or an `href="#…"` points to no `id`;
 - `index.json` and the files disagree (missing file, file outside `blocks/index.json`, wrong category folder, missing title or description);
 - a template has no version in the other language.
 

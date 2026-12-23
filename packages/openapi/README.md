@@ -58,6 +58,8 @@ npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":
 `{ status, headers, body }` as JSON (exit `0` for any answer; `--header` repeats; `--body` takes JSON or `@file.json`).
 Both are made for coding agents: they read the app as it is without starting it.
 The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is loaded as a file, anything else as a package.
+A `.ts` module needs a Node.js that strips types by itself (22.18 or later); on an older one, point the command at the
+built `.js` file.
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), personal data in the query string (`sensitive-data-in-query`, error), public state-changing routes
@@ -106,7 +108,7 @@ A field is covered when it matches every dimension you list. When the route late
 finding reopens at its original severity and names the field the acceptance does not cover:
 
 ```ts
-tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })]
 ```
 
 Without a scope the acceptance covers the whole finding, including fields added later. It stays a note, so a `health`
@@ -135,7 +137,7 @@ Version 1 baselines are still read. A fact that a baseline does not record is no
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
 comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
-before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
+before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`), `2` usage, `3` error.
 
 ### Data subject requests
 

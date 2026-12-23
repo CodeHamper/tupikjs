@@ -6,15 +6,20 @@ React Native are peers, and `react-native-svg` is an optional one, for the icons
 
 The package is in `0.x`: a minor release may change its API, and the changelog lists every change.
 
-- Rules for writing screens with it: [AGENTS.md](./AGENTS.md)
+- Guide on the site: [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/), with the components, forms, theme, icons,
+  motion, accessibility and reference pages
+- Rules for writing screens with it: [AGENTS.md](./AGENTS.md), also exported as `@tupik/ui-native/agents`
 - Components, props, accepted values and tokens as data: `@tupik/ui-native/manifest`
 - Demo app: [`examples/ui-native-demo`](https://github.com/CodeHamper/tupikjs/tree/main/examples/ui-native-demo)
 
 ## Install
 
 ```bash
-npx expo install @tupik/ui-native react-native-svg
+npx expo install @tupik/ui-native react-native-svg react-native-safe-area-context
 ```
+
+`react-native-svg` is optional: leave it out if the app draws no icons. `react-native-safe-area-context` is the library of
+the example below; the package takes any safe-area value through `insets`.
 
 | | Range | Notes |
 | --- | --- | --- |
@@ -80,7 +85,8 @@ const useStyles = makeStyles(({ colors, space, radius }) => ({
 - **Scheme**: `light`, `dark` or `auto` (the system setting, followed live).
 - **Brand**: the presets of the web, `signal`, `violet`, `emerald`, `rose`, `ember` and `graphite`. For another brand, pass
   the colours of each scheme in `colors`, and check their contrast: only the presets are tested.
-- **Fonts**: the system font by default. Load a family in the app and pass its name in `fonts`.
+- **Fonts**: the system font by default. Load a family in the app and pass its name in `fonts`: `sans` for the text,
+  `display` for the titles (it falls back to `sans`) and `mono` for code.
 - **Language**: `messages={ptBRMessages}` and `locale="pt-BR"` translate the few texts the components write.
 
 The tokens are also plain data, with no React: `import { colors, space } from '@tupik/ui-native/tokens'`.
@@ -119,8 +125,9 @@ The names and paths are generated from the source of `@tupik/ui-icons`. Each ico
 
 ## Motion
 
-The components move with the `Animated` of React Native, on the native driver, and stop with the unmount. With the reduced
-motion of the system on, everything changes at once; the spinner of the platform keeps turning.
+The components move with the `Animated` of React Native, on the native driver (iOS and Android), and stop with the unmount.
+With the reduced motion of the system on, everything changes at once; the spinner of the platform keeps turning.
+`useReduceMotion()` gives that setting to an animation of your own.
 
 `usePresence` is what `Sheet` and the toasts use: the content stays mounted until its exit ends.
 
@@ -129,18 +136,59 @@ const { mounted, progress } = usePresence(open);
 return mounted ? <Animated.View style={{ opacity: progress }}>{children}</Animated.View> : null;
 ```
 
-`usePressScale` gives the press feedback of `Button` to a control of your own.
+`usePressScale(to?)` gives the press feedback of `Button` to a control of your own (`to` is the scale while pressed, 0.97 by
+default). The handlers go on the `Pressable`, and the style on an `Animated.View` inside it, so the touch area keeps its size:
+
+```tsx
+const press = usePressScale();
+return (
+  <Pressable onPress={open} {...press.handlers} accessibilityRole="button" accessibilityLabel="Open order">
+    <Animated.View style={press.style}>
+      <Text>Open order</Text>
+    </Animated.View>
+  </Pressable>
+);
+```
 
 ## Validation with a Standard Schema
 
 `Input` and `DateField` take their error as text, so any [Standard Schema](https://standardschema.dev) works. With the
-builders of `@tupik/schema`, the same schema can validate the route on the server and the form in the app:
+builders of `@tupik/schema/builders`, the same schema can validate the route on the server and the form in the app:
 
 ```tsx
-const result = await orderSchema['~standard'].validate(values);
-const errors = Object.fromEntries((result.issues ?? []).map((issue) => [String(issue.path?.[0] ?? ''), issue.message]));
+import { useState } from 'react';
+import * as s from '@tupik/schema/builders';
+import { Button, DateField } from '@tupik/ui-native';
 
-<DateField label="Delivery" value={values.delivery} onChange={setDelivery} error={errors.delivery} />
+const orderSchema = s.object({ customer: s.string({ min: 1 }), delivery: s.string({ format: 'date' }) });
+
+/** One message for each field, for the `error` prop of a component. */
+async function fieldErrors(values: { customer: string; delivery: string }): Promise<Record<string, string>> {
+  const result = await orderSchema['~standard'].validate(values);
+  return Object.fromEntries(
+    (result.issues ?? []).map((issue) => {
+      const [first] = issue.path ?? [];
+      // A path step is a key, or an object with the key.
+      return [typeof first === 'object' ? String(first.key) : String(first ?? ''), issue.message];
+    }),
+  );
+}
+
+export function OrderForm({ customer }: { customer: string }) {
+  const [delivery, setDelivery] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function submit() {
+    setErrors(await fieldErrors({ customer, delivery: delivery ?? '' }));
+  }
+
+  return (
+    <>
+      <DateField label="Delivery" value={delivery} onChange={setDelivery} error={errors['delivery']} />
+      <Button label="Book" variant="primary" onPress={submit} />
+    </>
+  );
+}
 ```
 
 The demo has the complete version, with the path of each issue and the typed client.

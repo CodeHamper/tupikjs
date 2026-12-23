@@ -38,9 +38,17 @@ server.close();
 The upgrade request goes through the app like any request (hooks, middleware, `access`, validation). The route
 handler accepts it with `upgradeWebSocket`; an anonymous client gets its 401 before the handshake.
 
+`ctx.principal` is typed by the principal you declare once with `TupikRegister` (see `@tupik/core`).
+
 ```ts
 import { createApp, createModule } from '@tupik/core';
 import { serve, upgradeWebSocket } from '@tupik/node';
+
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: { id: string };
+  }
+}
 
 const live = createModule('', { access: 'authenticated' }).get('/ws', {
   handler: (ctx) =>
@@ -48,7 +56,9 @@ const live = createModule('', { access: 'authenticated' }).get('/ws', {
       ctx,
       {
         open: (ws) => ws.send('hello ' + ctx.principal.id),
-        message: (ws, data) => ws.send(typeof data === 'string' ? data.toUpperCase() : data),
+        message: (ws, data) => {
+          ws.send(typeof data === 'string' ? data.toUpperCase() : data);
+        },
         close: (ws, code, reason) => console.log('closed', code, reason),
       },
       { maxPayload: 64 * 1024, origin: ['https://app.example.com'] },
@@ -87,6 +97,9 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
+
+Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format: `{ code, message }`,
+or RFC 9457 `application/problem+json` when the app is created with `errorFormat: 'problem'`.
 
 ## Lifecycle hooks
 

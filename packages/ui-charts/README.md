@@ -29,13 +29,14 @@ The table is the data source. The element draws an SVG next to it and hides the 
 
 ## Chart types
 
-The first column holds the labels and each other column is one series. The `type` attribute chooses the chart.
+The first column holds the labels and each other column is one series. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
 
 ### Line
 
 ```html
-<tk-chart type="line" label="Visits per month">
+<tk-chart type="line">
   <table>
+    <caption>Visits per month</caption>
     <thead><tr><th>Month</th><th>Visits</th></tr></thead>
     <tbody>
       <tr><td>Jan</td><td>1200</td></tr>
@@ -46,14 +47,14 @@ The first column holds the labels and each other column is one series. The `type
 </tk-chart>
 ```
 
-Lines are smoothed by default; add `curve="linear"` for straight segments. Add `legend` to show the series names and `format="compact"` for values such as 1.2K.
+Lines are smoothed by default; add `curve="linear"` for straight segments. Use `format="compact"` for values such as 1.2K. With several series, the legend with their names is shown by default.
 
 ### Area
 
 Same markup as the line chart, with `type="area"`. Each series is filled from the line down to the baseline. Use `stacked` to stack the series.
 
 ```html
-<tk-chart type="area" stacked label="Traffic by channel">
+<tk-chart type="area" stacked>
   <table>...</table>
 </tk-chart>
 ```
@@ -63,8 +64,9 @@ Same markup as the line chart, with `type="area"`. Each series is filled from th
 Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `stacked` to stack the series; without `stacked` the series are grouped side by side.
 
 ```html
-<tk-chart type="bar" colors="success danger" legend label="Orders">
+<tk-chart type="bar" colors="success danger">
   <table>
+    <caption>Orders</caption>
     <thead><tr><th>Week</th><th>Delivered</th><th>Returned</th></tr></thead>
     <tbody>
       <tr><td>W1</td><td>42</td><td>3</td></tr>
@@ -76,7 +78,7 @@ Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `sta
 
 ### Donut and pie
 
-The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center; `type="pie"` draws a full disc.
+The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center, and `label` is written under the total; `type="pie"` draws a full disc.
 
 ```html
 <tk-chart type="donut" label="Traffic sources">
@@ -104,8 +106,10 @@ A single value on a scale. It takes the value from the `value` attribute and the
 A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is the same as `<tk-chart type="sparkline">`.
 
 ```html
-<tk-sparkline label="Last 7 days">
+<tk-sparkline>
   <table>
+    <caption>Last 7 days</caption>
+    <thead><tr><th>Day</th><th>Visits</th></tr></thead>
     <tbody>
       <tr><td>Mon</td><td>12</td></tr>
       <tr><td>Tue</td><td>18</td></tr>
@@ -120,19 +124,19 @@ A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is t
 | Attribute | Applies to | Values | Default |
 | --- | --- | --- | --- |
 | `type` | all | `line`, `area`, `bar`, `donut`, `pie`, `gauge`, `sparkline` | `line` |
-| `label` | all | Text for the accessible name and the summary | Empty |
+| `label` | donut, gauge | Text drawn under the total of a donut or under the value of a gauge. Not drawn on other types, and not part of the accessible name (use a `<caption>`) | Empty |
 | `height` | all | Pixels, from 24 to 1000 | 280 (gauge 180, sparkline 48) |
 | `layout` | bar | `vertical`, `horizontal` | `vertical` |
 | `stacked` | area, bar | Boolean attribute | Grouped or separate |
 | `curve` | line, area | `smooth`, `linear` | `smooth` |
 | `format` | all | `number`, `compact`, `percent`, `currency` | `number` |
 | `currency` | format `currency` | ISO code, such as `BRL` or `USD` | `USD` |
-| `legend` | all but gauge | Boolean attribute | Off |
+| `legend` | all but gauge | `none` hides the legend | Shown with several series, and for donut and pie |
 | `colors` | all | Space-separated palette names: `brand`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` | Tokens `--tk-chart-1` to `--tk-chart-8` in order |
 | `area` | line | Boolean attribute, fills the series under the line | Off |
 | `min`, `max` | gauge | Numbers | 0 and 100 |
-| `value` | gauge | Number | 0 |
-| `values` | all | Comma or space-separated numbers, when there is no table | None |
+| `value` | gauge | Number. Without it the gauge draws nothing | None |
+| `values` | all | Comma, semicolon or space-separated numbers, for a single series. Read before the table, so it wins when both are present | None |
 
 Numbers in the table may use `1,234.56` or `1.234,56`; the element reads both, as well as values with currency symbols and percent signs.
 
@@ -164,9 +168,9 @@ Charts redraw when their size changes (ResizeObserver) and when the table conten
 
 ## Accessibility
 
-- Each chart has `role="img"` with an `aria-label` that summarizes the type, the number of points, the first and last values and the maximum.
+- Each chart's SVG has `role="img"` and an `aria-label`: the table's `<caption>` (if any), then a summary of the type, the number of points and the first and last value of each series. A donut or pie lists the share of each slice, and a gauge gives its value and scale. An `aria-label` on the element replaces the summary.
 - The table stays in the document for screen readers and is visually hidden once the chart is drawn.
-- Points and slices take keyboard focus. Arrow keys move between points, Home and End jump to the first and last, and Escape hides the tooltip.
+- The chart takes keyboard focus (its SVG has `tabindex="0"`). Arrow keys move between points or slices, Home and End jump to the first and last, and Escape hides the tooltip.
 - The tooltip itself is `aria-hidden`. When the keyboard moves focus, the value of the current point (title and one line per series) goes to a visually hidden `aria-live="polite"` region, so screen readers announce it. Pointer movement does not announce, to keep the queue quiet.
 - Tooltips and legends use `textContent`, so table data is never interpreted as HTML.
 

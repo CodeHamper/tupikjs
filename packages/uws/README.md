@@ -54,6 +54,8 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
   written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
 - `ctx.req.signal` aborts when the client disconnects.
 - Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
+- Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format, like
+  `@tupik/node`: `{ code, message }`, or `application/problem+json` with `createApp({ errorFormat: 'problem' })`.
 
 ## Options
 
@@ -91,7 +93,9 @@ import { serveUws } from '@tupik/uws';
 const chat = createModule('', { access: 'authenticated' }).get('/ws', {
   handler: (ctx) =>
     upgradeWebSocket(ctx, {
-      message: (ws, data) => ws.send(typeof data === 'string' ? 'echo: ' + data : data),
+      message: (ws, data) => {
+        ws.send(typeof data === 'string' ? 'echo: ' + data : data);
+      },
     }, { origin: ['https://app.example'] }),
 });
 

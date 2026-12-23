@@ -3,7 +3,8 @@
 Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router,
 fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on
 Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
-Bun and Cloudflare Workers through a driver package. Deno (2.9.6) and Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) are verified through `@tupik/edge`.
+Bun and Cloudflare Workers through a driver package. Deno and Fastly Compute are compatible through
+[`@tupik/edge`](https://github.com/CodeHamper/tupikjs/tree/main/packages/edge), which lists the versions checked.
 
 Documentation: [tupik.org/docs/router](https://tupik.org/docs/router/)
 
@@ -20,11 +21,25 @@ Requires an ESM project (`"type": "module"`), Node.js 22.12 or later (or Bun, or
 ```ts
 import { createApp, createModule } from '@tupik/core';
 
+interface User {
+  id: string;
+}
+
+// Declared once per project: every module types `ctx.principal` with it.
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: User;
+  }
+}
+
 const users = createModule('/users')
   .get('/:id', { access: 'public', handler: (ctx) => ({ id: ctx.params.id }) })
   .post('/', { access: 'authenticated', handler: (ctx) => ctx.status(201).json({ by: ctx.principal.id }) });
 
-const app = createApp({ authenticate: (ctx) => findUser(ctx.req.headers.get('authorization')) ?? null }).register(users);
+const app = createApp({
+  // Resolve the caller from a session or a verified token; `null` means anonymous. This one is for the example only.
+  authenticate: (ctx): User | null => (ctx.req.headers.get('authorization') === 'Bearer demo' ? { id: 'u1' } : null),
+}).register(users);
 
 // `app.fetch` is the universal port: drivers, tests and edge runtimes all call it.
 const response = await app.fetch(new Request('http://localhost/users/42'));
@@ -35,28 +50,47 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 
 | Export | Purpose |
 | --- | --- |
-| `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
-| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `middlewareFirst`, `errorFormat`, `dev`. `start()` and `stop()` run the `onStartup` and `onShutdown` hooks (`serve` of `@tupik/node` calls them) |
+| `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)`, and the hooks `onStartup`, `onShutdown`, `onRequest`, `preHandler`, `onSend`, `onError` |
+| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, the same hooks as a module, `notFound(handler)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`, `start()` and `stop()` (see [Lifecycle](#lifecycle)). Options: see [App options](#app-options) |
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
+| `compileResponseShaper` | The response shaping of the engine as a function, for a package that sends data by another way |
+| `parseCookies`, `serializeCookie` | The functions behind `ctx.cookie` and `ctx.setCookie` |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
-| `HttpError`, `isHttpError` | Expected HTTP failure: `new HttpError(message, { status?, code?, headers?, details? })` answers a JSON body with `toResponse()`. `status` is an integer from 200 to 599 that may carry a body (not 204, 205 or 304); any other value throws a `RangeError` |
+| `HttpError`, `isHttpError` | Expected HTTP failure: `new HttpError(message, { status?, code?, headers?, details? })` answers a JSON body with `toResponse()`. `status` is an integer from 200 to 599 that may carry a body (not 204, 205 or 304); any other value throws a `RangeError`, which in a handler becomes a logged 500 |
 | `readLimitedBytes(stream, limit)` | Reads a body stream to its end, as bytes. Above `limit` bytes it cancels the stream and throws `HttpError` 413; a stream error cancels the stream and rejects. Use it to cap a body the handler reads itself |
 | `InferSchemaOutput`, `StandardSchemaV1`, `RouteSchema` | Types for the Standard Schema v1 contract (`schema: { body, query, params, headers, response }`) |
 
-Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner }`); without it
-the route does not compile and `register` throws. Handlers may return a `Response`, an object (JSON), a string,
-or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`/`ctx.setCookie`/`ctx.fail`.
+Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner, ownerMismatch }`) or
+inherits the default of its module; without one the route does not compile and `register` throws. Handlers may return a
+`Response`, an object (JSON) or a string, or use `ctx.json`, `ctx.text`, `ctx.html`, `ctx.stream`, `ctx.redirect`,
+`ctx.status`, `ctx.header`, `ctx.setHeaders`, `ctx.cookie`, `ctx.setCookie` and `ctx.fail`.
 
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
 `schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
 such as Zod or Valibot) to get a validated `string`.
 
+## App options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `authenticate` | none | Resolves the principal of a request, or `null`. Runs at most once per request. A route that needs a principal in an app without it makes `register` throw |
+| `principalId` | `principal.id`, or the principal itself when it is a primitive | The id that `access.owner` is compared with |
+| `services` | `{}` | Dependencies, read as `ctx.deps` |
+| `bodyLimit` | 1 MiB | Largest JSON body, in bytes (413 above it) |
+| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` cuts nothing. `secret` fields are removed in every mode |
+| `schemaConverter` | none | Standard Schema to JSON Schema, for a library that does not expose its fields |
+| `middlewareFirst` | `false` | App middleware before the input is read, see [Request order](#request-order) |
+| `errorFormat` | `'json'` | `'problem'` for RFC 9457 bodies, see [Error format](#error-format) |
+| `exposeErrors` | `false` | Sends the message of an unhandled error in the 500 body: keep it off in production |
+| `dev` | `false` | Turns configuration mistakes into loud errors and warnings, see [Data classes](#data-classes) |
+
 ## Request order
 
 1. Path parameters are decoded (400 `INVALID_PARAM`), then `onRequest` hooks run: app, then module.
-2. The body is read (413, 415, 400 for invalid JSON) and the input validated against the schemas (400).
+2. A JSON body is read (413) and the input validated against the schemas (400). With a `body` schema, invalid JSON is a
+   400 and another media type a 415; without one, JSON is parsed when `ctx.body` is first read.
 3. `preHandler` hooks: app, then module.
 4. App middleware (`app.use`), then module middleware.
 5. `access`: `authenticate` (401), `check` (403), `owner` (404).
@@ -68,6 +102,9 @@ malformed path parameter, not only the 413. `createApp({ middlewareFirst: true }
 after the `onRequest` hooks, around everything else, so those answers pass through it:
 
 ```ts
+import { createApp } from '@tupik/core';
+import { cors, logger, rateLimit } from '@tupik/middleware';
+
 const app = createApp({ middlewareFirst: true })
   .use(cors({ origin: 'https://app.example' }))
   .use(logger())
@@ -110,13 +147,11 @@ in 1.x, so existing clients keep working.
 - After validation, `ctx.headers` and `ctx.query` hold the validated values merged over the raw record, so later
   middleware still reads undeclared keys (`authorization`).
 - `bodyLimit` (default 1 MiB, 413) covers JSON bodies only. A handler that reads another body (`ctx.req.text()`,
-  `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself.
+  `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself, for example with `readLimitedBytes`.
 - `ctx.redirect` accepts any absolute http(s) URL: never pass user input (`?next=`) without checking it against an
   allowlist (open redirect).
 - Failure responses (`HttpError`, `ctx.fail`, 500) keep the headers set on `ctx` (CORS, `vary`) but drop
-  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). `new HttpError` with a
-  status a JSON body cannot carry (not an integer from 200 to 599, or 204, 205, 304) throws a `RangeError`; thrown from
-  a handler, it answers a logged 500.
+  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...).
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
   (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
   log runs only when none is registered), and a hook that throws is always logged.
@@ -176,6 +211,8 @@ the caller earlier (rate limit or idempotency per user, tenant membership) calls
 registered principal or `null` and does not set `ctx.principal`.
 
 ```ts
+import { createModule } from '@tupik/core';
+
 createModule('/users').use(async (ctx, next) => {
   const principal = await ctx.getPrincipal(); // User | null
   ctx.header('x-caller', principal === null ? 'anonymous' : 'user');

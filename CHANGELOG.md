@@ -4,17 +4,49 @@ This file is a summary across the packages. The complete history of each package
 (written by Changesets from the changesets of every release), and each release train has a GitHub release at
 [github.com/CodeHamper/tupikjs/releases](https://github.com/CodeHamper/tupikjs/releases).
 
-Tupik has three version lines (`.changeset/config.json#fixed`). Each line moves together inside itself, not across lines:
+Tupik has four version lines (`.changeset/config.json#fixed`, plus `@tupik/pages` and `@tupik/ui-native` on their own).
+Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
 | --- | --- | --- | --- |
-| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.10.0 | `packages/<name>/CHANGELOG.md` |
-| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.4.0 | `packages/ui*/CHANGELOG.md` |
-| Pages, 0.x | `@tupik/pages` | 0.10.0 | `packages/pages/CHANGELOG.md` |
+| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.12.1 | `packages/<name>/CHANGELOG.md` |
+| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.7.0 | `packages/ui*/CHANGELOG.md` |
+| Pages, 0.x | `@tupik/pages` | 0.11.0 | `packages/pages/CHANGELOG.md` |
+| UI Native, 0.x | `@tupik/ui-native` | 0.2.0 | `packages/ui-native/CHANGELOG.md` |
 
 The sections below list the release trains of the core line. A train is the set of versions bumped by one
 "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
 train has no change in it; packages that only had a dependency bump are not listed.
+
+## 1.12.1 (2026-12-22)
+
+- `@tupik/uws` and `@tupik/password`: the measurements in the READMEs name the version, the commit and the machine. No
+  code changed.
+
+## 1.12.0 (2026-12-22)
+
+- `create-tupik`: the Pages themes use the application components of Tupik UI 0.6 (command palette, date field, bottom
+  sheet, resizable panes, carousel) and their forms and searches work.
+
+## 1.11.0 (2026-12-21)
+
+- `@tupik/core`: `secret` fields are removed from what is serialized, so a value with `toJSON` or a getter no longer
+  sends them. If a route returned such an object with a `secret` field, consider the values exposed.
+- `@tupik/core`: `createApp({ errorFormat: 'problem' })` answers every engine error as RFC 9457, and
+  `createApp({ middlewareFirst: true })` runs the app middleware before the input is read. Both are off by default.
+  Validation errors carry `code: 'VALIDATION_ERROR'`, and the problem `type` URIs point to `tupik.org`.
+- `@tupik/node`: `serve` runs the `onStartup` hooks before it listens and the `onShutdown` hooks after the drain.
+- `@tupik/middleware`: a destroyed session no longer comes back through a concurrent request; `webhookSignature` answers
+  503 while the first attempt of a delivery runs; `idempotency` without a `principal` warns, and `principal: false`
+  states that sharing keys is deliberate.
+- `@tupik/openapi`: `acceptAudit` takes a scope; new audit rules `idempotency-without-principal` and
+  `response-not-shaped`; contract snapshots are version 2 and record required fields and enum values.
+- `@tupik/client`: a route param without a value stops the call before any request is sent, and WebSocket reconnects back
+  off when a server accepts and closes at once.
+- `@tupik/lint`: the injection rules follow request data through reassigned variables, and a suppression comment with an
+  unknown rule id is reported.
+- `@tupik/env` and `@tupik/infra`: environment errors never show the received value; the logger redacts more key names and
+  the password of a URL.
 
 ## 1.10.0 (2026-12-19)
 

@@ -1340,6 +1340,9 @@ Documentation: [tupik.org/docs/client](https://tupik.org/docs/client/)
 npm install @tupik/client @tupik/core
 ```
 
+The client imports only types from `@tupik/core`: nothing of the server reaches the browser bundle when the app is
+imported with `import type`.
+
 ## Usage
 
 ```ts
@@ -1364,23 +1367,58 @@ else console.log(result.kind); // 'http', 'network', 'timeout' or 'abort'
 // Server-Sent Events: parse any `text/event-stream` body.
 const { body } = new Response('retry: 5000\n\nevent: tick\ndata: 1\n\n');
 const onControl = (control: { id?: string; retry?: number }) => console.log(control); // { retry: 5000 }
-if (body) for await (const event of streamSse(body, { onControl })) console.log(event); // { event: 'tick', data: '1' }
+if (body) for await (const event of streamSse(body, { onControl })) console.log(event); // { event: 'tick', data: '1', retry: 5000 }
 ```
+
+`data` is typed from the `200` or `201` response schema of the route, or else from what the handler returns. A handler that
+returns a `Response` (`ctx.json(...)` included) without a response schema gives `unknown`.
+
+## Failures, timeouts and retries
+
+HTTP errors, network failures, timeouts and aborts never reject: they come back as `{ ok: false, kind }`. `signal`,
+`timeout`, `credentials` and `retry` are set on the client, or on one call, which overrides them (the signals combine):
+
+```ts
+const client = createTypedClient<typeof app>({
+  baseUrl: 'https://api.example.com',
+  timeout: 5_000, // ms for the whole call, retries included
+  retry: { attempts: 2 }, // off unless set
+});
+
+const result = await client.get('/users/:id', { params: { id: '7' }, signal: AbortSignal.timeout(1_000) });
+```
+
+`retry` applies to `GET`, `HEAD`, `PUT`, `DELETE` and `OPTIONS` only, after a network failure or a status in `statuses`
+(default 408, 425, 429, 500, 502, 503, 504). The delay starts at `baseDelayMs` (100), doubles up to `maxDelayMs` (5000)
+and follows `Retry-After`; a `Retry-After` above `maxDelayMs` ends the retries.
+
+A request refused by a schema is a `problem` with status 400 and the code `VALIDATION_ERROR`. The type of `error.code`
+lists the codes of the route and of `access`, not that one: test `error.status === 400`.
+
+## Server-Sent Events
 
 A frame with `retry:` or `id:` and no `data` dispatches no event, but the WHATWG spec still applies it: `streamSse`
 hands it to `onControl`, and `connectSse` uses it for the reconnect delay and the next `Last-Event-ID`. A server that
 sends `retry: 3000` on connect no longer needs `reconnect.delayMs` to match.
 
 `id` and `retry` persist, as in the WHATWG spec: every event after an `id:` or `retry:` line carries the last ones seen.
-`streamSse` accepts CRLF, LF and a lone CR as line endings, and a CRLF split across two chunks counts as one break.
+`streamSse` accepts CRLF, LF and a lone CR as line endings, and a CRLF split across two chunks counts as one break. A line or an event above 1 MiB throws an
+`SseOverflowError`.
+
+Without `reconnect`, `connectSse` ends when the server closes the stream. A failed status or a response that is not
+`text/event-stream` throws and is never retried.
+
+## Params
 
 `params` fills the `:name` and `*name` placeholders (a bare `*` takes the key `*`). A plain param is one encoded
-segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment throws a `TypeError`. A param with
-no value (missing, `undefined`, `null` or `''`, plain or wildcard) throws before any request is sent, with an error like
+segment. A wildcard keeps its slashes and encodes each segment; a `.` or `..` segment rejects with a `TypeError`. A param with
+no value (missing, `undefined`, `null` or `''`, plain or wildcard) rejects the call before any request is sent, with an error like
 `Missing route param: id (GET /users/:id): it is undefined. Pass a value for id in the params option.`, so no literal
 `:id` ever goes out. A `GET` or `HEAD` call takes no `body`, typed or at runtime.
 
-Reconnect delays (`baseDelayMs`, `maxDelayMs`, `delayMs`, `maxAttempts`) must be numbers of 0 or more: NaN or a negative
+## Reconnecting
+
+The `reconnect` options (`baseDelayMs`, `maxDelayMs`, `maxAttempts` of the WebSocket, `delayMs` and `maxAttempts` of SSE) must be numbers of 0 or more: NaN or a negative
 value throws a `RangeError` when the connection starts. Delays are at least 100 ms and at most the `setTimeout` maximum
 (`Infinity` is clamped). A listener that throws does not stop a reconnect: the error goes to
 `reportError`, or to `console.error` where it does not exist.
@@ -1393,13 +1431,13 @@ and `maxAttempts` counts those attempts too.
 
 | Export | Purpose |
 | --- | --- |
-| `createTypedClient<typeof app>({ baseUrl, headers?, fetch? })` | Typed `get`/`post`/`put`/`patch`/`delete`/`head`/`options`; results are `{ ok: true, data, response }` or `{ ok: false, kind, error, response }` with `kind` `'problem'`, `'http'`, `'network'`, `'timeout'` or `'abort'` |
+| `createTypedClient<typeof app>({ baseUrl, headers?, fetch?, signal?, timeout?, credentials?, retry? })` | Typed `get`/`post`/`put`/`patch`/`delete`/`head`/`options`; results are `{ ok: true, data, response }` or `{ ok: false, kind, error, response }` with `kind` `'problem'`, `'http'`, `'network'`, `'timeout'` or `'abort'` |
 | `createClient(options)` / `TupikClient` | Untyped client (`request(method, path, options)`) |
 | `RouteErrorCode<Route>` / `AccessProblemCode` | On a typed call, a `kind: 'problem'` result types `error.code` as the route's declared `errors` codes plus `UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND` |
 | `streamSse(body, { onControl? })` | Async iterator of `{ event, data, id?, retry? }`; `onControl` gets `{ id?, retry? }` of a frame without `data` |
-| `connectSse(url, { reconnect?, lastEventId?, signal?, fetch?, headers? })` | SSE over `fetch` with optional reconnect: `Last-Event-ID` and the server `retry:` (with or without data) |
-| `createWebSocket(url, options?)` | WebSocket with an injectable constructor |
-| `createRpcProxy(client, prefix?, method?)` | Dynamic property-path proxy |
+| `connectSse(url, { reconnect?, lastEventId?, signal?, fetch?, headers?, credentials? })` | SSE over `fetch` with optional reconnect: `Last-Event-ID` and the server `retry:` (with or without data) |
+| `createWebSocket(url, options?)` | WebSocket with an injectable constructor (`WebSocket`), `protocols` and `reconnect` (off by default) |
+| `createRpcProxy(client, prefix?, method?)` | Dynamic property-path proxy: `rpc.users.list(options)` calls `POST /users/list`; `withMethod('GET')` switches the verb of a branch |
 
 ## License
 
@@ -1414,7 +1452,8 @@ MIT
 Zero-dependency core of **Tupik**, a multi-runtime TypeScript web framework: Radix Tree router,
 fluent modules (no decorators, no reflection), middleware pipeline and an app engine built on
 Web Standards (`Request`/`Response`). It never imports `node:*`, so the same app runs on Node.js,
-Bun and Cloudflare Workers through a driver package. Deno (2.9.6) and Fastly Compute (Viceroy 0.23.0, `@fastly/js-compute` 4.3.0) are verified through `@tupik/edge`.
+Bun and Cloudflare Workers through a driver package. Deno and Fastly Compute are compatible through
+[`@tupik/edge`](https://github.com/CodeHamper/tupikjs/tree/main/packages/edge), which lists the versions checked.
 
 Documentation: [tupik.org/docs/router](https://tupik.org/docs/router/)
 
@@ -1431,11 +1470,25 @@ Requires an ESM project (`"type": "module"`), Node.js 22.12 or later (or Bun, or
 ```ts
 import { createApp, createModule } from '@tupik/core';
 
+interface User {
+  id: string;
+}
+
+// Declared once per project: every module types `ctx.principal` with it.
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: User;
+  }
+}
+
 const users = createModule('/users')
   .get('/:id', { access: 'public', handler: (ctx) => ({ id: ctx.params.id }) })
   .post('/', { access: 'authenticated', handler: (ctx) => ctx.status(201).json({ by: ctx.principal.id }) });
 
-const app = createApp({ authenticate: (ctx) => findUser(ctx.req.headers.get('authorization')) ?? null }).register(users);
+const app = createApp({
+  // Resolve the caller from a session or a verified token; `null` means anonymous. This one is for the example only.
+  authenticate: (ctx): User | null => (ctx.req.headers.get('authorization') === 'Bearer demo' ? { id: 'u1' } : null),
+}).register(users);
 
 // `app.fetch` is the universal port: drivers, tests and edge runtimes all call it.
 const response = await app.fetch(new Request('http://localhost/users/42'));
@@ -1446,28 +1499,47 @@ console.log(response.status, await response.json()); // 200 { id: '42' }
 
 | Export | Purpose |
 | --- | --- |
-| `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)` |
-| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`; options `authenticate`, `response`, `schemaConverter`, `middlewareFirst`, `errorFormat`, `dev`. `start()` and `stop()` run the `onStartup` and `onShutdown` hooks (`serve` of `@tupik/node` calls them) |
+| `createModule(prefix?, { access }?)` | Fluent route builder: `get`/`post`/`put`/`patch`/`delete`/`head`/`options`/`route`, `use(middleware)`, `access(rule)`, and the hooks `onStartup`, `onShutdown`, `onRequest`, `preHandler`, `onSend`, `onError` |
+| `createApp(options?)` | App engine: `register(...modules)` (all or nothing: a refused route registers none of the call), `use(middleware)`, the same hooks as a module, `notFound(handler)`, `fetch(request, env?, ctx?)`, `matches(request)` (true when a route answers the method and path, for adapters that pass unmatched requests on), `routes`, `start()` and `stop()` (see [Lifecycle](#lifecycle)). Options: see [App options](#app-options) |
 | `defineErrors`, `classify`, `inspectRoutes`, `withTags` | Typed error catalog (`ctx.fail`), data classes (`pii`/`health`/`secret`), route metadata |
 | `schemaDataClasses`, `routeDataClasses` | Class paths of a schema or a route, for loggers, error reporters and audits |
+| `compileResponseShaper` | The response shaping of the engine as a function, for a package that sends data by another way |
+| `parseCookies`, `serializeCookie` | The functions behind `ctx.cookie` and `ctx.setCookie` |
 | `RadixRouter` | Standalone router: `insert`, `match`, zero-allocation `matchInto(method, path, state)` |
-| `HttpError`, `isHttpError` | Expected HTTP failure: `new HttpError(message, { status?, code?, headers?, details? })` answers a JSON body with `toResponse()`. `status` is an integer from 200 to 599 that may carry a body (not 204, 205 or 304); any other value throws a `RangeError` |
+| `HttpError`, `isHttpError` | Expected HTTP failure: `new HttpError(message, { status?, code?, headers?, details? })` answers a JSON body with `toResponse()`. `status` is an integer from 200 to 599 that may carry a body (not 204, 205 or 304); any other value throws a `RangeError`, which in a handler becomes a logged 500 |
 | `readLimitedBytes(stream, limit)` | Reads a body stream to its end, as bytes. Above `limit` bytes it cancels the stream and throws `HttpError` 413; a stream error cancels the stream and rejects. Use it to cap a body the handler reads itself |
 | `InferSchemaOutput`, `StandardSchemaV1`, `RouteSchema` | Types for the Standard Schema v1 contract (`schema: { body, query, params, headers, response }`) |
 
-Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner }`); without it
-the route does not compile and `register` throws. Handlers may return a `Response`, an object (JSON), a string,
-or use `ctx.json`/`ctx.text`/`ctx.html`/`ctx.status`/`ctx.header`/`ctx.redirect`/`ctx.setCookie`/`ctx.fail`.
+Every route declares `access` (`'public'`, `'authenticated'`, a policy or `{ auth, check, owner, ownerMismatch }`) or
+inherits the default of its module; without one the route does not compile and `register` throws. Handlers may return a
+`Response`, an object (JSON) or a string, or use `ctx.json`, `ctx.text`, `ctx.html`, `ctx.stream`, `ctx.redirect`,
+`ctx.status`, `ctx.header`, `ctx.setHeaders`, `ctx.cookie`, `ctx.setCookie` and `ctx.fail`.
 
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
 `schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1
 such as Zod or Valibot) to get a validated `string`.
 
+## App options
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `authenticate` | none | Resolves the principal of a request, or `null`. Runs at most once per request. A route that needs a principal in an app without it makes `register` throw |
+| `principalId` | `principal.id`, or the principal itself when it is a primitive | The id that `access.owner` is compared with |
+| `services` | `{}` | Dependencies, read as `ctx.deps` |
+| `bodyLimit` | 1 MiB | Largest JSON body, in bytes (413 above it) |
+| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` cuts nothing. `secret` fields are removed in every mode |
+| `schemaConverter` | none | Standard Schema to JSON Schema, for a library that does not expose its fields |
+| `middlewareFirst` | `false` | App middleware before the input is read, see [Request order](#request-order) |
+| `errorFormat` | `'json'` | `'problem'` for RFC 9457 bodies, see [Error format](#error-format) |
+| `exposeErrors` | `false` | Sends the message of an unhandled error in the 500 body: keep it off in production |
+| `dev` | `false` | Turns configuration mistakes into loud errors and warnings, see [Data classes](#data-classes) |
+
 ## Request order
 
 1. Path parameters are decoded (400 `INVALID_PARAM`), then `onRequest` hooks run: app, then module.
-2. The body is read (413, 415, 400 for invalid JSON) and the input validated against the schemas (400).
+2. A JSON body is read (413) and the input validated against the schemas (400). With a `body` schema, invalid JSON is a
+   400 and another media type a 415; without one, JSON is parsed when `ctx.body` is first read.
 3. `preHandler` hooks: app, then module.
 4. App middleware (`app.use`), then module middleware.
 5. `access`: `authenticate` (401), `check` (403), `owner` (404).
@@ -1479,6 +1551,9 @@ malformed path parameter, not only the 413. `createApp({ middlewareFirst: true }
 after the `onRequest` hooks, around everything else, so those answers pass through it:
 
 ```ts
+import { createApp } from '@tupik/core';
+import { cors, logger, rateLimit } from '@tupik/middleware';
+
 const app = createApp({ middlewareFirst: true })
   .use(cors({ origin: 'https://app.example' }))
   .use(logger())
@@ -1521,13 +1596,11 @@ in 1.x, so existing clients keep working.
 - After validation, `ctx.headers` and `ctx.query` hold the validated values merged over the raw record, so later
   middleware still reads undeclared keys (`authorization`).
 - `bodyLimit` (default 1 MiB, 413) covers JSON bodies only. A handler that reads another body (`ctx.req.text()`,
-  `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself.
+  `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself, for example with `readLimitedBytes`.
 - `ctx.redirect` accepts any absolute http(s) URL: never pass user input (`?next=`) without checking it against an
   allowlist (open redirect).
 - Failure responses (`HttpError`, `ctx.fail`, 500) keep the headers set on `ctx` (CORS, `vary`) but drop
-  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...). `new HttpError` with a
-  status a JSON body cannot carry (not an integer from 200 to 599, or 204, 205, 304) throws a `RangeError`; thrown from
-  a handler, it answers a logged 500.
+  `set-cookie` and the headers that describe a body (`content-encoding`, `content-length`...).
 - An unhandled error is logged with the method and the concrete path, which may carry tokens or personal data
   (`/reset/:token`). Register an `onError` hook to control what is logged: a registered hook owns the log (the default
   log runs only when none is registered), and a hook that throws is always logged.
@@ -1587,6 +1660,8 @@ the caller earlier (rate limit or idempotency per user, tenant membership) calls
 registered principal or `null` and does not set `ctx.principal`.
 
 ```ts
+import { createModule } from '@tupik/core';
+
 createModule('/users').use(async (ctx, next) => {
   const principal = await ctx.getPrincipal(); // User | null
   ctx.header('x-caller', principal === null ? 'anonymous' : 'user');
@@ -1622,16 +1697,20 @@ npx create-tupik site --from astro
 ```text
 Usage: create-tupik [directory] [options]
 
-  -t, --template <name>  node | bun | workers | pages
+Options:
+  -t, --template <name>  node | bun | workers | pages (pages: Preact SSR + islands on Tupik UI, a preview)
   --theme <name>         pages theme: landing | blog | docs | dashboard (default landing; implies --template pages)
-  --from <name>          migration scaffold: astro (the pages starter plus MIGRATION.md; default theme blog)
+  --example <name>       complete example app: minimal | webhooks | realtime | mcp-server (implies the Node.js
+                         runtime; orthogonal to --template, which may only be node or omitted)
+  --from <name>          migration scaffold: astro (the pages starter plus MIGRATION.md, a playbook
+                         with TODO items; default theme blog; no source file is read or converted)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version
 ```
 
-Missing directory, template (and theme, for `pages`) are asked interactively. The CLI only writes files; it never runs
-`install`, so it works offline. Then:
+Missing directory, template (and theme, for `pages`) are asked interactively. With `--example`, only the directory is
+asked. The CLI only writes files; it never runs `install`, so it works offline. Then:
 
 ```bash
 cd my-api
@@ -1643,6 +1722,11 @@ The next steps name the package manager that started the CLI: `pnpm create tupik
 `pnpm run dev`, and npm is the default when the caller is unknown. The bun template always prints its bun commands.
 The generated files (this README, `AGENTS.md`) show npm commands, so they do not change with the caller.
 
+How to pass flags depends on the package manager. `npm create` needs `--` before them, as in
+`npm create tupik@latest my-api -- --template bun` above; without it npm reads `--template` as its own config and the
+template is not applied. pnpm and bun pass a literal `--` on to the CLI, which rejects it (`Unknown option: --`), so leave
+it out with them: `pnpm create tupik my-site --template pages --theme docs`.
+
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with four themes:
 
 | Theme | What it is |
@@ -1651,6 +1735,22 @@ The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.
 | `blog` | A blog from Markdown files, with an RSS feed and `llms.txt`. |
 | `docs` | A documentation site: sidebar, article, previous/next links, a feedback island and one MDX page. |
 | `dashboard` | An app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings. |
+
+### Example apps (`--example`)
+
+```bash
+npx create-tupik chat --example realtime
+```
+
+| Example | What it is |
+| --- | --- |
+| `minimal` | The smallest useful API on Node.js: public routes, one authenticated route, typed errors. |
+| `webhooks` | Signed GitHub and Stripe webhooks with delivery dedup, and an `Idempotency-Key` API route. |
+| `realtime` | Server-Sent Events with `Last-Event-ID` resume and native WebSocket, with tests. |
+| `mcp-server` | An MCP server built from the route contract: tagged routes become tools. |
+
+An example is a complete Node.js app with tests. It runs on Node.js only, so `--template` may be omitted or `node`, and
+it conflicts with `--theme` and `--from`.
 
 ### Migration scaffold (`--from astro`)
 
@@ -1661,8 +1761,8 @@ npx create-tupik site --from astro --theme docs
 
 It writes the Pages starter and one more file, `MIGRATION.md`: a playbook that maps `src/content.config.ts` and its
 collections to `defineCollection`, pages and `getStaticPaths` to `definePage` and `prerender`, `client:*` directives
-to islands and `astro:assets` to `@tupik/pages/image`, with a `TODO(migration)` checkbox for each piece of work. The
-generated README links it.
+to islands, `astro:assets` to `@tupik/pages/image`, and `src/middleware.ts` and `import.meta.env` to `module.use(...)`
+and `defineEnv`, with a `TODO(migration)` checkbox for each piece of work. The generated README links it.
 
 The flag does not read the source project and converts nothing: there is no transpiler, and no source file is
 parsed. The starter runs as generated, and you replace its content and pages following the playbook. It implies
@@ -2237,32 +2337,32 @@ around the use (`isLocalPath(next) ? next : '/'`). A presence check (`if (!url) 
 
 | Rule | Default | Class |
 | --- | --- | --- |
-| [`tupik/no-sql-injection`](#tupikno-sql-injection-error) | error | Injection |
-| [`tupik/no-command-injection`](#tupikno-command-injection-error) | error | Injection |
-| [`tupik/no-dynamic-code`](#tupikno-dynamic-code-error) | error | Injection |
-| [`tupik/no-unescaped-html`](#tupikno-unescaped-html-error) | error | Injection (XSS) |
-| [`tupik/no-ssrf`](#tupikno-ssrf-warn) | warn | Request steered by the client |
-| [`tupik/no-path-traversal`](#tupikno-path-traversal-warn) | warn | Request steered by the client |
-| [`tupik/no-open-redirect`](#tupikno-open-redirect-warn) | warn | Request steered by the client |
-| [`tupik/no-unsafe-regex`](#tupikno-unsafe-regex-warn) | warn | Denial of service |
-| [`tupik/no-unscoped-lookup`](#tupikno-unscoped-lookup-warn) | warn | Authorization |
-| [`tupik/no-mass-assignment`](#tupikno-mass-assignment-warn) | warn | Authorization |
-| [`tupik/no-dynamic-key-write`](#tupikno-dynamic-key-write-warn) | warn | Prototype pollution |
-| [`tupik/no-raw-row-response`](#tupikno-raw-row-response-warn) | warn | Data exposure |
-| [`tupik/no-leaky-response`](#tupikno-leaky-response-warn) | warn | Data exposure |
-| [`tupik/no-log-request-data`](#tupikno-log-request-data-warn) | warn | Data exposure |
-| [`tupik/no-hardcoded-secret`](#tupikno-hardcoded-secret-error) | error | Secrets |
-| [`tupik/no-insecure-cookie`](#tupikno-insecure-cookie-warn) | warn | Browser policy |
-| [`tupik/no-permissive-cors`](#tupikno-permissive-cors-warn) | warn | Browser policy |
-| [`tupik/no-weak-crypto`](#tupikno-weak-crypto-warn) | warn | Cryptography |
-| [`tupik/no-insecure-random`](#tupikno-insecure-random-warn) | warn | Cryptography |
-| [`tupik/no-timing-unsafe-compare`](#tupikno-timing-unsafe-compare-warn) | warn | Cryptography |
-| [`tupik/no-disabled-tls-verify`](#tupikno-disabled-tls-verify-error) | error | Cryptography |
-| [`tupik/relative-import-extension`](#tupikrelative-import-extension-warn) | warn | Convention |
-| [`tupik/no-decorators`](#tupikno-decorators-warn) | warn | Convention |
-| [`tupik/no-process-env-in-handler`](#tupikno-process-env-in-handler-warn) | warn | Convention |
+| [`tupik/no-sql-injection`](#tupikno-sql-injection) | error | Injection |
+| [`tupik/no-command-injection`](#tupikno-command-injection) | error | Injection |
+| [`tupik/no-dynamic-code`](#tupikno-dynamic-code) | error | Injection |
+| [`tupik/no-unescaped-html`](#tupikno-unescaped-html) | error | Injection (XSS) |
+| [`tupik/no-ssrf`](#tupikno-ssrf) | warn | Request steered by the client |
+| [`tupik/no-path-traversal`](#tupikno-path-traversal) | warn | Request steered by the client |
+| [`tupik/no-open-redirect`](#tupikno-open-redirect) | warn | Request steered by the client |
+| [`tupik/no-unsafe-regex`](#tupikno-unsafe-regex) | warn | Denial of service |
+| [`tupik/no-unscoped-lookup`](#tupikno-unscoped-lookup) | warn | Authorization |
+| [`tupik/no-mass-assignment`](#tupikno-mass-assignment) | warn | Authorization |
+| [`tupik/no-dynamic-key-write`](#tupikno-dynamic-key-write) | warn | Prototype pollution |
+| [`tupik/no-raw-row-response`](#tupikno-raw-row-response) | warn | Data exposure |
+| [`tupik/no-leaky-response`](#tupikno-leaky-response) | warn | Data exposure |
+| [`tupik/no-log-request-data`](#tupikno-log-request-data) | warn | Data exposure |
+| [`tupik/no-hardcoded-secret`](#tupikno-hardcoded-secret) | error | Secrets |
+| [`tupik/no-insecure-cookie`](#tupikno-insecure-cookie) | warn | Browser policy |
+| [`tupik/no-permissive-cors`](#tupikno-permissive-cors) | warn | Browser policy |
+| [`tupik/no-weak-crypto`](#tupikno-weak-crypto) | warn | Cryptography |
+| [`tupik/no-insecure-random`](#tupikno-insecure-random) | warn | Cryptography |
+| [`tupik/no-timing-unsafe-compare`](#tupikno-timing-unsafe-compare) | warn | Cryptography |
+| [`tupik/no-disabled-tls-verify`](#tupikno-disabled-tls-verify) | error | Cryptography |
+| [`tupik/relative-import-extension`](#tupikrelative-import-extension) | warn | Convention |
+| [`tupik/no-decorators`](#tupikno-decorators) | warn | Convention |
+| [`tupik/no-process-env-in-handler`](#tupikno-process-env-in-handler) | warn | Convention |
 
-### `tupik/no-sql-injection` (error)
+### `tupik/no-sql-injection`
 
 SQL text built with a template or `+` and passed to `query`, `execute`, `exec`, `prepare`, `raw`, `unsafe`, `run`,
 `all`, `get`, `first` or the unsafe raw-query methods of an ORM, directly or through a `const` of the same function.
@@ -2284,7 +2384,7 @@ if (!SORTABLE.has(sort)) return ctx.status(400).json({ error: 'sort' });
 db.query(`SELECT id FROM docs ORDER BY ${sort}`);
 ```
 
-### `tupik/no-command-injection` (error)
+### `tupik/no-command-injection`
 
 `exec` / `execSync` from `node:child_process` with anything but a literal string (the argument runs through a
 shell), `spawn` / `spawnSync` / `execFile` / `execFileSync` with `shell: true` and a dynamic command or argument, and
@@ -2297,13 +2397,13 @@ exec(`convert ${name} out.png`);              // reported
 execFile('convert', [name, 'out.png']);       // fixed
 ```
 
-### `tupik/no-dynamic-code` (error)
+### `tupik/no-dynamic-code`
 
 `eval(x)` (also `(0, eval)(x)` and `globalThis.eval`), `new Function(...)` / `Function(...)` with a dynamic body, a
 string passed to `setTimeout` / `setInterval`, and `node:vm` scripts with a dynamic source (`runInNewContext`,
 `runInThisContext`, `runInContext`, `compileFunction`, `new Script`). A literal source is not reported.
 
-### `tupik/no-unescaped-html` (error)
+### `tupik/no-unescaped-html`
 
 Request data placed in HTML without escaping: `ctx.html(...)`, `new Response(body, { headers: { 'content-type':
 'text/html' } })`, `dangerouslySetInnerHTML={{ __html }}`, `innerHTML` / `outerHTML`, `insertAdjacentHTML` and
@@ -2316,7 +2416,7 @@ ctx.html(`<h1>Results for ${ctx.query.q}</h1>`);               // reported
 ctx.html(`<h1>Results for ${escapeHtml(ctx.query.q)}</h1>`);   // fixed
 ```
 
-### `tupik/no-ssrf` (warn)
+### `tupik/no-ssrf`
 
 `fetch`, `new Request`, the usual HTTP client functions and `http.get` / `https.request` called with a URL whose
 **host** comes from the request: the whole value (`fetch(ctx.query.url)`), the part before the host ends
@@ -2333,7 +2433,7 @@ if (target.protocol !== 'https:' || !ALLOWED_HOSTS.has(target.hostname)) return 
 const res = await fetch(target, { redirect: 'error' });
 ```
 
-### `tupik/no-path-traversal` (warn)
+### `tupik/no-path-traversal`
 
 A file-system call (`node:fs`, `node:fs/promises`, `Bun.file`, `Bun.write`, `Deno.readFile`...) whose path is built
 from request data: read, write, delete, list, stat, copy and rename. `join(base, name)` and `resolve(base, name)` do
@@ -2349,7 +2449,7 @@ if (!full.startsWith(UPLOADS + sep)) return ctx.status(400).json({ error: 'path'
 readFile(full);
 ```
 
-### `tupik/no-open-redirect` (warn)
+### `tupik/no-open-redirect`
 
 `ctx.redirect(...)`, `Response.redirect(...)`, a `location` header (`ctx.header('location', v)`,
 `headers.set(...)`, `headers: { location: v }`) whose destination the client chooses. `'/' + next` is reported:
@@ -2365,14 +2465,14 @@ if (!next.startsWith('/') || next.startsWith('//') || next.includes('\\')) retur
 return ctx.redirect(next);
 ```
 
-### `tupik/no-unsafe-regex` (warn)
+### `tupik/no-unsafe-regex`
 
 Two shapes that let a request hold the event loop. A pattern built from request data (`new RegExp(ctx.query.q)`):
 escape the value first (a call whose name contains `escape` clears it) or use `includes`. And a repetition inside
 a repetition in any pattern, literal or string: `(a+)+`, `(\d*)*`, `([a-z]+)*`, `(?:\w+){2,}`. Groups with a
 separator (`(\w+,)*`) and bounded counts (`{1,16}`) are not reported.
 
-### `tupik/no-unscoped-lookup` (warn)
+### `tupik/no-unscoped-lookup`
 
 Inside a route handler, a database lookup that uses a route param (`ctx.params.id`, a destructured `id`, or a
 local copy) without the principal, owner or tenant in the same filter. Any signed-in user can read or change
@@ -2382,7 +2482,7 @@ Recognized lookups: Drizzle `.where(...)` and relational `findFirst/findMany`, D
 (the SQL counts as the filter), Prisma/TypeORM/Sequelize finders and mutations, `pg`/`mysql` `.query(...)`
 and `sql\`...\`` templates.
 
-Not reported when the route (or its module, via `access({ owner })` or `createModule(prefix, { access })`) declares
+Not reported when the route (or its module, via `.access({ owner })` on the module builder or `createModule(prefix, { access })`) declares
 `access: { owner }`, when the filter mentions `owner`/`tenant`/`principal`/`userId`/`accountId`/`workspaceId`/`orgId`
 (the param itself is ignored, so `/:userId` does not count), or when an `if` whose branch returns or throws compares
 the record's owner with the principal (`if (row.ownerId !== ctx.principal.id) return ...`). A comparison whose result
@@ -2397,7 +2497,7 @@ is discarded, one against a literal, or one whose branch does not leave the hand
   db.select().from(docs).where(and(eq(docs.id, ctx.params.id), eq(docs.ownerId, ctx.principal.id))) })
 ```
 
-### `tupik/no-mass-assignment` (warn)
+### `tupik/no-mass-assignment`
 
 In a route **without `schema.body`**, the whole request body written to the database: `values(ctx.body)`,
 `set(ctx.body)`, `create({ data: body })`, `update(...)`, `insertOne(body)`, `{ $set: body }`, a spread
@@ -2405,14 +2505,14 @@ In a route **without `schema.body`**, the whole request body written to the data
 sets any column: `role`, `ownerId`, `verified`. Declare `schema.body` (the handler then sees only declared fields;
 routes with a schema, or a schema that is not an inline object, are skipped) or copy the fields one by one.
 
-### `tupik/no-raw-row-response` (warn)
+### `tupik/no-raw-row-response`
 
 The handler returns (or passes to `ctx.json`) a query result as is: `SELECT *`, Drizzle `select()` /
 `returning()` without columns, Prisma `findUnique` without `select`, `findById`. Every column goes to the client,
 including the ones added later. Map the row, select the columns, or declare `schema.response` (Tupik's response
 shaper strips unknown fields; routes with a schema, or a schema that is not an inline object, are skipped).
 
-### `tupik/no-leaky-response` (warn)
+### `tupik/no-leaky-response`
 
 A response (`ctx.json`, `ctx.text`, `ctx.html`, `new Response`, or the object a handler returns) that carries a
 stack trace (`err.stack`), the whole environment (`process.env`, `Bun.env`, `import.meta.env`, `ctx.runtime.env`,
@@ -2421,14 +2521,14 @@ also spread or stringified into a page) or an environment variable named like a 
 `fetch(url, { headers })`) is being used, not sent, and is not reported; neither are names meant for the browser
 (`PUBLIC_*`, `*_PUBLISHABLE_KEY`, `*_URL`).
 
-### `tupik/no-log-request-data` (warn)
+### `tupik/no-log-request-data`
 
 `console.*`, `logger.*`, `ctx.log.*` calls whose arguments include the request body or headers
 (`ctx.body`, `ctx.headers`, `ctx.req.headers`, `request.headers`), the `authorization`/`cookie`/`x-api-key`
 header values, or a value named like a credential (`token`, `password`, `cookie`, `secret`, `apiKey`, ...).
 Log an allow-list of fields, or redact with `createLogger({ redact })` from `@tupik/infra`.
 
-### `tupik/no-dynamic-key-write` (warn)
+### `tupik/no-dynamic-key-write`
 
 `obj[key] = value` where `key` comes from the request: `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`,
 `ctx.cookies`, `ctx.req.body`, a local copy of them, a destructured handler parameter (`({ body }) =>`,
@@ -2442,14 +2542,14 @@ is checked first: `if (!ALLOWED.has(k)) continue`, `if (Object.hasOwn(ALLOWED, k
 `if (k === '__proto__' || ...) return`. Use a `Map`, an `Object.create(null)` record, an allow-list of keys, or
 copy with `{ ...data }`.
 
-### `tupik/no-hardcoded-secret` (error)
+### `tupik/no-hardcoded-secret`
 
 A string literal in a known credential format, anywhere (`SECRET_PATTERNS`: Stripe `sk_live_`/`pk_live_`,
 GitHub `ghp_`/`github_pat_`, AWS `AKIA`, Slack `xox?-`, Google `AIza`, OpenAI/Anthropic `sk-`, PEM private keys,
 JWTs), or a random-looking value (≥ 16 characters, ≥ 3.5 bits of entropy per character, not a placeholder,
 URL, path or `ENV_NAME`) assigned to a name like `secret`, `token`, `apiKey`, `password` or `privateKey`.
 
-### `tupik/no-insecure-cookie` (warn)
+### `tupik/no-insecure-cookie`
 
 `ctx.setCookie` and `serializeCookie` are secure by default (`Secure`, `HttpOnly`, `SameSite=Lax`). The rule reports
 the defaults turned off with a literal: `secure: false`, `sameSite: false`, and `httpOnly: false` on a cookie named
@@ -2458,7 +2558,7 @@ middleware. It also reports a `Set-Cookie` string written by hand without `HttpO
 `secure: config.production`, a CSRF cookie with `httpOnly: false`, a cookie being deleted (`Max-Age=0`) and
 `sameSite: 'None'` with `secure: true` are not reported.
 
-### `tupik/no-permissive-cors` (warn)
+### `tupik/no-permissive-cors`
 
 `cors({ ... })` options and CORS headers written by hand:
 
@@ -2471,7 +2571,7 @@ middleware. It also reports a `Set-Cookie` string written by hand without `HttpO
 
 A list of origins, an exact comparison (`ALLOWED.has(origin)`) and `origin: '*'` without credentials are not reported.
 
-### `tupik/no-weak-crypto` (warn)
+### `tupik/no-weak-crypto`
 
 `createHash('md5' | 'sha1' | ...)` and `crypto.subtle.digest('SHA-1', ...)`, `createHmac('md5', ...)`, ciphers with
 known breaks or in ECB mode (`des`, `rc4`, `bf`, `aes-128-ecb`), `createCipher` (no IV), a **fixed IV or nonce**
@@ -2479,14 +2579,14 @@ known breaks or in ECB mode (`des`, `rc4`, `bf`, `aes-128-ecb`), `createCipher` 
 Uint8Array(12) }`), and the JWT algorithm `none`. HMAC-SHA1 is not reported (some protocols still require it), nor
 is an algorithm chosen at runtime. MD5 as a cache key or ETag is harmless: silence that line with a reason.
 
-### `tupik/no-insecure-random` (warn)
+### `tupik/no-insecure-random`
 
 `Math.random()` in a value named like something an attacker must not guess: `token`, `secret`, `password`,
 `nonce`, `salt`, `otp`, `csrf`, `sessionId`, `apiKey`, `resetCode`, `verificationCode`, as a variable, property,
 assignment or the function that returns it (`generateToken`). Use `crypto.randomUUID()` or
 `crypto.getRandomValues`. Delays, sampling, shuffles and list keys are not reported.
 
-### `tupik/no-timing-unsafe-compare` (warn)
+### `tupik/no-timing-unsafe-compare`
 
 `===` / `!==` between a secret and another value: names ending in `signature`, `hmac`, `secret`, `apiKey`,
 `password`, `passwordHash`, `csrf`, `otp` or a qualified `...Token`, and the `authorization`, `x-api-key` or
@@ -2495,13 +2595,13 @@ assignment or the function that returns it (`generateToken`). Use `crypto.random
 `undefined` or `typeof`, a bare `token` against a non-secret (a word of a grammar), `tokenType`, lengths, and two
 copies typed by the same person (`password !== confirmPassword`) are not reported.
 
-### `tupik/no-disabled-tls-verify` (error)
+### `tupik/no-disabled-tls-verify`
 
 `rejectUnauthorized: false` (agents, database drivers, `tls` options), `NODE_TLS_REJECT_UNAUTHORIZED = '0'` (assigned
 or passed in an `env` object) and a `checkServerIdentity` that is empty or always passes. A value from
 configuration (`rejectUnauthorized: config.verifyTls`) is not reported.
 
-### `tupik/relative-import-extension` (warn)
+### `tupik/relative-import-extension`
 
 A relative `import`, `export ... from`, side-effect `import './x'` or `import('./x')` whose specifier has no file
 extension. Native ESM does not add one or look up an `index.js`, so the module is not found when the code runs
@@ -2519,14 +2619,14 @@ import { user } from './user.js';
 export * from './routes.js';
 ```
 
-### `tupik/no-decorators` (warn)
+### `tupik/no-decorators`
 
 A decorator (`@Something`) on a class, method, property, accessor or parameter, and an import of `reflect-metadata`
 (`import`, `export ... from`, `require` or `import()`). Tupik declares routes, access and dependencies with fluent
 builders and inferred types, and does not read decorator metadata, so a decorator has no effect on the framework.
 Each decorator is one finding.
 
-### `tupik/no-process-env-in-handler` (warn)
+### `tupik/no-process-env-in-handler`
 
 A read of `process.env` or `Bun.env` inside a route handler: `process.env.X`, `process.env['X']`, a destructuring of
 `process.env` or a copy of the object. A handler runs on every request, the value is not validated or typed, and edge
@@ -2544,8 +2644,8 @@ const { errorCount, warningCount } = await lintFiles(['src'], { cwd: process.cwd
 ```
 
 `config` takes the same shape as the file: `{ preset, rules, ignore }`. `runLintCli(argv)`,
-`formatText`/`formatJson`/`formatSarif`, `RULES` (each with `id`, `category`, `cwe`, `defaultSeverity` and
-`description`), `PRESETS` and `SECRET_PATTERNS` are exported too.
+`formatText`/`formatJson`/`formatSarif`, `RULES` (each with `id`, `category`, `defaultSeverity` and
+`description`, and `cwe` when the rule has one), `PRESETS` and `SECRET_PATTERNS` are exported too.
 
 ## Limits
 
@@ -2633,7 +2733,7 @@ MIT
 
 Official universal middlewares for **Tupik**: `cors`, `rateLimit`, `jwt`, `logger`, `compress`, `helmet`, `requestId`, `cookies`, `timing` and `csrf`,
 plus the SaaS set: `session`, `tenant`, `clientIp`, `bodyLimit`, `timeout`, `webhookSignature`, `idempotency`, `captcha`, `apiKey`, `audit`,
-`errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
+`tracing`, `errorReporter`, `etag`, `cacheControl`, `edgeCache`, `locale`, `maintenance`, `basicAuth` and `ipAllow`.
 Web Standards only (WebCrypto, `CompressionStream`), no `node:*` imports. Each middleware lives in its own module (`sideEffects: false`), so
 bundlers keep only what you import. Cloudflare bindings (D1, KV, Durable Objects) are duck-typed: no `cloudflare:workers` import.
 
@@ -2651,6 +2751,13 @@ npm install @tupik/middleware @tupik/core
 import { createApp, createModule } from '@tupik/core';
 import { defineEnv, secret } from '@tupik/env';
 import { cookies, cors, csrf, helmet, jwt, rateLimit, signJwt, type JwtPayload } from '@tupik/middleware';
+
+// Declared once per project: every module types `ctx.principal` with it (see `@tupik/core`).
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: { id: string };
+  }
+}
 
 const env = defineEnv({ JWT_SECRET: secret({ minLength: 32 }), CSRF_SECRET: secret({ minLength: 32 }) }).parse();
 
@@ -2828,7 +2935,7 @@ never counted. On routes that guess credentials, either key by client IP (`trust
 that sets it) and refuse the keyless ones:
 
 ```ts
-import { createModule, HttpError } from '@tupik/core';
+import { createModule } from '@tupik/core';
 import { MemoryStore, rateLimit } from '@tupik/middleware';
 
 // One store per process; `trust: 'proxy', trustedHops: 1` means one proxy of yours sets x-forwarded-for.
@@ -2869,12 +2976,12 @@ answer `{ code, message }` unless the app sets `errorFormat: 'problem'`.
 
 Public option types: `CorsOptions`, `RateLimitOptions`, `JwtOptions`, `LoggerOptions`,
 `CompressOptions`, `HelmetOptions`, `RequestIdOptions`, `TimingOptions`, `CsrfOptions`,
-`CookieOptions` and one `<Name>Options` per SaaS middleware.
+`CookieOptions` and one `<Name>Options` per SaaS middleware (`TracingMiddlewareOptions` for `tracing`).
 
 The redaction rules (`DEFAULT_REDACT_KEYS`, `maskIp`, `createRedactor`) come from `@tupik/infra` and are inlined at build
 time: the published package still depends only on `@tupik/core`. On top of them, `logger({ includeHeaders: true })` and
 `errorReporter` redact every request header whose name contains `auth`, `token`, `secret`, `signature`, `passw`,
-`session`, `api-key`, `cookie`, `csrf` or `xsrf` (webhook tokens such as `asaas-access-token`, `x-hub-signature-256`).
+`session`, `api-key` (or `apikey`), `cookie`, `csrf` or `xsrf` (webhook tokens such as `asaas-access-token`, `x-hub-signature-256`).
 
 ## License
 
@@ -2924,9 +3031,17 @@ server.close();
 The upgrade request goes through the app like any request (hooks, middleware, `access`, validation). The route
 handler accepts it with `upgradeWebSocket`; an anonymous client gets its 401 before the handshake.
 
+`ctx.principal` is typed by the principal you declare once with `TupikRegister` (see `@tupik/core`).
+
 ```ts
 import { createApp, createModule } from '@tupik/core';
 import { serve, upgradeWebSocket } from '@tupik/node';
+
+declare module '@tupik/core' {
+  interface TupikRegister {
+    principal: { id: string };
+  }
+}
 
 const live = createModule('', { access: 'authenticated' }).get('/ws', {
   handler: (ctx) =>
@@ -2934,7 +3049,9 @@ const live = createModule('', { access: 'authenticated' }).get('/ws', {
       ctx,
       {
         open: (ws) => ws.send('hello ' + ctx.principal.id),
-        message: (ws, data) => ws.send(typeof data === 'string' ? data.toUpperCase() : data),
+        message: (ws, data) => {
+          ws.send(typeof data === 'string' ? data.toUpperCase() : data);
+        },
         close: (ws, code, reason) => console.log('closed', code, reason),
       },
       { maxPayload: 64 * 1024, origin: ['https://app.example.com'] },
@@ -2973,6 +3090,9 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading
 without any limit.
+
+Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format: `{ code, message }`,
+or RFC 9457 `application/problem+json` when the app is created with `errorFormat: 'problem'`.
 
 ## Lifecycle hooks
 
@@ -3079,6 +3199,8 @@ npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":
 `{ status, headers, body }` as JSON (exit `0` for any answer; `--header` repeats; `--body` takes JSON or `@file.json`).
 Both are made for coding agents: they read the app as it is without starting it.
 The module can be written `src/app.ts` or `./src/app.ts`: a path that exists is loaded as a file, anything else as a package.
+A `.ts` module needs a Node.js that strips types by itself (22.18 or later); on an older one, point the command at the
+built `.js` file.
 
 `tupik audit` reports public routes, routes that receive or return `pii`/`health` (an error when the route is
 public), personal data in the query string (`sensitive-data-in-query`, error), public state-changing routes
@@ -3127,7 +3249,7 @@ A field is covered when it matches every dimension you list. When the route late
 finding reopens at its original severity and names the field the acceptance does not cover:
 
 ```ts
-tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })],
+tags: [acceptAudit('public-sensitive-data', 'sign-up receives the e-mail before there is a user', { classes: ['pii'], fields: ['body.email'] })]
 ```
 
 Without a scope the acceptance covers the whole finding, including fields added later. It stays a note, so a `health`
@@ -3156,7 +3278,7 @@ Version 1 baselines are still read. A fact that a baseline does not record is no
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
 comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
-before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` findings/breaking changes, `2` usage, `3` error.
+before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`), `2` usage, `3` error.
 
 ### Data subject requests
 
@@ -3201,7 +3323,7 @@ cut to the declared `props` schema: undeclared fields are dropped and `secret` d
 Cloudflare Workers.
 
 > **Published on npm as `@tupik/pages`.** The package is in `0.x`: a minor release may change the API while the MVP
-> settles, and the [CHANGELOG](CHANGELOG.md) lists every change.
+> settles, and the [CHANGELOG](https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/CHANGELOG.md) lists every change.
 
 ## Install
 
@@ -3267,11 +3389,11 @@ export default { plugins: [tupikPages()] };
 export default { fetch: (r: Request) => app.fetch(r) };
 ```
 
-See [`examples/pages-preact`](../../examples/pages-preact) for a complete app.
+See [`examples/pages-preact`](https://github.com/CodeHamper/tupikjs/tree/main/examples/pages-preact) for a complete app.
 
 ## `definePage`
 
-```ts
+```text
 definePage({
   access: 'public' | 'authenticated' | Access, // required; runs before `load`, like any Tupik route
   props: StandardSchemaV1,                     // required when `load` is set; output schema the props are cut to
@@ -3286,7 +3408,7 @@ definePage({
 - `props` uses any **Standard Schema v1** (the builders, Zod, Valibot, …); pass `schemaConverter` for schemas without
   JSON Schema.
 - Cutting: undeclared fields are dropped; `secret` fields are removed. `.secret()` and `.pii()` on a builder field
-  mark it, and so does `classify(schema, { field: 'pii' | 'secret' })` from `@tupik/core` for any schema. `dev: true`
+  mark it, and so does `classify(schema, { email: 'pii', passwordHash: 'secret' })` from `@tupik/core` for any schema (`classify(fieldSchema, 'pii')` marks one field). `dev: true`
   validates output and **throws** on a returned secret instead of silently cutting.
 - Unknown fields are not rendered; props given to an island are public JSON.
 
@@ -3297,7 +3419,7 @@ export default definePage({
   access: 'public',
   cache: { maxAge: 300, staleWhileRevalidate: 3600 }, // seconds
   props: Post,
-  load: (ctx) => posts.get(ctx.params.slug),
+  load: (ctx) => posts.get(ctx.params['slug'] ?? ''),
   component: PostPage,
 });
 // Cache-Control: public, max-age=300, stale-while-revalidate=3600
@@ -3366,7 +3488,7 @@ export default definePage({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   lang: 'en',
   htmlAttrs: { 'data-app': 'tupik' },
   head: {
@@ -3405,7 +3527,7 @@ only where the page has the module's marker:
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   head: { scripts: [{ src: '/loader.js', type: 'module' }] },
 });
 ```
@@ -3708,7 +3830,7 @@ a DSN.
 // src/client.ts
 import { hydrateIslands, reportErrors } from '@tupik/pages/client';
 
-const dsn = import.meta.env.PUBLIC_ERROS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
+const dsn = import.meta.env.PUBLIC_ERRORS_DSN; // https://<key>@<host>/<projectId>; unset = no reporting
 if (dsn) reportErrors({ dsn });
 
 hydrateIslands(import.meta.glob('./islands/*.tsx'));
@@ -3887,7 +4009,7 @@ By default the rules are an inline script, which a CSP allows only with `script-
 For a strict `script-src`, set `prefetchRules: 'header'` (it needs `prefetch`):
 
 ```ts
-createPages({ pages, prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } });
+createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } });
 ```
 
 - The app serves the rules at `/speculation-rules.json` (content type `application/speculationrules+json`) and HTML
@@ -3938,7 +4060,7 @@ A large site whose data lives outside the bundle can skip the pages that did not
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   staticPaths: () => ['/llms.txt', '/og/home.png', '/docs/readme.md'],
 });
 app.get('/llms.txt', () => new Response('...'));
@@ -3956,7 +4078,7 @@ app.get('/llms.txt', () => new Response('...'));
 ## Trailing slash
 
 ```ts
-const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never'
+const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), trailingSlash: 'always' }); // default 'never'
 ```
 
 - `'never'` (default): every canonical URL has no trailing slash; `/about/` answers `308` to `/about`. This is the
@@ -3970,7 +4092,7 @@ const pages = createPages({ pages, trailingSlash: 'always' }); // default 'never
 ### Prerendered file layout (`htmlFiles`)
 
 ```ts
-const pages = createPages({ pages, trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
+const pages = createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), trailingSlash: 'never', htmlFiles: 'file' }); // default 'directory'
 ```
 
 - `'directory'` (default) writes `/about` to `about/index.html`. `'file'` writes it to `about.html`; `/` stays
@@ -3989,7 +4111,7 @@ import type { I18nOptions } from '@tupik/pages';
 
 export const i18n: I18nOptions = { locales: ['en', 'pt'], defaultLocale: 'en' };
 
-createPages({ pages, i18n });
+createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), i18n });
 // pages/about.tsx      → /about (en) and /pt/about (pt)
 // pages/blog/[slug].tsx → /blog/:slug and /pt/blog/:slug
 ```
@@ -4033,7 +4155,7 @@ export default definePage({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   redirects: { '/old': '/new', '/docs': 'https://tupik.org/guides' },
   sitemap: {
     origin: 'https://tupik.org',
@@ -4058,7 +4180,7 @@ const pages = createPages({
 
 ```ts
 const pages = createPages({
-  pages,
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   headers: {
     'Content-Security-Policy': "default-src 'self'",
     'X-Content-Type-Options': 'nosniff',
@@ -4102,7 +4224,7 @@ export const posts = defineCollection({
   schema: s.object({ title: s.string(), date: s.string(), reviewer: s.string().secret() }),
   files: import.meta.glob('./posts/*.md', { eager: true, query: '?raw', import: 'default' }),
 });
-posts.all(); // [{ slug, data, body, html, toc }]; posts.get('hello')
+posts.all(); // [{ slug, data, body, html, toc }], newest first by date, else by slug; posts.get('hello')
 ```
 
 Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reach `schema` as written, while `yes`,
@@ -4110,10 +4232,10 @@ Frontmatter is YAML 1.2 (the core schema): nested maps and lists of objects reac
 aliases (`*name`) are refused. It is validated and cut to `schema` like page props (`secret` never leaves); every file
 is parsed once at startup and a bad one fails with its name. `body` is the Markdown as written, without the frontmatter and with line endings as `\n`, for a
 `.md` copy of the page or an `llms-full.txt`; it is raw text, so escape it before putting it in HTML. `draft: true` entries are skipped unless `drafts: true`.
-`render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut
-silently by default; `unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is
-`'error'` in dev and `'strip'` otherwise, so a production build never breaks on a field it accepted before. Pass
-`unknownFields: 'error'` to fail the build as well.
+`render` replaces the small built-in Markdown renderer. A frontmatter field the schema does not declare is cut silently with `unknownFields: 'strip'`, and
+`unknownFields: 'error'` throws at startup instead, naming the file and the field. The default is `'error'` when the
+collection has `dev: true` (for example `dev: import.meta.env.DEV`) and `'strip'` otherwise, so a production build never
+breaks on a field it accepted before.
 
 `files` takes the glob result as it is: its values are typed `unknown`, and one that is not a string (a glob without
 `query: '?raw'`, or without `eager: true`) throws at startup with the file and the type received. The slug is the
@@ -4814,9 +4936,9 @@ export default definePage({
   access: 'public',
   prerender: () => cms.listSlugs().then((slugs) => slugs.map((slug) => ({ slug }))),
   // A string that changes whenever what this page shows changes: a revision, an updatedAt, a content hash.
-  prerenderKey: ({ slug }) => cms.revisionOf(slug),
+  prerenderKey: ({ slug }) => (slug === undefined ? undefined : cms.revisionOf(slug)),
   props: Post,
-  load: (ctx) => cms.post(ctx.params.slug),
+  load: (ctx) => cms.post(ctx.params['slug'] ?? ''),
   component: PostPage,
 });
 ```
@@ -4929,9 +5051,10 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `fieldProps(schema, field)` / `enhanceForms(root, schema, options?)` | Input attributes from the schema of a form; validation in the browser before the post. `FieldProps`, `EnhanceFormsOptions`. |
 | `island(name, Component, options?)` | Mark an island (`hydrate` strategy); `ISLAND_TAG`, `serializeProps`. |
 | `navigationHead(options)` | View transition and speculation rule tags. |
-| `prerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
+| `prerenderPaths` / `collectPrerenderPaths` / `renderStatic` / `renderStaticEach` / `renderNotFound` / `fileOf` / `fillPattern` | Static generation pieces. |
 | `defineCollection` (`@tupik/pages/content`) | Markdown collections with a cut schema, `slug`/`base`, `markdown` options and a `toc` per entry; MDX modules give `Content`. |
 | `defineCollectionAsync` (`@tupik/pages/content`) | The same, for a `render` that returns a promise. |
+| `llmsFiles(entries)` (`@tupik/pages/content`) | The llms files of the entries a collection recorded; written by `tupikPages({ llms })`. |
 | `defineData` / `checkReferences` (`@tupik/pages/content`) | JSON/YAML collections, and a check that reference fields name existing entries. |
 | `renderMarkdown` / `renderMarkdownWithToc` (`@tupik/pages/content`) | Safe Markdown to HTML; heading ids, tables, images and a table of contents. |
 | `mapText(source, fn)` (`@tupik/pages/content`) | Apply `fn` to the text of an inline source, outside links, HTML tags and code. |
@@ -4943,6 +5066,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `renderPage(...)` / `defaultDocument` / `escapeHtml` | SSR a single page / HTML shell; `PageAssets`, `DocumentParts`. |
 | `fileToPattern(file)` / `pageRoutes(files, root)` | Route mapping. |
 | `href(pattern, params?)` | Address of a route, with the parameters checked against the pattern; `PatternParams`, `HrefPattern`, `RegisteredRoutes`. |
+| `checkLinks(files, options?)` | The internal-link check behind `tupikPages({ checkLinks })`, over the prerendered files. |
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
@@ -4967,7 +5091,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 - A patch release (0.2.1 to 0.2.2) never breaks a documented API.
 - A removal is announced one minor ahead: the release before it notes the deprecation in the CHANGELOG, and the next minor removes it.
 - Version 1.0 comes when `createPages`, `definePage` and `defineCollection` are stable. From then on their options and return types change only in a major release.
-- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](api-surface.json) and
+- The public surface, the names every subpath exports, is snapshotted in [`api-surface.json`](https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/api-surface.json) and
   checked in CI after the build (`pnpm pages:surface`). A pull request that adds, renames or removes an export updates
   the snapshot on purpose, in the same pull request (`pnpm pages:surface:update`), so the change is seen in review.
 
@@ -5021,8 +5145,9 @@ export function createSite(env: InferEnv<typeof definition>) {
 serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port: 3000 });
 ```
 
-On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => ...)` validates them
-once per isolate, and a loader reads them from `ctx.runtime.env`.
+On Workers the variables arrive with the request: `withEnv(definition, (request, env, ctx) => app.fetch(request, env, ctx))`
+validates them once per isolate and passes the typed values on, and `app.fetch` keeps them as `ctx.runtime.env`, where a
+loader reads them.
 
 **3. Give the values to the browser at runtime.** A page rendered per request passes them as props, from its
 loader to its islands. A prerendered page is one HTML file for every environment, so its islands ask the route:
@@ -5325,7 +5450,7 @@ console.log(await validateSchema(positive, -1, { pointer: '/body' }));
 | `isStandardSchema(value)` | Structural Standard Schema v1 check |
 | `validateSchema(schema, value, { pointer? })` | Sync/async result normalized to `{ success, value \| issues }` with JSON Pointer paths |
 | `validateRoute` / `parseRoute` | Validate `body`/`query`/`params`/`headers` of a route at once |
-| `ValidationError`, `toProblemDetails`, `problemResponse` | RFC 9457 problem details (`VALIDATION_PROBLEM_TYPE`) |
+| `ValidationError`, `isValidationError`, `toProblemDetails`, `problemResponse` | RFC 9457 problem details, with the `type` `VALIDATION_PROBLEM_TYPE` and the `code` `VALIDATION_ERROR` |
 | `compileSerializer(shape)` | Precompiled JSON serializer for a known shape |
 | `fromAjv(validate)` / `fromTypeBox(compiled)` / `fromTypia(validate)` | Precompiled validators as synchronous Standard Schema (no `await` in the engine) |
 
@@ -5439,13 +5564,13 @@ await t.close();
 | `createTestApp(app, { baseUrl? })` | `inject`/`get`/`post`/`put`/`patch`/`delete`/`head`/`close` |
 | `expectContract(app, { method, path, request?, expect? })` | Sends the request and validates the body against `schema.response[status]` |
 | `expectProblem(response, { status?, type? })` | Asserts an `application/problem+json` response; takes a `Response` or the `InjectResponse` of `createTestApp` |
-| `expectValid(schema, value)` / `expectType<T>(value)` | Runtime and compile-time assertions |
+| `expectValid(schema, value)` (async) / `expectType<T>(value)` | Runtime and compile-time assertions |
 | `t.submitForm(path, fields?, { action?, multipart?, headers?, cookies?, query? })` | Posts a form to a page as a browser does (see [Page forms](#page-forms)) |
 | `expectRedirect(response, { status?, location? })` | Asserts a redirect (303 by default) and returns its `location` |
 | `expectFormErrors(response, { status?, errors?, values? })` | Asserts a rejected form post (422 by default): the page rendered again with the messages and the echoed values, or the `INVALID_FORM` JSON |
-| `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "no principal gets 401" and, for `owner` routes, "the owner is served" / "another principal gets 403/404" |
+| `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "rejects an anonymous request (401)" for routes that require a principal and, for `owner` routes, "serves the owner" and "hides the owner's record from another principal" (403 or 404) |
 | `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
-| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--format json`) |
+| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
@@ -5532,7 +5657,7 @@ import { storageContract, ttlStoreContract } from '@tupik/testing';
 for (const c of storageContract({ create: (now) => new MyStorage({ now }) })) it(c.name, c.run);
 
 // The backend has its own clock: really wait, with a short TTL.
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 200 })) it(c.name, c.run);
 ```
 
@@ -5601,9 +5726,9 @@ Via a plain `<link>` (no build step):
 </head>
 <body>
   <main class="container section">
-    <span class="eyebrow">New</span>
-    <h1 class="headline">Ship interfaces that look finished</h1>
-    <p class="lead">Tokens, components and motion, with no dependencies.</p>
+    <span class="badge badge-brand">New</span>
+    <h1 class="text-4xl font-bold text-balance">Ship interfaces that look finished</h1>
+    <p class="text-lg text-muted">Tokens, components and motion, with no dependencies.</p>
     <div class="cluster">
       <button class="btn btn-primary btn-shine">Get started</button>
       <button class="btn">Read the docs</button>
@@ -5620,24 +5745,24 @@ The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just
 
 Each group is also a subpath: `@tupik/ui/css/<group>` (readable) and `@tupik/ui/css/<group>/min` (minified). Every entry declares the cascade layers in the same order (`tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities`), so the order of your imports never changes which layer wins. Together the groups hold the same rules as `./css`.
 
-Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, measured on the build of this version:
+Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, in KiB (1024 bytes), measured on the build of this version:
 
 | Entry | Holds | gzip |
 | --- | --- | --- |
-| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 kB |
-| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
-| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 kB |
-| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 kB |
-| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 kB |
-| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 kB |
-| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
-| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
-| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
-| `./css` (all of it) | everything above | 36.2 kB |
+| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 KiB |
+| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 KiB |
+| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 KiB |
+| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 KiB |
+| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 KiB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 KiB |
+| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 KiB |
+| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 KiB |
+| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 KiB |
+| `./css` (all of it) | everything above | 36.2 KiB |
 
-A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 16 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
+A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 11.9 kB gzip (the readable `ui.js` is 22.3 kB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
+The script: `dist/ui.min.js` is 12.0 KiB gzip (the readable `ui.js` is 22.5 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -5709,7 +5834,7 @@ Beyond `.input`, `.select` and `.textarea`, the framework ships the fields apps 
 
 Fields added to the page later (SPA, htmx, islands) are set up on first focus, touch or drag. To set them all up at once, run `document.dispatchEvent(new Event('tk:init'))`; running it twice is safe.
 
-Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy ready markup for every field.
+Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy-ready markup for the most common fields.
 
 ## Application components
 
@@ -5754,7 +5879,7 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 | `.typing` | Three dots before the first word of an answer | None |
 | `.citation`, `.sources` | A numbered reference in the text and the list of sources it points to | The source that is the target of the link is highlighted |
 
-`ui.js` adds only the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line.
+`ui.js` adds the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line. Where the browser does not support `field-sizing: content`, it also grows the textarea with the text.
 
 ## Small behaviors
 
@@ -5787,8 +5912,8 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 
 ## Motion
 
-- Overlays (`dialog.modal`, `.drawer`, `.popover`, `.dropdown-menu`, `.toast`) enter with `@starting-style` and `transition-behavior`. Browsers without support show them without the transition.
-- A global rule under `prefers-reduced-motion: reduce` removes animation and transition durations, and each animated component has its own block.
+- Overlays (`dialog.modal`, `.drawer`, `.popover`, `.dropdown-menu`, `.toast`) enter with `@starting-style` and `allow-discrete` transitions. Browsers without support show them without the transition.
+- A global rule under `prefers-reduced-motion: reduce` cuts animation and transition durations to 0.01ms, and each animated component has its own block.
 
 ## Build and test
 
@@ -5852,7 +5977,7 @@ The verification, sign-up and account blocks use the form fields of `@tupik/ui` 
 
 ## Use a template
 
-Templates load the stylesheet and script from `/ui/assets/`:
+Templates load the stylesheets and scripts from `/ui/assets/`:
 
 ```html
 <link rel="stylesheet" href="/ui/assets/ui.css">
@@ -5860,10 +5985,12 @@ Templates load the stylesheet and script from `/ui/assets/`:
 <script src="/ui/assets/ui.js" defer></script>
 ```
 
+The landing template also loads `motion.css` and `motion.js` (`@tupik/ui-motion`), and the dashboard loads `charts.css` and `charts.js` (`@tupik/ui-charts`). Copy those lines too when you use those templates.
+
 On tupik.org (and on any copy served from `/ui/templates/`) those paths work as they are. In your own project, change them to one of:
 
-- the CDN: `https://tupik.org/ui/assets/ui.css`, `https://tupik.org/ui/assets/blocks.css` and `https://tupik.org/ui/assets/ui.js`;
-- the installed package: `node_modules/@tupik/ui/dist/ui.css`, `node_modules/@tupik/ui-blocks/dist/blocks.css` and `node_modules/@tupik/ui/dist/ui.js`, relative to the HTML file.
+- the CDN: `https://tupik.org/ui/assets/ui.css`, `https://tupik.org/ui/assets/blocks.css`, `https://tupik.org/ui/assets/ui.js`, and for those templates `https://tupik.org/ui/assets/motion.css`, `https://tupik.org/ui/assets/motion.js`, `https://tupik.org/ui/assets/charts.css` and `https://tupik.org/ui/assets/charts.js`;
+- the installed package: `node_modules/@tupik/ui/dist/ui.css`, `node_modules/@tupik/ui-blocks/dist/blocks.css` and `node_modules/@tupik/ui/dist/ui.js`, relative to the HTML file, with `node_modules/@tupik/ui-motion/dist/motion.css` and so on for the other packages.
 
 Install the packages with:
 
@@ -5871,11 +5998,13 @@ Install the packages with:
 pnpm add @tupik/ui @tupik/ui-blocks
 ```
 
+Add `@tupik/ui-motion` and `@tupik/ui-charts` when you use the landing or dashboard template, or the `dashboard-chart` block. They are not dependencies of this package.
+
 Then open a template in any browser, replace the text and the images, and keep the classes.
 
 ## Use a block
 
-Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, dialogs, the command palette, calendars, trees, code fields and password toggles come from `ui.js` of `@tupik/ui`, and entrance motion from `@tupik/ui-motion` (`data-motion`).
+Open the file in `blocks/`, copy the markup into the `<main>` of your page, and make sure the Tupik UI stylesheet and this package's `blocks.css` are loaded before it. Blocks have no JavaScript of their own: menus, tabs, dialogs, the command palette, calendars, trees, code fields and password toggles come from `ui.js` of `@tupik/ui`. The `dashboard-chart` block draws a `<tk-chart>` from `@tupik/ui-charts`, so it needs that package loaded; its data sits in a JSON `<script>` inside the element, which is not executed. No block has an entrance effect: add `data-motion` from `@tupik/ui-motion` where you want one.
 
 ```html
 <section class="section">
@@ -5902,8 +6031,9 @@ The validation fails when:
 
 - a class does not exist in `@tupik/ui` (`dist/classes.txt`), `@tupik/ui-motion`, `@tupik/ui-charts` or this package's patterns (`src/blocks.css`, `src/app.css`);
 - an `id` repeats in the same file, or a `<label for>` points to no field;
-- a color is written as hex, `rgb()`, `hsl()` or `oklch()` in a `style` or a color attribute;
-- visible text has an em dash or an en dash;
+- a color is written as hex, `rgb()`, `hsl()`, `oklch()` or a color name in a `style` or a color attribute;
+- a file has an em dash or an en dash anywhere in its HTML, comments included;
+- a page has a `<style>` element (the CSS lives in the package), an `aria-label` sits on a `div` or `span` without a `role`, or an `href="#…"` points to no `id`;
 - `index.json` and the files disagree (missing file, file outside `blocks/index.json`, wrong category folder, missing title or description);
 - a template has no version in the other language.
 
@@ -5946,13 +6076,14 @@ The table is the data source. The element draws an SVG next to it and hides the 
 
 ## Chart types
 
-The first column holds the labels and each other column is one series. The `type` attribute chooses the chart.
+The first column holds the labels and each other column is one series. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
 
 ### Line
 
 ```html
-<tk-chart type="line" label="Visits per month">
+<tk-chart type="line">
   <table>
+    <caption>Visits per month</caption>
     <thead><tr><th>Month</th><th>Visits</th></tr></thead>
     <tbody>
       <tr><td>Jan</td><td>1200</td></tr>
@@ -5963,14 +6094,14 @@ The first column holds the labels and each other column is one series. The `type
 </tk-chart>
 ```
 
-Lines are smoothed by default; add `curve="linear"` for straight segments. Add `legend` to show the series names and `format="compact"` for values such as 1.2K.
+Lines are smoothed by default; add `curve="linear"` for straight segments. Use `format="compact"` for values such as 1.2K. With several series, the legend with their names is shown by default.
 
 ### Area
 
 Same markup as the line chart, with `type="area"`. Each series is filled from the line down to the baseline. Use `stacked` to stack the series.
 
 ```html
-<tk-chart type="area" stacked label="Traffic by channel">
+<tk-chart type="area" stacked>
   <table>...</table>
 </tk-chart>
 ```
@@ -5980,8 +6111,9 @@ Same markup as the line chart, with `type="area"`. Each series is filled from th
 Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `stacked` to stack the series; without `stacked` the series are grouped side by side.
 
 ```html
-<tk-chart type="bar" colors="success danger" legend label="Orders">
+<tk-chart type="bar" colors="success danger">
   <table>
+    <caption>Orders</caption>
     <thead><tr><th>Week</th><th>Delivered</th><th>Returned</th></tr></thead>
     <tbody>
       <tr><td>W1</td><td>42</td><td>3</td></tr>
@@ -5993,7 +6125,7 @@ Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `sta
 
 ### Donut and pie
 
-The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center; `type="pie"` draws a full disc.
+The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center, and `label` is written under the total; `type="pie"` draws a full disc.
 
 ```html
 <tk-chart type="donut" label="Traffic sources">
@@ -6021,8 +6153,10 @@ A single value on a scale. It takes the value from the `value` attribute and the
 A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is the same as `<tk-chart type="sparkline">`.
 
 ```html
-<tk-sparkline label="Last 7 days">
+<tk-sparkline>
   <table>
+    <caption>Last 7 days</caption>
+    <thead><tr><th>Day</th><th>Visits</th></tr></thead>
     <tbody>
       <tr><td>Mon</td><td>12</td></tr>
       <tr><td>Tue</td><td>18</td></tr>
@@ -6037,19 +6171,19 @@ A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is t
 | Attribute | Applies to | Values | Default |
 | --- | --- | --- | --- |
 | `type` | all | `line`, `area`, `bar`, `donut`, `pie`, `gauge`, `sparkline` | `line` |
-| `label` | all | Text for the accessible name and the summary | Empty |
+| `label` | donut, gauge | Text drawn under the total of a donut or under the value of a gauge. Not drawn on other types, and not part of the accessible name (use a `<caption>`) | Empty |
 | `height` | all | Pixels, from 24 to 1000 | 280 (gauge 180, sparkline 48) |
 | `layout` | bar | `vertical`, `horizontal` | `vertical` |
 | `stacked` | area, bar | Boolean attribute | Grouped or separate |
 | `curve` | line, area | `smooth`, `linear` | `smooth` |
 | `format` | all | `number`, `compact`, `percent`, `currency` | `number` |
 | `currency` | format `currency` | ISO code, such as `BRL` or `USD` | `USD` |
-| `legend` | all but gauge | Boolean attribute | Off |
+| `legend` | all but gauge | `none` hides the legend | Shown with several series, and for donut and pie |
 | `colors` | all | Space-separated palette names: `brand`, `accent`, `success`, `warning`, `danger`, `info`, `neutral` | Tokens `--tk-chart-1` to `--tk-chart-8` in order |
 | `area` | line | Boolean attribute, fills the series under the line | Off |
 | `min`, `max` | gauge | Numbers | 0 and 100 |
-| `value` | gauge | Number | 0 |
-| `values` | all | Comma or space-separated numbers, when there is no table | None |
+| `value` | gauge | Number. Without it the gauge draws nothing | None |
+| `values` | all | Comma, semicolon or space-separated numbers, for a single series. Read before the table, so it wins when both are present | None |
 
 Numbers in the table may use `1,234.56` or `1.234,56`; the element reads both, as well as values with currency symbols and percent signs.
 
@@ -6081,9 +6215,9 @@ Charts redraw when their size changes (ResizeObserver) and when the table conten
 
 ## Accessibility
 
-- Each chart has `role="img"` with an `aria-label` that summarizes the type, the number of points, the first and last values and the maximum.
+- Each chart's SVG has `role="img"` and an `aria-label`: the table's `<caption>` (if any), then a summary of the type, the number of points and the first and last value of each series. A donut or pie lists the share of each slice, and a gauge gives its value and scale. An `aria-label` on the element replaces the summary.
 - The table stays in the document for screen readers and is visually hidden once the chart is drawn.
-- Points and slices take keyboard focus. Arrow keys move between points, Home and End jump to the first and last, and Escape hides the tooltip.
+- The chart takes keyboard focus (its SVG has `tabindex="0"`). Arrow keys move between points or slices, Home and End jump to the first and last, and Escape hides the tooltip.
 - The tooltip itself is `aria-hidden`. When the keyboard moves focus, the value of the current point (title and one line per series) goes to a visually hidden `aria-live="polite"` region, so screen readers announce it. Pointer movement does not announce, to keep the queue quiet.
 - Tooltips and legends use `textContent`, so table data is never interpreted as HTML.
 
@@ -6151,7 +6285,8 @@ On tupik.org the sprite lives at `/ui/assets/icons.svg`. In your own project, co
 | `dist/sprite.svg` | One `<symbol id="i-<name>">` per icon. |
 | `dist/svg/<name>.svg` | One standalone SVG per icon, with its own stroke attributes, for images, email or any place without CSS. |
 | `dist/icons.json` | `[{ name, category, tags, path }]`, for search and tooling. `path` is the inner SVG markup. |
-| `src/icons.mjs` | The source of truth, typed with JSDoc. Edit icons here. |
+| `src/icons/<category>.mjs` | The source of truth, one file per category, typed with JSDoc. Edit icons here. |
+| `src/icons.mjs` | Collects the category files into the list the build reads (also the `./source` export). |
 
 Icon names are English kebab-case words. Categories: `arrows`, `interface`, `security`, `files`, `communication`, `commerce`, `data`, `devices`, `media`, `people`, `status`, `places`, `tools`, `nature`, `development`. Each icon also has search tags, for example `wallet` is tagged `money`.
 
@@ -6345,7 +6480,7 @@ pnpm --filter @tupik/ui-motion test
 pnpm --filter @tupik/ui-motion typecheck
 ```
 
-The CSS source is in `src/css/` (one file per topic). `src/view-transitions.css` is separate because `@view-transition` cannot sit inside a layer. The script is `src/motion.js` (core) followed by `src/motion-pointer.js` and `src/motion-state.js`, joined into `dist/motion.js` by the build. All are typed with `// @ts-check`.
+The CSS source is in `src/css/` (one file per topic). `src/view-transitions.css` is separate because `@view-transition` cannot sit inside a layer. The script is `src/motion.js` (core) followed by `src/motion-pointer.js`, `src/motion-state.js` and `src/motion-icons.js`, joined into `dist/motion.js` by the build. All are typed with `// @ts-check`.
 
 ## License
 
@@ -6363,15 +6498,20 @@ React Native are peers, and `react-native-svg` is an optional one, for the icons
 
 The package is in `0.x`: a minor release may change its API, and the changelog lists every change.
 
-- Rules for writing screens with it: [AGENTS.md](./AGENTS.md)
+- Guide on the site: [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/), with the components, forms, theme, icons,
+  motion, accessibility and reference pages
+- Rules for writing screens with it: [AGENTS.md](./AGENTS.md), also exported as `@tupik/ui-native/agents`
 - Components, props, accepted values and tokens as data: `@tupik/ui-native/manifest`
 - Demo app: [`examples/ui-native-demo`](https://github.com/CodeHamper/tupikjs/tree/main/examples/ui-native-demo)
 
 ## Install
 
 ```bash
-npx expo install @tupik/ui-native react-native-svg
+npx expo install @tupik/ui-native react-native-svg react-native-safe-area-context
 ```
+
+`react-native-svg` is optional: leave it out if the app draws no icons. `react-native-safe-area-context` is the library of
+the example below; the package takes any safe-area value through `insets`.
 
 | | Range | Notes |
 | --- | --- | --- |
@@ -6437,7 +6577,8 @@ const useStyles = makeStyles(({ colors, space, radius }) => ({
 - **Scheme**: `light`, `dark` or `auto` (the system setting, followed live).
 - **Brand**: the presets of the web, `signal`, `violet`, `emerald`, `rose`, `ember` and `graphite`. For another brand, pass
   the colours of each scheme in `colors`, and check their contrast: only the presets are tested.
-- **Fonts**: the system font by default. Load a family in the app and pass its name in `fonts`.
+- **Fonts**: the system font by default. Load a family in the app and pass its name in `fonts`: `sans` for the text,
+  `display` for the titles (it falls back to `sans`) and `mono` for code.
 - **Language**: `messages={ptBRMessages}` and `locale="pt-BR"` translate the few texts the components write.
 
 The tokens are also plain data, with no React: `import { colors, space } from '@tupik/ui-native/tokens'`.
@@ -6476,8 +6617,9 @@ The names and paths are generated from the source of `@tupik/ui-icons`. Each ico
 
 ## Motion
 
-The components move with the `Animated` of React Native, on the native driver, and stop with the unmount. With the reduced
-motion of the system on, everything changes at once; the spinner of the platform keeps turning.
+The components move with the `Animated` of React Native, on the native driver (iOS and Android), and stop with the unmount.
+With the reduced motion of the system on, everything changes at once; the spinner of the platform keeps turning.
+`useReduceMotion()` gives that setting to an animation of your own.
 
 `usePresence` is what `Sheet` and the toasts use: the content stays mounted until its exit ends.
 
@@ -6486,18 +6628,59 @@ const { mounted, progress } = usePresence(open);
 return mounted ? <Animated.View style={{ opacity: progress }}>{children}</Animated.View> : null;
 ```
 
-`usePressScale` gives the press feedback of `Button` to a control of your own.
+`usePressScale(to?)` gives the press feedback of `Button` to a control of your own (`to` is the scale while pressed, 0.97 by
+default). The handlers go on the `Pressable`, and the style on an `Animated.View` inside it, so the touch area keeps its size:
+
+```tsx
+const press = usePressScale();
+return (
+  <Pressable onPress={open} {...press.handlers} accessibilityRole="button" accessibilityLabel="Open order">
+    <Animated.View style={press.style}>
+      <Text>Open order</Text>
+    </Animated.View>
+  </Pressable>
+);
+```
 
 ## Validation with a Standard Schema
 
 `Input` and `DateField` take their error as text, so any [Standard Schema](https://standardschema.dev) works. With the
-builders of `@tupik/schema`, the same schema can validate the route on the server and the form in the app:
+builders of `@tupik/schema/builders`, the same schema can validate the route on the server and the form in the app:
 
 ```tsx
-const result = await orderSchema['~standard'].validate(values);
-const errors = Object.fromEntries((result.issues ?? []).map((issue) => [String(issue.path?.[0] ?? ''), issue.message]));
+import { useState } from 'react';
+import * as s from '@tupik/schema/builders';
+import { Button, DateField } from '@tupik/ui-native';
 
-<DateField label="Delivery" value={values.delivery} onChange={setDelivery} error={errors.delivery} />
+const orderSchema = s.object({ customer: s.string({ min: 1 }), delivery: s.string({ format: 'date' }) });
+
+/** One message for each field, for the `error` prop of a component. */
+async function fieldErrors(values: { customer: string; delivery: string }): Promise<Record<string, string>> {
+  const result = await orderSchema['~standard'].validate(values);
+  return Object.fromEntries(
+    (result.issues ?? []).map((issue) => {
+      const [first] = issue.path ?? [];
+      // A path step is a key, or an object with the key.
+      return [typeof first === 'object' ? String(first.key) : String(first ?? ''), issue.message];
+    }),
+  );
+}
+
+export function OrderForm({ customer }: { customer: string }) {
+  const [delivery, setDelivery] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function submit() {
+    setErrors(await fieldErrors({ customer, delivery: delivery ?? '' }));
+  }
+
+  return (
+    <>
+      <DateField label="Delivery" value={delivery} onChange={setDelivery} error={errors['delivery']} />
+      <Button label="Book" variant="primary" onPress={submit} />
+    </>
+  );
+}
 ```
 
 The demo has the complete version, with the path of each issue and the typed client.
@@ -7085,6 +7268,8 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
   written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
 - `ctx.req.signal` aborts when the client disconnects.
 - Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
+- Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format, like
+  `@tupik/node`: `{ code, message }`, or `application/problem+json` with `createApp({ errorFormat: 'problem' })`.
 
 ## Options
 
@@ -7122,7 +7307,9 @@ import { serveUws } from '@tupik/uws';
 const chat = createModule('', { access: 'authenticated' }).get('/ws', {
   handler: (ctx) =>
     upgradeWebSocket(ctx, {
-      message: (ws, data) => ws.send(typeof data === 'string' ? 'echo: ' + data : data),
+      message: (ws, data) => {
+        ws.send(typeof data === 'string' ? 'echo: ' + data : data);
+      },
     }, { origin: ['https://app.example'] }),
 });
 
