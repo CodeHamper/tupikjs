@@ -41,3 +41,40 @@ export function timesAsMuch(larger: number, smaller: number): number {
 
 /** `true` when the numbers come from another version than the current release: the page then says so. */
 export const isOutdated = (measuredVersion: string, currentVersion: string): boolean => measuredVersion !== currentVersion;
+
+/** One labelled point of an axis: the value and its place on the scale, in percent. */
+export interface AxisTick {
+  readonly value: number;
+  readonly at: number;
+}
+
+export interface AxisScale {
+  readonly max: number;
+  readonly ticks: readonly AxisTick[];
+}
+
+/** The marks of a scale from zero to `max`, one every `step`. `max` has to be a whole number of steps. */
+export function axisOf(max: number, step: number): AxisScale {
+  assertMeasurement(max, 'max');
+  assertMeasurement(step, 'step');
+  const count = max / step;
+  if (!Number.isInteger(count) || count < 1) throw new RangeError(`${max} is not a whole number of steps of ${step}`);
+  return { max, ticks: Array.from({ length: count + 1 }, (_, index) => ({ value: index * step, at: sharePercent(index * step, max) })) };
+}
+
+/** A scale from zero that ends on a round number at or above `highest`, with 3 to 6 marks. */
+export function roundScale(highest: number): AxisScale {
+  assertMeasurement(highest, 'highest');
+  if (highest === 0) throw new RangeError('a scale needs a maximum above zero');
+  const magnitude = 10 ** Math.floor(Math.log10(highest));
+  const step = [0.2, 0.5, 1, 2].map((factor) => factor * magnitude).find((candidate) => highest / candidate <= 5) ?? magnitude * 2;
+  return axisOf(Math.ceil(highest / step) * step, step);
+}
+
+/** Highest share of `whole` that `part` can be, in percent: rounded up to one decimal, for "under X%". */
+export function sharesUnder(part: number, whole: number): number {
+  assertMeasurement(part, 'part');
+  assertMeasurement(whole, 'whole');
+  if (whole === 0) throw new RangeError('nothing can be compared with zero');
+  return (Math.floor((part / whole) * 1000) + 1) / 10;
+}
