@@ -1,5 +1,12 @@
 # @tupik/hono
 
+## 1.14.0
+
+### Patch Changes
+
+- Updated dependencies [9558b88]
+  - @tupik/core@1.14.0
+
 ## 1.13.0
 
 ### Patch Changes
