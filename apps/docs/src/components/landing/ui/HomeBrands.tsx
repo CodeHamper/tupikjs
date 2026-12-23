@@ -6,8 +6,8 @@ const TEXT = {
   eyebrow: l('Theming', 'Temas'),
   title: l('Your brand in one attribute.', 'Sua marca num atributo.'),
   lead: l(
-    'Palettes are generated in OKLCH from a hue, so contrast holds in light and dark. Try it: this whole page follows.',
-    'As paletas nascem em OKLCH a partir de um matiz, então o contraste se mantém no claro e no escuro. Experimente: a página inteira acompanha.',
+    'Palettes are generated in OKLCH from a hue, so contrast holds in light and dark. Try it: the whole page follows.',
+    'As paletas são geradas em OKLCH a partir de um matiz, então o contraste se mantém no claro e no escuro. Experimente: a página inteira acompanha.',
   ),
   code: '<html data-brand="violet" data-theme="dark">',
   invoice: l('Invoice #2041', 'Fatura #2041'),

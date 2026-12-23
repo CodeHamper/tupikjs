@@ -23,7 +23,7 @@ function NotFound() {
       <p class="lead">
         <T
           en="This address does not exist, or the page has moved. Search for what you need or pick one of the paths below."
-          pt="Este endereço não existe, ou a página mudou de lugar. Busque o que você precisa ou siga um dos caminhos abaixo."
+          pt="Este endereço não existe, ou a página mudou de lugar. Busque o que você precisa ou escolha um dos caminhos abaixo."
         />
       </p>
       <DocsSearch id="not-found-search" />

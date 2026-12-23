@@ -19,8 +19,8 @@ function Metrics() {
       </h1>
       <p class="metrics-page__intro">
         <T
-          en="Downloads for every public package, straight from the npm registry. The numbers are collected at every build of the site, and the site is rebuilt every day."
-          pt="Downloads de todos os pacotes públicos, direto do registry do npm. Os números são coletados a cada build do site, e o site é reconstruído todo dia."
+          en="Downloads for every public package, taken straight from the npm registry. The numbers are collected at every site build, and the site is rebuilt every day."
+          pt="Downloads de todos os pacotes públicos, obtidos direto do registry do npm. Os números são coletados a cada build do site, que é refeito todo dia."
         />
       </p>
 

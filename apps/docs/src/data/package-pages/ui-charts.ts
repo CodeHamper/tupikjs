@@ -70,7 +70,7 @@ export const uiCharts: PackageLanding = {
         title: l('The table is the source', 'A tabela é a fonte'),
         text: l(
           'The first column holds the labels and each other column is a series. Without JavaScript the table still shows the numbers, and screen readers and copy keep using it.',
-          'A primeira coluna tem os rótulos e cada outra coluna é uma série. Sem JavaScript a tabela continua mostrando os números, e o leitor de tela e o copiar continuam usando ela.',
+          'A primeira coluna tem os rótulos e cada outra coluna é uma série. Sem JavaScript a tabela continua mostrando os números, e leitores de tela e a cópia continuam usando a tabela.',
         ),
       },
       {
@@ -89,7 +89,7 @@ export const uiCharts: PackageLanding = {
         id: 'keyboard',
         icon: 'monitor',
         title: l('Keyboard and screen readers', 'Teclado e leitor de tela'),
-        text: l('Points take focus, arrows move between them, and the current value goes to a polite live region.', 'Os pontos recebem foco, as setas andam entre eles e o valor atual vai para uma região live educada.'),
+        text: l('Points take focus, arrows move between them, and the current value goes to a polite live region.', 'Os pontos recebem foco, as setas andam entre eles e o valor atual vai para uma região live de prioridade baixa.'),
       },
       {
         id: 'live',

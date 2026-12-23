@@ -22,8 +22,8 @@ export const uiNative: PackageLanding = {
   title: l('React Native components ', 'Componentes React Native '),
   accent: l('in your brand.', 'com a sua marca.'),
   lead: l(
-    '25 accessible components for Expo and React Native, with the colours, spacing and icons of `@tupik/ui`. Set the theme once, and the app matches your site in light and in dark.',
-    '25 componentes acessíveis para Expo e React Native, com as cores, os espaços e os ícones do `@tupik/ui`. Defina o tema uma vez, e o app combina com o seu site no claro e no escuro.',
+    '25 accessible components for Expo and React Native, with the colours, spacing and icons of Tupik UI. Set the theme once, and the app matches your site in light and in dark.',
+    '25 componentes acessíveis para Expo e React Native, com as cores, os espaçamentos e os ícones do Tupik UI. Defina o tema uma vez, e o app combina com o seu site no claro e no escuro.',
   ),
   description: l(
     'Tupik UI for React Native and Expo: 25 accessible components, motion, optional icons and a typed theme from the tokens of @tupik/ui. No runtime dependencies.',
@@ -50,7 +50,7 @@ export const uiNative: PackageLanding = {
       title: l('A bakery that takes orders', 'Uma padaria que recebe encomendas'),
       lead: l(
         'Pick a screen of the Expo demo to see what it is made of. The app is in Brazilian Portuguese, and these are captures of its web build in Chrome, not of a phone.',
-        'Escolha uma tela do demo em Expo para ver do que ela é feita. São capturas da versão web no Chrome, não de um celular.',
+        'Escolha uma tela do demo em Expo para ver do que ela é feita. O app está em português do Brasil. Estas são capturas da versão web no Chrome, não de um celular.',
       ),
     },
     image: { src: '/ui-native-screens.webp', width: 2390, height: 844, screenWidth: 390, gap: 10 },
@@ -187,7 +187,7 @@ export const uiNative: PackageLanding = {
         title: l('The same file as the web CSS', 'O mesmo arquivo do CSS da web'),
         text: l(
           'Colours, spacing, radius and type are generated from the configuration of `@tupik/ui`, as typed values in hex and dp. A test fails when the two drift apart.',
-          'Cores, espaços, raios e tipografia são gerados da configuração do `@tupik/ui`, como valores tipados em hex e dp. Um teste falha quando os dois se separam.',
+          'Cores, espaçamentos, raios e tipografia são gerados a partir da configuração do `@tupik/ui`, como valores tipados em hex e dp. Um teste falha quando os dois deixam de coincidir.',
         ),
         href: '/docs/ui-native/theme/',
       },
@@ -197,7 +197,7 @@ export const uiNative: PackageLanding = {
         title: l('Light, dark and your brand', 'Claro, escuro e a sua marca'),
         text: l(
           '`scheme="auto"` follows the system live. Pick one of six brands or pass your own `colors`.',
-          '`scheme="auto"` segue o sistema na hora. Escolha uma das seis marcas ou passe suas próprias `colors`.',
+          '`scheme="auto"` acompanha o sistema em tempo real. Escolha uma das seis marcas ou passe suas próprias `colors`.',
         ),
         href: '/docs/ui-native/theme/',
       },
@@ -282,7 +282,7 @@ export const uiNative: PackageLanding = {
       {
         id: 'screen',
         title: l('Write a screen', 'Escreva uma tela'),
-        text: l('A field, a button that stays at the bottom and a toast.', 'Um campo, um botão que fica preso embaixo e um aviso.'),
+        text: l('A field, a button that stays at the bottom and a toast.', 'Um campo, um botão fixo na parte de baixo e um aviso.'),
         code: [{ label: 'InviteScreen.tsx', code: snippets['InviteScreen.tsx'] }],
       },
     ],
@@ -318,7 +318,7 @@ export const uiNative: PackageLanding = {
         question: l('Is it ready for production?', 'Já dá para usar em produção?'),
         answer: l(
           'It is on npm in `0.x`, so a minor release may change the API; the changelog lists every change. Pin the version and test your screens on a phone before you ship.',
-          'Ele está no npm na `0.x`, então um minor pode mudar a API; o changelog lista toda mudança. Fixe a versão e teste as suas telas num celular antes de publicar.',
+          'Ele está no npm na `0.x`, então uma versão minor pode mudar a API. O changelog lista toda mudança. Fixe a versão e teste as suas telas num celular antes de publicar.',
         ),
         link: { label: l('Read the changelog', 'Ler o changelog'), href: CHANGELOG_URL },
       },
@@ -336,7 +336,7 @@ export const uiNative: PackageLanding = {
         question: l('What does it not do yet?', 'O que ele ainda não faz?'),
         answer: l(
           'A `Sheet` does not close by dragging, iOS shows one at a time, and a toast is drawn below an open `Sheet`. Shadows need the New Architecture and, on Android, version 9 or later.',
-          'O `Sheet` não fecha arrastando, o iOS mostra um por vez, e o aviso aparece por baixo de um `Sheet` aberto. As sombras precisam da Nova Arquitetura e, no Android, da versão 9 ou mais nova.',
+          'O `Sheet` não fecha ao ser arrastado, o iOS mostra um por vez, e o aviso aparece por baixo de um `Sheet` aberto. As sombras precisam da Nova Arquitetura e, no Android, da versão 9 ou superior.',
         ),
         link: { label: l('Known limits', 'Limites conhecidos'), href: '/docs/ui-native/accessibility/' },
       },
@@ -353,7 +353,7 @@ export const uiNative: PackageLanding = {
         question: l('Can the components speak my language?', 'Os componentes falam o meu idioma?'),
         answer: l(
           'Your labels are yours. For the few texts the components write, such as “Close”, English is the default and Portuguese is included: `messages={ptBRMessages}` with `locale="pt-BR"`. For another language, pass your own `messages`.',
-          'Os rótulos são seus. Para os poucos textos que os componentes escrevem, como “Fechar”, o padrão é inglês e o português já vem incluído: `messages={ptBRMessages}` com `locale="pt-BR"`. Para outro idioma, passe as suas `messages`.',
+          'Os rótulos são seus. Para os poucos textos que os componentes escrevem, como “Fechar”, o padrão é o inglês e o português já vem incluído: `messages={ptBRMessages}` com `locale="pt-BR"`. Para outro idioma, passe as suas `messages`.',
         ),
       },
     ],

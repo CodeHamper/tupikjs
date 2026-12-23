@@ -75,13 +75,13 @@ export function RadixHero() {
           <span class="hero__caption-text">
             <T
               en="The Radix router tree behind every route: /users/:id/posts resolves segment by segment. Edit the path to try it."
-              pt="A árvore do roteador Radix por trás de cada rota: /users/:id/posts se resolve segmento a segmento. Edite o caminho para testar."
+              pt="A árvore do roteador Radix por trás de cada rota resolve /users/:id/posts segmento a segmento. Edite o caminho para testar."
             />
           </span>
           <span class="visually-hidden">
             <T
               en="Diagram: the Tupik mascot sends a request into the Radix router tree, which resolves /health as a static route, /users/:id as a parametric route and any other path through the *path wildcard. The default path /users/:id/posts highlights the users, :id and posts segments."
-              pt="Diagrama: o mascote do Tupik envia uma requisição para a árvore do roteador Radix, que resolve /health como rota estática, /users/:id como rota paramétrica e qualquer outro path pelo curinga *path. O path padrão /users/:id/posts destaca os segmentos users, :id e posts."
+              pt="Diagrama: o mascote do Tupik envia uma requisição para a árvore do roteador Radix, que resolve /health como rota estática, /users/:id como rota paramétrica e qualquer outro caminho pelo curinga *path. O caminho padrão /users/:id/posts destaca os segmentos users, :id e posts."
             />
           </span>
         </figcaption>

@@ -48,5 +48,5 @@ export const SCENE_CARD = {
 /** Legenda da cena para leitores de tela (visualmente oculta). */
 export const SCENE_CAPTION = l(
   'Example: a route is written with an owner rule. A visitor who is not the owner gets 404, and the owner gets the page.',
-  'Exemplo: uma rota é escrita com regra de dono. Quem não é o dono recebe 404, e o dono recebe a página.',
+  'Exemplo: uma rota é escrita com uma regra de dono. Quem não é o dono recebe 404, e o dono recebe a página.',
 );

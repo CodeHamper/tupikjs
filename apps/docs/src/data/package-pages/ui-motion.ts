@@ -60,7 +60,7 @@ export const uiMotion: PackageLanding = {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),
       title: l('Motion that never hides your content', 'Movimento que não esconde o conteúdo'),
-      lead: l('The page reads fine without the script. Motion is a layer on top, not a requirement.', 'A página funciona sem o script. O movimento é uma camada por cima, não uma exigência.'),
+      lead: l('The page reads fine without the script. Motion is a layer on top, not a requirement.', 'A página funciona sem o script. O movimento é uma camada opcional por cima da página.'),
     },
     items: [
       {
@@ -77,7 +77,7 @@ export const uiMotion: PackageLanding = {
         id: 'visible',
         icon: 'eye',
         title: l('Visible without JavaScript', 'Visível sem JavaScript'),
-        text: l('Elements only hide before they reveal after `motion.js` sets `tk-motion` on `<html>`.', 'Os elementos só ficam ocultos antes de aparecer depois que o `motion.js` coloca `tk-motion` no `<html>`.'),
+        text: l('Elements only hide before they reveal after `motion.js` sets `tk-motion` on `<html>`.', 'Os elementos só ficam ocultos depois que o `motion.js` coloca `tk-motion` no `<html>`, e depois revelam com a animação.'),
       },
       {
         id: 'scroll',

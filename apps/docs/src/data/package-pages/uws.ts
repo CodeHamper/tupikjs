@@ -71,14 +71,14 @@ export const uws: PackageLanding = {
         title: l('Same behavior as @tupik/node', 'Mesmo comportamento do @tupik/node'),
         text: l(
           'The same lightweight request: no native `Request`, headers copied only when read, the abort signal created only when read. 404, 405 and the 400 for an unsafe Host match, and a parity test suite checks it.',
-          'A mesma requisição leve: sem `Request` nativo, headers copiados só quando lidos, sinal de abort criado só quando lido. 404, 405 e o 400 para Host inseguro são iguais, e uma suíte de testes de paridade confere.',
+          'A requisição leve é a mesma: sem `Request` nativo, headers copiados só quando lidos e sinal de abort criado só quando lido. As respostas 404, 405 e 400 para Host inseguro são iguais, e uma suíte de testes de paridade confirma isso.',
         ),
       },
       {
         id: 'body',
         icon: 'download',
         title: l('Bodies with backpressure', 'Corpo com backpressure'),
-        text: l('The socket pauses while the app is not reading, and the body stops at `bodyLimit` with a 413.', 'O socket pausa enquanto o app não lê, e o corpo para no `bodyLimit` com um 413.'),
+        text: l('The socket pauses while the app is not reading, and the body stops at `bodyLimit` with a 413.', 'O socket pausa enquanto o app não lê, e a leitura para ao atingir o `bodyLimit`, com um 413.'),
       },
       {
         id: 'response',
@@ -86,7 +86,7 @@ export const uws: PackageLanding = {
         title: l('Responses in one write', 'Resposta numa escrita só'),
         text: l(
           'A known body leaves in one write with an exact `content-length`. Streams wait for `onWritable` when uWS is full and stop when the client leaves.',
-          'Um corpo conhecido sai numa escrita com `content-length` exato. Streams esperam o `onWritable` quando o uWS enche e param quando o cliente sai.',
+          'Um corpo conhecido sai numa escrita com `content-length` exato. Streams aguardam o `onWritable` quando o uWS fica cheio e param quando o cliente se desconecta.',
         ),
       },
       {
@@ -110,7 +110,7 @@ export const uws: PackageLanding = {
         title: l('A clean shutdown', 'Um encerramento limpo'),
         text: l(
           '`close()` stops listening, sends 1001 to WebSockets and ends in-flight responses with `Connection: close`.',
-          '`close()` para de escutar, manda 1001 aos WebSockets e encerra as respostas em andamento com `Connection: close`.',
+          '`close()` para de escutar, envia 1001 aos WebSockets e encerra as respostas em andamento com `Connection: close`.',
         ),
       },
       {

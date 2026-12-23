@@ -7,8 +7,8 @@ export const selfHostedGuides: readonly DeployGuide[] = [
     id: 'railway',
     title: l('Railway', 'Railway'),
     lead: l(
-      'Railway builds the template Dockerfile and injects `PORT`; no extra file is needed.',
-      'A Railway compila o Dockerfile do template e injeta `PORT`; nenhum arquivo extra é necessário.',
+      'Railway builds the template Dockerfile and injects `PORT`. You do not need any extra file.',
+      'A Railway compila o Dockerfile do template e injeta `PORT`. Nenhum arquivo extra é necessário.',
     ),
     steps: [
       step(
@@ -32,8 +32,8 @@ export const selfHostedGuides: readonly DeployGuide[] = [
       step(
         l('Generate the domain', 'Gere o domínio'),
         l(
-          'Under Settings, Networking, generate a Railway domain, or attach your own. The app binds to the injected `PORT`.',
-          'Em Settings, Networking, gere um domínio da Railway ou anexe o seu. O app escuta na `PORT` injetada.',
+          'Under Settings, Networking, generate a Railway domain or attach your own. The app listens on the injected `PORT`.',
+          'Em Settings, Networking, gere um domínio da Railway ou anexe o seu. O app escuta na porta `PORT` injetada.',
         ),
       ),
     ],
@@ -68,7 +68,7 @@ export const selfHostedGuides: readonly DeployGuide[] = [
         l('Deploy', 'Faça o deploy'),
         l(
           'Render builds the Dockerfile and serves the app on an `onrender.com` address. The app reads the `PORT` Render provides.',
-          'A Render compila o Dockerfile e serve o app num endereço `onrender.com`. O app lê a `PORT` fornecida pela Render.',
+          'A Render compila o Dockerfile e serve o app num endereço `onrender.com`. O app lê a porta `PORT` que a Render fornece.',
         ),
       ),
     ],
@@ -77,8 +77,8 @@ export const selfHostedGuides: readonly DeployGuide[] = [
     id: 'fly',
     title: l('Fly.io', 'Fly.io'),
     lead: l(
-      'Each template has a `fly.toml` with the app name and internal port 3000; `fly launch` can reuse it.',
-      'Cada template tem um `fly.toml` com o nome do app e a porta interna 3000; o `fly launch` pode reaproveitá-lo.',
+      'Each template has a `fly.toml` with the app name and internal port 3000. `fly launch` can reuse it.',
+      'Cada template tem um `fly.toml` com o nome do app e a porta interna 3000. O `fly launch` pode reaproveitá-lo.',
     ),
     steps: [
       step(
@@ -92,8 +92,8 @@ export const selfHostedGuides: readonly DeployGuide[] = [
       step(
         l('Deploy', 'Faça o deploy'),
         l(
-          'The config builds the Dockerfile, forces HTTPS, stops idle machines and keeps one running.',
-          'A configuração compila o Dockerfile, força HTTPS, para máquinas ociosas e mantém uma rodando.',
+          'The config builds the Dockerfile, forces HTTPS, stops idle machines, and keeps one running.',
+          'A configuração compila o Dockerfile, força HTTPS, para as máquinas ociosas e mantém uma delas rodando.',
         ),
         { label: 'terminal', body: 'fly deploy' },
       ),

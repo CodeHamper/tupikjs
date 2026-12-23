@@ -18,8 +18,8 @@ export const products: readonly Product[] = [
     status: l(`v${VERSION} on npm`, `v${VERSION} no npm`),
     tagline: l('APIs where the security rules are part of the route.', 'APIs em que as regras de segurança fazem parte da rota.'),
     points: [
-      l('Access required on every route, owner checks answer 404', 'Acesso obrigatório em toda rota, checagem de dono responde 404'),
-      l('Fields marked `pii`, `health` or `secret`; undeclared and `secret` ones are cut from returned data', 'Campos marcados `pii`, `health` ou `secret`; os não declarados e os `secret` saem dos dados devolvidos'),
+      l('Access required on every route, owner checks answer 404', 'Acesso obrigatório em toda rota, e a checagem de dono responde 404'),
+      l('Fields marked `pii`, `health` or `secret`. Undeclared and `secret` fields are removed from returned data', 'Campos marcados como `pii`, `health` ou `secret`. Os não declarados e os `secret` são removidos dos dados devolvidos'),
       l('Audit, fuzz and lint in CI; Node.js, Bun and Workers', 'Auditoria, fuzz e lint no CI; Node.js, Bun e Workers'),
     ],
     href: '/framework/',
@@ -33,7 +33,7 @@ export const products: readonly Product[] = [
     tagline: l('Server-rendered pages and islands on Tupik routes.', 'Páginas no servidor e ilhas sobre rotas Tupik.'),
     points: [
       l('Every page declares who may see it', 'Toda página declara quem pode vê-la'),
-      l('Loader data cut to the declared props', 'Dados do loader cortados às props declaradas'),
+      l('Loader data trimmed to the declared props', 'Dados do loader reduzidos às props declaradas'),
       l('Safe forms, layouts, static pages and islands', 'Formulários seguros, layouts, páginas estáticas e ilhas'),
     ],
     href: '/pages/',

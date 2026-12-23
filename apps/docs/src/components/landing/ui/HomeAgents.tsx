@@ -7,10 +7,10 @@ import { CatalogGrid } from '../CatalogGrid.js';
 
 const TEXT = {
   eyebrow: l('Built for AI agents', 'Feito para agentes de IA'),
-  title: l('Your agent reads the rules, not your mind.', 'Seu agente lê as regras, não a sua mente.'),
+  title: l('Your agent reads the rules instead of guessing.', 'Seu agente lê as regras, em vez de adivinhar.'),
   lead: l(
-    'Every page ships as Markdown, every valid class is listed, and the rules say what never to do. Paste the prompt and the first draft already looks right.',
-    'Cada página sai em Markdown, toda classe válida está listada e as regras dizem o que nunca fazer. Cole o prompt e o primeiro rascunho já sai certo.',
+    'Every page is published as Markdown, every valid class is listed, and the rules say what never to do. Paste the prompt and the first draft starts from those rules.',
+    'Cada página é publicada em Markdown, toda classe válida está listada e as regras dizem o que nunca fazer. Cole o prompt e o primeiro rascunho já parte dessas regras.',
   ),
   prompt: l('Prompt', 'Prompt'),
 };

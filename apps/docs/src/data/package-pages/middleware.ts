@@ -61,8 +61,8 @@ export const middleware: PackageLanding = {
         wide: true,
         title: l('Secure by default', 'Seguro por padrão'),
         text: l(
-          '`rateLimit` needs `trust` or a `keyGenerator`, `jwt` requires `exp`, `cors` throws on `*` with credentials and `serializeCookie` emits `Secure; HttpOnly; SameSite=Lax`.',
-          '`rateLimit` exige `trust` ou um `keyGenerator`, `jwt` exige `exp`, `cors` lança erro com `*` e credenciais, e `serializeCookie` emite `Secure; HttpOnly; SameSite=Lax`.',
+          '`rateLimit` needs `trust` or a `keyGenerator`. `jwt` requires `exp`. `cors` throws on `*` with credentials, and `serializeCookie` emits `Secure; HttpOnly; SameSite=Lax`.',
+          '`rateLimit` exige `trust` ou um `keyGenerator`. `jwt` exige `exp`. `cors` lança um erro com `*` e credenciais, e `serializeCookie` emite `Secure; HttpOnly; SameSite=Lax`.',
         ),
       },
       {
@@ -81,13 +81,13 @@ export const middleware: PackageLanding = {
         id: 'webhook',
         icon: 'send',
         title: l('Webhooks verified', 'Webhooks verificados'),
-        text: l('`webhookSignature` checks HMAC in constant time, with a timestamp window, delivery dedup (a repeat during the first attempt gets 503 with Retry-After) and presets for GitHub, Stripe and Asaas.', 'O `webhookSignature` confere o HMAC em tempo constante, com janela de horário, deduplicação de entrega (uma repetição durante a primeira tentativa recebe 503 com Retry-After) e presets para GitHub, Stripe e Asaas.'),
+        text: l('`webhookSignature` checks HMAC in constant time, with a timestamp window. It deduplicates deliveries: a repeat during the first attempt gets 503 with Retry-After. It also ships presets for GitHub, Stripe and Asaas.', 'O `webhookSignature` confere o HMAC em tempo constante, com janela de tempo. Ele deduplica as entregas: uma repetição durante a primeira tentativa recebe 503 com Retry-After. Também traz presets para GitHub, Stripe e Asaas.'),
       },
       {
         id: 'idempotency',
         icon: 'repeat',
         title: l('Idempotent writes', 'Escritas idempotentes'),
-        text: l('`idempotency` replays the answer for a repeated `Idempotency-Key`: 422 on a different body, 409 while it runs. Keys are per principal; without one, callers share them.', 'O `idempotency` repete a resposta para um `Idempotency-Key` repetido: 422 com corpo diferente, 409 enquanto roda. As chaves são por principal; sem ele, os chamadores as compartilham.'),
+        text: l('`idempotency` replays the response for a repeated `Idempotency-Key`: 422 on a different body, 409 while it still runs. Keys are per principal; without one, all callers share them.', 'O `idempotency` devolve a mesma resposta para um `Idempotency-Key` repetido: 422 se o corpo for diferente, 409 enquanto a requisição ainda roda. As chaves são separadas por principal. Sem principal, todos os chamadores compartilham as mesmas chaves.'),
       },
       {
         id: 'workers',
@@ -101,8 +101,8 @@ export const middleware: PackageLanding = {
         wide: true,
         title: l('Logs that keep secrets out', 'Logs que deixam segredos de fora'),
         text: l(
-          '`audit` never records the body and masks the IP. `tracing` never sends query, body or headers, and `errorReporter` redacts before it sends.',
-          'O `audit` nunca grava o corpo e mascara o IP. O `tracing` nunca envia query, corpo ou headers, e o `errorReporter` limpa os dados antes de enviar.',
+          '`audit` never records the body and masks the IP. `tracing` never sends query, body or headers. `errorReporter` redacts data before it sends.',
+          'O `audit` nunca grava o corpo e mascara o IP. O `tracing` nunca envia query, corpo ou headers. O `errorReporter` oculta dados sensíveis antes de enviar.',
         ),
       },
     ],
@@ -110,13 +110,13 @@ export const middleware: PackageLanding = {
   showcase: {
     heading: {
       eyebrow: l('Usage', 'Uso'),
-      title: l('Stack them on a module or the app', 'Empilhe no módulo ou na app'),
+      title: l('Stack them on a module or the app', 'Encadeie no módulo ou no app'),
       lead: l('A middleware covers the routes declared after it, so public and private routes live in one module.', 'Um middleware cobre as rotas declaradas depois dele, então rotas públicas e privadas convivem no mesmo módulo.'),
     },
     points: [
       l('Each middleware is its own module with `sideEffects: false`: bundlers keep only what you import.', 'Cada middleware é um módulo próprio com `sideEffects: false`: o bundler mantém só o que você importa.'),
-      l('Numeric options are checked at creation: `NaN` or a value out of range throws, naming the option.', 'Opções numéricas são conferidas na criação: `NaN` ou valor fora da faixa lança erro com o nome da opção.'),
-      l('New middlewares answer errors as RFC 9457 problem details with a `code`.', 'Middlewares novos respondem erros como problem details da RFC 9457 com um `code`.'),
+      l('Numeric options are checked at creation: `NaN` or a value out of range throws, naming the option.', 'Opções numéricas são conferidas na criação: `NaN` ou um valor fora da faixa lança um erro que cita o nome da opção.'),
+      l('New middlewares answer errors as RFC 9457 problem details with a `code`.', 'Os middlewares mais novos respondem a erros com problem details da RFC 9457 e um `code`.'),
     ],
     code: usage,
     label: 'app.ts',
@@ -124,7 +124,7 @@ export const middleware: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Where the usual options cost you', 'Onde as opções comuns cobram'),
+      title: l('How the usual options compare', 'Como as opções comuns se comparam'),
     },
     columns: ['@tupik/middleware', 'Node-only middleware', 'Hand-written per project'],
     rows: [

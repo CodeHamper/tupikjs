@@ -66,7 +66,7 @@ export function PropsCut() {
       <figcaption class="hero__caption" id="props-cut-caption">
         <T
           en="The props schema marks passwordHash as secret, so it is removed before the component or any island sees it. email is pii: rendered, and marked for audit."
-          pt="O schema das props marca passwordHash como secret, então ele sai antes de o componente ou qualquer ilha vê-lo. email é pii: renderizado e marcado para auditoria."
+          pt="O schema das props marca passwordHash como secret, então ele é removido antes que o componente ou qualquer ilha o veja. email é pii: é renderizado e marcado para auditoria."
         />
       </figcaption>
     </figure>

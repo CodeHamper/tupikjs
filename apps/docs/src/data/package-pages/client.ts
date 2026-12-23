@@ -41,7 +41,7 @@ export const client: PackageLanding = {
   facts: [
     { value: l('0', '0'), label: l('lines of generated code', 'linhas de código gerado') },
     { value: l('5', '5'), label: l('failure kinds, all typed values', 'tipos de falha, todos como valor tipado') },
-    { value: l('0', '0'), label: l('runtime imports: core is types only', 'imports em runtime: o núcleo entra só como tipo') },
+    { value: l('0', '0'), label: l('runtime imports: core is types only', 'imports em runtime: o core entra só como tipo') },
     {
       value: kilobytes(SIZES.clientGzip),
       label: l('the whole build, gzipped', 'o build inteiro, com gzip'),
@@ -62,26 +62,26 @@ export const client: PackageLanding = {
         title: l('Types from typeof app', 'Tipos do typeof app'),
         text: l(
           'Paths, `:name` params, body, query and response `data` are inferred from the routes you registered. There is no build step and no file to regenerate. A param left without a value throws before the request, naming the param and the route.',
-          'Caminhos, params `:name`, body, query e `data` da resposta são inferidos das rotas que você registrou. Não há etapa de build nem arquivo para gerar de novo. Um param sem valor lança erro antes da requisição, com o nome do param e da rota.',
+          'Caminhos, params `:name`, body, query e `data` da resposta são inferidos das rotas que você registrou. Não há etapa de build nem arquivo para gerar de novo. Um param sem valor lança um erro antes da requisição, com o nome do param e da rota.',
         ),
       },
       {
         id: 'result',
         icon: 'check-circle',
         title: l('Errors are values', 'Erros são valores'),
-        text: l('Every call resolves to `{ ok: true, data }` or `{ ok: false, kind, error }`. No try and catch around each request.', 'Toda chamada resolve em `{ ok: true, data }` ou `{ ok: false, kind, error }`. Nada de try e catch em volta de cada requisição.'),
+        text: l('Every call resolves to `{ ok: true, data }` or `{ ok: false, kind, error }`. You do not need a try and catch around each request.', 'Toda chamada resolve em `{ ok: true, data }` ou `{ ok: false, kind, error }`. Você não precisa de try e catch em volta de cada requisição.'),
       },
       {
         id: 'codes',
         icon: 'alert-triangle',
         title: l('Error codes are typed too', 'Códigos de erro também são tipados'),
-        text: l('On a `problem`, `error.code` is the route\'s declared `errors` plus `UNAUTHORIZED`, `FORBIDDEN` and `NOT_FOUND`.', 'Num `problem`, o `error.code` são os `errors` declarados na rota mais `UNAUTHORIZED`, `FORBIDDEN` e `NOT_FOUND`.'),
+        text: l('On a `problem`, `error.code` is one of the route\'s declared `errors`, or one of `UNAUTHORIZED`, `FORBIDDEN` and `NOT_FOUND`.', 'Num `problem`, `error.code` é um dos `errors` declarados na rota, ou um destes: `UNAUTHORIZED`, `FORBIDDEN` ou `NOT_FOUND`.'),
       },
       {
         id: 'sse',
         icon: 'activity',
         title: l('SSE that follows the spec', 'SSE que segue a especificação'),
-        text: l('`streamSse` keeps `id` and `retry` like the WHATWG spec and accepts CRLF, LF and lone CR line endings.', 'O `streamSse` mantém `id` e `retry` como a especificação WHATWG e aceita fim de linha CRLF, LF e CR sozinho.'),
+        text: l('`streamSse` keeps `id` and `retry` like the WHATWG spec and accepts CRLF, LF and lone CR line endings.', 'O `streamSse` mantém `id` e `retry` como a especificação WHATWG e aceita os fins de linha CRLF, LF e CR isolado.'),
       },
       {
         id: 'reconnect',
@@ -93,7 +93,7 @@ export const client: PackageLanding = {
         id: 'ws',
         icon: 'message-square',
         title: l('WebSocket helper', 'Helper de WebSocket'),
-        text: l('`createWebSocket` takes an injectable constructor and an optional reconnect, so it runs in tests and in any runtime. The reconnect delay doubles after each attempt, and the count starts over only after a connection has stayed open for 5 s.', 'O `createWebSocket` aceita um construtor injetável e reconexão opcional, então roda em testes e em qualquer runtime. O atraso da reconexão dobra a cada tentativa, e a contagem recomeça só depois que uma conexão ficou aberta por 5 s.'),
+        text: l('`createWebSocket` takes an injectable constructor and an optional reconnect, so it runs in tests and in any runtime. The reconnect delay doubles after each attempt. The count starts over only after a connection has stayed open for 5 s.', 'O `createWebSocket` aceita um construtor injetável e reconexão opcional, então roda em testes e em qualquer runtime. O atraso da reconexão dobra a cada tentativa. A contagem recomeça só depois que uma conexão fica aberta por 5 s.'),
       },
       {
         id: 'in-process',
@@ -102,7 +102,7 @@ export const client: PackageLanding = {
         title: l('Test without a server', 'Teste sem servidor'),
         text: l(
           'Pass `fetch: (input, init) => app.fetch(new Request(input, init))` and the same typed client calls the app in process.',
-          'Passe `fetch: (input, init) => app.fetch(new Request(input, init))` e o mesmo cliente tipado chama a app no mesmo processo.',
+          'Passe `fetch: (input, init) => app.fetch(new Request(input, init))` e o mesmo cliente tipado chama o app no mesmo processo.',
         ),
       },
     ],
@@ -111,12 +111,12 @@ export const client: PackageLanding = {
     heading: {
       eyebrow: l('Usage', 'Uso'),
       title: l('One import, typed calls', 'Um import, chamadas tipadas'),
-      lead: l('The client only needs the type of the app, never its code.', 'O cliente só precisa do tipo da app, nunca do código dela.'),
+      lead: l('The client only needs the type of the app, never its code.', 'O cliente só precisa do tipo do app, nunca do código dele.'),
     },
     points: [
       l('`get`, `post`, `put`, `patch`, `delete`, `head` and `options`, each checked against the route.', '`get`, `post`, `put`, `patch`, `delete`, `head` e `options`, cada um conferido com a rota.'),
-      l('A `GET` or `HEAD` call takes no `body`, in the types and at runtime.', 'Chamada `GET` ou `HEAD` não aceita `body`, nos tipos e em runtime.'),
-      l('`createClient` gives the same requests without types, for scripts and tools.', 'O `createClient` faz as mesmas requisições sem tipos, para scripts e ferramentas.'),
+      l('A `GET` or `HEAD` call takes no `body`, in the types and at runtime.', 'Uma chamada `GET` ou `HEAD` não aceita `body`, nem nos tipos nem em runtime.'),
+      l('`createClient` gives the same requests without types, for scripts and tools.', 'O `createClient` faz as mesmas requisições sem tipos, útil em scripts e ferramentas.'),
     ],
     code: usage,
     label: 'client.ts',
@@ -124,7 +124,7 @@ export const client: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Where the usual options cost you', 'Onde as opções comuns cobram'),
+      title: l('How the usual options compare', 'Como as opções comuns se comparam'),
     },
     columns: ['@tupik/client', 'Hand-written fetch', 'Generated client'],
     rows: [
@@ -135,7 +135,7 @@ export const client: PackageLanding = {
     ],
   },
   cta: {
-    title: l('Share types, not schemas', 'Compartilhe tipos, não schemas'),
-    lead: l('Install it in the front end and import the type of your app.', 'Instale no front-end e importe o tipo da sua app.'),
+    title: l('Share the app types, not a schema file', 'Compartilhe os tipos do app, sem arquivo de schema'),
+    lead: l('Install it in the front end and import the type of your app.', 'Instale no front-end e importe o tipo do seu app.'),
   },
 };

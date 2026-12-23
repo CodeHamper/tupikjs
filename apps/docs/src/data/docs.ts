@@ -72,16 +72,16 @@ export const docs: readonly DocPage[] = [
     'Os metadados das rotas viram documentação e gate de CI.',
   )),
   page('security', 3, 'security-testing', l('Authorization tests and fuzzing', 'Testes de autorização e fuzz'), l(
-    'The access rules become tests; hostile input proves nothing leaks.',
-    'As regras de acesso viram testes; entrada hostil prova que nada vaza.',
+    'The access rules become tests. Hostile input shows whether anything leaks.',
+    'As regras de acesso viram testes, e entradas hostis mostram se algum dado vaza.',
   ), false),
   page('security', 4, 'lint', l('Security lint', 'Lint de segurança'), l(
-    'Static security analysis: injection, SSRF, path traversal, lookups without owner, leaky responses, weak cookies, CORS and crypto, hardcoded secrets.',
-    'Análise estática de segurança: injeção, SSRF, path traversal, consulta sem dono, resposta que vaza dado, cookie, CORS e criptografia fracos, segredo no código.',
+    'Static security analysis: injection, SSRF, path traversal, lookups without an owner check, leaky responses, weak cookies, CORS and crypto, hardcoded secrets.',
+    'Análise estática: injeção, SSRF, path traversal, consultas sem dono, respostas que vazam dados, cookies, CORS e criptografia fracos, segredos no código.',
   ), false),
   page('security', 5, 'data-map', l('Personal data map', 'Mapa de dados pessoais'), l(
-    'Which route receives and returns which personal data, generated from the code, plus data subject requests.',
-    'Que rota recebe e devolve que dado pessoal, gerado a partir do código, mais os pedidos do titular.',
+    'Which routes receive and return which personal data, generated from the code, plus data subject requests.',
+    'Quais rotas recebem e devolvem quais dados pessoais, gerado a partir do código, além dos pedidos do titular.',
   ), false),
   page('security', 6, 'password', l('Password hashing', 'Hash de senha'), l(
     'Argon2id compiled to WebAssembly: one API on Workers, Node.js and Bun.',
@@ -89,7 +89,7 @@ export const docs: readonly DocPage[] = [
   ), false),
   page('guides', 1, 'router', l('Radix router', 'Roteador Radix'), l(
     'Understand the Radix Tree router and zero-allocation matching with matchInto().',
-    'Entenda o roteador Radix Tree com casamento zero-allocation via matchInto().',
+    'Entenda o roteador Radix Tree e o casamento sem alocação via matchInto().',
   ), false),
   page('guides', 2, 'schema', l('Schema & validation', 'Schema e validação'), l(
     'Validate input with Standard Schema v1 contracts and RFC 9457 errors.',
@@ -104,16 +104,16 @@ export const docs: readonly DocPage[] = [
     'Gere um documento OpenAPI 3.1 a partir das rotas do app.',
   )),
   page('guides', 5, 'performance', l('Performance', 'Desempenho'), l(
-    'What the drivers do for you, synchronous validation, several cores and how to measure.',
-    'O que os drivers fazem por você, validação síncrona, vários núcleos e como medir.',
+    'What the drivers do for you, synchronous validation, running on several cores, and how to measure.',
+    'O que os drivers fazem por você, a validação síncrona, o uso de vários núcleos e como medir.',
   ), false),
   page('guides', 6, 'recipes/session-csrf', l('Recipe: sessions and CSRF', 'Receita: sessão e CSRF'), l(
-    'Login with a server session, CSRF bound to it and the principal feeding access.',
-    'Login com sessão no servidor, CSRF ligado a ela e o principal alimentando o access.',
+    'Log in with a server session, bind CSRF to it, and let the principal feed access.',
+    'Login com sessão no servidor, com o CSRF vinculado a ela e o principal alimentando as regras de acesso.',
   ), false),
   page('guides', 7, 'recipes/multi-tenant', l('Recipe: multi-tenant', 'Receita: multi-tenant'), l(
-    'One workspace per request, verified membership and queries scoped to the tenant.',
-    'Um workspace por requisição, vínculo conferido e consultas presas ao tenant.',
+    'Each request gets one workspace, membership is verified, and queries are scoped to the tenant.',
+    'Cada requisição recebe um workspace, o vínculo do usuário é conferido e as consultas ficam restritas ao tenant.',
   ), false),
   page('guides', 8, 'recipes/webhooks', l('Recipe: webhooks', 'Receita: webhooks'), l(
     'Signed webhooks with a timestamp window, delivery dedup and idempotent handlers.',
@@ -121,11 +121,11 @@ export const docs: readonly DocPage[] = [
   ), false),
   page('guides', 9, 'recipes/d1-drizzle', l('Recipe: D1 and Drizzle', 'Receita: D1 e Drizzle'), l(
     'Cloudflare D1 with Drizzle, validated bindings and owner checks in the query.',
-    'Cloudflare D1 com Drizzle, bindings validados e dono conferido na consulta.',
+    'Cloudflare D1 com Drizzle, bindings validados e checagem de dono dentro da consulta.',
   ), false),
   page('guides', 10, 'recipes/validators', l('Recipe: Zod and Valibot', 'Receita: Zod e Valibot'), l(
     'Use Zod or Valibot schemas, classify their fields and convert them to JSON Schema.',
-    'Use schemas Zod ou Valibot, classifique os campos e converta para JSON Schema.',
+    'Use schemas Zod ou Valibot, classifique os campos e converta-os para JSON Schema.',
   ), false),
   page('guides', 11, 'recipes/mcp', l('Recipe: MCP for agents', 'Receita: MCP para agentes'), l(
     'Expose chosen routes to AI agents with the same access rules and no personal data by default.',
@@ -218,8 +218,8 @@ export const docs: readonly DocPage[] = [
     footer: false,
     title: l('Request ID', 'ID de requisição'),
     description: l(
-      'Propagate one request id through a response header and ctx.rawStore with a trusted-header policy.',
-      'Propague um id de requisição por um header de resposta e ctx.rawStore com política de header confiável.',
+      'Propagate one request id through a response header and ctx.rawStore, using a trusted-header policy.',
+      'Propague um id de requisição por um header de resposta e pelo ctx.rawStore, com uma política de header confiável.',
     ),
   },
   {
@@ -278,8 +278,8 @@ export const docs: readonly DocPage[] = [
     'Monte um app Tupik num app Hono que já existe e migre uma rota de cada vez.',
   ), false),
   page('packages', 4, 'env', l('Validated environment', 'Ambiente validado'), l(
-    'Declare variables, secrets and bindings once; if one is missing, Node.js, Bun and Deno stop at startup and Workers answer 500.',
-    'Declare variáveis, segredos e bindings uma vez; se faltar algum, Node.js, Bun e Deno param na subida e o Workers responde 500.',
+    'Declare variables, secrets and bindings once. If one is missing, Node.js, Bun and Deno stop at startup, and Workers answer 500.',
+    'Declare variáveis, segredos e bindings uma vez. Se algum faltar, Node.js, Bun e Deno param na inicialização, e o Workers responde 500.',
   ), false),
   page('packages', 5, 'infra', l('Infra', 'Infra'), l(
     'Storage, structured JSON logger with redaction and OpenTelemetry helpers from @tupik/infra.',
@@ -290,12 +290,12 @@ export const docs: readonly DocPage[] = [
     'As rotas viram ferramentas para agentes de IA, com as mesmas regras de acesso e sem dado pessoal por padrão.',
   ), false),
   page('packages', 7, 'pages', l('Pages', 'Pages'), l(
-    'Preact pages and islands on Tupik routes: access on every page and loader data cut to the declared props. Preview.',
-    'Páginas Preact e ilhas sobre rotas Tupik: acesso em toda página e dados do loader cortados às props declaradas. Prévia.',
+    'Preact pages and islands on Tupik routes. Every page declares access, and loader data is trimmed to the declared props. Preview.',
+    'Páginas Preact e ilhas sobre rotas Tupik. Toda página declara o acesso, e os dados do loader são reduzidos às props declaradas. Prévia.',
   ), false),
   page('packages', 8, 'markdown', l('Markdown', 'Markdown'), l(
-    'Markdown to safe HTML in one call and no extra package: CommonMark and GFM, an HTML allowlist and GitHub heading ids.',
-    'Markdown para HTML seguro numa chamada e sem pacote a mais: CommonMark e GFM, lista de HTML liberado e ids de título do GitHub.',
+    'Turn Markdown into safe HTML in one call, with no extra package. It supports CommonMark and GFM, uses an HTML allowlist and creates GitHub-style heading ids.',
+    'Converta Markdown em HTML seguro numa chamada, sem pacote extra. Suporta CommonMark e GFM, usa lista de HTML liberado e gera ids de título no estilo do GitHub.',
   ), false),
   page('ui-native', 1, 'ui-native', l('Tupik UI for React Native', 'Tupik UI para React Native'), l(
     'Install @tupik/ui-native in an Expo or React Native app, set up the theme at the root and write the first screen.',
@@ -307,7 +307,7 @@ export const docs: readonly DocPage[] = [
   ), false),
   page('ui-native', 3, 'ui-native/forms', l('Forms in React Native', 'Formulários no React Native'), l(
     'Validate a React Native form with a Standard Schema, show one error per field, pick dates and report the result.',
-    'Valide um formulário React Native com Standard Schema, mostre um erro por campo, escolha datas e avise o resultado.',
+    'Valide um formulário React Native com Standard Schema, mostre um erro por campo, escolha datas e informe o resultado.',
   ), false),
   page('ui-native', 4, 'ui-native/theme', l('Theme and brands', 'Tema e marcas'), l(
     'Light and dark schemes, six brands or your own, semantic colours, spacing and styles in @tupik/ui-native.',
@@ -338,8 +338,8 @@ export const docs: readonly DocPage[] = [
     'Exports públicos de todos os pacotes @tupik/*, lidos de cada src/index.ts.',
   )),
   page('reference', 2, 'support', l('Support and stability', 'Suporte e estabilidade'), l(
-    'Semver for the 1.x core, the rules for packages on 0.x, the runtimes and how each is verified, releases and where to report.',
-    'Semver para o núcleo 1.x, as regras dos pacotes na 0.x, os runtimes e como cada um é verificado, versões e onde reportar.',
+    'Semver for the 1.x core and the rules for packages on 0.x. Also covers the runtimes and how each one is verified, the releases, and where to report problems.',
+    'Semver para o core 1.x e as regras dos pacotes na 0.x. Também cobre os runtimes e como cada um é verificado, as versões e onde reportar problemas.',
   )),
 ];
 

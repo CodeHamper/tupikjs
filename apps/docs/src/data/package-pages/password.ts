@@ -28,7 +28,7 @@ export const password: PackageLanding = {
   accent: l('WebCrypto stops.', 'o WebCrypto para.'),
   lead: l(
     'Cloudflare Workers only ship PBKDF2 in WebCrypto. This package brings Argon2id, compiled from Rust to a 34.4 kB WebAssembly module, with one API on every runtime.',
-    'O WebCrypto do Cloudflare Workers só traz PBKDF2. Este pacote traz o Argon2id, compilado de Rust para um módulo WebAssembly de 34,4 kB, com a mesma API em todos os runtimes.',
+    'No Cloudflare Workers, o WebCrypto só traz PBKDF2. Este pacote traz o Argon2id, compilado de Rust para um módulo WebAssembly de 34,4 kB, com a mesma API em todos os runtimes.',
   ),
   description: l(
     'Argon2id password hashing for Tupik, compiled from Rust to WebAssembly: PHC strings, constant-time verify and needsRehash on Workers, Node.js and Bun.',
@@ -39,7 +39,7 @@ export const password: PackageLanding = {
   facts: [
     { value: l('34.4 kB', '34,4 kB'), label: l('WebAssembly module, 12.9 kB gzip', 'módulo WebAssembly, 12,9 kB com gzip') },
     { value: l('0', '0'), label: l('runtime dependencies', 'dependências em tempo de execução') },
-    { value: l('19 MiB', '19 MiB'), label: l('memory per hash by default, 2 passes', 'de memória por hash no padrão, 2 passagens') },
+    { value: l('19 MiB', '19 MiB'), label: l('memory per hash by default, 2 passes', 'de memória por hash, por padrão, com 2 passagens') },
     { value: l('3', '3'), label: l('runtimes: Workers, Node.js and Bun', 'runtimes: Workers, Node.js e Bun') },
   ],
   benefits: {
@@ -78,7 +78,7 @@ export const password: PackageLanding = {
         id: 'phc',
         icon: 'repeat',
         title: l('Standard PHC strings', 'Strings PHC padrão'),
-        text: l('Only Argon2id v1.3 is read and written, in the PHC format other Argon2 libraries in Node.js, Python and PHP produce.', 'Só Argon2id v1.3 é lido e escrito, no formato PHC que outras bibliotecas Argon2 de Node.js, Python e PHP produzem.'),
+        text: l('Only Argon2id v1.3 is read and written, in the PHC format other Argon2 libraries in Node.js, Python and PHP produce.', 'Só o Argon2id v1.3 é lido e escrito, no formato PHC que outras bibliotecas Argon2 de Node.js, Python e PHP também geram.'),
       },
       {
         id: 'limits',
@@ -86,7 +86,7 @@ export const password: PackageLanding = {
         title: l('Long inputs cannot burn CPU', 'Entrada longa não queima CPU'),
         text: l(
           'Passwords over `maxPasswordBytes` (1024 by default) make `hashPassword` throw and `verifyPassword` answer `false` without hashing.',
-          'Senhas acima de `maxPasswordBytes` (1024 por padrão) fazem o `hashPassword` lançar erro e o `verifyPassword` responder `false` sem calcular o hash.',
+          'Senhas acima de `maxPasswordBytes` (1024 por padrão) fazem o `hashPassword` lançar um erro e o `verifyPassword` devolver `false`, sem calcular o hash.',
         ),
       },
       {
@@ -102,7 +102,7 @@ export const password: PackageLanding = {
         title: l('Clear about the Workers CPU limit', 'Claro sobre o limite de CPU do Workers'),
         text: l(
           'The free plan allows 10 ms of CPU per request and `owasp` does not fit. The `light` profile (4096 KiB, t=1) does, but it is below the OWASP minimum: use it only when the plan forces it and move up later with `needsRehash`.',
-          'O plano gratuito permite 10 ms de CPU por requisição e o `owasp` não cabe. O perfil `light` (4096 KiB, t=1) cabe, mas fica abaixo do mínimo da OWASP: use só quando o plano obrigar e suba depois com `needsRehash`.',
+          'O plano gratuito permite 10 ms de CPU por requisição e o `owasp` não cabe. O perfil `light` (4096 KiB, t=1) cabe, mas fica abaixo do mínimo da OWASP. Use-o só quando o plano obrigar, e suba depois com `needsRehash`.',
         ),
       },
     ],
@@ -116,7 +116,7 @@ export const password: PackageLanding = {
     points: [
       l('Node.js 22.12 or later and Bun load the module from the package on the first call.', 'Node.js 22.12 ou mais novo e Bun carregam o módulo do pacote na primeira chamada.'),
       l('On Workers, `@tupik/password/workers` imports the `.wasm` and calls `initPassword` for you.', 'No Workers, `@tupik/password/workers` importa o `.wasm` e chama o `initPassword` por você.'),
-      l('A malformed stored string throws `TypeError`: a storage bug, not a failed login.', 'Uma string guardada malformada lança `TypeError`: é bug de armazenamento, não login errado.'),
+      l('A malformed stored string throws `TypeError`: a storage bug, not a failed login.', 'Uma string guardada malformada lança um `TypeError`: o problema está no armazenamento, não em um login inválido.'),
     ],
     code: usage,
     label: 'auth.ts',
@@ -124,7 +124,7 @@ export const password: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Hashing options on the edge', 'Opções de hash na borda'),
+      title: l('Hashing options on the edge', 'Opções de hash no edge'),
     },
     columns: ['@tupik/password', 'Native Argon2 addon', 'WebCrypto PBKDF2'],
     rows: [

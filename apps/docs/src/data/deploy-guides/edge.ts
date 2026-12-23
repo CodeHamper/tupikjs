@@ -23,7 +23,7 @@ export const edgeGuides: readonly DeployGuide[] = [
         ),
       ),
       step(
-        l('Keep the bundled Wrangler config', 'Mantenha o Wrangler config que vem junto'),
+        l('Keep the bundled Wrangler config', 'Mantenha a configuração do Wrangler que vem junto'),
         l(
           'API templates run `src/index.ts`; site templates run `dist/server/server.mjs` and serve `dist/client` as Workers Assets.',
           'Templates de API rodam `src/index.ts`; templates de site rodam `dist/server/server.mjs` e servem `dist/client` como Workers Assets.',
@@ -32,16 +32,16 @@ export const edgeGuides: readonly DeployGuide[] = [
       step(
         l('Build a site before deploy', 'Compile um site antes do deploy'),
         l(
-          'The site build writes both folders. `npm run deploy` runs `npm run build:workers` and then `wrangler deploy`.',
-          'O build do site grava as duas pastas. `npm run deploy` roda `npm run build:workers` e depois `wrangler deploy`.',
+          'The site build writes both folders. `npm run deploy` runs `npm run build:workers`, and then `wrangler deploy`.',
+          'O build do site gera as duas pastas. `npm run deploy` roda `npm run build:workers` e depois `wrangler deploy`.',
         ),
         { label: 'templates/site-landing', body: 'npm run deploy' },
       ),
       step(
         l('Open the Worker URL', 'Abra a URL do Worker'),
         l(
-          'Cloudflare returns a `workers.dev` address for the new Worker. A custom domain is added in the dashboard, under the Worker settings.',
-          'A Cloudflare devolve um endereço `workers.dev` para o novo Worker. Um domínio próprio é adicionado no painel, nas configurações do Worker.',
+          'Cloudflare gives the new Worker a `workers.dev` address. To use a custom domain, add it in the dashboard, under the Worker settings.',
+          'A Cloudflare dá ao novo Worker um endereço `workers.dev`. Para usar um domínio próprio, adicione-o no painel, nas configurações do Worker.',
         ),
       ),
     ],
@@ -50,8 +50,8 @@ export const edgeGuides: readonly DeployGuide[] = [
     id: 'vercel',
     title: l('Vercel', 'Vercel'),
     lead: l(
-      'Only the Node.js API templates list Vercel. Each one has a `vercel.json` rewrite and an `api/index.ts` that exports the app fetch.',
-      'Só os templates de API em Node.js listam a Vercel. Cada um tem um rewrite em `vercel.json` e um `api/index.ts` que exporta o fetch do app.',
+      'Only the Node.js API templates list Vercel. Each one has a `vercel.json` rewrite and an `api/index.ts` that exports the fetch handler of the app.',
+      'Só os templates de API em Node.js listam a Vercel. Cada um tem um rewrite em `vercel.json` e um `api/index.ts` que exporta o handler fetch do app.',
     ),
     steps: [
       step(

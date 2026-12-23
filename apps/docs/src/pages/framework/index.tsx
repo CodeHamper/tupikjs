@@ -45,15 +45,15 @@ function Framework() {
         title={l('Secure by construction.', 'Seguro por construção.')}
         accent={l('Even when AI writes the code.', 'Mesmo com código escrito por IA.')}
         lead={l(
-          'The rules code generators forget are part of the route. Access is required, personal data has a class, and audit, fuzz and lint run in CI. The same app runs on Node.js, Bun and Cloudflare Workers.',
-          'As regras que geradores de código esquecem fazem parte da rota. O acesso é obrigatório, dado pessoal tem classe, e auditoria, fuzz e lint rodam no CI. O mesmo app roda em Node.js, Bun e Cloudflare Workers.',
+          'The rules that code generators forget are part of the route. Access is required, personal data has a class, and audit, fuzz and lint run in CI. The same app runs on Node.js, Bun and Cloudflare Workers.',
+          'As regras que geradores de código esquecem fazem parte da rota. O acesso é obrigatório, os dados pessoais têm uma classe, e auditoria, fuzz e lint rodam no CI. O mesmo app roda em Node.js, Bun e Cloudflare Workers.',
         )}
         primary={{ label: l('Get started', 'Começar'), href: '/docs/quickstart/' }}
         secondary={{ label: l('Security model', 'Modelo de segurança'), href: '/docs/security/' }}
         install="pnpm add @tupik/core @tupik/node"
         note={l(
-          `Version ${VERSION} is on npm. With npm: npm install @tupik/core @tupik/node.`,
-          `A versão ${VERSION} está no npm. Com npm: npm install @tupik/core @tupik/node.`,
+          `Version ${VERSION} is on npm. To install with npm: npm install @tupik/core @tupik/node.`,
+          `A versão ${VERSION} está no npm. Para instalar com npm: npm install @tupik/core @tupik/node.`,
         )}
       >
         <RadixHero />
@@ -61,7 +61,7 @@ function Framework() {
 
       <FactStrip
         id="benchmarks"
-        label={l('Measured, not promised', 'Medido, não prometido')}
+        label={l('Measured numbers', 'Números medidos')}
         facts={measured}
         more={{
           text: l(
@@ -76,10 +76,10 @@ function Framework() {
         id="security"
         heading={{
           eyebrow: l('Secure by construction', 'Seguro por construção'),
-          title: l('The rules live in the route, not in a review checklist.', 'As regras moram na rota, não num checklist de revisão.'),
+          title: l('The rules are part of the route.', 'As regras fazem parte da rota.'),
           lead: l(
-            'What a code generator forgets, the type checker, the startup and the CI catch.',
-            'O que um gerador de código esquece, o type checker, a subida e o CI pegam.',
+            'The type checker, the startup and the CI catch what a code generator forgets.',
+            'O type checker, a inicialização do app e o CI pegam o que um gerador de código esquece.',
           ),
         }}
         items={pillars}
@@ -102,8 +102,8 @@ function Framework() {
           eyebrow: l('The rule is in the route', 'A regra está na rota'),
           title: l('Plain functions. Typed end to end.', 'Funções simples. Tipado de ponta a ponta.'),
           lead: l(
-            'No decorators and no reflection. TypeScript inference and a core with zero dependencies.',
-            'Sem decorators e sem reflexão. Inferência do TypeScript e um core sem dependências.',
+            'There are no decorators and no reflection. TypeScript inference does the typing, and the core has zero dependencies.',
+            'Não há decorators nem reflexão. A tipagem vem da inferência do TypeScript, e o core não tem dependências.',
           ),
         }}
         points={showcasePoints}

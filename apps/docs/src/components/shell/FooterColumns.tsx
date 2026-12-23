@@ -41,8 +41,8 @@ export function FooterBrand({ showcase }: FooterColumnProps) {
           />
         ) : (
           <T
-            en="A TypeScript web framework built around one contract: typed routes, validated inputs, and the same app on every runtime."
-            pt="Um framework web TypeScript em torno de um único contrato: rotas tipadas, entradas validadas e o mesmo app em todo runtime."
+            en="A TypeScript web framework built around one contract. Routes are typed, inputs are validated, and the same app runs on every runtime."
+            pt="Um framework web TypeScript construído em torno de um único contrato. As rotas são tipadas, as entradas são validadas, e o mesmo app roda em todo runtime."
           />
         )}
       </p>

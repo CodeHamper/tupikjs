@@ -20,7 +20,7 @@ export const hero = {
   accent: l('From plain HTML.', 'Com HTML puro.'),
   lead: l(
     'Tokens, components, motion and charts in one CSS file, with rules written for people and AI agents. No build step, no dependencies, light and dark out of the box.',
-    'Tokens, componentes, animação e gráficos num arquivo CSS, com regras escritas para pessoas e agentes de IA. Sem build, sem dependências, claro e escuro de fábrica.',
+    'Tokens, componentes, animação e gráficos num arquivo CSS, com regras escritas para pessoas e agentes de IA. Sem build e sem dependências, com claro e escuro já incluídos.',
   ),
   primary: { label: l('Get started', 'Começar'), href: '/ui/docs/getting-started/' },
   secondary: { label: l('Browse components', 'Ver componentes'), href: UI_CATALOG_PATH },
@@ -82,14 +82,14 @@ export const bento: readonly Benefit[] = [
     id: 'motion',
     icon: 'sparkle',
     title: l('Motion that respects people', 'Animação que respeita as pessoas'),
-    text: l('Entrances, stagger, scroll and counters. Off when reduced motion is on.', 'Entradas, stagger, rolagem e contadores. Desliga com movimento reduzido.'),
+    text: l('Entrances, stagger, scroll effects and counters. They turn off when reduced motion is on.', 'Entradas, stagger, efeitos de rolagem e contadores. Eles desligam quando o movimento reduzido está ativo.'),
     href: '/ui/docs/motion/',
   },
   {
     id: 'tokens',
     icon: 'droplet',
     title: l('A brand in one number', 'A marca num número'),
-    text: l('OKLCH palettes generated from a hue. Change it and every shade follows.', 'Paletas OKLCH geradas de um matiz. Troque e todos os tons acompanham.'),
+    text: l('OKLCH palettes generated from a hue. Change the hue and every shade follows.', 'Paletas OKLCH geradas a partir de um matiz. Troque o matiz e todos os tons acompanham.'),
     href: '/ui/docs/customize/',
   },
   {
@@ -117,8 +117,8 @@ export const brands: readonly { id: string; label: Localized }[] = [
 /** Arquivos que um agente de IA lê para acertar de primeira. */
 export const agentFiles: readonly { href: string; name: string; text: Localized }[] = [
   { href: '/ui/llms.txt', name: 'llms.txt', text: l('Index of every page, one line each.', 'Índice de todas as páginas, uma linha cada.') },
-  { href: '/ui/AGENTS.md', name: 'AGENTS.md', text: l('Rules: what to use, what never to do.', 'Regras: o que usar e o que nunca fazer.') },
-  { href: '/ui/assets/classes.txt', name: 'classes.txt', text: l('Every valid class. Nothing invented.', 'Toda classe válida. Nada inventado.') },
+  { href: '/ui/AGENTS.md', name: 'AGENTS.md', text: l('Rules: what to use and what to never do.', 'Regras: o que usar e o que nunca fazer.') },
+  { href: '/ui/assets/classes.txt', name: 'classes.txt', text: l('Every valid class. Nothing is invented.', 'Toda classe válida. Nenhuma é inventada.') },
   { href: '/ui/llms-full.txt', name: 'llms-full.txt', text: l('The whole documentation in one file.', 'A documentação inteira num arquivo.') },
 ];
 
@@ -154,7 +154,7 @@ export const templates: readonly { file: string; title: Localized }[] = [
 
 export const closing = {
   title: l('Ship the next screen with taste.', 'Entregue a próxima tela com capricho.'),
-  lead: l('Read the docs once, or point your agent at llms.txt and let it read for you.', 'Leia a doc uma vez, ou aponte seu agente para o llms.txt e deixe ele ler por você.'),
+  lead: l('Read the docs once, or point your agent at llms.txt and let it read for you.', 'Leia a documentação uma vez, ou aponte o seu agente para o llms.txt e deixe que ele leia por você.'),
   primary: { label: l('Read the docs', 'Ler a documentação'), href: '/ui/docs/getting-started/' },
   secondary: { label: l('Open llms.txt', 'Abrir llms.txt'), href: '/ui/llms.txt' },
 } as const;
@@ -164,8 +164,8 @@ export const showcaseHeading: Heading = {
   eyebrow: l('Live components', 'Componentes ao vivo'),
   title: l('Real components, not screenshots.', 'Componentes de verdade, não capturas de tela.'),
   lead: l(
-    'Everything in this frame is plain HTML with the classes of `@tupik/ui`. Click the tabs, type in the composer, switch the theme: it is the same markup you will ship.',
-    'Tudo nesta moldura é HTML puro com as classes do `@tupik/ui`. Clique nas abas, escreva no campo, troque o tema: é a mesma marcação que você vai entregar.',
+    'Everything in this frame is plain HTML that uses the classes of `@tupik/ui`. Click the tabs, type in the composer, or switch the theme. It is the same markup you will ship.',
+    'Tudo nesta moldura é HTML puro, com as classes do `@tupik/ui`. Clique nas abas, escreva no campo ou troque o tema. É a mesma marcação que você vai entregar.',
   ),
 };
 
@@ -248,8 +248,8 @@ export const pillars: readonly Pillar[] = [
     icon: 'package',
     title: l('Zero dependencies', 'Zero dependências'),
     text: l(
-      'One stylesheet and nothing else to install. No build step and no runtime: it works wherever HTML is rendered.',
-      'Uma folha de estilo e nada mais para instalar. Sem build e sem runtime: funciona onde houver HTML.',
+      'There is one stylesheet and nothing else to install. It needs no build step and no runtime, so it works wherever HTML is rendered.',
+      'Uma folha de estilo, e mais nada para instalar. Não precisa de build nem de runtime: funciona onde houver HTML.',
     ),
     proof: '<link rel="stylesheet" href="ui.css">',
     href: '/ui/docs/getting-started/#install',
@@ -259,8 +259,8 @@ export const pillars: readonly Pillar[] = [
     icon: 'zap',
     title: l('CSS first, script optional', 'CSS primeiro, script opcional'),
     text: l(
-      'Most components are only CSS. `ui.js` adds behavior where HTML cannot: tabs, menus, toasts, copy and the composer.',
-      'A maioria dos componentes é só CSS. O `ui.js` acrescenta comportamento onde o HTML não alcança: abas, menus, toasts, copiar e o campo de escrita.',
+      'Most components are only CSS. `ui.js` adds behavior where HTML alone cannot: tabs, menus, toasts, copy and the composer.',
+      'A maioria dos componentes é só CSS. O `ui.js` acrescenta comportamento onde o HTML sozinho não dá conta: abas, menus, toasts, cópia e o campo de escrita.',
     ),
     proof: '<script src="ui.js" defer></script>',
     href: '/ui/docs/concepts/#js',
@@ -270,8 +270,8 @@ export const pillars: readonly Pillar[] = [
     icon: 'braces',
     title: l('A contract for people and agents', 'Um contrato para pessoas e agentes'),
     text: l(
-      'Every component declares its classes, states, attributes and usage rules in a manifest, and every page ships as Markdown.',
-      'Cada componente declara classes, estados, atributos e regras de uso num manifesto, e toda página sai em Markdown.',
+      'Every component declares its classes, states, attributes and usage rules in a manifest. Every page is also published as Markdown.',
+      'Cada componente declara suas classes, estados, atributos e regras de uso num manifesto. Toda página também é publicada em Markdown.',
     ),
     proof: '/ui/manifest.json',
     href: '/ui/docs/ai-agents/#files',
