@@ -7,9 +7,9 @@
 // before anything is timed; build 1 starts with no output and no framework cache, build 2 removes only the output.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, extname, join, relative } from 'node:path';
+import { dirname, extname, join, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { benchmarkEnvironment, formatTupikLine } from '../versions.mjs';
 import { POST_COUNT, TARGETS } from './corpus/gerar.mjs';
 
@@ -105,6 +105,12 @@ function corpusEntry(fixtureDir, contentDir, route) {
   return { title, paragraphs };
 }
 
+/** The column a file of the output is counted in. */
+export function kindOf(file) {
+  const ext = extname(file).toLowerCase();
+  return ext === '.html' ? 'html' : ext === '.css' ? 'css' : ext === '.js' || ext === '.mjs' ? 'js' : 'other';
+}
+
 /** Bytes by extension, the page count and the largest script of a built site. */
 function measure(fixture, fixtureDir, contentDir) {
   const site = join(fixtureDir, fixture.site);
@@ -114,8 +120,7 @@ function measure(fixture, fixtureDir, contentDir) {
   let largestJs = null;
   for (const file of files(site)) {
     const size = statSync(file).size;
-    const ext = extname(file).toLowerCase();
-    const kind = ext === '.html' ? 'html' : ext === '.css' ? 'css' : ext === '.js' || ext === '.mjs' ? 'js' : 'other';
+    const kind = kindOf(file);
     bytes[kind] += size;
     bytes.total += size;
     if (kind === 'html') htmlFiles += 1;
@@ -140,19 +145,37 @@ function versionOf(fixtureDir, name) {
   return JSON.parse(readFileSync(join(fixtureDir, 'node_modules', name, 'package.json'), 'utf8')).version;
 }
 
-const kb = (bytes) => (bytes / 1000).toFixed(1);
+/** Bytes as kB of 1000 bytes with one decimal. */
+export const kb = (bytes) => (bytes / 1000).toFixed(1);
 
-function table(rows) {
+/** Rows as an aligned Markdown table: the first row is the header, the first column is text and the others numbers. */
+export function table(rows) {
   const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => row[column].length)));
   const line = (row) => `| ${row.map((cell, column) => (column === 0 ? cell.padEnd(widths[column]) : cell.padStart(widths[column]))).join(' | ')} |`;
   const rule = `| ${widths.map((width, column) => (column === 0 ? '-'.repeat(width) : `${'-'.repeat(width - 1)}:`)).join(' | ')} |`;
   return [line(rows[0]), rule, ...rows.slice(1).map(line)].join('\n');
 }
 
+/**
+ * The fixtures `--only` asks for, in the order of the report; all of them without it. A name that does not exist is an
+ * error: running the others would publish a comparison with a tool missing.
+ */
+export function selectFixtures(argv, names = FIXTURES.map((fixture) => fixture.name)) {
+  const index = argv.indexOf('--only');
+  if (index === -1) return names;
+  const asked = (argv[index + 1] ?? '').split(',').map((name) => name.trim());
+  if (asked.some((name) => !names.includes(name))) throw new Error(`--only takes one or more of: ${names.join(', ')}`);
+  return names.filter((name) => asked.includes(name));
+}
+
 function main() {
-  const only = process.argv.includes('--only') ? (process.argv[process.argv.indexOf('--only') + 1] ?? '').split(',') : null;
-  const selected = only === null ? FIXTURES : FIXTURES.filter((fixture) => only.includes(fixture.name));
-  if (selected.length === 0) fail(`--only takes one or more of: ${FIXTURES.map((fixture) => fixture.name).join(', ')}`);
+  let names;
+  try {
+    names = selectFixtures(process.argv.slice(2));
+  } catch (error) {
+    fail(error.message);
+  }
+  const selected = FIXTURES.filter((fixture) => names.includes(fixture.name));
 
   // The corpus on disk must be the generated one, in every fixture, or the comparison means nothing.
   run(process.execPath, [join(HERE, 'corpus', 'gerar.mjs'), '--check'], ROOT);
@@ -240,4 +263,5 @@ function main() {
   console.log(`\nresults: ${relative(process.cwd(), join(HERE, 'results.json'))}`);
 }
 
-main();
+// Importing this file (its tests do) builds nothing.
+if (process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) main();
