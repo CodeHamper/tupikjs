@@ -51,25 +51,25 @@ export async function readForm(request: Request, limit: number): Promise<Record<
 async function readLimited(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   if (request.body === null) return new Uint8Array();
   const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
+  // Copied into one buffer that grows up to `limit`: keeping each chunk costs an object per transfer chunk.
+  let out = new Uint8Array(0);
   let size = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    size += value.byteLength;
+    size += value.length;
     if (size > limit) {
       await reader.cancel();
       throw tooLarge();
     }
-    chunks.push(value);
+    if (size > out.length) {
+      const grown = new Uint8Array(Math.min(limit, out.length * 2 + value.length));
+      grown.set(out);
+      out = grown;
+    }
+    out.set(value, size - value.length);
   }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
+  return out.subarray(0, size);
 }
 
 function tooLarge(): HttpError {

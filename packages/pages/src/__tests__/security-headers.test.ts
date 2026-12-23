@@ -2,6 +2,7 @@ import { h } from 'preact';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '@tupik/core';
 import { createPages, definePage, notFound } from '../index.js';
+import { island } from '../island.js';
 import { clearPrerender, collectBuildFiles } from '../prerender-registry.js';
 
 beforeEach(() => clearPrerender());
@@ -11,6 +12,12 @@ const CSP = "default-src 'self'";
 const SECURITY = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' };
 const home = { default: definePage({ access: 'public', component: () => h('h1', null, 'Home') }) };
 const buildFile = (name: string) => collectBuildFiles([]).find((file) => file.file === name);
+/** The `<script>` tags a `script-src 'self'` policy blocks: no `src`, and not JSON-LD data. */
+const blockedInlineScripts = (body: string): string[] =>
+  [...body.matchAll(/<script\b([^>]*)>/gi)]
+    .map(([tag, attributes = '']) => ({ tag, attributes }))
+    .filter(({ attributes }) => !/\ssrc\s*=/i.test(attributes) && !/type\s*=\s*["']application\/ld\+json["']/i.test(attributes))
+    .map(({ tag }) => tag);
 /** A props schema with no fields: loader output is cut to nothing, which is all these pages need. */
 const NoProps = { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value }), jsonSchema: { output: () => ({ type: 'object', properties: {} }) } } } as never;
 
@@ -155,6 +162,18 @@ describe('prefetchRules', () => {
     const allowed = { 'Content-Security-Policy': "script-src 'self' 'inline-speculation-rules'" };
     expect(() => createPages({ pages: {}, prefetch: 'hover', headers: allowed })).not.toThrow();
     expect(() => createPages({ pages: {}, prefetch: 'hover', prefetchRules: 'header', headers: { 'Content-Security-Policy': "script-src 'self'" } })).not.toThrow();
+  });
+
+  it('renders an island page with no inline script under script-src self', async () => {
+    const Counter = island('Counter', () => h('button', null, 'Count'));
+    const page = definePage({ access: 'public', component: () => h('main', null, h(Counter, {})) });
+    const pages = createPages({ pages: { '/pages/index.tsx': { default: page } }, headers: { 'Content-Security-Policy': "script-src 'self'" } });
+    const app = createApp().register(pages).notFound(pages.notFound);
+
+    const body = await (await app.fetch(html('/'))).text();
+
+    expect(body).toContain('data-island="Counter"');
+    expect(blockedInlineScripts(body)).toEqual([]);
   });
 
   it('refuses prefetchRules without prefetch', () => {

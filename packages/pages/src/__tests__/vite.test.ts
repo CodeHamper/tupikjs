@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -122,6 +122,27 @@ export default { fetch: (request) => new Response('<h1>' + new URL(request.url).
     expect(await readFile(join(root, 'pre', 'client', 'index.html'), 'utf8')).toBe('<h1>/</h1>');
     expect(await readFile(join(root, 'pre', 'client', 'about', 'index.html'), 'utf8')).toBe('<h1>/about</h1>');
     expect(info).toHaveBeenCalledWith('tupik-pages: prerendered 2 pages');
+  });
+
+  it('refuses to write a page through a symbolic link that leads outside the output', async () => {
+    const plugin = resolved({ outDir: 'pre-link' }, 'build');
+    const config = call(plugin, 'config', {}, { command: 'build', mode: 'production' }) as UserConfig;
+    await mkdir(join(root, 'pre-link', 'server'), { recursive: true });
+    await writeFile(
+      join(root, 'pre-link', 'server', 'server.mjs'),
+      `(globalThis[Symbol.for('tupik.pages.prerender')] ??= []).push(async () => ['/about']);
+export default { fetch: (request) => new Response('<h1>about</h1>', { headers: { 'content-type': 'text/html' } }) };`,
+    );
+    const outside = await mkdtemp(join(tmpdir(), 'tupik-pages-outside-'));
+    await mkdir(join(root, 'pre-link', 'client'), { recursive: true });
+    await symlink(outside, join(root, 'pre-link', 'client', 'about'));
+    const environments = { client: { name: 'client' }, ssr: { name: 'ssr', config: { logger: { info: vi.fn() } } } };
+    try {
+      await expect(config.builder?.buildApp?.({ environments, build: vi.fn() } as never)).rejects.toThrow(/symbolic link/);
+      expect(await readdir(outside)).toEqual([]);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('writes assets as bytes and the _404 page as 404.html', async () => {
