@@ -91,6 +91,32 @@ describe('store details', () => {
     expect(await store.purgeExpired()).toBe(1);
   });
 
+  it.each([
+    ['D1TtlStore', D1TtlStore.schema()],
+    ['D1TtlStore, compact table', D1TtlStore.schema('tupik_kv', { compact: true })],
+  ])('%s purges expired rows in bounded statements and keeps the live ones', async (_name, schema) => {
+    const clock = { now: 0 };
+    const database = new SqliteD1(schema);
+    const store = new D1TtlStore({ database, now: () => clock.now });
+    for (let index = 0; index < 25; index += 1) await store.set(`old-${index}`, index, 10);
+    await store.set('live', 1, 1_000);
+    clock.now = 10;
+    database.log.length = 0;
+    expect(await store.purgeExpired(undefined, { batch: 10 })).toBe(25);
+    expect(database.log).toHaveLength(3);
+    expect(database.rows('tupik_kv').map((row) => row['key'])).toEqual(['live']);
+    expect(await store.purgeExpired()).toBe(0);
+    for (const batch of [0, -1, 1.5, Number.NaN]) await expect(store.purgeExpired(undefined, { batch })).rejects.toThrow(RangeError);
+  });
+
+  it('the compact table of D1TtlStore has no rowid and no second index', () => {
+    const database = new SqliteD1(D1TtlStore.schema('small', { compact: true }));
+    const objects = database.sqlite.prepare("SELECT type, name FROM sqlite_schema WHERE sql IS NOT NULL").all();
+    expect(objects.map((each) => ({ ...each }))).toEqual([{ type: 'table', name: 'small' }]);
+    expect(() => database.sqlite.prepare('SELECT rowid FROM small').all()).toThrow(/no such column/);
+    expect(() => D1TtlStore.schema('x; DROP', { compact: true })).toThrow(TypeError);
+  });
+
   it('resolves bindings from env per request and fails loudly without them', async () => {
     const kv = new FakeKV();
     const store = new KVTtlStore({ namespace: (env) => (env as { KV?: FakeKV }).KV });

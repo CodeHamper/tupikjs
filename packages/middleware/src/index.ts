@@ -74,8 +74,8 @@ export type {
   SessionStore,
 } from './session-stores.js';
 export { MemoryTtlStore, KVTtlStore, D1TtlStore } from './ttl-store.js';
-export type { D1TtlStoreOptions, KVTtlStoreOptions, MemoryTtlStoreOptions, TtlStore } from './ttl-store.js';
-export type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike, StoreContext } from './bindings.js';
+export type { D1TtlSchemaOptions, D1TtlStoreOptions, KVTtlStoreOptions, MemoryTtlStoreOptions, TtlStore } from './ttl-store.js';
+export type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike, PurgeOptions, StoreContext } from './bindings.js';
 export { tenant, getTenantId } from './tenant.js';
 export type { TenantMiddleware, TenantOptions } from './tenant.js';
 export { apiKey, generateApiKey, hashApiKey } from './api-key.js';

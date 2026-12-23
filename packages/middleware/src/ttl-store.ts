@@ -3,7 +3,7 @@
  * `idempotency` (stored responses). Values must be JSON-serializable.
  */
 import { checkTableName, kvTtlSeconds, purgeExpiredRows, resolveBinding } from './bindings.js';
-import type { BindingSource, D1DatabaseLike, KVNamespaceLike, StoreContext } from './bindings.js';
+import type { BindingSource, D1DatabaseLike, KVNamespaceLike, PurgeOptions, StoreContext } from './bindings.js';
 import type { Awaitable } from './headers.js';
 
 export interface TtlStore {
@@ -160,6 +160,17 @@ export interface D1TtlStoreOptions {
   now?: () => number;
 }
 
+export interface D1TtlSchemaOptions {
+  /**
+   * A table that costs half the writes: 3 rows written per idempotent request (claim, response, purge) instead of 6.
+   * For small values only (a few kilobytes): the rows live in the key index, so with larger ones reads and writes
+   * take several times longer than in the default table. There is no index on `expires_at`: `purgeExpired` reads the
+   * whole table. The store works the same on both. `CREATE TABLE IF NOT EXISTS` does not change a table that exists.
+   * Default `false`.
+   */
+  compact?: boolean;
+}
+
 /** D1 store; `add`, `setIf` and `deleteIf` are one conditional statement each, so they are atomic. */
 export class D1TtlStore implements TtlStore {
   readonly #database: BindingSource<D1DatabaseLike>;
@@ -167,8 +178,11 @@ export class D1TtlStore implements TtlStore {
   readonly #now: () => number;
 
   /** Migration SQL for the table. */
-  static schema(table = 'tupik_kv'): string {
+  static schema(table = 'tupik_kv', options: D1TtlSchemaOptions = {}): string {
     checkTableName(table, 'D1TtlStore');
+    if (options.compact === true) {
+      return `CREATE TABLE IF NOT EXISTS ${table} (key TEXT PRIMARY KEY NOT NULL, expires_at INTEGER NOT NULL, value TEXT NOT NULL) WITHOUT ROWID;`;
+    }
     return (
       `CREATE TABLE IF NOT EXISTS ${table} (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL);\n` +
       `CREATE INDEX IF NOT EXISTS ${table}_expires_at ON ${table} (expires_at);`
@@ -241,8 +255,8 @@ export class D1TtlStore implements TtlStore {
     return (result.meta?.changes ?? 0) > 0;
   }
 
-  /** Deletes expired rows (run it from a cron trigger); returns how many. */
-  purgeExpired(context?: StoreContext): Promise<number> {
-    return purgeExpiredRows(this.#db(context), this.#table, this.#now());
+  /** Deletes expired rows in batches (run it from a cron trigger); returns how many. */
+  async purgeExpired(context?: StoreContext, options: PurgeOptions = {}): Promise<number> {
+    return purgeExpiredRows(this.#db(context), this.#table, this.#now(), options, 'D1TtlStore');
   }
 }

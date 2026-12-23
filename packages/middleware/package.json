@@ -52,6 +52,7 @@
   },
   "devDependencies": {
     "@tupik/infra": "workspace:^",
+    "miniflare": "5.20261201.0-beta",
     "typescript": "^5.6.0",
     "unbuild": "^3.0.0",
     "vitest": "^5.1.2",

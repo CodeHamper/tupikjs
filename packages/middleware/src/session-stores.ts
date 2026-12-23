@@ -4,7 +4,7 @@
  * cookies. Each store keeps a user index for `deleteByUser`.
  */
 import { checkTableName, kvTtlSeconds, purgeExpiredRows, listKvKeys, resolveBinding } from './bindings.js';
-import type { BindingSource, D1DatabaseLike, KVNamespaceLike, StoreContext } from './bindings.js';
+import type { BindingSource, D1DatabaseLike, KVNamespaceLike, PurgeOptions, StoreContext } from './bindings.js';
 import type { Awaitable } from './headers.js';
 
 export interface SessionRecord {
@@ -304,8 +304,8 @@ export class D1SessionStore implements SessionStore {
     return result.meta?.changes ?? 0;
   }
 
-  /** Deletes expired rows (run it from a cron trigger); returns how many. */
-  purgeExpired(context?: StoreContext): Promise<number> {
-    return purgeExpiredRows(this.#db(context), this.#table, this.#now());
+  /** Deletes expired rows in batches (run it from a cron trigger); returns how many. */
+  async purgeExpired(context?: StoreContext, options: PurgeOptions = {}): Promise<number> {
+    return purgeExpiredRows(this.#db(context), this.#table, this.#now(), options, 'D1SessionStore');
   }
 }

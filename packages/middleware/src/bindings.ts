@@ -69,8 +69,23 @@ export async function listKvKeys(kv: KVNamespaceLike, prefix: string): Promise<s
   return names;
 }
 
-/** Deletes the expired rows of a store table; returns how many. */
-export async function purgeExpiredRows(db: D1DatabaseLike, table: string, now: number): Promise<number> {
-  const result = await db.prepare(`DELETE FROM ${table} WHERE expires_at <= ?1`).bind(now).run();
-  return result.meta?.changes ?? 0;
+export interface PurgeOptions {
+  /** Most rows one statement deletes. Default 1000. */
+  batch?: number;
+}
+
+/**
+ * Deletes the expired rows of a store table; returns how many. One bounded statement at a time: D1 stops a statement
+ * after 30 s, and other queries of the database run between two of them.
+ */
+export async function purgeExpiredRows(db: D1DatabaseLike, table: string, now: number, options: PurgeOptions, label: string): Promise<number> {
+  const batch = options.batch ?? 1000;
+  if (!Number.isSafeInteger(batch) || batch < 1) throw new RangeError(`${label}: batch must be an integer >= 1`);
+  const statement = db.prepare(`DELETE FROM ${table} WHERE key IN (SELECT key FROM ${table} WHERE expires_at <= ?1 LIMIT ?2)`);
+  let total = 0;
+  for (;;) {
+    const deleted = (await statement.bind(now, batch).run()).meta?.changes ?? 0;
+    total += deleted;
+    if (deleted < batch) return total;
+  }
 }
