@@ -6,10 +6,13 @@ ignoredBuiltDependencies:
   - esbuild
   - '@parcel/watcher'
 # Patched versions of transitive packages whose parents still ask for an older major. Each entry can go away when the
-# parent moves on: react-native-svg > css-select (css-what), xcode > simple-plist (plist), jest and test-exclude (glob),
-# jest and @expo/fingerprint (minimatch), jest-environment-jsdom > jsdom (parse5).
+# parent moves on: react-native-svg (css-select, css-what, domutils), xcode > simple-plist (plist), jest and test-exclude
+# (glob), jest and @expo/fingerprint (minimatch), jest-environment-jsdom > jsdom (parse5). css-select goes with domutils:
+# domutils 4 has no isTag, which css-select 5 and 6 call when the caller gives no adapter.
 overrides:
+  'css-select@<7.0.0': ^7.0.0
   'css-what@<8.1.0': ^8.1.0
+  'domutils@<4.1.0': ^4.1.0
   'glob@>=9.0.0 <14.0.6': ^14.0.6
   'minimatch@>=7.0.0 <11.0.8': ^11.0.8
   'parse5@>=7.0.0 <8.1.1': ^8.1.1
