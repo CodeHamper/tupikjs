@@ -39,11 +39,11 @@ export const accessibilityGuide: ContentGuide = {
         ),
         l(
           'Give a pressable <code>Card</code> an <code>accessibilityLabel</code> with what it opens, and put no other control inside it.',
-          'Dê ao <code>Card</code> que se toca um <code>accessibilityLabel</code> com o que ele abre, e não ponha outro controle dentro.',
+          'Dê ao <code>Card</code> tocável um <code>accessibilityLabel</code> com o que ele abre, e não coloque outro controle dentro dele.',
         ),
         l(
           'Repeat in the <code>accessibilityLabel</code> of a pressable <code>ListItem</code> what its <code>trailing</code> says.',
-          'Repita no <code>accessibilityLabel</code> de um <code>ListItem</code> que se toca o que o <code>trailing</code> diz.',
+          'Repita no <code>accessibilityLabel</code> de um <code>ListItem</code> tocável o que o <code>trailing</code> mostra.',
         ),
         l(
           'Use <code>live="polite"</code> on an <code>Alert</code> that appears after an action, and <code>live="assertive"</code> only for an error that stops the person.',
@@ -55,7 +55,7 @@ export const accessibilityGuide: ContentGuide = {
         ),
         l(
           'Use <code>minHeight</code>, never a fixed height, around text, and leave <code>allowFontScaling</code> on.',
-          'Use <code>minHeight</code>, nunca altura fixa, em volta de texto, e deixe o <code>allowFontScaling</code> ligado.',
+          'Use <code>minHeight</code>, nunca altura fixa, em torno de texto, e mantenha o <code>allowFontScaling</code> ligado.',
         ),
       ),
     ),
@@ -70,7 +70,7 @@ export const accessibilityGuide: ContentGuide = {
       l('Not checked on a device yet', 'Ainda não verificado num aparelho'),
       p(
         `The checks so far are the types, the tests with the native views simulated, the Android and iOS bundles of the <a href="${DEMO_URL}">demo app</a> and its web version in Chrome. On a device or simulator, nobody has tried yet:`,
-        `As verificações até aqui são os tipos, os testes com as views nativas simuladas, os bundles de Android e iOS do <a href="${DEMO_URL}">app de demonstração</a> e a versão web dele no Chrome. Num aparelho ou simulador, ainda não foram testados:`,
+        `As verificações feitas até aqui são de tipos, de testes com as views nativas simuladas, dos bundles de Android e iOS do <a href="${DEMO_URL}">app de demonstração</a> e da versão web dele no Chrome. Num aparelho ou simulador, ainda ninguém testou:`,
       ),
       list(
         l('VoiceOver and TalkBack.', 'VoiceOver e TalkBack.'),
@@ -88,15 +88,15 @@ export const accessibilityGuide: ContentGuide = {
     section(
       l('Known limits', 'Limites conhecidos'),
       list(
-        l('The package is in <code>0.x</code>: a minor release may change the API.', 'O pacote está na <code>0.x</code>: um minor pode mudar a API.'),
+        l('The package is in <code>0.x</code>: a minor release may change the API.', 'O pacote está na <code>0.x</code>: uma versão minor pode mudar a API.'),
         l(
           'A <code>Sheet</code> does not close by dragging. The button, a press outside, the Android back button and the escape gesture of iOS close it.',
-          'O <code>Sheet</code> não fecha arrastando. O botão, um toque fora, o voltar do Android e o gesto de escape do iOS fecham.',
+          'O <code>Sheet</code> não fecha ao ser arrastado. Ele fecha pelo botão, com um toque fora, pelo botão voltar do Android ou pelo gesto de escape do iOS.',
         ),
         l('iOS shows one <code>Sheet</code> at a time.', 'O iOS mostra um <code>Sheet</code> por vez.'),
         l(
           'A toast is drawn below an open <code>Sheet</code>. Close the sheet before you show it.',
-          'O aviso aparece por baixo de um <code>Sheet</code> aberto. Feche a folha antes de mostrar.',
+          'O aviso aparece por baixo de um <code>Sheet</code> aberto. Feche a folha antes de mostrar o aviso.',
         ),
         l(
           'On screens narrower than 348 dp, the days of the calendar are less than 44 dp wide.',
@@ -104,7 +104,7 @@ export const accessibilityGuide: ContentGuide = {
         ),
         l(
           'Shadows need the New Architecture and, on Android, version 9 or later. On older versions the borders separate the surfaces.',
-          'As sombras precisam da Nova Arquitetura e, no Android, da versão 9 ou mais nova. Nas versões antigas, as bordas separam as superfícies.',
+          'As sombras precisam da Nova Arquitetura e, no Android, da versão 9 ou superior. Nas versões antigas, as bordas separam as superfícies.',
         ),
       ),
       p(

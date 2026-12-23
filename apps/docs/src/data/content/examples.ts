@@ -22,7 +22,7 @@ const example = (name: string, summary: Localized, docs: readonly string[]): Exa
 export const exampleApps: readonly ExampleApp[] = [
   example(
     'minimal',
-    l('Node.js. Public routes with validated input, a typed error and one route that needs a signed-in user.', 'Node.js. Rotas públicas com entrada validada, um erro tipado e uma rota que exige usuário logado.'),
+    l('Node.js. Public routes with validated input, a typed error and one route that needs a signed-in user.', 'Node.js. Rotas públicas com entrada validada, um erro tipado e uma rota que exige usuário autenticado.'),
     ['quickstart', 'security'],
   ),
   example(
@@ -42,7 +42,7 @@ export const exampleApps: readonly ExampleApp[] = [
     'realtime',
     l(
       'Node.js. SSE that resumes from <code>Last-Event-ID</code> and a WebSocket upgraded natively by <code>upgradeWebSocket</code> (no <code>ws</code> library), behind the same <code>access</code> and rate limit, both with client reconnection.',
-      'Node.js. SSE que retoma do <code>Last-Event-ID</code> e WebSocket com upgrade nativo pelo <code>upgradeWebSocket</code> (sem a biblioteca <code>ws</code>), atrás do mesmo <code>access</code> e rate limit, os dois com reconexão no cliente.',
+      'Node.js. SSE que retoma a partir do <code>Last-Event-ID</code> e um WebSocket com upgrade nativo pelo <code>upgradeWebSocket</code> (sem a biblioteca <code>ws</code>), atrás do mesmo <code>access</code> e do mesmo rate limit. Os dois fazem reconexão no cliente.',
     ),
     ['node', 'client'],
   ),
@@ -73,7 +73,7 @@ export const examplesGuides: readonly ContentGuide[] = [
         l('The examples', 'Os exemplos'),
         p(
           'For the ready-to-deploy versions, the templates marketplace at <a href="/examples/">tupik.org/examples/</a> has one card per template, with the create command, the deploy buttons and the guides for each platform.',
-          'Para as versões prontas para deploy, a vitrine de templates em <a href="/examples/">tupik.org/examples/</a> tem um card por template, com o comando de criação, os botões de deploy e os guias de cada plataforma.',
+          'Para as versões prontas para deploy, a vitrine de templates em <a href="/examples/">tupik.org/examples/</a> tem um cartão por template, com o comando de criação, os botões de deploy e os guias de cada plataforma.',
         ),
         table(
           l('Example apps', 'Apps de exemplo'),
@@ -93,7 +93,7 @@ export const examplesGuides: readonly ContentGuide[] = [
         ),
         note(
           'The examples depend on the workspace packages; outside the monorepo, install the same packages from npm (<code>pnpm add @tupik/core</code>) and the code runs unchanged.',
-          'Os exemplos dependem dos pacotes do workspace; fora do monorepo, instale os mesmos pacotes do npm (<code>pnpm add @tupik/core</code>) e o código roda igual.',
+          'Os exemplos dependem dos pacotes do workspace; fora do monorepo, instale os mesmos pacotes do npm (<code>pnpm add @tupik/core</code>) e o código roda sem mudanças.',
         ),
       ),
     ],

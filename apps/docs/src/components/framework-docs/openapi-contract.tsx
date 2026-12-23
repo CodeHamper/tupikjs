@@ -51,7 +51,7 @@ export function OpenApiContractSections() {
           <>
             O <code>schema</code> da rota é a fonte única. Em runtime, os schemas de <code>body</code>,{' '}
             <code>query</code>, <code>params</code> e <code>headers</code> validam a requisição e falhas respondem 400
-            como problem details. Na saída, um <code>schema.response</code> corta os campos que não declara (
+            como problem details. Na saída, um <code>schema.response</code> remove os campos que não declara (
             <code>'strip'</code>, padrão do <code>createApp({'{ response }'})</code>; <code>'validate'</code> também
             roda o schema) e os campos <code>secret</code>, nos objetos devolvidos e no <code>ctx.json</code> (uma{' '}
             <code>Response</code> montada à mão segue como está). O gerador emite uma resposta OpenAPI por status
@@ -88,11 +88,11 @@ export function OpenApiContractSections() {
             campo obrigatório novo na requisição, ou rota que passou a exigir mais acesso falham o CI como{' '}
             <code>breaking</code>. Um novo status 4xx/5xx ou um novo campo sensível na resposta sai como{' '}
             <code>WARNING</code>. O snapshot grava rotas, métodos, status declarados, quais schemas de requisição
-            existem, o tipo de acesso e o nível de auth, classes de dado e, nos schemas com
+            existem, o tipo de acesso e o nível de auth, classes de dados e, nos schemas com
             JSON Schema, campos, campos obrigatórios, tipos e valores de enum. Limites como <code>maxLength</code> não
             são comparados. Abrir uma rota não
             quebra cliente, então uma proteção que enfraqueceu (acesso mais aberto, campo sem a classe de dado, schema
-            ou rate limit que sumiu) sai em linhas <code>WEAKENED</code> próprias, e{' '}
+            ou rate limit removido) sai em linhas <code>WEAKENED</code> próprias, e{' '}
             <code>--fail-on-weakening</code> faz o CI falhar.
           </>
         }

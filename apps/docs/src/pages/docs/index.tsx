@@ -35,7 +35,7 @@ function DocsIndex() {
           <p class="docs-index__intro">
             <T
               en="Start with the quickstart and the security model. Recipes show whole features; each middleware and package has its own page."
-              pt="Comece pelo quickstart e pelo modelo de segurança. As receitas mostram funcionalidades inteiras; cada middleware e pacote tem página própria."
+              pt="Comece pelo quickstart e pelo modelo de segurança. As receitas mostram funcionalidades completas; cada middleware e pacote tem página própria."
             />
           </p>
         </div>

@@ -32,15 +32,15 @@ const pages: ContentGuide = {
         ),
         l(
           'The loader output is cut to the <code>props</code> schema: undeclared fields are dropped and <code>secret</code> fields never reach the HTML.',
-          'A saída do loader é cortada ao schema de <code>props</code>: campos não declarados saem e campos <code>secret</code> nunca chegam ao HTML.',
+          'A saída do loader é cortada ao schema de <code>props</code>: campos não declarados são removidos, e campos <code>secret</code> nunca chegam ao HTML.',
         ),
         l(
           'Islands hydrate only where they render: a page without islands ships no island JavaScript.',
-          'As ilhas hidratam só onde aparecem: página sem ilha não leva JavaScript de ilha.',
+          'Ilhas hidratam só onde aparecem: uma página sem ilhas não envia JavaScript de ilha.',
         ),
         l(
           'Forms post to the page itself: same-origin check, size limit and validation before your code, and the password never echoed back.',
-          'Formulários enviam para a própria página: checagem de origem, limite de tamanho e validação antes do seu código, e a senha nunca volta.',
+          'Formulários enviam para a própria página. Antes do seu código, rodam a checagem de origem, o limite de tamanho e a validação, e a senha nunca volta ao navegador.',
         ),
         l('Folder layouts, <code>_404</code> and <code>_500</code> pages, and static files for public pages.', 'Layouts por pasta, páginas <code>_404</code> e <code>_500</code>, e arquivos estáticos para páginas públicas.'),
         l('A Vite plugin for dev and build, deployed on Node.js or Cloudflare Workers.', 'Um plugin do Vite para dev e build, com deploy em Node.js ou Cloudflare Workers.'),
@@ -55,7 +55,7 @@ const pages: ContentGuide = {
       code(snippet.server, 'src/server.ts'),
       p(
         'A loader may return a <code>Response</code> (or <code>ctx.redirect(...)</code>) to replace the page, or call <code>notFound()</code> to render <code>_404</code>. With <code>dev: true</code>, a returned secret throws instead of being cut silently.',
-        'O loader pode devolver uma <code>Response</code> (ou <code>ctx.redirect(...)</code>) no lugar da página, ou chamar <code>notFound()</code> para renderizar o <code>_404</code>. Com <code>dev: true</code>, um segredo devolvido gera erro em vez de ser cortado em silêncio.',
+        'O loader pode devolver uma <code>Response</code> (ou <code>ctx.redirect(...)</code>) no lugar da página, ou chamar <code>notFound()</code> para renderizar o <code>_404</code>. Com <code>dev: true</code>, um segredo devolvido lança um erro em vez de ser cortado em silêncio.',
       ),
     ),
     section(
@@ -75,7 +75,7 @@ const pages: ContentGuide = {
       ),
       p(
         'Static routes come before params, and params before wildcards. Two files for the same route are refused at startup.',
-        'Rotas fixas vêm antes de parâmetros, e parâmetros antes de curingas. Dois arquivos para a mesma rota são recusados na subida.',
+        'Rotas fixas vêm antes de parâmetros, e parâmetros antes de curingas. Dois arquivos para a mesma rota são recusados na inicialização.',
       ),
     ),
     section(
@@ -103,7 +103,7 @@ const pages: ContentGuide = {
         l('Page <code>styles</code> load after the global CSS.', 'Os <code>styles</code> da página carregam depois do CSS global.'),
         l(
           '<code>htmlAttrs</code> go on <code>&lt;html&gt;</code>; a <code>lang</code> there wins over <code>createPages</code>.',
-          '<code>htmlAttrs</code> vão no <code>&lt;html&gt;</code>; um <code>lang</code> ali vence o do <code>createPages</code>.',
+          '<code>htmlAttrs</code> vão no <code>&lt;html&gt;</code>; um <code>lang</code> definido ali tem prioridade sobre o do <code>createPages</code>.',
         ),
         l(
           'Every value is escaped. Attribute names use lowercase letters, digits and dashes; <code>definePage</code> refuses others.',
@@ -115,7 +115,7 @@ const pages: ContentGuide = {
         ),
         l(
           '<code>scripts</code> in a page head links files only, as <code>{ src, type?: \'module\', async?, crossorigin? }</code> where <code>src</code> is a path on the site starting with <code>/</code>. Inline code belongs to the global <code>createPages({ head })</code>, where an <code>inline</code> script writes <code>&lt;/</code> as <code>&lt;\\/</code>; a page or layout head that declares it is rejected. A layout head (<code>defineLayout(Component, { head })</code>) follows the page rules.',
-          '<code>scripts</code> em um head de página liga só arquivos, como <code>{ src, type?: \'module\', async?, crossorigin? }</code>, com <code>src</code> sendo um caminho do site que começa com <code>/</code>. Código inline fica no <code>createPages({ head })</code> global, onde um script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>; um head de página ou layout que o declare é recusado. O head de layout (<code>defineLayout(Component, { head })</code>) segue as regras da página.',
+          'Em um head de página, <code>scripts</code> aceita só arquivos, como <code>{ src, type?: \'module\', async?, crossorigin? }</code>, com <code>src</code> sendo um caminho do site que começa com <code>/</code>. Código inline vai no <code>createPages({ head })</code> global, onde um script <code>inline</code> escreve <code>&lt;/</code> como <code>&lt;\\/</code>; um head de página ou de layout que declare código inline é recusado. O head de layout (<code>defineLayout(Component, { head })</code>) segue as regras da página.',
         ),
       ),
     ),
@@ -123,7 +123,7 @@ const pages: ContentGuide = {
       l('Global head and html attributes', 'Head e atributos html globais'),
       p(
         'A global <code>htmlAttrs</code> and a global <code>head</code> apply to every page and merge with the page ones (the page wins for scalars; arrays sum, global first):',
-        'Um <code>htmlAttrs</code> global e um <code>head</code> global valem para toda página e se fundem com os da página (a página vence nos escalares; arrays somam, global primeiro):',
+        'Um <code>htmlAttrs</code> global e um <code>head</code> global valem para toda página e se fundem com os da página (nos valores escalares, vale o da página; os arrays são somados, com o global primeiro):',
       ),
       code(
         `createPages({
@@ -145,11 +145,11 @@ const pages: ContentGuide = {
       list(
         l(
           'Layout heads sit between the global head and the page head. Styles, links and scripts accumulate in that order: global, outer layouts, inner layouts, page.',
-          'Os heads de layout ficam entre o head global e o da página. Estilos, links e scripts somam nessa ordem: global, layouts de fora, layouts de dentro, página.',
+          'Os heads de layout ficam entre o head global e o da página. Estilos, links e scripts se acumulam nessa ordem: global, layouts de fora, layouts de dentro, página.',
         ),
         l(
           '<code>async</code> and <code>crossorigin</code> (<code>\'anonymous\'</code> or <code>\'use-credentials\'</code>) work on script files in any head. Only the global head may link a script from another host or hold <code>inline</code> code.',
-          '<code>async</code> e <code>crossorigin</code> (<code>\'anonymous\'</code> ou <code>\'use-credentials\'</code>) valem para arquivos de script em qualquer head. Só o head global pode ligar um script de outro host ou ter código <code>inline</code>.',
+          '<code>async</code> e <code>crossorigin</code> (<code>\'anonymous\'</code> ou <code>\'use-credentials\'</code>) valem para arquivos de script em qualquer head. Só o head global pode carregar um script de outro host ou ter código <code>inline</code>.',
         ),
         l(
           '<code>createPages({ trailingSlash })</code> sets the canonical URL policy: <code>\'never\'</code> (default) or <code>\'always\'</code>.',
@@ -188,7 +188,7 @@ const pages = createPages({
       code(snippet.layoutSnippet, 'src/pages/_layout.tsx'),
       p(
         'A <code>_layout.tsx</code> that default-exports <code>defineLayout(...)</code> wraps every page in its folder and below; nested layouts wrap from the outside in. A plain shared component in <code>_layout.tsx</code> is left alone.',
-        'Um <code>_layout.tsx</code> que exporta <code>defineLayout(...)</code> por padrão envolve toda página da pasta e abaixo; layouts aninhados envolvem de fora para dentro. Um componente comum em <code>_layout.tsx</code> fica como está.',
+        'Um <code>_layout.tsx</code> que exporta <code>defineLayout(...)</code> por padrão envolve todas as páginas da pasta e das subpastas; layouts aninhados envolvem de fora para dentro. Um componente comum em <code>_layout.tsx</code> fica como está.',
       ),
       p(
         'The layout also receives <code>page</code> with the resolved <code>title</code>, the request <code>path</code>, the route <code>params</code> and the <code>props</code> already cut to the schema. A layout that only uses <code>children</code> keeps working unchanged.',
@@ -196,7 +196,7 @@ const pages = createPages({
       ),
       p(
         '<code>pages/_404.tsx</code> renders for <code>notFound()</code> and, with <code>app.notFound(pages.notFound)</code>, for any unknown URL a browser asks for. <code>pages/_500.tsx</code> renders when a page throws; the error is logged and its message never reaches the HTML. API clients keep the JSON answers.',
-        '<code>pages/_404.tsx</code> aparece para <code>notFound()</code> e, com <code>app.notFound(pages.notFound)</code>, para qualquer URL desconhecida que o navegador peça. <code>pages/_500.tsx</code> aparece quando uma página lança erro; o erro vai para o log e a mensagem nunca chega ao HTML. Clientes de API continuam recebendo JSON.',
+        '<code>pages/_404.tsx</code> aparece para <code>notFound()</code> e, com <code>app.notFound(pages.notFound)</code>, para qualquer URL desconhecida que o navegador peça. <code>pages/_500.tsx</code> aparece quando uma página lança um erro; o erro vai para o log e a mensagem nunca chega ao HTML. Clientes de API continuam recebendo JSON.',
       ),
     ),
     section(
@@ -231,7 +231,7 @@ const pages = createPages({
       code(snippet.clientSnippet, 'src/client.ts'),
       p(
         'The island renders on the server inside <code>&lt;tupik-island&gt;</code> and hydrates in the browser. Its props are public JSON: secrets are already cut before they get there, and <code>children</code> cannot be passed.',
-        'A ilha renderiza no servidor dentro de <code>&lt;tupik-island&gt;</code> e hidrata no navegador. As props dela são JSON público: segredos já saíram antes de chegar ali, e <code>children</code> não pode ser passado.',
+        'A ilha renderiza no servidor dentro de <code>&lt;tupik-island&gt;</code> e hidrata no navegador. As props dela são JSON público: os segredos já foram removidos antes de chegar ali, e <code>children</code> não pode ser passado.',
       ),
       code(snippet.hydrateSnippet, 'src/islands/Comments.tsx'),
       table(
@@ -260,7 +260,7 @@ const pages = createPages({
       list(
         l(
           '<strong>Hydration order is not fixed.</strong> An island marked <code>idle</code>, <code>visible</code> or <code>media</code> hydrates later, and an event fired before it subscribed is gone. The store keeps the current value and <code>useStore</code> reads it on mount; with events alone, keep the last value where a late island can read it.',
-          '<strong>A ordem de hidratação não é fixa.</strong> Uma ilha marcada <code>idle</code>, <code>visible</code> ou <code>media</code> hidrata depois, e o evento disparado antes de ela se inscrever se perde. O store guarda o valor atual e o <code>useStore</code> lê na montagem; só com eventos, guarde o último valor onde a ilha atrasada consiga ler.',
+          '<strong>A ordem de hidratação não é fixa.</strong> Uma ilha marcada <code>idle</code>, <code>visible</code> ou <code>media</code> hidrata depois, e um evento disparado antes de ela se inscrever se perde. O store guarda o valor atual e o <code>useStore</code> lê na montagem; só com eventos, guarde o último valor onde a ilha atrasada consiga ler.',
         ),
         l(
           '<strong>The server has no store.</strong> A server module is shared by every request: never write to a store while rendering on the server, only in an effect or an event handler. The first client render must match the server HTML, so <code>useStore</code> starts from the prop.',
@@ -281,7 +281,7 @@ const pages = createPages({
       code(snippet.navigationSnippet, 'src/app.ts'),
       p(
         'Both are plain HTML in the head, with no JavaScript. Browsers without support ignore them. Mark a link with <code>data-no-prefetch</code> (sign out, a heavy report) to keep it out.',
-        'Os dois são HTML no head, sem JavaScript. Navegadores sem suporte ignoram. Marque um link com <code>data-no-prefetch</code> (sair, um relatório pesado) para deixá-lo de fora.',
+        'Os dois são HTML no head, sem JavaScript. Navegadores sem suporte ignoram os dois. Marque um link com <code>data-no-prefetch</code> (sair, um relatório pesado) para deixá-lo de fora.',
       ),
       p(
         'By default the rules are an inline script, which a CSP allows only with <code>script-src \'inline-speculation-rules\'</code>. For a strict <code>script-src</code>, set <code>prefetchRules: \'header\'</code>: the app serves <code>/speculation-rules.json</code> and answers with a <code>Speculation-Rules</code> header, and the static build writes the same file and header. <code>createPages</code> refuses the inline default under a <code>headers</code> CSP that would block it.',

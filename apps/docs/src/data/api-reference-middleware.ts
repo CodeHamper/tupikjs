@@ -78,7 +78,7 @@ export const apiMiddlewarePackages: readonly ApiPackage[] = [
       { name: 'CookieOptions', kind: 'type', sig: "{ path?: string; domain?: string; maxAge?: number; expires?: Date; secure?: boolean; httpOnly?: boolean; sameSite?: 'Strict' | 'Lax' | 'None' | false; partitioned?: boolean }", note: l('Secure, HttpOnly and SameSite=Lax by default.', 'Secure, HttpOnly e SameSite=Lax por padrão.') },
       { name: 'RATE_LIMITED_TAG', kind: 'const', sig: "'rate-limited'", note: l('The `rateLimit` tag adds to route meta; tupik audit looks for it on writes.', 'Marca que o rateLimit põe no meta da rota; o tupik audit procura por ela nas escritas.') },
       { name: 'tracing', kind: 'function', sig: '(options: TracingMiddlewareOptions) => MiddlewareHandler', note: l('One OpenTelemetry SERVER span per request: method, route template, status, tenant and an optional salted user.hash. Never the URL, query, body or headers.', 'Um span OpenTelemetry SERVER por requisição: método, modelo da rota, status, tenant e um user.hash opcional com salt. Nunca a URL, a query, o corpo nem os headers.') },
-      { name: 'setTraceAttributes', kind: 'function', sig: '(ctx, attributes: Record<string, unknown>) => void', note: l('Attributes pass the shared redaction and the route data classes.', 'Os atributos passam pela redação compartilhada e pelas classes de dado da rota.') },
+      { name: 'setTraceAttributes', kind: 'function', sig: '(ctx, attributes: Record<string, unknown>) => void', note: l('Attributes pass the shared redaction and the route data classes.', 'Os atributos passam pela redação compartilhada e pelas classes de dados da rota.') },
       { name: 'getTraceparent', kind: 'function', sig: '(ctx) => string | undefined', note: l('W3C traceparent for outgoing calls.', 'traceparent W3C para chamadas de saída.') },
       { name: 'TracingMiddlewareOptions / TraceableRoute', kind: 'type', sig: '{ tracer?; app: { routes }; redact?; principal?: { salt; id? }; parentContext? } · { method; path; schema? }' },
     ],
@@ -103,7 +103,7 @@ export const apiMiddlewarePackages: readonly ApiPackage[] = [
       { name: 'StorageEntryOptions / MemoryStorageOptions', kind: 'type', sig: '{ ttlMs?: number } · { now?: () => number }' },
       { name: 'ErrorDetail / LogLevel / LogRecord / LogSink / Logger / LoggerOptions / RedactOptions', kind: 'type', note: l('See the Infra guide.', 'Veja o guia de Infra.') },
       { name: 'SpanLike / TracerLike / TracingOptions / RuntimeTracer', kind: 'type', note: l('See the Infra guide.', 'Veja o guia de Infra.') },
-      { name: 'parseTraceparent / formatTraceparent', kind: 'function', sig: '(header) => SpanContextLike | undefined · (context) => string | undefined', note: l('W3C trace context; an invalid header gives undefined.', 'Contexto de trace W3C; header inválido dá undefined.') },
+      { name: 'parseTraceparent / formatTraceparent', kind: 'function', sig: '(header) => SpanContextLike | undefined · (context) => string | undefined', note: l('W3C trace context; an invalid header gives undefined.', 'Contexto de trace W3C; um header inválido resulta em undefined.') },
       { name: 'createAttributeRedactor', kind: 'function', sig: '(options?: AttributeRedactorOptions) => (attributes) => Record<string, AttributeValue>', note: l('Span attributes through the redaction; sensitive paths become [redacted], nested objects flatten to dotted keys.', 'Atributos de span pela redação; caminhos sensíveis viram [redacted], objetos aninhados viram chaves com ponto.') },
       { name: 'AttributeRedactorOptions / AttributeValue / SpanContextLike / SpanOptionsLike / SpanStartOptions', kind: 'type', sig: '{ sensitive?: string[]; redact?; ... } · string | number | boolean | readonly (string | number | boolean)[] · { traceId; spanId; traceFlags }' },
     ],
@@ -113,7 +113,7 @@ export const apiMiddlewarePackages: readonly ApiPackage[] = [
     id: 'env',
     purpose: l(
       'Validated environment: variables, secrets and Workers bindings declared once; a missing value stops the app at startup.',
-      'Ambiente validado: variáveis, segredos e bindings do Workers declarados uma vez; valor faltando para o app na subida.',
+      'Ambiente validado: variáveis, segredos e bindings do Workers, declarados uma vez; um valor ausente impede o app de subir.',
     ),
     exports: [
       { name: 'defineEnv', kind: 'function', sig: '(shape: EnvShape) => EnvDefinition', note: l('parse(source?) throws EnvError; safeParse(source?) returns { ok, env | error }. Reads process.env, Bun.env or Deno.env by default.', 'parse(source?) lança EnvError; safeParse(source?) devolve { ok, env | error }. Lê process.env, Bun.env ou Deno.env por padrão.') },

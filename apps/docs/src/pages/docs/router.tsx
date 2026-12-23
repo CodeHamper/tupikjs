@@ -98,7 +98,7 @@ export default defineFrameworkDocPage({
           <>
             Segmentos <code>:nome</code> capturam um segmento inteiro; <code>state.param('id')</code> devolve o valor
             decodificado e <code>state.params()</code> monta o objeto completo. Nomes duplicados ou conflitantes na
-            mesma posição geram erro no <code>insert</code>.
+            mesma posição fazem o <code>insert</code> lançar um erro.
           </>
         }
       />

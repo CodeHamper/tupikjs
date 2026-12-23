@@ -18,7 +18,7 @@ export const themeGuide: ContentGuide = {
       ),
       p(
         'To let the person choose, keep both values in the component that renders <code>ThemeProvider</code> and pass them to a screen like this one:',
-        'Para a pessoa escolher, guarde os dois valores no componente que renderiza o <code>ThemeProvider</code> e passe para uma tela como esta:',
+        'Para deixar a pessoa escolher, guarde os dois valores no componente que renderiza o <code>ThemeProvider</code> e passe-os a uma tela como esta:',
       ),
       snippet('Appearance.tsx'),
       p(
@@ -30,12 +30,12 @@ export const themeGuide: ContentGuide = {
       l('Your own brand', 'Sua própria marca'),
       p(
         '<code>colors</code> replaces only the colours you name, in each scheme. The rest comes from the preset in <code>brand</code>.',
-        '<code>colors</code> troca só as cores que você citar, em cada tema. O resto vem da marca definida em <code>brand</code>.',
+        '<code>colors</code> troca só as cores que você citar, em cada esquema. O resto vem da marca definida em <code>brand</code>.',
       ),
       snippet('BrandTheme.tsx'),
       note(
         'The tests of the package measure the contrast of the six presets, in light and dark. With colours of your own, measure it yourself: 4.5:1 for text and 3:1 for the outline of controls.',
-        'Os testes do pacote medem o contraste das seis marcas prontas, no claro e no escuro. Com cores suas, meça você: 4.5:1 para texto e 3:1 para o contorno dos controles.',
+        'Os testes do pacote medem o contraste das seis marcas prontas, no claro e no escuro. Com cores próprias, faça a medição: 4.5:1 para texto e 3:1 para o contorno dos controles.',
       ),
     ),
     section(
@@ -54,7 +54,7 @@ export const themeGuide: ContentGuide = {
       l('Semantic colours', 'Cores semânticas'),
       p(
         'A colour is named after its job, so the same style works in light, dark and in every brand. Use a background with its pair:',
-        'A cor leva o nome do papel que cumpre, então o mesmo estilo funciona no claro, no escuro e em toda marca. Use cada fundo com o seu par:',
+        'A cor recebe o nome da função que tem, então o mesmo estilo funciona no claro, no escuro e em todas as marcas. Use cada fundo com o par dele:',
       ),
       table(
         l('Colour pairs of the theme', 'Pares de cores do tema'),
@@ -64,7 +64,7 @@ export const themeGuide: ContentGuide = {
           ['<code>surface</code>', '<code>fg</code>, <code>fgMuted</code>, <code>fgSubtle</code>', l('Cards, sheets and fields.', 'Cartões, folhas e campos.')],
           ['<code>primary</code>', '<code>onPrimary</code>', l('The main action.', 'A ação principal.')],
           ['<code>primarySoft</code>', '<code>primarySoftFg</code>', l('A quiet highlight in the brand colour.', 'Um destaque discreto na cor da marca.')],
-          ['<code>danger</code>', '<code>onDanger</code>', l('An action that cannot be undone.', 'Uma ação sem volta.')],
+          ['<code>danger</code>', '<code>onDanger</code>', l('An action that cannot be undone.', 'Uma ação que não pode ser desfeita.')],
           [
             '<code>successSoft</code>, <code>warningSoft</code>, <code>dangerSoft</code>, <code>infoSoft</code>',
             '<code>successFg</code>, <code>warningFg</code>, <code>dangerFg</code>, <code>infoFg</code>',
@@ -96,7 +96,7 @@ export const themeGuide: ContentGuide = {
       l('Same values as the web', 'Os mesmos valores da web'),
       p(
         'The tokens are generated from <code>packages/ui/ui.config.mjs</code>, the file that also builds the CSS of <code>@tupik/ui</code>. Colours become hex, and 1 rem becomes 16 dp. A test of the package fails when the two are out of step.',
-        'Os tokens são gerados de <code>packages/ui/ui.config.mjs</code>, o arquivo que também gera o CSS do <code>@tupik/ui</code>. As cores viram hex, e 1 rem vira 16 dp. Um teste do pacote falha quando os dois se desencontram.',
+        'Os tokens são gerados a partir de <code>packages/ui/ui.config.mjs</code>, o arquivo que também gera o CSS do <code>@tupik/ui</code>. As cores saem em hex, e 1 rem vira 16 dp. Um teste do pacote falha quando os dois deixam de coincidir.',
       ),
       p(
         'They are also plain data, with no React, for a config file or a chart:',
@@ -108,7 +108,7 @@ export const themeGuide: ContentGuide = {
       l('Fonts and language', 'Fontes e idioma'),
       p(
         'The default is the font of the system. Load a family in the app and pass its name: <code>fonts={{ sans: \'Archivo\', mono: \'IBM Plex Mono\' }}</code>. <code>display</code> sets the titles, and uses <code>sans</code> when it is missing.',
-        'O padrão é a fonte do sistema. Carregue uma família no app e passe o nome dela: <code>fonts={{ sans: \'Archivo\', mono: \'IBM Plex Mono\' }}</code>. <code>display</code> define os títulos, e usa a <code>sans</code> quando falta.',
+        'O padrão é a fonte do sistema. Carregue uma família no app e passe o nome dela: <code>fonts={{ sans: \'Archivo\', mono: \'IBM Plex Mono\' }}</code>. <code>display</code> define os títulos e, sem ela, usa a <code>sans</code>.',
       ),
       p(
         'The components write a few texts by themselves, such as “Close” and “Choose a date”. English is the default and Brazilian Portuguese is included:',
@@ -117,7 +117,7 @@ export const themeGuide: ContentGuide = {
       snippet('PortugueseTheme.tsx'),
       p(
         'For another language, pass your own <code>messages</code>. What you leave out stays in English.',
-        'Para outro idioma, passe as suas <code>messages</code>. O que faltar fica em inglês.',
+        'Para outro idioma, passe as suas <code>messages</code>. O que não for traduzido fica em inglês.',
       ),
     ),
   ],
@@ -128,7 +128,7 @@ export const iconsGuide: ContentGuide = {
   slug: 'ui-native/icons',
   lead: l(
     'The 277 icons of Tupik UI in the components, and what the app shows when you leave them out.',
-    'Os 277 ícones do Tupik UI nos componentes, e o que o app mostra quando você fica sem eles.',
+    'Os 277 ícones do Tupik UI nos componentes, e o que o app mostra quando eles não estão instalados.',
   ),
   sections: [
     section(
@@ -147,7 +147,7 @@ export const iconsGuide: ContentGuide = {
       l('Use an icon', 'Usar um ícone'),
       p(
         '<code>Button</code>, <code>Input</code>, <code>Tabs</code>, <code>ListItem</code>, <code>Badge</code>, <code>Select</code>, <code>CommandPalette</code> and <code>EmptyState</code> take the name of an icon. Use <code>Icon</code> for the other places.',
-        '<code>Button</code>, <code>Input</code>, <code>Tabs</code>, <code>ListItem</code>, <code>Badge</code>, <code>Select</code>, <code>CommandPalette</code> e <code>EmptyState</code> recebem o nome de um ícone. Use o <code>Icon</code> nos outros lugares.',
+        '<code>Button</code>, <code>Input</code>, <code>Tabs</code>, <code>ListItem</code>, <code>Badge</code>, <code>Select</code>, <code>CommandPalette</code> e <code>EmptyState</code> recebem o nome de um ícone. Use o <code>Icon</code> nos demais lugares.',
       ),
       snippet('IconSamples.tsx'),
       list(
@@ -243,8 +243,8 @@ export const motionGuide: ContentGuide = {
     section(
       l('Something you press', 'Algo que se toca'),
       p(
-        '<code>usePressScale</code> gives your control the feedback of <code>Button</code>. The handlers go on the <code>Pressable</code>, and the style on an <code>Animated.View</code> inside it, so the touch area keeps its size.',
-        'O <code>usePressScale</code> dá ao seu controle a resposta do <code>Button</code>. Os handlers vão no <code>Pressable</code>, e o estilo num <code>Animated.View</code> dentro dele, para a área de toque não encolher.',
+        '<code>usePressScale</code> gives your control the same press feedback as <code>Button</code>. The handlers go on the <code>Pressable</code>, and the style on an <code>Animated.View</code> inside it, so the touch area keeps its size.',
+        'O <code>usePressScale</code> dá ao seu controle o mesmo feedback de toque do <code>Button</code>. Os handlers vão no <code>Pressable</code>, e o estilo num <code>Animated.View</code> dentro dele, para a área de toque não encolher.',
       ),
       snippet('PhotoButton.tsx'),
       p(

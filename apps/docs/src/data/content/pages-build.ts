@@ -14,7 +14,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
     p(
       'With <code>dev: true</code> (or <code>overlay: true</code>), every page shows a small panel: its access rule, who may post its form, the props it received with their data class and the fields the cut removed.',
-      'Com <code>dev: true</code> (ou <code>overlay: true</code>), cada página mostra um painel pequeno: a regra de acesso, quem pode enviar o formulário, as props recebidas com a classe de dado e os campos que o corte tirou.',
+      'Com <code>dev: true</code> (ou <code>overlay: true</code>), cada página mostra um painel pequeno: a regra de acesso, quem pode enviar o formulário, as props recebidas com a classe de cada dado e os campos que o schema removeu.',
     ),
   ),
   section(
@@ -38,7 +38,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
       ),
       l(
         'With a <code>_404</code> page, the build also writes <code>404.html</code> by requesting an unknown path and accepting only a 404 HTML answer.',
-        'Com uma página <code>_404</code>, o build também grava <code>404.html</code> pedindo um caminho desconhecido e aceitando só uma resposta 404 HTML.',
+        'Com uma página <code>_404</code>, o build também grava <code>404.html</code>: ele pede um caminho desconhecido e só aceita uma resposta 404 em HTML.',
       ),
       l(
         '<code>StaticFile</code> has <code>path</code>, <code>file</code>, <code>body</code> and <code>contentType</code>; <code>body</code> is a string for HTML and bytes for other files.',
@@ -47,7 +47,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
     p(
       '<code>htmlFiles: \'file\'</code> writes <code>/about</code> to <code>about.html</code> instead of <code>about/index.html</code> (the default <code>\'directory\'</code>). It needs <code>trailingSlash: \'never\'</code>, and <code>withStatic</code> serves either layout. Two pages that would write the same file fail the build with both paths named.',
-      '<code>htmlFiles: \'file\'</code> grava <code>/about</code> em <code>about.html</code> no lugar de <code>about/index.html</code> (o padrão <code>\'directory\'</code>). Pede <code>trailingSlash: \'never\'</code>, e o <code>withStatic</code> serve os dois formatos. Duas páginas que gravariam o mesmo arquivo falham o build com os dois caminhos no erro.',
+      '<code>htmlFiles: \'file\'</code> grava <code>/about</code> em <code>about.html</code> no lugar de <code>about/index.html</code> (o padrão <code>\'directory\'</code>). Exige <code>trailingSlash: \'never\'</code>, e o <code>withStatic</code> serve os dois formatos. Se duas páginas gravarem o mesmo arquivo, o build falha e o erro mostra os dois caminhos.',
     ),
   ),
   section(
@@ -81,7 +81,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     list(
       l(
         'The app adds the headers to every response it renders: pages, error pages, form posts, redirects and the speculation rules file. A header a page sets itself is kept.',
-        'O app coloca os cabeçalhos em toda resposta que renderiza: páginas, páginas de erro, envios de formulário, redirecionamentos e o arquivo de speculation rules. Um cabeçalho que a página define por conta própria é mantido.',
+        'O app inclui os cabeçalhos em toda resposta que renderiza: páginas, páginas de erro, envios de formulário, redirecionamentos e o arquivo de speculation rules. Um cabeçalho que a página define por conta própria é mantido.',
       ),
       l(
         'The static build writes <code>_headers</code> in <code>dist/client</code> with one <code>/*</code> block, read by Cloudflare Pages, Workers Assets and Netlify. It replaces a <code>_headers</code> copied from <code>public/</code>.',
@@ -89,7 +89,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
       ),
       l(
         'Names must be HTTP tokens and values may not contain line breaks: <code>createPages</code> throws, so a value cannot inject a header.',
-        'Os nomes precisam ser tokens HTTP e os valores não podem ter quebra de linha: o <code>createPages</code> gera erro, então um valor não injeta cabeçalho.',
+        'Os nomes precisam ser tokens HTTP e os valores não podem ter quebra de linha: o <code>createPages</code> lança um erro, então um valor não injeta cabeçalho.',
       ),
     ),
   ),
@@ -105,11 +105,11 @@ export const pagesBuildSections: readonly GuideSection[] = [
         ['<code>target</code>', '—', '<code>node</code>', l('<code>node</code> or <code>workers</code> for the server build, or <code>static</code> (0.6.0) for a site with no server: the build fails listing the pages without <code>prerender</code>, and <code>dist/client</code> is the whole site.', '<code>node</code> ou <code>workers</code> no build do servidor, ou <code>static</code> (0.6.0) para um site sem servidor: o build falha listando as páginas sem <code>prerender</code>, e <code>dist/client</code> é o site inteiro.')],
         ['<code>prerender</code>', '—', l('on, except for <code>workers</code> (0.6.0; before, on for <code>node</code> only)', 'ligado, menos no <code>workers</code> (0.6.0; antes, só no <code>node</code>)'), l('Write <code>prerender</code> pages, <code>staticPaths</code> files and <code>404.html</code> after the build.', 'Grava páginas com <code>prerender</code>, arquivos de <code>staticPaths</code> e <code>404.html</code> depois do build.')],
         ['<code>prerenderConcurrency</code>', '0.5.0', '<code>1</code>', l('How many pages the prerender renders at once; each file is written as soon as it is rendered.', 'Quantas páginas o prerender renderiza ao mesmo tempo; cada arquivo é gravado assim que fica pronto.')],
-        ['<code>renderMemo</code>', '0.5.0', '<code>true</code>', l('In dev, keep the HTML of every content file that did not change, so editing one file does not render the whole collection. Never used by a build.', 'No dev, guarda o HTML de cada arquivo de conteúdo que não mudou, para editar um arquivo não renderizar a coleção inteira. Um build nunca usa.')],
+        ['<code>renderMemo</code>', '0.5.0', '<code>true</code>', l('In dev, keep the HTML of every content file that did not change, so editing one file does not render the whole collection. Never used by a build.', 'No dev, guarda o HTML de cada arquivo de conteúdo que não mudou, para que editar um arquivo não renderize a coleção inteira. Um build nunca usa.')],
         ['<code>reactCompat</code>', '0.5.0', '<code>false</code>', l('Resolve <code>react</code>, <code>react-dom</code> and the React JSX runtimes to <code>preact/compat</code>.', 'Resolve <code>react</code>, <code>react-dom</code> e os runtimes JSX do React para <code>preact/compat</code>.')],
         ['<code>routeTypes</code>', '0.5.0', '<code>false</code>', l('Write <code>src/tupik-routes.d.ts</code> with the routes of the page files, so <code>href</code> only takes a route that exists.', 'Grava <code>src/tupik-routes.d.ts</code> com as rotas dos arquivos de página, para o <code>href</code> só aceitar uma rota que existe.')],
         ['<code>audit</code>', '0.6.0', '—', l('Every build that prerenders writes the audit manifest <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> fails when a <code>pii</code> or <code>health</code> field reaches an island.', 'Todo build que pré-renderiza grava o manifesto de auditoria <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> falha quando um campo <code>pii</code> ou <code>health</code> chega a uma ilha.')],
-        ['<code>budgets</code>', '0.6.0', l('no limit', 'sem limite'), l('<code>{ html, css, js }</code> in bytes: fail the build when a prerendered page is over a budget. The bytes of every route are printed either way.', '<code>{ html, css, js }</code> em bytes: falha o build quando uma página pré-renderizada passa de um limite. Os bytes de cada rota são impressos de qualquer jeito.')],
+        ['<code>budgets</code>', '0.6.0', l('no limit', 'sem limite'), l('<code>{ html, css, js }</code> in bytes: fail the build when a prerendered page is over a budget. The bytes of every route are printed either way.', '<code>{ html, css, js }</code> em bytes: falha o build quando uma página pré-renderizada passa de um limite. Os bytes de cada rota são sempre impressos.')],
         ['<code>checkLinks</code>', '0.7.0', '<code>false</code>', l('Fail the build, before any page is written, when an internal link or anchor of a prerendered page has no target.', 'Falha o build, antes de gravar qualquer página, quando um link interno ou âncora de uma página pré-renderizada não tem destino.')],
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
@@ -155,7 +155,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
       ),
       l(
         '<code>cache</code> is the page <code>cache</code> in seconds, listed only when the page sends it: a page that is not <code>access: \'public\'</code> sends no <code>Cache-Control</code> and has no <code>cache</code> key.',
-        '<code>cache</code> é o <code>cache</code> da página em segundos, listado só quando a página o envia: a página que não é <code>access: \'public\'</code> não manda <code>Cache-Control</code> e fica sem a chave <code>cache</code>.',
+        '<code>cache</code> é a duração do <code>cache</code> da página, em segundos, e aparece só quando a página a envia: a página que não é <code>access: \'public\'</code> não envia <code>Cache-Control</code> e fica sem a chave <code>cache</code>.',
       ),
       l(
         '<code>bytes</code> is the weight on disk, not compressed: for each of <code>html</code>, <code>css</code> and <code>js</code>, the largest page of the route, the same numbers as the table the build prints and <code>budgets</code> checks.',
@@ -179,7 +179,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     l('Incremental builds', 'Build incremental'),
     p(
       'Off by default: every build renders every page. With <code>tupikPages({ incremental: true })</code> the build keeps the pages of the last one and reuses those that declare a key that did not change, without running their loader:',
-      'Desligado por padrão: todo build renderiza todas as páginas. Com <code>tupikPages({ incremental: true })</code> o build guarda as páginas do anterior e reaproveita as que declaram uma chave que não mudou, sem rodar o loader delas:',
+      'Desligado por padrão: todo build renderiza todas as páginas. Com <code>tupikPages({ incremental: true })</code> o build guarda as páginas do build anterior e reaproveita as que declaram uma chave que não mudou, sem rodar o loader delas:',
     ),
     code(
       `export default definePage({
@@ -200,7 +200,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     list(
       l(
         'It declares <code>prerenderKey</code> (a string, or a function of the parameter set) and the key is the one of the last build. A page without a key always renders; a path is never reused for its address alone.',
-        'Ela declara <code>prerenderKey</code> (uma string, ou uma função do conjunto de parâmetros) e a chave é a do último build. Página sem chave sempre renderiza; um caminho nunca é reaproveitado só pelo endereço.',
+        'Ela declara <code>prerenderKey</code> (uma string, ou uma função do conjunto de parâmetros) e a chave é a do último build. Uma página sem chave é sempre renderizada; um caminho nunca é reaproveitado só pelo endereço.',
       ),
       l(
         'The fingerprint of the build is the same: every file of the server bundle, the client manifest, the lock file, the version of <code>@tupik/pages</code>, the Node.js version and the base path.',
@@ -222,7 +222,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
       ),
       l(
         'A dependency that changed without a change to the lock file is not seen. Delete the cache folder to render everything.',
-        'Dependência que mudou sem mudar o lock file não é percebida. Apague a pasta de cache para renderizar tudo.',
+        'Uma dependência que muda sem alterar o lock file não é percebida. Apague a pasta de cache para renderizar tudo.',
       ),
       l(
         'Always produced again: <code>staticPaths</code> files, <code>404.html</code>, <code>_redirects</code>, <code>_headers</code>, <code>sitemap.xml</code> and the llms files. A reused page goes through <code>checkLinks</code>, <code>budgets</code>, the route report and <code>preloadIslands</code> with the same bytes as a rendered one.',
@@ -238,7 +238,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
       ),
       l(
         'A cache that is missing, damaged or from another fingerprint is ignored with one log line and the build renders everything. A build that fails keeps the cache of the last one that passed.',
-        'Cache ausente, danificado ou de outra impressão digital é ignorado com uma linha de log e o build renderiza tudo. O build que falha mantém o cache do último que passou.',
+        'Um cache ausente, danificado ou de outra impressão digital é ignorado, com uma linha no log, e o build renderiza tudo. Um build que falha mantém o cache do último que passou.',
       ),
     ),
   ),
@@ -252,7 +252,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
     p(
       'A fully static site builds with the <code>node</code> target and publishes only <code>dist/client</code>. Cloudflare Pages has no <code>html_handling</code> setting and serves <code>about.html</code> at <code>/about</code>, so pair it with <code>htmlFiles: \'file\'</code>.',
-      'Um site todo estático gera com o target <code>node</code> e publica só o <code>dist/client</code>. O Cloudflare Pages não tem a opção <code>html_handling</code> e serve <code>about.html</code> em <code>/about</code>, então combine com <code>htmlFiles: \'file\'</code>.',
+      'Um site totalmente estático gera com o target <code>node</code> e publica só o <code>dist/client</code>. O Cloudflare Pages não tem a opção <code>html_handling</code> e serve <code>about.html</code> em <code>/about</code>, então combine com <code>htmlFiles: \'file\'</code>.',
     ),
     p(
       'On Cloudflare Workers, build with <code>tupikPages({ target: \'workers\' })</code> and let Workers Assets serve the client:',
@@ -300,23 +300,23 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
     list(
       l(
         'On the server, read the environment at startup (<code>definition.parse()</code> on Node.js and Bun) or per request (<code>withEnv</code> and <code>ctx.runtime.env</code> on Workers), never through <code>import.meta.env</code>.',
-        'No servidor, leia o ambiente na partida (<code>definition.parse()</code> no Node.js e no Bun) ou por requisição (<code>withEnv</code> e <code>ctx.runtime.env</code> no Workers), nunca por <code>import.meta.env</code>.',
+        'No servidor, leia o ambiente na inicialização (<code>definition.parse()</code> no Node.js e no Bun) ou por requisição (<code>withEnv</code> e <code>ctx.runtime.env</code> no Workers), nunca por <code>import.meta.env</code>.',
       ),
       l(
         'In the browser, a page rendered per request passes the values as props from its loader to its islands. A prerendered page is one HTML file for every environment, so its islands fetch <code>/config.json</code> once and share the promise.',
-        'No navegador, a página renderizada por requisição passa os valores como props do loader para as ilhas. A página pré-renderizada é um arquivo HTML só para todos os ambientes, então as ilhas dela buscam <code>/config.json</code> uma vez e compartilham a promise.',
+        'No navegador, a página renderizada por requisição passa os valores como props do loader para as ilhas. A página pré-renderizada é um arquivo HTML para todos os ambientes, então as ilhas dela buscam <code>/config.json</code> uma vez e compartilham a promise.',
       ),
       l(
         '<a href="/docs/env/"><code>publicEnv</code></a> copies only the names listed and refuses a <code>secret()</code>, a binding and an undeclared name. What it returns is public: anyone can open <code>/config.json</code>. A publishable key belongs there; a token that grants anything does not.',
-        'O <a href="/docs/env/"><code>publicEnv</code></a> copia só os nomes listados e recusa um <code>secret()</code>, um binding e um nome não declarado. O que ele devolve é público: qualquer um abre <code>/config.json</code>. Uma chave publicável cabe ali; um token que dá acesso a algo, não.',
+        'O <a href="/docs/env/"><code>publicEnv</code></a> copia só os nomes listados e recusa um <code>secret()</code>, um binding e um nome não declarado. O que ele devolve é público: qualquer um abre <code>/config.json</code>. Uma chave publicável cabe ali; um token que concede algum acesso, não.',
       ),
       l(
         '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> and <code>BASE_URL</code> describe the build itself and stay. Search the source for any other <code>import.meta.env.</code> before promoting: each one is a value frozen at build time.',
-        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> e <code>BASE_URL</code> descrevem o próprio build e ficam. Procure qualquer outro <code>import.meta.env.</code> no código antes de promover: cada um é um valor congelado no build.',
+        '<code>import.meta.env.DEV</code>, <code>PROD</code>, <code>MODE</code> e <code>BASE_URL</code> descrevem o próprio build e podem ficar. Procure qualquer outro <code>import.meta.env.</code> no código antes de promover: cada um é um valor congelado no build.',
       ),
       l(
         'What a prerendered page shows is frozen too: an absolute URL in the HTML (<code>sitemap.origin</code>, a canonical link, <code>hreflang</code>, an Open Graph image) is the one of the build. Give staging the public origin of production and keep it out of search engines at the host, render those pages per request, or accept one build per environment for them.',
-        'O que a página pré-renderizada mostra também fica congelado: uma URL absoluta no HTML (<code>sitemap.origin</code>, um link canônico, <code>hreflang</code>, uma imagem Open Graph) é a do build. Dê ao staging a origem pública de produção e deixe-o fora dos buscadores no host, renderize essas páginas por requisição, ou aceite um build por ambiente para elas.',
+        'O que a página pré-renderizada mostra também fica congelado: uma URL absoluta no HTML (<code>sitemap.origin</code>, um link canônico, <code>hreflang</code>, uma imagem Open Graph) é a do build. Dê ao staging a origem pública de produção e impeça que os buscadores o indexem no host, renderize essas páginas por requisição, ou aceite um build por ambiente para elas.',
       ),
       l(
         'With <code>target: \'static\'</code> there is no server to answer <code>/config.json</code>: serve that one file from the host, written by the deploy of each environment, or keep one build per environment.',
@@ -327,7 +327,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
   section(
     l('Limits', 'Limites'),
     list(
-      l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre como módulos Tupik ao lado.'),
+      l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre-as como módulos Tupik ao lado.'),
       l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
       l('View transitions work between full page loads; there is no client-side router.', 'As transições funcionam entre carregamentos de página inteiros; não há roteador no cliente.'),
       l(
@@ -342,7 +342,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
   ),
   section(
     l('Versioning and stability', 'Versões e estabilidade'),
-    p('<code>@tupik/pages</code> is 0.x. Within it:', 'O <code>@tupik/pages</code> está na 0.x. Nela:'),
+    p('<code>@tupik/pages</code> is 0.x. Within it:', 'O <code>@tupik/pages</code> está na 0.x. Nessa fase:'),
     list(
       l(
         'A minor release (0.2 to 0.3) may change behaviour and types, and may remove what an earlier minor announced.',
@@ -351,7 +351,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
       l('A patch release (0.2.1 to 0.2.2) never breaks a documented API.', 'Uma versão patch (0.2.1 para 0.2.2) nunca quebra uma API documentada.'),
       l(
         'A removal is announced one minor ahead, in the CHANGELOG, and the next minor removes it.',
-        'Uma remoção é anunciada uma minor antes, no CHANGELOG, e a minor seguinte remove.',
+        'Uma remoção é anunciada no CHANGELOG uma minor antes de acontecer.',
       ),
       l(
         'Version 1.0 comes when <code>createPages</code>, <code>definePage</code> and <code>defineCollection</code> are stable; from then on their options and return types change only in a major release.',

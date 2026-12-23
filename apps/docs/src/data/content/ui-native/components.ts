@@ -40,9 +40,9 @@ export const componentsGuide: ContentGuide = {
       components(
         'Components for actions and navigation',
         'Componentes de ação e navegação',
-        component('Button', 'Any action. Use one <code>primary</code> per area, and <code>danger</code> for what cannot be undone.', 'Qualquer ação. Use um <code>primary</code> por área, e <code>danger</code> para o que não tem volta.', ['label', 'onPress', 'variant', 'icon', 'loading', 'disabled']),
+        component('Button', 'Any action. Use one <code>primary</code> per area, and <code>danger</code> for what cannot be undone.', 'Qualquer ação. Use um <code>primary</code> por área e <code>danger</code> para o que não pode ser desfeito.', ['label', 'onPress', 'variant', 'icon', 'loading', 'disabled']),
         component('Tabs', 'Views in the same place. <code>segmented</code> also works for two to four short options.', 'Vistas no mesmo lugar. O <code>segmented</code> também serve para duas a quatro opções curtas.', ['label', 'items', 'value', 'onChange', 'variant']),
-        component('Sheet', 'Detail, filters or a short choice over the screen. With <code>dialog</code>, a decision.', 'Detalhe, filtros ou uma escolha curta sobre a tela. Com <code>dialog</code>, uma decisão.', ['open', 'onClose', 'title', 'footer', 'presentation', 'returnFocusRef']),
+        component('Sheet', 'Detail, filters or a short choice over the screen. With <code>dialog</code>, a decision.', 'Detalhes, filtros ou uma escolha curta sobre a tela. Com <code>dialog</code>, serve para uma decisão.', ['open', 'onClose', 'title', 'footer', 'presentation', 'returnFocusRef']),
         component('CommandPalette', 'Search over the pages and actions of an app with many destinations.', 'Busca nas páginas e ações de um app com muitos destinos.', ['open', 'onClose', 'title', 'searchLabel', 'items', 'onSelect']),
       ),
     ),
@@ -56,7 +56,7 @@ export const componentsGuide: ContentGuide = {
         component('DateField', 'A day near today, with limits.', 'Um dia próximo de hoje, com limites.', ['label', 'value', 'onChange', 'min', 'max', 'disabledDays']),
         component('Stepper', 'A small number: quantity, people, nights.', 'Um número pequeno: quantidade, pessoas, noites.', ['label', 'value', 'onChange', 'min', 'max', 'step']),
         component('Checkbox', 'Something to accept or include, sent with the form.', 'Algo para aceitar ou incluir, enviado com o formulário.', ['label', 'checked', 'onChange', 'error']),
-        component('Switch', 'A setting that takes effect at once.', 'Um ajuste que vale na hora.', ['label', 'value', 'onChange', 'description']),
+        component('Switch', 'A setting that takes effect at once.', 'Um ajuste que tem efeito imediato.', ['label', 'value', 'onChange', 'description']),
         component('Field', 'Label, hint and error around a control of your own.', 'Rótulo, dica e erro em volta de um controle seu.', ['label', 'hint', 'error', 'children']),
       ),
       p(
@@ -72,14 +72,14 @@ export const componentsGuide: ContentGuide = {
         component('Badge', 'The state of an item, in one or two words.', 'O estado de um item, em uma ou duas palavras.', ['label', 'tone', 'dot', 'icon']),
         component('Alert', 'A message that stays on the screen, with an optional action.', 'Uma mensagem que fica na tela, com ação opcional.', ['title', 'children', 'tone', 'action', 'onDismiss', 'live']),
         component('ToastProvider', 'The region of the short messages. Show one with <code>useToast()</code>.', 'A região das mensagens curtas. Mostre uma com <code>useToast()</code>.', ['children']),
-        component('EmptyState', 'An empty list, a search with no result or a load that failed.', 'Uma lista vazia, uma busca sem resultado ou uma carga que falhou.', ['title', 'description', 'icon', 'tone', 'action']),
+        component('EmptyState', 'An empty list, a search with no result or a load that failed.', 'Uma lista vazia, uma busca sem resultados ou um carregamento que falhou.', ['title', 'description', 'icon', 'tone', 'action']),
         component('Skeleton', 'A wait for content whose shape you know.', 'A espera por um conteúdo de forma conhecida.', ['lines', 'height', 'width', 'radius']),
         component('Loading', 'A wait with no known shape.', 'Uma espera sem forma conhecida.', ['label', 'inline']),
-        component('ProgressBar', 'Progress with a known length, such as an upload.', 'Avanço com tamanho conhecido, como um envio de arquivo.', ['label', 'value', 'max', 'valueText']),
+        component('ProgressBar', 'Progress with a known length, such as an upload.', 'Progresso com tamanho conhecido, como o envio de um arquivo.', ['label', 'value', 'max', 'valueText']),
       ),
       p(
         'A toast is for the result of an action. It stays five seconds, or until the person closes it when it has an <code>action</code>, such as “Undo”. An error the person has to fix goes in an <code>Alert</code> or in the <code>error</code> of the field.',
-        'O aviso é para o resultado de uma ação. Ele fica cinco segundos, ou até a pessoa fechar quando tem uma <code>action</code>, como “Desfazer”. Um erro que a pessoa precisa corrigir vai num <code>Alert</code> ou no <code>error</code> do campo.',
+        'O aviso é para o resultado de uma ação. Ele some em cinco segundos, ou só quando a pessoa fecha, se tiver uma <code>action</code>, como “Desfazer”. Um erro que a pessoa precisa corrigir vai num <code>Alert</code> ou no <code>error</code> do campo.',
       ),
     ),
     section(
@@ -88,10 +88,10 @@ export const componentsGuide: ContentGuide = {
         l('Hooks of @tupik/ui-native', 'Hooks do @tupik/ui-native'),
         [l('Hook', 'Hook'), l('What it gives you', 'O que devolve')],
         [
-          ['<code>useTheme()</code>', l('The theme on screen: colours, spacing, motion, insets and locale.', 'O tema em uso: cores, espaços, movimento, áreas seguras e idioma.')],
+          ['<code>useTheme()</code>', l('The theme on screen: colours, spacing, motion, insets and locale.', 'O tema em uso: cores, espaçamentos, movimento, áreas seguras e idioma.')],
           ['<code>useToast()</code>', l('<code>show(options)</code>, which returns an id, and <code>dismiss(id)</code>.', '<code>show(options)</code>, que devolve um id, e <code>dismiss(id)</code>.')],
           ['<code>usePresence(visible)</code>', l('Entrance and exit of something that comes and goes.', 'Entrada e saída de algo que vai e vem.')],
-          ['<code>usePressScale()</code>', l('The press feedback of <code>Button</code>, for a control of your own.', 'A resposta ao toque do <code>Button</code>, para um controle seu.')],
+          ['<code>usePressScale()</code>', l('The press feedback of <code>Button</code>, for a control of your own.', 'O feedback de toque do <code>Button</code>, para um controle seu.')],
           ['<code>useReduceMotion()</code>', l('Whether the system asks for less motion.', 'Se o sistema pede menos movimento.')],
         ],
       ),
@@ -104,7 +104,7 @@ export const componentsGuide: ContentGuide = {
       l('Example: a list with its states', 'Exemplo: uma lista com seus estados'),
       p(
         'Waiting, failed, empty and ready each have their own component. The row is one button, so what the <code>Badge</code> says also goes in its <code>accessibilityLabel</code>.',
-        'Esperando, falhou, vazia e pronta têm cada uma o seu componente. A linha é um botão só, então o que o <code>Badge</code> diz também entra no <code>accessibilityLabel</code> dela.',
+        'Cada estado tem o seu componente: espera, falha, vazia e pronta. A linha é um botão só, então o que o <code>Badge</code> diz também vai no <code>accessibilityLabel</code> dela.',
       ),
       snippet('OrdersScreen.tsx'),
     ),
@@ -112,7 +112,7 @@ export const componentsGuide: ContentGuide = {
       l('Example: confirm a decision', 'Exemplo: confirmar uma decisão'),
       p(
         'The dialog says what will be lost, and only its button is <code>danger</code>. With <code>returnFocusRef</code>, the screen reader goes back to the button that opened it.',
-        'O diálogo diz o que será perdido, e só o botão dele é <code>danger</code>. Com o <code>returnFocusRef</code>, o leitor de tela volta ao botão que abriu o diálogo.',
+        'O diálogo diz o que será perdido, e só o botão de confirmação é <code>danger</code>. Com o <code>returnFocusRef</code>, o leitor de tela volta ao botão que abriu o diálogo.',
       ),
       snippet('CancelOrder.tsx'),
       list(

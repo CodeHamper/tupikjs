@@ -131,7 +131,7 @@ export default defineFrameworkDocPage({
         pt={
           <>
             O padrão é 3.1.0. Com <code>openapiVersion: '3.2.0'</code>, uma rota que responde{' '}
-            <code>text/event-stream</code> tem cada evento descrito em <code>itemSchema</code>, com as classes de dado.
+            <code>text/event-stream</code> tem cada evento descrito em <code>itemSchema</code>, com as classes de dados.
             O resto do documento é igual nas duas versões.
           </>
         }
@@ -151,8 +151,8 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Standard Schema não expõe estrutura, então a conversão para JSON Schema é plugável. Sem conversor, o gerador
-            usa a propriedade <code>jsonSchema</code> do schema e lança erro, com o nome da rota, quando ela falta (Zod,
-            Valibot); <code>onMissingConverter: 'warn'</code> só avisa e emite <code>{'{}'}</code>.
+            usa a propriedade <code>jsonSchema</code> do schema e lança um erro, com o nome da rota, se ela não existir
+            (é o caso de Zod e Valibot); <code>onMissingConverter: 'warn'</code> só avisa e emite <code>{'{}'}</code>.
           </>
         }
       />
@@ -177,7 +177,7 @@ export default defineFrameworkDocPage({
         }
         pt={
           <>
-            Cada operação tira o security do <code>access</code> da rota: <code>[]</code> em rota pública, o esquema
+            Cada operação deriva o campo security do <code>access</code> da rota: <code>[]</code> em rota pública, o esquema
             quando exige principal, <code>[{'{'}{'}'}, {'{'} bearer: [] {'}'}]</code> com{' '}
             <code>auth: 'optional'</code>. O esquema é o <code>securityScheme</code>, ou a única entrada de{' '}
             <code>securitySchemes</code>. As operações também ganham <code>x-access</code> (<code>public</code>,{' '}

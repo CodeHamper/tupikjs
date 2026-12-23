@@ -19,7 +19,7 @@ export function CloudflareSections() {
         pt={
           <>
             <code>createEdgeWorker(app)</code> exporta <code>{'{ fetch(request, env, ctx) }'}</code>. Os bindings chegam
-            aos handlers em <code>ctx.runtime</code>; <code>getEnv&lt;Env&gt;(ctx)</code> dá acesso tipado e lança erro
+            aos handlers em <code>ctx.runtime</code>; <code>getEnv&lt;Env&gt;(ctx)</code> dá acesso tipado e lança um erro
             se o runtime não forneceu <code>env</code>.
           </>
         }
@@ -59,7 +59,7 @@ export function CloudflareSections() {
         }
         pt={
           <>
-            <code>createEdgeWorker&lt;Env&gt;(app, {'{ scheduled, queue, email }'})</code> soma os outros eventos do
+            <code>createEdgeWorker&lt;Env&gt;(app, {'{ scheduled, queue, email }'})</code> adiciona os outros eventos do
             Worker ao <code>fetch</code>. Só os handlers passados são exportados, então a Cloudflare nunca vê um evento
             que o Worker não trata. Cada um recebe o <code>env</code> tipado e o contexto de execução.
           </>
@@ -105,7 +105,7 @@ export function CloudflareSections() {
         }
         pt={
           <>
-            Três recursos da plataforma cortam mais latência do que qualquer microajuste por requisição. O primeiro é o
+            Três recursos da plataforma reduzem a latência mais do que qualquer microajuste por requisição. O primeiro é o
             cache na borda: o{' '}
             <a href="/docs/middleware/edge-cache/">
               <code>edgeCache</code>
@@ -130,7 +130,7 @@ export function CloudflareSections() {
         pt={
           <>
             Réplicas de leitura do D1: com a replicação ligada no banco (painel, D1, Settings), as consultas rodam numa
-            réplica próxima só pela Sessions API. Guarde o bookmark entre requisições para o usuário ler pelo menos o
+            réplica próxima só pela Sessions API. Guarde o bookmark entre requisições para que o usuário veja pelo menos o
             que escreveu; use <code>withSession('first-primary')</code> para escritas e para leituras que precisam do
             dado mais novo.
           </>

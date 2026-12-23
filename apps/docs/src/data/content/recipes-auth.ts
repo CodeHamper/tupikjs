@@ -27,7 +27,7 @@ const sessionCsrf: ContentGuide = {
         ),
         l(
           '<code>createApp({ authenticate })</code> reads the session and returns the principal. <code>access</code> does the rest: 401 without login, 403 for a denied policy, 404 for someone else\'s record.',
-          '<code>createApp({ authenticate })</code> lê a sessão e devolve o principal. O <code>access</code> faz o resto: 401 sem login, 403 para política negada, 404 para registro de outro.',
+          '<code>createApp({ authenticate })</code> lê a sessão e devolve o principal. O <code>access</code> faz o resto: 401 sem login, 403 quando a política nega o acesso, 404 para o registro de outro usuário.',
         ),
       ),
     ),
@@ -43,7 +43,7 @@ const sessionCsrf: ContentGuide = {
       l('Browser', 'Navegador'),
       p(
         'The CSRF cookie is not HttpOnly on purpose: the page reads it and sends it back in <code>x-csrf-token</code>. Safe methods (GET, HEAD, OPTIONS) issue or refresh the cookie. Unsafe methods need the header to match the cookie and the signature to match the session.',
-        'O cookie CSRF não é HttpOnly, de propósito: a página o lê e devolve em <code>x-csrf-token</code>. Métodos seguros (GET, HEAD, OPTIONS) emitem ou renovam o cookie. Métodos inseguros exigem que o header bata com o cookie e que a assinatura bata com a sessão.',
+        'O cookie CSRF não é HttpOnly, de propósito: a página o lê e o envia de volta no header <code>x-csrf-token</code>. Métodos seguros (GET, HEAD, OPTIONS) emitem ou renovam o cookie. Métodos inseguros exigem que o header coincida com o cookie e que a assinatura coincida com a sessão.',
       ),
       code(sessionClient, 'client.ts'),
       p(
@@ -56,19 +56,19 @@ const sessionCsrf: ContentGuide = {
       list(
         l(
           '<code>403 CSRF_INVALID</code> on login: the page sent no GET before the POST, or sent a token from before the last login.',
-          '<code>403 CSRF_INVALID</code> no login: a página não fez um GET antes do POST, ou mandou o token de antes do último login.',
+          '<code>403 CSRF_INVALID</code> no login: a página não fez um GET antes do POST, ou enviou o token de antes do último login.',
         ),
         l(
           'A request from an <code>Origin</code> outside <code>origins</code> gets 403, even with a valid token.',
-          'Pedido de um <code>Origin</code> fora de <code>origins</code> recebe 403, mesmo com token válido.',
+          'Uma requisição com <code>Origin</code> fora de <code>origins</code> recebe 403, mesmo com token válido.',
         ),
         l(
           '<code>__Host-</code> cookies need HTTPS. On plain <code>http://localhost</code> use <code>cookie: { name, secure: false }</code> in <code>session</code> and <code>cookieName</code> plus <code>secure: false</code> in <code>csrf</code>, only in development.',
-          'Cookies <code>__Host-</code> exigem HTTPS. Em <code>http://localhost</code> puro, use <code>cookie: { name, secure: false }</code> no <code>session</code> e <code>cookieName</code> com <code>secure: false</code> no <code>csrf</code>, só em desenvolvimento.',
+          'Cookies <code>__Host-</code> exigem HTTPS. Em <code>http://localhost</code>, sem HTTPS, use <code>cookie: { name, secure: false }</code> no <code>session</code> e <code>cookieName</code> com <code>secure: false</code> no <code>csrf</code>, só em desenvolvimento.',
         ),
         l(
           'A request that was running when its session was destroyed cannot write it back (memory and D1 stores). With <code>KVSessionStore</code>, logout can take about a minute to reach every location, and a request that started before the logout can still write the session back in that window. Use <code>D1SessionStore</code> when revocation must be immediate.',
-          'Uma requisição que estava rodando quando a sessão foi destruída não consegue regravá-la (lojas de memória e D1). Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais, e uma requisição iniciada antes do logout ainda pode regravar a sessão nessa janela. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
+          'Uma requisição que estava rodando quando a sessão foi destruída não consegue regravá-la (stores de memória e D1). Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais, e uma requisição iniciada antes do logout ainda pode regravar a sessão nessa janela. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
         ),
       ),
     ),
@@ -86,11 +86,11 @@ const multiTenant: ContentGuide = {
       l('Resolve and verify the tenant', 'Resolver e conferir o tenant'),
       p(
         '<a href="/docs/middleware/tenant/"><code>tenant</code></a> reads the id from <code>x-workspace-id</code> (<code>from: \'header\'</code>), from a subdomain (<code>from: \'subdomain\'</code> with <code>baseDomain</code>) or from your function. <code>verify(ctx, id)</code> is mandatory: the factory throws without it. Whatever it returns is the tenant; <code>false</code>, <code>null</code> or <code>undefined</code> answer <code>403 TENANT_FORBIDDEN</code>.',
-        '<a href="/docs/middleware/tenant/"><code>tenant</code></a> lê o id de <code>x-workspace-id</code> (<code>from: \'header\'</code>), de um subdomínio (<code>from: \'subdomain\'</code> com <code>baseDomain</code>) ou da sua função. O <code>verify(ctx, id)</code> é obrigatório: a factory lança erro sem ele. O que ele devolve é o tenant; <code>false</code>, <code>null</code> ou <code>undefined</code> respondem <code>403 TENANT_FORBIDDEN</code>.',
+        '<a href="/docs/middleware/tenant/"><code>tenant</code></a> lê o id de <code>x-workspace-id</code> (<code>from: \'header\'</code>), de um subdomínio (<code>from: \'subdomain\'</code> com <code>baseDomain</code>) ou da sua função. O <code>verify(ctx, id)</code> é obrigatório: a factory lança erro se ele faltar. O que ele devolve é o tenant; <code>false</code>, <code>null</code> ou <code>undefined</code> respondem <code>403 TENANT_FORBIDDEN</code>.',
       ),
       p(
         'Without an id the middleware answers <code>400 TENANT_REQUIRED</code> (unless <code>required: false</code>), and an id outside <code>/^[A-Za-z0-9_-]{1,128}$/</code> answers <code>400 TENANT_INVALID</code>.',
-        'Sem id o middleware responde <code>400 TENANT_REQUIRED</code> (salvo <code>required: false</code>), e um id fora de <code>/^[A-Za-z0-9_-]{1,128}$/</code> responde <code>400 TENANT_INVALID</code>.',
+        'Sem id, o middleware responde <code>400 TENANT_REQUIRED</code> (salvo <code>required: false</code>), e um id fora de <code>/^[A-Za-z0-9_-]{1,128}$/</code> responde <code>400 TENANT_INVALID</code>.',
       ),
     ),
     section(
@@ -114,7 +114,7 @@ const multiTenant: ContentGuide = {
         ),
         l(
           'Caching <code>verify</code> results makes a removed member keep access until the cache expires. Keep the TTL short.',
-          'Guardar em cache o resultado do <code>verify</code> faz um membro removido manter acesso até o cache vencer. Use TTL curto.',
+          'Guardar em cache o resultado do <code>verify</code> faz um membro removido manter acesso até o cache expirar. Use TTL curto.',
         ),
       ),
     ),
@@ -143,7 +143,7 @@ const webhooks: ContentGuide = {
       l('Drop repeated deliveries', 'Descartar entregas repetidas'),
       p(
         'Providers retry. With a <code>store</code>, the delivery id (<code>x-github-delivery</code>, or the event <code>id</code> for Stripe and Asaas) is remembered for <code>dedupeTtlMs</code> (24 h). While the first attempt is still running, a repeat answers <code>503</code> with <code>Retry-After</code>, so the provider retries later. After a success, a repeat answers <code>200 { duplicate: true }</code> without running the handler. If the handler throws or answers 4xx or 5xx, the id is released so the next retry runs. A crashed attempt is released after <code>pendingTtlMs</code> (5 min).',
-        'Os provedores tentam de novo. Com um <code>store</code>, o id da entrega (<code>x-github-delivery</code>, ou o <code>id</code> do evento no Stripe e no Asaas) fica guardado por <code>dedupeTtlMs</code> (24 h). A repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Enquanto a primeira tentativa ainda roda, uma repetição responde <code>503</code> com <code>Retry-After</code>, para o provedor tentar mais tarde. Depois do sucesso, uma repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Se o handler lançar ou responder 4xx ou 5xx, o id é liberado e a próxima tentativa roda. Uma tentativa que travou é liberada depois de <code>pendingTtlMs</code> (5 min).',
+        'Os provedores tentam de novo. Com um <code>store</code>, o id da entrega (<code>x-github-delivery</code>, ou o <code>id</code> do evento no Stripe e no Asaas) fica guardado por <code>dedupeTtlMs</code> (24 h). Enquanto a primeira tentativa ainda roda, uma repetição responde <code>503</code> com <code>Retry-After</code>, para o provedor tentar mais tarde. Depois do sucesso, uma repetição responde <code>200 { duplicate: true }</code> sem rodar o handler. Se o handler lançar um erro ou responder 4xx ou 5xx, o id é liberado e a próxima tentativa roda. Uma tentativa que travou é liberada depois de <code>pendingTtlMs</code> (5 min).',
       ),
     ),
     section(

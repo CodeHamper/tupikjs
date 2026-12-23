@@ -47,7 +47,7 @@ export default defineFrameworkDocPage({
         pt={
           <>
             <code>createMemoryStorage(options?: MemoryStorageOptions): Storage</code> é um armazenamento chave/valor em
-            memória com TTL por entrada. Entradas expiradas são lidas como <code>undefined</code> e removidas no acesso.{' '}
+            memória com TTL por entrada. Entradas expiradas são lidas como <code>undefined</code> e removidas quando são acessadas.{' '}
             <code>namespaced(storage, prefix)</code> grava as chaves como <code>prefix + ':' + key</code>, e o{' '}
             <code>clear()</code> dele limpa só aquele namespace.
           </>
@@ -93,7 +93,7 @@ export default defineFrameworkDocPage({
             <code>createLogger(options?: LoggerOptions): Logger</code> escreve um objeto JSON por chamada no sink (padrão{' '}
             <code>console.log</code>). Registros abaixo de <code>level</code> (padrão <code>info</code>) são ignorados. Os
             campos são mesclados nesta ordem: <code>base</code>, depois os bindings de <code>child</code>, depois os
-            campos da chamada, e os campos da chamada vencem. <code>level</code>, <code>time</code> e <code>msg</code>{' '}
+            campos da chamada, e os campos da chamada têm prioridade. <code>level</code>, <code>time</code> e <code>msg</code>{' '}
             não podem ser sobrescritos.
           </>
         }
@@ -126,7 +126,7 @@ export default defineFrameworkDocPage({
             <code>cf-connecting-ip</code>, <code>x-forwarded-for</code>, <code>x-real-ip</code>) são mascarados, salvo{' '}
             <code>maskIp: false</code>. Valores <code>Error</code> mantêm <code>name</code> e <code>message</code> (
             <code>errorDetail: 'name'</code> tira a mensagem; <code>'stack'</code> inclui a stack, só fora de produção). O
-            logger nunca lança: falha do sink ou do relógio é ignorada, e campos que não serializam viram{' '}
+            logger nunca lança: falha do sink ou do relógio é ignorada, e campos que não podem ser serializados viram{' '}
             <code>logError: 'unserializable fields'</code>.
           </>
         }
@@ -157,7 +157,7 @@ export default defineFrameworkDocPage({
             <code>enabled</code> é <code>false</code> e <code>span()</code> ainda roda a função com um span no-op. Com
             tracer, o span termina no sucesso e no erro; no erro ele registra a exceção, marca o status de erro (código
             2) e relança o mesmo erro. Com <code>errorDetail: 'name'</code>, só o <code>error.type</code> vai para o
-            trace, nunca a mensagem. Para um span por requisição com as classes de dado da rota, use o middleware{' '}
+            trace, nunca a mensagem. Para um span por requisição que respeita as classes de dados da rota, use o middleware{' '}
             <a href="/docs/middleware/tracing/">
               <code>tracing</code>
             </a>

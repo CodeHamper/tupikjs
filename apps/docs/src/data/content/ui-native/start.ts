@@ -14,7 +14,7 @@ export const startGuide: ContentGuide = {
       l('What the package has', 'O que vem no pacote'),
       p(
         '<code>@tupik/ui-native</code> has 25 React Native components, a typed theme and hooks for styles and motion. Colours, spacing, radius and type come from the same file as the CSS of <a href="/ui/">Tupik UI</a>, so the site and the app of a product share one design.',
-        'O <code>@tupik/ui-native</code> tem 25 componentes React Native, um tema tipado e hooks para estilo e movimento. Cores, espaços, raios e tipografia vêm do mesmo arquivo que o CSS do <a href="/ui/">Tupik UI</a>, então o site e o app de um produto dividem um só design.',
+        'O <code>@tupik/ui-native</code> tem 25 componentes React Native, um tema tipado e hooks para estilo e movimento. Cores, espaçamentos, raios e tipografia vêm do mesmo arquivo que o CSS do <a href="/ui/">Tupik UI</a>, então o site e o app de um produto usam o mesmo design.',
       ),
       p(
         'It is a separate package from <code>@tupik/ui</code>: there are no CSS classes here, and every option is a typed prop.',
@@ -22,7 +22,7 @@ export const startGuide: ContentGuide = {
       ),
       note(
         'The package is in <code>0.x</code>: a minor release may change its API. Read <a href="/docs/ui-native/accessibility/">what has not been tried on a device yet</a> before you ship with it.',
-        'O pacote está na <code>0.x</code>: um minor pode mudar a API. Leia <a href="/docs/ui-native/accessibility/">o que ainda não foi testado num aparelho</a> antes de publicar um app com ele.',
+        'O pacote está na <code>0.x</code>: uma versão minor pode mudar a API. Leia <a href="/docs/ui-native/accessibility/">o que ainda não foi testado num aparelho</a> antes de publicar um app com ele.',
       ),
     ),
     section(
@@ -59,7 +59,7 @@ export const startGuide: ContentGuide = {
         ),
         l(
           '<code>react-native-safe-area-context</code> measures the status bar and the home indicator. The theme takes its value, or the value of any other safe-area library.',
-          'O <code>react-native-safe-area-context</code> mede a barra de status e a barra de início. O tema recebe o valor dele ou de qualquer outra biblioteca de área segura.',
+          'O <code>react-native-safe-area-context</code> mede a barra de status e a barra de início. O tema usa os valores dele, ou os de qualquer outra biblioteca de área segura.',
         ),
       ),
     ),
@@ -71,7 +71,7 @@ export const startGuide: ContentGuide = {
       ),
       p(
         '<code>pod-install</code> is for the two libraries with native code, on iOS. Build the app again after it.',
-        'O <code>pod-install</code> é para as duas bibliotecas com código nativo, no iOS. Compile o app de novo depois dele.',
+        'O <code>pod-install</code> é para as duas bibliotecas com código nativo, no iOS. Depois, compile o app de novo.',
       ),
     ),
     section(
@@ -88,7 +88,7 @@ export const startGuide: ContentGuide = {
           [
             '<code>scheme</code>',
             "<code>'auto'</code>",
-            l('<code>light</code>, <code>dark</code> or <code>auto</code>, which follows the system live.', '<code>light</code>, <code>dark</code> ou <code>auto</code>, que segue o sistema na hora.'),
+            l('<code>light</code>, <code>dark</code> or <code>auto</code>, which follows the system live.', '<code>light</code>, <code>dark</code> ou <code>auto</code>, que acompanha o sistema em tempo real.'),
           ],
           [
             '<code>brand</code>',
@@ -98,7 +98,7 @@ export const startGuide: ContentGuide = {
           [
             '<code>colors</code>',
             '',
-            l('Colours of your own brand, for each scheme.', 'Cores da sua própria marca, para cada tema.'),
+            l('Colours of your own brand, for each scheme.', 'Cores da sua própria marca, para cada esquema.'),
           ],
           [
             '<code>insets</code>',
@@ -136,7 +136,7 @@ export const startGuide: ContentGuide = {
       l('Write the first screen', 'Escrever a primeira tela'),
       p(
         '<code>Screen</code> takes care of the background, the safe area, the scroll and the keyboard. What goes in <code>footer</code> stays at the bottom.',
-        'O <code>Screen</code> cuida do fundo, da área segura, da rolagem e do teclado. O que vai no <code>footer</code> fica preso embaixo.',
+        'O <code>Screen</code> cuida do fundo, da área segura, da rolagem e do teclado. O que fica no <code>footer</code> permanece fixo na parte de baixo.',
       ),
       snippet('InviteScreen.tsx'),
       p(
@@ -154,7 +154,7 @@ export const startGuide: ContentGuide = {
       list(
         l(
           'One <code>Screen</code> per screen. Set <code>safeTop</code> only where there is no header above it.',
-          'Um <code>Screen</code> por tela. Ligue <code>safeTop</code> só onde não há cabeçalho acima.',
+          'Um <code>Screen</code> por tela. Ative <code>safeTop</code> só onde não houver cabeçalho acima.',
         ),
         l(
           'With a <code>FlatList</code>, set <code>scroll={false}</code>: the list scrolls by itself.',
@@ -166,7 +166,7 @@ export const startGuide: ContentGuide = {
         ),
         l(
           'The content stops growing at 640 dp and is centred on a tablet. Change it with <code>maxWidth</code>.',
-          'O conteúdo para de crescer em 640 dp e fica centralizado no tablet. Mude com <code>maxWidth</code>.',
+          'O conteúdo para de crescer em 640 dp e, num tablet, fica centralizado. Mude o limite com <code>maxWidth</code>.',
         ),
       ),
       p(
@@ -187,7 +187,7 @@ export const startGuide: ContentGuide = {
         ),
         l(
           '<a href="/docs/ui-native/theme/">Theme and brands</a>: colours, spacing and styles of your own.',
-          '<a href="/docs/ui-native/theme/">Tema e marcas</a>: cores, espaços e estilos próprios.',
+          '<a href="/docs/ui-native/theme/">Tema e marcas</a>: cores, espaçamentos e estilos próprios.',
         ),
         l(
           `<a href="${REFERENCE_PATH}">Component reference</a>: every prop, type and default.`,
