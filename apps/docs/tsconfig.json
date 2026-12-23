@@ -8,7 +8,6 @@
     "jsxImportSource": "preact",
     "types": ["@tupik/pages/virtual", "vite/client"],
     "resolveJsonModule": true,
-    "baseUrl": ".",
     "paths": {
       "@site-data/*": ["./src/data/*"],
       "@site-lib/*": ["./src/lib/*"]

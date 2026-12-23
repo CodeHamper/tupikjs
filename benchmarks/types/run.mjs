@@ -11,7 +11,7 @@
 // TUPIK_TYPES_MAX_INSTANTIATIONS (default 0 = disabled; CI sets it so a route
 // union that turns superlinear again fails loudly).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -135,13 +135,17 @@ try {
 
 if (rows.length > 0) {
   console.log(tupikLine(['@tupik/core', '@tupik/client']));
-  console.log(`shape: ${shape}${handler === 'json' ? '' : ` handler: ${handler}`}${client ? '' : ' (app only, no typed client)'}${variant === 'baseline' ? '' : ` [variant: ${variant}]`}`);
+  const title = `shape: ${shape}${handler === 'json' ? '' : ` handler: ${handler}`}${client ? '' : ' (app only, no typed client)'}${variant === 'baseline' ? '' : ` [variant: ${variant}]`}`;
+  console.log(title);
   const header = ['routes', 'check ms', 'total ms', 'instantiations', 'types'];
-  console.log(`| ${header.join(' | ')} |`);
-  console.log(`| ${header.map(() => '---:').join(' | ')} |`);
-  for (const row of rows) {
-    console.log(`| ${row.routes} | ${row.checkMs} | ${row.totalMs} | ${row.instantiations} | ${row.types} |`);
-  }
+  const table = [
+    header,
+    header.map(() => '---:'),
+    ...rows.map((row) => [row.routes, row.checkMs, row.totalMs, row.instantiations, row.types]),
+  ].map((cells) => `| ${cells.join(' | ')} |`).join('\n');
+  console.log(table);
+  // On GitHub Actions the table also goes to the page of the run, so the cost of two commits can be compared there.
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Typed-app cost, ${title}\n\n${table}\n\n`);
 }
 
 if (failed) process.exit(1);

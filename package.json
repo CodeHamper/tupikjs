@@ -23,6 +23,8 @@
     "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening",
     "test:changeset-gate": "node --test scripts/changeset-gate.test.mjs",
     "test:releases": "node --test .github/scripts/github-releases.test.mjs",
+    "test:workflows": "node --test .github/scripts/workflows.test.mjs",
+    "test:typecheck-native": "node --test scripts/typecheck-native.test.mjs",
     "test:skill": "vitest run --config skills/vitest.config.ts",
     "llms": "node scripts/build-llms.mjs",
     "llms:check": "node scripts/build-llms.mjs --check",

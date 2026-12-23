@@ -73,6 +73,8 @@ jobs:
         run: node scripts/templates/smoke-table.mjs --check && pnpm test:smoke
       - name: GitHub release script self-test
         run: pnpm test:releases
+      - name: Workflow actions are pinned by commit
+        run: pnpm test:workflows
       # The generator builds create-tupik, so this check compares against the CLI source in this commit.
       - name: Templates are up to date
         run: pnpm templates:check
@@ -158,6 +160,34 @@ jobs:
       # Unit tests of the fixture generator and of the instantiation guard (they spawn run.mjs).
       - name: Benchmark fixture tests
         run: pnpm test:types-fixture
+
+  types-native:
+    # The workspace on the native TypeScript compiler, next to the one of the repository: same diagnostics, and the times
+    # of both in the job summary. The gate is still `pnpm typecheck`. Not a required check on branch protection.
+    name: types-native
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # The packages and the site typecheck against the dist d.ts of the other packages.
+      - run: pnpm exec turbo run build --filter="./packages/*"
+      # Outside the workspace: a second `typescript` in it would compete for the `tsc` command.
+      - run: npm install --prefix "$RUNNER_TEMP/ts-native" --no-audit --no-fund typescript@7.1.2
+      - name: Comparison self-test
+        run: pnpm test:typecheck-native
+      - name: Compare the diagnostics of the two compilers
+        run: node scripts/typecheck-native.mjs "$RUNNER_TEMP/ts-native/node_modules/typescript/bin/tsc"
 
   contract:
     # Route contract: tupik-contract --fail-on-breaking --fail-on-weakening against contract/baseline.json.
