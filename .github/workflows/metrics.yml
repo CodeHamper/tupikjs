@@ -6,7 +6,7 @@ on:
     - cron: '20 0 * * *'
   workflow_dispatch:
 
-# Only triggers a Cloudflare Pages rebuild. The build fetches the npm downloads itself (apps/docs/scripts/prebuild-downloads.mjs),
+# Only triggers a Cloudflare Pages rebuild. The build fetches the npm downloads itself (apps/docs/scripts/downloads-plugin.mjs),
 # so nothing is committed and no write permission is needed.
 permissions:
   contents: read

@@ -2,7 +2,7 @@
 /**
  * Coleta os downloads diários dos pacotes públicos no npm e grava
  * src/data/downloads.json, lido pelo build estático em /metrics/.
- * Roda antes do `vite build` de produção (apps/docs/scripts/prebuild-downloads.mjs); o arquivo do
+ * Roda no início do `vite build` de produção (downloads-plugin.mjs e prebuild-downloads.mjs); o arquivo do
  * repositório é o ponto de partida e o fallback se o npm não responder.
  *
  * O npm limita uma consulta de range a 18 meses, então a série completa
@@ -366,7 +366,7 @@ export async function main(argv = process.argv.slice(2)) {
   await writeDownloads(options.out, data);
   const total = data.packages.reduce((sum, pkg) => sum + pkg.total, 0);
   process.stdout.write(
-    `Wrote ${data.packages.length} packages through ${through} (${total.toLocaleString('en-US')} downloads) to ${options.out}\n`,
+    `Wrote ${data.packages.length} packages through ${data.through} (${total.toLocaleString('en-US')} downloads) to ${options.out}\n`,
   );
   return 0;
 }
