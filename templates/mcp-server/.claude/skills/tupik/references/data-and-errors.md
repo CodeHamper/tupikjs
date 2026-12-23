@@ -27,9 +27,9 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
 
 | Class | Meaning | Effect |
 | --- | --- | --- |
-| `pii` | personal data (name, e-mail, phone, address, document numbers) | listed by `tupik audit` and `tupik data-map`; error if the route is public; masked in traces; removed by `@tupik/mcp` unless released |
+| `pii` | personal data (name, e-mail, phone, address, document numbers) | **sent** when the response schema declares it; listed by `tupik audit` and `tupik data-map`; error if the route is public; masked in traces; removed by `@tupik/mcp` unless released |
 | `health` | health data (LGPD art. 11, GDPR art. 9) | same as `pii`; the fuzzer flags it when served to a non-owner |
-| `secret` | hashes, tokens, keys | never leaves the API: removed from every response (with `dev: true`, returning one throws) |
+| `secret` | hashes, tokens, keys | removed from returned objects and `ctx.json` (with `dev: true`, returning one throws); **not** from a hand-built response |
 
 ## Response shaping
 
@@ -41,6 +41,10 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
   `dev: true` warns, and `tupik audit` reports `response-not-shaped`.
 - `'validate'`: also runs the schema on the response (synchronous schemas only) and sends its output.
 - `'off'`: sends what the handler returned (secret fields are still removed).
+
+Shaping covers objects the handler returns and `ctx.json`. `new Response`, `Response.json`, `ctx.text`, `ctx.html`,
+`ctx.stream`, a returned string and the `details` of an `HttpError` are sent as they are, `secret` fields included:
+build those from named fields (`{ id: row.id }`), never from a row.
 
 ```ts compile
 import { classify, createApp, createModule } from '@tupik/core';

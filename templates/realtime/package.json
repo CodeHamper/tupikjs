@@ -12,10 +12,10 @@
     "audit": "tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts",
     "routes": "tsx node_modules/@tupik/openapi/bin/tupik.mjs routes ./src/app.ts",
     "request": "tsx node_modules/@tupik/openapi/bin/tupik.mjs request ./src/app.ts",
-    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking",
+    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening",
     "fuzz": "tsx node_modules/@tupik/testing/bin/tupik-fuzz.mjs ./src/app.ts --seed 1",
     "lint": "tupik-lint .",
-    "check": "tsc --noEmit && vitest run && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking"
+    "check": "tsc --noEmit && vitest run && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit ./src/app.ts && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check ./src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening"
   },
   "engines": {
     "node": ">=22.12"

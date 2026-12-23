@@ -18,7 +18,7 @@ that true. Code that breaks them may still compile; it is still wrong.
   (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
-  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. A request refused
+  handler, shaping of returned objects and `ctx.json` (undeclared and `secret` fields cut), `onSend` hooks. A request refused
   before the middleware (400, 413, 415) has no CORS, log or rate-limit hit; `createApp({ middlewareFirst: true })`
   runs app middleware first (`ctx.body` is then not read yet in it). Middleware that
   needs the caller (rate limit or idempotency per user, tenant membership) uses `await ctx.getPrincipal()`:
@@ -40,8 +40,10 @@ that true. Code that breaks them may still compile; it is still wrong.
    read `ctx.req.json()` by hand.
 5. **Declare the response and classify sensitive fields.** `schema.response[status]` plus
    `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })`. Undeclared fields
-   are cut; `secret` fields never leave the API. The classes live on the fields: `s.array(schema)`,
-   a spread of `schema.entries` and nesting keep them (as do `.extend()` and `.pick()` in Zod).
+   and `secret` fields are cut from what the handler returns and from `ctx.json`, and only there: `new Response`,
+   `Response.json`, `ctx.text`, `ctx.html` and `ctx.stream` send everything, so never pass them a row. `pii` and
+   `health` fields are sent. The classes live on the fields: `s.array(schema)`, a spread of `schema.entries` and
+   nesting keep them (as do `.extend()` and `.pick()` in Zod).
 6. **Errors come from the catalog.** Declare codes once with `defineErrors`, list them in the route
    `errors` and raise them with `return ctx.fail('CODE')`. Do not build error JSON by hand.
 7. **Rate limit writes and sign-in.** `rateLimit({ windowMs, limit, trust })` with `trust: 'cloudflare'` or
@@ -51,6 +53,10 @@ that true. Code that breaks them may still compile; it is still wrong.
 9. **Never log request bodies, headers, tokens or classified fields.** Log an allow-list of fields or use the
    redacting loggers (`logger()` from `@tupik/middleware`, `createLogger` from `@tupik/infra`).
 10. **Passwords use `@tupik/password`** (Argon2id). Never SHA-256, never a homemade hash.
+11. **Never weaken a rule to make a check pass.** Unless the person asked for that exact change, do not loosen `access`,
+    remove or lower a data class, drop a schema or a rate limit, delete or skip a security test, add `acceptAudit` or
+    a lint suppression, or write `contract/baseline.json` again. If you cannot fix the cause, say which check is still
+    failing and why.
 
 ## Minimal app
 
@@ -149,6 +155,10 @@ Run these and fix every finding before calling the change done:
 5. The access tests from `generateAccessTests(app, { principals, fixtures })` run in the test suite and pass,
    and every new `owner` route has a fixture.
 6. Every new route has `access`, input schemas, a response schema, and classified `pii`/`health`/`secret` fields.
+7. `tupik contract check <app module> --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening` passes
+   (in a create-tupik project: `npm run contract`). A `WEAKENED` line is a protection that is gone: restore it.
+8. The checks can fail. For a new access rule or security test, break it on purpose (`owner` to `() => true`, a class
+   removed), confirm that a test or the contract check refuses it, then undo. A check that stays green tests nothing.
 
 ## Common AI mistakes
 
@@ -157,6 +167,8 @@ Run these and fix every finding before calling the change done:
 | `access: 'public'` to make a 401 go away | Fix `authenticate` or the test credentials; keep `'authenticated'` or an owner rule |
 | `access: 'authenticated'` on `GET /things/:id` | `access: { owner: (ctx) => ownerOf(ctx.params.id) }` or filter by `ctx.principal.id` |
 | `.use(mw)` after the routes | Middleware covers only routes declared after `.use`; move it up |
+| `owner` changed to `'authenticated'` or `'public'`, or a class removed, to turn a check green | Fix the credentials, the fixture or the `owner` function; the contract check reports the change as `WEAKENED` |
+| `Response.json(row)` or `ctx.text(JSON.stringify(row))` | Return the object or use `ctx.json`: the shaper does not run on a hand-built response |
 | Returning the database row as is | Declare `schema.response`; the shaper cuts fields it does not declare |
 | `ctx.status(409).json({ error: '...' })` | `defineErrors` + `errors: [...]` + `return ctx.fail('CODE')` |
 | `rateLimit({ windowMs, limit })` with no key | Add `trust` (only behind that proxy) or `keyGenerator` |
