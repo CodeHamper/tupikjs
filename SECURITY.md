@@ -4,7 +4,7 @@ Tupik exists to make APIs harder to get wrong, so security reports get priority 
 
 ## Supported versions
 
-Tupik has three version lines (see [CHANGELOG.md](CHANGELOG.md)). Security fixes are released as a patch on the latest
+Tupik has four version lines (see [CHANGELOG.md](CHANGELOG.md)). Security fixes are released as a patch on the latest
 minor of a line; older minors are not patched separately, so upgrade to the latest minor to receive them.
 
 | Line | Packages | Supported |
@@ -12,6 +12,7 @@ minor of a line; older minors are not patched separately, so upgrade to the late
 | `1.x` (core) | the 17 packages `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` and `create-tupik`; they share one version | latest `1.x` minor |
 | `0.x` (`@tupik/pages`) | `@tupik/pages`, its own line | latest `0.x` minor |
 | `0.x` (UI) | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and `@tupik/ui-blocks`; they share one version | latest `0.x` minor |
+| `0.x` (`@tupik/ui-native`) | `@tupik/ui-native`, its own line | latest `0.x` minor |
 | `0.x` (core, before 1.0.0) | the core packages at `0.2.x` and earlier | no |
 | unreleased `main` | | best effort |
 

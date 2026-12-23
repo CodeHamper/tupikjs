@@ -9,11 +9,11 @@
 
 Tupik is a TypeScript web framework that is secure by construction: every route declares who may call it, validates its input and classifies the sensitive data it handles, so an API does not leak data by omission, even when the code is written by an AI assistant.
 
-Tupik is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The public API follows semver: see the [changelog](CHANGELOG.md).
+Tupik is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The core packages are stable (`1.x`, semver); `@tupik/pages`, the `@tupik/ui` packages and `@tupik/ui-native` are in `0.x`, where a minor release may change the API. See the [changelog](CHANGELOG.md) for the current versions and the [support policy](https://tupik.org/docs/support/) for the rules.
 
 ## Install
 
-Start a new project:
+Tupik is ESM only and needs Node.js 22.12 or later, Bun or Cloudflare Workers. Start a new project:
 
 ```bash
 npm create tupik@latest my-api
@@ -39,7 +39,8 @@ to fail the build or the startup instead of depending on review.
 - **Data classes.** Fields marked `pii`, `health` or `secret` are tracked by the audit and the data map,
   masked in traces, and `secret` fields never leave the API. Undeclared response fields are cut.
 - **Typed error catalog.** Errors are declared once and raised with `ctx.fail`; clients get the union of codes.
-- **Proof in CI.** `tupik audit`, `tupik fuzz`, `tupik-lint` and generated access tests check what types cannot.
+- **Proof in CI.** `tupik scan` (route audit, lint and data checks in one command), `tupik fuzz` and generated access tests
+  check what types cannot.
 - **Ready for coding agents.** An [Agent Skill](skills/tupik/SKILL.md), `llms.txt` and an `AGENTS.md` in every
   new project teach assistants the rules.
 
@@ -94,7 +95,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/node`](packages/node), [`@tupik/bun`](packages/bun), [`@tupik/edge`](packages/edge), [`@tupik/uws`](packages/uws) | Runtime drivers (`@tupik/uws`: the uWebSockets.js server, about 40% more requests per second than `@tupik/node` on a validated JSON POST in 1.12.0) |
 | [`@tupik/hono`](packages/hono) | Mount a Tupik app inside Hono, one route at a time |
 | [`@tupik/client`](packages/client) | Typed client inferred from the app, SSE and WebSocket |
-| [`@tupik/openapi`](packages/openapi) | OpenAPI 3.1, `tupik audit`, data map, contract checks |
+| [`@tupik/openapi`](packages/openapi) | OpenAPI 3.1, `tupik audit`, `tupik scan`, data map, contract checks |
 | [`@tupik/testing`](packages/testing) | In-process tests, generated access tests, `tupik fuzz` |
 | [`@tupik/lint`](packages/lint) | `tupik-lint`: BOLA, raw rows, logged request data, hard-coded secrets |
 | [`@tupik/env`](packages/env) | Environment and Cloudflare bindings validated at startup |
@@ -110,17 +111,30 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 
 [`@tupik/pages`](packages/pages) builds server-rendered pages on the same routes as the API: each page is a `GET` route
 with a required `access`, and its loader output is cut to the page's declared props. [`@tupik/ui`](packages/ui) is the
-stylesheet and component set the pages use; the four `@tupik/ui-*` packages add motion, charts, icons and blocks, each
-loaded only when a page uses it. Both are in `0.x`, so a minor release may change their API; their changelogs list every
-change. Start a site with `pnpm create tupik@latest my-site -- --template pages --theme docs` (themes: `landing`, `blog`,
-`docs`, `dashboard`). The [templates](templates/README.md) show each theme; a template without a public demo is run
-locally with `npm install` and `npm run dev`.
+stylesheet and component set the pages use; `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and
+`@tupik/ui-blocks` add motion, charts, icons and blocks, each loaded only when a page uses it. For React Native and Expo
+there is [`@tupik/ui-native`](packages/ui-native), with the same tokens and themes.
+
+Start a site (themes: `landing`, `blog`, `docs`, `dashboard`):
+
+```bash
+npm create tupik@latest my-site -- --template pages --theme docs
+# or, without the extra `--`
+pnpm create tupik@latest my-site --template pages --theme docs
+```
+
+The [templates](templates/README.md) show each theme and link to its demo when it has one; run the others locally with
+`npm install` and `npm run dev`.
 
 - Pages: [`packages/pages`](packages/pages), docs at [tupik.org/docs/pages](https://tupik.org/docs/pages/)
 - UI: [`packages/ui`](packages/ui), docs at [tupik.org/ui](https://tupik.org/ui/)
+- UI for React Native: [`packages/ui-native`](packages/ui-native), docs at [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/)
 
-Runtimes: Node.js 22.12 or later, Bun and Cloudflare Workers are tested. Other fetch-based runtimes may work
-through `@tupik/edge` but are not supported yet.
+## Runtimes
+
+Node.js 22.12 or later, Bun and Cloudflare Workers are supported and tested in CI. Deno and Fastly Compute are compatible
+through [`@tupik/edge`](packages/edge), checked by hand and not in CI. Other fetch-based runtimes may work, but no release
+checks them. The [support page](https://tupik.org/docs/support/) has the level of each one.
 
 ## Learn more
 
