@@ -1,22 +1,22 @@
 import { definePage } from '@tupik/pages';
-import { BENCHMARK, BENCHMARK_RESULTS } from '@site-data/benchmark-results';
+import { BENCHMARK } from '@site-data/benchmark-results';
 import { l, type Localized } from '@site-data/i18n';
 import { REPO_URL } from '@site-data/site';
+import { BuildSection, HttpSection, RouterSection, VerdictSection } from '../components/benchmarks/sections.js';
+import { CodeBlock } from '../components/shell/CodeBlock.js';
 import { T } from '../components/shell/T.js';
 import { pageHead } from '../lib/head.js';
-import { bilingual } from '../lib/numbers.js';
 
 const README_URL = `${REPO_URL}/tree/main/benchmarks/pages-bench/`;
 
-const BYTE_COLUMNS = [
-  { key: 'html', label: l('HTML', 'HTML') },
-  { key: 'css', label: l('CSS', 'CSS') },
-  { key: 'js', label: l('JS', 'JS') },
-  { key: 'other', label: l('Other', 'Outros') },
-  { key: 'total', label: l('Total', 'Total') },
-] as const;
-
-const BUILD_LABELS: readonly Localized[] = [l('Build 1 (cold)', 'Build 1 (frio)'), l('Build 2 (cached)', 'Build 2 (com cache)')];
+/** The sections of the page, in order: the links under the introduction. */
+const SECTIONS: readonly { readonly id: string; readonly label: Localized }[] = [
+  { id: 'build', label: l('Site build', 'Build do site') },
+  { id: 'http', label: l('HTTP', 'HTTP') },
+  { id: 'router', label: l('Router', 'Roteador') },
+  { id: 'method', label: l('Methodology', 'Metodologia') },
+  { id: 'reproduce', label: l('Run it yourself', 'Rode você mesmo') },
+];
 
 const METHOD: readonly Localized[] = [
   l(
@@ -32,8 +32,8 @@ const METHOD: readonly Localized[] = [
     'A instalação das dependências fica fora da medição. O tempo é o relógio de parede do comando de build de cada ferramenta, do início ao fim.',
   ),
   l(
-    'The Tupik packages are built from the repository, not installed from npm. The run records their versions and the commit, shown above the table.',
-    'Os pacotes do Tupik são construídos a partir do repositório, não instalados do npm. A execução registra as versões e o commit, mostrados acima da tabela.',
+    'The Tupik packages are built from the repository, not installed from npm. The run records their versions and the commit, shown above the charts.',
+    'Os pacotes do Tupik são construídos a partir do repositório, não instalados do npm. A execução registra as versões e o commit, mostrados acima dos gráficos.',
   ),
   l(
     'Each tool builds twice. Build 1 is cold, with the output folder and the caches removed. Build 2 removes only the output folder.',
@@ -44,140 +44,96 @@ const METHOD: readonly Localized[] = [
     'Os tempos variam com a carga da máquina, então leia como ordem de grandeza. Os tamanhos são determinísticos: a mesma entrada gera os mesmos bytes.',
   ),
   l(
-    'Sizes are the uncompressed bytes of the folder a static host would serve. On every build, each of the 52 routes is checked for its title and every paragraph.',
-    'Os tamanhos são os bytes sem compressão da pasta que um host estático serviria. A cada build, cada uma das 52 rotas é conferida pelo título e por todos os parágrafos.',
+    `Sizes are the uncompressed bytes of the folder a static host would serve. On every build, each of the ${BENCHMARK.pages} routes is checked for its title and every paragraph.`,
+    `Os tamanhos são os bytes sem compressão da pasta que um host estático serviria. A cada build, cada uma das ${BENCHMARK.pages} rotas é conferida pelo título e por todos os parágrafos.`,
   ),
 ];
 
-const NOTES: readonly Localized[] = [
-  l(
-    'Astro inlines a stylesheet this small into every page, so it reports 0 bytes of CSS and more HTML.',
-    'O Astro embute uma folha de estilo deste tamanho em cada página, por isso mostra 0 bytes de CSS e mais HTML.',
-  ),
-  l(
-    'No page has interactive components. Next.js still ships its runtime (JS) and one RSC payload per page, counted under Other.',
-    'Nenhuma página tem componente interativo. O Next.js ainda envia o runtime (JS) e um payload RSC por página, contado em Outros.',
-  ),
-  l(
-    '`next build` type-checks the project as part of the build; the other two commands do not. Each default is kept.',
-    'O `next build` faz a checagem de tipos como parte do build; os outros dois comandos não. O padrão de cada um é mantido.',
-  ),
+const NOT_MEASURED: readonly Localized[] = [
+  l('Images, islands and client components.', 'Imagens, islands e componentes de cliente.'),
+  l('Data fetching, and incremental rebuilds in development.', 'Busca de dados e rebuilds incrementais em desenvolvimento.'),
+  l('Sites of another size: one small site says little about one with thousands of pages.', 'Sites de outro tamanho: um site pequeno diz pouco sobre um com milhares de páginas.'),
+  l('Tupik against other HTTP frameworks: the HTTP numbers compare only the drivers of Tupik.', 'O Tupik contra outros frameworks HTTP: os números HTTP comparam só os drivers do Tupik.'),
 ];
 
-const TITLE = l(
-  'Tupik benchmarks: build time and output size, measured',
-  'Benchmarks do Tupik: tempo de build e tamanho da saída, medidos',
-);
+const ENVIRONMENT: readonly { readonly term: Localized; readonly value: Localized }[] = [
+  { term: l('Date', 'Data'), value: l(BENCHMARK.date, BENCHMARK.date) },
+  { term: l('Runtime', 'Runtime'), value: l(`Node.js ${BENCHMARK.node}`, `Node.js ${BENCHMARK.node}`) },
+  { term: l('Platform', 'Plataforma'), value: l(BENCHMARK.platform, BENCHMARK.platform) },
+  { term: l('Processor', 'Processador'), value: l(BENCHMARK.cpu, BENCHMARK.cpu) },
+  { term: l('Disk', 'Disco'), value: l(BENCHMARK.disk, BENCHMARK.disk) },
+  { term: l('Other load on the machine', 'Outra carga na máquina'), value: BENCHMARK.load },
+];
+
+const REPRODUCE = `git clone ${REPO_URL}.git
+cd tupikjs
+pnpm install
+pnpm build
+pnpm bench:pages`;
+
+const COMMANDS: readonly { readonly command: string; readonly text: Localized }[] = [
+  { command: 'pnpm bench:pages', text: l('Site build: the three tools, two builds each.', 'Build do site: as três ferramentas, dois builds cada.') },
+  { command: 'pnpm bench:drivers', text: l('HTTP requests per second of each driver.', 'Requisições HTTP por segundo de cada driver.') },
+  { command: 'pnpm bench:ci', text: l('Slowest route kind, with the limit used in CI.', 'Tipo de rota mais lento, com o limite usado no CI.') },
+  { command: 'pnpm bench', text: l('matchInto(), the mixed suite, and Node.js next to bare node:http.', 'matchInto(), a suíte mista e o Node.js ao lado do node:http puro.') },
+];
+
+const TITLE = l('Tupik benchmarks: builds, HTTP and router, measured', 'Benchmarks do Tupik: builds, HTTP e roteador, medidos');
 
 function Benchmarks() {
   return (
     <section class="metrics-page benchmarks-page" aria-labelledby="benchmarks-title">
-      <p class="metrics-page__eyebrow">$ node benchmarks/pages-bench/run.mjs</p>
+      <p class="metrics-page__eyebrow">$ pnpm bench</p>
       <h1 id="benchmarks-title">
         <T en="Benchmarks" pt="Benchmarks" />
       </h1>
       <p class="metrics-page__intro">
         <T
-          en={`The same site, three build tools. ${BENCHMARK.pages} static pages built by Tupik Pages, Astro and Next.js on the same machine, from the same files. How long each build takes and how many bytes it writes.`}
-          pt={`O mesmo site, três ferramentas de build. ${BENCHMARK.pages} páginas estáticas geradas por Tupik Pages, Astro e Next.js na mesma máquina, a partir dos mesmos arquivos. Quanto tempo cada build leva e quantos bytes escreve.`}
+          en="How long Tupik Pages takes to build a site next to Astro and Next.js, how many requests each driver answers, and what a route lookup costs. Every number comes with the version, the commit and the command that produced it."
+          pt="Quanto tempo o Tupik Pages leva para gerar um site ao lado de Astro e Next.js, quantas requisições cada driver responde e quanto custa achar uma rota. Todo número vem com a versão, o commit e o comando que o produziu."
         />
       </p>
-
-      <section class="downloads-panel" aria-labelledby="benchmarks-results-title">
-        <header class="section-head">
-          <h2 id="benchmarks-results-title">
-            <T en="Results" pt="Resultados" />
-          </h2>
-        </header>
-        <p class="benchmarks-tested" data-tupik-tested>
-          <strong>
-            <T en="Tupik tested" pt="Tupik testado" />
-          </strong>
-          {BENCHMARK.tupik.map((item) => (
-            <code key={item.name}>
-              {item.name} {item.version}
-            </code>
-          ))}
-          <a href={`${REPO_URL}/commit/${BENCHMARK.commit}`}>
-            <code>commit {BENCHMARK.commit}</code>
-          </a>
-        </p>
-        <p class="downloads-panel__meta">
-          <T en="Measured on" pt="Medido em" /> <code>{BENCHMARK.date}</code> · Node.js <code>{BENCHMARK.node}</code> ·{' '}
-          <code>{BENCHMARK.platform}</code> ·{' '}
-          <T
-            en="Times in milliseconds, sizes in bytes without compression."
-            pt="Tempos em milissegundos, tamanhos em bytes sem compressão."
-          />
-        </p>
-        <div class="downloads-table-wrap" role="region" aria-labelledby="benchmarks-results-title" tabIndex={0}>
-          <table class="downloads-table benchmarks-table" aria-labelledby="benchmarks-results-title">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <T en="Tool" pt="Ferramenta" />
-                </th>
-                {BUILD_LABELS.map((label) => (
-                  <th scope="col" class="downloads-table__num" key={label.en}>
-                    <T en={label.en} pt={label.pt} />
-                  </th>
-                ))}
-                <th scope="col" class="downloads-table__num">
-                  <T en="Pages" pt="Páginas" />
-                </th>
-                {BYTE_COLUMNS.map((column) => (
-                  <th scope="col" class="downloads-table__num" key={column.key}>
-                    <T en={column.label.en} pt={column.label.pt} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {BENCHMARK_RESULTS.map((result) => (
-                <tr data-tool={result.id} key={result.id}>
-                  <th scope="row">
-                    <span class="benchmarks-table__tool">{result.label}</span>
-                    <span class="benchmarks-table__versions">
-                      {result.versions.map((item) => (
-                        <code key={item.name}>
-                          {item.name} {item.version}
-                        </code>
-                      ))}
-                    </span>
-                  </th>
-                  {result.buildMs.map((ms, run) => (
-                    <td class="downloads-table__num" key={run}>
-                      <T {...bilingual(ms)} />
-                    </td>
-                  ))}
-                  <td class="downloads-table__num">
-                    <T {...bilingual(result.pages)} />
-                  </td>
-                  {BYTE_COLUMNS.map((column) => (
-                    <td class={`downloads-table__num${column.key === 'total' ? ' benchmarks-table__total' : ''}`} key={column.key}>
-                      <T {...bilingual(result.bytes[column.key])} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <ul class="benchmarks-list benchmarks-list--notes">
-          {NOTES.map((note) => (
-            <li key={note.en}>
-              <T en={note.en} pt={note.pt} code />
+      <nav class="bench-jump" aria-label="Sections of this page" data-aria-en="Sections of this page" data-aria-pt="Seções desta página">
+        <ul>
+          {SECTIONS.map((section) => (
+            <li key={section.id}>
+              <a href={`#${section.id}`}>
+                <T en={section.label.en} pt={section.label.pt} />
+              </a>
             </li>
           ))}
         </ul>
-      </section>
+      </nav>
 
-      <section class="downloads-panel" aria-labelledby="benchmarks-method-title">
+      <VerdictSection />
+      <BuildSection />
+      <HttpSection />
+      <RouterSection />
+
+      <section class="downloads-panel" id="method" aria-labelledby="benchmarks-method-title">
         <header class="section-head">
           <h2 id="benchmarks-method-title">
             <T en="Methodology" pt="Metodologia" />
           </h2>
         </header>
+        <p class="bench-lead">
+          <T
+            en="How the site build was measured. The HTTP and router sections state their own conditions."
+            pt="Como o build do site foi medido. As seções de HTTP e do roteador trazem as próprias condições."
+          />
+        </p>
+        <dl class="bench-environment">
+          {ENVIRONMENT.map((entry) => (
+            <div key={entry.term.en}>
+              <dt>
+                <T en={entry.term.en} pt={entry.term.pt} />
+              </dt>
+              <dd>
+                <T en={entry.value.en} pt={entry.value.pt} />
+              </dd>
+            </div>
+          ))}
+        </dl>
         <ul class="benchmarks-list">
           {METHOD.map((item) => (
             <li key={item.en}>
@@ -185,6 +141,39 @@ function Benchmarks() {
             </li>
           ))}
         </ul>
+        <h3 class="bench-subtitle">
+          <T en="What this does not measure" pt="O que isto não mede" />
+        </h3>
+        <ul class="benchmarks-list" data-not-measured>
+          {NOT_MEASURED.map((item) => (
+            <li key={item.en}>
+              <T en={item.en} pt={item.pt} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="downloads-panel" id="reproduce" aria-labelledby="benchmarks-reproduce-title">
+        <header class="section-head">
+          <h2 id="benchmarks-reproduce-title">
+            <T en="Run it yourself" pt="Rode você mesmo" />
+          </h2>
+        </header>
+        <div class="bench-reproduce">
+          <CodeBlock code={REPRODUCE} label="terminal" />
+          <dl class="bench-commands">
+            {COMMANDS.map((entry) => (
+              <div key={entry.command}>
+                <dt>
+                  <code>{entry.command}</code>
+                </dt>
+                <dd>
+                  <T en={entry.text.en} pt={entry.text.pt} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
         <p class="benchmarks-page__readme">
           <T
             en="The fixtures, the runner, the full method and every difference between the tools are in the repository:"
@@ -193,7 +182,7 @@ function Benchmarks() {
           <a href={README_URL}>
             <code>benchmarks/pages-bench/</code>
           </a>
-          . <T en="Run it on your machine and compare." pt="Rode na sua máquina e compare." />
+          . <T en="Use a fast disk: from a mechanical one, most of the time goes to reading node_modules." pt="Use um disco rápido: em um mecânico, a maior parte do tempo vai para ler o node_modules." />
         </p>
       </section>
     </section>
@@ -207,8 +196,8 @@ export default definePage({
   head: pageHead({
     title: TITLE,
     description: l(
-      'The same 52-page site built by Tupik Pages, Astro and Next.js: build times and output bytes, with the method and the fixtures in the repository.',
-      'O mesmo site de 52 páginas gerado por Tupik Pages, Astro e Next.js: tempos de build e bytes de saída, com o método e as fixtures no repositório.',
+      'Build times of one 52-page site on Tupik Pages, Astro and Next.js, plus HTTP and router numbers, with version, commit and method.',
+      'Tempo de build de um site de 52 páginas no Tupik Pages, Astro e Next.js, e números de HTTP e roteador, com versão, commit e método.',
     ),
     path: '/benchmarks/',
   }),

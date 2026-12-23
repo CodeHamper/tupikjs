@@ -1,7 +1,8 @@
 /** Realce de sintaxe mínimo (sem dependências) para os exemplos TS/JSON/HTTP do site. */
 
+// `(?<!:)`: o `//` de uma URL (`https://…`) não abre comentário.
 const TOKEN =
-  /(\/\/[^\n]*)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\b(import|from|export|default|const|let|await|async|return|if|else|new|type|interface|for|of|as|typeof)\b|\b(\d[\d_]*(?:\.\d+)?)\b/g;
+  /((?<!:)\/\/[^\n]*)|('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\b(import|from|export|default|const|let|await|async|return|if|else|new|type|interface|for|of|as|typeof)\b|\b(\d[\d_]*(?:\.\d+)?)\b/g;
 
 const KIND = ['comment', 'string', 'keyword', 'number'] as const;
 

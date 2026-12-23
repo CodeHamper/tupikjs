@@ -89,6 +89,10 @@ export const performanceGuide: ContentGuide = {
     section(
       l('How to measure', 'Como medir'),
       p(
+        'The <a href="/benchmarks/">benchmarks page</a> draws these numbers next to the range of their rounds, and compares the build time of Tupik Pages with other tools.',
+        'A <a href="/benchmarks/">página de benchmarks</a> mostra estes números com a faixa das rodadas e compara o tempo de build do Tupik Pages com outras ferramentas.',
+      ),
+      p(
         'Run them in the repository after <code>pnpm build</code>. Each one prints the Tupik versions and the commit it measured.',
         'Rode no repositório depois do <code>pnpm build</code>. Cada um imprime as versões do Tupik e o commit que mediu.',
       ),

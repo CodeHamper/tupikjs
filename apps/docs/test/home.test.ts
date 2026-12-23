@@ -228,7 +228,7 @@ describe('home sections', () => {
       for (const run of result.buildMs) expect(proof).toContain(`${new Intl.NumberFormat('en-US').format(run)} ms`);
     }
     expect(proof).toContain(BENCHMARK.date);
-    const tested = '@tupik/pages 0.11.0, @tupik/core 1.12.0, @tupik/schema 1.12.0 (commit 2278b99)';
+    const tested = '@tupik/pages 0.12.0, @tupik/core 1.15.0, @tupik/schema 1.15.0 (commit 7a0ed57)';
     expect(proof).toContain(`Tupik tested: ${tested}.`);
     expect(proof).toContain(`Tupik testado: ${tested}.`);
     expect(proof).toContain('read them as an order of magnitude');

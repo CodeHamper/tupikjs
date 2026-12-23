@@ -1,38 +1,260 @@
-/* Página /benchmarks/: reusa o hero, os painéis e a tabela de /metrics/ (metrics.css); aqui só o que é dela. */
+/* Página /benchmarks/: reusa o hero, a grade de números, os painéis e a tabela de /metrics/ (metrics.css); aqui só o
+   que é dela. As barras não têm animação: nada a desligar com prefers-reduced-motion. */
+
+.bench-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bench-jump a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: var(--tk-radius-md);
+  color: var(--tk-fg);
+  font-family: var(--tk-font-mono);
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.bench-jump a:hover,
+.bench-jump a:focus-visible {
+  border-color: var(--tk-primary);
+  background: var(--tk-surface);
+}
+
+.bench-verdict {
+  margin-top: 2.75rem;
+}
+
+.bench-verdict__summary {
+  max-width: 52rem;
+  margin: 0 0 1.8rem;
+  font-size: 1.12rem;
+  line-height: 1.65;
+}
+
+.bench-verdict .metric__value {
+  font-family: var(--tk-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bench-direction {
+  color: var(--tk-fg-muted);
+  font-family: var(--tk-font-mono);
+  font-size: var(--tk-fs-xs);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.bench-lead {
+  max-width: 52rem;
+  color: var(--tk-fg-muted);
+  line-height: 1.7;
+}
 
 .benchmarks-tested {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.3rem 0.9rem;
-  margin: 0.6rem 0 0;
+  margin: 1rem 0 0;
+  font-size: 0.88rem;
 }
 
-.benchmarks-table {
-  min-width: 62rem;
+.bench-note {
+  max-width: 52rem;
+  margin: 1rem 0 0;
+  padding: 0.7rem 0.95rem;
+  border-left: 3px solid var(--tk-warning-500);
+  background: var(--tk-surface);
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
-.benchmarks-table tbody th {
-  white-space: nowrap;
+/* ---------- barras ---------- */
+
+.bench-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1.4rem;
+  margin-top: 1.8rem;
 }
 
-.benchmarks-table__tool {
-  display: block;
-  font-weight: 600;
+.bench-chart {
+  padding: 1.2rem 1.25rem 1.3rem;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface);
 }
 
-.benchmarks-table__versions {
+/* Um gráfico que sobra sozinho na última linha ocupa a linha inteira. */
+.bench-chart:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.bench-chart__title {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15rem 0.75rem;
-  margin-top: 0.2rem;
-  color: var(--tk-fg-muted);
-  font-size: var(--tk-fs-xs);
-  font-weight: 400;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin: 0 0 1.1rem;
+  font-size: 1rem;
 }
 
-.benchmarks-table__total {
+.bench-chart__rows {
+  display: grid;
+  gap: 1.05rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bench-chart__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  font-size: 0.88rem;
+}
+
+.bench-chart__label {
+  color: var(--tk-fg-muted);
+}
+
+.bench-chart__row[data-highlight='true'] .bench-chart__label {
+  color: var(--tk-fg);
   font-weight: 600;
+}
+
+.bench-chart__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--tk-font-mono);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.bench-chart__detail {
+  color: var(--tk-fg-muted);
+  font-size: var(--tk-fs-xs);
+}
+
+.bench-chart__track {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 0.85rem;
+  background: var(--tk-surface-2);
+}
+
+.bench-chart__fill {
+  display: block;
+  width: var(--bar);
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--tk-fg-muted);
+}
+
+.bench-chart__row[data-highlight='true'] .bench-chart__fill {
+  background: var(--tk-primary);
+}
+
+/* Do menor ao maior valor das repetições: contorno na cor do fundo para aparecer sobre a barra e fora dela. */
+.bench-chart__range {
+  position: absolute;
+  top: calc(50% - 1px);
+  left: var(--from);
+  width: max(2px, calc(var(--to) - var(--from)));
+  height: 2px;
+  background: var(--tk-fg);
+  box-shadow: 0 0 0 1px var(--tk-surface);
+}
+
+.bench-key {
+  max-width: 56rem;
+  margin: 1rem 0 0;
+  color: var(--tk-fg-muted);
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.bench-more {
+  margin: 1rem 0 0;
+}
+
+.bench-subtitle {
+  margin: 2.4rem 0 1rem;
+  font-size: 1.1rem;
+}
+
+/* ---------- tabela: uma coluna por ferramenta, sem largura mínima, para caber no celular ---------- */
+
+.benchmarks-table {
+  min-width: 0;
+}
+
+.benchmarks-table tbody .benchmarks-table__group th {
+  background: color-mix(in srgb, var(--tk-primary) 7%, var(--tk-surface));
+  font-weight: 600;
+}
+
+.benchmarks-table .benchmarks-table__total th,
+.benchmarks-table .benchmarks-table__total td {
+  font-weight: 700;
+}
+
+/* ---------- metodologia e comandos ---------- */
+
+.bench-environment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem 1.6rem;
+  margin: 1.6rem 0 1.8rem;
+}
+
+.bench-environment dt,
+.bench-commands dd {
+  color: var(--tk-fg-muted);
+  font-size: 0.84rem;
+}
+
+.bench-environment dd,
+.bench-commands dd {
+  margin: 0.15rem 0 0;
+}
+
+.bench-environment dd {
+  font-family: var(--tk-font-mono);
+  font-size: 0.88rem;
+}
+
+.bench-reproduce {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.6rem 2rem;
+  align-items: start;
+}
+
+.bench-reproduce figure.code-block {
+  min-width: 0;
+  margin: 0;
+}
+
+.bench-commands {
+  display: grid;
+  gap: 0.95rem;
+  margin: 0;
 }
 
 .benchmarks-list {
@@ -58,4 +280,39 @@
   max-width: 56rem;
   margin: 1.6rem 0 0;
   line-height: 1.7;
+}
+
+@media (max-width: 40rem) {
+  .benchmarks-table {
+    font-size: 0.78rem;
+  }
+
+  .benchmarks-table th,
+  .benchmarks-table td {
+    padding: 0.62rem 0.45rem;
+  }
+
+  .benchmarks-table thead th {
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: normal;
+    vertical-align: bottom;
+  }
+}
+
+@media (forced-colors: active) {
+  .bench-chart__track {
+    border: 1px solid CanvasText;
+  }
+
+  .bench-chart__fill,
+  .bench-chart__row[data-highlight='true'] .bench-chart__fill,
+  .bench-chart__range {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .bench-chart__range {
+    background: CanvasText;
+  }
 }
