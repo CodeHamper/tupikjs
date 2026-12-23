@@ -23,7 +23,7 @@ export const securityModelGuide: ContentGuide = {
       list(
         l('<strong>Type error:</strong> a route without <code>access</code> does not compile.', '<strong>Erro de tipo:</strong> rota sem <code>access</code> não compila.'),
         l('<strong>Startup error:</strong> <code>register</code> throws on a missing or invalid rule, and on a route that needs a principal when the app has no <code>authenticate</code>. The message says what to write.', '<strong>Erro na subida:</strong> o <code>register</code> lança erro com regra ausente ou inválida, e com rota que exige principal quando o app não tem <code>authenticate</code>. A mensagem diz o que escrever.'),
-        l('<strong>Runtime guard:</strong> fields the response schema does not declare are cut, and <code>secret</code> fields never leave.', '<strong>Guarda em execução:</strong> campos que o schema de resposta não declara são cortados, e campos <code>secret</code> nunca saem.'),
+        l('<strong>Runtime guard:</strong> fields the response schema does not declare and <code>secret</code> fields are cut from what a handler returns.', '<strong>Guarda em execução:</strong> campos que o schema de resposta não declara e campos <code>secret</code> são cortados do que o handler devolve.'),
         l('<strong>CI failure:</strong> <code>tupik audit</code>, <code>tupik fuzz</code>, <code>tupik-lint</code> and <code>tupik data-map --strict</code> read the same metadata.', '<strong>Falha no CI:</strong> <code>tupik audit</code>, <code>tupik fuzz</code>, <code>tupik-lint</code> e <code>tupik data-map --strict</code> leem os mesmos metadados.'),
       ),
       code(fullExample, 'records.ts'),
@@ -90,6 +90,19 @@ export const securityModelGuide: ContentGuide = {
           ["<code>'off'</code>", l('Sends the value as is.', 'Envia o valor como está.')],
         ],
       ),
+      table(
+        l('Where the cut applies', 'Onde o corte vale'),
+        [l('The handler', 'O handler'), l('Undeclared fields', 'Campos não declarados'), l('<code>secret</code> fields', 'Campos <code>secret</code>')],
+        [
+          [l('Returns an object or calls <code>ctx.json</code>, status with a schema', 'Devolve um objeto ou chama <code>ctx.json</code>, status com schema'), l('Cut', 'Cortados'), l('Removed', 'Removidos')],
+          [l('The same, status without a schema', 'O mesmo, status sem schema'), l('Sent', 'Enviados'), l('Removed', 'Removidos')],
+          [l('Builds the response: <code>new Response</code>, <code>Response.json</code>, <code>ctx.text</code>, <code>ctx.html</code>, <code>ctx.stream</code>, a returned string, <code>HttpError</code> <code>details</code>', 'Monta a resposta: <code>new Response</code>, <code>Response.json</code>, <code>ctx.text</code>, <code>ctx.html</code>, <code>ctx.stream</code>, uma string devolvida, <code>details</code> do <code>HttpError</code>'), l('Sent', 'Enviados'), l('<strong>Sent</strong>', '<strong>Enviados</strong>')],
+        ],
+      ),
+      p(
+        'In a hand-built response, pick the fields yourself; <code>tupik-lint</code> warns about a database row in most of these forms. <code>pii</code> and <code>health</code> cut nothing: a declared field with one of these classes goes to whoever passes <code>access</code>.',
+        'Numa resposta montada à mão, escolha os campos você mesmo; o <code>tupik-lint</code> avisa sobre linha do banco na maioria dessas formas. <code>pii</code> e <code>health</code> não cortam nada: um campo declarado com uma dessas classes vai para quem passar no <code>access</code>.',
+      ),
       list(
         l('<code>secret</code> fields are removed in every mode, with a warning in the log. With <code>createApp({ dev: true })</code> the request fails instead, so the mistake is seen early.', 'Campos <code>secret</code> saem em todos os modos, com um aviso no log. Com <code>createApp({ dev: true })</code> a requisição falha, para o erro aparecer cedo.'),
         l('The field list comes from the schema\'s JSON Schema (own, Standard JSON Schema or <code>schemaConverter</code>). Without one, list it: <code>classify(schema, classes, { fields: [\'id\', \'name\'] })</code>.', 'A lista de campos vem do JSON Schema do schema (próprio, Standard JSON Schema ou <code>schemaConverter</code>). Sem ele, liste: <code>classify(schema, classes, { fields: [\'id\', \'name\'] })</code>.'),
@@ -145,11 +158,16 @@ export const securityModelGuide: ContentGuide = {
     ),
     section(
       l('Checks in CI', 'Conferência no CI'),
+      p(
+        'The generated tests and the audit read the rules a route declares. Change <code>owner</code> to <code>\'public\'</code> and the tests of that rule are gone too, so the suite stays green. <code>tupik contract check --fail-on-weakening</code> compares the rules with a baseline and fails when one got weaker. What no tool here sees is whether a rule was right in the first place: an <code>owner</code> function that returns the wrong id, or a list without its filter.',
+        'Os testes gerados e a auditoria leem as regras que a rota declara. Troque <code>owner</code> por <code>\'public\'</code> e os testes daquela regra somem junto, então a suíte continua verde. O <code>tupik contract check --fail-on-weakening</code> compara as regras com um baseline e falha quando uma enfraqueceu. O que nenhuma ferramenta daqui vê é se a regra estava certa desde o início: uma função <code>owner</code> que devolve o id errado, ou uma lista sem o filtro.',
+      ),
       table(
         l('Security tools', 'Ferramentas de segurança'),
-        [l('Tool', 'Ferramenta'), l('What it proves', 'O que prova')],
+        [l('Tool', 'Ferramenta'), l('What it checks', 'O que confere')],
         [
           ['<a href="/docs/audit/"><code>tupik audit</code></a>', l('Public routes with personal data, writes without rate limit, <code>:id</code> routes without owner, contract changes in access and data.', 'Rota pública com dado pessoal, escrita sem rate limit, rota <code>:id</code> sem dono, mudança de contrato em acesso e dados.')],
+          ['<a href="/docs/audit/"><code>tupik contract check</code></a>', l('Against a baseline: changes that break clients, and protections that got weaker.', 'Contra um baseline: mudanças que quebram clientes e proteções que enfraqueceram.')],
           ['<a href="/docs/audit/"><code>tupik scan</code></a>', l('The audit plus <code>tupik-lint</code> (security preset), data map and contract baseline in one gate, with a unified JSON or SARIF report.', 'A auditoria mais o <code>tupik-lint</code> (preset security), mapa de dados e baseline de contrato num só gate, com relatório JSON ou SARIF unificado.')],
           ['<a href="/docs/security-testing/"><code>generateAccessTests</code>, <code>tupik fuzz</code></a>', l('Anonymous gets 401, another user gets 403 or 404, hostile input causes no 5xx and leaks no <code>secret</code> or <code>health</code> field.', 'Anônimo recebe 401, outro usuário recebe 403 ou 404, entrada hostil não causa 5xx nem vaza campo <code>secret</code> ou <code>health</code>.')],
           ['<a href="/docs/lint/"><code>tupik-lint</code></a>', l('Handler code: injection (SQL, shell, HTML), requests and files steered by the client, lookups by id without owner, raw rows, request data in logs, hardcoded secrets.', 'Código do handler: injeção (SQL, shell, HTML), requisição e arquivo guiados pelo cliente, consulta por id sem dono, linha crua, dado da requisição no log, segredo no código.')],

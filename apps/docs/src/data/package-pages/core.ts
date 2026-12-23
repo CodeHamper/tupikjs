@@ -99,8 +99,8 @@ export const core: PackageLanding = {
         wide: true,
         title: l('Data classes on the field', 'Classes de dado no campo'),
         text: l(
-          '`classify` marks fields as `pii`, `health` or `secret`. Derived schemas keep the mark, `secret` fields leave every response, and OpenAPI, the audit and tracing read the same marks.',
-          '`classify` marca campos como `pii`, `health` ou `secret`. Schemas derivados mantêm a marca, campos `secret` saem de toda resposta, e OpenAPI, auditoria e tracing leem as mesmas marcas.',
+          '`classify` marks fields as `pii`, `health` or `secret`. Derived schemas keep the mark, `secret` fields are cut from returned objects and `ctx.json`, and OpenAPI, the audit and tracing read the same marks.',
+          '`classify` marca campos como `pii`, `health` ou `secret`. Schemas derivados mantêm a marca, campos `secret` são cortados dos objetos devolvidos e do `ctx.json`, e OpenAPI, auditoria e tracing leem as mesmas marcas.',
         ),
       },
     ],

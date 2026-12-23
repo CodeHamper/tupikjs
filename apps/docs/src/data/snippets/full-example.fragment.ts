@@ -3,7 +3,7 @@ import * as s from '@tupik/schema/builders';
 
 type User = { id: string; role: 'admin' | 'member' };
 
-// «pii: personal data, health: sensitive data, secret: never leaves the API|pii: dado pessoal, health: dado sensível, secret: nunca sai da API»
+// «pii: personal data, health: sensitive data, secret: cut from returned data|pii: dado pessoal, health: dado sensível, secret: cortado dos dados devolvidos»
 const MedicalRecord = classify(
   s.object({ id: s.string(), patientId: s.string(), diagnosis: s.string() }),
   { patientId: 'pii', diagnosis: 'health' },

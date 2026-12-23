@@ -19,7 +19,7 @@ export const products: readonly Product[] = [
     tagline: l('APIs where the security rules are part of the route.', 'APIs em que as regras de segurança fazem parte da rota.'),
     points: [
       l('Access required on every route, owner checks answer 404', 'Acesso obrigatório em toda rota, checagem de dono responde 404'),
-      l('`pii`, `health` and `secret` fields, cut from responses', 'Campos `pii`, `health` e `secret`, cortados das respostas'),
+      l('Fields marked `pii`, `health` or `secret`; undeclared and `secret` ones are cut from returned data', 'Campos marcados `pii`, `health` ou `secret`; os não declarados e os `secret` saem dos dados devolvidos'),
       l('Audit, fuzz and lint in CI; Node.js, Bun and Workers', 'Auditoria, fuzz e lint no CI; Node.js, Bun e Workers'),
     ],
     href: '/framework/',

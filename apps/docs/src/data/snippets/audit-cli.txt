@@ -1,3 +1,4 @@
 npx tupik audit ./dist/app.js                       # «text, fails on errors|texto, falha em erro»
 npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on warning
 npx tupik audit ./dist/app.js --baseline contract.json
+npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking --fail-on-weakening
