@@ -96,7 +96,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/node`](packages/node), [`@tupik/bun`](packages/bun), [`@tupik/edge`](packages/edge), [`@tupik/uws`](packages/uws) | Runtime drivers (`@tupik/uws`: the uWebSockets.js server, about 40% more requests per second than `@tupik/node` on a validated JSON POST in 1.12.0) |
 | [`@tupik/hono`](packages/hono) | Mount a Tupik app inside Hono, one route at a time |
 | [`@tupik/client`](packages/client) | Typed client inferred from the app, SSE and WebSocket |
-| [`@tupik/openapi`](packages/openapi) | OpenAPI 3.1, `tupik audit`, `tupik scan`, data map, contract checks |
+| [`@tupik/openapi`](packages/openapi) | OpenAPI 3.1 and 3.2, `tupik audit`, `tupik scan`, data map, contract checks |
 | [`@tupik/testing`](packages/testing) | In-process tests, generated access tests, `tupik fuzz` |
 | [`@tupik/lint`](packages/lint) | `tupik-lint`: BOLA, raw rows, logged request data, hard-coded secrets |
 | [`@tupik/env`](packages/env) | Environment and Cloudflare bindings validated at startup |

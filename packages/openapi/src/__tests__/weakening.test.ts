@@ -223,6 +223,22 @@ describe('CLI: --fail-on-weakening', () => {
   }
   const check = ['check', './app.js', '--baseline', 'b.json'];
 
+  it('contract check --format json: one object with the changes, the weakenings and the result', async () => {
+    const passed = await run(runTupikCli, ['contract', ...check, '--format', 'json'], opened);
+    expect(passed.code).toBe(0);
+    expect(JSON.parse(passed.text)).toEqual({
+      version: 1,
+      status: 'pass',
+      changes: diffContracts(snapshotContract(strict), snapshotContract(opened)),
+      weakenings: detectWeakenings(snapshotContract(strict), snapshotContract(opened)),
+    });
+    const failed = await run(runContractCli, [...check, '--format=json', '--fail-on-weakening'], opened);
+    expect(failed.code).toBe(1);
+    expect(JSON.parse(failed.text)).toMatchObject({ status: 'fail', weakenings: [{ kind: 'access-weakened' }] });
+    expect(JSON.parse((await run(runContractCli, [...check, '--format', 'json'], strict)).text)).toEqual({ version: 1, status: 'pass', changes: [], weakenings: [] });
+    expect((await run(runContractCli, [...check, '--format', 'xml'], strict)).code).toBe(2);
+  });
+
   it.each([['owner -> public', opened, 'access-weakened'], ['secret removed', declassified, 'classification-weakened']] as const)('contract check, %s: always printed, exit 1 only with the flag', async (_name, current, kind) => {
     const breaking = await run(runContractCli, [...check, '--fail-on-breaking'], current);
     expect(breaking.code).toBe(0);

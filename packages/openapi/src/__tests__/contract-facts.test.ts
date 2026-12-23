@@ -32,9 +32,9 @@ describe('contract facts: required, enums and nested fields', () => {
       headers: json(objectOf({ 'x-tenant': { type: 'string' } }, ['x-tenant'])),
     });
     expect(current.routes[0]?.schemas).toEqual({
-      query: { fields: ['page', 'q'], required: ['q'], enums: {} },
-      params: { fields: ['id'], required: ['id'], enums: {} },
-      headers: { fields: ['x-tenant'], required: ['x-tenant'], enums: {} },
+      query: { fields: ['page', 'q'], required: ['q'], enums: {}, types: { '': ['object'], page: ['integer'], q: ['string'] } },
+      params: { fields: ['id'], required: ['id'], enums: {}, types: { '': ['object'], id: ['string'] } },
+      headers: { fields: ['x-tenant'], required: ['x-tenant'], enums: {}, types: { '': ['object'], 'x-tenant': ['string'] } },
     });
   });
 
@@ -72,7 +72,7 @@ describe('contract facts: required, enums and nested fields', () => {
     const current = snap('GET', '/me', {
       response: { 200: json(objectOf({ id: { type: 'string' }, role: { enum: ['admin', 'user'] } }, ['id'])) },
     });
-    expect(current.routes[0]?.schemas?.['response.200']).toEqual({ fields: ['id', 'role'], required: ['id'], enums: { role: ['"admin"', '"user"'] } });
+    expect(current.routes[0]?.schemas?.['response.200']).toEqual({ fields: ['id', 'role'], required: ['id'], enums: { role: ['"admin"', '"user"'] }, types: { '': ['object'], id: ['string'], role: ['string'] } });
   });
 
   it('writes version 2 and still reads version 1 baselines', () => {
@@ -152,5 +152,95 @@ describe('contract diff: request and response directions', () => {
     const plain = snapshotContract(app('GET', '/x', { query: typedSchema<unknown>() }));
     const withJson = snap('GET', '/x', { query: json(objectOf({ page: { type: 'integer' } }, ['page'])) });
     expect(diffContracts(plain, withJson).filter((c) => c.kind.startsWith('required') || c.kind.startsWith('field'))).toEqual([]);
+  });
+});
+
+describe('contract facts: types', () => {
+  const typesOf = (jsonSchema: JsonSchema) => snap('POST', '/t', { body: json(jsonSchema) }).routes[0]?.schemas?.['body']?.types;
+
+  it('records the types of nested fields, items, unions, constants and $ref targets', () => {
+    expect(typesOf({
+      $defs: { money: { type: 'number' }, loop: { $ref: '#/$defs/loop' } },
+      ...objectOf({
+        price: { $ref: '#/$defs/money' },
+        note: { type: ['string', 'null'] },
+        code: { anyOf: [{ type: 'string' }, { type: 'integer' }] },
+        kind: { const: 'a' },
+        level: { enum: [1, 2.5, null, true, 'x', [], {}] },
+        both: { allOf: [{ description: 'no type here' }, { type: 'string' }] },
+        tags: { type: 'array', items: { type: 'string' } },
+        loop: { $ref: '#/$defs/loop' },
+        gone: { $ref: '#/$defs/missing' },
+      }),
+    })).toEqual({
+      '': ['object'],
+      both: ['string'],
+      code: ['integer', 'string'],
+      kind: ['string'],
+      level: ['array', 'boolean', 'integer', 'null', 'number', 'object', 'string'],
+      note: ['null', 'string'],
+      price: ['number'],
+      tags: ['array'],
+      'tags[]': ['string'],
+    });
+  });
+
+  it('records no type for a field that accepts anything, also in one branch of a union', () => {
+    expect(typesOf(objectOf({ any: {}, half: { anyOf: [{ type: 'string' }, {}] } }))).toEqual({ '': ['object'] });
+    expect(typesOf({ oneOf: [objectOf({ a: { type: 'string' } }), objectOf({ a: {} }), objectOf({ a: { type: 'integer' } })] })).toEqual({ '': ['object'] });
+    expect(typesOf({ oneOf: [objectOf({ a: { type: 'string' } }), objectOf({ a: { type: 'integer' } })] })).toEqual({ '': ['object'], a: ['integer', 'string'] });
+  });
+});
+
+describe('contract diff: a changed type', () => {
+  const change = (slot: 'body' | 'response', before: JsonSchema, after: JsonSchema): string[] => {
+    const of = (schema: JsonSchema) => snap('POST', '/t', slot === 'body' ? { body: json(schema) } : { response: { 200: json(schema) } });
+    return changesOf(of(before), of(after));
+  };
+  const a = (type: unknown): JsonSchema => objectOf({ a: { type } });
+
+  it.each<['body' | 'response', unknown, unknown, string[]]>([
+    ['body', 'string', 'integer', ['breaking type-changed body.a: string -> integer']],
+    ['body', 'number', 'integer', ['breaking type-changed body.a: number -> integer']],
+    ['body', ['string', 'null'], 'string', ['breaking type-changed body.a: null|string -> string']],
+    ['body', 'integer', 'number', ['compatible type-changed body.a: integer -> number']],
+    ['body', 'string', ['string', 'null'], ['compatible type-changed body.a: string -> null|string']],
+    ['response', 'string', 'integer', ['breaking type-changed response.200.a: string -> integer']],
+    ['response', 'string', ['string', 'null'], ['warning type-changed response.200.a: string -> null|string']],
+    ['response', 'integer', 'number', ['warning type-changed response.200.a: integer -> number']],
+    ['response', 'number', 'integer', ['compatible type-changed response.200.a: number -> integer']],
+    ['response', ['string', 'null'], 'string', ['compatible type-changed response.200.a: null|string -> string']],
+    ['response', ['string', 'null'], ['null', 'string'], []],
+    ['response', ['integer', 'number'], 'number', []],
+  ])('in %s, from %j to %j', (slot, before, after, expected) => {
+    expect(change(slot, a(before), a(after))).toEqual(expected);
+  });
+
+  it('is reported for array items and for the whole slot', () => {
+    const list = (type: string): JsonSchema => objectOf({ ids: { type: 'array', items: { type } } });
+    expect(change('response', list('string'), list('integer'))).toEqual(['breaking type-changed response.200.ids[]: string -> integer']);
+    expect(change('response', { type: 'string' }, { type: 'array' })).toEqual(['breaking type-changed response.200: string -> array']);
+  });
+
+  it('is not compared with a baseline that has no types, and survives a round trip to JSON', () => {
+    const before = snap('POST', '/t', { body: json(a('string')) });
+    const after = snap('POST', '/t', { body: json(a('integer')) });
+    const saved = parseContractSnapshot(JSON.parse(JSON.stringify(before)));
+    expect(saved).toEqual(before);
+    expect(changesOf(saved, after)).toEqual(['breaking type-changed body.a: string -> integer']);
+    for (const facts of Object.values(saved.routes[0]?.schemas ?? {})) delete facts.types;
+    expect(changesOf(parseContractSnapshot(JSON.parse(JSON.stringify(saved))), after)).toEqual([]);
+  });
+
+  it('refuses a baseline whose types are malformed', () => {
+    const saved = JSON.parse(JSON.stringify(snap('POST', '/t', { body: json(a('string')) }))) as { routes: { schemas: { body: { types: unknown } } }[] };
+    for (const types of [[], { a: 'string' }, { a: [1] }]) {
+      if (saved.routes[0] !== undefined) saved.routes[0].schemas.body.types = types;
+      expect(() => parseContractSnapshot(saved)).toThrow('routes[0] is malformed');
+    }
+  });
+
+  it('takes a new field named like an inherited property', () => {
+    expect(change('body', objectOf({}), objectOf({ constructor: { enum: ['x'] } }))).toEqual(['compatible field-added body.constructor', 'breaking enum-added body.constructor']);
   });
 });

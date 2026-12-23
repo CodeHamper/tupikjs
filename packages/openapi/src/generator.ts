@@ -29,8 +29,10 @@ export interface OpenApiPathItem {
   get?: OpenApiOperation; post?: OpenApiOperation; put?: OpenApiOperation;
   delete?: OpenApiOperation; patch?: OpenApiOperation; head?: OpenApiOperation; options?: OpenApiOperation;
 }
-export interface OpenApiDocument {
-  openapi: '3.1.0';
+/** Versions the generator writes. Tools read 3.2.1 documents as 3.2.0: a patch release changes no feature. */
+export type OpenApiVersion = '3.1.0' | '3.2.0';
+export interface OpenApiDocument<TVersion extends OpenApiVersion = '3.1.0'> {
+  openapi: TVersion;
   info: OpenApiInfo;
   paths: Record<string, OpenApiPathItem>;
   components?: { securitySchemes: Record<string, OpenApiSecurityScheme> };
@@ -40,7 +42,9 @@ export interface OpenApiDocument {
 /** Security of one route; `undefined` inherits the document-level `security`. */
 export type RouteSecurityResolver = (route: { readonly method: string; readonly path: string }) => OpenApiSecurityRequirement[] | undefined;
 
-export interface GenerateOpenApiOptions {
+export interface GenerateOpenApiOptions<TVersion extends OpenApiVersion = '3.1.0'> {
+  /** Version of the document. Default `3.1.0`; `3.2.0` also describes each event of an `eventStream` route. */
+  openapiVersion?: TVersion;
   info?: OpenApiInfo;
   /** Standard Schema → JSON Schema. Without it, only schemas exposing `jsonSchema` convert. */
   schemaConverter?: SchemaConverter;
@@ -56,6 +60,11 @@ export interface GenerateOpenApiOptions {
   security?: OpenApiSecurityRequirement[];
   /** Per-route override of the requirement derived from `access` (`undefined` keeps it). */
   routeSecurity?: RouteSecurityResolver;
+  /**
+   * Schema of the JSON in `data` of each event, for routes that answer `text/event-stream` (`undefined` for the others).
+   * It becomes the 200 response, in place of a declared one: per event in 3.2, text in 3.1, which cannot describe the events of a stream.
+   */
+  eventStream?: (route: OpenApiRouteInfo) => StandardSchemaV1 | undefined;
   /** Operation tags. Default: the first static path segment (`/users/:id` → `users`). */
   tags?: (route: OpenApiRouteInfo) => string[] | undefined;
 }
@@ -179,6 +188,27 @@ function describeResponse(status: string, schema: StandardSchemaV1, convert: Rou
 }
 
 /**
+ * 200 response of a Server-Sent Events route. `itemSchema` (3.2) applies to each parsed event, whose `data` is text
+ * that holds JSON, so the schema of the application goes in `contentSchema`.
+ */
+function describeEventStream(schema: StandardSchemaV1, version: OpenApiVersion, convert: RouteConverter): Record<string, unknown> {
+  const data = convert(schema, 'eventStream', 'output');
+  const mediaType = version === '3.1.0' ? { schema: { type: 'string' } } : {
+    itemSchema: {
+      type: 'object',
+      required: ['data'],
+      properties: {
+        data: { type: 'string', contentMediaType: 'application/json', contentSchema: data },
+        event: { type: 'string' },
+        id: { type: 'string' },
+        retry: { type: 'integer', minimum: 0 },
+      },
+    },
+  };
+  return { description: 'Server-Sent Events', content: { 'text/event-stream': mediaType } };
+}
+
+/**
  * Route view consumed by the generator. It omits `pipeline`, whose parameter is
  * contravariant in `deps`, so any `TupikApp<TDeps>` (or `CompiledRoute<TDeps>`)
  * is accepted regardless of its service types.
@@ -192,7 +222,7 @@ export interface OpenApiRouteInfo {
 }
 
 /** Scheme for routes that need a principal; throws when `securityScheme` names an unknown scheme. */
-function defaultScheme(options: GenerateOpenApiOptions): string | undefined {
+function defaultScheme(options: GenerateOpenApiOptions<OpenApiVersion>): string | undefined {
   const names = Object.keys(options.securitySchemes ?? {});
   const scheme = options.securityScheme;
   if (scheme === undefined) return names.length === 1 ? names[0] : undefined;
@@ -211,7 +241,7 @@ export function publicRouteSecurity(route: { readonly meta?: RouteMeta | undefin
   return route.meta?.auth === 'none' ? [] : undefined;
 }
 
-function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions, scheme: string | undefined): OpenApiSecurityRequirement[] | undefined {
+function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions<OpenApiVersion>, scheme: string | undefined): OpenApiSecurityRequirement[] | undefined {
   const custom = options.routeSecurity?.(route);
   if (custom !== undefined) return custom;
   const stated = publicRouteSecurity(route);
@@ -221,11 +251,14 @@ function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions,
 }
 
 /**
- * Builds an OpenAPI 3.1 document: path/query/header parameters and bodies from
+ * Builds an OpenAPI 3.1 (or 3.2, with `openapiVersion`) document: path/query/header parameters and bodies from
  * the route schemas, a stable unique `operationId` per operation, tags and
  * security. Throws when a schema cannot be converted (see `onMissingConverter`).
  */
-export function generateOpenApiDocument(app: { readonly routes: readonly OpenApiRouteInfo[] }, options: GenerateOpenApiOptions = {}): OpenApiDocument {
+export function generateOpenApiDocument(app: { readonly routes: readonly OpenApiRouteInfo[] }, options: GenerateOpenApiOptions<'3.2.0'> & { openapiVersion: '3.2.0' }): OpenApiDocument<'3.2.0'>;
+export function generateOpenApiDocument(app: { readonly routes: readonly OpenApiRouteInfo[] }, options?: GenerateOpenApiOptions): OpenApiDocument;
+export function generateOpenApiDocument(app: { readonly routes: readonly OpenApiRouteInfo[] }, options: GenerateOpenApiOptions<OpenApiVersion> = {}): OpenApiDocument<OpenApiVersion> {
+  const version = options.openapiVersion ?? '3.1.0';
   const tagsOf = options.tags ?? defaultTags;
   const scheme = defaultScheme(options);
   const paths: Record<string, OpenApiPathItem> = {};
@@ -246,7 +279,9 @@ export function generateOpenApiDocument(app: { readonly routes: readonly OpenApi
         responses[status] = describeResponse(status, schema, convert);
       }
     }
-    if (!hasSuccess) responses['200'] = { description: 'Successful response' };
+    const eventSchema = options.eventStream?.(route);
+    if (eventSchema !== undefined) responses['200'] = describeEventStream(eventSchema, version, convert);
+    else if (!hasSuccess) responses['200'] = { description: 'Successful response' };
 
     const baseId = operationIdOf(route);
     let operationId = baseId;
@@ -284,8 +319,8 @@ export function generateOpenApiDocument(app: { readonly routes: readonly OpenApi
     item[key] = operation;
   }
 
-  const document: OpenApiDocument = {
-    openapi: '3.1.0',
+  const document: OpenApiDocument<OpenApiVersion> = {
+    openapi: version,
     info: options.info ?? { title: 'Tupik', version: '0.0.0' },
     paths,
   };

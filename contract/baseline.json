@@ -138,6 +138,17 @@
               "\"asc\"",
               "\"desc\""
             ]
+          },
+          "types": {
+            "": [
+              "object"
+            ],
+            "q": [
+              "string"
+            ],
+            "sort": [
+              "string"
+            ]
           }
         }
       }
@@ -175,7 +186,18 @@
           "required": [
             "email"
           ],
-          "enums": {}
+          "enums": {},
+          "types": {
+            "": [
+              "object"
+            ],
+            "email": [
+              "string"
+            ],
+            "name": [
+              "string"
+            ]
+          }
         },
         "response.201": {
           "fields": [
@@ -185,7 +207,18 @@
           "required": [
             "id"
           ],
-          "enums": {}
+          "enums": {},
+          "types": {
+            "": [
+              "object"
+            ],
+            "email": [
+              "string"
+            ],
+            "id": [
+              "string"
+            ]
+          }
         }
       }
     },

@@ -6,7 +6,7 @@ import {
   snapshotContract,
 } from './contract.js';
 import { detectWeakenings, formatWeakenings } from './weakening.js';
-import { assertKnownOptions, loadApp, parseArgs, readJson, requireModule, requireValue, resolveCliDeps, runCommand, UsageError, writeOutput } from './cli-support.js';
+import { assertKnownOptions, choiceValue, loadApp, parseArgs, readJson, requireModule, requireValue, resolveCliDeps, runCommand, UsageError, writeOutput } from './cli-support.js';
 import type { CliDeps, ResolvedCliDeps } from './cli-support.js';
 
 export type ContractCliDeps = CliDeps;
@@ -17,7 +17,7 @@ export const CONTRACT_CLI_USAGE = [
   'Commands:',
   '  snapshot <module> --out <file>                         write the route contract of <module> as JSON',
   '  check <module> --baseline <file>                       diff <module> against a baseline snapshot',
-  '      [--fail-on-breaking] [--fail-on-weakening]',
+  '      [--fail-on-breaking] [--fail-on-weakening] [--format text|json]',
   '',
   '<module> must export a Tupik app as `default` or `app`.',
   'Exit codes: 0 ok, 1 breaking changes (with --fail-on-breaking) or a weaker protection (with',
@@ -30,15 +30,15 @@ export const CONTRACT_CLI_USAGE = [
   'Note: only runtime-inspectable facts are compared: routes, methods, paths, declared',
   'response status codes, presence of body/query/params/headers schemas, the access kind,',
   'auth level, data classes and error codes of each route (route metadata), and, for every schema that',
-  'exposes a JSON Schema, the fields, required fields and enum values of each request slot',
+  'exposes a JSON Schema, the fields, required fields, types and enum values of each request slot',
   'and of each declared response. Other changes inside a schema are not detected.',
 ].join('\n');
 
-const VALUE_FLAGS = new Set(['out', 'baseline']);
+const VALUE_FLAGS = new Set(['out', 'baseline', 'format']);
 /** Options each command takes; any other one is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   snapshot: new Set(['out']),
-  check: new Set(['baseline', 'fail-on-breaking', 'fail-on-weakening']),
+  check: new Set(['baseline', 'fail-on-breaking', 'fail-on-weakening', 'format']),
 };
 
 /**
@@ -74,15 +74,20 @@ export async function runContractCommand(io: ResolvedCliDeps, positionals: strin
   }
   if (command === 'check') {
     const moduleSpec = requireModule(args);
+    const format = choiceValue(args, 'format', ['text', 'json'] as const, 'text');
     const baselinePath = requireValue(args, 'baseline');
     const baseline = parseContractSnapshot(await readJson(io, baselinePath, 'baseline'));
     const current = snapshotContract(await loadApp(io, moduleSpec));
     const changes = diffContracts(baseline, current);
     const weakenings = detectWeakenings(baseline, current);
+    const failed = (options.has('fail-on-breaking') && hasBreakingChanges(changes)) || (options.has('fail-on-weakening') && weakenings.length > 0);
+    if (format === 'json') {
+      io.stdout(JSON.stringify({ version: 1, status: failed ? 'fail' : 'pass', changes, weakenings }, null, 2));
+      return failed ? 1 : 0;
+    }
     // Some weakenings change nothing for a client (a rate limit that is gone): "no changes" would be wrong then.
     if (changes.length > 0 || weakenings.length === 0) io.stdout(formatContractChanges(changes));
     if (weakenings.length > 0) io.stdout(formatWeakenings(weakenings));
-    const failed = (options.has('fail-on-breaking') && hasBreakingChanges(changes)) || (options.has('fail-on-weakening') && weakenings.length > 0);
     return failed ? 1 : 0;
   }
   throw new UsageError(command === undefined ? 'missing command' : `unknown command "${command}"`);
