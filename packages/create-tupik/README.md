@@ -45,8 +45,8 @@ The generated files (this README, `AGENTS.md`) show npm commands, so they do not
 
 How to pass flags depends on the package manager. `npm create` needs `--` before them, as in
 `npm create tupik@latest my-api -- --template bun` above; without it npm reads `--template` as its own config and the
-template is not applied. pnpm and bun pass a literal `--` on to the CLI, which rejects it (`Unknown option: --`), so leave
-it out with them: `pnpm create tupik my-site --template pages --theme docs`.
+template is not applied. pnpm and bun do not need it: `pnpm create tupik my-site --template pages --theme docs`. They pass a
+literal `--` on to the CLI, which ignores it, so the npm form works with them too.
 
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with four themes:
 
