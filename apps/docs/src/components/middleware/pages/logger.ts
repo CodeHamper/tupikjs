@@ -55,7 +55,7 @@ export const logger: MiddlewareDoc = {
       TITLES.whenNot,
       p(
         'Skip it when a platform logger already records every request, or when you need sampled, business-level events: use <code>@tupik/infra</code>\'s structured logger in handlers for that. It is not an audit trail for sensitive data.',
-        'Dispense quando um logger da plataforma já registra todas as requisições, ou quando precisa de eventos de negócio amostrados: use o logger estruturado do <code>@tupik/infra</code> nos handlers para isso. Ele não é uma trilha de auditoria para dados sensíveis.',
+        'Dispense quando um logger da plataforma já registra todas as requisições, ou quando precisa de eventos de negócio com amostragem: use o logger estruturado do <code>@tupik/infra</code> nos handlers para isso. Ele não é uma trilha de auditoria para dados sensíveis.',
       ),
     ),
   ],

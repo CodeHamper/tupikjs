@@ -7,7 +7,7 @@ export const INSTALL = 'pnpm add @tupik/middleware';
 /** Section titles shared by the hand-written middleware pages, in page order. */
 export const TITLES = {
   what: l('What it does', 'O que faz'),
-  install: l('Install and order', 'Instalar e ordenar'),
+  install: l('Install and order', 'Instalação e ordem'),
   example: l('Example', 'Exemplo'),
   api: l('API', 'API'),
   errors: l('Errors and limits', 'Erros e limites'),

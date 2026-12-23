@@ -60,7 +60,7 @@ export const rows: readonly CatalogRow[] = [
     slug: 'rate-limit',
     status: 'shipped',
     en: 'Fixed-window limits per key with ratelimit headers.',
-    pt: 'Limites de janela fixa por chave com headers ratelimit.',
+    pt: 'Limites em janela fixa por chave, com headers ratelimit.',
   },
   {
     name: 'jwt',
@@ -81,7 +81,7 @@ export const rows: readonly CatalogRow[] = [
     slug: 'compress',
     status: 'shipped',
     en: 'gzip or deflate negotiation with CompressionStream.',
-    pt: 'Negociação gzip ou deflate com CompressionStream.',
+    pt: 'Negocia gzip ou deflate com CompressionStream.',
   },
   {
     name: 'helmet',

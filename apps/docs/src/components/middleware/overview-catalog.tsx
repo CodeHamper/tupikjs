@@ -8,7 +8,7 @@ export function CatalogSection() {
         <T en={`The ${count} middlewares`} pt={`Os ${count} middlewares`} />
       </h2>
       <p lang="en">{count} guides ship today; every entry below links to its own page.</p>
-      <p lang="pt-BR">{count} guias estão disponíveis hoje; cada entrada abaixo linka para a sua própria página.</p>
+      <p lang="pt-BR">{count} guias estão disponíveis hoje; cada entrada abaixo leva à sua própria página.</p>
       <div
         class="api-table-wrap"
         tabIndex={0}

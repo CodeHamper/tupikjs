@@ -95,7 +95,7 @@ export const cookies: MiddlewareDoc = {
       code(COOKIES_CODE, 'cookies.ts'),
       p(
         'The helpers are independent of the middleware when you only need one side. In this example the value contains <code>=</code> and is percent-encoded on the wire:',
-        'Os helpers são independentes do middleware quando você só precisa de um lado. Neste exemplo o valor contém <code>=</code> e vai percent-encoded na rede:',
+        'Os helpers são independentes do middleware quando você só precisa de um lado. Neste exemplo o valor contém <code>=</code> e vai com percent-encoding na rede:',
       ),
       code(HELPERS_CODE, 'helpers.ts'),
     ),
@@ -135,7 +135,7 @@ export const cookies: MiddlewareDoc = {
     section(
       TITLES.errors,
       list(
-        l('This package does not sign or encrypt cookies. The value is only percent-encoded, so a client can read and change it; use a signed or encrypted format when the value carries trust.', 'Este pacote não assina nem criptografa cookies. O valor só é percent-encoded, então o cliente pode lê-lo e alterá-lo; use um formato assinado ou criptografado quando o valor carregar confiança.'),
+        l('This package does not sign or encrypt cookies. The value is only percent-encoded, so a client can read and change it; use a signed or encrypted format when the value carries trust.', 'Este pacote não assina nem criptografa cookies. O valor só recebe percent-encoding, então o cliente pode lê-lo e alterá-lo; use um formato assinado ou criptografado quando o valor carregar confiança.'),
         l('serializeCookie throws TypeError for a name that is not an HTTP token, a non-string value, CR/LF or ; in path/domain, a maxAge that is not a safe integer, an invalid expires, an unknown sameSite, a non-boolean flag, SameSite=None without Secure, or a broken prefix rule.', 'serializeCookie lança TypeError para um nome que não é token HTTP, um valor que não é string, CR/LF ou ; em path/domain, um maxAge que não é inteiro seguro, um expires inválido, um sameSite desconhecido, uma flag que não é booleana, SameSite=None sem Secure ou uma regra de prefixo violada.'),
         l('parseCookies never throws for malformed percent-encoding, but it does not unquote values: a="b" keeps the quotes. It also ignores a segment without =.', 'parseCookies nunca lança por percent-encoding malformado, mas não remove aspas: a="b" mantém as aspas. Ele também ignora um segmento sem =.'),
         l("Prefix rules are enforced: <code>__Host-</code> needs <code>Secure</code>, <code>path: '/'</code> and no <code>domain</code>; <code>__Secure-</code> needs <code>Secure</code>. Size limits are not checked; keep names, paths and domains within the browser limits yourself.", "As regras de prefixo são aplicadas: <code>__Host-</code> exige <code>Secure</code>, <code>path: '/'</code> e nenhum <code>domain</code>; <code>__Secure-</code> exige <code>Secure</code>. Limites de tamanho não são checados; mantenha nomes, paths e domínios dentro dos limites do navegador."),

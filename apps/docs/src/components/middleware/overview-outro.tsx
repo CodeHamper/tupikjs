@@ -52,7 +52,7 @@ export function LimitationsSection() {
         </ul>
         <ul class="docs-guide__points" lang="pt-BR">
           <li>
-            Middlewares de módulo só rodam em <strong>rotas casadas</strong>. Um preflight para um cors de módulo
+            Middlewares de módulo só rodam em <strong>rotas casadas</strong>. Um preflight para o cors do módulo
             precisa de uma rota <code>OPTIONS</code> (por exemplo <code>.options('/*path', ...)</code>);{' '}
             <code>app.use(cors())</code> também vê requisições sem rota e responde o preflight sozinho.
           </li>

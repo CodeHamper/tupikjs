@@ -13,14 +13,14 @@ app.use(helmet({
 export const helmet: MiddlewareDoc = {
   lead: l(
     'Add a conservative set of security headers to matched responses, without overwriting values the app already set.',
-    'Adicione um conjunto conservador de headers de segurança às respostas casadas, sem sobrescrever valores que a app já definiu.',
+    'Adicione um conjunto conservador de headers de segurança às respostas casadas, sem sobrescrever valores que o app já definiu.',
   ),
   sections: [
     section(
       TITLES.what,
       p(
         "<code>helmet(options?: HelmetOptions): MiddlewareHandler</code>. Adds security headers and does not overwrite values the app already set (only an explicit <code>contentSecurityPolicy</code> option overrides the app's CSP).",
-        "<code>helmet(options?: HelmetOptions): MiddlewareHandler</code>. Adiciona headers de segurança e não sobrescreve valores já definidos pela app (só a opção explícita <code>contentSecurityPolicy</code> sobrescreve a CSP da app).",
+        "<code>helmet(options?: HelmetOptions): MiddlewareHandler</code>. Adiciona headers de segurança e não sobrescreve valores já definidos pelo app (só a opção explícita <code>contentSecurityPolicy</code> sobrescreve a CSP da app).",
       ),
     ),
     section(
@@ -71,7 +71,7 @@ export const helmet: MiddlewareDoc = {
       TITLES.whenNot,
       p(
         'If a CDN or reverse proxy already sets the same headers, choose one owner to avoid duplicated or conflicting values. Do not rely on helmet for authentication, input validation or transport security on its own.',
-        'Se um CDN ou proxy reverso já define os mesmos headers, escolha um único dono para evitar valores duplicados ou conflitantes. Não conte com o helmet para autenticação, validação de entrada ou segurança de transporte sozinho.',
+        'Se um CDN ou proxy reverso já define os mesmos headers, escolha um único dono para evitar valores duplicados ou conflitantes. Não conte sozinho com o helmet para autenticação, validação de entrada ou segurança de transporte.',
       ),
     ),
   ],
