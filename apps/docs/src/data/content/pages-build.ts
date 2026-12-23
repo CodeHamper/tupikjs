@@ -114,6 +114,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
         ['<code>incremental</code>', '0.10.0', '<code>false</code>', l('Reuse the prerendered pages of the last build whose <code>prerenderKey</code> did not change; <code>true</code> or the path of the cache folder.', 'Reaproveita as páginas pré-renderizadas do último build cujo <code>prerenderKey</code> não mudou; <code>true</code> ou o caminho da pasta de cache.')],
+        ['<code>timings</code>', '0.12.0', '<code>false</code>', l('Print one line after the build with the time of each phase: <code>client</code>, <code>server</code> and the steps of <code>prerender</code>.', 'Imprime uma linha após o build com o tempo de cada fase: <code>client</code>, <code>server</code> e as etapas do <code>prerender</code>.')],
       ],
     ),
     p(
