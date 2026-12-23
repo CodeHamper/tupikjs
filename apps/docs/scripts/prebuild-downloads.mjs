@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * Antes do `vite build` de produção, atualiza src/data/downloads.json com os downloads do npm.
+ * No início do `vite build` de produção (downloads-plugin.mjs), atualiza src/data/downloads.json com os downloads do npm.
  *
  * Roda só quando o build é de produção do Cloudflare Pages (`CF_PAGES=1`) ou quando
  * `TUPIK_FETCH_DOWNLOADS=1` está definido. CI e build local não acessam a rede e usam o JSON do repositório.
+ * O log do build sempre diz se a coleta rodou, foi pulada ou falhou.
  * Falha do npm (erro, timeout total) nunca quebra o build: avisa no log e segue com o JSON que já existe.
  */
 import { spawnSync } from 'node:child_process';
@@ -31,7 +32,11 @@ export function prebuildDownloads({
   timeoutMs = FETCH_TIMEOUT_MS,
   write = (text) => process.stderr.write(text),
 } = {}) {
-  if (!shouldFetchDownloads(env)) return false;
+  if (!shouldFetchDownloads(env)) {
+    write('npm downloads: not collected (CF_PAGES and TUPIK_FETCH_DOWNLOADS are not 1); using the committed downloads.json\n');
+    return false;
+  }
+  write('npm downloads: collecting from the npm registry\n');
   const result = run(process.execPath, [script], { stdio: 'inherit', timeout: timeoutMs });
   if (result.error) {
     const reason = result.error.code === 'ETIMEDOUT' ? `timeout after ${timeoutMs} ms` : result.error.message;

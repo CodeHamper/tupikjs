@@ -15,9 +15,15 @@ test('shouldFetchDownloads liga só com CF_PAGES=1 ou TUPIK_FETCH_DOWNLOADS=1', 
 
 test('no CI e no build local normal não roda a coleta nem toca a rede', () => {
   const calls = [];
-  const ran = prebuildDownloads({ env: { CI: 'true' }, run: (...args) => calls.push(args) });
+  const messages = [];
+  const ran = prebuildDownloads({
+    env: { CI: 'true' },
+    run: (...args) => calls.push(args),
+    write: (text) => messages.push(text),
+  });
   assert.equal(ran, false);
   assert.deepEqual(calls, []);
+  assert.match(messages.join(''), /npm downloads: not collected/);
 });
 
 test('no Cloudflare Pages roda o fetch-downloads com teto de tempo e stdio herdado', () => {

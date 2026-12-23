@@ -2,7 +2,7 @@
 /**
  * Coleta os downloads diários dos pacotes públicos no npm e grava
  * src/data/downloads.json, lido pelo build estático em /metrics/.
- * Roda antes do `vite build` de produção (apps/docs/scripts/prebuild-downloads.mjs); o arquivo do
+ * Roda no início do `vite build` de produção (downloads-plugin.mjs e prebuild-downloads.mjs); o arquivo do
  * repositório é o ponto de partida e o fallback se o npm não responder.
  *
  * O npm limita uma consulta de range a 18 meses, então a série completa
@@ -161,7 +161,8 @@ export async function fetchDaily(name, start, end, options = {}) {
 /**
  * Busca um pacote: data de criação no registry, série completa e total.
  * Devolve `null` quando não há dado a gravar: pacote do monorepo que ainda não foi publicado
- * (404 no registry) ou publicado hoje, antes de existir um dia completo de downloads.
+ * (404 no registry), publicado hoje, antes de existir um dia completo de downloads, ou publicado há
+ * pouco e ainda sem dados na API de downloads (404 nela).
  */
 export async function fetchPackage(name, { through, ...options } = {}) {
   if (!isIsoDay(through)) throw new Error(`invalid through date: ${through}`);
@@ -176,7 +177,15 @@ export async function fetchPackage(name, { through, ...options } = {}) {
   if (!created || !isIsoDay(created)) throw new Error(`registry has no valid time.created for ${name}`);
   // Published after the last complete day: no data yet. Skipped rather than shown as 0 with an empty sparkline.
   if (created > through) return null;
-  const daily = await fetchDaily(name, created, through, options);
+  let daily;
+  try {
+    daily = await fetchDaily(name, created, through, options);
+  } catch (error) {
+    // The downloads API answers 404 for a published package until its first day is consolidated, hours after
+    // that day ends. One new package must not abort the collection of all the others.
+    if (error?.status === 404) return null;
+    throw error;
+  }
   const total = daily.reduce((sum, entry) => sum + entry.downloads, 0);
   const keepFrom = addDays(through, -(HISTORY_DAYS - 1));
   return {
@@ -363,10 +372,14 @@ export async function main(argv = process.argv.slice(2)) {
   for (const name of existing ? unavailablePackages(existing, next, names) : []) {
     process.stderr.write(`warning: ${name} is not in the npm registry answer; kept its previous data\n`);
   }
+  const written = new Set(data.packages.map((pkg) => pkg.name));
+  for (const name of names.filter((entry) => !written.has(entry))) {
+    process.stderr.write(`warning: ${name} has no npm downloads data yet; skipped\n`);
+  }
   await writeDownloads(options.out, data);
   const total = data.packages.reduce((sum, pkg) => sum + pkg.total, 0);
   process.stdout.write(
-    `Wrote ${data.packages.length} packages through ${through} (${total.toLocaleString('en-US')} downloads) to ${options.out}\n`,
+    `Wrote ${data.packages.length} packages through ${data.through} (${total.toLocaleString('en-US')} downloads) to ${options.out}\n`,
   );
   return 0;
 }
