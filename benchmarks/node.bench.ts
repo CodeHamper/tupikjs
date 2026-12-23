@@ -11,11 +11,12 @@ import type { AddressInfo } from 'node:net';
 import autocannon from 'autocannon';
 import { createApp, createModule } from '@tupik/core';
 import { serve } from '@tupik/node';
+import { envNumber } from './lib/numbers.mjs';
 import { tupikLine } from './versions.mjs';
 
-const CONNECTIONS = Number(process.env.BENCH_CONNECTIONS ?? 100);
-const DURATION = Number(process.env.BENCH_DURATION ?? 5);
-const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 2);
+const CONNECTIONS = envNumber(process.env, 'BENCH_CONNECTIONS', 100, { integer: true });
+const DURATION = envNumber(process.env, 'BENCH_DURATION', 5);
+const ROUNDS = envNumber(process.env, 'BENCH_ROUNDS', 2, { integer: true });
 /** Tupik's share of bare `node:http` throughput on the same machine. */
 const TARGET_RATIO = 0.9;
 
@@ -48,6 +49,7 @@ for (const server of [bare, tupik]) {
 
 const bareRps = totals.bare / ROUNDS;
 const tupikRps = totals.tupik / ROUNDS;
+if (!(bareRps > 0)) throw new Error('the bare node:http server answered nothing: there is no baseline to compare with');
 const ratio = tupikRps / bareRps;
 console.log(tupikLine(['@tupik/core', '@tupik/node']));
 console.log(`node bench: GET / JSON, connections=${CONNECTIONS} duration=${DURATION}s x${ROUNDS} rounds node=${process.version}`);

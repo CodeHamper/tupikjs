@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { envNumber, median } from './lib/numbers.mjs';
 import { benchmarkEnvironment, formatTupikLine, REPO_ROOT } from './versions.mjs';
 
 const REPORT_PATH = join(dirname(fileURLToPath(import.meta.url)), 'drivers-report.json');
@@ -28,18 +29,31 @@ const ROUTES = [
   { name: 'POST /echo', path: '/echo', method: 'POST', headers: JSON_HEADERS, body: ECHO_BODY, expected: ECHO_BODY },
 ];
 
+/** The load of a run, from the `BENCH_*` variables. */
+export function readOptions(env) {
+  const integer = (name, fallback) => envNumber(env, name, fallback, { integer: true });
+  return {
+    connections: integer('BENCH_CONNECTIONS', 64),
+    duration: integer('BENCH_DURATION', 8),
+    rounds: integer('BENCH_ROUNDS', 6),
+    workers: integer('BENCH_WORKERS', 4),
+    clientThreads: integer('BENCH_CLIENT_THREADS', 4),
+  };
+}
+
 /**
- * Mean, lowest and highest req/s, and the median of the p50 and p99 of the rounds.
+ * Mean, lowest and highest req/s, and the median of the p50 and p99 of the rounds. A round with a value that is not a
+ * measurement is an error: one NaN would spread to the whole summary and reach the JSON report as `null`.
  * @param {readonly { reqPerSec: number, p50: number, p99: number, errors: number, non2xx: number }[]} rounds
  */
 export function summarize(rounds) {
   if (rounds.length === 0) throw new Error('no rounds to summarize');
+  for (const [index, round] of rounds.entries()) {
+    for (const field of ['reqPerSec', 'p50', 'p99', 'errors', 'non2xx']) {
+      if (!Number.isFinite(round[field]) || round[field] < 0) throw new Error(`round ${index + 1}: ${field} is not a measurement (${round[field]})`);
+    }
+  }
   const rps = rounds.map((round) => round.reqPerSec);
-  const median = (values) => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const middle = sorted.length >> 1;
-    return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-  };
   return {
     reqPerSec: Math.round(rps.reduce((sum, value) => sum + value, 0) / rps.length),
     min: Math.round(Math.min(...rps)),
@@ -141,15 +155,8 @@ async function measureRoute(autocannon, origin, route, options) {
 }
 
 async function main() {
+  const options = readOptions(process.env);
   const { default: autocannon } = await import('autocannon');
-  const env = (name, fallback) => Number(process.env[name] ?? fallback);
-  const options = {
-    connections: env('BENCH_CONNECTIONS', 64),
-    duration: env('BENCH_DURATION', 8),
-    rounds: env('BENCH_ROUNDS', 6),
-    workers: env('BENCH_WORKERS', 4),
-    clientThreads: env('BENCH_CLIENT_THREADS', 4),
-  };
   const environment = {
     ...benchmarkEnvironment(['@tupik/core', '@tupik/node', '@tupik/uws']),
     cpu: `${cpus()[0]?.model.trim()}, ${cpus().length} threads`,

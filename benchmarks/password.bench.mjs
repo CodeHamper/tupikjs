@@ -7,16 +7,17 @@ import { createRequire } from 'node:module';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { envNumber, quantile } from './lib/numbers.mjs';
 import { REPO_ROOT, tupikLine } from './versions.mjs';
 
-const SAMPLES = Number(process.env.BENCH_SAMPLES ?? 40);
+const SAMPLES = envNumber(process.env, 'BENCH_SAMPLES', 40, { integer: true });
 const WARMUP = 5;
 const PASSWORD = 'correct horse battery staple';
 const packageDir = join(REPO_ROOT, 'packages', 'password');
 const { hashPassword, verifyPassword, PROFILES } = await import(pathToFileURL(join(packageDir, 'dist', 'index.mjs')).href);
 const native = createRequire(join(packageDir, 'package.json'))('@node-rs/argon2');
 
-/** CPU milliseconds (user + system, every thread of the process) of each operation, sorted. */
+/** CPU milliseconds (user + system, every thread of the process) of each operation. */
 async function sample(operation) {
   for (let i = 0; i < WARMUP; i++) await operation();
   const times = [];
@@ -26,10 +27,10 @@ async function sample(operation) {
     const { user, system } = process.cpuUsage(start);
     times.push((user + system) / 1000);
   }
-  return times.sort((a, b) => a - b);
+  return times;
 }
 
-const at = (sorted, q) => sorted[Math.floor((sorted.length - 1) * q)].toFixed(1);
+const at = (times, q) => quantile(times, q).toFixed(1);
 
 console.log(tupikLine(['@tupik/password']));
 console.log(`password bench: CPU ms per operation, ${SAMPLES} samples · ${cpus()[0]?.model.trim()} · load ${loadavg()[0].toFixed(1)}`);
