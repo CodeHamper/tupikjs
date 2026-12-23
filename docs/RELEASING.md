@@ -23,6 +23,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `create-tupik` | CLI only (`bin`), no `exports` |
 | `@tupik/pages` | the page framework (Preact SSR, islands, static build); its own version line, first published by hand at 0.1.0, released by CI since |
 | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
+| `@tupik/postgres` | PostgreSQL stores for the middlewares; its own version line, outside both groups; no dependencies, and the types it takes from `@tupik/middleware` are copied into its declarations. **Not on npm yet:** its first version (0.1.0) is published by hand, see "A new package" |
 | `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
 
 Never published: the examples, `@tupik/docs` (site) and `benchmarks` (the last two `private` and in `.changeset/config.json#ignore`).
@@ -35,6 +36,8 @@ two arrays). Reason for the core group: `create-tupik` scaffolds projects with a
 projects resolve versions that do not match each other. The UI group moves on its own, so a UI release does not bump
 the framework and the reverse is also true. `@tupik/ui-native` is in neither group: it copies the tokens of `@tupik/ui`
 at build time (its tests fail when they are out of date), so it only needs a release when its own output changes.
+`@tupik/postgres` is in neither group: it is on 0.x and has no dependency on the core packages, so a core release does
+not bump it.
 
 `create-tupik`'s `VERSION` (`src/cli.ts`) and `TUPIK_RANGE` (`src/templates.ts`) must equal the released
 version; both are asserted by the `create-tupik` test suite. The release pull request updates them
@@ -113,7 +116,7 @@ Flow: **Version Packages pull request** (changesets/action).
    `npm publish <tarball> --access public --provenance` (`@tupik/core` first). The git tags (`<name>@<version>`)
    are created by `changeset tag` and pushed only after a complete publish. Then `.github/scripts/github-releases.mjs`
    creates one GitHub Release for the train: one per line that got a new version and has no release covering it yet
-   (core fixed group, `@tupik/pages`, UI group, `@tupik/ui-native`, in that anchor priority). The notes come from each
+   (core fixed group, `@tupik/pages`, UI group, `@tupik/ui-native`, `@tupik/postgres`, in that anchor priority). The notes come from each
    package's `CHANGELOG.md` for that version, skipping packages whose entry only lists dependency bumps. The release is
    anchored on the tag of the first uncovered line (for example `@tupik/core@1.7.0`) and carries a
    `<!-- tupik-release:... -->` marker in the body.
@@ -155,8 +158,8 @@ the variable it falls back to `GITHUB_TOKEN`.
 
 ## One-time setup on npmjs.com (maintainer)
 
-Each of the 24 publishable packages needs its own trusted publisher (the 17 core packages, `@tupik/pages`, the 5
-`@tupik/ui*` packages of the UI group and `@tupik/ui-native`). Values (case sensitive, exactly as written):
+Each of the 25 publishable packages needs its own trusted publisher (the 17 core packages, `@tupik/pages`, the 5
+`@tupik/ui*` packages of the UI group, `@tupik/ui-native` and `@tupik/postgres`). Values (case sensitive, exactly as written):
 
 | Field | Value |
 | --- | --- |
@@ -170,7 +173,7 @@ Each of the 24 publishable packages needs its own trusted publisher (the 17 core
 Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/uws`, `@tupik/hono`,
 `@tupik/client`, `@tupik/openapi`, `@tupik/middleware`, `@tupik/infra`, `@tupik/testing`, `@tupik/env`,
 `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`, `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`,
-`@tupik/ui-icons`, `@tupik/ui-blocks`, `@tupik/pages`, `@tupik/ui-native`.
+`@tupik/ui-icons`, `@tupik/ui-blocks`, `@tupik/pages`, `@tupik/ui-native`, `@tupik/postgres`.
 
 ### On the website
 
@@ -188,7 +191,7 @@ npm login
 for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/uws @tupik/hono @tupik/client \
   @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
   @tupik/password create-tupik @tupik/ui @tupik/ui-motion @tupik/ui-charts @tupik/ui-icons @tupik/ui-blocks \
-  @tupik/pages @tupik/ui-native; do
+  @tupik/pages @tupik/ui-native @tupik/postgres; do
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
   sleep 2
 done
@@ -235,7 +238,8 @@ Required status checks (job names of `.github/workflows/ci.yml`, as GitHub shows
 - `examples (Node 24)`
 - `changeset` (runs on pull requests only, which is where branch protection evaluates it)
 
-Not required yet: `runtime-smoke (node)`, `runtime-smoke (bun)` and `runtime-smoke (workers)`, added on 2026-12-15. The
+Not required yet: `postgres (15)` and `postgres (19)`, which run `@tupik/postgres` on real servers, and
+`runtime-smoke (node)`, `runtime-smoke (bun)` and `runtime-smoke (workers)`, added on 2026-12-15. The
 comment on the job in `ci.yml` has the date to make them required if they stay green.
 
 Renaming a job removes it from the protection silently; the comment at the top of `ci.yml` says so.
