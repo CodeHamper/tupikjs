@@ -38,13 +38,15 @@
   "scripts": {
     "build": "unbuild",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:mutation": "npm install --prefix .mutation --legacy-peer-deps --no-audit --no-fund --no-package-lock --no-save @stryker-mutator/core@10.2.0 @stryker-mutator/vitest-runner@10.2.0 && .mutation/node_modules/.bin/stryker run"
   },
   "engines": {
     "node": ">=22.12"
   },
   "dependencies": {},
   "devDependencies": {
+    "fast-check": "^5.0.1",
     "typescript": "^5.6.0",
     "unbuild": "^3.0.0",
     "valibot": "^1.5.0",
