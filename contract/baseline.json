@@ -15,7 +15,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "OPTIONS",
@@ -30,7 +32,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -45,7 +49,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "OPTIONS",
@@ -60,7 +66,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -75,7 +83,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "HEAD",
@@ -90,7 +100,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -108,6 +120,10 @@
       "auth": "none",
       "dataClasses": [],
       "errors": [],
+      "unshaped": [
+        200
+      ],
+      "rateLimited": true,
       "schemas": {
         "query": {
           "fields": [
@@ -143,6 +159,10 @@
       "auth": "none",
       "dataClasses": [],
       "errors": [],
+      "unshaped": [
+        400
+      ],
+      "rateLimited": true,
       "requiredBody": [
         "email"
       ],
@@ -184,7 +204,11 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [
+        204
+      ],
+      "rateLimited": true
     },
     {
       "method": "GET",
@@ -202,7 +226,12 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [
+        200,
+        404
+      ],
+      "rateLimited": true
     },
     {
       "method": "PATCH",
@@ -217,7 +246,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true
     },
     {
       "method": "PUT",
@@ -232,7 +263,9 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
-      "errors": []
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true
     }
   ]
 }

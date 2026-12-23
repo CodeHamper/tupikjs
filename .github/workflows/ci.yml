@@ -160,7 +160,7 @@ jobs:
         run: pnpm test:types-fixture
 
   contract:
-    # Route contract: tupik-contract --fail-on-breaking against contract/baseline.json.
+    # Route contract: tupik-contract --fail-on-breaking --fail-on-weakening against contract/baseline.json.
     name: contract
     needs: verify
     runs-on: ubuntu-latest
@@ -179,7 +179,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # contract/app.mjs imports the built dist of core, middleware and the openapi CLI.
       - run: pnpm exec turbo run build --filter=@tupik/core --filter=@tupik/middleware --filter=@tupik/openapi
-      # A breaking diff (removed route/method/response, new required input) exits 1.
+      # A breaking diff (removed route/method/response, new required input) or a weaker protection exits 1.
       # Intentional breaks: bump minor (docs/RELEASING.md) and refresh with `pnpm contract:snapshot`.
       - name: Contract check against contract/baseline.json
         run: pnpm contract:check

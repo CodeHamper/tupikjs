@@ -69,8 +69,13 @@ Rules:
 3. Architecture rules are part of the contract and are never relaxed by a release: no decorators or
    `reflect-metadata`; `@tupik/core` keeps `dependencies: {}` and no `node:*`; ESM only.
 4. Route-contract changes of the in-repo fixtures are checked by `pnpm contract:check`
-   (`--fail-on-breaking`); a breaking diff requires a major and an updated baseline
-   (`pnpm contract:snapshot`) in the same PR.
+   (`--fail-on-breaking --fail-on-weakening`); a breaking diff requires a major and an updated baseline
+   (`pnpm contract:snapshot`) in the same PR. A `WEAKENED` line means the core reports a weaker protection for
+   the same routes: fix it, or update the baseline and say why in the PR.
+5. A change to a check (`tupik audit`, `tupik fuzz`, `tupik-lint`, the access tests, the contract diff) is tested by
+   breaking something on purpose and seeing the check refuse it. The table in
+   `packages/testing/src/__tests__/planted-defects.test.ts` states which tool notices which planted defect, the misses
+   included; a row that gets worse fails CI. Never loosen a rule, a row or a security test to make CI pass.
 
 ## Supported runtimes
 

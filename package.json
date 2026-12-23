@@ -20,7 +20,7 @@
     "bench:parity:bun": "bun run benchmarks/parity-bun.ts",
     "test:parity": "node --test benchmarks/parity.test.mjs benchmarks/versions.test.mjs benchmarks/drivers.test.mjs",
     "contract:snapshot": "node packages/openapi/bin/contract-cli.mjs snapshot ./contract/app.mjs --out contract/baseline.json",
-    "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking",
+    "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening",
     "test:changeset-gate": "node --test scripts/changeset-gate.test.mjs",
     "test:releases": "node --test .github/scripts/github-releases.test.mjs",
     "test:skill": "vitest run --config skills/vitest.config.ts",

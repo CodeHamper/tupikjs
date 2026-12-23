@@ -21,6 +21,9 @@ Você atuará como Engenheiro de Software Principal de Runtimes e Metaprogramaç
 5. **Agnostismo de Transport**: `@tupik/core` não pode importar módulos nativos do Node.js (`node:http`, `node:fs`, etc.).
 6. **Publicação npm Scoped (`@tupik/*`)**: Todos os pacotes `@tupik/*` devem possuir `"publishConfig": { "access": "public" }` e suporte a versionamento via Changesets.
 
+7. **Nenhuma regra é afrouxada para passar**: não troque uma regra de `access`, não remova classe de dado, schema, teste de segurança ou piso de cobertura, nem regrave `contract/baseline.json`, só para o CI ficar verde. Se não der para corrigir a causa, diga qual checagem ficou aberta e por quê.
+8. **Toda checagem nova é testada quebrando de propósito**: plante o defeito e confirme que a ferramenta recusa. A tabela defeito × ferramenta fica em `packages/testing/src/__tests__/planted-defects.test.ts`.
+
 ### Metas Mensuráveis de Aceitação
 | Métrica | Limite Tolerado | Método de Verificação |
 | :--- | :--- | :--- |
