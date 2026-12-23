@@ -42,9 +42,9 @@ Via a plain `<link>` (no build step):
 </head>
 <body>
   <main class="container section">
-    <span class="eyebrow">New</span>
-    <h1 class="headline">Ship interfaces that look finished</h1>
-    <p class="lead">Tokens, components and motion, with no dependencies.</p>
+    <span class="badge badge-brand">New</span>
+    <h1 class="text-4xl font-bold text-balance">Ship interfaces that look finished</h1>
+    <p class="text-lg text-muted">Tokens, components and motion, with no dependencies.</p>
     <div class="cluster">
       <button class="btn btn-primary btn-shine">Get started</button>
       <button class="btn">Read the docs</button>
@@ -61,24 +61,24 @@ The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just
 
 Each group is also a subpath: `@tupik/ui/css/<group>` (readable) and `@tupik/ui/css/<group>/min` (minified). Every entry declares the cascade layers in the same order (`tk.tokens < tk.base < tk.layout < tk.components < tk.motion < tk.utilities`), so the order of your imports never changes which layer wins. Together the groups hold the same rules as `./css`.
 
-Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, measured on the build of this version:
+Only `base` carries the design tokens (`--tk-*`). The other groups read them, so import `base` first, or `tokens`. Sizes are the minified files, gzip, in KiB (1024 bytes), measured on the build of this version:
 
 | Entry | Holds | gzip |
 | --- | --- | --- |
-| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 kB |
-| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 kB |
-| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 kB |
-| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 kB |
-| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 kB |
-| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 kB |
-| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 kB |
-| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 kB |
-| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 kB |
-| `./css` (all of it) | everything above | 36.2 kB |
+| `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 KiB |
+| `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 KiB |
+| `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 KiB |
+| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 KiB |
+| `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 KiB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 KiB |
+| `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 KiB |
+| `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 KiB |
+| `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 KiB |
+| `./css` (all of it) | everything above | 36.2 KiB |
 
-A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 16 kB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
+A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 11.9 kB gzip (the readable `ui.js` is 22.3 kB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
+The script: `dist/ui.min.js` is 12.0 KiB gzip (the readable `ui.js` is 22.5 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -150,7 +150,7 @@ Beyond `.input`, `.select` and `.textarea`, the framework ships the fields apps 
 
 Fields added to the page later (SPA, htmx, islands) are set up on first focus, touch or drag. To set them all up at once, run `document.dispatchEvent(new Event('tk:init'))`; running it twice is safe.
 
-Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy ready markup for every field.
+Events, all bubbling: `tk:otp-complete` (`{ value }`), `tk:tags` (`{ values }`), `tk:files-rejected` (`{ names }`, files outside `accept`) and `tk:copy` (`{ text }`, from a copy button). Dropping files on a dropzone replaces the selection, like picking again in the file dialog. Buttons get `type="button"` and the password toggle gets a label when the markup leaves them out; `AGENTS.md` has copy-ready markup for the most common fields.
 
 ## Application components
 
@@ -195,7 +195,7 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 | `.typing` | Three dots before the first word of an answer | None |
 | `.citation`, `.sources` | A numbered reference in the text and the list of sources it points to | The source that is the target of the link is highlighted |
 
-`ui.js` adds only the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line.
+`ui.js` adds the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line. Where the browser does not support `field-sizing: content`, it also grows the textarea with the text.
 
 ## Small behaviors
 
@@ -228,8 +228,8 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 
 ## Motion
 
-- Overlays (`dialog.modal`, `.drawer`, `.popover`, `.dropdown-menu`, `.toast`) enter with `@starting-style` and `transition-behavior`. Browsers without support show them without the transition.
-- A global rule under `prefers-reduced-motion: reduce` removes animation and transition durations, and each animated component has its own block.
+- Overlays (`dialog.modal`, `.drawer`, `.popover`, `.dropdown-menu`, `.toast`) enter with `@starting-style` and `allow-discrete` transitions. Browsers without support show them without the transition.
+- A global rule under `prefers-reduced-motion: reduce` cuts animation and transition durations to 0.01ms, and each animated component has its own block.
 
 ## Build and test
 

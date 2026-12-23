@@ -170,7 +170,7 @@ pnpm --filter @tupik/ui-motion test
 pnpm --filter @tupik/ui-motion typecheck
 ```
 
-The CSS source is in `src/css/` (one file per topic). `src/view-transitions.css` is separate because `@view-transition` cannot sit inside a layer. The script is `src/motion.js` (core) followed by `src/motion-pointer.js` and `src/motion-state.js`, joined into `dist/motion.js` by the build. All are typed with `// @ts-check`.
+The CSS source is in `src/css/` (one file per topic). `src/view-transitions.css` is separate because `@view-transition` cannot sit inside a layer. The script is `src/motion.js` (core) followed by `src/motion-pointer.js`, `src/motion-state.js` and `src/motion-icons.js`, joined into `dist/motion.js` by the build. All are typed with `// @ts-check`.
 
 ## License
 

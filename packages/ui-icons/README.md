@@ -50,7 +50,8 @@ On tupik.org the sprite lives at `/ui/assets/icons.svg`. In your own project, co
 | `dist/sprite.svg` | One `<symbol id="i-<name>">` per icon. |
 | `dist/svg/<name>.svg` | One standalone SVG per icon, with its own stroke attributes, for images, email or any place without CSS. |
 | `dist/icons.json` | `[{ name, category, tags, path }]`, for search and tooling. `path` is the inner SVG markup. |
-| `src/icons.mjs` | The source of truth, typed with JSDoc. Edit icons here. |
+| `src/icons/<category>.mjs` | The source of truth, one file per category, typed with JSDoc. Edit icons here. |
+| `src/icons.mjs` | Collects the category files into the list the build reads (also the `./source` export). |
 
 Icon names are English kebab-case words. Categories: `arrows`, `interface`, `security`, `files`, `communication`, `commerce`, `data`, `devices`, `media`, `people`, `status`, `places`, `tools`, `nature`, `development`. Each icon also has search tags, for example `wallet` is tagged `money`.
 
