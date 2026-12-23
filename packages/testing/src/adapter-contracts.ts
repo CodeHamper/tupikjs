@@ -4,6 +4,7 @@
  * The interfaces are described here structurally, so this package does not depend on the packages that define
  * them: the adapter under test brings the implementation.
  */
+import { createTestClock } from './clock.js';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -30,6 +31,10 @@ export interface TtlStoreAdapter {
   add(key: string, value: unknown, ttlMs: number): Awaitable<boolean>;
   set(key: string, value: unknown, ttlMs: number): Awaitable<void>;
   delete(key: string): Awaitable<void>;
+  /** Optional: `set`, only over a live value equal to `expected` (compared as JSON); answers whether it wrote. */
+  setIf?(key: string, expected: unknown, value: unknown, ttlMs: number): Awaitable<boolean>;
+  /** Optional: `delete`, under the same condition; answers whether it deleted. */
+  deleteIf?(key: string, expected: unknown): Awaitable<boolean>;
 }
 
 export interface AdapterContractOptions<TAdapter> {
@@ -58,8 +63,6 @@ export interface TtlStoreContractOptions extends AdapterContractOptions<TtlStore
   atomicAdd?: boolean;
 }
 
-/** A fixed start for the injected clock: cases never depend on the wall clock. */
-const CLOCK_START = 1_700_000_000_000;
 const CONCURRENT_ADDS = 8;
 
 interface Harness<TAdapter> {
@@ -78,10 +81,10 @@ function harness<TAdapter>(label: string, options: AdapterContractOptions<TAdapt
     test: (name, body) => ({
       name,
       async run() {
-        let time = CLOCK_START;
-        const adapter = await options.create(() => time);
+        const clock = createTestClock();
+        const adapter = await options.create(clock.now);
         const elapse = async (ms: number): Promise<void> => {
-          if (options.elapse === undefined) time += ms;
+          if (options.elapse === undefined) clock.advance(ms);
           else await options.elapse(ms);
         };
         try {
@@ -292,6 +295,31 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
       await store.delete('k');
       expectValue('get after delete', await store.get('k'), undefined);
       expectValue('add after delete', await store.add('k', OTHER, ttlMs), true);
+    }),
+    test('setIf, when the store has it, writes only over a live value equal to the expected one', async (store, elapse) => {
+      if (store.setIf === undefined) return;
+      expectValue('setIf on an absent key', await store.setIf('k', VALUE, OTHER, ttlMs), false);
+      expectValue('get after a refused setIf on an absent key', await store.get('k'), undefined);
+      await store.add('k', VALUE, ttlMs);
+      expectValue('setIf with another expected value', await store.setIf('k', OTHER, 1, ttlMs), false);
+      expectValue('get after a refused setIf', await store.get('k'), VALUE);
+      await elapse(half);
+      expectValue('setIf with the stored value', await store.setIf('k', VALUE, OTHER, ttlMs), true);
+      await elapse(half + half / 2);
+      // 1.25 TTL after add, 0.75 TTL after setIf.
+      expectValue('get within the TTL of setIf', await store.get('k'), OTHER);
+      await elapse(ttlMs);
+      expectValue('setIf on an expired key', await store.setIf('k', OTHER, VALUE, ttlMs), false);
+      expectValue('get after a setIf on an expired key', await store.get('k'), undefined);
+    }),
+    test('deleteIf, when the store has it, deletes only a live value equal to the expected one', async (store) => {
+      if (store.deleteIf === undefined) return;
+      expectValue('deleteIf on an absent key', await store.deleteIf('k', VALUE), false);
+      await store.add('k', VALUE, ttlMs);
+      expectValue('deleteIf with another expected value', await store.deleteIf('k', OTHER), false);
+      expectValue('get after a refused deleteIf', await store.get('k'), VALUE);
+      expectValue('deleteIf with the stored value', await store.deleteIf('k', VALUE), true);
+      expectValue('get after deleteIf', await store.get('k'), undefined);
     }),
   ];
   if (options.atomicAdd !== false) {

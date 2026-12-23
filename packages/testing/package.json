@@ -55,6 +55,7 @@
     "@tupik/openapi": "workspace:^"
   },
   "devDependencies": {
+    "@tupik/middleware": "workspace:^",
     "@tupik/pages": "workspace:^",
     "@tupik/schema": "workspace:^",
     "preact": "^10.27.0",

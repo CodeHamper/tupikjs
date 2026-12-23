@@ -725,6 +725,9 @@ importers:
         specifier: workspace:^
         version: link:../openapi
     devDependencies:
+      '@tupik/middleware':
+        specifier: workspace:^
+        version: link:../middleware
       '@tupik/pages':
         specifier: workspace:^
         version: link:../pages

@@ -46,11 +46,13 @@ await t.close();
 | `expectRedirect(response, { status?, location? })` | Asserts a redirect (303 by default) and returns its `location` |
 | `expectFormErrors(response, { status?, errors?, values? })` | Asserts a rejected form post (422 by default): the page rendered again with the messages and the echoed values, or the `INVALID_FORM` JSON |
 | `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "rejects an anonymous request (401)" for routes that require a principal and, for `owner` routes, "serves the owner" and "hides the owner's record from another principal" (403 or 404) |
-| `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
-| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
+| `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs?, shrinkRuns?, replay? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution. Each failure has a reduced input and a replay token |
+| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--shrink-runs`, `--replay`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
+| `createTestClock(start?)` | `{ now, advance(ms), set(time) }`: a clock for the `now` option of stores and middleware |
+| `injectFaults(target, { method: calls })` | `{ target, calls(method) }`: the same object with chosen calls failing |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
-| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
+| `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
 
 ### Page forms
 
@@ -120,6 +122,77 @@ otherwise; body-shape and prototype-pollution attacks always run, the rest is sa
 answers 403 on writes before `access` gives its 401. With it, the generated tests, the fuzzer and `tupik-fuzz --principals`
 (`{ owner, other, anonymous? }` in the JSON file) send those values and still check for the 401. A principal's values
 win over a fixture's.
+
+#### From a failure to a fix
+
+Each failure in the report has the smallest input that was found to fail the same way, and a token that sends it again:
+
+```text
+FAIL server-error POST /orders | body.note: huge string
+     POST /orders
+     500 boom
+     minimal: POST /orders body {"note":"AAAA..."}
+     replay: --replay tf1_TcyxCsIwGIXRV_n...
+```
+
+```bash
+npx tupik fuzz ./dist/app.js --principals principals.json --fixtures fixtures.json --replay tf1_TcyxCsIwGIXRV_n...
+```
+
+In a test, `fuzz(app, { principals, fixtures, replay: 'tf1_...' })` keeps the case after the fix.
+
+- The reduction removes fields, query keys and list items, shortens strings and simplifies numbers while the request
+  still fails for the same reason (for a 5xx, with the same status). Two bugs that answer alike cannot be told apart, so
+  the reduced input may show another one than the original.
+- It sends up to 200 more requests per failure, after all the cases (`shrinkRuns` or `--shrink-runs`; `0` turns it off).
+  Run the fuzzer against data you can throw away, as before.
+- The token holds the route, the kind of principal and the input, including what the fixture put in the path, the query
+  and the body. It has no headers and no cookies: pass the same `principals` and `fixtures` again. A token that needs
+  them, or a route that is gone, is an error and not a pass.
+- `reproducible: false` means that the request did not fail when sent by itself, so the failure depends on what earlier
+  requests left behind. Its input is not reduced; run the seed again.
+
+### Time and failures without waiting
+
+The stores and the time-based middleware of `@tupik/middleware` take a `now` option. `createTestClock` gives them a
+clock that the test moves, and `injectFaults` makes chosen calls of a store fail:
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { MemoryStore, rateLimit } from '@tupik/middleware';
+import type { RateLimitStore } from '@tupik/middleware';
+import { createTestApp, createTestClock, injectFaults } from '@tupik/testing';
+import { expect, it } from 'vitest';
+
+const login = (store: RateLimitStore) =>
+  createTestApp(
+    createApp().register(
+      createModule('/login', { access: 'public' })
+        .use(rateLimit({ windowMs: 60_000, limit: 1, store, keyGenerator: () => 'one-client' }))
+        .post('/', { handler: () => ({ ok: true }) }),
+    ),
+  );
+
+it('opens a new window after a minute', async () => {
+  const clock = createTestClock();
+  const t = login(new MemoryStore({ now: clock.now }));
+  expect((await t.post('/login')).status).toBe(200);
+  expect((await t.post('/login')).status).toBe(429);
+  clock.advance(60_000);
+  expect((await t.post('/login')).status).toBe(200);
+});
+
+it('does not let a request through when the store fails', async () => {
+  const faulty = injectFaults<RateLimitStore>(new MemoryStore(), { increment: 1 });
+  expect((await login(faulty.target).post('/login')).status).toBe(500);
+  expect(faulty.calls('increment')).toBe(1);
+});
+```
+
+- A fault is a call number (from 1), a list of them or `'all'`. The long form is `{ calls, when, error }`:
+  `when: 'after'` lets the call do its work and then fails, as when a write lands and its answer is lost.
+- Only calls made through `faulty.target` count, not those the object makes to itself.
+- The clock does not replace `Date` or timers. For code that has no `now` option, use the fake timers of your runner.
 
 ### Contract suites for adapters
 

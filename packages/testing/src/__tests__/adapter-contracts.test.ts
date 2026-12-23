@@ -1,3 +1,4 @@
+import { MemoryTtlStore } from '@tupik/middleware';
 import { describe, expect, it } from 'vitest';
 import { storageContract, ttlStoreContract } from '../index.js';
 import type { AdapterContractCase, StorageAdapter, TtlStoreAdapter } from '../index.js';
@@ -262,6 +263,19 @@ describe('ttlStoreContract', () => {
 
   it.each(faults)('catches a store that %s', async (_label, create, expected) => {
     expect(await failing(ttlStoreContract({ create }))).toContain(expected);
+  });
+
+  const VALUE_IGNORING: ReadonlyArray<[string, Partial<TtlStoreAdapter>, string]> = [
+    ['setIf ignores the expected value', { setIf: () => true }, 'setIf, when the store has it, writes only over a live value equal to the expected one'],
+    ['deleteIf ignores the expected value', { deleteIf: () => true }, 'deleteIf, when the store has it, deletes only a live value equal to the expected one'],
+  ];
+  it.each(VALUE_IGNORING)('catches a store whose %s', async (_label, methods, expected) => {
+    expect(await failing(ttlStoreContract({ create: (now) => ({ ...memoryTtlStore(now), ...methods }) }))).toEqual([expected]);
+  });
+
+  it('passes for MemoryTtlStore of @tupik/middleware, setIf and deleteIf included', async () => {
+    expect(new MemoryTtlStore().setIf).toBeTypeOf('function');
+    expect(await failing(ttlStoreContract({ create: (now) => new MemoryTtlStore({ now }) }))).toEqual([]);
   });
 
   it('atomicAdd: false leaves the concurrency case out', async () => {
