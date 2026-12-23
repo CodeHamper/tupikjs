@@ -3,7 +3,7 @@ import type { TupikApp } from '@tupik/core';
 import { describe, expect, it } from 'vitest';
 import { D1SessionStore, KVSessionStore, MemorySessionStore, session } from '../index.js';
 import type { SessionHandle, SessionStore } from '../index.js';
-import { FakeD1, FakeKV } from './fakes.js';
+import { SqliteD1, FakeKV } from './fakes.js';
 import { request } from './helpers.js';
 
 interface Data {
@@ -35,7 +35,7 @@ function withoutTouch(inner: SessionStore): SessionStore {
 
 const stores: [string, Factory][] = [
   ['MemorySessionStore', (clock) => new MemorySessionStore({ now: () => clock.now })],
-  ['D1SessionStore', (clock) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now })],
+  ['D1SessionStore', (clock) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now })],
   ['KVSessionStore', (clock) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
   ['a store without touch()', (clock) => withoutTouch(new MemorySessionStore({ now: () => clock.now }))],
 ];

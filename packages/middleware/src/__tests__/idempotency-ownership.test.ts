@@ -2,7 +2,7 @@ import { createApp, createModule } from '@tupik/core';
 import { describe, expect, it } from 'vitest';
 import { D1TtlStore, idempotency, KVTtlStore, MemoryTtlStore } from '../index.js';
 import type { IdempotencyOptions, TtlStore } from '../index.js';
-import { FakeD1, FakeKV } from './fakes.js';
+import { SqliteD1, FakeKV } from './fakes.js';
 
 interface Clock {
   now: number;
@@ -21,7 +21,7 @@ function basicStore(clock: Clock): TtlStore {
 
 const stores: [string, (clock: Clock) => TtlStore][] = [
   ['MemoryTtlStore', (clock) => new MemoryTtlStore({ now: () => clock.now })],
-  ['D1TtlStore', (clock) => new D1TtlStore({ database: new FakeD1(), now: () => clock.now })],
+  ['D1TtlStore', (clock) => new D1TtlStore({ database: new SqliteD1(), now: () => clock.now })],
   ['KVTtlStore', (clock) => new KVTtlStore({ namespace: new FakeKV(clock), now: () => clock.now })],
   ['a store without setIf/deleteIf', basicStore],
 ];
