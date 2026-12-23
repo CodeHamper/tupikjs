@@ -12,5 +12,11 @@
   },
   "devDependencies": {
     "typescript": "5.9.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "css-select@<7.0.0": "^7.0.0",
+      "domutils@<4.1.0": "^4.1.0"
+    }
   }
 }
