@@ -1,5 +1,16 @@
 # create-tupik
 
+## 1.13.0
+
+### Patch Changes
+
+- 4034d5e: A literal `--` is ignored instead of failing with `Unknown option: --`. pnpm and bun pass it on to the CLI, so
+  `pnpm create tupik@latest my-site -- --template pages` now works like the npm form.
+- ac324a1: READMEs checked against the code. The usage examples of `@tupik/core`, `@tupik/middleware`, `@tupik/node`, `@tupik/uws`
+  and `@tupik/testing` compile in strict mode. New in the text: every `createApp` option, the timeouts and retries of
+  `@tupik/client`, `create-tupik --example`, and how npm, pnpm and bun pass flags to `create-tupik`. The rule links that
+  `tupik-lint` writes in SARIF (`helpUri`) now reach the section of the rule. No code changed.
+
 ## 1.12.1
 
 No changes in this release.

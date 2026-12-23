@@ -1,5 +1,18 @@
 # @tupik/ui-charts
 
+## 0.7.1
+
+### Patch Changes
+
+- ac324a1: READMEs checked against the code. `@tupik/ui`: the plain page example uses only classes of the package. `@tupik/ui-charts`:
+  `legend`, `label`, `value` and `values` are described as they work, and the accessible name comes from the `<caption>` of
+  the table. `@tupik/ui-blocks`: the extra files that the landing and dashboard templates load. No code changed.
+- 4034d5e: `@tupik/ui-charts`: a table without `<thead>` keeps its first row of data, which was read as a header and lost. A first row made
+  only of `<th>`, or only of text, is still the header. Without a header the series have no names, or are numbered when there is
+  more than one, and rows in `<tfoot>` are left out as in a table with `<thead>`.
+  
+  `@tupik/ui`: the page skeleton in `AGENTS.md` uses only classes of this package.
+
 ## 0.7.0
 
 No changes in this release.
