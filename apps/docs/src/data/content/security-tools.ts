@@ -78,8 +78,8 @@ const auditGuide: ContentGuide = {
         'Para achados de <code>pii</code> e <code>health</code>, limite o aceite: <code>acceptAudit(rule, reason, { classes, fields })</code> cobre só essas classes de dado e esses caminhos de campo. Quando a rota ganha depois um campo fora do escopo, o achado volta com a gravidade original e aponta o campo. Sem escopo, o aceite também cobre campos adicionados depois, por isso é a forma mais arriscada.',
       ),
       p(
-        '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes and, for each schema, fields, required fields and enum values. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
-        'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado e, para cada schema, campos, campos obrigatórios e valores de enum. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
+        '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes, declared error codes and, for each schema, fields, required fields and enum values. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
+        'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado, códigos de erro declarados e, para cada schema, campos, campos obrigatórios e valores de enum. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
       ),
       note(
         `Measured with Tupik ${MEASURED.version} (commit ${commitLink}) on ${MEASURED.date} over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. The warnings are <code>public-write</code> and <code>id-without-owner</code> on the user routes, and <code>response-not-shaped</code> on the three responses whose schema has no field list.`,
@@ -183,6 +183,10 @@ await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { 
       p(
         'A case fails on a 5xx, a thrown error, a <code>secret</code> field in any response, a <code>health</code> field sent to anyone but the owner, a success on someone else\'s record, or a value planted on <code>Object.prototype</code>. The fuzzer never throws for a finding: read <code>report.failures</code>.',
         'Um caso falha com 5xx, erro lançado, campo <code>secret</code> em qualquer resposta, campo <code>health</code> para quem não é o dono, sucesso no registro de outro, ou valor plantado em <code>Object.prototype</code>. O fuzz nunca lança erro por achado: leia <code>report.failures</code>.',
+      ),
+      p(
+        'Each failure comes with <code>minimal</code>, the smallest input found that fails the same way, and a token. <code>tupik fuzz ./dist/app.js --replay tf1_...</code>, with the same principals and fixtures, sends only that request. The token has no headers or cookies.',
+        'Cada falha vem com <code>minimal</code>, a menor entrada encontrada que falha do mesmo jeito, e um token. <code>tupik fuzz ./dist/app.js --replay tf1_...</code>, com os mesmos principals e fixtures, envia só aquela requisição. O token não leva headers nem cookies.',
       ),
       note(
         `Measured with Tupik ${MEASURED.version} (commit ${commitLink}) on ${MEASURED.date} over <code>contract/app.mjs</code>: <code>320 cases on 12 routes (seed 1): 0 failures</code>.`,
