@@ -65,8 +65,8 @@ const CASES: readonly RouteCase[] = [
   {
     path: '/docs/openapi/',
     title: 'OpenAPI 3.1 · Tupik docs',
-    en: 'The generator turns the routes registered in the app into an OpenAPI 3.1.0 document.',
-    pt: 'O gerador converte as rotas registradas no app em um documento OpenAPI 3.1.0.',
+    en: 'The generator turns the routes registered in the app into an OpenAPI 3.1 or 3.2 document.',
+    pt: 'O gerador converte as rotas registradas no app em um documento OpenAPI 3.1 ou 3.2.',
   },
   {
     path: '/docs/node/',
