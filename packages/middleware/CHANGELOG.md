@@ -1,5 +1,49 @@
 # @tupik/middleware
 
+## 1.16.0
+
+### Minor Changes
+
+- a628dc5: `D1TtlStore` and `D1SessionStore`: cheaper writes on request, and a purge that stays inside the limits of D1.
+  
+  - `D1TtlStore.schema(table, { compact: true })` returns a table without rowid and without the index on `expires_at`. An
+    idempotent request writes 3 rows in it (claim, response, purge) instead of 6. Use it for values of a few kilobytes at
+    most: larger ones are slower to read and write there. The default schema does not change, the store works the same on
+    both tables, and the README has the steps to move.
+  - `purgeExpired(context?, { batch })` deletes at most `batch` rows per statement (default 1000) and repeats until no
+    expired row is left. It was one statement without a limit, which D1 stops after 30 seconds on a large table.
+
+### Patch Changes
+
+- a628dc5: `idempotency` and `webhookSignature`: a store call that wrote the pending entry and then lost its answer (a timeout, a
+  dropped connection) no longer blocks the key.
+  
+  The first `add` is tried again. If the retry is refused, the stored entry says which attempt wrote it: when it is this
+  very attempt, the handler runs; otherwise the request is answered as a repeat. When every try fails, the request answers
+  `500` without running the handler, and the middleware tries to free the key so that the next attempt does not wait for
+  `pendingTtlMs`.
+- a628dc5: `session`: a sliding renewal no longer undoes an `update()` that another request made while the first one was running.
+  The renewal wrote back the whole record it had loaded; it now moves only the expiry. `rotate()` had the same problem and
+  now moves the record as it is in the store.
+  
+  - `SessionStore` has a new optional method, `extend(key, expiresAt)`: it sets the expiry of a live record, keeps the rest
+    and answers whether there was one. It is one atomic step in `MemorySessionStore` and `D1SessionStore`; the table of
+    `D1SessionStore` does not change. `KVSessionStore` reads and then writes, because KV has no conditional write.
+  - A custom store without `extend` keeps working: the middleware reads the current record and writes it back with the new
+    expiry, so an `update()` is lost only when it lands between those two calls.
+- a628dc5: `idempotency` and `webhookSignature`: a store that fails after the handler ran no longer turns a success into a `500`.
+  
+  Before, the client got a `500` for an operation that had taken effect, and its retry got `409` (or `503` for a webhook)
+  until `pendingTtlMs`. Now the store call is tried again and, if it still fails, the client gets the response of the
+  handler and the error is reported. A failure to release the key no longer hides the error of the handler either.
+  
+  - New options in both middlewares: `storeRetries` (default 2), `storeRetryDelayMs` (default 50, doubled after each try)
+    and `onStoreError(error, { operation })` (default `console.error`).
+  - When the store never recovers, the key stays pending: repeats answer `409`/`503` until `pendingTtlMs`, and a repeat
+    after that runs the handler again. Nothing in the middleware can prevent that without the store.
+- Updated dependencies [5d43ef6]
+  - @tupik/core@1.16.0
+
 ## 1.15.0
 
 ### Patch Changes
