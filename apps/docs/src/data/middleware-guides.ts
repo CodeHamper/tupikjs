@@ -87,7 +87,7 @@ app.register(
     }),
 );`,
     options: [
-      opt('store', 'SessionStore', 'Required. MemorySessionStore, D1SessionStore, KVSessionStore or your own (get, set, delete, deleteByUser).', 'Obrigatório. MemorySessionStore, D1SessionStore, KVSessionStore ou o seu (get, set, delete, deleteByUser).'),
+      opt('store', 'SessionStore', 'Required. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore of @tupik/postgres or your own (get, set, delete, deleteByUser).', 'Obrigatório. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore do @tupik/postgres ou o seu (get, set, delete, deleteByUser).'),
       opt('idleTimeoutMs', 'number', '30 minutes. Sliding expiry, renewed on use.', '30 minutos. Expiração deslizante, renovada no uso.'),
       opt('absoluteTimeoutMs', 'number', '7 days. Hard limit from create(); also the cookie Max-Age.', '7 dias. Limite rígido desde o create(); também o Max-Age do cookie.'),
       opt('touchIntervalMs', 'number', 'min(60 s, idle / 10). Minimum gain before the sliding expiry is written again.', 'min(60 s, idle / 10). Ganho mínimo na expiração antes de regravá-la.'),
@@ -302,6 +302,7 @@ const github = createModule('/webhooks/github')
       opt('header, prefix, encoding, format', 'string', "Custom HMAC: signature header, 'sha256=', 'hex' | 'base64', 'plain' | 'stripe'.", "HMAC próprio: header da assinatura, 'sha256=', 'hex' | 'base64', 'plain' | 'stripe'."),
       opt('timestampHeader, toleranceSec', 'string, number', 'Signs "<timestamp>.<body>"; 300 s window.', 'Assina "<timestamp>.<body>"; janela de 300 s.'),
       opt('store, deliveryId, dedupeTtlMs', 'TtlStore, string | fn, number', 'Dedup by header or body id; 24 h.', 'Deduplica pelo header ou pelo id do corpo; 24 h.'),
+      opt('storeRetries, storeRetryDelayMs, onStoreError', 'number, number, (error, { operation }) => void', '2, 50 ms, console.error. A store that still fails after the handler ran is reported, and the provider gets the answer of the handler.', '2, 50 ms, console.error. Um store que ainda falha depois do handler é reportado, e o provedor recebe a resposta do handler.'),
       opt('maxBytes', 'number', '1 MiB. Larger bodies answer 413.', '1 MiB. Corpos maiores respondem 413.'),
     ],
     shape: 'type WebhookSignatureOptions = HmacWebhookOptions | TokenWebhookOptions | PresetWebhookOptions',
@@ -336,15 +337,16 @@ const payments = createModule('/payments')
   }))
   .post('/', { access: 'authenticated', handler: (ctx) => charge(ctx.body) });`,
     options: [
-      opt('store', 'TtlStore', 'Required. MemoryTtlStore or D1TtlStore are atomic; KVTtlStore can race.', 'Obrigatório. MemoryTtlStore e D1TtlStore são atômicos; KVTtlStore pode sofrer condição de corrida.'),
+      opt('store', 'TtlStore', 'Required. MemoryTtlStore, D1TtlStore and PgTtlStore of @tupik/postgres are atomic; KVTtlStore can race.', 'Obrigatório. MemoryTtlStore, D1TtlStore e o PgTtlStore do @tupik/postgres são atômicos; KVTtlStore pode sofrer condição de corrida.'),
       opt('principal', '(ctx) => Awaitable<string | undefined>', 'Absent. Keys of different callers never collide. May be async.', 'Ausente. Chaves de chamadores diferentes nunca colidem. Pode ser async.'),
       opt('ttlMs', 'number', '24 h.', '24 h.'),
       opt('pendingTtlMs', 'number', 'ttlMs. How long an unfinished attempt holds its key; keep it above the longest run of the handler.', 'ttlMs. Por quanto tempo uma tentativa inacabada segura a chave; deixe-o acima da execução mais longa do handler.'),
       opt('methods', 'readonly string[]', "['POST', 'PATCH'].", "['POST', 'PATCH']."),
       opt('required', 'boolean', 'false. true answers 400 IDEMPOTENCY_KEY_REQUIRED without the header.', 'false. true responde 400 IDEMPOTENCY_KEY_REQUIRED sem o header.'),
+      opt('storeRetries, storeRetryDelayMs, onStoreError', 'number, number, (error, { operation }) => void', '2, 50 ms, console.error. A store that still fails after the handler ran is reported, and the client gets the response of the handler; the key answers 409 until pendingTtlMs.', '2, 50 ms, console.error. Um store que ainda falha depois do handler é reportado, e o cliente recebe a resposta do handler; a chave responde 409 até pendingTtlMs.'),
       opt('maxBytes', 'number', '1 MiB for the request fingerprint and the stored response.', '1 MiB para o fingerprint da requisição e a resposta guardada.'),
     ],
-    shape: 'interface IdempotencyOptions { store; principal?; ttlMs?; pendingTtlMs?; methods?; required?; maxBytes? }',
+    shape: 'interface IdempotencyOptions { store; principal?; ttlMs?; pendingTtlMs?; methods?; required?; maxBytes?; storeRetries?; storeRetryDelayMs?; onStoreError? }',
     errors: [
       l('A key outside 1 to 255 visible ASCII characters: <code>400 IDEMPOTENCY_KEY_INVALID</code>.', 'Chave fora de 1 a 255 caracteres ASCII visíveis: <code>400 IDEMPOTENCY_KEY_INVALID</code>.'),
       l('Streams (<code>text/event-stream</code>) and responses over <code>maxBytes</code> are not stored.', 'Streams (<code>text/event-stream</code>) e respostas acima de <code>maxBytes</code> não são guardadas.'),

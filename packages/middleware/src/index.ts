@@ -74,8 +74,8 @@ export type {
   SessionStore,
 } from './session-stores.js';
 export { MemoryTtlStore, KVTtlStore, D1TtlStore } from './ttl-store.js';
-export type { D1TtlStoreOptions, KVTtlStoreOptions, MemoryTtlStoreOptions, TtlStore } from './ttl-store.js';
-export type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike, StoreContext } from './bindings.js';
+export type { D1TtlSchemaOptions, D1TtlStoreOptions, KVTtlStoreOptions, MemoryTtlStoreOptions, TtlStore } from './ttl-store.js';
+export type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike, PurgeOptions, StoreContext } from './bindings.js';
 export { tenant, getTenantId } from './tenant.js';
 export type { TenantMiddleware, TenantOptions } from './tenant.js';
 export { apiKey, generateApiKey, hashApiKey } from './api-key.js';
@@ -92,6 +92,7 @@ export type {
 } from './webhook-signature.js';
 export { idempotency, IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG } from './idempotency.js';
 export type { IdempotencyOptions } from './idempotency.js';
+export type { StoreErrorInfo, StoreFailureOptions } from './store-attempts.js';
 export { audit } from './audit.js';
 export type { AuditEvent, AuditOptions } from './audit.js';
 export { errorReporter } from './error-reporter.js';

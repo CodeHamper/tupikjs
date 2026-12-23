@@ -64,7 +64,7 @@ pnpm changeset
 ```
 
 The 17 core packages share one version, and the 5 CSS `@tupik/ui*` packages share another (`.changeset/config.json#fixed`).
-`@tupik/pages` and `@tupik/ui-native` have versions of their own.
+`@tupik/pages`, `@tupik/ui-native` and `@tupik/postgres` have versions of their own.
 The core follows semver since 1.0.0: a `major` is any
 change that can break a consumer, type-level breaks included; a `minor` adds without breaking; a `patch` changes
 nothing a correct program can observe. The full

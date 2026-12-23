@@ -3,14 +3,15 @@ import { readRawBody } from './body.js';
 import { concatBytes, fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
 import { problem } from './headers.js';
 import { optionalNumber } from './numeric-options.js';
-import { newAttempt, releaseAttempt } from './ttl-store.js';
+import { createAttempts, newAttempt } from './store-attempts.js';
+import type { StoreFailureOptions } from './store-attempts.js';
 import type { TtlStore } from './ttl-store.js';
 
 type WebhookContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
 /** Header name holding the delivery id, or a function reading it (from the verified body). */
 type DeliveryId<TDeps extends Record<string, unknown>> = string | ((ctx: WebhookContext<TDeps>, body: string) => string | undefined);
 
-interface WebhookCommon<TDeps extends Record<string, unknown>> {
+interface WebhookCommon<TDeps extends Record<string, unknown>> extends StoreFailureOptions {
   /** Delivery id used for deduplication (needs `store`). */
   deliveryId?: DeliveryId<TDeps>;
   /**
@@ -157,7 +158,8 @@ function importKeys(secrets: readonly string[]): Promise<CryptoKey[]> {
  *   attempt runs answers `503` + `Retry-After` (providers retry on 5xx; a 4xx
  *   can end the delivery for good), a repeat after success answers
  *   `200 { duplicate: true }`, and a failed attempt (throw, 4xx or 5xx) releases
- *   the id so the retry is processed.
+ *   the id so the retry is processed. If the store fails once the handler ran,
+ *   the provider still gets the handler's answer and `onStoreError` the error.
  * Presets: `github`, `stripe`, `asaas`. The raw body is read from a clone:
  * the handler still reads `ctx.req`, and `getRawBody(ctx)` returns the bytes.
  * Failures answer `401 WEBHOOK_SIGNATURE_INVALID`.
@@ -174,6 +176,7 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
   const toleranceSec = optionalNumber('webhookSignature', 'toleranceSec', 'toleranceSec' in options ? options.toleranceSec : undefined, 300);
   const now = options.now ?? Date.now;
   const { store, deliveryId } = options;
+  const attempts = store === undefined ? undefined : createAttempts('webhookSignature', store, options);
   const invalid = (): Response => problem(401, 'WEBHOOK_SIGNATURE_INVALID', 'Webhook signature is invalid');
 
   let verify: (headers: { get(name: string): string | null }, body: Uint8Array<ArrayBuffer>) => Promise<boolean>;
@@ -214,15 +217,16 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
     const body = await readRawBody(ctx, maxBytes);
     if (body === undefined) return problem(413, 'PAYLOAD_TOO_LARGE', 'Request body is too large');
     if (!(await verify(ctx.req.headers, body))) return invalid();
-    if (store === undefined || deliveryId === undefined) return next();
+    if (store === undefined || attempts === undefined || deliveryId === undefined) return next();
 
     const id =
       typeof deliveryId === 'string' ? (ctx.req.headers.get(deliveryId) ?? undefined) : deliveryId(ctx, new TextDecoder().decode(body));
     if (id === undefined || id === '') return next();
     const key = 'webhook:' + id;
     const pending = newAttempt();
-    if (!(await store.add(key, pending, pendingTtlMs, ctx.runtime))) {
-      const current = await store.get(key, ctx.runtime);
+    const claim = await attempts.claim(key, pending, pendingTtlMs, ctx.runtime);
+    if (!claim.held) {
+      const { current } = claim;
       if (current !== undefined && !isPending(current)) return Response.json({ duplicate: true });
       return problem(503, 'WEBHOOK_DELIVERY_IN_PROGRESS', 'The first attempt of this delivery is still running', [
         ['retry-after', RETRY_AFTER_SEC],
@@ -232,15 +236,15 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
     try {
       response = await next();
     } catch (error) {
-      await releaseAttempt(store, key, pending, ctx.runtime);
+      await attempts.release(key, pending, ctx.runtime);
       throw error;
     }
     if (response !== undefined && response.status >= 400) {
-      await releaseAttempt(store, key, pending, ctx.runtime);
+      await attempts.release(key, pending, ctx.runtime);
       return response;
     }
     // Unconditional: the delivery was processed, even if a retry took the id over in the meantime.
-    await store.set(key, DONE, dedupeTtlMs, ctx.runtime);
+    await attempts.complete(() => store.set(key, DONE, dedupeTtlMs, ctx.runtime));
     return response;
   };
 }

@@ -3,7 +3,7 @@ import type { TupikApp } from '@tupik/core';
 import { describe, expect, it } from 'vitest';
 import { D1TtlStore, KVTtlStore, MemoryTtlStore, webhookSignature } from '../index.js';
 import type { TtlStore } from '../index.js';
-import { FakeD1, FakeKV } from './fakes.js';
+import { SqliteD1, FakeKV } from './fakes.js';
 
 const SECRET = 'whsec-test';
 const DAY = 86_400_000;
@@ -30,7 +30,7 @@ type Factory = (clock: Clock) => TtlStore;
 
 const stores: [string, Factory][] = [
   ['MemoryTtlStore', (clock) => new MemoryTtlStore({ now: () => clock.now })],
-  ['D1TtlStore', (clock) => new D1TtlStore({ database: new FakeD1(), now: () => clock.now })],
+  ['D1TtlStore', (clock) => new D1TtlStore({ database: new SqliteD1(), now: () => clock.now })],
   ['KVTtlStore', (clock) => new KVTtlStore({ namespace: new FakeKV(clock), now: () => clock.now })],
 ];
 
@@ -125,7 +125,7 @@ describe.each(stores)('webhook delivery dedupe on %s', (_name, make) => {
       1_000,
     );
     void deliver('d-4');
-    await new Promise((done) => setTimeout(done, 0));
+    while (calls() < 1) await new Promise((done) => setTimeout(done, 0));
     expect((await deliver('d-4')).status).toBe(503);
     clock.now += 1_001;
     expect((await deliver('d-4')).status).toBe(200);

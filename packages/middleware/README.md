@@ -89,7 +89,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | Export | Purpose |
 | --- | --- |
 | `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back. Pass it to `csrf({ session })` |
-| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Store contracts](#store-contracts) |
+| `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Which store to use](#which-store-to-use) |
 | `tenant<TTenant>(options: TenantOptions<TTenant>): TenantMiddleware<TTenant>`, `getTenantId(ctx)` | Workspace from header (`x-workspace-id`), subdomain or function; mandatory `verify(ctx, tenantId)` |
 | `clientIp(options: ClientIpOptions): MiddlewareHandler`, `getClientIp(ctx)` | One trusted client IP (same rules as `rateLimit`) for `logger`, `audit`, `captcha`, `ipAllow`, `rateLimit({ keyGenerator: getClientIp })` |
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
@@ -110,13 +110,42 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |
 | `ipAllow(options: IpAllowOptions): MiddlewareHandler` | IPv4/IPv6 CIDR allowlist over `clientIp()` |
 
+### Which store to use
+
+The session, webhook, idempotency and rate limit middlewares keep their records in a store you pass in. With more than
+one instance of the app, a memory store keeps one set of records in each: use a shared one.
+
+| Need | One process | Node.js or Bun, several instances | Cloudflare Workers |
+| --- | --- | --- | --- |
+| Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore` | `D1TtlStore` |
+| Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore` | `D1SessionStore` |
+| Rate limit | `MemoryStore` | `PgRateLimitStore` | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
+
+- The `Pg*` stores are in [`@tupik/postgres`](../postgres), which also works on Workers through Hyperdrive.
+- Memory is lost on a restart: an idempotency key too. For payments use D1 or PostgreSQL even with one process.
+- `KVTtlStore` and `KVSessionStore` are eventually consistent and cannot compare and write in one step: two racing
+  requests may both run, and a logout can take about a minute to reach every location. Do not use them for payments.
+- There is no D1 store for rate limits: each request would be a billed write to a database that runs one query at a time.
+- No store makes your handler and its key one transaction. Keep a unique constraint in your database as well.
+
+**D1.** `schema()` returns the SQL for a migration. `D1TtlStore.schema(table, { compact: true })` returns a table that
+costs half the writes, 3 rows per idempotent request (claim, response, purge) instead of 6. Use it when the stored
+values are a few kilobytes at most: with larger ones reads and writes take several times longer than in the default
+table. `CREATE TABLE IF NOT EXISTS` does not change a table that exists, so to move, create the compact table under a new
+name, copy the rows and pass `table` to the store:
+
+```sql
+-- after D1TtlStore.schema('tupik_kv_compact', { compact: true })
+INSERT INTO tupik_kv_compact (key, expires_at, value) SELECT key, expires_at, value FROM tupik_kv;
+```
+
+A key written to the old table between the copy and the deploy is not seen by the new version, so its retry runs the
+handler again: move at a quiet time, or start using the new table for one route at a time.
+
+Expired rows are never read, but they stay until `purgeExpired(context?, { batch })` runs. It deletes 1000 rows per
+statement until none is left; call it from a Cron Trigger with `purgeExpired({ env })`.
+
 ### Store contracts
-
-The session, webhook and idempotency middlewares keep their records in a store you pass in:
-
-- `MemorySessionStore` and `MemoryTtlStore`: one process (tests, a single Node or Bun instance).
-- `D1SessionStore` and `D1TtlStore`: atomic. The choice for production on Cloudflare Workers.
-- `KVSessionStore` and `KVTtlStore`: eventually consistent. See the limits below.
 
 A custom store implements the methods below (a sketch of the signatures, not a program):
 
@@ -126,7 +155,8 @@ SessionStore
   set(key, record, ctx?)            create or replace
   delete(key, ctx?)
   deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
-  touch?(key, record, ctx?)         optional; see below
+  touch?(key, record, ctx?)         optional; replace a live record, never create one
+  extend?(key, expiresAt, ctx?)     optional; move the expiry of a live record, nothing else
 
 TtlStore
   get(key, ctx?)                    live value, or undefined
@@ -140,19 +170,26 @@ TtlStore
 Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
 
 **`touch` (optional).** It replaces the record of `key` only when that key holds a live record, returns whether it did,
-and never creates a record. The middleware uses it for sliding renewals, `update()` and `rotate()`, so a request that
-loaded a session before a logout or `revokeAll()` cannot bring it back. `update()` on a destroyed session drops the
+and never creates a record. The middleware uses it for `update()`, so a request that loaded a session before a logout or
+`revokeAll()` cannot bring it back. `update()` on a destroyed session drops the
 write; `rotate()` then issues no session. Neither touches the cookie, which may already be that of a new sign-in. A store without `touch` keeps working: the middleware
 reads with `get` and then writes with `set`, which leaves a short window where a logout from another request can be
 overwritten.
 
-Where `touch` is implemented:
+**`extend` (optional).** It moves `expiresAt` of a live record, keeps the rest as it is in the store and returns whether
+there was one; `get` answers the new `expiresAt` afterwards. The sliding renewal uses it at the end of a request, so it
+does not undo an `update()` that another request made meanwhile. In a store without it the middleware reads the current
+record and writes it back with the new expiry: an `update()` between those two calls is lost.
 
-- `MemorySessionStore` and `D1SessionStore` (one conditional `UPDATE ... WHERE`): atomic.
+Where `touch` and `extend` are implemented:
+
+- `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional `UPDATE ... WHERE` each): atomic.
 - `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
   location. A request that started before a logout can still write the session back. The window is one KV round trip
   per write, not the whole request. Use `D1SessionStore` when a logout must always win.
-- `rotate()` also writes a new key, so a logout that lands during the rotation is narrower but not closed in any store.
+- `rotate()` copies the record to a new key, which takes several calls: an `update()` or a logout that lands during the
+  rotation can still be lost in any store.
+- Two `update()` calls at once: the last one wins. `update()` replaces the data, it does not merge it.
 
 ### Webhook deliveries and idempotency keys
 
@@ -188,8 +225,25 @@ delivery that succeeded late is always marked as done.)
 The check and the write are one step in stores with `setIf` and `deleteIf`. `expected` is the value given to `add`,
 compared as JSON: in SQL, one more `AND value = ?`; in Redis, a script that compares before `SET` or `DEL`. In a store
 without them (`KVTtlStore`, or a custom store written before they existed) the middleware reads, compares and then
-writes, so an attempt can still overwrite another one between the two calls. `ttlStoreContract` of `@tupik/testing`
-checks both methods when a store has them.
+writes, so an attempt can still overwrite another one between the two calls.
+
+`@tupik/testing` has a contract suite for each interface, to run against a store of your own: `ttlStoreContract`,
+`sessionStoreContract` and `rateLimitStoreContract`.
+
+**When the store fails.** `idempotency` and `webhookSignature` try a store call that threw again: `storeRetries` more
+times (default 2), after `storeRetryDelayMs` (default 50, doubled each time).
+
+- Before the handler: when every try fails, the request answers `500` and nothing ran. A call that wrote the entry and
+  lost its answer does not block the key: the retry recognizes the entry of its own attempt.
+- After the handler: the client gets the response of the handler (or its error) even when the outcome cannot be stored,
+  and `onStoreError(error, { operation })` receives the error (default `console.error`). `operation` is `'complete'` or
+  `'release'`.
+- In that last case the key stays pending. Repeats answer `409` (`503` for a webhook) until `pendingTtlMs`, and a repeat
+  after that runs the handler again, because no record says that it succeeded. Alert on `onStoreError`.
+
+```ts
+idempotency({ store, principal, onStoreError: (error, { operation }) => log.error('idempotency store', { operation, error }) });
+```
 
 `idempotency()` without `principal` shares its keys between all callers: a second caller who sends the same key and
 body gets the first caller's response. That is the documented behaviour, and it is safe only when the same key means
@@ -247,7 +301,8 @@ const auth = createModule('/auth').use(loginLimit).post('/login', { access: 'pub
 ```
 
 Behind Cloudflare alone, use `trust: 'cloudflare'` instead. A `MemoryStore` counts per process: with several instances
-or on Workers use a shared store (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`).
+or on Workers use a shared store (`PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
+`CloudflareRateLimitStore`).
 
 ### Numeric options
 
@@ -255,7 +310,7 @@ Numeric options are checked when the middleware is created: `NaN`, `Infinity` or
 `RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
 `limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
 (`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `pendingTtlMs`, `maxBytes`), `webhookSignature`
-(`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
+(`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`), both of them (`storeRetries`, `storeRetryDelayMs`) and `captcha` (`timeoutMs`).
 
 ### Early answers and headers
 

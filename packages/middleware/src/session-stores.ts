@@ -4,7 +4,7 @@
  * cookies. Each store keeps a user index for `deleteByUser`.
  */
 import { checkTableName, kvTtlSeconds, purgeExpiredRows, listKvKeys, resolveBinding } from './bindings.js';
-import type { BindingSource, D1DatabaseLike, KVNamespaceLike, StoreContext } from './bindings.js';
+import type { BindingSource, D1DatabaseLike, KVNamespaceLike, PurgeOptions, StoreContext } from './bindings.js';
 import type { Awaitable } from './headers.js';
 
 export interface SessionRecord {
@@ -31,12 +31,21 @@ export interface SessionStore {
   /**
    * Optional. Replaces the record of `key` only when that key holds a live
    * record, and reports whether it did. It never creates one, so a request that
-   * loaded a session before a logout cannot bring it back with a renewal,
-   * `update()` or `rotate()`. Make it atomic when the backend can (a conditional
-   * `UPDATE`, one lock). Without it the middleware reads with `get` and then
-   * calls `set`: a best effort with a short window between the two calls.
+   * loaded a session before a logout cannot bring it back with `update()`. Make
+   * it atomic when the backend can (a conditional `UPDATE`, one lock). Without it
+   * the middleware reads with `get` and then calls `set`: a best effort with a
+   * short window between the two calls.
    */
   touch?(key: string, record: SessionRecord, context?: StoreContext): Awaitable<boolean>;
+  /**
+   * Optional. Sets `expiresAt` of the live record of `key` and nothing else, and
+   * reports whether there was one. `get` returns the new `expiresAt` afterwards.
+   * The sliding renewal uses it, so it cannot undo an `update()` that another
+   * request made meanwhile. Make it atomic when the backend can. Without it the
+   * middleware reads the record again and writes it back with the new expiry:
+   * an `update()` that lands between those two calls is lost.
+   */
+  extend?(key: string, expiresAt: number, context?: StoreContext): Awaitable<boolean>;
 }
 
 function isSessionRecord(value: unknown): value is SessionRecord {
@@ -106,6 +115,13 @@ export class MemorySessionStore implements SessionStore {
     return true;
   }
 
+  extend(key: string, expiresAt: number): boolean {
+    const record = this.#records.get(key);
+    if (record === undefined || record.expiresAt <= this.#now()) return false;
+    record.expiresAt = expiresAt;
+    return true;
+  }
+
   deleteByUser(userId: string): number {
     const keys = this.#byUser.get(userId);
     if (keys === undefined) return 0;
@@ -132,10 +148,10 @@ export interface KVSessionStoreOptions {
  * take up to ~60 s to reach every location. Prefer `D1SessionStore` when
  * revocation must be immediate.
  *
- * `touch` cannot be atomic here: KV has no compare-and-set, so it reads and
- * then writes. A destroy that lands between those two calls (or that another
- * location has not yet seen) can be undone by the write. The window is one
- * KV round trip per renewal, not the whole request.
+ * `touch` and `extend` cannot be atomic here: KV has no compare-and-set, so they
+ * read and then write. A destroy or an `update()` that lands between those two
+ * calls (or that another location has not yet seen) can be undone by the write.
+ * The window is one KV round trip per write, not the whole request.
  */
 export class KVSessionStore implements SessionStore {
   readonly #namespace: BindingSource<KVNamespaceLike>;
@@ -185,6 +201,13 @@ export class KVSessionStore implements SessionStore {
     return true;
   }
 
+  async extend(key: string, expiresAt: number, context?: StoreContext): Promise<boolean> {
+    const current = await this.get(key, context);
+    if (current === undefined) return false;
+    await this.set(key, { ...current, expiresAt }, context);
+    return true;
+  }
+
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
     const kv = this.#kv(context);
     const prefix = this.#userPrefix(userId);
@@ -207,7 +230,7 @@ export interface D1SessionStoreOptions {
 
 /**
  * D1 store with an index on `user_id`: revocation is one statement and immediate.
- * `touch` is one conditional `UPDATE`, so it is atomic.
+ * `touch` and `extend` are one conditional `UPDATE` each, so they are atomic.
  */
 export class D1SessionStore implements SessionStore {
   readonly #database: BindingSource<D1DatabaseLike>;
@@ -264,13 +287,25 @@ export class D1SessionStore implements SessionStore {
     return (result.meta?.changes ?? 0) > 0;
   }
 
+  async extend(key: string, expiresAt: number, context?: StoreContext): Promise<boolean> {
+    // The expiry is also inside the JSON record, which `get` returns: both move in the same statement.
+    const result = await this.#db(context)
+      .prepare(
+        `UPDATE ${this.#table} SET record = json_set(record, '$.expiresAt', CAST(?2 AS INTEGER)), expires_at = ?2 ` +
+          'WHERE key = ?1 AND expires_at > ?3',
+      )
+      .bind(key, expiresAt, this.#now())
+      .run();
+    return (result.meta?.changes ?? 0) > 0;
+  }
+
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
     const result = await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE user_id = ?1`).bind(userId).run();
     return result.meta?.changes ?? 0;
   }
 
-  /** Deletes expired rows (run it from a cron trigger); returns how many. */
-  purgeExpired(context?: StoreContext): Promise<number> {
-    return purgeExpiredRows(this.#db(context), this.#table, this.#now());
+  /** Deletes expired rows in batches (run it from a cron trigger); returns how many. */
+  async purgeExpired(context?: StoreContext, options: PurgeOptions = {}): Promise<number> {
+    return purgeExpiredRows(this.#db(context), this.#table, this.#now(), options, 'D1SessionStore');
   }
 }

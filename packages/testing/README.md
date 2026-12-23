@@ -53,6 +53,8 @@ await t.close();
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
+| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `touch` and `extend`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
+| `rateLimitStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a fixed-window counter must pass (`get`, `increment`: the `RateLimitStore` of `@tupik/middleware`), including concurrent hits |
 
 ### Page forms
 
@@ -212,15 +214,23 @@ for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), el
 ```
 
 - `create(now)` must return a new, empty adapter each time (a fresh table, a unique key prefix).
-- `ttlMs` (default 1000) is an even integer `>= 2`; a case lets `1.5 * ttlMs` pass at most, and checks entries at half
+- `ttlMs` (default 1000) is an even integer `>= 2`; a single wait is `1.5 * ttlMs` at most, and a case checks entries at half
   the TTL and after it, never at the exact instant of expiry.
 - `storageContract`: a missing key reads as `undefined`, values come back equal, `delete` answers whether a live
   entry was removed, an entry without `ttlMs` does not expire, one with `ttlMs` does, `set` replaces the expiry along
   with the value, `clear` empties the storage, and `keys()` (when the adapter has it) lists live keys by prefix.
 - `ttlStoreContract`: `add` stores only on an absent or expired key, answers whether it stored and neither replaces
   nor extends a live value; `set` replaces the value and starts a new TTL; `delete` on a missing key is not an error;
-  several concurrent `add` calls for one key have exactly one winner. `atomicAdd: false` leaves that last case out for
-  a backend without a conditional write: such a store can run a request twice under `idempotency`.
+  text (NUL and quotes included) comes back unchanged and keys are compared exactly; several concurrent `add` calls for
+  one key, absent or expired, have exactly one winner, and so do `setIf` and `deleteIf` when the store has them.
+  `atomicAdd: false` leaves the concurrent `add` cases out for a backend without a conditional write: such a store can
+  run a request twice under `idempotency`.
+- `sessionStoreContract`: the whole record comes back until its `expiresAt`; `deleteByUser` removes the sessions of that
+  user only; `touch` and `extend` (when the store has them) never create a record, and `extend` changes nothing but the
+  expiry. Next to a concurrent `touch` the data stays, and next to a concurrent delete the session stays deleted.
+  `atomic: false` leaves those two races out: there, a request that overlaps can undo a logout or an update.
+- `rateLimitStoreContract`: hits count from 1, `get` does not count, the window does not move with later hits and a new
+  one opens after it. Concurrent hits all count; `atomic: false` accepts a store that loses some.
 
 The package describes the interfaces structurally and does not depend on the packages that define them.
 

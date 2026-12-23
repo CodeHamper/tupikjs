@@ -1,3 +1,6 @@
+import { DatabaseSync } from 'node:sqlite';
+import type { SQLInputValue } from 'node:sqlite';
+import { D1SessionStore, D1TtlStore } from '../index.js';
 import type { D1DatabaseLike, D1PreparedStatementLike, KVNamespaceLike } from '../index.js';
 
 /** In-memory Workers KV fake with expirationTtl on a controllable clock and paginated list. */
@@ -31,129 +34,43 @@ export class FakeKV implements KVNamespaceLike {
   }
 }
 
-type Row = Record<string, unknown>;
-type Executor = (args: readonly unknown[], tables: Map<string, Map<string, Row>>) => { rows?: Row[]; changes?: number };
+/** Values the stores bind. D1 takes no `undefined`, and neither does SQLite. */
+function bindable(value: unknown): SQLInputValue {
+  if (value === null || typeof value === 'string' || typeof value === 'number') return value;
+  throw new TypeError(`D1: cannot bind a value of type ${typeof value}`);
+}
 
 /**
- * D1 fake that understands exactly the statements the stores issue (matched
- * by shape). Every executed SQL text is kept in `log` so tests can assert it.
+ * D1 over an in-memory SQLite, so the statements of the stores run on a real SQL engine. The default tables of both
+ * D1 stores exist from the start; `schema` replaces them. Each statement runs after a turn of the event loop, as over
+ * the network, so concurrent calls interleave between statements and never inside one. Every executed SQL text is kept
+ * in `log`.
  */
-export class FakeD1 implements D1DatabaseLike {
-  readonly tables = new Map<string, Map<string, Row>>();
+export class SqliteD1 implements D1DatabaseLike {
+  readonly sqlite = new DatabaseSync(':memory:');
   readonly log: string[] = [];
 
+  constructor(schema = `${D1TtlStore.schema()}\n${D1SessionStore.schema()}`) {
+    this.sqlite.exec(schema);
+  }
+
   prepare(query: string): D1PreparedStatementLike {
-    const sql = query.replace(/\s+/g, ' ').trim();
-    const executor = FakeD1.executor(sql);
-    const make = (args: readonly unknown[]): D1PreparedStatementLike => ({
-      bind: (...values: unknown[]) => make(values),
-      first: async <T,>() => {
-        this.log.push(sql);
-        // The fake returns whatever row shape the statement selected.
-        return ((executor(args, this.tables).rows ?? [])[0] ?? null) as T | null;
-      },
-      run: async () => {
-        this.log.push(sql);
-        return { meta: { changes: executor(args, this.tables).changes ?? 0 } };
-      },
+    const execute = async <T>(run: () => T): Promise<T> => {
+      await new Promise((resolve) => setImmediate(resolve));
+      this.log.push(query);
+      return run();
+    };
+    const make = (args: readonly SQLInputValue[]): D1PreparedStatementLike => ({
+      bind: (...values) => make(values.map(bindable)),
+      // The caller names the shape of the row its own statement selects.
+      first: <T,>() => execute(() => (this.sqlite.prepare(query).get(...args) ?? null) as T | null),
+      run: () => execute(() => ({ meta: { changes: Number(this.sqlite.prepare(query).run(...args).changes) } })),
     });
     return make([]);
   }
 
-  static table(tables: Map<string, Map<string, Row>>, name: string): Map<string, Row> {
-    let table = tables.get(name);
-    if (table === undefined) {
-      table = new Map();
-      tables.set(name, table);
-    }
-    return table;
-  }
-
-  static executor(sql: string): Executor {
-    let match: RegExpExecArray | null;
-    if ((match = /^SELECT (\w+) FROM (\w+) WHERE key = \?1 AND expires_at > \?2$/.exec(sql))) {
-      const [, column = '', name = ''] = match;
-      return ([key, now], tables) => {
-        const row = FakeD1.table(tables, name).get(String(key));
-        return { rows: row !== undefined && Number(row['expires_at']) > Number(now) ? [{ [column]: row[column] }] : [] };
-      };
-    }
-    if ((match = /^INSERT INTO (\w+) \(key, user_id, record, expires_at\) VALUES \(\?1, \?2, \?3, \?4\) ON CONFLICT\(key\) DO UPDATE SET/.exec(sql))) {
-      const name = match[1] ?? '';
-      return ([key, userId, record, expiresAt], tables) => {
-        FakeD1.table(tables, name).set(String(key), { user_id: userId, record, expires_at: expiresAt });
-        return { changes: 1 };
-      };
-    }
-    if ((match = /^INSERT INTO (\w+) \(key, value, expires_at\) VALUES \(\?1, \?2, \?3\) ON CONFLICT\(key\) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at( WHERE \w+\.expires_at <= \?4)?$/.exec(sql))) {
-      const name = match[1] ?? '';
-      const conditional = match[2] !== undefined;
-      return ([key, value, expiresAt, now], tables) => {
-        const table = FakeD1.table(tables, name);
-        const current = table.get(String(key));
-        if (conditional && current !== undefined && Number(current['expires_at']) > Number(now)) return { changes: 0 };
-        table.set(String(key), { value, expires_at: expiresAt });
-        return { changes: 1 };
-      };
-    }
-    if ((match = /^UPDATE (\w+) SET user_id = \?2, record = \?3, expires_at = \?4 WHERE key = \?1 AND expires_at > \?5$/.exec(sql))) {
-      const name = match[1] ?? '';
-      return ([key, userId, record, expiresAt, now], tables) => {
-        const table = FakeD1.table(tables, name);
-        const current = table.get(String(key));
-        if (current === undefined || Number(current['expires_at']) <= Number(now)) return { changes: 0 };
-        table.set(String(key), { user_id: userId, record, expires_at: expiresAt });
-        return { changes: 1 };
-      };
-    }
-    if ((match = /^UPDATE (\w+) SET value = \?2, expires_at = \?3 WHERE key = \?1 AND value = \?4 AND expires_at > \?5$/.exec(sql))) {
-      const name = match[1] ?? '';
-      return ([key, value, expiresAt, expected, now], tables) => {
-        const table = FakeD1.table(tables, name);
-        const current = table.get(String(key));
-        if (current === undefined || current['value'] !== expected || Number(current['expires_at']) <= Number(now)) return { changes: 0 };
-        table.set(String(key), { value, expires_at: expiresAt });
-        return { changes: 1 };
-      };
-    }
-    if ((match = /^DELETE FROM (\w+) WHERE key = \?1 AND value = \?2 AND expires_at > \?3$/.exec(sql))) {
-      const name = match[1] ?? '';
-      return ([key, expected, now], tables) => {
-        const table = FakeD1.table(tables, name);
-        const current = table.get(String(key));
-        if (current === undefined || current['value'] !== expected || Number(current['expires_at']) <= Number(now)) return { changes: 0 };
-        table.delete(String(key));
-        return { changes: 1 };
-      };
-    }
-    if ((match = /^DELETE FROM (\w+) WHERE (key|user_id) = \?1$/.exec(sql))) {
-      const [, name = '', column = ''] = match;
-      return ([value], tables) => {
-        const table = FakeD1.table(tables, name);
-        let changes = 0;
-        for (const [key, row] of table) {
-          if ((column === 'key' ? key : row['user_id']) === value) {
-            table.delete(key);
-            changes += 1;
-          }
-        }
-        return { changes };
-      };
-    }
-    if ((match = /^DELETE FROM (\w+) WHERE expires_at <= \?1$/.exec(sql))) {
-      const name = match[1] ?? '';
-      return ([now], tables) => {
-        const table = FakeD1.table(tables, name);
-        let changes = 0;
-        for (const [key, row] of table) {
-          if (Number(row['expires_at']) <= Number(now)) {
-            table.delete(key);
-            changes += 1;
-          }
-        }
-        return { changes };
-      };
-    }
-    throw new Error('FakeD1: unexpected SQL: ' + sql);
+  /** Every row of `table`, expired ones included. */
+  rows(table: string): Record<string, unknown>[] {
+    return this.sqlite.prepare(`SELECT * FROM ${table} ORDER BY key`).all();
   }
 }

@@ -8,7 +8,7 @@ import {
   MemoryTtlStore,
 } from '../index.js';
 import type { SessionRecord, SessionStore, TtlStore } from '../index.js';
-import { FakeD1, FakeKV } from './fakes.js';
+import { SqliteD1, FakeKV } from './fakes.js';
 
 const record = (userId: string | undefined, expiresAt: number): SessionRecord => ({
   data: { theme: 'dark' },
@@ -42,7 +42,7 @@ function sessionContract(name: string, make: (clock: { now: number }) => Session
 
 sessionContract('MemorySessionStore', (clock) => new MemorySessionStore({ now: () => clock.now }));
 sessionContract('KVSessionStore', (clock) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now }));
-sessionContract('D1SessionStore', (clock) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now }));
+sessionContract('D1SessionStore', (clock) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now }));
 
 function ttlContract(name: string, make: (clock: { now: number }) => TtlStore, atomic: boolean): void {
   describe(name, () => {
@@ -65,7 +65,7 @@ function ttlContract(name: string, make: (clock: { now: number }) => TtlStore, a
 
 ttlContract('MemoryTtlStore', (clock) => new MemoryTtlStore({ now: () => clock.now }), true);
 ttlContract('KVTtlStore', (clock) => new KVTtlStore({ namespace: new FakeKV(clock) }), true);
-ttlContract('D1TtlStore', (clock) => new D1TtlStore({ database: new FakeD1(), now: () => clock.now }), true);
+ttlContract('D1TtlStore', (clock) => new D1TtlStore({ database: new SqliteD1(), now: () => clock.now }), true);
 
 describe('store details', () => {
   it('KV keeps the 60 s minimum TTL and pages through the user index', async () => {
@@ -82,13 +82,39 @@ describe('store details', () => {
   it('D1 stores expose the schema, validate the table and purge expired rows', async () => {
     expect(D1SessionStore.schema()).toContain('CREATE TABLE IF NOT EXISTS tupik_sessions');
     expect(D1TtlStore.schema('cache')).toContain('CREATE TABLE IF NOT EXISTS cache');
-    expect(() => new D1SessionStore({ database: new FakeD1(), table: 'x; DROP' })).toThrow(TypeError);
+    expect(() => new D1SessionStore({ database: new SqliteD1(), table: 'x; DROP' })).toThrow(TypeError);
     const clock = { now: 0 };
-    const db = new FakeD1();
+    const db = new SqliteD1();
     const store = new D1SessionStore({ database: db, now: () => clock.now });
     await store.set('a', record('u', 10));
     clock.now = 20;
     expect(await store.purgeExpired()).toBe(1);
+  });
+
+  it.each([
+    ['D1TtlStore', D1TtlStore.schema()],
+    ['D1TtlStore, compact table', D1TtlStore.schema('tupik_kv', { compact: true })],
+  ])('%s purges expired rows in bounded statements and keeps the live ones', async (_name, schema) => {
+    const clock = { now: 0 };
+    const database = new SqliteD1(schema);
+    const store = new D1TtlStore({ database, now: () => clock.now });
+    for (let index = 0; index < 25; index += 1) await store.set(`old-${index}`, index, 10);
+    await store.set('live', 1, 1_000);
+    clock.now = 10;
+    database.log.length = 0;
+    expect(await store.purgeExpired(undefined, { batch: 10 })).toBe(25);
+    expect(database.log).toHaveLength(3);
+    expect(database.rows('tupik_kv').map((row) => row['key'])).toEqual(['live']);
+    expect(await store.purgeExpired()).toBe(0);
+    for (const batch of [0, -1, 1.5, Number.NaN]) await expect(store.purgeExpired(undefined, { batch })).rejects.toThrow(RangeError);
+  });
+
+  it('the compact table of D1TtlStore has no rowid and no second index', () => {
+    const database = new SqliteD1(D1TtlStore.schema('small', { compact: true }));
+    const objects = database.sqlite.prepare("SELECT type, name FROM sqlite_schema WHERE sql IS NOT NULL").all();
+    expect(objects.map((each) => ({ ...each }))).toEqual([{ type: 'table', name: 'small' }]);
+    expect(() => database.sqlite.prepare('SELECT rowid FROM small').all()).toThrow(/no such column/);
+    expect(() => D1TtlStore.schema('x; DROP', { compact: true })).toThrow(TypeError);
   });
 
   it('resolves bindings from env per request and fails loudly without them', async () => {
@@ -117,7 +143,7 @@ describe('store details', () => {
 
 describe.each([
   ['MemorySessionStore', (clock: { now: number }) => new MemorySessionStore({ now: () => clock.now })],
-  ['D1SessionStore', (clock: { now: number }) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now })],
+  ['D1SessionStore', (clock: { now: number }) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now })],
   ['KVSessionStore', (clock: { now: number }) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
 ] as const)('%s touch()', (_name, make) => {
   it('replaces a live record and reports true', async () => {
@@ -142,10 +168,52 @@ describe.each([
   });
 });
 
+describe.each([
+  ['MemorySessionStore', (clock: { now: number }) => new MemorySessionStore({ now: () => clock.now })],
+  ['D1SessionStore', (clock: { now: number }) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now })],
+  ['KVSessionStore', (clock: { now: number }) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
+] as const)('%s extend()', (_name, make) => {
+  it('moves the expiry and keeps the rest of the record, whatever text it holds', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    const data = { text: 'a\u0000b "quoted" \\ \ud800 é 🌩', none: null, nested: [1.5, { deep: true }] };
+    await store.set('a', { ...record('u1', 120_000), data });
+    expect(await store.extend('a', 1_700_000_000_123)).toBe(true);
+    clock.now = 200_000;
+    expect(await store.get('a')).toEqual({ ...record('u1', 120_000), data, expiresAt: 1_700_000_000_123 });
+    expect(await store.deleteByUser('u1')).toBe(1);
+  });
+
+  it('reports false for an absent or expired key and creates nothing', async () => {
+    const clock = { now: 0 };
+    const store = make(clock);
+    expect(await store.extend('missing', 120_000)).toBe(false);
+    expect(await store.get('missing')).toBeUndefined();
+    await store.set('old', record('u1', 60_000));
+    clock.now = 60_000;
+    expect(await store.extend('old', 240_000)).toBe(false);
+    expect(await store.get('old')).toBeUndefined();
+  });
+});
+
+describe('D1SessionStore extend() is one conditional UPDATE', () => {
+  it('writes the column and the JSON record in the same statement', async () => {
+    const database = new SqliteD1();
+    const store = new D1SessionStore({ database, now: () => 0 });
+    await store.set('a', record('u1', 120_000));
+    database.log.length = 0;
+    expect(await store.extend('a', 240_000)).toBe(true);
+    expect(database.log).toHaveLength(1);
+    const [row] = database.rows('tupik_sessions');
+    expect(row?.['expires_at']).toBe(240_000);
+    expect(JSON.parse(String(row?.['record']))).toEqual({ ...record('u1', 120_000), expiresAt: 240_000 });
+  });
+});
+
 describe('D1SessionStore touch() is one conditional UPDATE', () => {
   it('issues a single UPDATE guarded by the key and the expiry', async () => {
     const clock = { now: 0 };
-    const database = new FakeD1();
+    const database = new SqliteD1();
     const store = new D1SessionStore({ database, now: () => clock.now });
     await store.set('a', record('u1', 120_000));
     database.log.length = 0;

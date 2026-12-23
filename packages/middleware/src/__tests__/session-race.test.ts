@@ -3,7 +3,7 @@ import type { TupikApp } from '@tupik/core';
 import { describe, expect, it } from 'vitest';
 import { D1SessionStore, KVSessionStore, MemorySessionStore, session } from '../index.js';
 import type { SessionHandle, SessionStore } from '../index.js';
-import { FakeD1, FakeKV } from './fakes.js';
+import { SqliteD1, FakeKV } from './fakes.js';
 import { request } from './helpers.js';
 
 interface Data {
@@ -33,11 +33,17 @@ function withoutTouch(inner: SessionStore): SessionStore {
   };
 }
 
+/** A third-party store that has `touch` and predates the optional `extend` method. */
+function withoutExtend(inner: MemorySessionStore): SessionStore {
+  return { ...withoutTouch(inner), touch: (key, record) => inner.touch(key, record) };
+}
+
 const stores: [string, Factory][] = [
   ['MemorySessionStore', (clock) => new MemorySessionStore({ now: () => clock.now })],
-  ['D1SessionStore', (clock) => new D1SessionStore({ database: new FakeD1(), now: () => clock.now })],
+  ['D1SessionStore', (clock) => new D1SessionStore({ database: new SqliteD1(), now: () => clock.now })],
   ['KVSessionStore', (clock) => new KVSessionStore({ namespace: new FakeKV(clock), now: () => clock.now })],
-  ['a store without touch()', (clock) => withoutTouch(new MemorySessionStore({ now: () => clock.now }))],
+  ['a store without touch() and extend()', (clock) => withoutTouch(new MemorySessionStore({ now: () => clock.now }))],
+  ['a store with touch() and without extend()', (clock) => withoutExtend(new MemorySessionStore({ now: () => clock.now }))],
 ];
 
 interface Harness {
@@ -79,6 +85,12 @@ function setup(make: Factory): Harness {
         harness.entered.resolve();
         await harness.release.promise;
         await harness.act.run(sessions.get(ctx));
+        return { ok: true };
+      },
+    })
+    .post('/set', {
+      handler: async (ctx) => {
+        await sessions.get(ctx).update({ userId: 'u1', n: Number(new URL(ctx.req.url).searchParams.get('n')) });
         return { ok: true };
       },
     })
@@ -186,6 +198,41 @@ describe.each(stores)('session races on %s', (_name, make) => {
     expect(await me(h, first)).toBeNull();
     expect(await me(h, second)).toBeNull();
     expect(await h.revokeUser()).toBe(0);
+  });
+
+  it('a sliding renewal keeps the data another request wrote meanwhile', async () => {
+    const h = setup(make);
+    const cookie = await login(h);
+    const startedAt = h.clock.now;
+    await race(h, cookie, noop, async () => {
+      h.clock.now += 5 * MINUTE; // the sliding expiry is due at the end of the slow request
+      await call(h, '/set?n=2', cookie);
+    });
+    expect(await me(h, cookie)).toEqual({ userId: 'u1', n: 2 });
+    // The renewal itself still happened: the session outlives the expiry it was created with.
+    h.clock.now = startedAt + 32 * MINUTE;
+    expect(await me(h, cookie)).toEqual({ userId: 'u1', n: 2 });
+    expect(await h.revokeUser()).toBe(1);
+  });
+
+  it('a rotate() keeps the data another request wrote meanwhile', async () => {
+    const h = setup(make);
+    const cookie = await login(h);
+    const response = await race(h, cookie, async (handle) => handle.rotate(), () => call(h, '/set?n=2', cookie));
+    expect(await me(h, cookieOf(response))).toEqual({ userId: 'u1', n: 2 });
+    expect(await me(h, cookie)).toBeNull();
+  });
+
+  it('a rotate() after an update() of the same request keeps that update', async () => {
+    const h = setup(make);
+    const cookie = await login(h);
+    const act = async (handle: SessionHandle<Data>): Promise<void> => {
+      await handle.update({ userId: 'u1', n: 3 });
+      await handle.rotate();
+      expect(handle.data).toEqual({ userId: 'u1', n: 3 });
+    };
+    const response = await race(h, cookie, act, async () => undefined);
+    expect(await me(h, cookieOf(response))).toEqual({ userId: 'u1', n: 3 });
   });
 
   it('keeps the session alive for a request that is not raced (control)', async () => {

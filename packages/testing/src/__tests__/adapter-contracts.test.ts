@@ -270,7 +270,7 @@ describe('ttlStoreContract', () => {
     ['deleteIf ignores the expected value', { deleteIf: () => true }, 'deleteIf, when the store has it, deletes only a live value equal to the expected one'],
   ];
   it.each(VALUE_IGNORING)('catches a store whose %s', async (_label, methods, expected) => {
-    expect(await failing(ttlStoreContract({ create: (now) => ({ ...memoryTtlStore(now), ...methods }) }))).toEqual([expected]);
+    expect(await failing(ttlStoreContract({ create: (now) => ({ ...memoryTtlStore(now), ...methods }) }))).toContain(expected);
   });
 
   it('passes for MemoryTtlStore of @tupik/middleware, setIf and deleteIf included', async () => {

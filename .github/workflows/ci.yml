@@ -241,6 +241,51 @@ jobs:
       - name: Examples check
         run: pnpm --filter "./examples/*" check
 
+  postgres:
+    # @tupik/postgres on real servers, the oldest supported version and the newest: the store contracts on three drivers and
+    # the races that need several connections. `verify` runs the same suites on PGlite, which has one connection.
+    # Not a required check on branch protection.
+    name: postgres (${{ matrix.version }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 15
+            image: postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
+          - version: 19
+            image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    services:
+      postgres:
+        image: ${{ matrix.image }}
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      TUPIK_POSTGRES_URL: postgres://postgres:ci@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - name: Install Bun
+        run: npm install -g bun@1.4.5 && bun --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@tupik/postgres...
+      - name: Stores on pg and postgres
+        run: pnpm --filter @tupik/postgres test
+      - name: Stores on the SQL client of Bun
+        run: pnpm --filter @tupik/postgres test:bun
+
   ui-native-demo:
     # The Expo demo of @tupik/ui-native, outside the workspace (own lockfile): types, tests on the JavaScript of React
     # Native and the web, Android and iOS bundles. No native build. Not a required check on branch protection.

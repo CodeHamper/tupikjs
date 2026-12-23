@@ -87,13 +87,27 @@ function storeKey(id: string): Promise<string> {
 
 /**
  * Replaces the record of `key` only if it is still live. Uses the store's `touch` when it has one (atomic in the
- * bundled stores); otherwise a best-effort read then write. Never creates a record: a session destroyed by
+ * memory and D1 stores); otherwise a best-effort read then write. Never creates a record: a session destroyed by
  * another request stays destroyed.
  */
 async function renew(store: SessionStore, key: string, record: SessionRecord, context: StoreContext): Promise<boolean> {
   if (typeof store.touch === 'function') return store.touch(key, record, context);
   if ((await store.get(key, context)) === undefined) return false;
   await store.set(key, record, context);
+  return true;
+}
+
+/**
+ * Moves the expiry of the live record of `key` and leaves the rest as it is in the store, which another request may
+ * have updated since this one loaded it. A store without `extend` gets its current record back with the new expiry.
+ */
+async function slide(store: SessionStore, key: string, expiresAt: number, context: StoreContext): Promise<boolean> {
+  if (typeof store.extend === 'function') return store.extend(key, expiresAt, context);
+  const current = await store.get(key, context);
+  if (current === undefined) return false;
+  const renewed: SessionRecord = { ...current, expiresAt };
+  if (typeof store.touch === 'function') return store.touch(key, renewed, context);
+  await store.set(key, renewed, context);
   return true;
 }
 
@@ -214,14 +228,18 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
       async rotate() {
         const active = current('rotate');
         const oldKey = await storeKey(active.id);
-        if (!(await renew(store, oldKey, active.record, context))) {
+        const stored = await store.get(oldKey, context);
+        if (stored === undefined) {
           lost();
           return;
         }
+        // Another request may have updated the session since this one loaded it. After a write of this request its own
+        // record is the newer one: an eventually consistent store may still answer with what was there before.
+        const moved = written ? active.record : stored;
         const freshId = randomToken();
         const freshKey = await storeKey(freshId);
-        await store.set(freshKey, active.record, context);
-        // A destroy that landed between the renewal and the write must not leave the copy alive.
+        await store.set(freshKey, moved, context);
+        // A destroy that landed between the read and the write must not leave the copy alive.
         if ((await store.get(oldKey, context)) === undefined) {
           await store.delete(freshKey, context);
           lost();
@@ -229,9 +247,9 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
         }
         await store.delete(oldKey, context);
         id = freshId;
-        record = active.record;
+        record = moved;
         written = true;
-        cookies.push(issue(freshId, active.record, now()));
+        cookies.push(issue(freshId, moved, now()));
       },
       async destroy() {
         if (id === undefined) return;
@@ -256,8 +274,7 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
     if (!written && id !== undefined && record !== undefined) {
       const expiresAt = Math.min(now() + idle, record.absoluteExpiresAt);
       if (expiresAt - record.expiresAt >= touchInterval) {
-        const renewed: SessionRecord = { ...record, expiresAt };
-        if (await renew(store, await storeKey(id), renewed, context)) record = renewed;
+        if (await slide(store, await storeKey(id), expiresAt, context)) record = { ...record, expiresAt };
         else lost();
       }
     }
