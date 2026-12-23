@@ -3,6 +3,7 @@ import { readRawBody } from './body.js';
 import { concatBytes, fromBase64, fromHex, secretEqual, utf8 } from './crypto.js';
 import { problem } from './headers.js';
 import { optionalNumber } from './numeric-options.js';
+import { newAttempt, releaseAttempt } from './ttl-store.js';
 import type { TtlStore } from './ttl-store.js';
 
 type WebhookContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
@@ -69,8 +70,7 @@ export type WebhookSignatureOptions<TDeps extends Record<string, unknown> = Reco
   | TokenWebhookOptions<TDeps>
   | PresetWebhookOptions<TDeps>;
 
-/** Stored while the first attempt of a delivery runs. Any other stored value (including `1`, the old format) is done. */
-const PENDING = { state: 'pending' } as const;
+/** Stored after a success. Any value that is not a pending attempt (including `1`, the old format) is done. */
 const DONE = { state: 'done' } as const;
 /** Seconds a provider should wait before the retry of a delivery that is still running. */
 const RETRY_AFTER_SEC = '5';
@@ -220,7 +220,8 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
       typeof deliveryId === 'string' ? (ctx.req.headers.get(deliveryId) ?? undefined) : deliveryId(ctx, new TextDecoder().decode(body));
     if (id === undefined || id === '') return next();
     const key = 'webhook:' + id;
-    if (!(await store.add(key, PENDING, pendingTtlMs, ctx.runtime))) {
+    const pending = newAttempt();
+    if (!(await store.add(key, pending, pendingTtlMs, ctx.runtime))) {
       const current = await store.get(key, ctx.runtime);
       if (current !== undefined && !isPending(current)) return Response.json({ duplicate: true });
       return problem(503, 'WEBHOOK_DELIVERY_IN_PROGRESS', 'The first attempt of this delivery is still running', [
@@ -231,13 +232,14 @@ export function webhookSignature<TDeps extends Record<string, unknown> = Record<
     try {
       response = await next();
     } catch (error) {
-      await store.delete(key, ctx.runtime);
+      await releaseAttempt(store, key, pending, ctx.runtime);
       throw error;
     }
     if (response !== undefined && response.status >= 400) {
-      await store.delete(key, ctx.runtime);
+      await releaseAttempt(store, key, pending, ctx.runtime);
       return response;
     }
+    // Unconditional: the delivery was processed, even if a retry took the id over in the meantime.
     await store.set(key, DONE, dedupeTtlMs, ctx.runtime);
     return response;
   };

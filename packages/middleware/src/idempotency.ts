@@ -5,7 +5,8 @@ import { concatBytes, fromBase64, sha256Hex, toBase64, utf8 } from './crypto.js'
 import { problem } from './headers.js';
 import type { Awaitable } from './headers.js';
 import { optionalNumber } from './numeric-options.js';
-import type { TtlStore } from './ttl-store.js';
+import { completeAttempt, newAttempt, releaseAttempt } from './ttl-store.js';
+import type { PendingAttempt, TtlStore } from './ttl-store.js';
 
 type IdempotencyContext<TDeps extends Record<string, unknown>> = TupikContext<TDeps, Record<string, unknown>>;
 
@@ -27,6 +28,14 @@ export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Reco
   header?: string;
   /** How long a response is replayed. Default 24 h. */
   ttlMs?: number;
+  /**
+   * How long an unfinished attempt holds its key. Default: `ttlMs`.
+   *
+   * If the process dies inside the handler, retries answer `409` until this passes, because nobody knows whether the
+   * operation took effect. After it, a retry runs the handler again. Keep it above the longest run of the handler:
+   * past it, a retry runs next to an attempt that is still working.
+   */
+  pendingTtlMs?: number;
   /** Methods covered. Default `POST` and `PATCH`. */
   methods?: readonly string[];
   /** Answer `400 IDEMPOTENCY_KEY_REQUIRED` when the header is missing. Default `false`. */
@@ -35,8 +44,7 @@ export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Reco
   maxBytes?: number;
 }
 
-interface Pending {
-  readonly state: 'pending';
+interface Pending extends PendingAttempt {
   readonly fingerprint: string;
 }
 
@@ -48,7 +56,8 @@ interface Done {
   readonly body: string;
 }
 
-type Entry = Pending | Done;
+/** A pending entry as read back: one written by an earlier version has no `attempt`. */
+type Entry = Omit<Pending, 'attempt'> | Done;
 
 /** Route tag set when `idempotency()` has no `principal` (keys shared by every caller). */
 export const IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG = 'idempotency-without-principal';
@@ -86,6 +95,10 @@ function replay(entry: Done): Response {
  * `409 IDEMPOTENCY_IN_PROGRESS`. Errors (thrown or 5xx) are not stored, so
  * the client can retry. Streams (`text/event-stream`) are never stored.
  *
+ * An attempt only finishes the entry it created: one that outlived `pendingTtlMs`
+ * neither overwrites nor releases the entry of the attempt that took the key
+ * over. An attempt that died keeps answering 409 until `pendingTtlMs`.
+ *
  * Keys are scoped by `principal`. Without one, callers share keys (see
  * `IdempotencyOptions.principal`).
  */
@@ -99,6 +112,7 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
   const warned = new WeakSet<object>();
   if (typeof store?.add !== 'function') throw new TypeError('idempotency: store is required');
   const ttlMs = optionalNumber('idempotency', 'ttlMs', options.ttlMs, 86_400_000);
+  const pendingTtlMs = optionalNumber('idempotency', 'pendingTtlMs', options.pendingTtlMs, ttlMs, 1);
   const maxBytes = optionalNumber('idempotency', 'maxBytes', options.maxBytes, 1_048_576);
   const required = options.required === true;
   const header = options.header ?? DEFAULT_HEADER;
@@ -131,7 +145,8 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
     const fingerprint = await sha256Hex(concatBytes(utf8(url.search + '\n'), body));
     const context = ctx.runtime;
 
-    if (!(await store.add(storeKey, { state: 'pending', fingerprint } satisfies Pending, ttlMs, context))) {
+    const pending: Pending = { ...newAttempt(), fingerprint };
+    if (!(await store.add(storeKey, pending, pendingTtlMs, context))) {
       const existing = await store.get(storeKey, context);
       if (!isEntry(existing)) return problem(409, 'IDEMPOTENCY_IN_PROGRESS', 'A request with this key is in progress');
       if (existing.fingerprint !== fingerprint) {
@@ -145,17 +160,17 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
     try {
       response = await next();
     } catch (error) {
-      await store.delete(storeKey, context);
+      await releaseAttempt(store, storeKey, pending, context);
       throw error;
     }
     const streaming = (response?.headers.get('content-type') ?? '').includes('text/event-stream');
     if (response === undefined || response.status >= 500 || response.status === 0 || streaming) {
-      await store.delete(storeKey, context);
+      await releaseAttempt(store, storeKey, pending, context);
       return response;
     }
     const bytes = new Uint8Array(await response.clone().arrayBuffer());
     if (bytes.length > maxBytes) {
-      await store.delete(storeKey, context);
+      await releaseAttempt(store, storeKey, pending, context);
       return response;
     }
     const headers: Array<[string, string]> = [];
@@ -163,7 +178,7 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
       if (!NOT_REPLAYED.has(name)) headers.push([name, value]);
     });
     const done: Done = { state: 'done', fingerprint, status: response.status, headers, body: toBase64(bytes) };
-    await store.set(storeKey, done, ttlMs, context);
+    await completeAttempt(store, storeKey, pending, done, ttlMs, context);
     return response;
   };
   return principal === undefined && !sharedOnPurpose ? withTags(middleware, IDEMPOTENCY_WITHOUT_PRINCIPAL_TAG) : middleware;

@@ -95,8 +95,8 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `bodyLimit(options: BodyLimitOptions): MiddlewareHandler`, `getRawBody(ctx)` | 413 by `content-length` and by streamed bytes; body stays readable |
 | `timeout(options: TimeoutOptions): MiddlewareHandler`, `getSignal(ctx)` | 503 (or 408) RFC 9457 and an `AbortSignal` aborted on expiry |
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
-| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running; `principal` may be async, `principal: false` shares keys on purpose |
-| `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add` is atomic in memory and D1) |
+| `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running or, after a crash, until `pendingTtlMs`; `principal` may be async, `principal: false` shares keys on purpose |
+| `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add`, `setIf` and `deleteIf` are atomic in memory and D1; KV has no conditional write) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
 | `audit(options: AuditOptions): MiddlewareHandler` | Access trail (principal, tenant, record ids, status, masked IP) to a sink; never the body |
@@ -133,6 +133,8 @@ TtlStore
   add(key, value, ttlMs, ctx?)      store only when absent or expired; true when stored; should be atomic
   set(key, value, ttlMs, ctx?)
   delete(key, ctx?)
+  setIf?(key, expected, value, ttlMs, ctx?)   optional; set only over a live value equal to expected
+  deleteIf?(key, expected, ctx?)              optional; delete only a live value equal to expected
 ```
 
 Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
@@ -164,6 +166,30 @@ With `webhookSignature({ store })`, the first attempt of a delivery id holds the
 - A failed first attempt (a throw, or a 4xx or 5xx answer) releases the id, so the provider's retry runs the handler.
 - A first attempt that crashed releases the id once `pendingTtlMs` has passed. Entries written by earlier versions count
   as done.
+
+With `idempotency({ store })`, the first request with a key holds it while the handler runs, and its response is
+replayed for `ttlMs` (24 hours by default):
+
+- A retry while the key is held answers `409 IDEMPOTENCY_IN_PROGRESS`. The client should wait and send the same key
+  again: it gets the stored response, or runs the handler if the first attempt failed.
+- A throw or a 5xx releases the key, so the retry runs the handler.
+- If the process dies inside the handler (a deploy, no memory left, a Workers time limit), nothing releases the key.
+  Retries answer 409 until `pendingTtlMs`, which is `ttlMs` unless you set it. The 409 is the safe side: nobody knows
+  whether the charge went through. With a shorter `pendingTtlMs` the retry runs the handler again sooner, so use one
+  only when the handler can repeat or checks what the first attempt did (a unique constraint, the id at the provider).
+- `pendingTtlMs` must be above the longest run of the handler. Past it, a retry runs next to an attempt that is still
+  working. No store prevents that.
+
+**Who owns the entry.** Each attempt of `idempotency` and `webhookSignature` stores a random id with its pending entry
+and finishes only that entry. An attempt that comes back after its entry expired still answers its own client, but it
+does not replace or release what a newer attempt stored. If nobody took the key, its response is stored. (A webhook
+delivery that succeeded late is always marked as done.)
+
+The check and the write are one step in stores with `setIf` and `deleteIf`. `expected` is the value given to `add`,
+compared as JSON: in SQL, one more `AND value = ?`; in Redis, a script that compares before `SET` or `DEL`. In a store
+without them (`KVTtlStore`, or a custom store written before they existed) the middleware reads, compares and then
+writes, so an attempt can still overwrite another one between the two calls. `ttlStoreContract` of `@tupik/testing`
+checks both methods when a store has them.
 
 `idempotency()` without `principal` shares its keys between all callers: a second caller who sends the same key and
 body gets the first caller's response. That is the documented behaviour, and it is safe only when the same key means
@@ -228,7 +254,7 @@ or on Workers use a shared store (`DurableObjectRateLimitStore`, `CloudflareRate
 Numeric options are checked when the middleware is created: `NaN`, `Infinity` or a value out of range throws a
 `RangeError` (or `TypeError`, as before, for `rateLimit`) naming the option. This covers `rateLimit` (`windowMs`,
 `limit`), `MemoryStore` (`sweepIntervalMs`, `maxEntries`), `cors` (`maxAge`), `compress` (`threshold`), `jwt`
-(`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `maxBytes`), `webhookSignature`
+(`clockToleranceSec`, `signJwt` `expiresInSec`), `idempotency` (`ttlMs`, `pendingTtlMs`, `maxBytes`), `webhookSignature`
 (`toleranceSec`, `dedupeTtlMs`, `pendingTtlMs`, `maxBytes`) and `captcha` (`timeoutMs`).
 
 ### Early answers and headers
