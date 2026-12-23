@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -19,7 +19,27 @@
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "response.200": {
+          "fields": [
+            "[].diagnosis",
+            "[].email",
+            "[].id",
+            "[].name"
+          ],
+          "required": [
+            "[].diagnosis",
+            "[].email",
+            "[].id",
+            "[].name"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -38,7 +58,36 @@
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "required": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -57,7 +106,36 @@
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "required": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "enums": {}
+        }
+      }
     }
   ]
 }

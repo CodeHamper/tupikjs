@@ -74,8 +74,8 @@ export const pillars: readonly Benefit[] = [
     icon: 'shield-check',
     title: l('Data has a class', 'Dado tem classe'),
     text: l(
-      '`classify` marks fields as `pii`, `health` or `secret`. Fields the response schema does not declare are cut, a `secret` field never leaves, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
-      '`classify` marca campos como `pii`, `health` ou `secret`. Campos que o schema de resposta não declara são cortados, um campo `secret` nunca sai, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
+      '`classify` marks fields as `pii`, `health` or `secret`. Undeclared fields and `secret` fields are cut from what a handler returns or passes to `ctx.json`, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
+      '`classify` marca campos como `pii`, `health` ou `secret`. Campos não declarados e campos `secret` são cortados do que o handler devolve ou passa ao `ctx.json`, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
     ),
     links: [{ href: '/docs/security/', label: l('Data classes', 'Classes de dado') }],
   },

@@ -71,8 +71,9 @@ These hold without configuration. A case where one does not hold is a vulnerabil
   `access.owner` answers 404 to a principal that does not own the record, before the handler runs.
 - **Input:** declared `body`, `query`, `params` and `headers` are validated before the handler; failures answer
   400 without internal messages. A validator that throws becomes a generic 500. JSON bodies above 1 MiB get a 413.
-- **Output:** with a response schema, fields it does not declare are cut; fields classified `secret` are removed
-  from every response in every mode.
+- **Output:** in what a handler returns or passes to `ctx.json`, fields the response schema of that status does not
+  declare are cut, and fields a response schema of the route classifies `secret` are removed in every `response` mode.
+  A response built by hand does not go through this: see the table below.
 - **Errors:** unexpected exceptions answer a generic 500; stack traces and messages are not sent unless
   `exposeErrors` is set.
 - **Node driver:** a `Host` header that could change the routed path is rejected with 400.
@@ -85,3 +86,18 @@ These hold without configuration. A case where one does not hold is a vulnerabil
   respect the route's data classes.
 - **Environment:** `@tupik/env` refuses to start with a missing or invalid variable and never prints secret values.
 - **Supply chain:** `@tupik/core` has zero runtime dependencies and no `node:*` imports.
+
+### What each guarantee assumes and does not cover
+
+| Guaranteed | Assumed | Not covered |
+| --- | --- | --- |
+| Every route has an access rule | | Whether it is the right rule. `tupik contract check --fail-on-weakening` reports a rule that became looser than the baseline |
+| `access.owner` hides the record of someone else | The `owner` function returns the real owner of the record the handler uses | Lists, and other queries inside the handler |
+| Declared input is validated | The schema states the limits you need | Parts without a schema, and bodies the handler reads from `ctx.req` |
+| Undeclared response fields are cut | The status has a schema whose fields can be read (`tupik audit` reports the others as `response-not-shaped`), and `response` is not `'off'` | A status without a schema; the hand-built responses of the next row |
+| `secret` fields are removed | The field is classified in a response schema of the route | `new Response`, `Response.json`, `ctx.text`, `ctx.html`, `ctx.stream`, a returned string, the `details` of an `HttpError`, and a copy of the value under another name |
+| `rateLimit` needs a client key | `trust` names the proxy that is really in front of the app | Distributed traffic |
+
+`pii` and `health` do not cut anything from a response: a declared field with one of these classes is sent to whoever
+passes `access`. The classes feed `tupik audit`, `tupik fuzz`, the data map, OpenAPI and traces, and `@tupik/mcp`
+removes those fields by default.

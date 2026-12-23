@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -15,10 +15,26 @@
       "access": "authenticated",
       "auth": "required",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
       "requiredBody": [
         "amountCents",
         "orderId"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "amountCents",
+            "orderId"
+          ],
+          "required": [
+            "amountCents",
+            "orderId"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -32,7 +48,23 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "headers": {
+          "fields": [
+            "x-github-delivery",
+            "x-github-event"
+          ],
+          "required": [
+            "x-github-delivery",
+            "x-github-event"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -47,10 +79,26 @@
       "access": "public",
       "auth": "none",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
       "requiredBody": [
         "id",
         "type"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "id",
+            "type"
+          ],
+          "required": [
+            "id",
+            "type"
+          ],
+          "enums": {}
+        }
+      }
     }
   ]
 }

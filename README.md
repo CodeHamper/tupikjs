@@ -36,10 +36,11 @@ to fail the build or the startup instead of depending on review.
   Public routes are declared as `access: 'public'`, never by omission.
 - **Owner checks built in.** `access: { owner }` answers 404 to anyone who does not own the record (BOLA,
   the first item of the OWASP API Top 10).
-- **Data classes.** Fields marked `pii`, `health` or `secret` are tracked by the audit and the data map,
-  masked in traces, and `secret` fields never leave the API. Undeclared response fields are cut.
+- **Data classes.** Fields marked `pii`, `health` or `secret` are tracked by the audit and the data map and masked in
+  traces. Undeclared fields and `secret` fields are cut from what a handler returns or passes to `ctx.json`; a
+  hand-built `Response`, `ctx.text` and streams are sent as is ([limits](SECURITY.md#what-each-guarantee-assumes-and-does-not-cover)).
 - **Typed error catalog.** Errors are declared once and raised with `ctx.fail`; clients get the union of codes.
-- **Proof in CI.** `tupik scan` (route audit, lint and data checks in one command), `tupik fuzz` and generated access tests
+- **Checks in CI.** `tupik scan` (route audit, lint and data checks in one command), `tupik fuzz` and generated access tests
   check what types cannot.
 - **Ready for coding agents.** An [Agent Skill](skills/tupik/SKILL.md), `llms.txt` and an `AGENTS.md` in every
   new project teach assistants the rules.

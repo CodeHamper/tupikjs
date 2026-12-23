@@ -116,8 +116,8 @@ export const homeBenefits: readonly Benefit[] = [
     wide: true,
     title: l('Secure by default, not by review', 'Seguro por padrão, não por revisão'),
     text: l(
-      'Every route declares who may call it, and a route without `access` does not compile. An owner rule answers 404 for the record of someone else, and fields marked `pii`, `health` or `secret` are cut from responses, logs and traces.',
-      'Toda rota declara quem pode chamá-la, e uma rota sem `access` não compila. A regra de dono responde 404 para o registro de outra pessoa, e campos marcados `pii`, `health` ou `secret` saem das respostas, dos logs e dos traces.',
+      'Every route declares who may call it, and a route without `access` does not compile. An owner rule answers 404 for the record of someone else, undeclared and `secret` fields are cut from the data a handler returns, and `pii` and `health` fields are masked in traces and flagged by the audit.',
+      'Toda rota declara quem pode chamá-la, e uma rota sem `access` não compila. A regra de dono responde 404 para o registro de outra pessoa, campos não declarados e `secret` saem dos dados que o handler devolve, e campos `pii` e `health` são mascarados nos traces e apontados pela auditoria.',
     ),
     href: '/docs/security/',
     links: [

@@ -136,9 +136,9 @@ function packageJson(name: string, spec: TemplateSpec): string {
       routes: `${spec.tsRunner} ${TUPIK_BIN} routes src/app.ts`,
       request: `${spec.tsRunner} ${TUPIK_BIN} request src/app.ts`,
       'data-map': `${spec.tsRunner} ${TUPIK_BIN} data-map src/app.ts --out docs/data-map.md`,
-      contract: `${spec.tsRunner} ${TUPIK_BIN} contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking`,
+      contract: `${spec.tsRunner} ${TUPIK_BIN} contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening`,
       // Manager-agnostic: bare binaries from node_modules/.bin, no package-manager `run`.
-      check: `tsc --noEmit && ${spec.tsRunner} ${TUPIK_BIN} contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking && ${spec.tsRunner} ${TUPIK_BIN} audit src/app.ts`,
+      check: `tsc --noEmit && ${spec.tsRunner} ${TUPIK_BIN} contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening && ${spec.tsRunner} ${TUPIK_BIN} audit src/app.ts`,
     },
     dependencies: { '@tupik/core': TUPIK_RANGE, [spec.adapter]: TUPIK_RANGE },
     devDependencies: { ...spec.devDependencies, '@tupik/openapi': TUPIK_RANGE, '@tupik/testing': TUPIK_RANGE },
@@ -227,7 +227,7 @@ export function renderTemplate(template: TemplateName, name: string): FileMap {
 
 /** Contract baseline of the shared runtime templates (`src/app.ts` is runtime-free). */
 const TEMPLATE_CONTRACT_BASELINE = `{
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -242,7 +242,10 @@ const TEMPLATE_CONTRACT_BASELINE = `{
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -256,7 +259,10 @@ const TEMPLATE_CONTRACT_BASELINE = `{
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -270,7 +276,10 @@ const TEMPLATE_CONTRACT_BASELINE = `{
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     }
   ]
 }
@@ -387,7 +396,7 @@ describe('minimal example', () => {
 });
 `,
     'contract/baseline.json': `{
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -404,7 +413,32 @@ describe('minimal example', () => {
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "query": {
+          "fields": [
+            "author"
+          ],
+          "required": [],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "[].author",
+            "[].id",
+            "[].title"
+          ],
+          "required": [
+            "[].author",
+            "[].id",
+            "[].title"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -420,7 +454,36 @@ describe('minimal example', () => {
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [
+        "BOOK_NOT_FOUND:404"
+      ],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "author",
+            "id",
+            "title"
+          ],
+          "required": [
+            "author",
+            "id",
+            "title"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -434,7 +497,10 @@ describe('minimal example', () => {
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -448,7 +514,10 @@ describe('minimal example', () => {
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     }
   ]
 }
@@ -693,7 +762,7 @@ describe('POST /refunds with Idempotency-Key', () => {
 });
 `,
     'contract/baseline.json': `{
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -709,10 +778,26 @@ describe('POST /refunds with Idempotency-Key', () => {
       "access": "authenticated",
       "auth": "required",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
       "requiredBody": [
         "amountCents",
         "orderId"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "amountCents",
+            "orderId"
+          ],
+          "required": [
+            "amountCents",
+            "orderId"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -726,7 +811,23 @@ describe('POST /refunds with Idempotency-Key', () => {
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "headers": {
+          "fields": [
+            "x-github-delivery",
+            "x-github-event"
+          ],
+          "required": [
+            "x-github-delivery",
+            "x-github-event"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -741,10 +842,26 @@ describe('POST /refunds with Idempotency-Key', () => {
       "access": "public",
       "auth": "none",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
       "requiredBody": [
         "id",
         "type"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "id",
+            "type"
+          ],
+          "required": [
+            "id",
+            "type"
+          ],
+          "enums": {}
+        }
+      }
     }
   ]
 }
@@ -1031,7 +1148,7 @@ describe('WebSocket', () => {
 });
 `,
     'contract/baseline.json': `{
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -1046,7 +1163,19 @@ describe('WebSocket', () => {
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
+      "schemas": {
+        "headers": {
+          "fields": [
+            "last-event-id"
+          ],
+          "required": [],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -1061,9 +1190,23 @@ describe('WebSocket', () => {
       "access": "authenticated",
       "auth": "required",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
       "requiredBody": [
         "text"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "text"
+          ],
+          "required": [
+            "text"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -1077,7 +1220,10 @@ describe('WebSocket', () => {
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true
     }
   ]
 }
@@ -1219,7 +1365,7 @@ describe('MCP server', () => {
 });
 `,
     'contract/baseline.json': `{
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -1239,7 +1385,27 @@ describe('MCP server', () => {
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "response.200": {
+          "fields": [
+            "[].diagnosis",
+            "[].email",
+            "[].id",
+            "[].name"
+          ],
+          "required": [
+            "[].diagnosis",
+            "[].email",
+            "[].id",
+            "[].name"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -1258,7 +1424,36 @@ describe('MCP server', () => {
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "required": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -1277,7 +1472,36 @@ describe('MCP server', () => {
       "dataClasses": [
         "response.200.diagnosis:health",
         "response.200.email:pii"
-      ]
+      ],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "required": [
+            "diagnosis",
+            "email",
+            "id",
+            "name"
+          ],
+          "enums": {}
+        }
+      }
     }
   ]
 }
@@ -1336,7 +1560,7 @@ const EXAMPLE_SPECS: Readonly<Record<ExampleName, ExampleSpec>> = {
 
 function examplePackageJson(name: string, spec: ExampleSpec): string {
   const cli = `tsx ${TUPIK_BIN}`;
-  const contract = `${cli} contract check ${spec.auditModule} --baseline contract/baseline.json --fail-on-breaking`;
+  const contract = `${cli} contract check ${spec.auditModule} --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening`;
   return json({
     name,
     version: '0.0.0',

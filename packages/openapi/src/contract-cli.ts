@@ -5,6 +5,7 @@ import {
   parseContractSnapshot,
   snapshotContract,
 } from './contract.js';
+import { detectWeakenings, formatWeakenings } from './weakening.js';
 import { assertKnownOptions, loadApp, parseArgs, readJson, requireModule, requireValue, resolveCliDeps, runCommand, UsageError, writeOutput } from './cli-support.js';
 import type { CliDeps, ResolvedCliDeps } from './cli-support.js';
 
@@ -15,10 +16,16 @@ export const CONTRACT_CLI_USAGE = [
   '',
   'Commands:',
   '  snapshot <module> --out <file>                         write the route contract of <module> as JSON',
-  '  check <module> --baseline <file> [--fail-on-breaking]  diff <module> against a baseline snapshot',
+  '  check <module> --baseline <file>                       diff <module> against a baseline snapshot',
+  '      [--fail-on-breaking] [--fail-on-weakening]',
   '',
   '<module> must export a Tupik app as `default` or `app`.',
-  'Exit codes: 0 ok, 1 breaking changes (with --fail-on-breaking), 2 usage, 3 error.',
+  'Exit codes: 0 ok, 1 breaking changes (with --fail-on-breaking) or a weaker protection (with',
+  '--fail-on-weakening), 2 usage, 3 error.',
+  '',
+  'WEAKENED lines list the protections of the baseline that no longer hold: a looser access rule, a',
+  'field that lost its data class, a request part without its schema, a response that is not',
+  'declared or not shaped any more, a rate limit that is gone. Removed routes and fields are not listed.',
   '',
   'Note: only runtime-inspectable facts are compared: routes, methods, paths, declared',
   'response status codes, presence of body/query/params/headers schemas, the access kind,',
@@ -31,12 +38,12 @@ const VALUE_FLAGS = new Set(['out', 'baseline']);
 /** Options each command takes; any other one is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   snapshot: new Set(['out']),
-  check: new Set(['baseline', 'fail-on-breaking']),
+  check: new Set(['baseline', 'fail-on-breaking', 'fail-on-weakening']),
 };
 
 /**
  * `tupik-contract` entry point. Never throws: returns the process exit code
- * (0 ok, 1 breaking with `--fail-on-breaking`, 2 usage, 3 runtime error).
+ * (0 ok, 1 breaking with `--fail-on-breaking` or weakened with `--fail-on-weakening`, 2 usage, 3 runtime error).
  */
 export async function runContractCli(argv: readonly string[], deps: ContractCliDeps = {}): Promise<number> {
   const io = resolveCliDeps(deps);
@@ -69,9 +76,14 @@ export async function runContractCommand(io: ResolvedCliDeps, positionals: strin
     const moduleSpec = requireModule(args);
     const baselinePath = requireValue(args, 'baseline');
     const baseline = parseContractSnapshot(await readJson(io, baselinePath, 'baseline'));
-    const changes = diffContracts(baseline, snapshotContract(await loadApp(io, moduleSpec)));
-    io.stdout(formatContractChanges(changes));
-    return options.has('fail-on-breaking') && hasBreakingChanges(changes) ? 1 : 0;
+    const current = snapshotContract(await loadApp(io, moduleSpec));
+    const changes = diffContracts(baseline, current);
+    const weakenings = detectWeakenings(baseline, current);
+    // Some weakenings change nothing for a client (a rate limit that is gone): "no changes" would be wrong then.
+    if (changes.length > 0 || weakenings.length === 0) io.stdout(formatContractChanges(changes));
+    if (weakenings.length > 0) io.stdout(formatWeakenings(weakenings));
+    const failed = (options.has('fail-on-breaking') && hasBreakingChanges(changes)) || (options.has('fail-on-weakening') && weakenings.length > 0);
+    return failed ? 1 : 0;
   }
   throw new UsageError(command === undefined ? 'missing command' : `unknown command "${command}"`);
 }

@@ -81,7 +81,7 @@ export interface Schema<TOutput, TInput = TOutput> extends StandardSchemaV1<TInp
   nullable(): Wrapper<'nullable', this, TOutput | null, TInput | null>;
   /** `undefined` becomes `value` (a fresh copy each time when it is an object or an array). */
   default(value: Exclude<TOutput, undefined>): Wrapper<'default', this, Exclude<TOutput, undefined>, TInput | undefined>;
-  /** Marks the field `secret`, as `classify(schema, 'secret')` does: it never leaves the server. */
+  /** Marks the field `secret`, as `classify(schema, 'secret')` does: cut from returned objects and `ctx.json`, not from a hand-built `Response`. */
   secret(): this;
   /** Marks the field `pii`, as `classify(schema, 'pii')` does. */
   pii(): this;

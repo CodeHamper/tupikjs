@@ -23,6 +23,27 @@ describe('tupik/no-raw-row-response', () => {
     expect(findings(RULE, positives[0]?.[1] ?? '')[0]?.message).toMatch(/schema\.response/);
   });
 
+  const ROW = `const row = await prisma.user.findUnique({ where: { id: ctx.params.id } });`;
+  const handBuilt: ReadonlyArray<readonly [string, string]> = [
+    ['Response.json', 'Response.json(row)'],
+    ['new Response', 'new Response(JSON.stringify(row))'],
+    ['ctx.text', 'ctx.text(JSON.stringify(row))'],
+    ['ctx.html', 'ctx.html(JSON.stringify(row))'],
+  ];
+
+  it.each(handBuilt)('flags %s of a row, also with a response schema: the shaper does not run there', (_name, expression) => {
+    for (const options of ['', 'schema: { response: { 200: User } },']) {
+      const found = findings(RULE, route(`async (ctx) => { ${ROW} return ${expression}; }`, options));
+      expect(found).toHaveLength(1);
+      expect(found[0]?.message).toMatch(/hand-built response/);
+    }
+  });
+
+  it('flags an expression body that sends the query', () => {
+    expect(flagged(route(`async (ctx) => Response.json(await db.select().from(users))`, '', 'get', '/'))).toBe(1);
+    expect(flagged(route(`async (ctx) => ctx.json(await db.select().from(users))`, '', 'get', '/'))).toBe(1);
+  });
+
   const negatives: ReadonlyArray<readonly [string, string]> = [
     ['mapped object', route(`async (ctx) => { const row = await db.select().from(users).get(); return { id: row.id, name: row.name }; }`)],
     ['selected columns (Drizzle)', route(`(ctx) => db.select({ id: users.id, name: users.name }).from(users)`, '', 'get', '/')],
@@ -33,6 +54,11 @@ describe('tupik/no-raw-row-response', () => {
     ['schema from a variable is not known statically', route(`(ctx) => db.select().from(users)`, `schema: listSchema,`, 'get', '/')],
     ['rows mapped in a callback', route(`async (ctx) => { const rows = await db.select().from(users); return rows.map((r) => { return r; }); }`, '', 'get', '/')],
     ['Drizzle update(table) without returning', route(`async (ctx) => db.update(users).set({ name: 'x' }).where(eq(users.id, 1))`, '', 'put')],
+    ['hand-built response of mapped fields', route(`async (ctx) => { ${ROW} return new Response(JSON.stringify({ id: row.id })); }`)],
+    ['hand-built response of picked columns', route(`async (ctx) => Response.json(await prisma.user.findMany({ select: { id: true } }))`, '', 'get', '/')],
+    ['plain text', route(`async (ctx) => { ${ROW} return ctx.text(row.name); }`)],
+    ['new Response without a body', route(`async (ctx) => { ${ROW} return new Response(null, { status: 204 }); }`)],
+    ['ctx.json with a response schema', route(`async (ctx) => { ${ROW} return ctx.json(row); }`, 'schema: { response: { 200: User } },')],
     ['raw row outside a handler', `async function load() { const row = await db.select().from(users).get(); return row; }`],
   ];
 

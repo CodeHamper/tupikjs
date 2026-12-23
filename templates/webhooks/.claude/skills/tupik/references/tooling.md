@@ -9,7 +9,7 @@ Types catch a missing `access`. These tools catch the rest. Run all of them befo
 | `tupik-lint <paths>` | `@tupik/lint` | injection (SQL, shell, HTML, `eval`), SSRF, path traversal, open redirects, unscoped lookups by id (BOLA), whole body written to the database, raw rows and stack traces returned, request data in logs, weak cookies, CORS and crypto, hard-coded secrets |
 | `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
 | `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
-| `tupik contract check` | `@tupik/openapi` | removed routes and error codes, new required inputs, access changes against a baseline |
+| `tupik contract check` | `@tupik/openapi` | against a baseline: removed routes and error codes, new required inputs (`--fail-on-breaking`); a looser access rule, a field that lost its data class, a schema or rate limit that is gone (`--fail-on-weakening`) |
 
 `<module>` is a file that exports the app as `default` or `app` (built JS, or `src/app.ts` through `tsx`/`bun`).
 
@@ -20,8 +20,13 @@ npx tupik audit src/app.ts --fail-on error           # --format sarif --out audi
 npx tupik fuzz src/app.ts --principals test/principals.json --fixtures test/fixtures.json --seed 7
 npx tupik-lint src                                     # --format sarif for GitHub code scanning
 npx tupik data-map src/app.ts --out docs/data-map.md
-npx tupik contract check src/app.ts --baseline contract.json --fail-on-breaking
+npx tupik contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening
 ```
+
+The generated access tests come from the rules, so changing `owner` to `'public'` removes the tests of that rule and
+the suite stays green with fewer of them. `--fail-on-weakening` is the check that notices (`WEAKENED` lines). When the
+person did ask for the looser rule, write the baseline again (`tupik contract snapshot`) and say so: its diff is what
+the reviewer approves.
 
 A fuzz failure prints a reduced input (`minimal`) and `--replay tf1_...`: run `tupik fuzz` again with that flag and the
 same `--principals` and `--fixtures` to send only that request, before and after the fix.

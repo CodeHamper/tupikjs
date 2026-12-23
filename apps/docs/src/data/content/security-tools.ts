@@ -57,6 +57,7 @@ const auditGuide: ContentGuide = {
           ['<code>public-route</code>', 'note', l('The route is public.', 'A rota é pública.')],
           ['<code>breaking-change</code>', 'error', l('Contract change against <code>--baseline</code> that breaks clients.', 'Mudança de contrato contra o <code>--baseline</code> que quebra clientes.')],
           ['<code>contract-warning</code>', 'warning', l('Contract change reviewers should notice: access, required fields, new sensitive output.', 'Mudança de contrato que a revisão deve ver: acesso, campo obrigatório, nova saída sensível.')],
+          ['<code>security-weakened</code>', 'warning', l('A protection the <code>--baseline</code> had is weaker or gone: access rule, data class, request schema, response shaping, rate limit. <code>--fail-on-weakening</code> makes it fail the run.', 'Uma proteção que o <code>--baseline</code> tinha enfraqueceu ou sumiu: regra de acesso, classe de dado, schema da requisição, corte da resposta, rate limit. <code>--fail-on-weakening</code> faz a execução falhar.')],
         ],
       ),
       p(
@@ -80,6 +81,15 @@ const auditGuide: ContentGuide = {
       p(
         '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes, declared error codes and, for each schema, fields, required fields and enum values. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
         'O <code>tupik contract snapshot|check</code> (e o bin <code>tupik-contract</code>) grava acesso, nível de auth, classes de dado, códigos de erro declarados e, para cada schema, campos, campos obrigatórios e valores de enum. "Esta rota deixou de exigir login" ou "esta rota passou a devolver o diagnóstico" aparece na revisão.',
+      ),
+      p(
+        'Opening a route breaks no client, so <code>--fail-on-breaking</code> lets it pass. <code>contract check</code> therefore prints a <code>WEAKENED</code> line for each protection that is weaker than in the baseline, and <code>--fail-on-weakening</code> (also on <code>audit</code> and <code>scan</code>, with <code>--baseline</code>) turns them into exit code 1. Without the flag the exit code does not change.',
+        'Abrir uma rota não quebra nenhum cliente, então <code>--fail-on-breaking</code> deixa passar. Por isso o <code>contract check</code> imprime uma linha <code>WEAKENED</code> para cada proteção mais fraca que a do baseline, e <code>--fail-on-weakening</code> (também em <code>audit</code> e <code>scan</code>, com <code>--baseline</code>) as transforma em exit code 1. Sem a flag, o exit code não muda.',
+      ),
+      list(
+        l('A removed route, a removed field and a stricter rule are not reported.', 'Rota removida, campo removido e regra mais rígida não são apontados.'),
+        l('Accept an intended change by writing the baseline again in the same pull request: its diff is what the reviewer approves.', 'Aceite uma mudança intencional gravando o baseline de novo no mesmo pull request: o diff dele é o que a revisão aprova.'),
+        l('Older baselines work without migration; facts they do not record are not compared.', 'Baselines antigos funcionam sem migração; o que eles não gravam não é comparado.'),
       ),
       note(
         `Measured with Tupik ${MEASURED.version} (commit ${commitLink}) on ${MEASURED.date} over the repository fixture <code>contract/app.mjs</code>: <code>12 routes: 0 errors, 11 warnings, 20 notes</code>. The warnings are <code>public-write</code> and <code>id-without-owner</code> on the user routes, and <code>response-not-shaped</code> on the three responses whose schema has no field list.`,

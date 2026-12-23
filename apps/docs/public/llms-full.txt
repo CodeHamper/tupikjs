@@ -22,7 +22,7 @@ that true. Code that breaks them may still compile; it is still wrong.
   (`@tupik/node`, `@tupik/bun`, `@tupik/uws`, `@tupik/edge`, `@tupik/hono`) and tests all call it.
 - **Request order:** app `onRequest`, module `onRequest`, body parse, **validation (400)**, `preHandler` hooks,
   app middleware, module middleware, **access** (`authenticate` then 401, `check` then 403, `owner` then 404),
-  handler, response shaping (undeclared fields cut, `secret` fields removed), `onSend` hooks. A request refused
+  handler, shaping of returned objects and `ctx.json` (undeclared and `secret` fields cut), `onSend` hooks. A request refused
   before the middleware (400, 413, 415) has no CORS, log or rate-limit hit; `createApp({ middlewareFirst: true })`
   runs app middleware first (`ctx.body` is then not read yet in it). Middleware that
   needs the caller (rate limit or idempotency per user, tenant membership) uses `await ctx.getPrincipal()`:
@@ -44,8 +44,10 @@ that true. Code that breaks them may still compile; it is still wrong.
    read `ctx.req.json()` by hand.
 5. **Declare the response and classify sensitive fields.** `schema.response[status]` plus
    `classify(schema, { email: 'pii', diagnosis: 'health', passwordHash: 'secret' })`. Undeclared fields
-   are cut; `secret` fields never leave the API. The classes live on the fields: `s.array(schema)`,
-   a spread of `schema.entries` and nesting keep them (as do `.extend()` and `.pick()` in Zod).
+   and `secret` fields are cut from what the handler returns and from `ctx.json`, and only there: `new Response`,
+   `Response.json`, `ctx.text`, `ctx.html` and `ctx.stream` send everything, so never pass them a row. `pii` and
+   `health` fields are sent. The classes live on the fields: `s.array(schema)`, a spread of `schema.entries` and
+   nesting keep them (as do `.extend()` and `.pick()` in Zod).
 6. **Errors come from the catalog.** Declare codes once with `defineErrors`, list them in the route
    `errors` and raise them with `return ctx.fail('CODE')`. Do not build error JSON by hand.
 7. **Rate limit writes and sign-in.** `rateLimit({ windowMs, limit, trust })` with `trust: 'cloudflare'` or
@@ -55,6 +57,10 @@ that true. Code that breaks them may still compile; it is still wrong.
 9. **Never log request bodies, headers, tokens or classified fields.** Log an allow-list of fields or use the
    redacting loggers (`logger()` from `@tupik/middleware`, `createLogger` from `@tupik/infra`).
 10. **Passwords use `@tupik/password`** (Argon2id). Never SHA-256, never a homemade hash.
+11. **Never weaken a rule to make a check pass.** Unless the person asked for that exact change, do not loosen `access`,
+    remove or lower a data class, drop a schema or a rate limit, delete or skip a security test, add `acceptAudit` or
+    a lint suppression, or write `contract/baseline.json` again. If you cannot fix the cause, say which check is still
+    failing and why.
 
 ## Minimal app
 
@@ -153,6 +159,10 @@ Run these and fix every finding before calling the change done:
 5. The access tests from `generateAccessTests(app, { principals, fixtures })` run in the test suite and pass,
    and every new `owner` route has a fixture.
 6. Every new route has `access`, input schemas, a response schema, and classified `pii`/`health`/`secret` fields.
+7. `tupik contract check <app module> --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening` passes
+   (in a create-tupik project: `npm run contract`). A `WEAKENED` line is a protection that is gone: restore it.
+8. The checks can fail. For a new access rule or security test, break it on purpose (`owner` to `() => true`, a class
+   removed), confirm that a test or the contract check refuses it, then undo. A check that stays green tests nothing.
 
 ## Common AI mistakes
 
@@ -161,6 +171,8 @@ Run these and fix every finding before calling the change done:
 | `access: 'public'` to make a 401 go away | Fix `authenticate` or the test credentials; keep `'authenticated'` or an owner rule |
 | `access: 'authenticated'` on `GET /things/:id` | `access: { owner: (ctx) => ownerOf(ctx.params.id) }` or filter by `ctx.principal.id` |
 | `.use(mw)` after the routes | Middleware covers only routes declared after `.use`; move it up |
+| `owner` changed to `'authenticated'` or `'public'`, or a class removed, to turn a check green | Fix the credentials, the fixture or the `owner` function; the contract check reports the change as `WEAKENED` |
+| `Response.json(row)` or `ctx.text(JSON.stringify(row))` | Return the object or use `ctx.json`: the shaper does not run on a hand-built response |
 | Returning the database row as is | Declare `schema.response`; the shaper cuts fields it does not declare |
 | `ctx.status(409).json({ error: '...' })` | `defineErrors` + `errors: [...]` + `return ctx.fail('CODE')` |
 | `rateLimit({ windowMs, limit })` with no key | Add `trust` (only behind that proxy) or `keyGenerator` |
@@ -352,9 +364,9 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
 
 | Class | Meaning | Effect |
 | --- | --- | --- |
-| `pii` | personal data (name, e-mail, phone, address, document numbers) | listed by `tupik audit` and `tupik data-map`; error if the route is public; masked in traces; removed by `@tupik/mcp` unless released |
+| `pii` | personal data (name, e-mail, phone, address, document numbers) | **sent** when the response schema declares it; listed by `tupik audit` and `tupik data-map`; error if the route is public; masked in traces; removed by `@tupik/mcp` unless released |
 | `health` | health data (LGPD art. 11, GDPR art. 9) | same as `pii`; the fuzzer flags it when served to a non-owner |
-| `secret` | hashes, tokens, keys | never leaves the API: removed from every response (with `dev: true`, returning one throws) |
+| `secret` | hashes, tokens, keys | removed from returned objects and `ctx.json` (with `dev: true`, returning one throws); **not** from a hand-built response |
 
 ## Response shaping
 
@@ -366,6 +378,10 @@ field's schema, so every schema built from a classified one keeps it: `s.array(P
   `dev: true` warns, and `tupik audit` reports `response-not-shaped`.
 - `'validate'`: also runs the schema on the response (synchronous schemas only) and sends its output.
 - `'off'`: sends what the handler returned (secret fields are still removed).
+
+Shaping covers objects the handler returns and `ctx.json`. `new Response`, `Response.json`, `ctx.text`, `ctx.html`,
+`ctx.stream`, a returned string and the `details` of an `HttpError` are sent as they are, `secret` fields included:
+build those from named fields (`{ id: row.id }`), never from a row.
 
 ```ts compile
 import { classify, createApp, createModule } from '@tupik/core';
@@ -1132,7 +1148,7 @@ Types catch a missing `access`. These tools catch the rest. Run all of them befo
 | `tupik-lint <paths>` | `@tupik/lint` | injection (SQL, shell, HTML, `eval`), SSRF, path traversal, open redirects, unscoped lookups by id (BOLA), whole body written to the database, raw rows and stack traces returned, request data in logs, weak cookies, CORS and crypto, hard-coded secrets |
 | `generateAccessTests(app, ...)` | `@tupik/testing` | 401 without principal; owner served; other principal gets 403/404 |
 | `tupik data-map <module>` | `@tupik/openapi` | personal data inventory (LGPD/GDPR) per route |
-| `tupik contract check` | `@tupik/openapi` | removed routes and error codes, new required inputs, access changes against a baseline |
+| `tupik contract check` | `@tupik/openapi` | against a baseline: removed routes and error codes, new required inputs (`--fail-on-breaking`); a looser access rule, a field that lost its data class, a schema or rate limit that is gone (`--fail-on-weakening`) |
 
 `<module>` is a file that exports the app as `default` or `app` (built JS, or `src/app.ts` through `tsx`/`bun`).
 
@@ -1143,8 +1159,13 @@ npx tupik audit src/app.ts --fail-on error           # --format sarif --out audi
 npx tupik fuzz src/app.ts --principals test/principals.json --fixtures test/fixtures.json --seed 7
 npx tupik-lint src                                     # --format sarif for GitHub code scanning
 npx tupik data-map src/app.ts --out docs/data-map.md
-npx tupik contract check src/app.ts --baseline contract.json --fail-on-breaking
+npx tupik contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening
 ```
+
+The generated access tests come from the rules, so changing `owner` to `'public'` removes the tests of that rule and
+the suite stays green with fewer of them. `--fail-on-weakening` is the check that notices (`WEAKENED` lines). When the
+person did ask for the looser rule, write the baseline again (`tupik contract snapshot`) and say so: its diff is what
+the reviewer approves.
 
 A fuzz failure prints a reduced input (`minimal`) and `--replay tf1_...`: run `tupik fuzz` again with that flag and the
 same `--principals` and `--fixtures` to send only that request, before and after the fix.
@@ -1543,7 +1564,7 @@ such as Zod or Valibot) to get a validated `string`.
 | `principalId` | `principal.id`, or the principal itself when it is a primitive | The id that `access.owner` is compared with |
 | `services` | `{}` | Dependencies, read as `ctx.deps` |
 | `bodyLimit` | 1 MiB | Largest JSON body, in bytes (413 above it) |
-| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` cuts nothing. `secret` fields are removed in every mode |
+| `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` keeps undeclared fields. `secret` fields are removed in every mode. Covers returned values and `ctx.json` only, see [Data classes](#data-classes) |
 | `schemaConverter` | none | Standard Schema to JSON Schema, for a library that does not expose its fields |
 | `middlewareFirst` | `false` | App middleware before the input is read, see [Request order](#request-order) |
 | `errorFormat` | `'json'` | `'problem'` for RFC 9457 bodies, see [Error format](#error-format) |
@@ -1650,9 +1671,16 @@ Dictionaries are walked too: the builders' `s.record`, Zod `z.record`, `z.map`, 
 `v.set`, and JSON Schema `additionalProperties` and `patternProperties`. A value under a dictionary key takes the path
 segment `*` (`settings.*.token`), and a secret under it is removed from every value of the response.
 
-Response shaping runs on values returned by the handler and on `ctx.json`; a hand-built `Response` or `ctx.stream`
-bypasses it. A status with no response schema is not stripped, but the `secret` fields of every schema of the route
-are still removed.
+Response shaping runs on objects returned by the handler and on `ctx.json`, and nowhere else:
+
+| The handler | Undeclared fields | `secret` fields | `pii` and `health` fields |
+| --- | --- | --- | --- |
+| returns an object or calls `ctx.json`, status with a schema | cut | removed | sent |
+| the same, status without a schema | sent | removed (those of every response schema of the route) | sent |
+| builds the response: `new Response`, `Response.json`, `ctx.text`, `ctx.html`, `ctx.stream`, a returned string, `HttpError` `details` | sent | **sent** | sent |
+
+For the last row, pick the fields yourself before you serialize them. `tupik-lint` (`tupik/no-raw-row-response`) warns
+about a database row in most of these forms. `pii` and `health` only mark a field: who may read it is up to `access`.
 
 Secret removal works on what is serialized: `toJSON` is resolved first, and a secret field that is a getter also removes
 the data it reads from the object's other fields, matched by name and by value. A copy of the secret under another name
@@ -2527,6 +2555,9 @@ The handler returns (or passes to `ctx.json`) a query result as is: `SELECT *`, 
 including the ones added later. Map the row, select the columns, or declare `schema.response` (Tupik's response
 shaper strips unknown fields; routes with a schema, or a schema that is not an inline object, are skipped).
 
+The shaper does not run on a hand-built response, so `Response.json(row)`, `new Response(JSON.stringify(row))`,
+`ctx.text(JSON.stringify(row))` and `ctx.html(JSON.stringify(row))` are reported with or without a response schema.
+
 ### `tupik/no-leaky-response`
 
 A response (`ctx.json`, `ctx.text`, `ctx.html`, `new Response`, or the object a handler returns) that carries a
@@ -3233,7 +3264,7 @@ npx tupik scan ./dist/app.js --fail-on error
 npx tupik scan ./dist/app.js --data-map-config privacy.json --baseline contract.json --format sarif --out scan.sarif
 npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
 npx tupik data-map ./dist/app.js --config privacy.json --out docs/data-map.md
-npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
+npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking --fail-on-weakening
 npx tupik fuzz ./dist/app.js        # runs tupik-fuzz from @tupik/testing
 npx tupik routes src/app.ts --format json
 npx tupik request src/app.ts POST /users --header "x-user: u1" --body '{"email":"a@b.c"}'
@@ -3252,7 +3283,8 @@ public), personal data in the query string (`sensitive-data-in-query`, error), p
 (`public-write`, warning), writes without a `'rate-limited'` middleware, `:id` routes without `owner` or a policy,
 `idempotency()` without a `principal` (`idempotency-without-principal`, warning; a note on a public route), responses
 the core sends as is because their schema has no field list (`response-not-shaped`, warning; a note for a route with no
-response schema) and, with `--baseline`, contract changes (breaking = error). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
+response schema) and, with `--baseline`, contract changes (breaking = error) and
+protections weaker than the baseline (`security-weakened`, warning; `--fail-on-weakening` makes them fail the run). Formats `text`, `json`, `sarif`; `--fail-on error|warning|note|none`;
 `--disable rule,...`. An option a command does not take (a typo such as `--fail-on-braking`) is a usage error (exit `2`), never ignored.
 
 `tupik scan` runs one security gate over an app in one command: route audit (plus contract baseline with `--baseline`),
@@ -3323,11 +3355,47 @@ The error codes of a route (`errors: [catalog.EMAIL_TAKEN]`) are compared by cod
 another status, is breaking, because clients branch on `code`; a new one is a warning. A changed title is not a change.
 The 401, 403 and 404 that come from `access` are not listed: a change there shows up as `access-changed`.
 
+#### Weaker protections
+
+Breaking or not is a question about clients, and opening a route breaks no client: `owner` to `'public'` is a warning
+and a removed data class is compatible. The same comparison is therefore read a second time, for security. `check`
+prints a `WEAKENED` line for each protection the baseline had and the app lost, and `--fail-on-weakening` turns them
+into exit `1`:
+
+```
+WARNING access-changed GET /notes/:id (owner/required -> public/none)
+WEAKENED access-weakened GET /notes/:id (owner/required -> public/none)
+```
+
+| Kind | Reported when |
+| --- | --- |
+| `access-weakened` | the rule goes down (`owner` > `policy` > `authenticated` > `public`), or a principal is no longer required |
+| `classification-weakened` | a field that is still in the schema loses its class or gets a lower one (`secret` > `health` > `pii` > none) |
+| `validation-removed` | `body`, `query`, `params` or `headers` had a schema and has none |
+| `response-schema-removed` | the route declared a success response and declares none |
+| `response-unshaped` | the undeclared fields of a status were cut and are now sent |
+| `rate-limit-removed` | the route had a middleware tagged `'rate-limited'` and has none |
+
+- **Not reported:** a removed route, a removed field (its class goes with it), a new route, a stricter rule. A route
+  whose path parameter was only renamed is still compared.
+- **Default:** without the flag nothing changes in the exit code, and `--fail-on-breaking` keeps its meaning.
+  `tupik audit` and `tupik scan` take the flag too, together with `--baseline`.
+- **An intended change** is accepted by writing the baseline again (`tupik contract snapshot`) in the same pull request:
+  the diff of that file is what the reviewer approves. `owner` to a policy is reported because the policy is opaque.
+- **Old baselines** need no migration. Access and data classes are compared if the baseline has them; the rate limit and
+  shaping facts start to count once it is written again. The snapshot stays at version 2.
+- **Limits:** the check sees what a route declares, not what its functions do: an `owner` that returns the wrong id, a
+  list without its filter, a looser limit inside a schema (`max`) and a field renamed without its class are not
+  reported. A schema that hides its fields cannot show that a field was removed, so the line says that it may be that.
+
+`detectWeakenings(previous, current)` and `formatWeakenings` give the same list in code.
+
 Version 1 baselines are still read. A fact that a baseline does not record is not compared, so an upgrade does not
 report changes that only the new snapshot knows about; regenerate the baseline (`tupik-contract snapshot`) to start
 comparing them. With a `security` resolver, a route that states no security records `[]`, and a route that
 inherits the document-level security records `(inherited)`, so the two are never confused in a diff. Baselines taken
-before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`), `2` usage, `3` error.
+before this change show one `security-changed` for each inherited route; regenerate them once. Exit codes: `0` ok, `1` breaking changes (with `--fail-on-breaking`) or
+weaker protections (with `--fail-on-weakening`), `2` usage, `3` error.
 
 ### Data subject requests
 
@@ -3349,6 +3417,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 | --- | --- |
 | `generateOpenApiDocument(app, { info?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 document from routes and their metadata |
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
+| `detectWeakenings(a, b)` / `formatWeakenings` / `hasWeakenings(report)` | Protections the first snapshot had and the second lost |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |
 | `buildScanReport` / `formatScanText` / `scanToSarif` / `parseLintResult` | Unified scan report over audit, lint and data map |
 | `acceptAudit(rule, reason, scope?)` | Route tag that accepts one audit finding, with the reason shown in every report format; `scope` (`classes`, `fields`) limits it for `pii`/`health` findings |

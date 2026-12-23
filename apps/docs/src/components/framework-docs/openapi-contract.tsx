@@ -20,9 +20,10 @@ const result = await createTypedClient<typeof app>({ baseUrl }).post('/users', {
 const contractCli = `$ npx tupik contract snapshot ./dist/app.js --out contract.json
 snapshot written: contract.json (12 routes)
 
-$ npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking
+$ npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking --fail-on-weakening
+WARNING access-changed GET /orders/:id (owner/required -> public/none)
 BREAKING route-removed DELETE /users/:id
-BREAKING access-changed GET /users/:id (public/none -> authenticated/required)
+WEAKENED access-weakened GET /orders/:id (owner/required -> public/none)
 exit code 1`;
 
 export function OpenApiContractSections() {
@@ -38,7 +39,8 @@ export function OpenApiContractSections() {
             <code>params</code> and <code>headers</code> schemas validate the request and failures answer 400 as
             problem details. On the way out, a <code>schema.response</code> cuts fields it does not declare (
             <code>'strip'</code>, the default of <code>createApp({'{ response }'})</code>; <code>'validate'</code> also
-            runs the schema) and a <code>secret</code> field never leaves. The generator emits one OpenAPI response per
+            runs the schema) and <code>secret</code> fields, in returned objects and <code>ctx.json</code> (a hand-built{' '}
+            <code>Response</code> is sent as is). The generator emits one OpenAPI response per
             status declared in <code>schema.response</code>, converted with the <code>schemaConverter</code> (204 has
             no body); an explicit 400 replaces the default validation error, and without a declared 2xx status the
             default 200 is kept. The typed client reads the 200 (or 201) schema output, so <code>result.data</code> has
@@ -51,7 +53,8 @@ export function OpenApiContractSections() {
             <code>query</code>, <code>params</code> e <code>headers</code> validam a requisição e falhas respondem 400
             como problem details. Na saída, um <code>schema.response</code> corta os campos que não declara (
             <code>'strip'</code>, padrão do <code>createApp({'{ response }'})</code>; <code>'validate'</code> também
-            roda o schema) e um campo <code>secret</code> nunca sai. O gerador emite uma resposta OpenAPI por status
+            roda o schema) e os campos <code>secret</code>, nos objetos devolvidos e no <code>ctx.json</code> (uma{' '}
+            <code>Response</code> montada à mão segue como está). O gerador emite uma resposta OpenAPI por status
             declarado em <code>schema.response</code>, convertida pelo <code>schemaConverter</code> (204 não tem
             corpo); um 400 explícito substitui o erro de validação padrão, e sem status 2xx declarado o 200 padrão é
             mantido. O cliente tipado lê a saída do schema 200 (ou 201), então <code>result.data</code> tem o mesmo
@@ -73,7 +76,9 @@ export function OpenApiContractSections() {
             new 4xx/5xx status or a new sensitive field in a response is a <code>WARNING</code>. The snapshot records
             routes, methods, declared statuses, which request schemas exist, the access kind and auth level, data
             classes and required body fields (when the body schema exposes a JSON Schema). Type-level shapes are erased
-            at runtime and are not compared.
+            at runtime and are not compared. Opening a route breaks no client, so a protection that got weaker (looser
+            access, a field without its data class, a schema or rate limit that is gone) has its own{' '}
+            <code>WEAKENED</code> lines, and <code>--fail-on-weakening</code> makes them fail CI.
           </>
         }
         pt={
@@ -84,7 +89,10 @@ export function OpenApiContractSections() {
             <code>breaking</code>. Um novo status 4xx/5xx ou um novo campo sensível na resposta sai como{' '}
             <code>WARNING</code>. O snapshot grava rotas, métodos, status declarados, quais schemas de requisição
             existem, o tipo de acesso e o nível de auth, classes de dado e campos obrigatórios do corpo (quando o
-            schema expõe JSON Schema). Formas de tipo somem em runtime e não são comparadas.
+            schema expõe JSON Schema). Formas de tipo somem em runtime e não são comparadas. Abrir uma rota não
+            quebra cliente, então uma proteção que enfraqueceu (acesso mais aberto, campo sem a classe de dado, schema
+            ou rate limit que sumiu) sai em linhas <code>WEAKENED</code> próprias, e{' '}
+            <code>--fail-on-weakening</code> faz o CI falhar.
           </>
         }
       />

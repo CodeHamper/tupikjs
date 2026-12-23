@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -14,7 +14,19 @@
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
+      "schemas": {
+        "headers": {
+          "fields": [
+            "last-event-id"
+          ],
+          "required": [],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "POST",
@@ -29,9 +41,23 @@
       "access": "authenticated",
       "auth": "required",
       "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true,
       "requiredBody": [
         "text"
-      ]
+      ],
+      "schemas": {
+        "body": {
+          "fields": [
+            "text"
+          ],
+          "required": [
+            "text"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -45,7 +71,10 @@
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": true
     }
   ]
 }

@@ -19,7 +19,7 @@ console.log(hasBreakingChanges(changes)); // true: GET /users/:id was removed
 
 // in CI, with the app exported as default or app
 // npx tupik audit ./dist/app.js --format sarif --out audit.sarif --fail-on error
-// npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking`;
+// npx tupik contract check ./dist/app.js --baseline contract.json --fail-on-breaking --fail-on-weakening`;
 
 export const openapi: PackageLanding = {
   slug: 'openapi',
@@ -40,7 +40,7 @@ export const openapi: PackageLanding = {
   docs: { label: l('Read the OpenAPI docs', 'Ler a documentação'), href: '/docs/openapi/' },
   facts: [
     { value: l('3.1', '3.1'), label: l('OpenAPI version generated', 'versão do OpenAPI gerada') },
-    { value: l('9', '9'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudança que quebra') },
+    { value: l('12', '12'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudança que quebra') },
     { value: l('3', '3'), label: l('report formats: text, JSON, SARIF', 'formatos de relatório: texto, JSON, SARIF') },
     { value: l('2', '2'), label: l('CLI bins: tupik and tupik-contract', 'binários de CLI: tupik e tupik-contract') },
   ],
@@ -77,7 +77,7 @@ export const openapi: PackageLanding = {
         id: 'contract',
         icon: 'repeat',
         title: l('Breaking changes caught', 'Mudança que quebra, detectada'),
-        text: l('`snapshotContract` records routes, statuses, access and data classes. `diffContracts` compares two snapshots.', '`snapshotContract` registra rotas, status, acesso e classes de dado. `diffContracts` compara dois snapshots.'),
+        text: l('`snapshotContract` records routes, statuses, access and data classes. `diffContracts` finds what breaks clients, and `detectWeakenings` finds an access rule or a data class that got weaker.', '`snapshotContract` registra rotas, status, acesso e classes de dado. `diffContracts` acha o que quebra clientes, e `detectWeakenings` acha regra de acesso ou classe de dado que enfraqueceu.'),
       },
       {
         id: 'data-map',

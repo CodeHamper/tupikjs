@@ -1,5 +1,6 @@
 export * from './generator.js';
 export * from './contract.js';
+export * from './weakening.js';
 export { annotateDataClasses, jsonSchemaOf, ownJsonSchema } from './schema-json.js';
 export type { SchemaDirection } from './schema-json.js';
 export { problemSchema, routeProblems } from './access.js';

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -16,7 +16,32 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "query": {
+          "fields": [
+            "author"
+          ],
+          "required": [],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "[].author",
+            "[].id",
+            "[].title"
+          ],
+          "required": [
+            "[].author",
+            "[].id",
+            "[].title"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -32,7 +57,36 @@
       ],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [
+        "BOOK_NOT_FOUND:404"
+      ],
+      "unshaped": [],
+      "rateLimited": false,
+      "schemas": {
+        "params": {
+          "fields": [
+            "id"
+          ],
+          "required": [
+            "id"
+          ],
+          "enums": {}
+        },
+        "response.200": {
+          "fields": [
+            "author",
+            "id",
+            "title"
+          ],
+          "required": [
+            "author",
+            "id",
+            "title"
+          ],
+          "enums": {}
+        }
+      }
     },
     {
       "method": "GET",
@@ -46,7 +100,10 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -60,7 +117,10 @@
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     }
   ]
 }

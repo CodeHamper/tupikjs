@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "generatedWith": "@tupik/openapi",
   "routes": [
     {
@@ -14,7 +14,10 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -28,7 +31,10 @@
       "responses": [],
       "access": "public",
       "auth": "none",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     },
     {
       "method": "GET",
@@ -42,7 +48,10 @@
       "responses": [],
       "access": "authenticated",
       "auth": "required",
-      "dataClasses": []
+      "dataClasses": [],
+      "errors": [],
+      "unshaped": [],
+      "rateLimited": false
     }
   ]
 }

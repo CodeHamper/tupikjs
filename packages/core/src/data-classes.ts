@@ -236,7 +236,8 @@ export function routeDataClasses(route: { readonly schema?: RouteSchema | undefi
 /**
  * `'strip'` (default) drops fields the response schema does not declare, when
  * its field list is known; `'validate'` also runs the schema and sends its
- * output; `'off'` sends the value as is. Secret fields are removed in every mode.
+ * output; `'off'` sends the value as is. Secret fields are removed in every mode. Applies to returned objects and
+ * `ctx.json` only (see `compileResponseShaper`).
  */
 export type ResponseMode = 'strip' | 'validate' | 'off';
 
@@ -435,7 +436,8 @@ function planFor(schema: StandardSchemaV1, status: number, options: ShaperOption
 /**
  * Compiles the response shaping of one route (once, at registration). `undefined` when there is nothing to do.
  * A status with no response schema is not stripped, but the secret fields of every declared schema are removed.
- * Shaping runs through `ctx.json` and returned values only: a hand-built `Response` or a stream bypasses it.
+ * Shaping runs through `ctx.json` and returned objects only: a hand-built `Response`, `ctx.text`, `ctx.html`,
+ * `ctx.stream` and a returned string bypass it.
  */
 export function compileResponseShaper(
   response: Readonly<Record<number, StandardSchemaV1>> | undefined,
@@ -478,7 +480,7 @@ export function compileResponseShaper(
       if (next === value) continue;
       const field = path.join('.');
       if (dev) {
-        throw new Error(`${label} returned the secret field "${field}" in the ${status} response: remove it from the handler result (secret fields never leave the API)`);
+        throw new Error(`${label} returned the secret field "${field}" in the ${status} response: remove it from the handler result (secret fields are not sent)`);
       }
       console.warn(`[tupik] ${label}: removed secret field "${field}" from the ${status} response`);
       value = next;

@@ -1,4 +1,4 @@
-import { auditToSarif } from './audit.js';
+import { auditToSarif, hasWeakenings } from './audit.js';
 import type { AuditFailOn, AuditReport, AuditSeverity } from './audit.js';
 
 /** Preset handed to `tupik-lint` by `tupik scan` (`security` by default). */
@@ -191,6 +191,8 @@ export function buildScanReport(input: {
   readonly module: string;
   readonly preset: ScanPreset;
   readonly failOn: AuditFailOn;
+  /** Fail when the audit has a `security-weakened` finding, whatever `failOn` says. */
+  readonly failOnWeakening?: boolean;
   readonly audit: AuditReport;
   readonly lint: ScanLintResult;
   readonly dataMap: ScanDataMapSummary | null;
@@ -209,7 +211,7 @@ export function buildScanReport(input: {
     .map(({ order: _order, ...finding }) => finding);
   const counts = { error: 0, warning: 0, note: 0 };
   for (const finding of findings) counts[finding.severity] += 1;
-  const failed = shouldFailOn(findings, input.failOn);
+  const failed = shouldFailOn(findings, input.failOn) || (input.failOnWeakening === true && hasWeakenings(input.audit));
   return {
     version: 1,
     module: input.module,

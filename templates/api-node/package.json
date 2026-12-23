@@ -12,8 +12,8 @@
     "routes": "tsx node_modules/@tupik/openapi/bin/tupik.mjs routes src/app.ts",
     "request": "tsx node_modules/@tupik/openapi/bin/tupik.mjs request src/app.ts",
     "data-map": "tsx node_modules/@tupik/openapi/bin/tupik.mjs data-map src/app.ts --out docs/data-map.md",
-    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking",
-    "check": "tsc --noEmit && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts"
+    "contract": "tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening",
+    "check": "tsc --noEmit && tsx node_modules/@tupik/openapi/bin/tupik.mjs contract check src/app.ts --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening && tsx node_modules/@tupik/openapi/bin/tupik.mjs audit src/app.ts"
   },
   "dependencies": {
     "@tupik/core": "^1.13.0",
