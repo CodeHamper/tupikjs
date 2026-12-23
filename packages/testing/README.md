@@ -41,13 +41,13 @@ await t.close();
 | `createTestApp(app, { baseUrl? })` | `inject`/`get`/`post`/`put`/`patch`/`delete`/`head`/`close` |
 | `expectContract(app, { method, path, request?, expect? })` | Sends the request and validates the body against `schema.response[status]` |
 | `expectProblem(response, { status?, type? })` | Asserts an `application/problem+json` response; takes a `Response` or the `InjectResponse` of `createTestApp` |
-| `expectValid(schema, value)` / `expectType<T>(value)` | Runtime and compile-time assertions |
+| `expectValid(schema, value)` (async) / `expectType<T>(value)` | Runtime and compile-time assertions |
 | `t.submitForm(path, fields?, { action?, multipart?, headers?, cookies?, query? })` | Posts a form to a page as a browser does (see [Page forms](#page-forms)) |
 | `expectRedirect(response, { status?, location? })` | Asserts a redirect (303 by default) and returns its `location` |
 | `expectFormErrors(response, { status?, errors?, values? })` | Asserts a rejected form post (422 by default): the page rendered again with the messages and the echoed values, or the `INVALID_FORM` JSON |
-| `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "no principal gets 401" and, for `owner` routes, "the owner is served" / "another principal gets 403/404" |
+| `generateAccessTests(app, { principals: { owner, other, anonymous? }, fixtures })` | Cases "rejects an anonymous request (401)" for routes that require a principal and, for `owner` routes, "serves the owner" and "hides the owner's record from another principal" (403 or 404) |
 | `fuzz(app, { principals?, fixtures?, foreignIds?, seed?, runs? })` / `formatFuzzReport` | Seeded hostile inputs per route: asserts no 5xx, no secret (or, to non-owners, health) field, no cross access, no prototype pollution |
-| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--format json`) |
+| `tupik-fuzz <module>` (also `tupik fuzz`) | The fuzzer as a CLI (`--principals`, `--fixtures`, `--foreign-ids`, `--seed`, `--runs`, `--format text\|json`, `--out`). Exit codes: 0 no failures, 1 failures, 2 usage, 3 error |
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` |
@@ -134,7 +134,7 @@ import { storageContract, ttlStoreContract } from '@tupik/testing';
 for (const c of storageContract({ create: (now) => new MyStorage({ now }) })) it(c.name, c.run);
 
 // The backend has its own clock: really wait, with a short TTL.
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 200 })) it(c.name, c.run);
 ```
 
