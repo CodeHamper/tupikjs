@@ -252,6 +252,11 @@ describe('benchmarks charts', () => {
     const tracks = html.match(/<span class="bench-chart__track"[^>]*>/g) ?? [];
     expect(tracks).toHaveLength(3 * 3 + 3 * 2 + 3);
     for (const track of tracks) expect(track).toContain('aria-hidden="true"');
+    const rangeTracks = html.match(/<span class="bench-chart__range-track"[^>]*>/g) ?? [];
+    expect(rangeTracks).toHaveLength(3 * 2 + 3 * 2 + 2);
+    for (const track of rangeTracks) expect(track).toContain('aria-hidden="true"');
+    // The range span lives in its own lane below the bar, never nested inside `.bench-chart__track`.
+    expect(html).not.toMatch(/<span class="bench-chart__track"[^>]*><span class="bench-chart__fill"[^>]*><\/span><span class="bench-chart__range"/);
     const http = panel(html, 'http');
     for (const driver of [DRIVERS.node, DRIVERS.workers4, DRIVERS.uws]) {
       for (const result of [driver.get, driver.post]) {
@@ -344,6 +349,15 @@ describe('benchmarks stylesheet', () => {
     expect(css('benchmarks.css')).toMatch(/\.benchmarks-table \{\s*min-width: 0;/);
     expect(css('benchmarks.css')).not.toMatch(/animation|transition/);
     expect(css('benchmarks.css')).toContain('forced-colors: active');
+  });
+
+  it('draws the repetition range in a separate lane with no halo overlay over the bar', () => {
+    const sheet = css('benchmarks.css');
+    expect(sheet).toMatch(/\.bench-chart__track \{[^}]*overflow: hidden;/);
+    expect(sheet).toMatch(/\.bench-chart__range-track \{[^}]*grid-row: 3;/);
+    const rangeRule = /\.bench-chart__range \{[^}]*\}/.exec(sheet)?.[0] ?? '';
+    expect(rangeRule).not.toContain('box-shadow');
+    expect(rangeRule).toContain('border-inline:');
   });
 });
 
