@@ -37,6 +37,36 @@ export interface TtlStoreAdapter {
   deleteIf?(key: string, expected: unknown): Awaitable<boolean>;
 }
 
+/** What a session store keeps under a key (the shape of `SessionRecord` in `@tupik/middleware`). */
+export interface SessionRecordShape {
+  data: unknown;
+  userId?: string;
+  createdAt: number;
+  /** Epoch ms; the record is gone from here on. */
+  expiresAt: number;
+  absoluteExpiresAt: number;
+}
+
+/** Session records with a user index (the shape of `SessionStore` in `@tupik/middleware`). */
+export interface SessionStoreAdapter {
+  get(key: string): Awaitable<SessionRecordShape | undefined>;
+  set(key: string, record: SessionRecordShape): Awaitable<void>;
+  delete(key: string): Awaitable<void>;
+  /** Deletes every session of the user; answers how many. */
+  deleteByUser(userId: string): Awaitable<number>;
+  /** Optional: replaces a live record and never creates one; answers whether it wrote. */
+  touch?(key: string, record: SessionRecordShape): Awaitable<boolean>;
+  /** Optional: moves the expiry of a live record and nothing else; answers whether there was one. */
+  extend?(key: string, expiresAt: number): Awaitable<boolean>;
+}
+
+/** Fixed-window counters (the shape of `RateLimitStore` in `@tupik/middleware`). */
+export interface RateLimitStoreAdapter {
+  get(key: string): Awaitable<{ count: number; resetAt: number } | undefined>;
+  /** Counts one hit and answers the window with it; opens a window when none is active. */
+  increment(key: string, windowMs: number): Awaitable<{ count: number; resetAt: number }>;
+}
+
 export interface AdapterContractOptions<TAdapter> {
   /**
    * A new, empty adapter for each case. `now` is the clock the cases move: hand it to an adapter that takes a
@@ -63,12 +93,27 @@ export interface TtlStoreContractOptions extends AdapterContractOptions<TtlStore
   atomicAdd?: boolean;
 }
 
-const CONCURRENT_ADDS = 8;
+export interface SessionStoreContractOptions extends AdapterContractOptions<SessionStoreAdapter> {
+  /**
+   * Include the cases that run `touch` and `extend` next to other writes of the same key. Default true; set `false`
+   * for a backend without a conditional write: there, a logout or an update can be undone by a request that overlaps.
+   */
+  atomic?: boolean;
+}
+
+export interface RateLimitStoreContractOptions extends AdapterContractOptions<RateLimitStoreAdapter> {
+  /** Include the cases that count hits concurrently. Default true; `false` accepts a store that loses some of them. */
+  atomic?: boolean;
+}
+
+const CONCURRENT_CALLS = 8;
+/** How many times a case repeats a race between two different writes. */
+const RACE_ROUNDS = 8;
 
 interface Harness<TAdapter> {
   readonly ttlMs: number;
-  /** Wraps a case body: a fresh adapter and a function that lets time pass. */
-  readonly test: (name: string, body: (adapter: TAdapter, elapse: (ms: number) => Promise<void>) => Promise<void>) => AdapterContractCase;
+  /** Wraps a case body: a fresh adapter, a function that lets time pass and the clock the adapter follows. */
+  readonly test: (name: string, body: (adapter: TAdapter, elapse: (ms: number) => Promise<void>, now: () => number) => Promise<void>) => AdapterContractCase;
 }
 
 function harness<TAdapter>(label: string, options: AdapterContractOptions<TAdapter>): Harness<TAdapter> {
@@ -88,7 +133,7 @@ function harness<TAdapter>(label: string, options: AdapterContractOptions<TAdapt
           else await options.elapse(ms);
         };
         try {
-          await body(adapter, elapse);
+          await body(adapter, elapse, options.elapse === undefined ? clock.now : Date.now);
         } catch (error) {
           if (error instanceof ContractViolation) throw new Error(`${label}: ${name}: ${error.message}`);
           throw error;
@@ -129,6 +174,10 @@ function expectValue(what: string, actual: unknown, expected: unknown): void {
 /** Values an adapter that serializes must bring back unchanged. */
 const VALUE = { id: 7, tags: ['a', 'b'], nested: { ok: true, none: null } } as const;
 const OTHER = { id: 8, tags: [], nested: { ok: false, none: null } } as const;
+/** Text that a careless encoding, quoting or column type changes or refuses. */
+const TEXT = { text: 'a\u0000b \'q\' "d" \\ % _ \n \ud800 é 🌩', 'key "k"': ['\u0000'] } as const;
+/** Keys that must stay apart: case, wildcards, quotes, spaces, accents. */
+const KEYS = ['Key', 'key', 'k%', 'k_', "k'", 'k"', 'k ', 'ké', 'k:1', 'k:10'] as const;
 
 /**
  * The contract of a key/value storage with optional TTL (`get`, `set`, `delete`, `clear` and, when present,
@@ -218,6 +267,13 @@ export function storageContract(options: AdapterContractOptions<StorageAdapter>)
       expectValue('keys() after a delete', await storage.keys(), ['order:1']);
     }),
   ];
+}
+
+/** Exactly one of the concurrent `answers` is `true`, and the store holds the value (its index) of that call. */
+async function expectOneWinner(method: string, answers: readonly unknown[], store: TtlStoreAdapter): Promise<void> {
+  const winners = answers.flatMap((won, index) => (won === true ? [index] : []));
+  expectValue(`how many concurrent ${method} calls answered true`, winners.length, 1);
+  expectValue(`get after the concurrent ${method} calls (the value of the call that won)`, await store.get('k'), winners[0]);
 }
 
 /**
@@ -321,14 +377,235 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
       expectValue('deleteIf with the stored value', await store.deleteIf('k', VALUE), true);
       expectValue('get after deleteIf', await store.get('k'), undefined);
     }),
+    test('text comes back unchanged, NUL and quotes included', async (store) => {
+      await store.add('k', TEXT, ttlMs);
+      expectValue('get of the text', await store.get('k'), TEXT);
+      if (store.setIf !== undefined) expectValue('setIf over the text', await store.setIf('k', TEXT, VALUE, ttlMs), true);
+    }),
+    test('keys are compared exactly', async (store) => {
+      for (const [index, key] of KEYS.entries()) expectValue(`add(${show(key)})`, await store.add(key, index, ttlMs), true);
+      for (const [index, key] of KEYS.entries()) expectValue(`get(${show(key)})`, await store.get(key), index);
+    }),
+    test('setIf, when the store has it, is atomic: of several concurrent calls, exactly one answers true', async (store) => {
+      if (store.setIf === undefined) return;
+      await store.add('k', VALUE, ttlMs);
+      const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.setIf?.('k', VALUE, index, ttlMs)));
+      await expectOneWinner('setIf', answers, store);
+    }),
+    test('setIf and deleteIf, when the store has them, never both succeed over one value', async (store) => {
+      if (store.setIf === undefined || store.deleteIf === undefined) return;
+      for (let round = 0; round < RACE_ROUNDS; round += 1) {
+        await store.set('k', VALUE, ttlMs);
+        const [wrote, deleted] = await Promise.all([store.setIf('k', VALUE, OTHER, ttlMs), store.deleteIf('k', VALUE)]);
+        expectValue('whether exactly one of setIf and deleteIf answered true', wrote !== deleted, true);
+        expectValue('get after the race', await store.get('k'), wrote ? OTHER : undefined);
+      }
+    }),
   ];
   if (options.atomicAdd !== false) {
     cases.push(
       test('add is atomic: of several concurrent calls for one key, exactly one answers true', async (store) => {
-        const answers = await Promise.all(Array.from({ length: CONCURRENT_ADDS }, async (_, index) => store.add('k', index, ttlMs)));
-        const winners = answers.flatMap((won, index) => (won ? [index] : []));
-        expectValue('how many concurrent add calls answered true', winners.length, 1);
-        expectValue('get after the concurrent adds (the value of the call that won)', await store.get('k'), winners[0]);
+        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, ttlMs)));
+        await expectOneWinner('add', answers, store);
+      }),
+      test('add is atomic on an expired key: exactly one concurrent call takes it over', async (store, elapse) => {
+        await store.add('k', VALUE, ttlMs);
+        await elapse(ttlMs + half);
+        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, ttlMs)));
+        await expectOneWinner('add', answers, store);
+      }),
+    );
+  }
+  return cases;
+}
+
+/**
+ * The contract of a session store (`get`, `set`, `delete`, `deleteByUser` and, when present, `touch` and `extend`), as
+ * `session` of `@tupik/middleware` uses it: a revoked session never comes back, and a renewal never undoes an update.
+ * Returns the cases to register with a test runner; each one creates its own adapter through `options.create`. The
+ * lifetime of the records in the expiry cases is `ttlMs`.
+ */
+export function sessionStoreContract(options: SessionStoreContractOptions): AdapterContractCase[] {
+  const { test, ttlMs } = harness('sessionStoreContract', options);
+  const half = ttlMs / 2;
+  const record = (at: number, data: unknown, userId?: string, lifetime = ttlMs): SessionRecordShape => ({
+    data,
+    ...(userId === undefined ? {} : { userId }),
+    createdAt: at,
+    expiresAt: at + lifetime,
+    absoluteExpiresAt: at + 100 * ttlMs,
+  });
+  /** Long enough for the cases that do not look at the expiry. */
+  const LONG = 50 * ttlMs;
+  const cases = [
+    test('a missing key reads as undefined, and deleting it is not an error', async (store) => {
+      expectValue('get of a key never written', await store.get('missing'), undefined);
+      await store.delete('missing');
+      expectValue('deleteByUser of a user without sessions', await store.deleteByUser('nobody'), 0);
+    }),
+    test('set then get returns the whole record, and set again replaces it', async (store, _elapse, now) => {
+      const first = record(now(), VALUE, 'u', LONG);
+      await store.set('k', first);
+      expectValue('get after set', await store.get('k'), first);
+      const second = record(now(), TEXT, 'u', LONG);
+      await store.set('k', second);
+      expectValue('get after a second set (text with NUL and quotes)', await store.get('k'), second);
+      const anonymous = record(now(), null, undefined, LONG);
+      await store.set('anonymous', anonymous);
+      expectValue('get of a record without userId', await store.get('anonymous'), anonymous);
+    }),
+    test('a record is live before expiresAt and reads as undefined after it', async (store, elapse, now) => {
+      await store.set('k', record(now(), VALUE));
+      await elapse(half);
+      expectValue('data at half the lifetime', (await store.get('k'))?.data, VALUE);
+      await elapse(ttlMs);
+      expectValue('get after expiresAt', await store.get('k'), undefined);
+    }),
+    test('delete removes one session', async (store, _elapse, now) => {
+      await store.set('a', record(now(), 1, 'u', LONG));
+      await store.set('b', record(now(), 2, 'u', LONG));
+      await store.delete('a');
+      expectValue("get('a') after delete('a')", await store.get('a'), undefined);
+      expectValue("data of 'b' after delete('a')", (await store.get('b'))?.data, 2);
+      expectValue('deleteByUser after one delete', await store.deleteByUser('u'), 1);
+    }),
+    test('deleteByUser removes every session of that user and of nobody else', async (store, _elapse, now) => {
+      const others = ['u:1', 'U', 'u%', 'u ', undefined];
+      await store.set('a', record(now(), 1, 'u', LONG));
+      await store.set('b', record(now(), 2, 'u', LONG));
+      for (const [index, userId] of others.entries()) await store.set(`other-${index}`, record(now(), index, userId, LONG));
+      expectValue('deleteByUser', await store.deleteByUser('u'), 2);
+      expectValue("get('a') after it", await store.get('a'), undefined);
+      expectValue("get('b') after it", await store.get('b'), undefined);
+      for (const [index, userId] of others.entries()) {
+        expectValue(`data of the session of ${show(userId)}`, (await store.get(`other-${index}`))?.data, index);
+      }
+      expectValue('a second deleteByUser', await store.deleteByUser('u'), 0);
+    }),
+    test('touch, when the store has it, replaces a live record and never creates one', async (store, elapse, now) => {
+      if (store.touch === undefined) return;
+      expectValue('touch of an absent key', await store.touch('k', record(now(), VALUE, 'u', LONG)), false);
+      expectValue('get after a refused touch', await store.get('k'), undefined);
+      expectValue('deleteByUser after a refused touch', await store.deleteByUser('u'), 0);
+      await store.set('k', record(now(), VALUE, 'u'));
+      const next = record(now(), OTHER, 'u', 2 * ttlMs);
+      expectValue('touch of a live key', await store.touch('k', next), true);
+      expectValue('get after touch', await store.get('k'), next);
+      await elapse(ttlMs + half);
+      expectValue('data past the first expiry', (await store.get('k'))?.data, OTHER);
+      await elapse(ttlMs);
+      expectValue('touch of an expired key', await store.touch('k', record(now(), VALUE, 'u', LONG)), false);
+      expectValue('get after a touch of an expired key', await store.get('k'), undefined);
+    }),
+    test('extend, when the store has it, moves the expiry of a live record and nothing else', async (store, elapse, now) => {
+      if (store.extend === undefined) return;
+      expectValue('extend of an absent key', await store.extend('k', now() + LONG), false);
+      expectValue('get after a refused extend', await store.get('k'), undefined);
+      const first = record(now(), TEXT, 'u');
+      await store.set('k', first);
+      const expiresAt = first.expiresAt + ttlMs;
+      expectValue('extend of a live key', await store.extend('k', expiresAt), true);
+      expectValue('get after extend', await store.get('k'), { ...first, expiresAt });
+      await elapse(ttlMs + half);
+      expectValue('data past the first expiry', (await store.get('k'))?.data, TEXT);
+      await elapse(ttlMs);
+      expectValue('extend of an expired key', await store.extend('k', now() + LONG), false);
+      expectValue('get after an extend of an expired key', await store.get('k'), undefined);
+    }),
+    test('extend, when the store has it, leaves the session in the index of its user', async (store, _elapse, now) => {
+      if (store.extend === undefined) return;
+      await store.set('k', record(now(), VALUE, 'u', LONG));
+      await store.extend('k', now() + LONG);
+      expectValue('deleteByUser after extend', await store.deleteByUser('u'), 1);
+      expectValue('extend after deleteByUser', await store.extend('k', now() + LONG), false);
+      expectValue('get after both', await store.get('k'), undefined);
+    }),
+  ];
+  if (options.atomic !== false) {
+    cases.push(
+      test('extend is atomic: next to a concurrent touch, the data of the touch stays', async (store, _elapse, now) => {
+        const { touch, extend } = store;
+        if (touch === undefined || extend === undefined) return;
+        await store.set('k', record(now(), -1, 'u', LONG));
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          const slide = async (): Promise<boolean> => extend.call(store, 'k', now() + LONG);
+          await Promise.all([slide(), touch.call(store, 'k', record(now(), round, 'u', LONG)), slide()]);
+          expectValue('data after touch ran next to extend', (await store.get('k'))?.data, round);
+        }
+      }),
+      test('touch and extend are atomic: next to a concurrent delete, the session stays deleted', async (store, _elapse, now) => {
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          await store.set('k', record(now(), round, 'u', LONG));
+          await Promise.all([
+            store.touch?.('k', record(now(), 'touched', 'u', LONG)),
+            store.extend?.('k', now() + LONG),
+            round % 2 === 0 ? store.delete('k') : store.deleteByUser('u'),
+            store.touch?.('k', record(now(), 'touched', 'u', LONG)),
+            store.extend?.('k', now() + LONG),
+          ]);
+          expectValue('get after delete ran next to touch and extend', await store.get('k'), undefined);
+        }
+      }),
+    );
+  }
+  return cases;
+}
+
+/**
+ * The contract of a fixed-window counter (`get`, `increment`), as `rateLimit` of `@tupik/middleware` uses it. Returns
+ * the cases to register with a test runner; each one creates its own adapter through `options.create`. The window of
+ * the cases is `ttlMs`. A store that decides the limit itself and answers no count does not fit this contract.
+ */
+export function rateLimitStoreContract(options: RateLimitStoreContractOptions): AdapterContractCase[] {
+  const { test, ttlMs: windowMs } = harness('rateLimitStoreContract', options);
+  const half = windowMs / 2;
+  const LONG = 50 * windowMs;
+  /** Concurrent hits must be told apart: together they count every number from 1 to their total. */
+  const expectEveryCount = async (store: RateLimitStoreAdapter): Promise<void> => {
+    const entries = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async () => store.increment('k', LONG)));
+    const counts = entries.map((entry) => entry.count).sort((a, b) => a - b);
+    expectValue('the counts of the concurrent hits', counts, Array.from({ length: CONCURRENT_CALLS }, (_, index) => index + 1));
+    expectValue('how many ends of window they answered', new Set(entries.map((entry) => entry.resetAt)).size, 1);
+    expectValue('the count after them', (await store.get('k'))?.count, CONCURRENT_CALLS);
+  };
+  const cases = [
+    test('a key without hits reads as undefined', async (store) => {
+      expectValue('get of a key never counted', await store.get('missing'), undefined);
+    }),
+    test('increment counts from 1, and get reads without counting', async (store) => {
+      for (const count of [1, 2, 3]) expectValue(`the count of hit ${count}`, (await store.increment('k', LONG)).count, count);
+      expectValue('the count get reads', (await store.get('k'))?.count, 3);
+      expectValue('the count of the hit after get', (await store.increment('k', LONG)).count, 4);
+    }),
+    test('keys are counted apart', async (store) => {
+      for (const key of KEYS) expectValue(`the first count of ${show(key)}`, (await store.increment(key, LONG)).count, 1);
+      expectValue(`the second count of ${show(KEYS[0])}`, (await store.increment(KEYS[0], LONG)).count, 2);
+      expectValue(`the count of ${show(KEYS[1])}`, (await store.get(KEYS[1]))?.count, 1);
+    }),
+    test('the window is fixed: later hits do not move its end', async (store, elapse, now) => {
+      const { resetAt } = await store.increment('k', windowMs);
+      if (options.elapse === undefined) expectValue('resetAt of the first hit', resetAt, now() + windowMs);
+      await elapse(half);
+      expectValue('resetAt of a hit at half the window', await store.increment('k', windowMs), { count: 2, resetAt });
+      expectValue('what get reads then', await store.get('k'), { count: 2, resetAt });
+    }),
+    test('a new window opens once the first one ended', async (store, elapse) => {
+      const first = await store.increment('k', windowMs);
+      await store.increment('k', windowMs);
+      await elapse(windowMs + half);
+      expectValue('get after the window', await store.get('k'), undefined);
+      const next = await store.increment('k', windowMs);
+      expectValue('the first count of the new window', next.count, 1);
+      expectValue('whether the new window ends at least one window later', next.resetAt >= first.resetAt + windowMs, true);
+    }),
+  ];
+  if (options.atomic !== false) {
+    cases.push(
+      test('increment is atomic: concurrent hits all count', expectEveryCount),
+      test('increment is atomic when a window ended: concurrent hits share the new one', async (store, elapse) => {
+        await store.increment('k', windowMs);
+        await elapse(windowMs + half);
+        await expectEveryCount(store);
       }),
     );
   }

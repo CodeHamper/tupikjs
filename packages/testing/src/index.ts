@@ -7,8 +7,19 @@ export type { AccessTestCase, AccessTestOptions } from './access-tests.js';
 export type { InspectableApp, InspectableRoute, PrincipalRequest, RouteFixture, RouteFixtures, TestPrincipals } from './routes.js';
 export { formatFuzzReport, fuzz } from './fuzz/index.js';
 export type { FuzzFailure, FuzzFailureReason, FuzzLogEntry, FuzzMinimalInput, FuzzOptions, FuzzReport } from './fuzz/index.js';
-export { storageContract, ttlStoreContract } from './adapter-contracts.js';
-export type { AdapterContractCase, AdapterContractOptions, StorageAdapter, TtlStoreAdapter, TtlStoreContractOptions } from './adapter-contracts.js';
+export { rateLimitStoreContract, sessionStoreContract, storageContract, ttlStoreContract } from './adapter-contracts.js';
+export type {
+  AdapterContractCase,
+  AdapterContractOptions,
+  RateLimitStoreAdapter,
+  RateLimitStoreContractOptions,
+  SessionRecordShape,
+  SessionStoreAdapter,
+  SessionStoreContractOptions,
+  StorageAdapter,
+  TtlStoreAdapter,
+  TtlStoreContractOptions,
+} from './adapter-contracts.js';
 export { createTestClock } from './clock.js';
 export type { TestClock } from './clock.js';
 export { injectFaults } from './faults.js';
