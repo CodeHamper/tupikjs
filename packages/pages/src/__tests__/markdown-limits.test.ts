@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { mapText, renderMarkdown, renderMarkdownWithToc } from '../content.js';
 
-/** Milliseconds `run` takes. */
+/**
+ * Milliseconds of processor `run` takes, not of clock: on a busy machine the clock also counts the time other processes had
+ * the processor. The work of a slow algorithm is all here, so the limit catches it as before. Vitest gives each test file its own
+ * process, so nothing else is counted.
+ */
 function timed(run: () => unknown): number {
-  const start = performance.now();
+  const start = process.cpuUsage();
   run();
-  return performance.now() - start;
+  const { user, system } = process.cpuUsage(start);
+  return (user + system) / 1000;
 }
 
 describe('Markdown on hostile input', () => {
