@@ -130,18 +130,14 @@ function panel(html: string, id: string): string {
 }
 
 /** One chart: its bars as drawn, by row id. */
-function bars(html: string, chart: string): ReadonlyMap<string, { bar: number; from?: number; to?: number }> {
+function bars(html: string, chart: string): ReadonlyMap<string, { bar: number }> {
   const start = html.indexOf(`data-chart="${chart}"`);
   expect(start, chart).toBeGreaterThanOrEqual(0);
   const body = html.slice(start, html.indexOf('</ul>', start));
   return new Map(
     body.split('<li ').slice(1).map((row) => {
-      const number = (name: string) => {
-        const value = new RegExp(`--${name}: ([\\d.]+)%`).exec(row)?.[1];
-        return value === undefined ? undefined : Number(value);
-      };
-      const [from, to] = [number('from'), number('to')];
-      return [/data-row="([^"]+)"/.exec(row)?.[1] ?? '', { bar: number('bar') ?? Number.NaN, ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }] as const;
+      const value = /--bar: ([\d.]+)%/.exec(row)?.[1];
+      return [/data-row="([^"]+)"/.exec(row)?.[1] ?? '', { bar: value === undefined ? Number.NaN : Number(value) }] as const;
     }),
   );
 }
@@ -239,11 +235,10 @@ describe('benchmarks charts', () => {
       for (const result of BENCHMARK_RESULTS) {
         const row = drawn.get(result.id);
         expect(row?.bar, `${chart} ${result.id}`).toBeCloseTo(((result.buildMs[run] ?? 0) / max) * 100, 0);
-        expect(row?.from).toBeLessThanOrEqual(row?.bar ?? 0);
-        expect(row?.to).toBeGreaterThanOrEqual(row?.bar ?? 0);
-        expect(row?.to).toBeLessThanOrEqual(100);
       }
     }
+    expect(html).not.toContain('--from:');
+    expect(html).not.toContain('--to:');
     const output = bars(html, 'output');
     const largest = Math.max(...BENCHMARK_RESULTS.map((result) => result.bytes.total));
     for (const result of BENCHMARK_RESULTS) expect(output.get(result.id)?.bar).toBeCloseTo((result.bytes.total / largest) * 100, 0);
@@ -254,23 +249,17 @@ describe('benchmarks charts', () => {
     const tracks = html.match(/<span class="bench-chart__track"[^>]*>/g) ?? [];
     expect(tracks).toHaveLength(3 * 3 + 3 * 2 + 3);
     for (const track of tracks) expect(track).toContain('aria-hidden="true"');
-    const bandTracks = html.match(/<span class="bench-chart__band-track"[^>]*>/g) ?? [];
-    expect(bandTracks).toHaveLength(3 * 2 + 3 * 2 + 2);
-    for (const track of bandTracks) expect(track).toContain('aria-hidden="true"');
-    // The band lives in its own lane under the bar and avoids the legacy `.bench-chart__range` class from older caches.
+    const bandTracks = html.match(/bench-chart__band/g) ?? [];
+    expect(bandTracks).toHaveLength(0);
+    // Each row has one bar; no second lane or tick marks below it, and no legacy `.bench-chart__range` class from older caches.
     expect(html).not.toContain('bench-chart__range');
-    expect(html).not.toMatch(/<span class="bench-chart__track"[^>]*><span class="bench-chart__fill"[^>]*><\/span><span class="bench-chart__band"/);
-    // Reading order inside every row: label, value, bar track, then optional band track.
+    expect(html).not.toMatch(/<span class="bench-chart__track"[^>]*><span class="bench-chart__fill"[^>]*><\/span>\s*<span/);
+    // Reading order inside every row: label, value, then the bar track.
     for (const row of html.matchAll(/<li class="bench-chart__row"[\s\S]*?<\/li>/g)) {
       const markup = row[0];
       const positions = ['bench-chart__label', 'bench-chart__value', 'bench-chart__track'].map((name) => markup.indexOf(name));
       expect(positions[0]).toBeLessThan(positions[1] ?? -1);
       expect(positions[1]).toBeLessThan(positions[2] ?? -1);
-      const bandPos = markup.indexOf('bench-chart__band-track');
-      if (bandPos !== -1) {
-        expect(positions[2]).toBeLessThan(bandPos);
-        expect(markup.indexOf('class="bench-chart__band"')).toBeGreaterThan(bandPos);
-      }
     }
     const http = panel(html, 'http');
     for (const driver of [DRIVERS.node, DRIVERS.workers4, DRIVERS.uws]) {
@@ -366,26 +355,22 @@ describe('benchmarks stylesheet', () => {
     expect(css('benchmarks.css')).toContain('forced-colors: active');
   });
 
-  it('confines every bar and repetition band inside its own row and card, with no stale class collision', () => {
+  it('confines every bar inside its own row and card, with no band or tick marks below it', () => {
     const sheet = css('benchmarks.css');
     expect(sheet).not.toContain('bench-chart__range');
+    expect(sheet).not.toContain('bench-chart__band');
+    expect(sheet).not.toContain('--from');
+    expect(sheet).not.toContain('--from');
+    expect(sheet).not.toContain('--to');
     expect(sheet).toMatch(/\.bench-chart \{[^}]*position: relative;[^}]*min-width: 0;[^}]*overflow: hidden;/);
     expect(sheet).toMatch(/\.bench-chart__row \{[^}]*position: relative;[^}]*min-width: 0;/);
     expect(sheet).toMatch(/\.bench-chart__label \{[^}]*grid-row: 1;[^}]*grid-column: 1;/);
     expect(sheet).toMatch(/\.bench-chart__value \{[^}]*grid-row: 1;[^}]*grid-column: 2;/);
     expect(sheet).toMatch(/\.bench-chart__track \{[^}]*position: relative;[^}]*grid-row: 2;[^}]*overflow: hidden;/);
-    expect(sheet).toMatch(/\.bench-chart__band-track \{[^}]*position: relative;[^}]*grid-row: 3;[^}]*overflow: hidden;/);
-    const bandRule = /\.bench-chart__band \{[^}]*\}/.exec(sheet)?.[0] ?? '';
-    expect(bandRule).not.toContain('box-shadow');
-    expect(bandRule).toContain('left: clamp(0%, var(--from), calc(100% - 4px));');
-    expect(bandRule).toContain('max-width: calc(100% - clamp(0%, var(--from), calc(100% - 4px)));');
-    expect(bandRule).toContain('border-inline:');
-    expect(bandRule).toContain('color-mix(in oklch,');
-    expect(sheet).toMatch(/\.bench-chart__row\[data-highlight='true'\] \.bench-chart__band \{[^}]*color-mix\(in oklch,/);
     expect(sheet).toMatch(/@media \(max-width: 30rem\) \{[\s\S]*?\.bench-chart__value \{[^}]*grid-row: 2;/);
     const forced = /@media \(forced-colors: active\) \{[\s\S]*?\}\s*$/.exec(sheet)?.[0] ?? '';
-    expect(forced).toMatch(/\.bench-chart__band,[\s\S]*?background: CanvasText;/);
-    expect(forced).not.toMatch(/\.bench-chart__band[^{]*\{[^}]*background: Highlight;/);
+    expect(forced).toMatch(/\.bench-chart__fill,[\s\S]*?background: Highlight;/);
+    expect(forced).not.toContain('bench-chart__band');
   });
 });
 

@@ -185,33 +185,6 @@
   background: var(--tk-primary);
 }
 
-/* Faixa do menor ao maior valor em uma linha própria abaixo da barra, na mesma escala, confinada ao próprio item.
-   Nomes novos (`__band*`) evitam colisão com `.bench-chart__range` de caches antigos. */
-.bench-chart__band-track {
-  position: relative;
-  grid-row: 3;
-  grid-column: 1 / -1;
-  min-width: 0;
-  height: 0.4rem;
-  margin-top: -0.15rem;
-  overflow: hidden;
-}
-
-.bench-chart__band {
-  position: absolute;
-  inset-block: 0;
-  left: clamp(0%, var(--from), calc(100% - 4px));
-  width: max(4px, calc(var(--to) - var(--from)));
-  max-width: calc(100% - clamp(0%, var(--from), calc(100% - 4px)));
-  border-inline: 2px solid var(--tk-fg-muted);
-  background: color-mix(in oklch, var(--tk-fg-muted) 30%, transparent);
-}
-
-.bench-chart__row[data-highlight='true'] .bench-chart__band {
-  border-inline-color: var(--tk-primary);
-  background: color-mix(in oklch, var(--tk-primary) 32%, transparent);
-}
-
 .bench-key {
   max-width: 56rem;
   margin: 1rem 0 0;
@@ -330,11 +303,6 @@
     grid-row: 3;
     margin-top: 0.1rem;
   }
-
-  .bench-chart__band-track {
-    grid-row: 4;
-    margin-top: 0;
-  }
 }
 
 @media (max-width: 40rem) {
@@ -364,12 +332,5 @@
   .bench-chart__row[data-highlight='true'] .bench-chart__fill {
     forced-color-adjust: none;
     background: Highlight;
-  }
-
-  .bench-chart__band,
-  .bench-chart__row[data-highlight='true'] .bench-chart__band {
-    forced-color-adjust: none;
-    border-inline-color: CanvasText;
-    background: CanvasText;
   }
 }
