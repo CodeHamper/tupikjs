@@ -112,6 +112,25 @@ type OutputOf<TRoute> = TRoute extends { readonly output: infer TOutput } ? TOut
 /** Codes the core answers when an access rule denies a request (`401`, `403`, `404`). */
 export type AccessProblemCode = 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND';
 
+/**
+ * Codes the engine and its drivers answer on their own. `VALIDATION_ERROR` (400,
+ * input refused by a schema) is a problem in every app; the others are problems
+ * when the app sets `errorFormat: 'problem'`. The code of an `HttpError` you
+ * throw or of a middleware (`TENANT_REQUIRED`...) is not in the route contract,
+ * so it is not here: compare it as a `string`.
+ */
+export type EngineProblemCode =
+  | 'VALIDATION_ERROR'
+  | 'BAD_REQUEST'
+  | 'HTTP_ERROR'
+  | 'INTERNAL_ERROR'
+  | 'INVALID_BODY'
+  | 'INVALID_PARAM'
+  | 'METHOD_NOT_ALLOWED'
+  | 'PAYLOAD_TOO_LARGE'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'UPGRADE_REQUIRED';
+
 /** Codes of the `errors` a route declares (`RouteTypeInfo`'s fifth parameter). */
 export type RouteErrorCode<TRoute> = TRoute extends { readonly errors: infer TErrors }
   ? TErrors extends { readonly code: infer TCode extends string }
@@ -131,7 +150,7 @@ type RouteAt<TRoutes, TPath extends string> = `${TPath}` extends keyof TRoutes ?
 type TypedMethod<TRoutes> = <TPath extends keyof TRoutes & string>(
   path: TPath,
   ...args: OptionsArgs<RouteAt<TRoutes, TPath>, TPath>
-) => Promise<ClientResult<OutputOf<RouteAt<TRoutes, TPath>>, RouteErrorCode<RouteAt<TRoutes, TPath>> | AccessProblemCode>>;
+) => Promise<ClientResult<OutputOf<RouteAt<TRoutes, TPath>>, RouteErrorCode<RouteAt<TRoutes, TPath>> | AccessProblemCode | EngineProblemCode>>;
 
 /**
  * Client whose paths, inputs and response data are inferred from the app's
