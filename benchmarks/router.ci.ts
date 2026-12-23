@@ -7,21 +7,23 @@
  * minimum too. The gate fails with exit code 1 when the worst
  * static/parametric/wildcard best-of-SAMPLES exceeds the limit on ATTEMPTS
  * consecutive passes (one re-measure absorbs a transient contention burst).
- * Override the limit with `TUPIK_BENCH_MAX_NS` (default 200).
+ * Override the limit with `TUPIK_BENCH_MAX_NS` (default: router.matchP99MaxNs of
+ * budgets.json).
  *
  * Usage: `pnpm bench:ci` (requires `@tupik/core` to be built).
  */
 import { performance } from 'node:perf_hooks';
 import { RadixRouter } from '@tupik/core';
+import { positive, readBudgets } from './lib/numbers.mjs';
 import { benchmarkEnvironment, formatTupikLine } from './versions.mjs';
 
-const DEFAULT_MAX_NS = 200;
 const rawLimit = process.env['TUPIK_BENCH_MAX_NS'];
-const MAX_NS = rawLimit === undefined || rawLimit === '' ? DEFAULT_MAX_NS : Number(rawLimit);
-if (!Number.isFinite(MAX_NS) || MAX_NS <= 0) {
-  console.error(`invalid TUPIK_BENCH_MAX_NS=${String(rawLimit)}`);
+const limit = positive(rawLimit === undefined || rawLimit === '' ? readBudgets().router?.matchP99MaxNs : rawLimit);
+if (limit === undefined) {
+  console.error(`invalid limit: TUPIK_BENCH_MAX_NS=${String(rawLimit)}, or router.matchP99MaxNs of budgets.json`);
   process.exit(2);
 }
+const MAX_NS: number = limit;
 
 const router = new RadixRouter<string>();
 router.insert('GET', '/', 'root');

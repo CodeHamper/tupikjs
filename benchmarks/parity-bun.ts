@@ -14,10 +14,12 @@
 // Env: TUPIK_PARITY_MIN (overrides parity.bunVsRawMin), PARITY_BUN_REQUESTS
 //      (N, default 50000), PARITY_BUN_CONCURRENCY (C, default 50).
 // Exit: 1 when tupik_bun / bun_raw < bunVsRawMin (or on errors), 0 otherwise.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { envNumber, readBudgets } from './lib/numbers.mjs';
+import { resolveBudget } from './parity.mjs';
 import { tupikLine } from './versions.mjs';
 
 interface ChildProcessLike {
@@ -37,8 +39,8 @@ if (bun === undefined) {
 }
 
 const PAYLOAD_TEXT = JSON.stringify({ ok: true });
-const TOTAL = Number(process.env.PARITY_BUN_REQUESTS ?? 50_000);
-const CONCURRENCY = Number(process.env.PARITY_BUN_CONCURRENCY ?? 50);
+const TOTAL = envNumber(process.env, 'PARITY_BUN_REQUESTS', 50_000, { integer: true });
+const CONCURRENCY = envNumber(process.env, 'PARITY_BUN_CONCURRENCY', 50, { integer: true });
 const WARMUP = Math.min(5_000, Math.max(500, Math.floor(TOTAL / 10)));
 const READY_TIMEOUT_MS = 10_000;
 
@@ -69,19 +71,6 @@ const SCRIPTS = {
     ].join('\n'),
   ),
 } as const;
-
-function loadBudget(): number {
-  const env = process.env.TUPIK_PARITY_MIN;
-  if (env !== undefined && env !== '' && Number.isFinite(Number(env))) return Number(env);
-  try {
-    const json = JSON.parse(readFileSync(new URL('./budgets.json', import.meta.url), 'utf8')) as {
-      parity?: { bunVsRawMin?: number };
-    };
-    return json.parity?.bunVsRawMin ?? 0.55;
-  } catch {
-    return 0.55;
-  }
-}
 
 /** Asks the OS for a free port (the child binds it right after). */
 function freePort(): Promise<number> {
@@ -165,7 +154,7 @@ async function measure(name: keyof typeof SCRIPTS, dir: string) {
   }
 }
 
-const budget = loadBudget();
+const budget = resolveBudget(readBudgets(), process.env).bunVsRawMin;
 const dir = mkdtempSync(join(tmpdir(), 'tupik-parity-bun-'));
 let exitCode = 0;
 try {

@@ -10,10 +10,11 @@ import autocannon from 'autocannon';
 import { createApp, createModule } from '@tupik/core';
 import type { StandardSchemaV1 } from '@tupik/core';
 import { serve } from '@tupik/node';
+import { envNumber } from './lib/numbers.mjs';
 import { tupikLine } from './versions.mjs';
 
-const CONNECTIONS = Number(process.env.BENCH_CONNECTIONS ?? 50);
-const DURATION = Number(process.env.BENCH_DURATION ?? 5);
+const CONNECTIONS = envNumber(process.env, 'BENCH_CONNECTIONS', 50, { integer: true });
+const DURATION = envNumber(process.env, 'BENCH_DURATION', 5);
 const BODY = JSON.stringify({ name: 'tupik', qty: 3 });
 
 interface Item {

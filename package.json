@@ -18,7 +18,7 @@
     "test:types-fixture": "node --test benchmarks/types/run.test.mjs",
     "bench:parity": "node benchmarks/parity.mjs",
     "bench:parity:bun": "bun run benchmarks/parity-bun.ts",
-    "test:parity": "node --test benchmarks/parity.test.mjs benchmarks/versions.test.mjs benchmarks/drivers.test.mjs",
+    "test:parity": "node --test benchmarks/parity.test.mjs benchmarks/versions.test.mjs benchmarks/drivers.test.mjs benchmarks/numbers.test.mjs benchmarks/compare.test.mjs benchmarks/pages-bench/run.test.mjs",
     "contract:snapshot": "node packages/openapi/bin/contract-cli.mjs snapshot ./contract/app.mjs --out contract/baseline.json",
     "contract:check": "node packages/openapi/bin/contract-cli.mjs check ./contract/app.mjs --baseline contract/baseline.json --fail-on-breaking --fail-on-weakening",
     "test:changeset-gate": "node --test scripts/changeset-gate.test.mjs",

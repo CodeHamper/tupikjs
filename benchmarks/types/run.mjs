@@ -15,6 +15,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { envNumber } from '../lib/numbers.mjs';
 import { tupikLine } from '../versions.mjs';
 import { applyTypeVariant, FIXTURE_HANDLERS, FIXTURE_SHAPES, generateFixture, TYPE_VARIANTS } from './load-fixture.mjs';
 
@@ -52,10 +53,24 @@ if (!FIXTURE_HANDLERS.includes(handler)) {
   console.error(`unknown --handler ${JSON.stringify(handler)} (expected one of ${FIXTURE_HANDLERS.join(', ')})`);
   process.exit(1);
 }
-const args = positional.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-const sizes = args.length > 0 ? args : [50, 200, 500];
-const maxMs = Number(process.env.TUPIK_TYPES_MAX_MS ?? 3000);
-const maxInstantiations = Number(process.env.TUPIK_TYPES_MAX_INSTANTIATIONS ?? 0);
+const args = positional.map(Number);
+const badSize = args.findIndex((n) => !Number.isInteger(n) || n <= 0);
+if (badSize !== -1) {
+  console.error(`${JSON.stringify(positional[badSize])} is not a number of routes`);
+  process.exit(1);
+}
+// Smallest first: the guards judge the last row, which has to be the largest size.
+const sizes = args.length > 0 ? args.sort((a, b) => a - b) : [50, 200, 500];
+let maxMs;
+let maxInstantiations;
+try {
+  maxMs = envNumber(process.env, 'TUPIK_TYPES_MAX_MS', 3000);
+  // Zero is the documented way to turn this one off.
+  maxInstantiations = process.env.TUPIK_TYPES_MAX_INSTANTIATIONS === '0' ? 0 : envNumber(process.env, 'TUPIK_TYPES_MAX_INSTANTIATIONS', 0);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 for (const file of [tsc, coreDts, clientDts]) {
   if (!existsSync(file)) {
@@ -67,7 +82,8 @@ for (const file of [tsc, coreDts, clientDts]) {
 /** @param {string} output @param {string} label */
 function metric(output, label) {
   const match = new RegExp(`^${label}:\\s+([\\d.]+)(s?)\\s*$`, 'm').exec(output);
-  if (!match) return Number.NaN;
+  // A guard compared with NaN would pass, so an output without the line stops the run.
+  if (!match) throw new Error(`tsc --extendedDiagnostics printed no ${JSON.stringify(label)} line:\n${output}`);
   const value = Number(match[1]);
   return match[2] === 's' ? Math.round(value * 1000) : value;
 }

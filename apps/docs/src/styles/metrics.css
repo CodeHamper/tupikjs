@@ -171,7 +171,8 @@
   color: var(--tk-primary);
 }
 
-.downloads-table__num {
+/* Dois níveis de seletor: `.downloads-table td` alinha à esquerda e ganharia de uma classe sozinha. */
+.downloads-table .downloads-table__num {
   text-align: right;
   font-family: var(--tk-font-mono);
   font-variant-numeric: tabular-nums;

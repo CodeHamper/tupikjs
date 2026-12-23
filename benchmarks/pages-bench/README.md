@@ -86,26 +86,26 @@ sites of another size. One small site says little about a site with thousands of
 
 ## Reference results
 
-2026-12-22, Node v24.21.0, Linux x86_64 (8 cores), pnpm 10.34.9. Tupik Pages at `@tupik/pages` 0.11.0 with
-`@tupik/core` 1.12.0 and `@tupik/schema` 1.12.0, from this repository (commit `2278b99`), `vite` 8.4.1 and `preact`
+2026-12-23, Node v24.21.0, Linux x86_64 (Intel Core i7-6700, 8 threads), pnpm 10.34.9. Tupik Pages at `@tupik/pages` 0.12.0 with
+`@tupik/core` 1.15.0 and `@tupik/schema` 1.15.0, from this repository (commit `7a0ed57`), `vite` 8.4.1 and `preact`
 10.29.8; `astro` 7.5.1; `next` 16.5.1 (Turbopack, its default) with `react` 19.3.1, `gray-matter` 4.0.3 and `marked`
 18.4.1; `typescript` 5.9.3 in all three.
 
 | Fixture | Build 1, cold (ms) | Build 2, cached (ms) | Pages | HTML files | HTML (kB) | CSS (kB) | JS (kB) | Other (kB) | Total (kB) | Largest JS (kB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tupik Pages | 774 | 766 | 52 | 52 | 129.7 | 0.8 | 0.0 | 0.2 | 130.6 | 0.0 |
-| Astro | 3062 | 2242 | 52 | 52 | 165.2 | 0.0 | 0.0 | 0.0 | 165.2 | 0.0 |
-| Next.js | 7509 | 4723 | 52 | 54 | 604.2 | 0.8 | 572.3 | 672.7 | 1850.0 | 229.5 |
+| Tupik Pages | 783 | 747 | 52 | 52 | 129.7 | 0.8 | 0.0 | 0.2 | 130.6 | 0.0 |
+| Astro | 2849 | 2607 | 52 | 52 | 165.2 | 0.0 | 0.0 | 0.0 | 165.2 | 0.0 |
+| Next.js | 6819 | 4984 | 52 | 54 | 604.2 | 0.8 | 572.3 | 672.7 | 1850.0 | 229.5 |
 
 The table is one run of `run.mjs`, and `apps/docs/src/data/benchmark-results.ts` publishes the same run. The machine
-was busy with other work (load average between 6 and 10 on 8 cores), and build times moved between runs; the sizes did
+was busy with other work (load average between 4.4 and 9.4 on 8 threads), and build times moved between runs; the sizes did
 not. Over three consecutive runs, the one above being the last, the range was:
 
 | Fixture | Build 1, cold (ms) | Build 2, cached (ms) |
 | --- | ---: | ---: |
-| Tupik Pages | 774 to 1023 | 729 to 908 |
-| Astro | 2885 to 3358 | 2242 to 2744 |
-| Next.js | 6446 to 9165 | 3940 to 5081 |
+| Tupik Pages | 667 to 1326 | 681 to 875 |
+| Astro | 2839 to 3620 | 2403 to 3140 |
+| Next.js | 6819 to 7814 | 4523 to 5286 |
 
 The repository was on an NVMe disk. "Cold" is about the framework's caches, not the file cache of the operating
 system: from a mechanical disk on the same machine, build 1 of Astro took 18 to 22 seconds and the builds of Next.js

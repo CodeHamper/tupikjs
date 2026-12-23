@@ -15,35 +15,32 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { fork } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { envNumber, positive, readBudgets } from './lib/numbers.mjs';
 import { benchmarkEnvironment, formatTupikLine } from './versions.mjs';
 
 const BENCH_DIR = dirname(fileURLToPath(import.meta.url));
-const BUDGETS_PATH = join(BENCH_DIR, 'budgets.json');
 const REPORT_PATH = join(BENCH_DIR, 'parity-report.json');
 
 const DEFAULT_PARITY = { nodeVsRawMin: 0.55, nodeVsHonoMin: 0.75, bunVsRawMin: 0.55 };
 
 // ---------------------------------------------------------------- pure helpers
 
-/** Parse a ratio override from env; ignores empty / non-finite values. */
-function envRatio(value) {
-  if (value === undefined || value === '') return undefined;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 /**
- * Merge budgets.json `parity` with env overrides (env wins).
+ * Merge budgets.json `parity` with env overrides (env wins). An override that is not a positive number is ignored, so
+ * a blank or zero variable cannot turn the gate off; a budget that is not one is an error.
  * @param {object} [budgetsJson] parsed budgets.json
  * @param {Record<string, string | undefined>} [env]
  */
 export function resolveBudget(budgetsJson = {}, env = {}) {
   const parity = { ...DEFAULT_PARITY, ...(budgetsJson.parity ?? {}) };
-  const min = envRatio(env.TUPIK_PARITY_MIN);
-  const honoMin = envRatio(env.TUPIK_PARITY_HONO_MIN);
+  for (const [name, value] of Object.entries(parity)) {
+    if (typeof value !== 'number' || positive(value) === undefined) throw new Error(`budgets.json parity.${name} is not a positive number: ${JSON.stringify(value)}`);
+  }
+  const min = positive(env.TUPIK_PARITY_MIN);
+  const honoMin = positive(env.TUPIK_PARITY_HONO_MIN);
   if (min !== undefined) {
     parity.nodeVsRawMin = min;
     parity.bunVsRawMin = min;
@@ -58,6 +55,11 @@ function reqPerSec(entry) {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/** Requests that errored or did not answer 2xx: a fast error is not throughput. */
+function failedRequests(entry) {
+  return entry == null || typeof entry === 'number' ? 0 : (entry.errors ?? 0) + (entry.non2xx ?? 0);
+}
+
 function ratio(num, den) {
   return num != null && den != null && den > 0 ? num / den : null;
 }
@@ -69,7 +71,8 @@ function ratio(num, den) {
  * @returns {{ ratios: { nodeVsRaw: number|null, nodeVsHono: number|null }, checks: Array<{ name: string, ratio: number|null, min: number, required: boolean, pass: boolean|null }>, pass: boolean }}
  *
  * `tupik` vs `raw` is always required (missing data fails). `hono` is only
- * checked when present; an absent Hono is excluded from the verdict.
+ * checked when present; an absent Hono is excluded from the verdict. A check
+ * fails when either of its servers has failed requests.
  */
 export function computeRatios(results, budget) {
   const tupik = reqPerSec(results.tupik);
@@ -77,11 +80,12 @@ export function computeRatios(results, budget) {
   const hono = reqPerSec(results.hono);
   const nodeVsRaw = ratio(tupik, raw);
   const nodeVsHono = ratio(tupik, hono);
+  const clean = (baseline) => failedRequests(results.tupik) === 0 && failedRequests(baseline) === 0;
   const checks = [
-    { name: 'nodeVsRaw', ratio: nodeVsRaw, min: budget.nodeVsRawMin, required: true, pass: nodeVsRaw != null && nodeVsRaw >= budget.nodeVsRawMin },
+    { name: 'nodeVsRaw', ratio: nodeVsRaw, min: budget.nodeVsRawMin, required: true, pass: nodeVsRaw != null && nodeVsRaw >= budget.nodeVsRawMin && clean(results.raw) },
   ];
   if (hono != null) {
-    checks.push({ name: 'nodeVsHono', ratio: nodeVsHono, min: budget.nodeVsHonoMin, required: true, pass: nodeVsHono != null && nodeVsHono >= budget.nodeVsHonoMin });
+    checks.push({ name: 'nodeVsHono', ratio: nodeVsHono, min: budget.nodeVsHonoMin, required: true, pass: nodeVsHono != null && nodeVsHono >= budget.nodeVsHonoMin && clean(results.hono) });
   } else {
     checks.push({ name: 'nodeVsHono', ratio: null, min: budget.nodeVsHonoMin, required: false, pass: null });
   }
@@ -242,15 +246,9 @@ async function main() {
     return 0;
   }
 
-  let budgetsJson = {};
-  try {
-    budgetsJson = JSON.parse(readFileSync(BUDGETS_PATH, 'utf8'));
-  } catch (err) {
-    console.error(`warning: could not read ${BUDGETS_PATH} (${err}); using defaults`);
-  }
-  const budget = resolveBudget(budgetsJson, process.env);
-  const connections = Number(process.env.PARITY_CONNECTIONS ?? 50);
-  const duration = Number(process.env.PARITY_DURATION ?? 5);
+  const budget = resolveBudget(readBudgets(), process.env);
+  const connections = envNumber(process.env, 'PARITY_CONNECTIONS', 50, { integer: true });
+  const duration = envNumber(process.env, 'PARITY_DURATION', 5);
 
   const honoAvailable = (await isResolvable('hono')) && (await isResolvable('@hono/node-server'));
   const names = ['raw', 'tupik', ...(honoAvailable ? ['hono'] : [])];
@@ -270,6 +268,10 @@ async function main() {
   console.log(formatTupikLine({ tupik, commit, node: process.version }));
   console.log(`Node ${process.version} · autocannon ${connections} conns, ${duration}s · GET / → {"ok":true}`);
   console.log(formatParityTable(rows));
+  for (const name of names) {
+    const failed = failedRequests(node[name]);
+    if (failed > 0) console.log(`${name}: ${failed} failed requests`);
+  }
   console.log('');
   for (const c of checks) {
     if (!c.required) {

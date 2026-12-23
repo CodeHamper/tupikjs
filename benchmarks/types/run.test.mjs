@@ -152,3 +152,42 @@ test('writes the cost table to the job summary of GitHub Actions', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the guards judge the largest size, whatever the order of the arguments', () => {
+  const run = (sizes, env) =>
+    spawnSync(process.execPath, ['benchmarks/types/run.mjs', ...sizes], {
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      encoding: 'utf8',
+      env: { ...process.env, TUPIK_TYPES_MAX_MS: '600000', ...env },
+    });
+  const instantiations = (stdout, routes) => Number(new RegExp(`^\\| ${routes} \\| \\S+ \\| \\S+ \\| (\\d+) \\|`, 'm').exec(stdout)?.[1]);
+  const ascending = run(['5', '40'], {});
+  assert.equal(ascending.status, 0, ascending.stderr);
+  const [small, large] = [instantiations(ascending.stdout, 5), instantiations(ascending.stdout, 40)];
+  assert.ok(small < large, ascending.stdout);
+  // A limit between the two: only the large size exceeds it.
+  for (const sizes of [['5', '40'], ['40', '5']]) {
+    const { status, stderr } = run(sizes, { TUPIK_TYPES_MAX_INSTANTIATIONS: String(large - 1) });
+    assert.equal(status, 1, sizes.join(' '));
+    assert.match(stderr, /FAIL: 40 routes/);
+  }
+});
+
+test('an invalid limit or size stops the run instead of turning the guard off', () => {
+  const run = (sizes, env) =>
+    spawnSync(process.execPath, ['benchmarks/types/run.mjs', ...sizes], {
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+    });
+  for (const name of ['TUPIK_TYPES_MAX_MS', 'TUPIK_TYPES_MAX_INSTANTIATIONS']) {
+    const { status, stderr, stdout } = run(['5'], { [name]: '4s' });
+    assert.equal(status, 1, stdout);
+    assert.match(stderr, new RegExp(`${name}="4s" is not a positive number`));
+  }
+  for (const size of ['50x', '0', '-5', '1.5']) {
+    const { status, stderr } = run([size], {});
+    assert.equal(status, 1, size);
+    assert.match(stderr, /is not a number of routes/);
+  }
+});

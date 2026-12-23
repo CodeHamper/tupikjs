@@ -118,7 +118,7 @@ export const RESOURCE_SECTIONS: readonly NavPanelSection[] = [
     id: 'proof',
     title: l('Measured', 'Medido'),
     items: [
-      item('/benchmarks/', l('Benchmarks', 'Benchmarks'), l('Build times and output size', 'Tempo de build e tamanho da saída')),
+      item('/benchmarks/', l('Benchmarks', 'Benchmarks'), l('Build times, HTTP and router', 'Tempo de build, HTTP e roteador')),
       item('/metrics/', l('Metrics', 'Métricas'), l('npm downloads of every package', 'Downloads no npm de cada pacote')),
       item('/docs/support/', l('Support and stability', 'Suporte e estabilidade'), l('Semver, runtimes and releases', 'Semver, runtimes e versões')),
     ],
