@@ -1,5 +1,6 @@
 import { HttpError } from '@tupik/core';
 import { PayloadTooLargeError, requestHasBody, requestUrl } from '@tupik/node';
+import type { BodySource } from '@tupik/node';
 import uWS from 'uWebSockets.js';
 import type { HttpRequest, HttpResponse, TemplatedApp, us_listen_socket } from 'uWebSockets.js';
 import { appDispatch, defaultOnError, readHeaders, readTarget } from './request.js';
@@ -47,13 +48,6 @@ export interface UwsServer {
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
 
-interface Body {
-  readonly stream: ReadableStream<Uint8Array>;
-  overflowed: boolean;
-  /** Every byte arrived (the last chunk was seen), whether or not the app read them. */
-  complete: boolean;
-}
-
 /**
  * Open HTTP exchanges of one server, so `close()` can tell when the connections are idle. While closing, every
  * response ends its connection, and the idle keep-alive sockets are dropped once the last exchange is out.
@@ -89,71 +83,178 @@ export class HttpConnections {
   }
 }
 
-/**
- * Request body as a web stream fed by `onData`. uWS reuses the chunk memory after the callback, so each
- * chunk is copied. Above `limit` the stream errors and the request is answered 413. When the app reads
- * slower than the client sends, the socket is paused until the stream is pulled again.
- */
-function readBody(exchange: Exchange, limit: number): Body {
-  let received = 0;
-  let paused = false;
-  let controller!: ReadableStreamDefaultController<Uint8Array>;
-  const body: Body = {
-    overflowed: false,
-    complete: false,
-    stream: new ReadableStream<Uint8Array>(
-      {
-        start(c) {
-          controller = c;
-        },
-        pull() {
-          if (paused && !exchange.aborted && !exchange.done) {
-            paused = false;
-            exchange.res.resume();
-          }
-        },
-        cancel() {
-          // The app stopped reading; the rest of the body is ignored (and still counted against the limit).
-        },
-      },
-      { highWaterMark: 4 },
-    ),
-  };
-  exchange.res.onData((chunk, isLast) => {
-    if (body.overflowed) return;
-    if (isLast) body.complete = true;
-    received += chunk.byteLength;
-    if (received > limit) {
-      body.overflowed = true;
-      try {
-        controller.error(new PayloadTooLargeError(limit));
-      } catch {
-        // Already closed or errored.
-      }
-      return;
-    }
-    try {
-      controller.enqueue(new Uint8Array(chunk.slice(0)));
-      if (isLast) controller.close();
-      else if ((controller.desiredSize ?? 1) <= 0 && !paused) {
-        paused = true;
-        exchange.res.pause();
-      }
-    } catch {
-      // The app cancelled the stream: drop the chunk.
-    }
-  });
-  exchange.onAbort(() => {
-    try {
-      // The same error as on `@tupik/node`: an `HttpError`, so a Tupik app does not log it as a failure of the handler.
-      controller.error(new HttpError('Client disconnected', { status: 499, code: 'CLIENT_DISCONNECTED' }));
-    } catch {
-      // Already closed.
-    }
-  });
-  return body;
+/** Who gets the chunks of a body: the stream or the reader an app asked for. */
+interface Sink {
+  /** `chunk` is only valid during the call unless `owned`. */
+  data(chunk: Uint8Array, owned: boolean): void;
+  end(): void;
+  fail(error: unknown): void;
 }
 
+const NO_BYTES = new Uint8Array(0);
+
+/** Chunks kept for an app that has not asked for its body yet, or reads it slowly, before the socket is paused. */
+const MAX_WAITING = 4;
+
+/**
+ * Request body fed by `onData`, as one web stream (`open`) or whole, without any stream (`read`): most bodies are read
+ * once, by the engine. uWS reuses the chunk memory after the callback, so whatever is kept is copied. Above `limit`
+ * the read fails and the request is answered 413. When the app reads slower than the client sends, the socket is
+ * paused until it asks for more.
+ */
+class Body implements BodySource {
+  overflowed = false;
+  /** Every byte arrived (the last chunk was seen), whether or not the app read them. */
+  complete = false;
+  readonly #exchange: Exchange;
+  #sink: Sink | undefined = undefined;
+  /** Chunks that arrived before anyone asked for the body. */
+  #waiting: Uint8Array[] = [];
+  #failure: { readonly error: unknown } | undefined = undefined;
+  #paused = false;
+  #stream: ReadableStream<Uint8Array> | undefined = undefined;
+  #read: 'no' | 'pending' | 'done' = 'no';
+
+  constructor(exchange: Exchange, limit: number) {
+    this.#exchange = exchange;
+    let received = 0;
+    exchange.res.onData((chunk, isLast) => {
+      if (this.overflowed) return;
+      if (isLast) this.complete = true;
+      received += chunk.byteLength;
+      if (received > limit) {
+        this.overflowed = true;
+        this.#fail(new PayloadTooLargeError(limit));
+        return;
+      }
+      const bytes = new Uint8Array(chunk);
+      if (this.#sink !== undefined) this.#sink.data(bytes, false);
+      else {
+        this.#waiting.push(bytes.slice());
+        if (!isLast && this.#waiting.length >= MAX_WAITING) this.#pause();
+      }
+      if (isLast) this.#sink?.end();
+    });
+    // The same error as on `@tupik/node`: an `HttpError`, so a Tupik app does not log it as a failure of the handler.
+    exchange.onAbort(() => {
+      if (!this.complete) this.#fail(new HttpError('Client disconnected', { status: 499, code: 'CLIENT_DISCONNECTED' }));
+    });
+  }
+
+  /** Somebody is reading the body or has read it, so what is left of it is theirs. */
+  get taken(): boolean {
+    return this.#read !== 'no' || this.#stream?.locked === true;
+  }
+
+  open(): ReadableStream<Uint8Array> {
+    return (this.#stream ??= this.#read === 'no' ? this.#openSource() : this.#afterRead());
+  }
+
+  #openSource(): ReadableStream<Uint8Array> {
+    let cancelled = false;
+    return new ReadableStream<Uint8Array>(
+      {
+        start: (controller) => {
+          this.#attach({
+            data: (chunk, owned) => {
+              // Cancelled: the rest of the body is ignored (and still counted against the limit).
+              if (cancelled) return;
+              controller.enqueue(owned ? chunk : chunk.slice());
+              if (!this.complete && (controller.desiredSize ?? 1) <= 0) this.#pause();
+            },
+            end: () => {
+              if (!cancelled) controller.close();
+            },
+            fail: (error) => controller.error(error),
+          });
+        },
+        pull: () => this.#resume(),
+        cancel() {
+          cancelled = true;
+        },
+      },
+      { highWaterMark: MAX_WAITING },
+    );
+  }
+
+  /** What `body` shows once the bytes went to `read`: locked during it, then closed or failed. */
+  #afterRead(): ReadableStream<Uint8Array> {
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        if (this.#failure !== undefined) controller.error(this.#failure.error);
+        else if (this.#read === 'done') controller.close();
+      },
+    });
+    if (this.#read === 'pending') stream.getReader();
+    return stream;
+  }
+
+  read(limit: number): Promise<Uint8Array | null> {
+    this.#read = 'pending';
+    return new Promise((resolve, reject) => {
+      let bytes = NO_BYTES;
+      let total = 0;
+      const settle = (result: Uint8Array | null): void => {
+        this.#read = 'done';
+        resolve(result);
+      };
+      this.#attach({
+        data: (chunk) => {
+          if (this.#read === 'done') return;
+          const start = total;
+          total += chunk.length;
+          if (total > limit) {
+            settle(null);
+            return;
+          }
+          // One buffer that grows up to `limit`: keeping each chunk costs an object per transfer chunk.
+          if (total > bytes.length) {
+            const grown = new Uint8Array(Math.min(limit, bytes.length * 2 + chunk.length));
+            grown.set(bytes);
+            bytes = grown;
+          }
+          bytes.set(chunk, start);
+        },
+        end: () => {
+          if (this.#read !== 'done') settle(total === bytes.length ? bytes : bytes.subarray(0, total));
+        },
+        fail: (error) => {
+          this.#read = 'done';
+          reject(error);
+        },
+      });
+      this.#resume();
+    });
+  }
+
+  /** Hands over what already arrived, then every new chunk as it comes. */
+  #attach(sink: Sink): void {
+    this.#sink = sink;
+    for (const chunk of this.#waiting) sink.data(chunk, true);
+    this.#waiting = [];
+    if (this.#failure !== undefined) sink.fail(this.#failure.error);
+    else if (this.complete) sink.end();
+  }
+
+  #fail(error: unknown): void {
+    if (this.#failure !== undefined) return;
+    this.#failure = { error };
+    this.#waiting = [];
+    this.#sink?.fail(error);
+  }
+
+  #pause(): void {
+    if (this.#paused) return;
+    this.#paused = true;
+    this.#exchange.res.pause();
+  }
+
+  #resume(): void {
+    if (!this.#paused || this.#exchange.aborted || this.#exchange.done) return;
+    this.#paused = false;
+    this.#exchange.res.resume();
+  }
+}
 
 /** Answers with an error in the app's format, or closes the connection when the response already started (`@tupik/node` destroys the socket then). */
 function answer(app: UwsApp, exchange: Exchange, status: number, code: string, message: string, close?: boolean): void {
@@ -234,10 +335,10 @@ export function createUwsHandler(
       if (requestHasBody(method, headers)) {
         // As on `@tupik/node`: a declared length above the limit is refused before the app runs.
         if (declaredLength !== undefined && Number(declaredLength) > limit) throw new PayloadTooLargeError(limit);
-        body = readBody(exchange, limit);
+        body = new Body(exchange, limit);
       }
       const result: MaybeResponse = dispatch.call(
-        dispatch.request(method, url, headers, body?.stream ?? null, () => exchange.signal()),
+        dispatch.request(method, url, headers, body, () => exchange.signal()),
       );
       const head = method === 'HEAD';
       if (result instanceof Response && body === null) {
@@ -250,7 +351,7 @@ export function createUwsHandler(
         .then(async (response) => {
           // The app never touched the body: drain (and discard) it here so the limit is still enforced and
           // keep-alive stays usable. Nothing is buffered.
-          if (body !== null && !body.stream.locked && !body.overflowed) await drain(body.stream);
+          if (body !== null && !body.taken && !body.overflowed) await drain(body.open());
           if (body?.overflowed === true) {
             discard(response);
             throw new PayloadTooLargeError(limit);

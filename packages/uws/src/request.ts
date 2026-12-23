@@ -1,4 +1,5 @@
 import { NodeRequest } from '@tupik/node';
+import type { BodySource } from '@tupik/node';
 import type { HttpRequest } from 'uWebSockets.js';
 
 /**
@@ -59,7 +60,7 @@ export interface AppDispatch {
     method: string,
     url: string,
     headers: Record<string, string>,
-    body: ReadableStream<Uint8Array> | null,
+    body: BodySource | null,
     signal: () => AbortSignal,
   ): NodeRequest | Request;
   /** `app.handle` when the app has it (it may answer synchronously), else `app.fetch`. */
@@ -83,7 +84,7 @@ export function appDispatch(app: UwsApp): AppDispatch {
       new Request(url, {
         method,
         headers,
-        body,
+        body: body === null ? null : body.open(),
         signal: signal(),
         ...(body === null ? {} : { duplex: 'half' }),
       } as RequestInit),

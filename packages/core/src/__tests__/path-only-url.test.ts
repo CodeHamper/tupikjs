@@ -11,6 +11,16 @@ describe('pathnameOf of a path-only URL (Bun passes one when the Host header is 
     expect(pathnameOf('/a?b=c://d/e#f')).toBe('/a');
   });
 
+  it('finds the path of an absolute URL, and none when the query or the fragment comes first', () => {
+    expect(pathnameOf('http://h.example/a/b?to=/c#/d')).toBe('/a/b');
+    expect(pathnameOf('http://h.example/a#b?c')).toBe('/a');
+    expect(pathnameOf('http://h.example/a')).toBe('/a');
+    expect(pathnameOf('http://h.example')).toBe('/');
+    expect(pathnameOf('http://h.example?to=/admin')).toBe('/');
+    expect(pathnameOf('http://h.example#/admin')).toBe('/');
+    expect(pathnameOf('a?to=http://h.example/admin')).toBe('/a');
+  });
+
   it('still resolves dot segments of a path-only URL', () => {
     expect(pathnameOf('/a/../b')).toBe('/b');
   });

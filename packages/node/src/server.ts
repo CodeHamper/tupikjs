@@ -11,7 +11,8 @@ import type { ClusterOptions, ServeCluster } from './cluster.js';
 import { byteLimit } from './limits.js';
 import { listenWhenStarted, stopApp } from './lifecycle.js';
 import { drainOnSignals, shutdownTimeoutOf } from './shutdown.js';
-import { BODYLESS_METHODS, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
+import { BODYLESS_METHODS, ByteCollector, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
+import type { BodySource } from './fast-path.js';
 import { openWebSocket, takeUpgrade, UPGRADE_STATUS } from './websocket.js';
 import type { LiveWebSocket } from './websocket.js';
 
@@ -19,7 +20,7 @@ export { reusePortSupported } from './cluster.js';
 export type { ClusterOptions, ServeCluster } from './cluster.js';
 
 export { NodeRequest, requestUrl } from './fast-path.js';
-export type { SignalSource } from './fast-path.js';
+export type { BodySource, SignalSource } from './fast-path.js';
 
 export { upgradeWebSocket } from './websocket.js';
 export type { ServerWebSocket, UpgradeWebSocketOptions, WebSocketHandlers, WebSocketReadyState } from './websocket.js';
@@ -245,14 +246,14 @@ function handleRequest(
     writeError(app, res, 400, 'BAD_REQUEST', 'Invalid Host header or request target', { connection: 'close' });
     return;
   }
-  let body: StreamedBody | null = null;
+  let body: RequestBody | null = null;
   try {
     // llhttp only accepts registered methods, always uppercase.
     const method = req.method ?? 'GET';
     if (requestHasBody(method, req.headers)) {
       const limit = bodyLimitOf(options);
       checkDeclaredLength(req, limit);
-      body = streamBody(req, limit);
+      body = new RequestBody(req, limit);
       // Overflow after the status line is out (a handler that streams its
       // response while reading the body): the only option left is to abort.
       body.onOverflow = () => {
@@ -268,7 +269,7 @@ function handleRequest(
 
     let result: MaybeResponse;
     if (acceptsRequestLike(app)) {
-      const request = new NodeRequest(method, url, req.headers, body?.stream ?? null, () => watchClose(res));
+      const request = new NodeRequest(method, url, req.headers, body, () => watchClose(res));
       result = app.handle === undefined ? app.fetch(request) : app.handle(request);
     } else {
       result = app.fetch(nativeRequest(method, url, req.headers, body, watchClose(res)));
@@ -411,7 +412,7 @@ function refuseUpgrade(app: NodeApp, req: IncomingMessage, socket: Duplex, statu
 async function settle(
   app: NodeApp,
   result: MaybeResponse,
-  body: StreamedBody | null,
+  body: RequestBody | null,
   req: IncomingMessage,
   res: ServerResponse,
   options: Pick<ServeOptions, 'bodyLimit' | 'onError'>,
@@ -420,7 +421,7 @@ async function settle(
     const response = await result;
     // The app never touched the body: drain (and discard) it here so the
     // limit is still enforced and keep-alive stays usable. Nothing is buffered.
-    if (body !== null && !body.stream.locked && !body.overflowed) await drain(body.stream);
+    if (body !== null && !body.taken && !body.overflowed) await drain(body.open());
     if (body?.overflowed === true) {
       // The app saw a failing body read; its response is moot.
       discard(response);
@@ -447,7 +448,7 @@ function finish(res: ServerResponse, response: Response): void | Promise<void> {
 function fail(
   app: NodeApp,
   error: unknown,
-  body: StreamedBody | null,
+  body: RequestBody | null,
   req: IncomingMessage,
   res: ServerResponse,
   options: Pick<ServeOptions, 'bodyLimit' | 'onError'>,
@@ -490,17 +491,6 @@ export async function toWebRequest(req: IncomingMessage, options: ToWebRequestOp
   return adaptRequest(req, bodyLimitOf(options), options.signal).request;
 }
 
-/** Streaming request body plus the bookkeeping `dispatch` needs. */
-interface StreamedBody {
-  /** Counted stream handed to the `Request` (identity transform over the origin). */
-  readonly stream: ReadableStream<Uint8Array>;
-  readonly limit: number;
-  overflowed: boolean;
-  onOverflow: (() => void) | undefined;
-  /** Cancels the origin stream (destroys the Node request). */
-  cancelSource(): void;
-}
-
 /**
  * Whether a request carries a body the server must read (the rule behind `serve`, `toWebRequest` and the
  * uWS driver). Bodyless methods never do, whatever their headers say.
@@ -523,14 +513,14 @@ function nativeRequest(
   method: string,
   url: string,
   raw: IncomingMessage['headers'],
-  body: StreamedBody | null,
+  body: RequestBody | null,
   signal: AbortSignal | undefined,
 ): Request {
   // `duplex` is required by fetch for stream bodies but missing from the DOM lib.
   const init: RequestInit & { duplex?: 'half' } = { method, headers: toHeaders(raw) };
   if (signal !== undefined) init.signal = signal;
   if (body !== null) {
-    init.body = body.stream;
+    init.body = body.open();
     init.duplex = 'half';
   }
   return new Request(url, init);
@@ -540,89 +530,166 @@ function adaptRequest(
   req: IncomingMessage,
   limit: number,
   signal: AbortSignal | undefined,
-): { request: Request; body: StreamedBody | null } {
+): { request: Request; body: RequestBody | null } {
   const method = (req.method ?? 'GET').toUpperCase();
   // Throws a `TypeError` for an unsafe Host header or request target.
   const url = requestUrl(req.headers.host ?? 'localhost', req.url ?? '/');
-  let body: StreamedBody | null = null;
+  let body: RequestBody | null = null;
   if (requestHasBody(method, req.headers)) {
     checkDeclaredLength(req, limit);
-    body = streamBody(req, limit);
+    body = new RequestBody(req, limit);
   }
   return { request: nativeRequest(method, url, req.headers, body, signal), body };
 }
 
 /**
- * One web `ReadableStream` straight over the request's `data` events (no
- * `Readable.toWeb` + `TransformStream` + `pipeTo` chain): bytes are counted as
- * they arrive and the stream errors with `PayloadTooLargeError` above `limit`.
- * Backpressure pauses the socket. A consumer cancel or an overflow only stops
- * listening (the socket must survive until the 413 is written); `cancelSource`
- * destroys the request once the response is done.
+ * The body of one request, read straight from its `data` events: as one web stream (`open`) or whole, without any
+ * stream (`read`). Nothing is read before one of them is called. Bytes are counted as they arrive and the read fails
+ * with `PayloadTooLargeError` above `limit`. A consumer cancel or an overflow only stops listening (the socket must
+ * survive until the 413 is written); `cancelSource` destroys the request once the response is done.
  */
-function streamBody(req: IncomingMessage, limit: number): StreamedBody {
-  let total = 0;
-  let settled = false;
-  const stop = (): void => {
-    settled = true;
-    req.off('data', onData);
-    req.off('end', onEnd);
-    req.off('close', onClose);
-    req.off('error', onError);
-  };
-  let controller!: ReadableStreamDefaultController<Uint8Array>;
-  const fail = (error: unknown): void => {
-    if (settled) return;
-    stop();
-    controller.error(error);
-  };
-  const onData = (chunk: Buffer): void => {
-    total += chunk.byteLength;
-    if (total > limit) {
-      body.overflowed = true;
-      req.pause();
-      fail(new PayloadTooLargeError(limit));
-      body.onOverflow?.();
-      return;
-    }
-    controller.enqueue(chunk);
-    if ((controller.desiredSize ?? 1) <= 0) req.pause();
-  };
-  const onEnd = (): void => {
-    if (settled) return;
-    stop();
-    controller.close();
-  };
-  // 'close' before 'end': the client went away mid-upload.
-  const onClose = (): void => fail(clientDisconnected());
-  // Node reports the same departure first as an `ECONNRESET`; any other error is a real failure and goes out as it is.
-  const onError = (error: NodeJS.ErrnoException): void => fail(error.code === 'ECONNRESET' ? clientDisconnected() : error);
-  const stream = new ReadableStream<Uint8Array>({
-    start(ready) {
-      controller = ready;
-      req.on('data', onData);
-      req.once('end', onEnd);
-      req.once('close', onClose);
-      req.once('error', onError);
-    },
-    pull() {
-      req.resume();
-    },
-    cancel() {
+class RequestBody implements BodySource {
+  readonly limit: number;
+  overflowed = false;
+  onOverflow: (() => void) | undefined = undefined;
+  readonly #req: IncomingMessage;
+  #stream: ReadableStream<Uint8Array> | undefined = undefined;
+  /** A `read` was called, and how it ended. */
+  #read: 'no' | 'pending' | 'done' | 'failed' = 'no';
+  #failure: unknown = undefined;
+
+  constructor(req: IncomingMessage, limit: number) {
+    this.#req = req;
+    this.limit = limit;
+  }
+
+  /** Somebody is reading the body or has read it, so what is left of it is theirs. */
+  get taken(): boolean {
+    return this.#read !== 'no' || this.#stream?.locked === true;
+  }
+
+  /** Cancels the origin stream (destroys the Node request). */
+  cancelSource(): void {
+    if (!this.#req.destroyed) this.#req.destroy();
+  }
+
+  open(): ReadableStream<Uint8Array> {
+    return (this.#stream ??= this.#read === 'no' ? this.#openSource() : this.#afterRead());
+  }
+
+  /** Backpressure pauses the socket. */
+  #openSource(): ReadableStream<Uint8Array> {
+    const req = this.#req;
+    let stop: () => void;
+    return new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        stop = this.#listen(
+          (chunk) => {
+            controller.enqueue(chunk);
+            if ((controller.desiredSize ?? 1) <= 0) req.pause();
+          },
+          () => controller.close(),
+          (error) => controller.error(error),
+        );
+      },
+      pull() {
+        req.resume();
+      },
+      cancel() {
+        stop();
+        req.pause();
+      },
+    });
+  }
+
+  /** What `body` shows once the bytes went to `read`: locked during it, then closed or failed. */
+  #afterRead(): ReadableStream<Uint8Array> {
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        if (this.#read === 'done') controller.close();
+        else if (this.#read === 'failed') controller.error(this.#failure);
+      },
+    });
+    if (this.#read === 'pending') stream.getReader();
+    return stream;
+  }
+
+  read(limit: number): Promise<Uint8Array | null> {
+    this.#read = 'pending';
+    return new Promise((resolve, reject) => {
+      const collected = new ByteCollector(limit);
+      const stop = this.#listen(
+        (chunk) => {
+          if (collected.add(chunk)) return;
+          stop();
+          this.#req.pause();
+          this.#read = 'done';
+          resolve(null);
+        },
+        () => {
+          this.#read = 'done';
+          resolve(collected.bytes());
+        },
+        (error) => {
+          this.#read = 'failed';
+          this.#failure = error;
+          reject(error);
+        },
+      );
+    });
+  }
+
+  /**
+   * Reads the request until it ends, fails, overflows or the returned function is called. Exactly one of `end` and
+   * `fail` is called, at most once, and no `data` after it.
+   */
+  #listen(data: (chunk: Buffer) => void, end: () => void, fail: (error: unknown) => void): () => void {
+    const req = this.#req;
+    let total = 0;
+    let settled = false;
+    const stop = (): void => {
+      settled = true;
+      req.off('data', onData);
+      req.off('end', onEnd);
+      req.off('close', onClose);
+      req.off('error', onError);
+    };
+    const failed = (error: unknown): void => {
+      if (settled) return;
       stop();
-      req.pause();
-    },
-  });
-  const body: StreamedBody = {
-    stream,
-    limit,
-    overflowed: false,
-    onOverflow: undefined,
-    cancelSource() {
-      if (!req.destroyed) req.destroy();
-    },
-  };
-  return body;
+      fail(error);
+    };
+    const onData = (chunk: Buffer): void => {
+      total += chunk.byteLength;
+      if (total > this.limit) {
+        this.overflowed = true;
+        req.pause();
+        failed(new PayloadTooLargeError(this.limit));
+        this.onOverflow?.();
+        return;
+      }
+      data(chunk);
+    };
+    const onEnd = (): void => {
+      // Nothing else arrives, so the listeners can stay: removing them costs more than leaving them to the request.
+      settled = true;
+      end();
+    };
+    // 'close' before 'end': the client went away mid-upload. Every request closes after its 'end' too, and an error (with
+    // its stack) must not be built for those.
+    const onClose = (): void => {
+      if (!settled) failed(clientDisconnected());
+    };
+    // Node reports the same departure first as an `ECONNRESET`; any other error is a real failure and goes out as it is.
+    const onError = (error: NodeJS.ErrnoException): void => failed(error.code === 'ECONNRESET' ? clientDisconnected() : error);
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('close', onClose);
+    req.on('error', onError);
+    // The client left before anyone asked for the body: 'close' was already emitted.
+    if (req.destroyed) onClose();
+    return stop;
+  }
 }
 
 /** Reads and discards a stream; errors (overflow, abort) are reported via state. */
