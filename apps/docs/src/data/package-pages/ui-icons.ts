@@ -29,12 +29,12 @@ export const uiIcons: PackageLanding = {
   slug: 'ui-icons',
   name: '@tupik/ui-icons',
   icon: 'star',
-  tagline: l('Stroke icons as one SVG sprite: no font, no JavaScript.', 'Ícones de traço num sprite SVG só: sem fonte, sem JavaScript.'),
+  tagline: l('Stroke icons as one SVG sprite: no font, no JavaScript.', 'Ícones de traço num único sprite SVG, sem fonte e sem JavaScript.'),
   title: l('Icons that weigh ', 'Ícones que pesam '),
   accent: l('one request.', 'uma requisição.'),
   lead: l(
     `${count} stroke icons drawn on one 24 grid, shipped as a single SVG sprite. They take color and weight from CSS, follow both themes and run with zero JavaScript.`,
-    `${count} ícones de traço desenhados na mesma grade 24, entregues num único sprite SVG. Pegam cor e espessura do CSS, seguem os dois temas e rodam com zero JavaScript.`,
+    `${count} ícones de traço desenhados na mesma grade 24, entregues num único sprite SVG. Recebem a cor e a espessura do CSS, seguem os dois temas e rodam sem nenhum JavaScript.`,
   ),
   description: l(
     `${count} stroke icons for Tupik UI in one SVG sprite: currentColor, CSS stroke width, standalone SVG files and a typed JSON index.`,
@@ -44,7 +44,7 @@ export const uiIcons: PackageLanding = {
   docs: { label: l('Read the icon docs', 'Ler a documentação'), href: '/ui/docs/icons/' },
   facts: [
     { value: l(String(count), String(count)), label: l('icons on one grid', 'ícones na mesma grade') },
-    { value: l(String(categories), String(categories)), label: l('categories, from arrows to dev tools', 'categorias, de setas a desenvolvimento') },
+    { value: l(String(categories), String(categories)), label: l('categories, from arrows to dev tools', 'categorias, de setas a ferramentas de desenvolvimento') },
     { value: l('0 KB', '0 KB'), label: l('of JavaScript at runtime', 'de JavaScript no navegador') },
     { value: l('1', '1'), label: l('request for every icon on the site', 'requisição para todos os ícones do site') },
   ],
@@ -55,7 +55,7 @@ export const uiIcons: PackageLanding = {
       title: l('Search, resize, change the weight', 'Busque, mude o tamanho e a espessura'),
       lead: l(
         'Every tile below is the real sprite. The sliders only change CSS, the same two properties your stylesheet would set.',
-        'Cada quadrado abaixo é o sprite de verdade. Os controles só mudam CSS, as mesmas duas propriedades que o seu estilo definiria.',
+        'Cada ícone abaixo é do sprite de verdade. Os controles só mudam CSS, as mesmas duas propriedades que a sua folha de estilos definiria.',
       ),
     },
   },
@@ -70,10 +70,10 @@ export const uiIcons: PackageLanding = {
         id: 'sprite',
         icon: 'layers',
         wide: true,
-        title: l('One sprite, cached once', 'Um sprite, cacheado uma vez'),
+        title: l('One sprite, cached once', 'Um sprite, em cache'),
         text: l(
           'Every icon is a `<symbol>` in `sprite.svg`. Pages reference it with `<use>`, so the browser downloads the set once and every page after that pays nothing.',
-          'Cada ícone é um `<symbol>` no `sprite.svg`. As páginas apontam para ele com `<use>`, então o navegador baixa o conjunto uma vez e as páginas seguintes não pagam nada.',
+          'Cada ícone é um `<symbol>` no `sprite.svg`. As páginas apontam para ele com `<use>`, então o navegador baixa o conjunto uma vez e as páginas seguintes reaproveitam o arquivo sem custo.',
         ),
       },
       {
@@ -125,7 +125,7 @@ export const uiIcons: PackageLanding = {
       lead: l('The same three lines work in HTML, Preact, React or Astro.', 'As mesmas três linhas funcionam em HTML, Preact, React ou Astro.'),
     },
     points: [
-      l('`aria-hidden` icons next to text, `aria-label` on icon-only buttons.', 'Ícone `aria-hidden` ao lado de texto, `aria-label` em botão só com ícone.'),
+      l('`aria-hidden` icons next to text, `aria-label` on icon-only buttons.', 'Use `aria-hidden` em ícones ao lado de texto, e `aria-label` em botões só com ícone.'),
       l('`icon-sm`, `icon-lg` and `icon-xl` from `@tupik/ui`, or any size in `em`.', '`icon-sm`, `icon-lg` e `icon-xl` do `@tupik/ui`, ou qualquer tamanho em `em`.'),
       l('Serve the sprite from your own domain: no third-party request.', 'Sirva o sprite do seu domínio: nenhuma requisição a terceiros.'),
     ],
@@ -135,7 +135,7 @@ export const uiIcons: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Where the usual options cost you', 'Onde as opções comuns cobram'),
+      title: l('How the usual options compare', 'Como as opções comuns se comparam'),
     },
     columns: ['@tupik/ui-icons', 'Icon font', 'Icon components', 'Copied SVG files'],
     rows: [

@@ -24,7 +24,7 @@ export default defineFrameworkDocPage({
   slug: 'api',
   lead: l(
     `Public exports of the ${apiPackages.length} packages, taken from each package src/index.ts. Signatures are shortened; the source code is the reference.`,
-    `Exports públicos dos ${apiPackages.length} pacotes, tirados do src/index.ts de cada pacote. Assinaturas resumidas; o código-fonte é a referência.`,
+    `Exports públicos dos ${apiPackages.length} pacotes, extraídos do src/index.ts de cada pacote. Assinaturas resumidas; o código-fonte é a referência.`,
   ),
   children: (
     <>
@@ -46,7 +46,7 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Versão <code>{VERSION}</code>, publicada no npm; todos os pacotes a compartilham. <code>create-tupik</code> é
-            uma CLI (<code>pnpm create tupik</code>), listada com o seu comando. Outras linhas de comando:{' '}
+            uma CLI (<code>pnpm create tupik</code>), listada com o seu comando. Outros comandos:{' '}
             <code>tupik</code> e <code>tupik-contract</code> (<code>@tupik/openapi</code>, helpers em{' '}
             <code>@tupik/openapi/cli</code>), <code>tupik-fuzz</code> (<code>@tupik/testing</code>,{' '}
             <code>@tupik/testing/cli</code>) e <code>tupik-lint</code> (<code>@tupik/lint</code>). No Cloudflare

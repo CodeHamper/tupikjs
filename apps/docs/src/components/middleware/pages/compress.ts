@@ -27,7 +27,7 @@ export const compress: MiddlewareDoc = {
       TITLES.what,
       p(
         `<code>compress(options?: CompressOptions): MiddlewareHandler</code>. Compresses with the standard <code>CompressionStream</code> (gzip or deflate, negotiated from <code>accept-encoding</code> in server order) when <code>content-length</code> is at least <code>threshold</code> bytes (default 1024) or, without <code>content-length</code>, the type is textual (compressed as it streams, never buffered or measured) and <code>filter(ctx, response)</code>, when given, returns <code>true</code>. Sets <code>content-encoding</code> and <code>vary: accept-encoding</code> and removes <code>content-length</code>.`,
-        `<code>compress(options?: CompressOptions): MiddlewareHandler</code>. Comprime com o <code>CompressionStream</code> padrão (gzip ou deflate, negociado pelo <code>accept-encoding</code> na ordem do servidor) quando o body tem pelo menos <code>threshold</code> bytes (padrão 1024) pelo <code>content-length</code> ou, sem <code>content-length</code>, o tipo é textual (comprimido enquanto flui, sem buffer nem medição), e o <code>filter(ctx, response)</code>, quando informado, devolve <code>true</code>. Define <code>content-encoding</code> e <code>vary: accept-encoding</code> e remove <code>content-length</code>.`,
+        `<code>compress(options?: CompressOptions): MiddlewareHandler</code>. Comprime com o <code>CompressionStream</code> padrão (gzip ou deflate, negociado pelo <code>accept-encoding</code> na ordem do servidor) quando o body tem pelo menos <code>threshold</code> bytes (padrão 1024), medidos pelo <code>content-length</code>, ou, sem <code>content-length</code>, quando o tipo é textual (comprimido enquanto flui, sem buffer nem medição), e o <code>filter(ctx, response)</code>, se informado, devolve <code>true</code>. Define <code>content-encoding</code> e <code>vary: accept-encoding</code> e remove <code>content-length</code>.`,
       ),
     ),
     section(
@@ -63,7 +63,7 @@ export const compress: MiddlewareDoc = {
       TITLES.whenNot,
       p(
         'Do not compress tiny responses, already compressed payloads or long-lived streams. If a CDN or reverse proxy already compresses, adding it again only spends CPU without shrinking the transfer.',
-        'Não comprima respostas minúsculas, payloads já comprimidos ou streams de longa duração. Se um CDN ou proxy reverso já comprime, adicionar de novo só gasta CPU sem reduzir a transferência.',
+        'Não comprima respostas minúsculas, payloads já comprimidos ou streams de longa duração. Se um CDN ou proxy reverso já comprime, comprimir de novo só gasta CPU sem reduzir a transferência.',
       ),
     ),
   ],

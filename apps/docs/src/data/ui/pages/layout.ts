@@ -7,11 +7,11 @@ const box = (text: string): string =>
 
 /** Primitivas menores, em tabela: a classe e o uso, nos dois idiomas. */
 const OTHER_PRIMITIVES = [
-  { cls: 'with-sidebar', en: 'Sidebar of 15rem plus content from 1024px (`--sidebar`)', pt: 'Barra lateral de 15rem + conteúdo a partir de 1024px (`--sidebar`)' },
+  { cls: 'with-sidebar', en: 'Sidebar of 15rem plus content from 1024px (`--sidebar`)', pt: 'Barra lateral de 15rem e conteúdo a partir de 1024px (`--sidebar`)' },
   { cls: 'center', en: 'Centers a child on both axes', pt: 'Centraliza um filho nos dois eixos' },
   { cls: 'cover', en: 'Full-screen centered: login, 404, confirmation', pt: 'Tela cheia centralizada: login, 404, confirmação' },
   { cls: 'sticky-top', en: 'Sticks to the top when scrolling (`--top`)', pt: 'Gruda no topo ao rolar (`--top`)' },
-  { cls: 'frame', en: 'Media with a fixed ratio (`--ratio`), the image covers', pt: 'Mídia com proporção fixa (`--ratio`), imagem cobre' },
+  { cls: 'frame', en: 'Media with a fixed ratio (`--ratio`); the image covers the box', pt: 'Mídia com proporção fixa (`--ratio`); a imagem preenche o espaço' },
   { cls: 'reel', en: 'Horizontal carousel with snap, no JS (`--item`)', pt: 'Carrossel horizontal com encaixe, sem JS (`--item`)' },
 ] as const;
 
@@ -104,7 +104,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Items side by side that wrap onto the next line when they do not fit. Buttons, tags, metadata. `cluster-between` spreads them apart; `cluster-end` aligns them to the right.',
-            'Itens lado a lado que descem para a linha de baixo quando não cabem. Botões, tags, metadados. `cluster-between` espalha; `cluster-end` alinha à direita.',
+            'Itens lado a lado que descem para a linha de baixo quando não cabem. Botões, tags, metadados. `cluster-between` espalha os itens; `cluster-end` os alinha à direita.',
           ),
         },
         {
@@ -133,7 +133,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'As many columns as fit, with a minimum width of `--min` (default 16rem). No breakpoint needed: on a phone it becomes one column by itself. `grid-auto-sm` (11rem) and `grid-auto-lg` (20rem).',
-            'Quantas colunas couberem, com largura mínima `--min` (padrão 16rem). Não precisa de ponto de quebra: no celular vira uma coluna sozinho. `grid-auto-sm` (11rem) e `grid-auto-lg` (20rem).',
+            'Quantas colunas couberem, com largura mínima de `--min` (padrão 16rem). Não precisa de ponto de quebra: no celular vira uma coluna sozinho. `grid-auto-sm` (11rem) e `grid-auto-lg` (20rem).',
           ),
         },
         {
@@ -205,7 +205,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'When the number of columns matters (dashboards, prices, footers), use responsive utilities. Mobile first: the class without a prefix applies to all sizes, `md:` from 768px, `lg:` from 1024px.',
-            'Quando o número de colunas importa (painéis, preços, rodapé), use utilitários responsivos. Mobile primeiro: a classe sem prefixo vale para todos, `md:` a partir de 768px, `lg:` a partir de 1024px.',
+            'Quando o número de colunas importa (painéis, preços, rodapé), use utilitários responsivos. Mobile primeiro: a classe sem prefixo vale para todos os tamanhos; `md:` a partir de 768px e `lg:` a partir de 1024px.',
           ),
         },
         {
@@ -247,7 +247,7 @@ const page: UiDocPage = {
             `
             - Toda página: \`section\` > \`container\` > conteúdo. Não invente larguras.
             - Texto corrido nunca ocupa a largura toda de um container largo: use \`max-w-prose\`, \`container-narrow\` ou \`split\`.
-            - Alinhe à esquerda por padrão. Centralizado só em herói curto, cabeçalho de seção e chamada final.
+            - Alinhe à esquerda por padrão. Centralize só herói curto, cabeçalhos de seção e chamadas finais.
             - Mobile primeiro: escreva para uma coluna e adicione \`md:\` e \`lg:\`. Teste em 375px.
             - Prefira \`grid-auto\` a \`grid-cols-*\` para listas de cartões de tamanho igual.
             `,

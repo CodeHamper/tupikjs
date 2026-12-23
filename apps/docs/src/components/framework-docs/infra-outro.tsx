@@ -50,7 +50,7 @@ export function InfraOutroSections() {
                 clonar.
               </li>
               <li>
-                Entradas expiradas são removidas no acesso, não por timer; chaves que nunca mais são lidas ficam na
+                Entradas expiradas são removidas quando são acessadas, não por timer; chaves que nunca mais são lidas ficam na
                 memória até o <code>clear()</code>.
               </li>
               <li>

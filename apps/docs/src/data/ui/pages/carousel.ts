@@ -25,14 +25,14 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            The \`.carousel-track\` is a list that scrolls on its own: a finger, the wheel, or the arrow keys once it has the focus. \`ui.js\` wires the buttons with \`data-carousel-step\` and writes the count in \`.carousel-status\`.
+            The \`.carousel-track\` is a list with native scrolling: a finger, the wheel, or the arrow keys once it has the focus. \`ui.js\` wires the buttons with \`data-carousel-step\` and writes the count in \`.carousel-status\`.
 
             \`--slide\` is the width of each item (100% by default) and \`--gap\` the space between them. A value below the full width lets the next item peek in, which says there is more.
             `,
             `
-            A \`.carousel-track\` é uma lista que rola sozinha: com o dedo, com a roda ou com as setas quando tem o foco. O \`ui.js\` liga os botões com \`data-carousel-step\` e escreve a contagem no \`.carousel-status\`.
+            A \`.carousel-track\` é uma lista com rolagem nativa: o dedo, a roda ou as setas, quando ela tem o foco, fazem a faixa andar. O \`ui.js\` liga os botões com \`data-carousel-step\` e escreve a contagem no \`.carousel-status\`.
 
-            \`--slide\` é a largura de cada item (100% por padrão) e \`--gap\` o espaço entre eles. Um valor menor que a largura inteira deixa o próximo item aparecer na ponta, o que mostra que há mais.
+            \`--slide\` é a largura de cada item (100% por padrão) e \`--gap\` o espaço entre eles. Um valor menor que a largura inteira deixa uma parte do próximo item visível, o que indica que há mais conteúdo.
             `,
           ),
         },
@@ -79,7 +79,7 @@ const page: UiDocPage = {
             - Dê nome à \`<section>\` e à lista com \`aria-label\`, e a cada botão com o que ele move ("Próxima história").
             - Use para itens do mesmo tipo que a pessoa pode pular: fotos, histórias, produtos relacionados.
             - Não use para a mensagem principal da página nem para etapas. Para uma faixa sem botões, \`.reel\` basta.
-            - Dê \`alt\` às imagens e proporção fixa (\`.frame\`), para a altura não pular.
+            - Dê \`alt\` às imagens e proporção fixa (\`.frame\`), para a altura não oscilar.
             `,
           ),
         },

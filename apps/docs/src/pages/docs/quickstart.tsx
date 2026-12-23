@@ -59,8 +59,8 @@ console.log(await response.json()); // { ok: true }`;
 export default defineFrameworkDocPage({
   slug: 'quickstart',
   lead: l(
-    'A module declares routes, the app registers them and the driver delivers the response. No decorators, no reflection.',
-    'Um módulo declara rotas, o app as registra e o driver entrega a resposta. Sem decorators e sem reflexão.',
+    'A module declares routes, the app registers them and the driver delivers the response. There are no decorators and no reflection.',
+    'Um módulo declara rotas, o app as registra e o driver entrega a resposta. Não há decorators nem reflexão.',
   ),
   children: (
     <>
@@ -103,7 +103,7 @@ export default defineFrameworkDocPage({
           <>
             <code>createModule()</code> devolve um builder fluente; cada método HTTP recebe{' '}
             <code>{'{ access, handler }'}</code>. Toda rota declara <code>access</code>: não existe rota pública
-            implícita, então uma regra esquecida é erro de tipo e o <code>register</code> a recusa na subida.{' '}
+            implícita, então uma regra esquecida é erro de tipo e o <code>register</code> a recusa ao iniciar.{' '}
             <code>createApp().register(modulo)</code> compila as rotas no roteador Radix.
           </>
         }
@@ -154,9 +154,9 @@ export default defineFrameworkDocPage({
           <>
             <code>access</code> aceita <code>'public'</code>, <code>'authenticated'</code>, uma política{' '}
             <code>(ctx) =&gt; boolean</code> ou <code>{'{ auth, check, owner }'}</code>. Roda depois do middleware e
-            antes do handler: sem principal responde 401, política negada 403, e um <code>owner</code> que não é o
-            principal 404 (não revela que o registro existe). <code>ctx.principal</code> é tipado pela regra.{' '}
-            <code>defineErrors</code> declara os códigos de erro uma vez; a rota lista os que pode lançar e{' '}
+            antes do handler. Sem principal, a resposta é 401; se a política nega, 403; se o <code>owner</code> não é o
+            principal, 404, para não revelar que o registro existe. <code>ctx.principal</code> é tipado pela regra.{' '}
+            <code>defineErrors</code> declara os códigos de erro uma vez; a rota lista os erros que ela pode lançar e{' '}
             <code>ctx.fail(code)</code> responde <code>application/problem+json</code>. O{' '}
             <a href="/docs/security/">modelo de segurança</a> explica cada peça.
           </>
@@ -192,7 +192,7 @@ export default defineFrameworkDocPage({
             <a href={COURSE_URL} rel="noopener">
               Course: Intro to Tupik
             </a>{' '}
-            (Introdução ao Tupik).
+            .
           </>
         }
         pt={

@@ -20,12 +20,12 @@ export const homeHero = {
   title: l('The TypeScript web framework', 'O framework web TypeScript'),
   accent: l('that is secure by default.', 'seguro por padrão.'),
   lead: l(
-    'Tupik is an open-source toolkit for web apps in TypeScript: typed APIs with the access rules in the route, static and server-rendered sites, and a CSS design system. The core has zero dependencies and the same app runs on Node.js, Bun, Deno, Cloudflare Workers and Fastly.',
-    'Tupik é um conjunto open source para apps web em TypeScript: APIs tipadas com as regras de acesso na rota, sites estáticos e renderizados no servidor, e um sistema de design em CSS. O core tem zero dependências e o mesmo app roda em Node.js, Bun, Deno, Cloudflare Workers e Fastly.',
+    'Tupik is an open-source toolkit for web apps in TypeScript. It gives you typed APIs with the access rules declared in each route, static and server-rendered sites, and a CSS design system. The core has zero dependencies, and the same app runs on Node.js, Bun, Deno, Cloudflare Workers and Fastly.',
+    'Tupik é um conjunto open source para apps web em TypeScript. Ele oferece APIs tipadas, com as regras de acesso declaradas em cada rota, sites estáticos e renderizados no servidor, e um sistema de design em CSS. O core não tem dependências, e o mesmo app roda em Node.js, Bun, Deno, Cloudflare Workers e Fastly.',
   ),
   note: l(
-    'For teams that ship APIs and sites in TypeScript and want the rules checked by the compiler and by CI, whether people or AI agents write the code.',
-    'Para times que publicam APIs e sites em TypeScript e querem as regras conferidas pelo compilador e pelo CI, seja o código escrito por pessoas ou por agentes de IA.',
+    'For teams that ship APIs and sites in TypeScript and want the compiler and CI to check the rules, whether people or AI agents write the code.',
+    'Para equipes que publicam APIs e sites em TypeScript e querem que o compilador e o CI conferem as regras, seja o código escrito por pessoas ou por agentes de IA.',
   ),
   primary: { label: l('Get started', 'Começar'), href: '/docs/quickstart/' },
   secondary: { label: l('Read the docs', 'Ler a documentação'), href: '/docs/' },
@@ -114,10 +114,10 @@ export const homeBenefits: readonly Benefit[] = [
     id: 'secure',
     icon: 'lock',
     wide: true,
-    title: l('Secure by default, not by review', 'Seguro por padrão, não por revisão'),
+    title: l('Secure by default, checked at compile time', 'Seguro por padrão, conferido na compilação'),
     text: l(
-      'Every route declares who may call it, and a route without `access` does not compile. An owner rule answers 404 for the record of someone else, undeclared and `secret` fields are cut from the data a handler returns, and `pii` and `health` fields are masked in traces and flagged by the audit.',
-      'Toda rota declara quem pode chamá-la, e uma rota sem `access` não compila. A regra de dono responde 404 para o registro de outra pessoa, campos não declarados e `secret` saem dos dados que o handler devolve, e campos `pii` e `health` são mascarados nos traces e apontados pela auditoria.',
+      'Every route declares who may call it. A route without `access` does not compile. An owner rule answers 404 for a record that belongs to someone else. Undeclared fields and fields marked `secret` are removed from the data a handler returns, and `pii` and `health` fields are masked in traces and flagged by the audit.',
+      'Toda rota declara quem pode chamá-la. Uma rota sem `access` não compila. A regra de dono responde 404 para o registro de outra pessoa. Campos não declarados e os marcados como `secret` saem dos dados que o handler devolve, e os campos `pii` e `health` são mascarados nos traces e apontados pela auditoria.',
     ),
     href: '/docs/security/',
     links: [
@@ -131,8 +131,8 @@ export const homeBenefits: readonly Benefit[] = [
     icon: 'code',
     title: l('Typed from the route to the client', 'Tipado da rota ao cliente'),
     text: l(
-      'One schema validates the input, shapes the response, types the RPC client and writes the OpenAPI 3.1 document. Any Standard Schema v1 library works, Zod and Valibot included.',
-      'Um schema valida a entrada, corta a resposta, tipa o cliente RPC e escreve o documento OpenAPI 3.1. Qualquer biblioteca Standard Schema v1 serve, Zod e Valibot incluídas.',
+      'One schema validates the input, shapes the response, types the RPC client and generates the OpenAPI 3.1 document. Any Standard Schema v1 library works, including Zod and Valibot.',
+      'Um schema valida a entrada, dá forma à resposta, tipa o cliente RPC e gera o documento OpenAPI 3.1. Qualquer biblioteca Standard Schema v1 funciona, incluindo Zod e Valibot.',
     ),
     href: '/docs/schema/',
     links: [
@@ -145,8 +145,8 @@ export const homeBenefits: readonly Benefit[] = [
     icon: 'package',
     title: l('Zero dependencies in the core', 'Zero dependências no core'),
     text: l(
-      '`@tupik/core` has no runtime dependency, no decorators and no reflection: native ESM that stays under a size limit in CI. Install only the packages you use.',
-      'O `@tupik/core` não tem dependência de runtime, decorators nem reflexão: ESM nativo que fica abaixo de um limite de tamanho no CI. Instale só os pacotes que usar.',
+      '`@tupik/core` has no runtime dependencies, no decorators and no reflection. It is native ESM and stays under a size limit in CI. Install only the packages you use.',
+      'O `@tupik/core` não tem dependências de runtime, decorators nem reflexão. É ESM nativo e fica abaixo de um limite de tamanho no CI. Instale só os pacotes que usar.',
     ),
     href: '/packages/core/',
   },
@@ -163,10 +163,10 @@ export const homeBenefits: readonly Benefit[] = [
   {
     id: 'fast',
     icon: 'zap',
-    title: l('Measured, not promised', 'Medido, não prometido'),
+    title: l('Benchmarks you can rerun', 'Benchmarks que você pode rodar de novo'),
     text: l(
-      'A Radix Tree router with a latency limit in CI, and benchmarks that come with the command, the machine and the date. Run them and compare.',
-      'Um roteador Radix Tree com limite de latência no CI, e benchmarks que vêm com o comando, a máquina e a data. Rode e compare.',
+      'The Radix Tree router has a latency limit in CI. Each benchmark comes with its command, the machine and the date. Run them and compare.',
+      'O roteador Radix Tree tem um limite de latência no CI. Cada benchmark vem com o comando, a máquina e a data. Rode e compare.',
     ),
     href: '/benchmarks/',
   },
@@ -186,8 +186,8 @@ export const homeBenefits: readonly Benefit[] = [
     wide: true,
     title: l('Ready for AI agents', 'Pronto para agentes de IA'),
     text: l(
-      'New projects come with AGENTS.md, every guide ships as Markdown and llms.txt, and `@tupik/mcp` turns the routes you choose into MCP tools under the same access rules, with no personal data by default. The rules hold even when an agent writes the handler.',
-      'Projetos novos vêm com AGENTS.md, todo guia sai em Markdown e llms.txt, e o `@tupik/mcp` transforma as rotas que você escolher em ferramentas MCP com as mesmas regras de acesso, sem dado pessoal por padrão. As regras valem mesmo quando um agente escreve o handler.',
+      'New projects include an AGENTS.md. Every guide is published as Markdown and in llms.txt. `@tupik/mcp` turns the routes you choose into MCP tools, under the same access rules and with no personal data by default. The rules still hold when an agent writes the handler.',
+      'Projetos novos incluem um AGENTS.md. Todo guia é publicado em Markdown e no llms.txt. O `@tupik/mcp` transforma as rotas que você escolher em ferramentas MCP, com as mesmas regras de acesso e sem dados pessoais por padrão. As regras continuam valendo quando um agente escreve o handler.',
     ),
     href: '/docs/mcp/',
     links: [
@@ -202,8 +202,8 @@ export const routeShowcase = {
     eyebrow: l('The route is the contract', 'A rota é o contrato'),
     title: l('Access, validation and errors in one place.', 'Acesso, validação e erros num lugar só.'),
     lead: l(
-      'No decorators and no reflection: a route is a plain object the compiler can check.',
-      'Sem decorators e sem reflexão: uma rota é um objeto simples que o compilador confere.',
+      'There are no decorators and no reflection. A route is a plain object that the compiler can check.',
+      'Não há decorators nem reflexão. Uma rota é um objeto simples, que o compilador pode conferir.',
     ),
   } satisfies Heading,
   more: { label: l('See the security model', 'Ver o modelo de segurança'), href: '/docs/security/' },
@@ -235,8 +235,8 @@ export const clientShowcase = {
   } satisfies Heading,
   points: [
     l('Paths, params, body and response are inferred from the registered routes.', 'Caminhos, params, body e resposta são inferidos das rotas registradas.'),
-    l('Errors arrive as typed codes in RFC 9457 `problem+json`, not as strings to parse.', 'Erros chegam como códigos tipados em `problem+json` (RFC 9457), não como texto para interpretar.'),
-    l('The same routes write the OpenAPI 3.1 document, and CI fails on a breaking change.', 'As mesmas rotas escrevem o documento OpenAPI 3.1, e o CI falha numa mudança que quebra o contrato.'),
+    l('Errors arrive as typed codes in RFC 9457 `problem+json`, so you do not parse strings.', 'Os erros chegam como códigos tipados em `problem+json` (RFC 9457), sem texto para interpretar.'),
+    l('The same routes generate the OpenAPI 3.1 document, and CI fails on a breaking change.', 'As mesmas rotas geram o documento OpenAPI 3.1, e o CI falha quando uma mudança quebra o contrato.'),
   ],
   more: { label: l('Read the client guide', 'Ler o guia do cliente'), href: '/docs/client/' },
 } as const;
@@ -257,7 +257,7 @@ export const ecosystemHeading: Heading = {
   title: l('Everything around the route, already built.', 'Tudo em volta da rota, já pronto.'),
   lead: l(
     `${PACKAGE_COUNT} packages on one release line. Add the client, the docs, the middleware and the tests when the app needs them.`,
-    `${PACKAGE_COUNT} pacotes numa linha de versões. Some o cliente, a documentação, os middlewares e os testes quando o app precisar.`,
+    `${PACKAGE_COUNT} pacotes numa linha de versões. Adicione o cliente, a documentação, os middlewares e os testes quando o app precisar.`,
   ),
 };
 
@@ -280,8 +280,8 @@ export const startHeading: Heading = {
   eyebrow: l('Get started', 'Comece agora'),
   title: l('Running in three steps.', 'Rodando em três passos.'),
   lead: l(
-    'Node.js 22.12 or newer and TypeScript. The generator only writes files; you run the install.',
-    'Node.js 22.12 ou mais novo e TypeScript. O gerador só escreve arquivos; quem roda o install é você.',
+    'You need Node.js 22.12 or newer and TypeScript. The generator only writes files. You run the install yourself.',
+    'Você precisa de Node.js 22.12 ou mais novo, e de TypeScript. O gerador só escreve arquivos. Quem roda o install é você.',
   ),
 };
 
@@ -300,8 +300,8 @@ export const startSteps: readonly StartStep[] = [
     id: 'run',
     name: l('Install and run', 'Instale e rode'),
     body: l(
-      'The dev server starts with a public route and one behind login.',
-      'O servidor de desenvolvimento sobe com uma rota pública e uma atrás de login.',
+      'The dev server starts with one public route and one behind login.',
+      'O servidor de desenvolvimento sobe com uma rota pública e outra protegida por login.',
     ),
     code: 'cd my-api && pnpm install && pnpm dev',
     label: 'terminal',
@@ -310,8 +310,8 @@ export const startSteps: readonly StartStep[] = [
     id: 'route',
     name: l('Declare your route', 'Declare a sua rota'),
     body: l(
-      '`access` is required, and `ctx.principal` is typed by it.',
-      '`access` é obrigatório, e o `ctx.principal` é tipado por ele.',
+      '`access` is required, and it sets the type of `ctx.principal`.',
+      '`access` é obrigatório, e é ele que define o tipo de `ctx.principal`.',
     ),
     code: `const me = createModule('/me').get('/', {
   access: 'authenticated',
@@ -375,8 +375,8 @@ export const migrationHeading: Heading = {
   eyebrow: l('Migration', 'Migração'),
   title: l('Move one route at a time.', 'Migre uma rota de cada vez.'),
   lead: l(
-    'You do not have to rewrite the app to try Tupik. The guide says what maps directly, what needs a recipe and what is not a fit yet.',
-    'Não é preciso reescrever o app para testar o Tupik. O guia diz o que tem equivalente direto, o que pede uma receita e o que ainda não serve.',
+    'You do not need to rewrite the app to try Tupik. The guide covers what maps directly, what needs a recipe, and what is not a fit yet.',
+    'Você não precisa reescrever o app para testar o Tupik. O guia mostra o que tem equivalente direto, o que pede uma receita e o que ainda não serve.',
   ),
 };
 
@@ -386,7 +386,7 @@ export const migrationPaths: readonly CatalogItem[] = [
     badge: same('Tupik Pages'),
     text: l(
       'File routes, content collections and Markdown map directly. The command writes the Pages starter and a `MIGRATION.md` checklist; it does not convert your files.',
-      'Rotas por arquivo, content collections e Markdown têm equivalente direto. O comando grava o starter do Pages e um checklist `MIGRATION.md`; ele não converte os seus arquivos.',
+      'Rotas por arquivo, content collections e Markdown têm equivalente direto. O comando gera o starter do Pages e um checklist em `MIGRATION.md`. Ele não converte os seus arquivos.',
     ),
     href: '/docs/migration/',
     code: 'npx create-tupik my-site --from astro',
@@ -396,7 +396,7 @@ export const migrationPaths: readonly CatalogItem[] = [
     badge: same('Tupik Pages'),
     text: l(
       'Content sites and server-rendered pages move to `definePage`, one route family at a time. Apps built on React Server Components or a client-side router are not a fit yet.',
-      'Sites de conteúdo e páginas renderizadas no servidor vão para o `definePage`, uma família de rotas por vez. Apps feitos sobre React Server Components ou roteador no cliente ainda não servem.',
+      'Sites de conteúdo e páginas renderizadas no servidor migram para o `definePage`, uma família de rotas por vez. Apps construídos com React Server Components ou com um roteador no cliente ainda não se encaixam.',
     ),
     href: '/docs/migration/',
     code: "definePage({ access: 'public', component })",
@@ -405,8 +405,8 @@ export const migrationPaths: readonly CatalogItem[] = [
     name: 'Hono',
     badge: same('@tupik/hono'),
     text: l(
-      'Mount a Tupik app inside the Hono app you already run and move one route at a time, keeping every URL.',
-      'Monte um app Tupik dentro do app Hono que já está no ar e leve uma rota de cada vez, mantendo toda URL.',
+      'Mount a Tupik app inside the Hono app you already run, and move one route at a time. Every URL stays the same.',
+      'Monte um app Tupik dentro do app Hono que já está no ar e migre uma rota por vez. Todas as URLs continuam iguais.',
     ),
     href: '/docs/hono/',
     code: 'pnpm add @tupik/hono',
@@ -433,8 +433,8 @@ export const faqs: readonly Faq[] = [
     id: 'what',
     question: l('What is Tupik?', 'O que é o Tupik?'),
     answer: l(
-      'Tupik is an open-source family of TypeScript packages for web apps: the Tupik framework for APIs, Tupik Pages for static and server-rendered sites, and Tupik UI for the interface. The name joins Tupã, thunder in Tupi-Guarani, and quick.',
-      'O Tupik é uma família open source de pacotes TypeScript para apps web: o Tupik framework para APIs, o Tupik Pages para sites estáticos e renderizados no servidor, e o Tupik UI para a interface. O nome junta Tupã, trovão em Tupi-Guarani, e quick.',
+      'Tupik is an open-source family of TypeScript packages for web apps. It includes the Tupik framework for APIs, Tupik Pages for static and server-rendered sites, and Tupik UI for the interface. The name joins Tupã, thunder in Tupi-Guarani, and quick.',
+      'O Tupik é uma família open source de pacotes TypeScript para apps web. Ela inclui o Tupik framework para APIs, o Tupik Pages para sites estáticos e renderizados no servidor, e o Tupik UI para a interface. O nome junta Tupã, trovão em Tupi-Guarani, e quick.',
     ),
     link: { label: l('Meet the framework', 'Conhecer o framework'), href: '/framework/' },
   },
@@ -442,8 +442,8 @@ export const faqs: readonly Faq[] = [
     id: 'stable',
     question: l('Is it ready for production?', 'Está pronto para produção?'),
     answer: l(
-      'The framework packages are on 1.x and follow semver: no breaking change inside the major, and security fixes land in the latest minor. Tupik Pages and Tupik UI are still on 0.x, where a minor may break and a patch never does.',
-      'Os pacotes do framework estão na 1.x e seguem semver: nenhuma quebra dentro da major, e as correções de segurança saem no minor mais recente. O Tupik Pages e o Tupik UI ainda estão na 0.x, em que um minor pode quebrar e um patch nunca quebra.',
+      'The framework packages are on 1.x and follow semver. There are no breaking changes within a major, and security fixes go into the latest minor. Tupik Pages and Tupik UI are still on 0.x, where a minor may break and a patch never does.',
+      'Os pacotes do framework estão na 1.x e seguem o semver. Não há quebras dentro de uma major, e as correções de segurança entram no minor mais recente. O Tupik Pages e o Tupik UI ainda estão na 0.x: nesse caso, um minor pode quebrar, mas um patch nunca quebra.',
     ),
     link: { label: l('Support and stability', 'Suporte e estabilidade'), href: '/docs/support/' },
   },
@@ -451,8 +451,8 @@ export const faqs: readonly Faq[] = [
     id: 'runtimes',
     question: l('Where does it run?', 'Onde ele roda?'),
     answer: l(
-      'Node.js 22.12 or newer, Bun and Cloudflare Workers are supported and tested in CI on every push. Deno and Fastly Compute are compatible and checked by a smoke script run by hand. There is also an adapter for uWebSockets.js.',
-      'Node.js 22.12 ou mais novo, Bun e Cloudflare Workers são suportados e testados no CI a cada push. Deno e Fastly Compute são compatíveis e conferidos por um script de smoke rodado à mão. Também há um adaptador para o uWebSockets.js.',
+      'Node.js 22.12 or newer, Bun and Cloudflare Workers are supported and tested in CI on every push. Deno and Fastly Compute are compatible, but their smoke scripts are run by hand, outside CI. There is also an adapter for uWebSockets.js.',
+      'Node.js 22.12 ou mais novo, Bun e Cloudflare Workers têm suporte e são testados no CI a cada push. Deno e Fastly Compute são compatíveis, mas os scripts de smoke deles são rodados à mão, fora do CI. Também há um adaptador para o uWebSockets.js.',
     ),
     link: { label: l('See the runtimes', 'Ver os runtimes'), href: '/framework/#runtimes' },
   },
@@ -461,7 +461,7 @@ export const faqs: readonly Faq[] = [
     question: l('Do I need all three products?', 'Preciso dos três produtos?'),
     answer: l(
       'No. Each package installs on its own. Use only the framework for an API, only Tupik UI as a CSS file in any stack, or Tupik Pages when you want pages on top of the same routes.',
-      'Não. Cada pacote instala sozinho. Use só o framework numa API, só o Tupik UI como um arquivo CSS em qualquer stack, ou o Tupik Pages quando quiser páginas em cima das mesmas rotas.',
+      'Não. Cada pacote instala sozinho. Use só o framework numa API, só o Tupik UI como arquivo CSS em qualquer stack, ou o Tupik Pages quando quiser páginas sobre as mesmas rotas.',
     ),
     link: { label: l('Browse the packages', 'Ver os pacotes'), href: '/packages/' },
   },
@@ -469,8 +469,8 @@ export const faqs: readonly Faq[] = [
     id: 'validation',
     question: l('Which validation library does it use?', 'Qual biblioteca de validação ele usa?'),
     answer: l(
-      'Any library that implements Standard Schema v1. The builders of @tupik/schema ship with the framework, Zod and Valibot work as they are, and there are adapters for Ajv, TypeBox and typia.',
-      'Qualquer biblioteca que implemente o Standard Schema v1. Os builders do @tupik/schema vêm com o framework, Zod e Valibot funcionam como estão, e há adaptadores para Ajv, TypeBox e typia.',
+      'Any library that implements Standard Schema v1 works. The builders in @tupik/schema ship with the framework. Zod and Valibot work as they are, and there are adapters for Ajv, TypeBox and typia.',
+      'Funciona qualquer biblioteca que implemente o Standard Schema v1. Os builders do @tupik/schema vêm com o framework. Zod e Valibot funcionam sem mudanças, e há adaptadores para Ajv, TypeBox e typia.',
     ),
     link: { label: l('Schema and validation', 'Schema e validação'), href: '/docs/schema/' },
   },
@@ -478,15 +478,15 @@ export const faqs: readonly Faq[] = [
     id: 'license',
     question: l('How much does it cost?', 'Quanto custa?'),
     answer: l(
-      'Nothing. Every package is MIT licensed, the source is on GitHub and the packages are on npm.',
-      'Nada. Todo pacote tem licença MIT, o código está no GitHub e os pacotes estão no npm.',
+      'Nothing. Every package is MIT licensed. The source is on GitHub, and the packages are on npm.',
+      'Nada. Todo pacote tem licença MIT. O código está no GitHub, e os pacotes, no npm.',
     ),
     link: { label: l('Source on GitHub', 'Código no GitHub'), href: REPO_URL },
   },
 ];
 
 export const homeCta = {
-  title: l('Start with one. Add the others when you need them.', 'Comece com um. Some os outros quando precisar.'),
+  title: l('Start with one. Add the others when you need them.', 'Comece com um. Adicione os outros quando precisar.'),
   lead: l(
     'A new project comes with the rules, the checks and the files your agent reads.',
     'Um projeto novo já vem com as regras, as checagens e os arquivos que o seu agente lê.',

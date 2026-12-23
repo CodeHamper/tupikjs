@@ -12,7 +12,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'prose',
     name: l('Long text', 'Texto longo'),
-    text: l('One wrapper gives headings, lists and quotes a reading measure and comfortable spacing.', 'Um invólucro dá a títulos, listas e citações medida e espaçamento confortáveis para ler.'),
+    text: l('One wrapper gives headings, lists and quotes a reading measure and comfortable spacing.', 'Um invólucro dá a títulos, listas e citações uma medida de linha e um espaçamento confortável para leitura.'),
     covers: ['prose'],
     section: 'prose',
     size: 'wide',
@@ -88,7 +88,7 @@ sendReminder({ channel: 'email', daysBefore: days });</code></pre>
   {
     id: 'icon',
     name: l('Icons', 'Ícones'),
-    text: l('Stroke icons follow the text color and size; alone in a button, the button gets the name.', 'Ícones de traço seguem a cor e o tamanho do texto; sozinhos num botão, o botão recebe o nome.'),
+    text: l('Stroke icons follow the text color and size; alone in a button, the button gets the name.', 'Ícones de traço seguem a cor e o tamanho do texto; sem texto ao lado, o nome vai para o botão.'),
     covers: ['icon'],
     section: 'icons',
     layout: 'block',
@@ -116,7 +116,7 @@ sendReminder({ channel: 'email', daysBefore: days });</code></pre>
   {
     id: 'quote',
     name: l('Highlighted quote', 'Citação de destaque'),
-    text: l('A testimonial with the author credited by name and company.', 'Um depoimento com o autor creditado pelo nome e pela empresa.'),
+    text: l('A testimonial with the author credited by name and company.', 'Um depoimento que cita o autor pelo nome e pela empresa.'),
     covers: ['quote'],
     section: 'quote',
     layout: 'block',

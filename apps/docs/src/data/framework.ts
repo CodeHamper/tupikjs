@@ -64,8 +64,8 @@ export const pillars: readonly Benefit[] = [
     wide: true,
     title: l('Access is mandatory', 'Acesso é obrigatório'),
     text: l(
-      "Every route declares `access`: `'public'`, `'authenticated'`, a policy or an owner rule. A route without it does not compile and the app does not start. An owner check answers 404 for someone else's record, so a forgotten authorization (BOLA) is not a silent bug.",
-      "Toda rota declara `access`: `'public'`, `'authenticated'`, uma política ou uma regra de dono. Rota sem regra não compila e o app não sobe. A checagem de dono responde 404 para o registro de outra pessoa, então uma autorização esquecida (BOLA) não vira bug silencioso.",
+      "Every route declares `access`: `'public'`, `'authenticated'`, a policy or an owner rule. A route without it does not compile, and the app does not start. An owner check answers 404 for someone else's record, so a forgotten authorization (BOLA) is not a silent bug.",
+      "Toda rota declara `access`: `'public'`, `'authenticated'`, uma política ou uma regra de dono. Uma rota sem essa declaração não compila, e o app não sobe. A checagem de dono responde 404 para o registro de outra pessoa, então uma autorização esquecida (BOLA) não vira bug silencioso.",
     ),
     links: [{ href: '/docs/security/', label: l('Security model', 'Modelo de segurança') }],
   },
@@ -74,8 +74,8 @@ export const pillars: readonly Benefit[] = [
     icon: 'shield-check',
     title: l('Data has a class', 'Dado tem classe'),
     text: l(
-      '`classify` marks fields as `pii`, `health` or `secret`. Undeclared fields and `secret` fields are cut from what a handler returns or passes to `ctx.json`, and tracing, MCP tools, OpenAPI and the audit read the same marks.',
-      '`classify` marca campos como `pii`, `health` ou `secret`. Campos não declarados e campos `secret` são cortados do que o handler devolve ou passa ao `ctx.json`, e tracing, ferramentas MCP, OpenAPI e a auditoria leem as mesmas marcas.',
+      '`classify` marks fields as `pii`, `health` or `secret`. Undeclared fields and `secret` fields are removed from what a handler returns or passes to `ctx.json`. Tracing, MCP tools, OpenAPI and the audit all read the same marks.',
+      '`classify` marca campos como `pii`, `health` ou `secret`. Campos não declarados e campos `secret` são removidos do que o handler devolve ou passa ao `ctx.json`. O tracing, as ferramentas MCP, o OpenAPI e a auditoria leem as mesmas marcas.',
     ),
     links: [{ href: '/docs/security/', label: l('Data classes', 'Classes de dado') }],
   },
@@ -85,7 +85,7 @@ export const pillars: readonly Benefit[] = [
     title: l('CI checks what review misses', 'O CI confere o que a revisão deixa passar'),
     text: l(
       '`tupik audit` flags public routes with personal data and ids without an owner rule. `tupik fuzz` sends hostile input and ids of other users. `tupik-lint` reads the handlers for injection, unscoped lookups, raw rows and secrets in code.',
-      'O `tupik audit` aponta rota pública com dado pessoal e id sem regra de dono. O `tupik fuzz` manda entrada hostil e ids de outros usuários. O `tupik-lint` procura nos handlers por injeção, consulta sem dono, linha crua e segredo no código.',
+      'O `tupik audit` aponta rotas públicas com dado pessoal e ids sem regra de dono. O `tupik fuzz` envia entradas hostis e ids de outros usuários. O `tupik-lint` procura nos handlers injeção, consultas sem escopo de dono, linhas cruas e segredos no código.',
     ),
     links: [
       { href: '/docs/audit/', label: l('tupik audit', 'tupik audit') },
@@ -99,8 +99,8 @@ export const pillars: readonly Benefit[] = [
     wide: true,
     title: l('LGPD and GDPR from the code', 'LGPD e GDPR a partir do código'),
     text: l(
-      '`tupik data-map` lists which route receives and returns which personal data. `defineSubjectRequests` adds the export and erase routes for data subject requests, behind a login.',
-      'O `tupik data-map` lista que rota recebe e devolve que dado pessoal. O `defineSubjectRequests` cria as rotas de exportar e apagar dos pedidos do titular, atrás de login.',
+      '`tupik data-map` lists which routes receive and return which personal data. `defineSubjectRequests` adds the export and erase routes for data subject requests. They sit behind a login.',
+      'O `tupik data-map` lista quais rotas recebem e devolvem quais dados pessoais. O `defineSubjectRequests` cria as rotas para exportar e apagar os dados nos pedidos do titular, protegidas por login.',
     ),
     links: [{ href: '/docs/data-map/', label: l('Personal data map', 'Mapa de dados pessoais') }],
   },
@@ -108,10 +108,10 @@ export const pillars: readonly Benefit[] = [
 
 /** Pontos ao lado do exemplo de código da home. */
 export const showcasePoints: readonly Localized[] = [
-  l("`access` is part of the route. Remove it and `tsc` fails; `register` also throws at startup.", '`access` faz parte da rota. Tire e o `tsc` falha; o `register` também lança erro na subida.'),
+  l("`access` is part of the route. Remove it and `tsc` fails; `register` also throws at startup.", '`access` faz parte da rota. Se você tirar, o `tsc` falha; o `register` também lança um erro na inicialização.'),
   l("`owner` returns the record's owner id. Another user gets 404, not the note.", '`owner` devolve o id do dono do registro. Outro usuário recebe 404, não a nota.'),
   l('`classify` marks `diagnosis` as `health`. Undeclared fields are cut from the response.', '`classify` marca `diagnosis` como `health`. Campos não declarados saem da resposta.'),
-  l("`defineErrors` declares codes once; `ctx.fail('NOTE_LOCKED')` answers `problem+json` and the client gets the code typed.", "`defineErrors` declara os códigos uma vez; `ctx.fail('NOTE_LOCKED')` responde `problem+json` e o cliente recebe o código tipado."),
+  l("`defineErrors` declares the codes once. `ctx.fail('NOTE_LOCKED')` answers with `problem+json`, and the client gets the code typed.", "`defineErrors` declara os códigos uma vez. `ctx.fail('NOTE_LOCKED')` responde com `problem+json`, e o cliente recebe o código tipado."),
 ];
 
 /** Exemplo da home, conferido com tsc (strict, noUncheckedIndexedAccess) contra packages/core/src. */
@@ -155,7 +155,7 @@ export const runtimes: readonly CatalogItem[] = [
     badge: l('@tupik/node', '@tupik/node'),
     code: 'serve(app, { port, workers })',
     href: '/docs/node/',
-    text: l('Verified on Node.js 22.12+ and 24: `node:http` with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24: `node:http` com backpressure, limite de corpo e workers de cluster opcionais.'),
+    text: l('Verified on Node.js 22.12+ and 24. It uses `node:http`, with backpressure, a body limit and optional cluster workers.', 'Verificado no Node.js 22.12+ e 24. Usa `node:http`, com backpressure, limite de corpo e workers de cluster opcionais.'),
   },
   {
     name: 'Bun',
@@ -215,7 +215,7 @@ export const packages: readonly CatalogItem[] = [
   pkg('@tupik/openapi', l('OpenAPI 3.1, contract check, tupik audit and tupik data-map', 'OpenAPI 3.1, checagem de contrato, tupik audit e tupik data-map')),
   pkg('@tupik/middleware', l('29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing and more', '29 middlewares: session, csrf, tenant, rateLimit, jwt, webhookSignature, idempotency, edgeCache, tracing e outros')),
   pkg('@tupik/infra', l('Storage, JSON logger with redaction, trace helpers', 'Storage, logger JSON com redação, helpers de trace')),
-  pkg('@tupik/env', l('Env vars, secrets and bindings validated at startup', 'Variáveis, segredos e bindings validados na subida')),
+  pkg('@tupik/env', l('Env vars, secrets and bindings validated at startup', 'Variáveis, segredos e bindings validados na inicialização')),
   pkg('@tupik/password', l('Argon2id in WebAssembly for Workers, Node.js and Bun', 'Argon2id em WebAssembly para Workers, Node.js e Bun')),
   pkg('@tupik/lint', l('tupik-lint: security lint of handlers on the Oxc parser', 'tupik-lint: lint de segurança dos handlers com o parser Oxc')),
   pkg('@tupik/mcp', l('MCP server from your routes, same access rules', 'Servidor MCP a partir das rotas, mesmas regras de acesso')),
@@ -237,8 +237,8 @@ export const stages: readonly Step[] = [
     id: 'access',
     name: l('Authorize', 'Autorizar'),
     body: l(
-      '`authenticate` finds the principal, then `check` and `owner` run: 401, 403 or 404 before the handler.',
-      '`authenticate` acha o principal, depois rodam `check` e `owner`: 401, 403 ou 404 antes do handler.',
+      '`authenticate` finds the principal. Then `check` and `owner` run, and they can answer 401, 403 or 404 before the handler.',
+      '`authenticate` identifica o principal. Depois, `check` e `owner` rodam e podem responder 401, 403 ou 404, antes do handler.',
     ),
   },
   {
@@ -246,15 +246,15 @@ export const stages: readonly Step[] = [
     name: l('Handle', 'Tratar'),
     body: l(
       'The handler gets typed input and `ctx.principal`. Declared errors go out with `ctx.fail(code)`.',
-      'O handler recebe entrada tipada e `ctx.principal`. Erros declarados saem com `ctx.fail(code)`.',
+      'O handler recebe entrada tipada e `ctx.principal`. Os erros declarados são enviados com `ctx.fail(code)`.',
     ),
   },
   {
     id: 'response',
-    name: l('Shape', 'Cortar'),
+    name: l('Shape', 'Moldar'),
     body: l(
-      'The response schema cuts undeclared fields and removes secret ones. The same schema types the client and OpenAPI.',
-      'O schema de resposta corta campos não declarados e remove os campos secret. O mesmo schema tipa o cliente e o OpenAPI.',
+      'The response schema removes undeclared fields and secret ones. The same schema types the client and OpenAPI.',
+      'O schema de resposta remove os campos não declarados e os campos secret. O mesmo schema tipa o cliente e gera o OpenAPI.',
     ),
   },
 ];

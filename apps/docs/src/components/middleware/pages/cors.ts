@@ -47,11 +47,11 @@ export const cors: MiddlewareDoc = {
         l('cors options', 'opções do cors'),
         [l('Option', 'Opção'), l('Type', 'Tipo'), l('Default / behavior', 'Padrão / comportamento')],
         [
-          [c('origin'), c('CorsOrigin'), l("'*' (never reflects). string, list or predicate reflect the Origin and add vary: origin.", "'*' (nunca reflete). string, lista ou predicado refletem o Origin e adicionam vary: origin.")],
+          [c('origin'), c('CorsOrigin'), l("'*' (never reflects). string, list or predicate reflect the Origin and add vary: origin.", "'*' (nunca reflete). Uma string, uma lista ou um predicado refletem o Origin e adicionam vary: origin.")],
           [c('methods'), c('readonly string[]'), l('GET,HEAD,PUT,PATCH,POST,DELETE (preflight only).', 'GET,HEAD,PUT,PATCH,POST,DELETE (só no preflight).')],
           [c('allowedHeaders'), c('readonly string[]'), l('Echoes access-control-request-headers when omitted.', 'Ecoa access-control-request-headers quando omitido.')],
           [c('exposedHeaders'), c('readonly string[]'), l('access-control-expose-headers on actual responses.', 'access-control-expose-headers nas respostas reais.')],
-          [c('credentials'), c('boolean'), l('Sends access-control-allow-credentials: true. Requires an explicit origin (throws with \'*\').', 'Envia access-control-allow-credentials: true. Exige origin explícito (lança com \'*\').')],
+          [c('credentials'), c('boolean'), l('Sends access-control-allow-credentials: true. Requires an explicit origin (throws with \'*\').', 'Envia access-control-allow-credentials: true. Exige um origin explícito (com \'*\', lança um erro).')],
           [c('allowNullOrigin'), c('boolean'), l('false: Origin null is never reflected.', 'false: Origin null nunca é refletido.')],
           [c('maxAge'), c('number'), l('Preflight access-control-max-age, in seconds.', 'access-control-max-age do preflight, em segundos.')],
         ],
@@ -65,7 +65,7 @@ export const cors: MiddlewareDoc = {
       TITLES.errors,
       list(
         l('With <code>module.use(cors())</code>, a preflight needs a matched OPTIONS route; without one the engine answers before cors runs. <code>app.use(cors())</code> has no such limit.', 'Com <code>module.use(cors())</code>, um preflight precisa de uma rota OPTIONS casada; sem ela o engine responde antes de o cors rodar. <code>app.use(cors())</code> não tem esse limite.'),
-        l('<code>origin: \'*\'</code> never reflects the request origin; combined with <code>credentials: true</code> it throws at creation.', '<code>origin: \'*\'</code> nunca reflete a origem da requisição; com <code>credentials: true</code> lança na criação.'),
+        l('<code>origin: \'*\'</code> never reflects the request origin; combined with <code>credentials: true</code> it throws at creation.', '<code>origin: \'*\'</code> nunca reflete a origem da requisição; com <code>credentials: true</code> faz a criação lançar um erro.'),
         l('The opaque <code>Origin: null</code> is never reflected unless <code>allowNullOrigin: true</code>, even by a predicate that accepts everything.', 'O <code>Origin: null</code> opaco nunca é refletido sem <code>allowNullOrigin: true</code>, nem por um predicado que aceita tudo.'),
         l('Headers do not reach engine-generated 404, 413 or validation errors; add them in <code>onError</code>/<code>onSend</code>.', 'Os headers não chegam a 404, 413 ou erros de validação gerados pelo engine; adicione-os em <code>onError</code>/<code>onSend</code>.'),
       ),

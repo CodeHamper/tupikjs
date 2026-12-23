@@ -18,7 +18,7 @@ const effects: readonly PointerEffect[] = [
     title: l('Spotlight', 'Holofote'),
     text: l(
       'Add `.motion-spotlight` to a card or panel. A soft light follows the pointer, under the content. `--motion-spotlight-color` sets the color, `--motion-spotlight-size` the radius (default `22rem`) and `--motion-spotlight-strength` the intensity (default `14%`). The second card below is stronger.',
-      'Adicione `.motion-spotlight` a um card ou painel. Uma luz suave segue o ponteiro, por baixo do conteúdo. `--motion-spotlight-color` define a cor, `--motion-spotlight-size` o raio (padrão `22rem`) e `--motion-spotlight-strength` a intensidade (padrão `14%`). O segundo card abaixo é mais forte.',
+      'Adicione `.motion-spotlight` a um cartão ou painel. Uma luz suave segue o ponteiro, por baixo do conteúdo. `--motion-spotlight-color` define a cor, `--motion-spotlight-size` o raio (padrão `22rem`) e `--motion-spotlight-strength` a intensidade (padrão `14%`). O segundo cartão abaixo é mais forte.',
     ),
     html: l(
       `
@@ -50,7 +50,7 @@ const effects: readonly PointerEffect[] = [
     title: l('Glowing border', 'Borda que acende'),
     text: l(
       'Add `.motion-glow` to get a border that lights up on the side nearest the pointer. Combine it with `.motion-spotlight` on the same card for a light inside and a border outside. `--motion-glow-color`, `--motion-glow-width` (default `1.5px`) and `--motion-glow-size` (default `12rem`) tune it.',
-      'Adicione `.motion-glow` para ter uma borda que acende no lado mais próximo do ponteiro. Combine com `.motion-spotlight` no mesmo card para ter luz por dentro e borda por fora. `--motion-glow-color`, `--motion-glow-width` (padrão `1.5px`) e `--motion-glow-size` (padrão `12rem`) ajustam o efeito.',
+      'Adicione `.motion-glow` para ter uma borda que acende no lado mais próximo do ponteiro. Combine com `.motion-spotlight` no mesmo cartão para ter luz por dentro e borda por fora. `--motion-glow-color`, `--motion-glow-width` (padrão `1.5px`) e `--motion-glow-size` (padrão `12rem`) ajustam o efeito.',
     ),
     html: l(
       `
@@ -82,7 +82,7 @@ const effects: readonly PointerEffect[] = [
     title: l('Focus cards', 'Cards em foco'),
     text: l(
       'Put `.motion-focus` on a grid with one card per direct child. Hovering a card dims and blurs its siblings. With the keyboard, focusing something inside a card does the same, so the effect is not only for the mouse. `--motion-focus-opacity` (default `0.5`) and `--motion-focus-blur` (default `2px`) set the strength. It uses `:has()`; browsers without it show the grid as usual.',
-      'Coloque `.motion-focus` numa grade com um card por filho direto. Ao passar o ponteiro sobre um card, os irmãos escurecem e desfocam. Com o teclado, focar algo dentro de um card faz o mesmo, então o efeito não é só para o mouse. `--motion-focus-opacity` (padrão `0.5`) e `--motion-focus-blur` (padrão `2px`) definem a intensidade. Usa `:has()`; navegadores sem ele mostram a grade normalmente.',
+      'Coloque `.motion-focus` numa grade com um cartão por filho direto. Ao passar o ponteiro sobre um cartão, os outros cartões escurecem e desfocam. Com o teclado, focar algo dentro de um cartão faz o mesmo, então o efeito não é só para o mouse. `--motion-focus-opacity` (padrão `0.5`) e `--motion-focus-blur` (padrão `2px`) definem a intensidade. Usa `:has()`; navegadores sem esse suporte mostram a grade normalmente.',
     ),
     html: l(
       `
@@ -122,7 +122,7 @@ const effects: readonly PointerEffect[] = [
     title: l('Magnetic button', 'Botão magnético'),
     text: l(
       'Put `.motion-magnetic` on a wrapper around the button, not on the button: the wrapper drifts toward the pointer and springs back on leave, and the button keeps its own hover styles. `data-magnetic-strength` goes from `0` to `1` (default `0.3`, values outside that range are clamped). The drift stops at 16px.',
-      'Coloque `.motion-magnetic` num wrapper em volta do botão, não no botão: o wrapper se desloca em direção ao ponteiro e volta ao sair, e o botão mantém os próprios estilos de hover. `data-magnetic-strength` vai de `0` a `1` (padrão `0.3`; valores fora da faixa são limitados). O deslocamento para em 16px.',
+      'Coloque `.motion-magnetic` num wrapper em volta do botão, não no botão: o wrapper se desloca em direção ao ponteiro e volta ao sair, e o botão mantém os próprios estilos de hover. `data-magnetic-strength` vai de `0` a `1` (padrão `0.3`; valores fora da faixa são limitados). O deslocamento é limitado a 16px.',
     ),
     html: l(
       `
@@ -155,7 +155,7 @@ const page: UiDocPage = {
   title: l('Pointer effects', 'Efeitos de ponteiro'),
   description: l(
     'A light that follows the mouse, a border that glows, focus cards and magnetic buttons. Mouse and pen only.',
-    'Uma luz que segue o mouse, uma borda que acende, cards em foco e botões magnéticos. Só com mouse e caneta.',
+    'Uma luz que segue o mouse, uma borda que acende, cartões em foco e botões magnéticos. Funciona só com mouse e caneta.',
   ),
   sections: [
     {
@@ -195,9 +195,9 @@ const page: UiDocPage = {
             `,
             `
             - Com \`prefers-reduced-motion: reduce\` os quatro efeitos não fazem nada: a luz, a borda, o escurecimento do foco e o deslocamento magnético ficam desligados. O conteúdo continua legível e no lugar.
-            - Os efeitos nunca escondem nem tiram do alcance o texto, os links ou os botões. Nos cards em foco, o foco pelo teclado recebe o mesmo escurecimento, então a tela é igual para quem navega com Tab.
-            - Não use o efeito para carregar significado. Uma borda que acende num plano escolhido precisa de rótulo, cor ou o texto "Selecionado" também.
-            - Use os efeitos em cards decorativos e botões de destaque. Formulários e listas longas não precisam deles.
+            - Os efeitos nunca escondem nem tiram do alcance o texto, os links ou os botões. Nos cartões em foco, o foco pelo teclado recebe o mesmo escurecimento, então a tela é igual para quem navega com Tab.
+            - Não use o efeito para carregar significado. Uma borda que acende num plano escolhido precisa vir acompanhada de um rótulo, de uma cor ou do texto "Selecionado".
+            - Use os efeitos em cartões decorativos e botões de destaque. Formulários e listas longas não precisam deles.
             `,
           ),
         },

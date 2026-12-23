@@ -20,7 +20,7 @@ const TEXT = {
   clear: l('Clear filter', 'Limpar filtro'),
   docs: l('Read the docs', 'Ler a documentação'),
   manifest: l('Open manifest.json', 'Abrir manifest.json'),
-  closingTitle: l('Found the piece. Now read its contract.', 'Achou a peça. Agora leia o contrato dela.'),
+  closingTitle: l('Found the piece. Now read its contract.', 'Peça encontrada. Agora leia o contrato dela.'),
   closingLead: l(
     'Each documentation page lists the classes, states, attributes, accessibility notes and usage rules of its components.',
     'Cada página da documentação lista classes, estados, atributos, notas de acessibilidade e regras de uso dos componentes.',

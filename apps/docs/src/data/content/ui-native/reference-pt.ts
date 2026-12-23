@@ -12,7 +12,7 @@ const propsPt = {
   'Brand preset, the same names as `data-brand` on the web.':
     'Marca pronta, com os mesmos nomes do `data-brand` na web.',
   'Colours that replace the preset in each scheme, for a brand that is not one of the presets.':
-    'Cores que substituem as da marca pronta em cada tema, para uma marca que não é uma delas.',
+    'Cores que substituem as da marca pronta em cada esquema, para uma marca que não é uma delas.',
   'Families already loaded by the app (expo-font, for example). The system font is used without them.':
     'Famílias que o app já carregou (com o expo-font, por exemplo). Sem elas, vale a fonte do sistema.',
   'Safe area of the screen. Pass the value of your safe-area library; sheets and toasts keep out of it.':
@@ -48,7 +48,7 @@ const propsPt = {
   'Called on press. Not called while `disabled` or `loading`.':
     'Chamada ao tocar. Não é chamada com `disabled` ou `loading`.',
   'Weight of the action. One `primary` per area; `danger` only for what cannot be undone.':
-    'Peso da ação. Um `primary` por área; `danger` só para o que não tem volta.',
+    'Peso da ação. Um `primary` por área; `danger` só para o que não pode ser desfeito.',
   'Height of the drawing. The touch target is at least 44 dp in every size.':
     'Altura do desenho. A área de toque tem pelo menos 44 dp em todos os tamanhos.',
   'Shows a spinner over the label, blocks the press and tells assistive technology the button is busy.':
@@ -162,7 +162,7 @@ const propsPt = {
   'Whether it is on screen.':
     'Se está na tela.',
   'Called by the close button, the area outside, the Android back button and the escape gesture.':
-    'Chamada pelo botão de fechar, pela área de fora, pelo voltar do Android e pelo gesto de escape.',
+    'Chamada pelo botão de fechar, por um toque fora, pelo botão Voltar do Android e pelo gesto de escape.',
   'Title and accessible name.':
     'Título e nome acessível.',
   'Actions, in a row that stays below the content.':
@@ -170,7 +170,7 @@ const propsPt = {
   '`sheet` rises from the bottom; `dialog` is centred, for a short decision.':
     '`sheet` sobe da base; `dialog` fica no centro, para uma decisão curta.',
   'Whether a press outside closes it. Turn it off when closing loses what the person typed.':
-    'Se um toque fora fecha. Desligue quando fechar perde o que a pessoa digitou.',
+    'Se um toque fora fecha. Desligue quando fechar faria a pessoa perder o que digitou.',
   'Whether the content scrolls. Turn it off when the content is a list that scrolls by itself.':
     'Se o conteúdo rola. Desligue quando ele é uma lista que rola sozinha.',
   'Field that takes the focus on opening, with the keyboard. The default is the title, read by the screen reader.':
@@ -344,7 +344,7 @@ const componentsPt = {
   'Grows with the font size of the system, up to 1.6 times.':
     'Cresce com o tamanho de fonte do sistema, até 1,6 vez.',
   'Arrows and chevrons to the side are mirrored in a right-to-left language.':
-    'Setas e divisas para os lados são espelhadas num idioma da direita para a esquerda.',
+    'Setas e chevrons para os lados são espelhados num idioma da direita para a esquerda.',
   'Needs `icons` in `ThemeProvider`. Without it, only the few icons of the components have a text mark; the others are blank, with an error in the console.':
     'Precisa de `icons` no `ThemeProvider`. Sem isso, só os poucos ícones dos componentes têm uma marca de texto; os outros ficam em branco, com um erro no console.',
   'Action, in five weights and three sizes, with loading and disabled states.':
@@ -376,7 +376,7 @@ const componentsPt = {
   '`prefix` and `suffix` are said with the label. The clear and the show password buttons have names of their own.':
     '`prefix` e `suffix` são lidos com o rótulo. Os botões de limpar e de mostrar a senha têm nomes próprios.',
   'Set `autoComplete`, `textContentType` and `keyboardType` so the system can help.':
-    'Defina `autoComplete`, `textContentType` e `keyboardType` para o sistema poder ajudar.',
+    'Defina `autoComplete`, `textContentType` e `keyboardType` para que o sistema possa ajudar.',
   'Label, hint and error around a control of your own.':
     'Rótulo, dica e erro em volta de um controle seu.',
   'A control this package does not have (a colour picker, a slider).':
@@ -402,7 +402,7 @@ const componentsPt = {
   'An item of a list, a block of a detail screen.':
     'Um item de lista, um bloco de uma tela de detalhe.',
   'No card inside a card. With `onPress`, no other control inside.':
-    'Nada de cartão dentro de cartão. Com `onPress`, nenhum outro controle dentro.',
+    'Não ponha um cartão dentro de outro. Com `onPress`, não coloque outro controle dentro dele.',
   'A pressable card is one button: `accessibilityLabel` is required and says what it opens.':
     'Um cartão que se toca é um botão só: o `accessibilityLabel` é obrigatório e diz o que ele abre.',
   'Short status next to what it describes.':
@@ -428,11 +428,11 @@ const componentsPt = {
   '`sheet` for the detail of an item, filters and short choices; `dialog` for a decision.':
     '`sheet` para o detalhe de um item, filtros e escolhas curtas; `dialog` para uma decisão.',
   'Never one inside another (the calendar of a `DateField` can be). A long form deserves its own screen.':
-    'Nunca um dentro do outro (o calendário de um `DateField` pode). Um formulário longo merece a própria tela.',
+    'Nunca uma folha dentro de outra (o calendário de um `DateField` pode ser uma delas). Um formulário longo merece a própria tela.',
   'The screen reader goes to the title on opening; the rest of the app cannot be reached.':
     'O leitor de tela vai para o título ao abrir; o resto do app fica fora de alcance.',
   'Closes with the button, the area outside, the Android back button and the iOS escape gesture.':
-    'Fecha com o botão, com um toque fora, com o voltar do Android e com o gesto de escape do iOS.',
+    'Fecha pelo botão, por um toque fora, pelo botão Voltar do Android e pelo gesto de escape do iOS.',
   'Pass `returnFocusRef` with the ref of the button that opened it: it gets the focus after the exit.':
     'Passe `returnFocusRef` com a ref do botão que abriu: ele recebe o foco depois da saída.',
   '`initialFocusRef` gives the focus to a field instead of the title.':
@@ -508,7 +508,7 @@ const componentsPt = {
   'Settings, people, files: many items of the same kind.':
     'Ajustes, pessoas, arquivos: muitos itens do mesmo tipo.',
   'With `onPress`, no other control inside. An item with a picture and actions is a `Card`.':
-    'Com `onPress`, nenhum outro controle dentro. Um item com foto e ações é um `Card`.',
+    'Com `onPress`, não coloque outro controle dentro. Um item com foto e ações é um `Card`.',
   'A pressable row is one button named with the title, the description and the value.':
     'Uma linha que se toca é um botão só, com o título, a descrição e o valor no nome.',
   'What `trailing` says goes in `accessibilityLabel`.':
@@ -536,13 +536,13 @@ const componentsPt = {
   'Terms, items to include, several choices of a list. It is sent with the form.':
     'Termos, itens a incluir, várias escolhas de uma lista. É enviado com o formulário.',
   'A setting that takes effect at once is a `Switch`. One choice among several is a `Select` or `Tabs`.':
-    'Um ajuste que vale na hora é um `Switch`. Uma escolha entre várias é um `Select` ou `Tabs`.',
+    'Um ajuste com efeito imediato é um `Switch`. Uma escolha entre várias é um `Select` ou `Tabs`.',
   'The whole row is the target. The state can be `mixed`.':
     'A linha inteira é a área de toque. O estado pode ser `mixed`.',
   'The error follows the rule of the fields: part of the name on native, `aria-invalid` on the web.':
     'O erro segue a regra dos campos: parte do nome no nativo, `aria-invalid` na web.',
   'One setting that takes effect at once, with the whole row as the target.':
-    'Um ajuste que vale na hora, com a linha inteira como área de toque.',
+    'Um ajuste com efeito imediato, com a linha inteira como área de toque.',
   'On or off, with no button to save.':
     'Ligado ou desligado, sem botão de salvar.',
   'Inside a form with a submit button, use `Checkbox`.':
@@ -572,7 +572,7 @@ const componentsPt = {
   'Web: a group with two named buttons, and the number is announced.':
     'Web: um grupo com dois botões com nome, e o número é anunciado.',
   'Advance of something with a known length, with the label and the value.':
-    'Avanço de algo com tamanho conhecido, com o rótulo e o valor.',
+    'Progresso de algo com tamanho conhecido, com o rótulo e o valor.',
   'An upload, the steps of a form, a limit of the plan.':
     'Um envio de arquivo, as etapas de um formulário, um limite do plano.',
   'For a wait with no known length, use `Loading`.':
@@ -580,9 +580,9 @@ const componentsPt = {
   'One element with the progress role, the label and the value. The changes are not announced: say the end in a toast.':
     'Um elemento só, com o papel de progresso, o rótulo e o valor. As mudanças não são anunciadas: diga o fim num aviso.',
   'What a list or a screen shows when it is empty or did not load, with the way out.':
-    'O que uma lista ou uma tela mostra quando está vazia ou não carregou, com a saída.',
+    'O que uma lista ou uma tela mostra quando está vazia ou não carregou, com o que fazer em seguida.',
   'First use, a search or a filter with no result, and a load that failed (`tone="danger"`).':
-    'Primeiro uso, uma busca ou um filtro sem resultado, e uma carga que falhou (`tone="danger"`).',
+    'Primeiro uso, uma busca ou um filtro sem resultado, e um carregamento que falhou (`tone="danger"`).',
   'A failure next to content that is still there goes in an `Alert`.':
     'Uma falha ao lado de conteúdo que continua na tela vai num `Alert`.',
   'The title is a heading. With `tone="danger"` it is announced at once.':
@@ -666,7 +666,7 @@ const rulesPt = {
   'Something to accept or include in a form':
     'Algo para aceitar ou incluir num formulário',
   'A setting that takes effect at once':
-    'Um ajuste que vale na hora',
+    'Um ajuste com efeito imediato',
   '`Checkbox`, or the switch of `react-native` with no name':
     '`Checkbox`, ou o interruptor do `react-native` sem nome',
   'A control without a component':
@@ -724,7 +724,7 @@ const rulesPt = {
   '`ActivityIndicator` with no text':
     '`ActivityIndicator` sem texto',
   'Advance with a known length':
-    'Avanço com tamanho conhecido',
+    'Progresso com tamanho conhecido',
   '`Loading` with a number in the text':
     '`Loading` com um número no texto',
   'Nothing to show, or a list that failed':
@@ -744,7 +744,7 @@ const rulesPt = {
   'Design rules':
     'Regras de design',
   '**One `variant="primary"` per area** (screen, card, sheet). The others are `outline` (the default), `secondary` or `ghost`. `danger` only for what cannot be undone, after a `dialog` that says what will be lost.':
-    '**Um `variant="primary"` por área** (tela, cartão, folha). Os outros são `outline` (o padrão), `secondary` ou `ghost`. `danger` só para o que não tem volta, depois de um `dialog` que diz o que será perdido.',
+    '**Um `variant="primary"` por área** (tela, cartão, folha). Os outros são `outline` (o padrão), `secondary` ou `ghost`. `danger` só para o que não pode ser desfeito, depois de um `dialog` que diz o que será perdido.',
   '**Colours only from `theme.colors`.** Never a hex, `rgb()` or a named colour. A pair is a background with its text: `primary` with `onPrimary`, `danger` with `onDanger`, `inverse` with `onInverse`, `successSoft` with `successFg`.':
     '**Cores só de `theme.colors`.** Nunca um hex, `rgb()` ou uma cor pelo nome. Um par é um fundo com o seu texto: `primary` com `onPrimary`, `danger` com `onDanger`, `inverse` com `onInverse`, `successSoft` com `successFg`.',
   '**Space only from `theme.space`** (`space[4]` is 16), radius from `theme.radius`, shadow from `theme.shadows`. Prefer `gap` to margins: 16 inside a group, 24 or more between groups.':

@@ -24,7 +24,7 @@ const page: UiDocPage = {
   title: l('Typography', 'Tipografia'),
   description: l(
     'A type scale, fluid titles and the pairings that create hierarchy without effort.',
-    'Escala de tamanhos, títulos fluidos e as combinações que dão hierarquia sem esforço.',
+    'Escala de tamanhos, títulos fluidos e combinações que criam hierarquia sem esforço.',
   ),
   sections: [
     {
@@ -128,7 +128,7 @@ const page: UiDocPage = {
             `,
             `
             - **Título grande**: quanto maior, mais apertado. \`text-5xl font-bold tracking-tight leading-tight\` (ou só \`headline\`).
-            - **Rótulo pequeno em caixa alta**: \`text-xs font-semibold uppercase tracking-wider text-subtle\`. Use pouco.
+            - **Rótulo pequeno em caixa alta**: \`text-xs font-semibold uppercase tracking-wider text-subtle\`. Use com moderação.
             - **Número de destaque**: \`text-3xl font-semibold tabular-nums tracking-tight\` (ou o componente \`stat-value\`).
             - **Texto secundário**: \`text-sm text-muted\`. Metadado: \`text-xs text-subtle\`.
             `,
@@ -163,14 +163,14 @@ const page: UiDocPage = {
           text: l(
             `
             - At most **three** text sizes per block and two families per site.
-            - Hierarchy comes from size **and** weight **and** color together. Dark and large title, smaller support text in \`text-muted\`.
+            - Hierarchy comes from size **and** weight **and** color together. Use a dark, large title and smaller support text in \`text-muted\`.
             - Reading line between 45 and 75 characters: \`max-w-prose\`, \`lead\` and \`prose\` already limit it.
             - One \`h1\` per page. Heading levels follow order (h2 after h1); the look comes from the class, not from the tag.
             - No all-caps text beyond short labels. No italics in whole paragraphs.
             `,
             `
             - No máximo **três tamanhos** de texto por bloco e duas famílias por site.
-            - Hierarquia vem de tamanho **e** peso **e** cor juntos. Título escuro e grande, apoio menor e em \`text-muted\`.
+            - Hierarquia vem de tamanho **e** peso **e** cor juntos. Título escuro e grande, com apoio menor em \`text-muted\`.
             - Linha de leitura entre 45 e 75 caracteres: \`max-w-prose\`, \`lead\` e \`prose\` já limitam.
             - Um \`h1\` por página. Os níveis seguem a ordem (h2 depois de h1); a aparência vem da classe, não da tag.
             - Nada de texto todo em caixa alta além de rótulos curtos. Nada de itálico em parágrafos inteiros.

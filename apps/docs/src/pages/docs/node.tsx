@@ -77,14 +77,14 @@ export default defineFrameworkDocPage({
             </li>
             <li>
               <code>sendResponse</code> escreve a <code>Response</code> em streaming, com backpressure via{' '}
-              <code>drain</code> (SSE incluso).
+              <code>drain</code> (incluindo SSE).
             </li>
             <li>
               Se o cliente desconecta, o <code>AbortSignal</code> da requisição dispara e o stream de resposta é
               cancelado.
             </li>
             <li>
-              Múltiplos <code>Set-Cookie</code> são enviados separados, sem corromper atributos como{' '}
+              Vários headers <code>Set-Cookie</code> são enviados separadamente, sem corromper atributos como{' '}
               <code>Expires</code>.
             </li>
           </>
@@ -108,7 +108,7 @@ export default defineFrameworkDocPage({
         pt={
           <>
             <code>workers</code> cria workers do <code>node:cluster</code>. No Linux cada um abre o próprio socket com{' '}
-            <code>SO_REUSEPORT</code> (<code>reusePort: false</code> desliga). Worker que cai é substituído, e o{' '}
+            <code>SO_REUSEPORT</code> (<code>reusePort: false</code> desliga). Um worker que cai é substituído, e o{' '}
             <code>SIGTERM</code> espera as requisições em andamento por até <code>shutdownTimeout</code> (10 s). Estado
             em memória (rate limit, cache, sessão) é por worker. Detalhes em{' '}
             <a href="/docs/performance/">desempenho</a>.
@@ -136,11 +136,11 @@ export default defineFrameworkDocPage({
           <>
             Ao receber <code>SIGTERM</code> ou <code>SIGINT</code>, o <code>serve</code> para de aceitar conexões,
             deixa as requisições em andamento terminarem e fecha cada socket keep-alive assim que fica ocioso. O que
-            ainda estiver rodando depois de <code>shutdownTimeout</code> (10 s) é derrubado. Depois rodam os hooks{' '}
-            <code>onShutdown</code> do app, todos, mesmo que um falhe (os <code>onStartup</code> rodaram antes de o
-            servidor escutar). Em seguida o processo
-            termina com o mesmo sinal, a não ser que o seu código tenha o próprio listener para ele, que então decide
-            quando sair. Um segundo sinal encerra o processo na hora. <code>gracefulShutdown: false</code> desliga
+            ainda estiver rodando depois de <code>shutdownTimeout</code> (10 s) é derrubado. Depois, rodam todos os
+            hooks{' '}
+            <code>onShutdown</code> do app, mesmo que um falhe (os <code>onStartup</code> rodaram antes de o
+            servidor escutar). Em seguida, o processo termina com o mesmo sinal, a não ser que o seu código tenha um
+            listener próprio para ele; nesse caso, o listener decide quando sair. Um segundo sinal encerra o processo na hora. <code>gracefulShutdown: false</code> desliga
             esse comportamento, e os listeners são removidos quando o servidor fecha.
           </>
         }
@@ -156,7 +156,7 @@ export default defineFrameworkDocPage({
             built directly from <code>IncomingMessage</code>, without allocating a native undici <code>Request</code>.
             Combined with light responses for <code>ctx.json()</code>/<code>text()</code>/<code>html()</code> that carry
             no custom headers, this is the cheapest path through the driver. The gain is structural; the numbers below
-            are the measured result, not a promise.
+            are measured results.
           </>
         }
         pt={
@@ -164,8 +164,8 @@ export default defineFrameworkDocPage({
             Uma requisição <code>GET</code>/<code>HEAD</code> sem corpo é respondida por um objeto de requisição leve,
             montado direto do <code>IncomingMessage</code>, sem alocar um <code>Request</code> nativo do undici. Somado
             às respostas leves para <code>ctx.json()</code>/<code>text()</code>/<code>html()</code> sem headers
-            customizados, esse é o caminho mais barato pelo driver. O ganho é estrutural; os números abaixo são o
-            resultado medido, não uma promessa.
+            customizados, esse é o caminho mais barato pelo driver. O ganho é estrutural; os números abaixo são
+            resultados medidos.
           </>
         }
       />
@@ -210,7 +210,7 @@ export default defineFrameworkDocPage({
           <code>Response</code> take the standard path (correct, without the fast-path gain).
         </p>
         <p lang="pt-BR">
-          <strong>Limite honesto:</strong> headers customizados, streams ou handler que devolve um{' '}
+          <strong>Limite honesto:</strong> headers customizados, streams ou um handler que devolve um{' '}
           <code>Response</code> nativo seguem o caminho padrão (correto, sem o ganho do fast-path).
         </p>
       </aside>

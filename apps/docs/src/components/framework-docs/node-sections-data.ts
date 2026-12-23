@@ -31,7 +31,7 @@ export const webSocketOptions: readonly OptionRow[] = [
     value: '120 s',
     text: l(
       'A connection with no traffic in either direction for this long closes with 1001; <code>0</code> disables it.',
-      'Conexão sem tráfego em nenhum sentido por esse tempo fecha com 1001; <code>0</code> desliga.',
+      'Uma conexão sem tráfego em nenhum sentido por esse tempo fecha com 1001; <code>0</code> desliga.',
     ),
   },
   {
@@ -53,7 +53,7 @@ export const webSocketOptions: readonly OptionRow[] = [
 ];
 
 export const handlerRows: readonly OptionRow[] = [
-  { name: 'open', value: '(ws)', text: l('The 101 response is out and the socket is open.', 'A resposta 101 saiu e o socket está aberto.') },
+  { name: 'open', value: '(ws)', text: l('The 101 response is out and the socket is open.', 'A resposta 101 foi enviada e o socket está aberto.') },
   {
     name: 'message',
     value: '(ws, data)',
@@ -67,7 +67,7 @@ export const handlerRows: readonly OptionRow[] = [
     value: '(ws, code, reason)',
     text: l(
       'Called once when the socket is gone; <code>code</code> is 1006 when no close frame arrived.',
-      'Chamado uma vez quando o socket some; <code>code</code> é 1006 quando nenhum quadro de fechamento chegou.',
+      'Chamado uma vez quando o socket se encerra; <code>code</code> é 1006 quando nenhum quadro de fechamento chegou.',
     ),
   },
   {
@@ -75,7 +75,7 @@ export const handlerRows: readonly OptionRow[] = [
     value: '(ws, error)',
     text: l(
       'A handler threw and the connection closes with 1011. Default: the driver <code>onError</code>.',
-      'Um handler lançou erro e a conexão fecha com 1011. Padrão: o <code>onError</code> do driver.',
+      'Um handler lançou um erro e a conexão fecha com 1011. Padrão: o <code>onError</code> do driver.',
     ),
   },
 ];

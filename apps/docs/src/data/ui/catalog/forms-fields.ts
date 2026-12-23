@@ -11,7 +11,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'otp',
     name: l('One-time code', 'Código de uso único'),
-    text: l('Six boxes for a code sent by SMS or e-mail, drawn over one real input so paste and autofill work.', 'Seis casas para um código enviado por SMS ou e-mail, desenhadas sobre um único input real, então colar e o preenchimento funcionam.'),
+    text: l('Six boxes for a code sent by SMS or e-mail, drawn over one real input so paste and autofill work.', 'Seis caixas para um código enviado por SMS ou e-mail, desenhadas sobre um único input real, para que colar e o preenchimento automático funcionem.'),
     covers: ['otp'],
     section: 'otp',
     layout: 'block',
@@ -171,7 +171,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'dropzone',
     name: l('Dropzone and file list', 'Área de envio e lista de arquivos'),
-    text: l('A drop area that is also the label of the file input, so a click opens the picker; chosen files appear in the list.', 'Uma área de soltar que também é o label do input de arquivo, então um clique abre o seletor; os arquivos escolhidos aparecem na lista.'),
+    text: l('A drop area that is also the label of the file input, so a click opens the picker; chosen files appear in the list.', 'Uma área para soltar arquivos que também é o label do input de arquivo, então um clique abre o seletor. Os arquivos escolhidos aparecem na lista.'),
     covers: ['dropzone', 'file-list'],
     section: 'upload',
     layout: 'block',
@@ -188,7 +188,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'file-list',
     name: l('File list states', 'Estados da lista de arquivos'),
-    text: l('Each file shows its name, size and state. An error is written in the text, not only in red.', 'Cada arquivo mostra nome, tamanho e estado. Um erro vem escrito no texto, não só em vermelho.'),
+    text: l('Each file shows its name, size and state. An error is written in the text, not only in red.', 'Cada arquivo mostra seu nome, tamanho e estado. Um erro aparece no texto, e não só em vermelho.'),
     covers: ['file-list'],
     section: 'upload',
     size: 'wide',
@@ -267,7 +267,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'date-field',
     name: l('Date field', 'Campo de data'),
-    text: l('A native date input with a calendar. Arrows, Page Up and Page Down move through it.', 'Um input de data nativo com um calendário. Setas, Page Up e Page Down andam por ele.'),
+    text: l('A native date input with a calendar. Arrows, Page Up and Page Down move through it.', 'Um input de data nativo com um calendário. As setas, Page Up e Page Down navegam por ele.'),
     covers: ['date-field'],
     section: 'overview',
     layout: 'block',

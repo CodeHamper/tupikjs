@@ -105,7 +105,7 @@ const page: UiDocPage = {
             | \`glow\` | A soft halo of brand color behind a single element, such as a product image or a badge. |
             `,
             `
-            Aplique o fundo em uma seção ou herói, não em uma lista de cartões. Grade e pontos somem em direção ao fundo nas bordas, então o conteúdo continua em foco.
+            Aplique o fundo em uma seção ou herói, não em uma lista de cartões. Grade e pontos somem nas bordas, em direção ao fundo, e o conteúdo continua em foco.
 
             | Classe | Use para |
             | --- | --- |
@@ -172,9 +172,9 @@ const page: UiDocPage = {
             \`btn-shine\` adds one light sweep on hover; it is the only button effect that runs on every hover, so keep it on the main call to action only.
             `,
             `
-            \`segmented\` é uma escolha única em forma de pílula, sem JavaScript: a opção marcada ganha a pílula elevada. Use para uma visão, um período ou mensal/anual. Para abas com painéis, use \`tabs-pills\` (tem papéis e painéis).
+            \`segmented\` é uma escolha única em forma de pílula, sem JavaScript: a opção marcada recebe a pílula elevada. Use para alternar uma visão, um período ou mensal/anual. Para abas com painéis, use \`tabs-pills\` (tem papéis e painéis).
 
-            \`btn-shine\` acrescenta um brilho que passa ao passar o mouse; é o único efeito de botão que roda em todo hover, então deixe só na chamada principal.
+            \`btn-shine\` acrescenta um brilho que passa quando o mouse entra; é o único efeito de botão que roda em todo hover, então use-o só na chamada principal.
             `,
           ),
         },

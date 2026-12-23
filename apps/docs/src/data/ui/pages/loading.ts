@@ -38,10 +38,10 @@ const page: UiDocPage = {
             `
             \`.loading\` is a ring and a visible text in one element. Write what is loading and add \`role="status"\`; the ring is drawn by CSS.
 
-            \`--loading-min\` is the height of the region (8rem by default) and \`--size\` the size of the ring. Use the height of the content on its way, so the page does not jump.
+            \`--loading-min\` is the height of the region (8rem by default) and \`--size\` the size of the ring. Use the height of the content that is about to arrive, so the page does not jump.
             `,
             `
-            \`.loading\` é um anel e um texto visível num elemento só. Escreva o que está carregando e acrescente \`role="status"\`; o anel é desenhado pelo CSS.
+            \`.loading\` é um anel e um texto visível, no mesmo elemento. Escreva o que está carregando e acrescente \`role="status"\`; o anel é desenhado pelo CSS.
 
             \`--loading-min\` é a altura da região (8rem por padrão) e \`--size\` o tamanho do anel. Use a altura do conteúdo que vai chegar, para a página não pular.
             `,
@@ -88,12 +88,12 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            \`.loading-bar\` is a thin bar on the top edge of the window, for a page or a view on its way. Keep one on the page with \`hidden\`; take \`hidden\` out when the wait starts and put it back when it ends, fails or is canceled.
+            \`.loading-bar\` is a thin bar on the top edge of the window, for a page or a view that is loading. Keep one on the page with \`hidden\`; take \`hidden\` out when the wait starts and put it back when it ends, fails or is canceled.
 
             The bar shows only after \`--loading-delay\` (150ms), so a fast load does not flash. It takes no focus, does not cover the content and is not announced by itself.
             `,
             `
-            \`.loading-bar\` é uma barra fina na borda de cima da janela, para uma página ou tela a caminho. Mantenha uma na página com \`hidden\`; tire o \`hidden\` quando a espera começa e devolva quando ela termina, falha ou é cancelada.
+            \`.loading-bar\` é uma barra fina na borda de cima da janela, para uma página ou tela que está carregando. Mantenha uma na página com \`hidden\`; tire o \`hidden\` quando a espera começa e volte a colocá-lo quando ela termina, falha ou é cancelada.
 
             A barra só aparece depois de \`--loading-delay\` (150ms), então um carregamento rápido não pisca. Ela não recebe foco, não cobre o conteúdo e não é anunciada sozinha.
             `,
@@ -153,7 +153,7 @@ const page: UiDocPage = {
             | Uma região sem forma conhecida | \`loading\` |
             | Uma linha ou um campo | \`loading loading-inline\` |
             | Conteúdo na tela sendo atualizado | \`loading loading-overlay\`, ou \`loading-bar loading-bar-local\` para continuar legível |
-            | Uma página ou tela trocando | \`loading-bar\` |
+            | Uma página ou tela que muda | \`loading-bar\` |
             | Um botão que foi apertado | \`aria-busy="true"\` no \`btn\` |
             | Um anel dentro de um componente seu | \`spinner\` |
             `,
@@ -178,11 +178,11 @@ const page: UiDocPage = {
             `,
             `
             - Diga o que está carregando. "Carregando cobranças…" ajuda; um anel sozinho não.
-            - Toda espera termina em conteúdo, em estado vazio ou em erro com um jeito de tentar de novo.
-            - Mantenha uma barra de página só, sem \`aria-valuenow\`: a quantidade é desconhecida.
+            - Toda espera termina em conteúdo, em estado vazio ou em erro com uma opção para tentar de novo.
+            - Use uma só barra de página, sem \`aria-valuenow\`: a quantidade é desconhecida.
             - Não cubra uma página que a pessoa já consegue ler.
             - Com \`prefers-reduced-motion\` o anel e a barra ficam parados e visíveis.
-            - Um estado de carregamento não conserta uma página lenta: meça e deixe mais rápida primeiro.
+            - Um estado de carregamento não conserta uma página lenta: meça e otimize antes.
             `,
           ),
         },

@@ -174,7 +174,7 @@ export const PANEL_FOOTERS = {
   resources: {
     href: RESOURCES.href,
     label: l('Browse the documentation', 'Ver a documentação'),
-    note: l('Every guide also ships as Markdown and llms.txt', 'Todo guia também sai em Markdown e llms.txt'),
+    note: l('Every guide also ships as Markdown and llms.txt', 'Todos os guias também saem em Markdown e llms.txt'),
   },
 } as const;
 

@@ -64,7 +64,7 @@ export function DenoFastlySections() {
             <code>toEdgeHandler(app)</code> com <code>addEventListener</code>:{' '}
             <code>{'export default { fetch }'}</code> compila, mas toda requisição falha com 500. O Fastly não passa
             bindings de Worker, então o <code>ctx.runtime.env</code> é <code>undefined</code> e o <code>getEnv</code>{' '}
-            lança erro: leia a configuração com <code>env()</code> de <code>fastly:env</code>, um Config Store ou um
+            lança um erro: leia a configuração com <code>env()</code> de <code>fastly:env</code>, um Config Store ou um
             Secret Store. Passe o <code>FetchEvent</code> como terceiro argumento e ele vira o{' '}
             <code>ctx.runtime.executionCtx</code>, com <code>waitUntil</code>.
           </>

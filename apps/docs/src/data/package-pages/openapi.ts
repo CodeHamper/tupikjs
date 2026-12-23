@@ -30,7 +30,7 @@ export const openapi: PackageLanding = {
   accent: l('from the same routes.', 'das mesmas rotas.'),
   lead: l(
     'The routes already declare access, data classes and errors. This package turns that metadata into an OpenAPI 3.1 document, a security audit, a personal data map and a contract diff that fails CI on breaking changes.',
-    'As rotas já declaram acesso, classes de dado e erros. Este pacote transforma esses metadados num documento OpenAPI 3.1, numa auditoria de segurança, num mapa de dados pessoais e numa comparação de contrato que derruba o CI em mudança que quebra.',
+    'As rotas já declaram acesso, classes de dado e erros. Este pacote transforma esses metadados num documento OpenAPI 3.1, numa auditoria de segurança, num mapa de dados pessoais e numa comparação de contratos que derruba o CI quando há mudança que quebra.',
   ),
   description: l(
     'OpenAPI 3.1 generated from Tupik route metadata, and the tupik CLI: security audit in text, JSON or SARIF, LGPD/GDPR data map and breaking-change check.',
@@ -40,7 +40,7 @@ export const openapi: PackageLanding = {
   docs: { label: l('Read the OpenAPI docs', 'Ler a documentação'), href: '/docs/openapi/' },
   facts: [
     { value: l('3.1', '3.1'), label: l('OpenAPI version generated', 'versão do OpenAPI gerada') },
-    { value: l('12', '12'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudança que quebra') },
+    { value: l('12', '12'), label: l('audit rules, from public PII to breaking changes', 'regras de auditoria, de PII pública a mudanças que quebram') },
     { value: l('3', '3'), label: l('report formats: text, JSON, SARIF', 'formatos de relatório: texto, JSON, SARIF') },
     { value: l('2', '2'), label: l('CLI bins: tupik and tupik-contract', 'binários de CLI: tupik e tupik-contract') },
   ],
@@ -58,14 +58,14 @@ export const openapi: PackageLanding = {
         title: l('OpenAPI 3.1 from metadata', 'OpenAPI 3.1 a partir dos metadados'),
         text: l(
           '`generateOpenApiDocument(app)` writes paths, `security` per route, `x-access`, `x-data-class` on classified fields and `application/problem+json` responses for declared errors.',
-          '`generateOpenApiDocument(app)` escreve os paths, o `security` de cada rota, `x-access`, `x-data-class` nos campos classificados e respostas `application/problem+json` para os erros declarados.',
+          '`generateOpenApiDocument(app)` gera os paths, o `security` de cada rota, `x-access`, `x-data-class` nos campos classificados e respostas `application/problem+json` para os erros declarados.',
         ),
       },
       {
         id: 'audit',
         icon: 'shield',
         title: l('Security audit', 'Auditoria de segurança'),
-        text: l('`tupik audit` flags public routes with `pii` or `health`, personal data in the query string, public writes, unthrottled writes and `:id` routes without an owner rule. `tupik scan` runs it with `tupik-lint` and the data map in one gate.', 'O `tupik audit` aponta rota pública com `pii` ou `health`, dado pessoal na query string, escrita pública, escrita sem limite de taxa e rota `:id` sem regra de dono. O `tupik scan` roda tudo com o `tupik-lint` e o mapa de dados num só gate.'),
+        text: l('`tupik audit` flags public routes with `pii` or `health`, personal data in the query string, public writes, unthrottled writes and `:id` routes without an owner rule. `tupik scan` runs it with `tupik-lint` and the data map in one gate.', 'O `tupik audit` aponta rotas públicas com campos `pii` ou `health`, dados pessoais na query string, escritas públicas, escritas sem limite de taxa e rotas `:id` sem regra de dono. O `tupik scan` executa a auditoria, o `tupik-lint` e o mapa de dados numa única verificação.'),
       },
       {
         id: 'sarif',
@@ -77,13 +77,13 @@ export const openapi: PackageLanding = {
         id: 'contract',
         icon: 'repeat',
         title: l('Breaking changes caught', 'Mudança que quebra, detectada'),
-        text: l('`snapshotContract` records routes, statuses, access and data classes. `diffContracts` finds what breaks clients, and `detectWeakenings` finds an access rule or a data class that got weaker.', '`snapshotContract` registra rotas, status, acesso e classes de dado. `diffContracts` acha o que quebra clientes, e `detectWeakenings` acha regra de acesso ou classe de dado que enfraqueceu.'),
+        text: l('`snapshotContract` records routes, statuses, access and data classes. `diffContracts` finds what breaks clients. `detectWeakenings` finds an access rule or a data class that got weaker.', '`snapshotContract` registra rotas, status, acesso e classes de dado. `diffContracts` encontra o que quebra os clientes. `detectWeakenings` encontra regra de acesso ou classe de dado que ficou mais fraca.'),
       },
       {
         id: 'data-map',
         icon: 'map',
         title: l('Personal data map', 'Mapa de dados pessoais'),
-        text: l('`tupik data-map` lists per route the classified fields it receives and returns, with purpose and legal basis from a config.', 'O `tupik data-map` lista por rota os campos classificados que recebe e devolve, com finalidade e base legal vindas de uma config.'),
+        text: l('`tupik data-map` lists per route the classified fields it receives and returns, with purpose and legal basis from a config.', 'O `tupik data-map` lista, rota a rota, os campos classificados que ela recebe e devolve, com a finalidade e a base legal vindas de uma config.'),
       },
       {
         id: 'accept',
@@ -106,8 +106,8 @@ export const openapi: PackageLanding = {
   showcase: {
     heading: {
       eyebrow: l('Usage', 'Uso'),
-      title: l('Generate, snapshot, compare', 'Gere, fotografe, compare'),
-      lead: l('The same functions back the CLI, so a script and the pipeline agree.', 'As mesmas funções sustentam a CLI, então um script e o pipeline concordam.'),
+      title: l('Generate, snapshot, compare', 'Gere, registre, compare'),
+      lead: l('The same functions back the CLI, so a script and the pipeline agree.', 'As mesmas funções estão por trás da CLI, então um script e o pipeline concordam.'),
     },
     points: [
       l('Pass `schemaConverter` (for example `z.toJSONSchema`) to put your schemas in the document.', 'Passe um `schemaConverter` (por exemplo `z.toJSONSchema`) para levar os seus schemas ao documento.'),
@@ -120,7 +120,7 @@ export const openapi: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Where the usual options cost you', 'Onde as opções comuns cobram'),
+      title: l('How the usual options compare', 'Como as opções comuns se comparam'),
     },
     columns: ['@tupik/openapi', 'Hand-written spec', 'Annotation-based generator'],
     rows: [
@@ -131,7 +131,7 @@ export const openapi: PackageLanding = {
     ],
   },
   cta: {
-    title: l('Let the routes write the spec', 'Deixe as rotas escreverem a spec'),
+    title: l('Let the routes write the spec', 'Deixe as rotas gerarem a spec'),
     lead: l('Install it, generate the document and add the audit to your CI.', 'Instale, gere o documento e coloque a auditoria no seu CI.'),
   },
 };

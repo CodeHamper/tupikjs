@@ -102,7 +102,7 @@ export const hono: PackageLanding = {
         title: l('Wherever Hono runs', 'Onde o Hono rodar'),
         text: l(
           'The result is still a Hono app: export it on Cloudflare Workers, Bun or `@hono/node-server`. The Tupik app itself is not changed, so its `notFound` stays yours.',
-          'O resultado continua sendo um app Hono: exporte no Cloudflare Workers, no Bun ou no `@hono/node-server`. O app Tupik não é alterado, então o `notFound` dele continua seu.',
+          'O resultado continua sendo um app Hono: exporte no Cloudflare Workers, no Bun ou no `@hono/node-server`. O app Tupik não é alterado, então o `notFound` dele continua sendo o seu.',
         ),
       },
     ],
@@ -115,7 +115,7 @@ export const hono: PackageLanding = {
     },
     points: [
       l('A path that exists in Tupik with another method falls through too.', 'Um caminho que existe no Tupik com outro método também segue adiante.'),
-      l('Validate in Tupik: a Hono validator that reads the body first leaves it consumed.', 'Valide no Tupik: um validador do Hono que lê o corpo antes deixa ele consumido.'),
+      l('Validate in Tupik: a Hono validator that reads the body first leaves it consumed.', 'Valide no Tupik: um validador do Hono que lê o corpo antes deixa o corpo consumido.'),
       l('A request that did not come through the bridge is anonymous.', 'Uma requisição que não passou pela ponte é anônima.'),
     ],
     code: usage,

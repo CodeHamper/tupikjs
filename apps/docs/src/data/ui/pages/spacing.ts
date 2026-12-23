@@ -29,7 +29,7 @@ const page: UiDocPage = {
   title: l('Spacing, radius and shadow', 'Espaço, raio e sombra'),
   description: l(
     'One spacing scale, proportional radii and soft shadows: the rhythm that makes a screen look designed.',
-    'Uma escala de espaço só, raios proporcionais e sombras suaves: o ritmo que faz a tela parecer desenhada.',
+    'Uma única escala de espaço, raios proporcionais e sombras suaves: é o ritmo que faz a tela parecer desenhada.',
   ),
   sections: [
     {
@@ -40,7 +40,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'The number in the class times `--tk-spacing` (0.25rem). `p-4` = 16px, `gap-6` = 24px, `mt-12` = 48px. It works for `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl`, `m*`, `gap*`, `space-x/y-*`, `w-*`, `h-*` and `size-*`.',
-            'O número da classe vezes `--tk-spacing` (0.25rem). `p-4` = 16px, `gap-6` = 24px, `mt-12` = 48px. Vale para `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl`, `m*`, `gap*`, `space-x/y-*`, `w-*`, `h-*` e `size-*`.',
+            'O número da classe multiplicado por `--tk-spacing` (0.25rem). `p-4` = 16px, `gap-6` = 24px, `mt-12` = 48px. Vale para `p`, `px`, `py`, `pt`, `pr`, `pb`, `pl`, `m*`, `gap*`, `space-x/y-*`, `w-*`, `h-*` e `size-*`.',
           ),
         },
         {
@@ -85,7 +85,7 @@ const page: UiDocPage = {
             | Entre seções da página | 56 a 104px | \`section\` (fluido) |
             | Dentro de um cartão | 24px (16px compacto, 32px folgado) | \`card-body\`, \`card-compact\`, \`card-spacious\` |
 
-            **Regra de proximidade**: coisas relacionadas ficam mais perto entre si do que de coisas não relacionadas. Se o espaço entre o título e o texto é igual ao espaço até o próximo bloco, a hierarquia some.
+            **Regra de proximidade**: coisas relacionadas ficam mais perto entre si do que de coisas não relacionadas. Se o espaço entre o título e o texto é igual ao espaço até o próximo bloco, a hierarquia desaparece.
             `,
           ),
         },
@@ -99,7 +99,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Every radius is multiplied by `--tk-radius-scale`. Controls use `--tk-radius-control` (lg) and cards use `--tk-radius-card` (xl). An element inside a rounded element takes a smaller radius than the outer one.',
-            'Todos multiplicados por `--tk-radius-scale`. Controles usam `--tk-radius-control` (lg) e cartões `--tk-radius-card` (xl). Elemento dentro de elemento arredondado leva raio menor que o de fora.',
+            'Todos os raios são multiplicados por `--tk-radius-scale`. Controles usam `--tk-radius-control` (lg) e cartões `--tk-radius-card` (xl). Um elemento dentro de outro arredondado usa raio menor que o externo.',
           ),
         },
         {
@@ -116,7 +116,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Shadows have two layers, tinted with the neutral and stronger in the dark theme. A resting surface uses `xs` or `sm`; anything that floats (menu, modal) uses `lg` or `xl`.',
-            'Sombras em duas camadas, tingidas com o neutro e mais fortes no escuro. Superfície parada usa `xs` ou `sm`; o que flutua (menu, modal) usa `lg` ou `xl`.',
+            'As sombras têm duas camadas, tingidas com o neutro, e são mais fortes no tema escuro. Superfícies paradas usam `xs` ou `sm`; o que flutua (menu, modal) usa `lg` ou `xl`.',
           ),
         },
         {

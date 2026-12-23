@@ -7,7 +7,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'background',
     name: l('Decorative background', 'Fundo decorativo'),
-    text: l('A grid behind a hero, fading toward the edges so the title stays in focus.', 'Uma grade atrás de um herói, que some nas bordas para o título continuar em foco.'),
+    text: l('A grid behind a hero, fading toward the edges so the title stays in focus.', 'Uma grade atrás de um herói, que some nas bordas e mantém o título em foco.'),
     covers: ['background'],
     section: 'backgrounds',
     size: 'wide',
@@ -22,7 +22,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'surface-glass',
     name: l('Glass surface', 'Superfície de vidro'),
-    text: l('A translucent panel that shows the mesh behind it through a blur.', 'Um painel translúcido que deixa ver a malha de fundo através do desfoque.'),
+    text: l('A translucent panel that shows the mesh behind it through a blur.', 'Um painel translúcido que mostra a malha de fundo através de um desfoque.'),
     covers: ['surface-glass'],
     section: 'surfaces',
     layout: 'block',
@@ -93,7 +93,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'divider-label',
     name: l('Labeled divider', 'Divisor com texto'),
-    text: l('A line with a short word in the middle, between two sign-in options.', 'Uma linha com uma palavra curta no meio, entre duas opções de entrada.'),
+    text: l('A line with a short word in the middle, between two sign-in options.', 'Uma linha com uma palavra curta no meio, entre duas formas de entrar.'),
     covers: ['divider-label'],
     section: 'controls',
     layout: 'block',

@@ -55,12 +55,12 @@ const page: UiDocPage = {
             - An element that is not on the screen is skipped, so a phone and a desktop button can share a shortcut.
             `,
             `
-            \`data-hotkey="mod+k"\` no botão que abre a paleta dá um atalho a ele: Cmd no Mac, Ctrl nos outros. O mesmo atalho a fecha. O atributo serve em qualquer botão, link ou campo; um campo recebe o foco no lugar do clique.
+            \`data-hotkey="mod+k"\` no botão que abre a paleta define um atalho para ele: Cmd no Mac, Ctrl nos demais. O mesmo atalho a fecha. O atributo serve em qualquer botão, link ou campo; um campo recebe o foco no lugar do clique.
 
             - Combine \`mod\`, \`alt\` e \`shift\` com uma tecla: \`mod+k\`, \`alt+shift+n\`.
             - Um atalho sem \`mod\` nem \`alt\` é ignorado. Uma letra sozinha dispararia enquanto a pessoa dita ou digita.
             - Ponha um \`<kbd>\` dentro do elemento e o \`ui.js\` escreve as teclas da plataforma; \`aria-keyshortcuts\` é acrescentado para leitores de tela.
-            - Um elemento que não está na tela é pulado, então um botão de celular e um de computador podem dividir o atalho.
+            - Um elemento que não está na tela é pulado, então um botão de celular e outro de computador podem usar o mesmo atalho.
             `,
           ),
         },
@@ -105,7 +105,7 @@ const page: UiDocPage = {
             A dialog needs a script to open. Make the opener a link to your search page and it still leads somewhere: with \`ui.js\` loaded, \`data-open\` opens the palette and the \`href\` is not followed.
             `,
             `
-            Um diálogo precisa de script para abrir. Faça do botão um link para a sua página de busca e ele continua levando a algum lugar: com o \`ui.js\` carregado, \`data-open\` abre a paleta e o \`href\` não é seguido.
+            Um diálogo precisa de script para abrir. Faça do botão um link para a sua página de busca: ele continua levando a algum lugar. Com o \`ui.js\` carregado, \`data-open\` abre a paleta e o \`href\` não é seguido.
             `,
           ),
         },

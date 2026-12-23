@@ -9,7 +9,7 @@ const page: UiDocPage = {
   title: l('Bar charts', 'Gráficos de barra'),
   description: l(
     'Compare categories with vertical or horizontal bars, grouped or stacked, with negatives drawn below the axis.',
-    'Compare categorias com barras verticais ou horizontais, agrupadas ou empilhadas, com negativos abaixo do eixo.',
+    'Compare categorias com barras verticais ou horizontais, agrupadas ou empilhadas, com valores negativos abaixo do eixo.',
   ),
   sections: [
     {

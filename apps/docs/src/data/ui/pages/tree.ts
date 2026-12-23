@@ -50,7 +50,7 @@ const page: UiDocPage = {
             When the items are pages, make the \`.tree-item\` an \`<a>\` and mark the current one with \`aria-current="page"\`. Enter follows the link. The tree starts with the keyboard on the current page.
             `,
             `
-            Quando os itens são páginas, faça do \`.tree-item\` um \`<a>\` e marque a atual com \`aria-current="page"\`. Enter segue o link. A árvore começa com o teclado na página atual.
+            Quando os itens são páginas, faça do \`.tree-item\` um \`<a>\` e marque a atual com \`aria-current="page"\`. Enter segue o link. O foco do teclado começa na página atual.
             `,
           ),
         },
@@ -115,10 +115,10 @@ const page: UiDocPage = {
             `
             | Tecla | O que faz |
             | --- | --- |
-            | Para cima, para baixo | Item à vista anterior e próximo |
+            | Para cima, para baixo | Item visível anterior e seguinte |
             | Direita | Abre o item; se já está aberto, vai para o primeiro filho |
-            | Esquerda | Recolhe o item; se já está recolhido, vai para o item de cima |
-            | Home, End | Primeiro e último item à vista |
+            | Esquerda | Recolhe o item; se já está recolhido, vai para o item pai |
+            | Home, End | Primeiro e último item visível |
             | Enter, Espaço | O mesmo que o clique |
             | Letras | Próximo item que começa com o que foi digitado |
             `,
@@ -135,13 +135,13 @@ const page: UiDocPage = {
           text: l(
             `
             - Name the tree with \`aria-label\`.
-            - Use it from three levels up. For one level of links use \`.menu\`; for questions and answers use the accordion.
+            - Use a tree when there are three levels or more. For one level of links use \`.menu\`; for questions and answers use the accordion.
             - Do not put buttons or fields in a row. Actions for the selected item go in a toolbar next to the tree.
             - Explain an unavailable item in its own text ("Archive (no access)").
             `,
             `
             - Dê nome à árvore com \`aria-label\`.
-            - Use a partir de três níveis. Para um nível só de links use \`.menu\`; para perguntas e respostas use o acordeão.
+            - Use a árvore quando houver três níveis ou mais. Para um nível só de links use \`.menu\`; para perguntas e respostas use o acordeão.
             - Não coloque botões nem campos numa linha. As ações do item selecionado vão numa barra ao lado da árvore.
             - Explique um item indisponível no próprio texto ("Arquivo morto (sem acesso)").
             `,

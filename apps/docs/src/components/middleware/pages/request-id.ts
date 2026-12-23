@@ -93,15 +93,15 @@ export const requestId: MiddlewareDoc = {
         l("A raw <code>Response</code> has its header forced (an existing value for the chosen header is replaced); <code>expose: false</code> leaves only <code>ctx.rawStore</code>.", 'Uma <code>Response</code> crua tem o header forçado (um valor existente para o header escolhido é substituído); <code>expose: false</code> deixa só o <code>ctx.rawStore</code>.'),
         l('A status-0 network-error response (for example <code>Response.error()</code>) is returned untouched: it cannot carry the response header.', 'Uma resposta de erro de rede com status 0 (por exemplo <code>Response.error()</code>) é devolvida intacta: ela não pode carregar o header de resposta.'),
         l('It decorates matched routes only: engine-generated 404, 413 and validation errors keep no request id.', 'Ele decora só rotas casadas: 404, 413 e erros de validação gerados pelo engine ficam sem id de requisição.'),
-        l('A generated value that is not a string or does not match the safe-id pattern falls back to a UUID.', 'Um valor gerado que não seja string ou não case com o padrão de id seguro cai para um UUID.'),
-        l('Generated ids need <code>globalThis.crypto.randomUUID()</code>; provide a <code>generator</code> on a runtime without WebCrypto.', 'Ids gerados precisam de <code>globalThis.crypto.randomUUID()</code>; forneça um <code>generator</code> em runtime sem WebCrypto.'),
+        l('A generated value that is not a string or does not match the safe-id pattern falls back to a UUID.', 'Um valor gerado que não seja string, ou que não case com o padrão de id seguro, é trocado por um UUID.'),
+        l('Generated ids need <code>globalThis.crypto.randomUUID()</code>; provide a <code>generator</code> on a runtime without WebCrypto.', 'Ids gerados precisam de <code>globalThis.crypto.randomUUID()</code>; forneça um <code>generator</code> em um runtime sem WebCrypto.'),
       ),
     ),
     section(
       TITLES.whenNot,
       p(
         "Skip it when a gateway already assigns an id and you only need to read it in the handler. Do not treat the id as authentication, tenant identity or proof of origin: with <code>trustIncoming</code> on, any client can send it unless the edge replaces it. For timing spans and trace context, use <code>@tupik/infra</code>'s runtime tracer instead.",
-        "Dispense quando um gateway já atribui um id e você só precisa lê-lo no handler. Não trate o id como autenticação, identidade de tenant ou prova de origem: com <code>trustIncoming</code> ligado, qualquer cliente pode enviá-lo a menos que o edge o substitua. Para spans de tempo e contexto de trace, use o tracer de runtime do <code>@tupik/infra</code>.",
+        "Dispense quando um gateway já atribui um id e você só precisa lê-lo no handler. Não trate o id como autenticação, identidade de tenant ou prova de origem: com <code>trustIncoming</code> ligado, qualquer cliente pode enviá-lo a menos que o edge o substitua. Para spans e contexto de trace, use o tracer de runtime do <code>@tupik/infra</code>.",
       ),
     ),
   ],

@@ -26,16 +26,16 @@ export const env: PackageLanding = {
   slug: 'env',
   name: '@tupik/env',
   icon: 'key',
-  tagline: l('Environment checked at startup: typed, with secrets kept out of logs.', 'Ambiente conferido na partida: tipado e com segredos fora dos logs.'),
-  title: l('Fail at boot, ', 'Falhe na partida, '),
-  accent: l('not in production.', 'não em produção.'),
+  tagline: l('Environment checked at startup: typed, with secrets kept out of logs.', 'Variáveis de ambiente conferidas na inicialização, tipadas e sem segredos nos logs.'),
+  title: l('Fail at boot, ', 'Falhe na inicialização, '),
+  accent: l('before it reaches production.', 'antes de chegar à produção.'),
   lead: l(
     'Declare every variable and Cloudflare binding once. A missing or wrong value stops the app before the first request, with one error that lists every problem by name. Its messages never show the value, not even when another library\'s schema would quote it.',
-    'Declare cada variável e cada binding da Cloudflare uma vez. Um valor faltando ou errado para a aplicação antes da primeira requisição, com um erro só que lista todos os problemas pelo nome. Suas mensagens nunca mostram o valor, nem quando o schema de outra biblioteca o citaria.',
+    'Declare cada variável e cada binding da Cloudflare uma vez. Um valor faltando ou errado interrompe a aplicação antes da primeira requisição, com um erro único que lista todos os problemas pelo nome. Suas mensagens nunca mostram o valor, nem quando o schema de outra biblioteca o citaria.',
   ),
   description: l(
     'Environment validated at startup for Tupik: typed variables, secrets shown as [redacted] in logs and Cloudflare bindings checked by shape. Zero dependencies.',
-    'Ambiente validado na partida para o Tupik: variáveis tipadas, segredos como [redacted] nos logs e bindings da Cloudflare conferidos pelo formato. Zero dependências.',
+    'Ambiente validado na inicialização para o Tupik: variáveis tipadas, segredos como [redacted] nos logs e bindings da Cloudflare conferidos pelo formato. Zero dependências.',
   ),
   install: 'npm i @tupik/env',
   docs: { label: l('Read the env docs', 'Ler a documentação'), href: '/docs/env/' },
@@ -48,7 +48,7 @@ export const env: PackageLanding = {
   benefits: {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),
-      title: l('Configuration you can trust', 'Configuração em que dá para confiar'),
+      title: l('Configuration you can trust', 'Configuração em que você pode confiar'),
       lead: l('One declaration gives you validation, types and safe logging.', 'Uma declaração entrega validação, tipos e log seguro.'),
     },
     items: [
@@ -68,7 +68,7 @@ export const env: PackageLanding = {
         title: l('Secrets stay out of logs', 'Segredos fora dos logs'),
         text: l(
           '`JSON.stringify(env)` and `console.log(env)` show secrets as `[redacted]` and bindings as `[binding]`. Reading `env.JWT_SECRET` directly still gives the plain string.',
-          '`JSON.stringify(env)` e `console.log(env)` mostram segredos como `[redacted]` e bindings como `[binding]`. Ler `env.JWT_SECRET` direto ainda devolve o texto puro.',
+          '`JSON.stringify(env)` e `console.log(env)` mostram segredos como `[redacted]` e bindings como `[binding]`. Ler `env.JWT_SECRET` diretamente ainda devolve o texto puro.',
         ),
       },
       {
@@ -92,7 +92,7 @@ export const env: PackageLanding = {
         title: l('Workers never run half configured', 'Worker nunca roda meio configurado'),
         text: l(
           '`withEnv` validates once per isolate. A bad env logs the problems once and answers a generic 500 problem, with no detail in the body.',
-          'O `withEnv` valida uma vez por isolate. Um ambiente ruim registra os problemas uma vez e responde um 500 genérico, sem detalhe no corpo.',
+          'O `withEnv` valida uma vez por isolate. Um ambiente ruim registra os problemas uma vez e responde com um problem 500 genérico, sem detalhe no corpo.',
         ),
       },
       {
@@ -122,7 +122,7 @@ export const env: PackageLanding = {
     points: [
       l('`secret()` has no default, so a secret can never ship with a placeholder.', '`secret()` não aceita valor padrão, então um segredo nunca vai para produção com um valor de exemplo.'),
       l('`url()` accepts `http` and `https` by default; `protocols` changes the list.', '`url()` aceita `http` e `https` por padrão; `protocols` muda a lista.'),
-      l('`safeParse()` returns the error instead of throwing, for tests and scripts.', '`safeParse()` devolve o erro em vez de lançar, para testes e scripts.'),
+      l('`safeParse()` returns the error instead of throwing, for tests and scripts.', '`safeParse()` devolve o erro em vez de lançar um erro, para testes e scripts.'),
     ],
     code: usage,
     label: 'env.ts',
@@ -130,7 +130,7 @@ export const env: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('What reading process.env by hand misses', 'O que ler process.env na mão deixa passar'),
+      title: l('What reading process.env by hand misses', 'O que ler o process.env à mão deixa passar'),
     },
     columns: ['@tupik/env', 'Reading process.env', 'Generic validator'],
     rows: [
@@ -142,7 +142,7 @@ export const env: PackageLanding = {
     ],
   },
   cta: {
-    title: l('Make a bad deploy fail loudly', 'Faça o deploy ruim falhar alto'),
+    title: l('Make a bad deploy fail loudly', 'Faça um deploy com erro falhar logo no início'),
     lead: l('Install it, move your variables into one `defineEnv` and start the app.', 'Instale, leve as variáveis para um `defineEnv` e suba a aplicação.'),
   },
 };

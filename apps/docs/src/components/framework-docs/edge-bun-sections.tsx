@@ -28,7 +28,7 @@ const workerEvents: readonly WorkerEvent[] = [
     sig: '{ message(body, msg, env, ctx), retryDelaySeconds?, onError?(error, { queue, messageId, attempts }) }',
     text: l(
       'Queues, one message at a time: each message is acked when <code>message</code> resolves and retried when it throws, so one bad message never redelivers the whole batch. Without <code>onError</code> the log gets only the error name and the message id, never the body.',
-      'Queues, uma mensagem por vez: cada mensagem recebe ack quando <code>message</code> resolve e retry quando lança, então uma mensagem ruim nunca reenvia o lote inteiro. Sem <code>onError</code> o log recebe só o nome do erro e o id da mensagem, nunca o corpo.',
+      'Queues, uma mensagem por vez: cada mensagem recebe ack quando <code>message</code> resolve e retry quando lança um erro, então uma mensagem ruim nunca reenvia o lote inteiro. Sem <code>onError</code> o log recebe só o nome do erro e o id da mensagem, nunca o corpo.',
     ),
   },
   {

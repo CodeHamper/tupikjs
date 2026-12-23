@@ -23,11 +23,11 @@ export const catalogMeta = {
   heading: l('Every component, live.', 'Todos os componentes, ao vivo.'),
   description: l(
     'The visual catalog of Tupik UI: every component rendered live from plain HTML, grouped by purpose, with states, both themes and a link to its documentation.',
-    'O catálogo visual do Tupik UI: todos os componentes renderizados ao vivo com HTML puro, agrupados por função, com estados, os dois temas e link para a documentação.',
+    'O catálogo visual do Tupik UI: todos os componentes renderizados ao vivo com HTML puro, agrupados por função, com estados, nos dois temas e com link para a documentação.',
   ),
   lead: l(
     'Each tile below is real HTML with the classes of `@tupik/ui`, not a picture. Click, type and tab through it, switch theme and brand for the whole page, then open the documentation for the markup and the contract.',
-    'Cada quadro abaixo é HTML de verdade com as classes do `@tupik/ui`, não uma imagem. Clique, digite e navegue pelo teclado, troque tema e marca da página inteira e abra a documentação para ver a marcação e o contrato.',
+    'Cada quadro abaixo é HTML real com as classes do `@tupik/ui`, não uma imagem. Clique, digite e use o teclado, troque o tema e a marca de toda a página, e abra a documentação para ver a marcação e o contrato.',
   ),
 } as const;
 
@@ -43,21 +43,21 @@ export const uiCatalog: readonly UiCatalogCategory[] = [
     id: 'forms',
     icon: 'edit',
     title: l('Input and forms', 'Entrada e formulários'),
-    lead: l('Fields with labels, hints and errors, and the richer inputs built on them.', 'Campos com rótulo, dica e erro, e as entradas mais ricas feitas sobre eles.'),
+    lead: l('Fields with labels, hints and errors, and the richer inputs built on them.', 'Campos com rótulo, dica e erro, e os campos mais elaborados construídos sobre eles.'),
     entries: [...formsBasic, ...formsFields],
   },
   {
     id: 'data',
     icon: 'table',
     title: l('Display and data', 'Exibição e dados'),
-    lead: l('Cards, tables, lists, numbers and long text.', 'Cards, tabelas, listas, números e texto longo.'),
+    lead: l('Cards, tables, lists, numbers and long text.', 'Cartões, tabelas, listas, números e textos longos.'),
     entries: [...data, ...content],
   },
   {
     id: 'feedback',
     icon: 'bell',
     title: l('Feedback and overlays', 'Feedback e sobreposições'),
-    lead: l('What tells people something happened, and what opens above the page.', 'O que avisa que algo aconteceu e o que abre por cima da página.'),
+    lead: l('What tells people something happened, and what opens above the page.', 'O que avisa que algo aconteceu e o que se abre sobre a página.'),
     entries: feedback,
   },
   {
@@ -71,7 +71,7 @@ export const uiCatalog: readonly UiCatalogCategory[] = [
     id: 'layout',
     icon: 'layout',
     title: l('Layout and app shell', 'Layout e app shell'),
-    lead: l('The primitives that arrange a page and the frame of an application.', 'As primitivas que arrumam uma página e a moldura de uma aplicação.'),
+    lead: l('The primitives that arrange a page and the frame of an application.', 'As primitivas que organizam a página e a moldura da aplicação.'),
     entries: layout,
   },
   {

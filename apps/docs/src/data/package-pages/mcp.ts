@@ -25,7 +25,7 @@ export const mcp: PackageLanding = {
   icon: 'terminal',
   tagline: l('Your Tupik routes as MCP tools, behind the same access rules.', 'Suas rotas Tupik como ferramentas MCP, atrás das mesmas regras de acesso.'),
   title: l('Give agents your API, ', 'Dê sua API aos agentes, '),
-  accent: l('not your data.', 'não seus dados.'),
+  accent: l('with sensitive fields kept out.', 'com os campos sensíveis fora.'),
   lead: l(
     'Tag a route and it becomes an MCP tool. Every call goes through `app.fetch`, so the principal, access rules and validation still apply, and `pii` and `health` fields are removed before the model sees them.',
     'Marque uma rota e ela vira uma ferramenta MCP. Cada chamada passa pelo `app.fetch`, então o principal, as regras de acesso e a validação continuam valendo, e os campos `pii` e `health` saem antes de chegar ao modelo.',
@@ -45,7 +45,7 @@ export const mcp: PackageLanding = {
   benefits: {
     heading: {
       eyebrow: l('Why this package', 'Por que este pacote'),
-      title: l('One set of rules for people and agents', 'Uma regra só para pessoas e agentes'),
+      title: l('One set of rules for people and agents', 'Um conjunto de regras para pessoas e agentes'),
       lead: l('No second API to secure, no copy of your permissions.', 'Nenhuma segunda API para proteger, nenhuma cópia das permissões.'),
     },
     items: [
@@ -56,23 +56,23 @@ export const mcp: PackageLanding = {
         title: l('A tool call is a request to your app', 'Chamar uma ferramenta é uma requisição ao app'),
         text: l(
           '`tools/call` runs the route through `app.fetch` with the `authorization` and `cookie` headers of the MCP request. No principal gets `UNAUTHORIZED`; someone else\'s record gets `NOT_FOUND`.',
-          'O `tools/call` executa a rota pelo `app.fetch` com os headers `authorization` e `cookie` da requisição MCP. Sem principal vem `UNAUTHORIZED`; o registro de outra pessoa vem `NOT_FOUND`.',
+          'O `tools/call` executa a rota pelo `app.fetch` com os headers `authorization` e `cookie` da requisição MCP. Sem principal, a resposta é `UNAUTHORIZED`; o registro de outra pessoa retorna `NOT_FOUND`.',
         ),
       },
       {
         id: 'data-classes',
         icon: 'eye-off',
-        title: l('Sensitive fields stay home', 'Campos sensíveis ficam em casa'),
+        title: l('Sensitive fields stay home', 'Campos sensíveis ficam de fora'),
         text: l(
           'Fields classified `pii` or `health` are removed and listed in `_meta[\'tupik/removed\']`. `allowDataClasses` releases them; `secret` is always removed.',
-          'Campos classificados como `pii` ou `health` são removidos e listados em `_meta[\'tupik/removed\']`. O `allowDataClasses` libera; `secret` sempre sai.',
+          'Campos classificados como `pii` ou `health` são removidos e listados em `_meta[\'tupik/removed\']`. O `allowDataClasses` libera esses campos; `secret` é sempre removido.',
         ),
       },
       {
         id: 'opt-in',
         icon: 'tag',
         title: l('Opt-in, route by route', 'Por escolha, rota a rota'),
-        text: l('Only routes tagged `mcp` become tools, or a list of `\'METHOD /path\'`. An unknown entry throws at startup.', 'Só rotas com a tag `mcp` viram ferramentas, ou uma lista de `\'METHOD /path\'`. Uma entrada desconhecida lança erro na partida.'),
+        text: l('Only routes tagged `mcp` become tools, or a list of `\'METHOD /path\'`. An unknown entry throws at startup.', 'Só rotas com a tag `mcp` viram ferramentas, ou uma lista de `\'METHOD /path\'`. Uma entrada desconhecida lança um erro na inicialização.'),
       },
       {
         id: 'schemas',
@@ -99,7 +99,7 @@ export const mcp: PackageLanding = {
         title: l('Stateless Streamable HTTP', 'Streamable HTTP sem estado'),
         text: l(
           'One `POST` endpoint speaking JSON-RPC 2.0. No sessions and no streams to keep, so it fits a Cloudflare Worker, Node.js or Bun the same way.',
-          'Um endpoint `POST` falando JSON-RPC 2.0. Sem sessão e sem stream para manter, então cabe num Worker da Cloudflare, no Node.js ou no Bun do mesmo jeito.',
+          'Um único endpoint `POST` fala JSON-RPC 2.0. Não há sessões nem streams para manter, então ele funciona do mesmo jeito num Worker da Cloudflare, no Node.js ou no Bun.',
         ),
       },
     ],
@@ -121,7 +121,7 @@ export const mcp: PackageLanding = {
   comparison: {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
-      title: l('Versus a hand-written MCP server', 'Comparado a um servidor MCP escrito na mão'),
+      title: l('Versus a hand-written MCP server', 'Frente a um servidor MCP escrito à mão'),
     },
     columns: ['@tupik/mcp', 'Hand-written MCP server'],
     rows: [

@@ -101,7 +101,7 @@ export const csrf: MiddlewareDoc = {
           [
             c('sameSite'),
             c("'Strict' | 'Lax' | 'None'"),
-            l('Lax. None requires secure: true, otherwise the factory throws TypeError.', 'Lax. None exige secure: true, senão a factory lança TypeError.'),
+            l('Lax. None requires secure: true, otherwise the factory throws TypeError.', 'Lax. None exige secure: true; do contrário, a factory lança TypeError.'),
           ],
         ],
       ),

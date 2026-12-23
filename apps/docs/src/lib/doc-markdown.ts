@@ -80,8 +80,8 @@ export function docsLlmsTxt(): string {
     '',
     `> ${docsIndexMeta.description.en}`,
     '',
-    'Every documentation page has a Markdown twin with the same content and no site shell: replace the trailing',
-    'slash of its address with `.md` (English) or `.pt-BR.md` (Portuguese).',
+    'Every documentation page has a Markdown twin with the same content and no site shell. To get it, replace the trailing',
+    'slash of the page address with `.md` (English) or `.pt-BR.md` (Portuguese).',
     '',
   ];
   for (const section of [...docSections].sort((a, b) => a.order - b.order)) {

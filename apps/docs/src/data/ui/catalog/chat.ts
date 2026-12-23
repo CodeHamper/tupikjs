@@ -238,7 +238,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'chat',
     name: l('Conversation', 'Conversa'),
-    text: l('A short exchange with an answer that used a tool, cites its sources, can be copied and rated, and a composer below it.', 'Uma troca curta com uma resposta que usou uma ferramenta, cita as fontes, pode ser copiada e avaliada, com o campo de escrita embaixo.'),
+    text: l('A short exchange with an answer that used a tool, cites its sources, can be copied and rated, and a composer below it.', 'Uma troca curta. A resposta usou uma ferramenta, cita as fontes e pode ser copiada e avaliada. Abaixo, o campo de escrita.'),
     covers: ['chat', 'composer', 'tool-call', 'citation', 'sources'],
     section: 'overview',
     size: 'full',
@@ -248,7 +248,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'message-roles',
     name: l('Message roles', 'Papéis das mensagens'),
-    text: l('User on the right, assistant full width, and a centered system notice.', 'Usuário à direita, assistente com a largura inteira e um aviso do sistema centralizado.'),
+    text: l('User on the right, assistant full width, and a centered system notice.', 'Mensagem do usuário à direita, do assistente em largura total e aviso do sistema centralizado.'),
     covers: ['chat'],
     section: 'messages',
     size: 'wide',
@@ -258,7 +258,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'message-states',
     name: l('Waiting, streaming and error', 'Espera, resposta chegando e erro'),
-    text: l('Typing before the first word, a caret while the text arrives, and a failed answer with a retry.', 'Digitando antes da primeira palavra, cursor enquanto o texto chega e uma resposta que falhou com tentativa de novo.'),
+    text: l('Typing before the first word, a caret while the text arrives, and a failed answer with a retry.', 'Indicador de digitação antes da primeira palavra, cursor enquanto o texto chega e uma resposta com falha, com botão para tentar de novo.'),
     covers: ['chat', 'typing'],
     section: 'states',
     states: ['aria-busy="true"', 'data-state="error"'],
@@ -278,7 +278,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'composer-states',
     name: l('Composer states', 'Estados do campo de escrita'),
-    text: l('While an answer arrives the send button becomes stop, an invalid message explains the problem, and an archived box is disabled.', 'Enquanto a resposta chega, o botão de enviar vira o de parar; uma mensagem inválida explica o problema; uma caixa arquivada fica desativada.'),
+    text: l('While an answer arrives the send button becomes stop, an invalid message explains the problem, and an archived box is disabled.', 'Enquanto a resposta chega, o botão de enviar vira o de parar. Uma mensagem inválida explica o problema, e uma caixa arquivada fica desativada.'),
     covers: ['composer'],
     section: 'composer',
     states: ['aria-busy="true"', 'aria-invalid="true"', 'disabled'],
@@ -289,7 +289,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'tool-call',
     name: l('Tool call', 'Chamada de ferramenta'),
-    text: l('Each step of the assistant with its state: queued, running, done or failed, and the details open on demand.', 'Cada etapa do assistente com o seu estado: na fila, executando, concluída ou com falha, e os detalhes abertos sob demanda.'),
+    text: l('Each step of the assistant with its state: queued, running, done or failed, and the details open on demand.', 'Cada etapa do assistente com seu estado (na fila, em execução, concluída ou com falha), e os detalhes abrem sob demanda.'),
     covers: ['tool-call'],
     section: 'tool-calls',
     states: ['data-state="running"', 'data-state="done"', 'data-state="error"'],

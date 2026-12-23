@@ -85,7 +85,7 @@ const hono: ContentGuide = {
         ),
         l(
           '<strong>Check the contract.</strong> Run <code>tupik-contract snapshot</code> on the Tupik app after each move and <code>--fail-on-breaking</code> in CI.',
-          '<strong>Confira o contrato.</strong> Rode <code>tupik-contract snapshot</code> no app Tupik depois de cada rota e <code>--fail-on-breaking</code> no CI.',
+          '<strong>Confira o contrato.</strong> Rode <code>tupik-contract snapshot</code> no app Tupik depois de cada rota movida, e <code>--fail-on-breaking</code> no CI.',
         ),
         l(
           '<strong>Finish.</strong> When the area is empty in Hono, drop <code>fallthrough</code>, or serve the Tupik app directly with <code>@tupik/edge</code>.',
@@ -112,7 +112,7 @@ const hono: ContentGuide = {
       ),
       note(
         'A Hono middleware that reads the body before the mount (<code>c.req.json()</code>, a validator) consumes it. Validate in Tupik instead. Hono middleware declared before the mount (CORS, logger, auth) also runs for Tupik routes.',
-        'Middleware do Hono que lê o corpo antes da montagem (<code>c.req.json()</code>, um validador) o consome. Valide no Tupik. Middleware do Hono declarado antes da montagem (CORS, logger, login) também roda nas rotas do Tupik.',
+        'Middleware do Hono que lê o corpo antes da montagem (<code>c.req.json()</code>, um validador) consome o corpo. Valide no Tupik. Middleware do Hono declarado antes da montagem (CORS, logger, login) também roda nas rotas do Tupik.',
       ),
     ),
   ],
@@ -122,7 +122,7 @@ const env: ContentGuide = {
   slug: 'env',
   lead: l(
     'Declare variables, secrets and bindings once. If one is missing, the app stops at startup on Node.js, Bun and Deno, and every request answers 500 on Workers.',
-    'Declare variáveis, segredos e bindings uma vez. Se faltar algum, o app para na subida no Node.js, Bun e Deno, e toda requisição recebe 500 no Workers.',
+    'Declare variáveis, segredos e bindings uma vez. Se alguma faltar, o app para na inicialização no Node.js, Bun e Deno, e toda requisição recebe 500 no Workers.',
   ),
   sections: [
     section(
@@ -147,14 +147,14 @@ const env: ContentGuide = {
       code(envWorkers, 'worker.ts'),
       p(
         'The env is validated once per isolate, on the first request. If it is invalid, the problems are logged once and every request gets a generic <code>500 application/problem+json</code>: the app never runs half configured. Handlers read the typed values with <code>getEnv&lt;Vars&gt;(ctx)</code> from <code>@tupik/edge</code> (the raw <code>ctx.runtime.env</code> is <code>unknown</code>).',
-        'O ambiente é validado uma vez por isolate, na primeira requisição. Se estiver inválido, os problemas vão para o log uma vez e toda requisição recebe um <code>500 application/problem+json</code> genérico: o app nunca roda meio configurado. Os handlers leem os valores tipados com <code>getEnv&lt;Vars&gt;(ctx)</code> do <code>@tupik/edge</code> (o <code>ctx.runtime.env</code> cru é <code>unknown</code>).',
+        'O ambiente é validado uma vez por isolate, na primeira requisição. Se estiver inválido, os problemas vão para o log uma vez e toda requisição recebe um <code>500 application/problem+json</code> genérico: o app nunca roda com configuração incompleta. Os handlers leem os valores tipados com <code>getEnv&lt;Vars&gt;(ctx)</code> do <code>@tupik/edge</code> (o <code>ctx.runtime.env</code> bruto é <code>unknown</code>).',
       ),
     ),
     section(
       l('Public values for the browser', 'Valores públicos para o navegador'),
       p(
         '<code>publicEnv(definition, env, keys)</code> picks, by name, the variables the browser may know: the body of a <code>/config.json</code> route or the props of an island. The values are read when it runs, so one build serves every environment with its own values instead of freezing them at build time.',
-        '<code>publicEnv(definition, env, keys)</code> escolhe, pelo nome, as variáveis que o navegador pode conhecer: o corpo de uma rota <code>/config.json</code> ou as props de uma ilha. Os valores são lidos na hora em que ele roda, então um build só serve todos os ambientes com os valores de cada um, em vez de congelá-los no build.',
+        '<code>publicEnv(definition, env, keys)</code> escolhe, pelo nome, as variáveis que o navegador pode conhecer: o corpo de uma rota <code>/config.json</code> ou as props de uma ilha. Os valores são lidos na hora em que ele roda, então um único build serve todos os ambientes, cada um com os seus valores, em vez de congelá-los no build.',
       ),
       code(
         `import { defineEnv, oneOf, publicEnv, secret, url } from '@tupik/env';
@@ -173,7 +173,7 @@ publicEnv(definition, env, ['SESSION_SECRET']); // «throws: declared with secre
         ),
         l(
           'An optional variable without a value is left out. A variable declared with a schema of your own carries no kind, so nothing marks it as a secret: declare secrets with <code>secret()</code>.',
-          'Variável opcional sem valor fica de fora. Variável declarada com um schema seu não carrega tipo de campo, então nada a marca como segredo: declare segredos com <code>secret()</code>.',
+          'Variável opcional sem valor fica de fora. Uma variável declarada com um schema próprio não carrega tipo de campo, então nada a marca como segredo. Declare os segredos com <code>secret()</code>.',
         ),
         l(
           'The whole recipe, with the route and the island side, is in <a href="/docs/pages/">Pages</a>, under "One build for every environment".',
@@ -229,18 +229,18 @@ const mcp: ContentGuide = {
       code(mcpServer, 'worker.ts'),
       p(
         "Tools are opt-in: <code>tags: ['mcp']</code> on the route, or <code>tools: ['GET /patients/:id']</code>. An unknown entry in <code>tools</code> throws. The input schema of a tool is <code>{ params, query, body }</code> from the route contract, and the method sets the read-only and destructive hints.",
-        "As ferramentas são opt-in: <code>tags: ['mcp']</code> na rota, ou <code>tools: ['GET /patients/:id']</code>. Uma entrada desconhecida em <code>tools</code> lança erro. O input schema da ferramenta é <code>{ params, query, body }</code> tirado do contrato da rota, e o método define as dicas de somente leitura e destrutiva.",
+        "As ferramentas são opt-in: <code>tags: ['mcp']</code> na rota, ou <code>tools: ['GET /patients/:id']</code>. Uma entrada desconhecida em <code>tools</code> lança erro. O input schema da ferramenta é <code>{ params, query, body }</code> extraído do contrato da rota, e o método define as dicas de somente leitura e destrutiva.",
       ),
     ),
     section(
       l('Same rules as any client', 'As mesmas regras de qualquer cliente'),
       p(
         "A tool call is a request to <code>app.fetch</code> with the <code>authorization</code> and <code>cookie</code> headers of the MCP request. The access rule, the principal, validation and response shaping run as for any client: no principal gives <code>UNAUTHORIZED</code>, someone else's record gives <code>NOT_FOUND</code>.",
-        'A chamada de ferramenta é um pedido a <code>app.fetch</code> com os headers <code>authorization</code> e <code>cookie</code> do pedido MCP. Regra de acesso, principal, validação e corte da resposta valem como para qualquer cliente: sem principal vem <code>UNAUTHORIZED</code>, registro de outro vem <code>NOT_FOUND</code>.',
+        'A chamada de ferramenta é uma requisição ao <code>app.fetch</code> com os headers <code>authorization</code> e <code>cookie</code> da requisição MCP. Regra de acesso, principal, validação e corte da resposta valem como para qualquer cliente: sem principal, o resultado é <code>UNAUTHORIZED</code>, e o registro de outro usuário resulta em <code>NOT_FOUND</code>.',
       ),
       p(
         "Fields classified <code>pii</code> and <code>health</code> are removed from the result and listed in <code>_meta['tupik/removed']</code>, unless <code>allowDataClasses: ['pii']</code> releases them. <code>secret</code> never goes.",
-        "Campos classificados como <code>pii</code> e <code>health</code> saem do resultado e ficam listados em <code>_meta['tupik/removed']</code>, salvo <code>allowDataClasses: ['pii']</code>. <code>secret</code> nunca vai.",
+        "Campos classificados como <code>pii</code> e <code>health</code> saem do resultado e ficam listados em <code>_meta['tupik/removed']</code>, salvo se <code>allowDataClasses: ['pii']</code> os liberar. <code>secret</code> nunca vai.",
       ),
     ),
     section(
@@ -252,7 +252,7 @@ const mcp: ContentGuide = {
           ['<code>tools</code>', "<code>{ tag: 'mcp' }</code>", l("Routes with that tag, or a list of <code>'METHOD /path'</code>.", "Rotas com essa marca, ou uma lista de <code>'METHOD /path'</code>.")],
           ['<code>allowDataClasses</code>', '<code>[]</code>', l("Classes the model may receive (<code>'pii'</code>, <code>'health'</code>).", "Classes que o modelo pode receber (<code>'pii'</code>, <code>'health'</code>).")],
           ['<code>forwardHeaders</code>', "<code>['authorization', 'cookie']</code>", l('Headers copied to the app call.', 'Headers copiados para a chamada ao app.')],
-          ['<code>allowedOrigins</code>', '<code>[]</code>', l('Accepted <code>Origin</code> values (DNS rebinding guard); requests without <code>Origin</code> pass.', 'Valores de <code>Origin</code> aceitos (proteção contra DNS rebinding); pedido sem <code>Origin</code> passa.')],
+          ['<code>allowedOrigins</code>', '<code>[]</code>', l('Accepted <code>Origin</code> values (DNS rebinding guard); requests without <code>Origin</code> pass.', 'Valores de <code>Origin</code> aceitos (proteção contra DNS rebinding); requisição sem <code>Origin</code> passa.')],
           ['<code>name</code>, <code>version</code>, <code>instructions</code>', '<code>tupik</code>, <code>0.0.0</code>', l('Sent on <code>initialize</code> and <code>server/discover</code>.', 'Enviados no <code>initialize</code> e no <code>server/discover</code>.')],
           ['<code>cache</code>', "<code>{ ttlMs: 300000, scope: 'private' }</code>", l('How long a client may keep the tool list (version <code>2026-07-28</code>).', 'Por quanto tempo o cliente pode guardar a lista de ferramentas (versão <code>2026-07-28</code>).')],
           ['<code>schemaConverter</code>', l('none', 'nenhum'), l('Standard Schema to JSON Schema for the tool inputs.', 'Standard Schema para JSON Schema nas entradas das ferramentas.')],
@@ -267,7 +267,7 @@ const mcp: ContentGuide = {
       ),
       p(
         'With <code>2026-07-28</code> the <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> and <code>Mcp-Name</code> headers must agree with the body, or the request gets 400. <code>traceparent</code> and <code>tracestate</code> in <code>_meta</code> reach the route as headers, so its span joins the trace of the agent.',
-        'Na <code>2026-07-28</code> os headers <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> e <code>Mcp-Name</code> precisam bater com o corpo, senão o pedido recebe 400. <code>traceparent</code> e <code>tracestate</code> em <code>_meta</code> chegam à rota como headers, então o span dela entra no trace do agente.',
+        'Na <code>2026-07-28</code> os headers <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> e <code>Mcp-Name</code> precisam coincidir com o corpo, senão a requisição recebe 400. <code>traceparent</code> e <code>tracestate</code> em <code>_meta</code> chegam à rota como headers, então o span dela entra no trace do agente.',
       ),
       p(
         'A step-by-step example with a doctor, patients and appointments is in <a href="/docs/recipes/mcp/">the MCP recipe</a>.',

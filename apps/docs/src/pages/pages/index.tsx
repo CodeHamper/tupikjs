@@ -51,10 +51,10 @@ function PagesHome() {
           href: '/docs/pages/',
         }}
         title={l('Pages that answer to the route.', 'Páginas que respondem à rota.')}
-        accent={l('Secrets never reach the HTML.', 'Segredo nunca chega ao HTML.')}
+        accent={l('Secrets never reach the HTML.', 'Segredos nunca chegam ao HTML.')}
         lead={l(
-          'Server-rendered Preact with islands, built on Tupik routes. Every page declares who may see it, and what the loader returns is cut to the props you declared before anything is rendered.',
-          'Preact renderizado no servidor, com ilhas, sobre rotas Tupik. Cada página declara quem pode vê-la, e o que o loader devolve é cortado às props declaradas antes de qualquer renderização.',
+          'Server-rendered Preact with islands, built on Tupik routes. Every page declares who may see it, and what the loader returns is trimmed to the props you declared before anything is rendered.',
+          'Preact renderizado no servidor, com ilhas, sobre rotas Tupik. Cada página declara quem pode vê-la, e o que o loader devolve é reduzido às props declaradas antes de qualquer renderização.',
         )}
         primary={{ label: l('Read the guide', 'Ler o guia'), href: '/docs/pages/' }}
         secondary={{ label: l('See the example app', 'Ver o app de exemplo'), href: EXAMPLE_URL }}
@@ -83,8 +83,8 @@ function PagesHome() {
           eyebrow: l('A page is one file', 'Uma página é um arquivo'),
           title: l('Access, props, loader and view, together.', 'Acesso, props, loader e tela, juntos.'),
           lead: l(
-            'Mark a field `secret` with `classify` and it is removed before rendering; in dev it throws instead.',
-            'Marque um campo como `secret` com `classify` e ele sai antes de renderizar; no dev, gera erro.',
+            'Mark a field `secret` with `classify` and it is removed before rendering. In development it throws an error instead.',
+            'Marque um campo como `secret` com `classify` e ele sai antes de renderizar. No dev, ele lança um erro.',
           ),
         }}
         code={userPage}
@@ -163,7 +163,7 @@ function PagesHome() {
         title={l('Pages and API, one set of rules.', 'Páginas e API, um conjunto de regras.')}
         lead={l(
           'Start from a template with a landing, a blog, docs or a dashboard, styled with Tupik UI.',
-          'Comece de um template com landing, blog, docs ou dashboard, com o visual do Tupik UI.',
+          'Comece por um template com landing page, blog, docs ou painel, com o visual do Tupik UI.',
         )}
         primary={{ label: l('Read the guide', 'Ler o guia'), href: '/docs/pages/' }}
         secondary={{ label: l('See the example app', 'Ver o app de exemplo'), href: EXAMPLE_URL }}

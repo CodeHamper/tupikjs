@@ -22,7 +22,7 @@ const auditGuide: ContentGuide = {
   slug: 'audit',
   lead: l(
     'Every route carries metadata: who may call it (access), which fields are personal data (classify), which errors it raises (errors) and what its middleware guarantees (tags). @tupik/openapi turns it into documentation and a CI gate.',
-    'Toda rota carrega metadados: quem pode chamar (access), quais campos são dado pessoal (classify), que erros levanta (errors) e o que o middleware garante (tags). O @tupik/openapi transforma isso em documentação e gate de CI.',
+    'Toda rota carrega metadados: quem pode chamar (access), quais campos são dado pessoal (classify), que erros pode lançar (errors) e o que o middleware garante (tags). O @tupik/openapi gera a documentação e um gate de CI a partir disso.',
   ),
   sections: [
     section(
@@ -39,7 +39,7 @@ const auditGuide: ContentGuide = {
       l('The audit', 'A auditoria'),
       p(
         'The module must export the app as <code>default</code> or <code>app</code>. Pass it with a path (<code>./dist/app.js</code>), not a bare name.',
-        'O módulo precisa exportar o app como <code>default</code> ou <code>app</code>. Passe com caminho (<code>./dist/app.js</code>), não com nome solto.',
+        'O módulo precisa exportar o app como <code>default</code> ou <code>app</code>. Passe um caminho (<code>./dist/app.js</code>), e não um nome solto.',
       ),
       code(auditCli, 'terminal'),
       table(
@@ -48,21 +48,21 @@ const auditGuide: ContentGuide = {
         [
           ['<code>public-sensitive-data</code>', 'error', l('A public route receives or returns <code>pii</code> or <code>health</code>.', 'Rota pública que recebe ou devolve <code>pii</code> ou <code>health</code>.')],
           ['<code>sensitive-data-in-query</code>', 'error', l('A route receives <code>pii</code> or <code>health</code> in the query string (URLs, logs and browser history).', 'Rota que recebe <code>pii</code> ou <code>health</code> na query string (URLs, logs e histórico do navegador).')],
-          ['<code>sensitive-data</code>', 'warning', l('Any other route with <code>pii</code> or <code>health</code>: record purpose and legal basis.', 'Outra rota com <code>pii</code> ou <code>health</code>: registre finalidade e base legal.')],
+          ['<code>sensitive-data</code>', 'warning', l('Any other route with <code>pii</code> or <code>health</code>: record purpose and legal basis.', 'Outra rota com <code>pii</code> ou <code>health</code>: registre a finalidade e a base legal.')],
           ['<code>public-write</code>', 'warning', l('A public POST, PUT, PATCH or DELETE changes state without a principal.', 'POST, PUT, PATCH ou DELETE público que altera estado sem principal.')],
           ['<code>write-without-rate-limit</code>', 'warning', l('POST, PUT, PATCH or DELETE without a middleware tagged <code>\'rate-limited\'</code>.', 'POST, PUT, PATCH ou DELETE sem middleware marcado <code>\'rate-limited\'</code>.')],
           ['<code>id-without-owner</code>', 'warning', l('A <code>:id</code>, <code>:somethingId</code> or <code>:something_id</code> route without <code>owner</code> or a policy (BOLA risk).', 'Rota com <code>:id</code>, <code>:algoId</code> ou <code>:algo_id</code> sem <code>owner</code> ou política (risco de BOLA).')],
-          ['<code>idempotency-without-principal</code>', 'warning', l('<code>idempotency()</code> without a <code>principal</code> on an authenticated route: callers that send the same key share a response. A note on a public route.', '<code>idempotency()</code> sem <code>principal</code> em rota autenticada: chamadores que enviam a mesma chave compartilham uma resposta. Nota em rota pública.')],
-          ['<code>response-not-shaped</code>', 'warning', l('A declared status whose schema has no field list, so the undeclared fields are sent as is. A route with no response schema at all is a note.', 'Status declarado cujo schema não tem lista de campos, então os campos não declarados seguem como estão. Rota sem schema de resposta é nota.')],
+          ['<code>idempotency-without-principal</code>', 'warning', l('<code>idempotency()</code> without a <code>principal</code> on an authenticated route: callers that send the same key share a response. A note on a public route.', '<code>idempotency()</code> sem <code>principal</code> em rota autenticada: chamadores que enviam a mesma chave compartilham uma resposta. Em rota pública, aparece como nota.')],
+          ['<code>response-not-shaped</code>', 'warning', l('A declared status whose schema has no field list, so the undeclared fields are sent as is. A route with no response schema at all is a note.', 'Um status declarado cujo schema não tem lista de campos, então os campos não declarados seguem como estão. Uma rota sem schema de resposta aparece como nota.')],
           ['<code>public-route</code>', 'note', l('The route is public.', 'A rota é pública.')],
-          ['<code>breaking-change</code>', 'error', l('Contract change against <code>--baseline</code> that breaks clients.', 'Mudança de contrato contra o <code>--baseline</code> que quebra clientes.')],
+          ['<code>breaking-change</code>', 'error', l('Contract change against <code>--baseline</code> that breaks clients.', 'Mudança de contrato, em relação ao <code>--baseline</code>, que quebra clientes.')],
           ['<code>contract-warning</code>', 'warning', l('Contract change reviewers should notice: access, required fields, new sensitive output.', 'Mudança de contrato que a revisão deve ver: acesso, campo obrigatório, nova saída sensível.')],
-          ['<code>security-weakened</code>', 'warning', l('A protection the <code>--baseline</code> had is weaker or gone: access rule, data class, request schema, response shaping, rate limit. <code>--fail-on-weakening</code> makes it fail the run.', 'Uma proteção que o <code>--baseline</code> tinha enfraqueceu ou sumiu: regra de acesso, classe de dado, schema da requisição, corte da resposta, rate limit. <code>--fail-on-weakening</code> faz a execução falhar.')],
+          ['<code>security-weakened</code>', 'warning', l('A protection the <code>--baseline</code> had is weaker or gone: access rule, data class, request schema, response shaping, rate limit. <code>--fail-on-weakening</code> makes it fail the run.', 'Uma proteção presente no <code>--baseline</code> ficou mais fraca ou sumiu: regra de acesso, classe de dado, schema da requisição, corte da resposta, rate limit. <code>--fail-on-weakening</code> faz a execução falhar.')],
         ],
       ),
       p(
         '<code>rateLimit</code> from <code>@tupik/middleware</code> tags itself <code>\'rate-limited\'</code>. For your own limiter use <code>withTags(middleware, \'rate-limited\')</code>, or change the tag with <code>--rate-limit-tag</code>. <code>--disable rule,...</code> turns rules off. <code>--fail-on</code> takes <code>error</code> (default), <code>warning</code>, <code>note</code> or <code>none</code>. Formats: <code>text</code>, <code>json</code>, <code>sarif</code>; the SARIF file uploads to GitHub code scanning.',
-        'O <code>rateLimit</code> do <code>@tupik/middleware</code> se marca como <code>\'rate-limited\'</code>. Para um limitador seu, use <code>withTags(middleware, \'rate-limited\')</code>, ou troque a marca com <code>--rate-limit-tag</code>. <code>--disable rule,...</code> desliga regras. <code>--fail-on</code> aceita <code>error</code> (padrão), <code>warning</code>, <code>note</code> ou <code>none</code>. Formatos: <code>text</code>, <code>json</code>, <code>sarif</code>; o SARIF sobe no code scanning do GitHub.',
+        'O <code>rateLimit</code> do <code>@tupik/middleware</code> leva a marca <code>\'rate-limited\'</code>. Para um limitador seu, use <code>withTags(middleware, \'rate-limited\')</code>, ou troque a marca com <code>--rate-limit-tag</code>. <code>--disable rule,...</code> desliga regras. <code>--fail-on</code> aceita <code>error</code> (padrão), <code>warning</code>, <code>note</code> ou <code>none</code>. Formatos: <code>text</code>, <code>json</code>, <code>sarif</code>; o arquivo SARIF é enviado ao code scanning do GitHub.',
       ),
       p(
         'Some findings are right on purpose: a sign-up route is public and receives an e-mail. Accept that one finding on that route with <code>acceptAudit(rule, reason)</code> in <code>tags</code>, instead of turning the rule off for the whole app with <code>--disable</code>.',
@@ -70,13 +70,13 @@ const auditGuide: ContentGuide = {
       ),
       code(acceptCode, 'auth.ts'),
       list(
-        l('The finding stays in the report as a <code>note</code> with <code>accepted</code> set to the reason, so it no longer fails <code>--fail-on warning</code> or <code>error</code>.', 'O achado fica no relatório como <code>note</code> com <code>accepted</code> igual ao motivo, então não falha mais com <code>--fail-on warning</code> ou <code>error</code>.'),
+        l('The finding stays in the report as a <code>note</code> with <code>accepted</code> set to the reason, so it no longer fails <code>--fail-on warning</code> or <code>error</code>.', 'O achado fica no relatório como <code>note</code> com <code>accepted</code> preenchido com o motivo, então não falha mais com <code>--fail-on warning</code> ou <code>error</code>.'),
         l('The text report prints <code>accepted: &lt;reason&gt;</code>; SARIF marks the result as suppressed in source with the reason as justification.', 'O relatório em texto imprime <code>accepted: &lt;reason&gt;</code>; o SARIF marca o resultado como suprimido no código, com o motivo como justificativa.'),
-        l('The reason is mandatory: <code>acceptAudit</code> throws on an empty one, and an acceptance tag without a reason is ignored, with a message in the finding saying so.', 'O motivo é obrigatório: <code>acceptAudit</code> lança erro com motivo vazio, e uma marca de aceite sem motivo é ignorada, com uma mensagem no achado dizendo isso.'),
+        l('The reason is mandatory: <code>acceptAudit</code> throws on an empty one, and an acceptance tag without a reason is ignored, with a message in the finding saying so.', 'O motivo é obrigatório: <code>acceptAudit</code> lança erro com motivo vazio, e uma marca de aceite sem motivo é ignorada, e o achado traz uma mensagem dizendo isso.'),
       ),
       p(
         'For <code>pii</code> and <code>health</code> findings, scope the acceptance: <code>acceptAudit(rule, reason, { classes, fields })</code> covers only those data classes and field paths. When the route later gains a field outside the scope, the finding reopens at its original severity and names the field. Without a scope the acceptance also covers fields added later, so it is the riskier form.',
-        'Para achados de <code>pii</code> e <code>health</code>, limite o aceite: <code>acceptAudit(rule, reason, { classes, fields })</code> cobre só essas classes de dado e esses caminhos de campo. Quando a rota ganha depois um campo fora do escopo, o achado volta com a gravidade original e aponta o campo. Sem escopo, o aceite também cobre campos adicionados depois, por isso é a forma mais arriscada.',
+        'Para achados de <code>pii</code> e <code>health</code>, limite o aceite: <code>acceptAudit(rule, reason, { classes, fields })</code> cobre só essas classes de dado e esses caminhos de campo. Se a rota ganhar, depois, um campo fora do escopo, o achado volta com a gravidade original e aponta o campo. Sem escopo, o aceite também cobre campos adicionados depois, por isso é a forma mais arriscada.',
       ),
       p(
         '<code>tupik contract snapshot|check</code> (also the <code>tupik-contract</code> bin) records access, auth level, data classes, declared error codes and, for each schema, fields, required fields, types and enum values. "This route stopped requiring login" or "this route now returns the diagnosis" shows up in review.',
@@ -100,7 +100,7 @@ const auditGuide: ContentGuide = {
       l('One scan for CI', 'Um scan para o CI'),
       p(
         '<code>tupik scan &lt;module&gt;</code> runs the audit, <code>tupik-lint</code> with the <code>security</code> preset (target <code>.</code> by default, <code>--preset</code>, <code>--target</code> and <code>--lint-config</code> adjust it) and, with <code>--data-map-config &lt;file&gt;</code>, the strict data map check in one command. <code>--baseline &lt;contract.json&gt;</code> adds the contract diff to the audit. Output is <code>text</code>, a versioned <code>json</code> report with normalized findings or a combined <code>sarif</code> log with a run per tool; <code>--fail-on error|warning|note|none</code> (default <code>error</code>) controls exit code 1. A missing or failed linter is an error (exit 3), never a clean scan.',
-        'O <code>tupik scan &lt;module&gt;</code> roda a auditoria, o <code>tupik-lint</code> com o preset <code>security</code> (alvo <code>.</code> por padrão, ajustável com <code>--preset</code>, <code>--target</code> e <code>--lint-config</code>) e, com <code>--data-map-config &lt;file&gt;</code>, a checagem estrita do mapa de dados em um comando. <code>--baseline &lt;contract.json&gt;</code> inclui a comparação de contrato na auditoria. A saída é <code>text</code>, um relatório <code>json</code> versionado com achados normalizados ou um <code>sarif</code> combinado com um run por ferramenta; <code>--fail-on error|warning|note|none</code> (padrão <code>error</code>) controla o exit code 1. Um linter ausente ou com falha é erro (exit 3), nunca um scan limpo.',
+        'O <code>tupik scan &lt;module&gt;</code> roda a auditoria, o <code>tupik-lint</code> com o preset <code>security</code> (alvo <code>.</code> por padrão, ajustável com <code>--preset</code>, <code>--target</code> e <code>--lint-config</code>) e, com <code>--data-map-config &lt;file&gt;</code>, a checagem estrita do mapa de dados em um comando. <code>--baseline &lt;contract.json&gt;</code> inclui a comparação de contrato na auditoria. A saída é <code>text</code>, um relatório <code>json</code> versionado com achados normalizados ou um <code>sarif</code> combinado com um run por ferramenta; <code>--fail-on error|warning|note|none</code> (padrão <code>error</code>) controla o exit code 1. Um linter ausente ou com falha conta como erro (exit 3), nunca como scan limpo.',
       ),
       code(scanCli, 'terminal'),
     ),
@@ -110,8 +110,8 @@ const auditGuide: ContentGuide = {
 const testingGuide: ContentGuide = {
   slug: 'security-testing',
   lead: l(
-    'The access rules become tests, and hostile input proves nothing leaks. Both run in-process through app.fetch, with no server.',
-    'As regras de acesso viram testes, e entrada hostil prova que nada vaza. Os dois rodam no processo via app.fetch, sem servidor.',
+    'The access rules become tests, and hostile input shows whether anything leaks. Both run in-process through app.fetch, with no server.',
+    'As regras de acesso viram testes, e entradas hostis mostram se algum dado vaza. Ambos rodam no próprio processo, via app.fetch, sem servidor.',
   ),
   sections: [
     section(
@@ -119,7 +119,7 @@ const testingGuide: ContentGuide = {
       code(testsCode, 'security.test.ts'),
       p(
         '<code>generateAccessTests</code> creates "rejects an anonymous request (401)" for every route that needs a principal. For <code>owner</code> routes it adds "serves the owner" and "hides the owner\'s record from another principal" (403 or 404). A fixture names a valid request and, for routes with params, a record owned by <code>principals.owner</code>. A case without its fixture comes back with <code>skip</code> saying which one is missing.',
-        'O <code>generateAccessTests</code> cria "rejeita pedido anônimo (401)" para toda rota que exige principal. Nas rotas com <code>owner</code>, acrescenta "atende o dono" e "esconde o registro do dono de outro principal" (403 ou 404). Uma fixture descreve um pedido válido e, nas rotas com params, um registro do <code>principals.owner</code>. O caso sem fixture volta com <code>skip</code> dizendo qual falta.',
+        'O <code>generateAccessTests</code> cria "rejeita requisição anônima (401)" para toda rota que exige principal. Nas rotas com <code>owner</code>, acrescenta "atende o dono" e "esconde o registro do dono de outro principal" (403 ou 404). Uma fixture descreve uma requisição válida e, nas rotas com params, um registro do <code>principals.owner</code>. O caso sem fixture volta com <code>skip</code> dizendo qual falta.',
       ),
       p(
         '<code>principals.anonymous</code> is optional. Without it the anonymous case sends nothing, so an app with <a href="/docs/middleware/csrf/"><code>csrf</code></a> answers 403 on writes before <code>access</code> gives its 401, and the test fails. Give it what a visitor without a session still carries (an anonymous CSRF cookie and header): <code>generateAccessTests</code>, <code>fuzz</code> and <code>tupik-fuzz --principals</code> (<code>{ owner, other, anonymous? }</code> in the JSON file) send it and still expect the 401. A principal\'s values win over a fixture\'s.',
@@ -134,7 +134,7 @@ const testingGuide: ContentGuide = {
       l('Page forms', 'Formulários de página'),
       p(
         'A page of <a href="/docs/pages/"><code>@tupik/pages</code></a> takes its form as a POST to its own URL. <code>submitForm</code> builds that request as a browser does, and two assertions cover the two answers a form has: the redirect of a handled post and the page rendered again for a rejected one.',
-        'Uma página do <a href="/docs/pages/"><code>@tupik/pages</code></a> recebe o formulário como um POST na própria URL. O <code>submitForm</code> monta esse pedido como o navegador, e duas asserções cobrem as duas respostas de um formulário: o redirecionamento do envio aceito e a página renderizada de novo no rejeitado.',
+        'Uma página do <a href="/docs/pages/"><code>@tupik/pages</code></a> recebe o formulário como um POST na própria URL. O <code>submitForm</code> monta essa requisição como o navegador faz, e duas asserções cobrem as duas respostas possíveis de um formulário: o redirecionamento de um envio aceito e a página renderizada de novo quando ele é rejeitado.',
       ),
       code(
         `import { createTestApp, expectFormErrors, expectRedirect } from '@tupik/testing';
@@ -160,7 +160,7 @@ await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { 
         ),
         l(
           'The request carries <code>accept: text/html</code> and the <code>origin</code> of the test app. Pass <code>headers: { origin: \'https://evil.example\' }</code> to check that the page answers 403 to a form posted from another site.',
-          'O pedido leva <code>accept: text/html</code> e o <code>origin</code> do app de teste. Passe <code>headers: { origin: \'https://evil.example\' }</code> para conferir que a página responde 403 a um formulário enviado de outro site.',
+          'A requisição leva <code>accept: text/html</code> e o <code>origin</code> do app de teste. Passe <code>headers: { origin: \'https://evil.example\' }</code> para conferir que a página responde 403 a um formulário enviado de outro site.',
         ),
         l(
           '<code>expectRedirect</code> expects 303 unless <code>status</code> says otherwise and returns the <code>location</code>, ready for the next <code>t.get</code>.',
@@ -181,7 +181,7 @@ await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { 
       code(fuzzCli, 'terminal'),
       p(
         'Inputs come from the JSON Schema of each route, with generic inputs when there is none. Body shape and prototype pollution attacks always run; the rest is sampled from the seed (<code>runs</code>, default 30 per route). Same seed, same inputs.',
-        'As entradas vêm do JSON Schema de cada rota, com entradas genéricas quando não há. Ataques de formato do corpo e de poluição de protótipo sempre rodam; o resto é sorteado pela seed (<code>runs</code>, padrão 30 por rota). Mesma seed, mesmas entradas.',
+        'As entradas vêm do JSON Schema de cada rota; sem ele, usam-se entradas genéricas. Ataques de formato do corpo e de poluição de protótipo sempre rodam; o resto é sorteado a partir da seed (<code>runs</code>, padrão 30 por rota). A mesma seed gera as mesmas entradas.',
       ),
       list(
         l('Wrong types, huge strings, extreme numbers, giant arrays, deep nesting.', 'Tipos errados, strings enormes, números extremos, arrays gigantes, aninhamento profundo.'),
@@ -192,7 +192,7 @@ await t.submitForm('/settings', { name: 'Ana' }, { action: 'rename', cookies: { 
       ),
       p(
         'A case fails on a 5xx, a thrown error, a <code>secret</code> field in any response, a <code>health</code> field sent to anyone but the owner, a success on someone else\'s record, or a value planted on <code>Object.prototype</code>. The fuzzer never throws for a finding: read <code>report.failures</code>.',
-        'Um caso falha com 5xx, erro lançado, campo <code>secret</code> em qualquer resposta, campo <code>health</code> para quem não é o dono, sucesso no registro de outro, ou valor plantado em <code>Object.prototype</code>. O fuzz nunca lança erro por achado: leia <code>report.failures</code>.',
+        'Um caso falha com 5xx, erro lançado, campo <code>secret</code> em qualquer resposta, campo <code>health</code> para quem não é o dono, sucesso sobre o registro de outro, ou valor plantado em <code>Object.prototype</code>. O fuzz não lança erro quando encontra uma falha: leia <code>report.failures</code>.',
       ),
       p(
         'Each failure comes with <code>minimal</code>, the smallest input found that fails the same way, and a token. <code>tupik fuzz ./dist/app.js --replay tf1_...</code>, with the same principals and fixtures, sends only that request. The token has no headers or cookies.',
@@ -210,7 +210,7 @@ const dataMapGuide: ContentGuide = {
   slug: 'data-map',
   lead: l(
     'Which route receives and returns which personal data, generated from the code. It feeds the LGPD and GDPR records and fails CI while a route has no legal basis.',
-    'Que rota recebe e devolve que dado pessoal, gerado a partir do código. Alimenta os registros da LGPD e do GDPR e falha no CI enquanto uma rota não tiver base legal.',
+    'O mapa mostra quais rotas recebem e devolvem cada dado pessoal. Ele é gerado a partir do código, alimenta os registros da LGPD e do GDPR e falha no CI enquanto uma rota não tiver base legal.',
   ),
   sections: [
     section(
@@ -218,12 +218,12 @@ const dataMapGuide: ContentGuide = {
       code(dataMapCli, 'terminal'),
       p(
         'The map lists, per route, the <code>pii</code>, <code>health</code> and <code>secret</code> fields it receives (<code>body.email</code>) and returns (<code>201: email</code>). With <code>--out</code> it writes a Markdown file and a JSON file side by side. Purpose, legal basis, retention and notes come from an optional config the team writes:',
-        'O mapa lista, por rota, os campos <code>pii</code>, <code>health</code> e <code>secret</code> que ela recebe (<code>body.email</code>) e devolve (<code>201: email</code>). Com <code>--out</code> grava um Markdown e um JSON lado a lado. Finalidade, base legal, retenção e observações vêm de um arquivo opcional escrito pela equipe:',
+        'O mapa lista, por rota, os campos <code>pii</code>, <code>health</code> e <code>secret</code> que ela recebe (<code>body.email</code>) e devolve (<code>201: email</code>). Com <code>--out</code>, ele grava um Markdown e um JSON lado a lado. Finalidade, base legal, retenção e observações vêm de um arquivo opcional que a equipe escreve:',
       ),
       code(dataMapConfig, 'privacy.json'),
       p(
         '<code>defaults</code> apply to every route and each key of <code>routes</code> is <code>METHOD /path</code>, with <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> and <code>notes</code>. <code>--strict</code> exits with 1 while a route with classified data lacks purpose or legal basis.',
-        '<code>defaults</code> vale para todas as rotas e cada chave de <code>routes</code> é <code>METHOD /path</code>, com <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> e <code>notes</code>. O <code>--strict</code> sai com 1 enquanto uma rota com dado classificado não tiver finalidade ou base legal.',
+        '<code>defaults</code> vale para todas as rotas e cada chave de <code>routes</code> é <code>METHOD /path</code>, com <code>purpose</code>, <code>legalBasis</code>, <code>retention</code> e <code>notes</code>. O <code>--strict</code> sai com código 1 enquanto uma rota com dado classificado não tiver finalidade ou base legal.',
       ),
     ),
     section(

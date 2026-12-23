@@ -28,7 +28,7 @@ export const infra: PackageLanding = {
   accent: l('without the weight.', 'sem o peso.'),
   lead: l(
     'A key/value storage interface with TTL, a structured JSON logger that redacts secrets and masks IPs, and OpenTelemetry tracing that costs nothing until you turn it on.',
-    'Uma interface de armazenamento chave/valor com TTL, um logger JSON que esconde segredos e mascara IPs, e tracing OpenTelemetry que não custa nada até você ligar.',
+    'Uma interface de armazenamento chave/valor com TTL, um logger JSON que esconde segredos e mascara IPs, e tracing OpenTelemetry que não custa nada até você o ativar.',
   ),
   description: l(
     'Production building blocks for Tupik: pluggable storage with TTL, a structured JSON logger with redaction and duck-typed OpenTelemetry tracing. Zero dependencies.',
@@ -69,18 +69,18 @@ export const infra: PackageLanding = {
         id: 'safe-logger',
         icon: 'shield',
         title: l('A logger that never crashes the app', 'Um logger que não derruba o app'),
-        text: l('Cycles become `[circular]`, deep values `[truncated]`, bigint a string. Clock and sink failures are swallowed.', 'Ciclos viram `[circular]`, valores fundos `[truncated]`, bigint vira string. Falhas do relógio e do destino são engolidas.'),
+        text: l('Cycles become `[circular]`, deep values `[truncated]`, and bigints become strings. If the clock or the sink fails, the error is ignored.', 'Ciclos viram `[circular]`, valores profundos viram `[truncated]` e bigints viram string. Se o relógio ou o sink falharem, o erro é ignorado.'),
       },
       {
         id: 'storage',
         icon: 'database',
         title: l('Storage you can swap', 'Armazenamento que dá para trocar'),
-        text: l('One `Storage` interface with `get`, `set` with `ttlMs`, `delete` and `clear`. Start in memory, implement it over KV, Redis or D1.', 'Uma interface `Storage` com `get`, `set` com `ttlMs`, `delete` e `clear`. Comece em memória e implemente sobre KV, Redis ou D1.'),
+        text: l('One `Storage` interface with `get`, `set` with `ttlMs`, `delete` and `clear`. Start in memory, implement it over KV, Redis or D1.', 'Uma interface `Storage` com `get`, `set` com `ttlMs`, `delete` e `clear`. Comece em memória e implemente-a sobre KV, Redis ou D1.'),
       },
       {
         id: 'namespaces',
         icon: 'folder',
-        title: l('Namespaces on any store', 'Namespaces em qualquer store'),
+        title: l('Namespaces on any store', 'Namespaces em qualquer armazenamento'),
         text: l('`namespaced(storage, \'session\')` stores keys as `session:<key>`, so sessions and caches share one backend.', '`namespaced(storage, \'session\')` grava as chaves como `session:<chave>`, então sessões e caches dividem o mesmo backend.'),
       },
       {
@@ -96,7 +96,7 @@ export const infra: PackageLanding = {
         title: l('Tracing without a hard dependency', 'Tracing sem dependência fixa'),
         text: l(
           'Pass `trace.getTracer(\'api\')` from `@opentelemetry/api` and spans are recorded. Leave it out and every span is a no-op. `createAttributeRedactor` hides the field paths you mark `sensitive`, such as the `pii` fields of a route.',
-          'Passe `trace.getTracer(\'api\')` do `@opentelemetry/api` e os spans são gravados. Sem ele, todo span é no-op. O `createAttributeRedactor` esconde os campos que você marca em `sensitive`, como os campos `pii` de uma rota.',
+          'Passe `trace.getTracer(\'api\')` do `@opentelemetry/api` e os spans são registrados. Sem ele, todo span é no-op. O `createAttributeRedactor` esconde os campos que você marca em `sensitive`, como os campos `pii` de uma rota.',
         ),
       },
     ],
@@ -116,7 +116,7 @@ export const infra: PackageLanding = {
     label: 'server.ts',
   },
   cta: {
-    title: l('Ship with logs you can share', 'Publique com logs que dá para compartilhar'),
+    title: l('Ship with logs you can share', 'Publique com logs que você pode compartilhar'),
     lead: l('Install it, create one logger and keep secrets out from the first line.', 'Instale, crie um logger e mantenha os segredos fora desde a primeira linha.'),
   },
 };

@@ -24,10 +24,10 @@ export const pageStages: readonly Step[] = [
   },
   {
     id: 'cut',
-    name: l('Cut', 'Cortar'),
+    name: l('Trim', 'Reduzir'),
     body: l(
-      'The data is cut to the `props` schema: undeclared fields drop out and `secret` fields are removed.',
-      'Os dados são cortados ao schema de `props`: campos não declarados saem e campos `secret` são removidos.',
+      'The data is trimmed to the `props` schema. Undeclared fields are dropped, and `secret` fields are removed.',
+      'Os dados são reduzidos ao schema de `props`. Campos não declarados são descartados, e os campos `secret` são removidos.',
     ),
   },
   {
@@ -43,10 +43,10 @@ export const pageStages: readonly Step[] = [
 /** Pontos da seção de ilhas, ao lado do código de uma ilha. */
 export const islandPoints: readonly Localized[] = [
   l('Server-rendered first: the content is in the HTML before any script runs.', 'Renderizado no servidor primeiro: o conteúdo está no HTML antes de qualquer script.'),
-  l('A page without islands ships no island JavaScript.', 'Página sem ilha não leva JavaScript de ilha.'),
-  l('Island props are public JSON, and secrets are already cut before they get there.', 'As props da ilha são JSON público, e os segredos já saíram antes de chegar ali.'),
+  l('A page without islands ships no island JavaScript.', 'Uma página sem ilhas não leva JavaScript de ilhas.'),
+  l('Island props are public JSON. Secrets are already removed before they reach the island.', 'As props da ilha são JSON público, e os segredos já foram removidos antes de chegar lá.'),
   l('One `hydrateIslands` call in the client entry, lazy by default.', 'Uma chamada de `hydrateIslands` na entrada do cliente, sob demanda por padrão.'),
-  l('Hydrate at once, when idle, when visible or on a media query: `island(name, C, { hydrate })`.', 'Hidrata na hora, no ócio, ao aparecer ou por media query: `island(name, C, { hydrate })`.'),
+  l('Hydrate at once, when idle, when visible or on a media query: `island(name, C, { hydrate })`.', 'Hidrata na hora, quando o navegador ficar ocioso, ao aparecer na tela ou por media query: `island(name, C, { hydrate })`.'),
 ];
 
 /** Do arquivo em src/pages à rota (packages/pages/src/routes.ts). */
@@ -83,8 +83,8 @@ export const pageFeatures: readonly Benefit[] = [
     wide: true,
     title: l('Forms', 'Formulários'),
     text: l(
-      'Post to the page itself. Cross-site posts get 403, the body is size-limited and validated, and a password is never echoed back.',
-      'Envie para a própria página. Envio de outro site recebe 403, o corpo tem limite e validação, e a senha nunca volta.',
+      'Forms post to the page itself. Cross-site posts get a 403. The body has a size limit and is validated, and a password is never echoed back.',
+      'O formulário envia para a própria página. Envios de outro site recebem 403, o corpo tem limite de tamanho e é validado, e a senha nunca é devolvida.',
     ),
   },
   {
@@ -93,21 +93,21 @@ export const pageFeatures: readonly Benefit[] = [
     title: l('Layouts and errors', 'Layouts e erros'),
     text: l(
       '`_layout` wraps its folder, `_404` and `_500` render errors, and API clients keep their JSON.',
-      '`_layout` envolve a pasta, `_404` e `_500` mostram os erros, e clientes de API continuam com JSON.',
+      '`_layout` envolve a pasta, `_404` e `_500` mostram os erros, e os clientes de API continuam recebendo JSON.',
     ),
   },
   {
     id: 'static',
     icon: 'file',
     title: l('Static pages', 'Páginas estáticas'),
-    text: l('`prerender` writes public pages to HTML files at build time.', '`prerender` grava páginas públicas em arquivos HTML no build.'),
+    text: l('`prerender` writes public pages to HTML files at build time.', '`prerender` gera as páginas públicas como arquivos HTML no build.'),
   },
   {
     id: 'overlay',
     icon: 'eye',
     wide: true,
     title: l('Dev panel', 'Painel do dev'),
-    text: l('While you develop, each page shows its access rule and the fields the cut removed.', 'Enquanto você desenvolve, cada página mostra a regra de acesso e os campos que o corte tirou.'),
+    text: l('While you develop, each page shows its access rule and the fields removed from its data.', 'Enquanto você desenvolve, cada página mostra a regra de acesso e os campos removidos dos dados.'),
   },
   {
     id: 'navigation',
@@ -122,8 +122,8 @@ export const pageFeatures: readonly Benefit[] = [
     title: l('Content and images', 'Conteúdo e imagens'),
     href: '/docs/markdown/',
     text: l(
-      'Markdown to safe HTML with no extra package, collections cut to a schema like page props, and an `Image` that cannot shift the layout.',
-      'Markdown para HTML seguro sem pacote a mais, coleções cortadas ao schema como as props, e um `Image` que não desloca o layout.',
+      'Markdown to safe HTML with no extra package. Collections are trimmed to a schema, the same way as page props, and an `Image` cannot shift the layout.',
+      'Markdown para HTML seguro, sem pacote extra. As coleções são reduzidas a um schema, como as props da página, e um `Image` não desloca o layout.',
     ),
   },
 ];

@@ -25,11 +25,11 @@ export const node: PackageLanding = {
   name: '@tupik/node',
   icon: 'server',
   tagline: l('The node:http driver: streaming, body limit, cluster and native WebSocket.', 'O driver node:http: streaming, limite de corpo, cluster e WebSocket nativo.'),
-  title: l('Node.js serving, ', 'Node.js servindo, '),
+  title: l('Node.js serving, ', 'Servindo com Node.js, '),
   accent: l('without the glue.', 'sem código de cola.'),
   lead: l(
     'Serve any app with `fetch(request)` over `node:http`. Bodies stream with a limit, requests without a body skip the native `Request`, and WebSocket upgrades go through your routes.',
-    'Sirva qualquer app com `fetch(request)` sobre o `node:http`. O corpo chega em stream com limite, requisição sem corpo pula o `Request` nativo e o upgrade de WebSocket passa pelas suas rotas.',
+    'Sirva qualquer app com `fetch(request)` sobre o `node:http`. O corpo chega em stream, com limite, requisições sem corpo não criam o `Request` nativo, e o upgrade de WebSocket passa pelas suas rotas.',
   ),
   description: l(
     'Node.js HTTP driver for Tupik: node:http with streaming and a 1 MiB body limit, a fast path for body-less requests, cluster workers and RFC 6455 WebSocket with no extra dependency.',
@@ -57,14 +57,14 @@ export const node: PackageLanding = {
         title: l('A fast path for GET, HEAD and OPTIONS', 'Um atalho para GET, HEAD e OPTIONS'),
         text: l(
           'Requests without a body never build a native `Request`. Headers are copied only when read, the abort signal is created only when read, and `ctx.json` answers are written without a native `Response`.',
-          'Requisição sem corpo nunca monta um `Request` nativo. Os headers só são copiados quando lidos, o sinal de abort só nasce quando é lido e as respostas de `ctx.json` saem sem um `Response` nativo.',
+          'Requisição sem corpo nunca monta um `Request` nativo. Os headers só são copiados quando lidos, o sinal de abort só é criado quando alguém o lê, e as respostas de `ctx.json` são escritas sem um `Response` nativo.',
         ),
       },
       {
         id: 'body',
         icon: 'shield',
         title: l('Streaming with a ceiling', 'Stream com teto'),
-        text: l('Bodies stream into the app with backpressure and stop at `bodyLimit` (1 MiB by default) with a 413.', 'O corpo entra no app em stream com backpressure e para no `bodyLimit` (1 MiB por padrão) com um 413.'),
+        text: l('Bodies stream into the app with backpressure and stop at `bodyLimit` (1 MiB by default) with a 413.', 'O corpo entra no app em stream com backpressure, e a leitura para ao atingir o `bodyLimit` (1 MiB por padrão), com um 413.'),
       },
       {
         id: 'websocket',
@@ -81,7 +81,7 @@ export const node: PackageLanding = {
         title: l('Cluster workers built in', 'Workers de cluster embutidos'),
         text: l(
           '`workers: n` or `\'auto\'` forks `node:cluster`. A crashed worker comes back after 100 ms, doubling up to 5 s.',
-          '`workers: n` ou `\'auto\'` abre processos com `node:cluster`. Um worker que cai volta depois de 100 ms, dobrando até 5 s.',
+          '`workers: n` ou `\'auto\'` abre processos com `node:cluster`. Um worker que cai volta depois de 100 ms, e a espera dobra até 5 s.',
         ),
       },
       {
@@ -106,7 +106,7 @@ export const node: PackageLanding = {
         title: l('Safe defaults', 'Padrões seguros'),
         text: l(
           'It binds to `127.0.0.1` unless you say otherwise. Unexpected failures reach `onError` and the client only sees a generic 500. A Host or target that could change the routed path gets a 400.',
-          'Escuta em `127.0.0.1` a menos que você mude. Falhas inesperadas chegam ao `onError` e o cliente só vê um 500 genérico. Um Host ou alvo que mudaria o caminho roteado recebe 400.',
+          'Escuta em `127.0.0.1`, a menos que você configure outro endereço. Falhas inesperadas chegam ao `onError` e o cliente só vê um 500 genérico. Um Host ou um alvo da requisição que mudasse o caminho roteado recebe 400.',
         ),
       },
     ],
@@ -119,8 +119,8 @@ export const node: PackageLanding = {
     },
     points: [
       l('A plain HTTP request to the route gets 426 Upgrade Required.', 'Uma requisição HTTP comum na rota recebe 426 Upgrade Required.'),
-      l('`server.close()` sends 1001 to open sockets before it stops.', '`server.close()` manda 1001 aos sockets abertos antes de parar.'),
-      l('Attach your own `\'upgrade\'` listener and the driver steps aside.', 'Ligue o seu próprio listener de `\'upgrade\'` e o driver sai da frente.'),
+      l('`server.close()` sends 1001 to open sockets before it stops.', '`server.close()` envia 1001 aos sockets abertos antes de parar.'),
+      l('Attach your own `\'upgrade\'` listener and the driver steps aside.', 'Se você registrar um listener `\'upgrade\'` próprio, o driver deixa o caminho livre.'),
     ],
     code: usage,
     label: 'server.ts',

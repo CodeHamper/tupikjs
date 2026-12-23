@@ -167,7 +167,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'toast',
     name: l('Toast', 'Toast'),
-    text: l('A confirmation of a finished action. The app places it in the toast region; here it shows its look.', 'A confirmação de uma ação concluída. A aplicação o coloca na região de toasts; aqui se vê o visual.'),
+    text: l('A confirmation of a finished action. The app places it in the toast region; here it shows its look.', 'Confirma uma ação concluída. A aplicação o posiciona na região de toasts; aqui você vê o visual.'),
     covers: ['toast'],
     section: 'toasts',
     layout: 'block',
@@ -206,7 +206,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'modal',
     name: l('Modal dialog', 'Modal'),
-    text: l('A confirmation over the page. Focus stays inside it, Esc closes it and the title names it.', 'Uma confirmação sobre a página. O foco fica dentro, o Esc fecha e o título dá o nome.'),
+    text: l('A confirmation over the page. Focus stays inside it, Esc closes it and the title names it.', 'Uma confirmação sobre a página. O foco fica preso dentro dele, a tecla Esc fecha e o título dá o nome.'),
     covers: ['modal'],
     section: 'modal',
     html: (lang) => `
@@ -228,7 +228,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'drawer',
     name: l('Side drawer', 'Painel lateral'),
-    text: l('Details of one item, opened from the list without losing the place in it.', 'Detalhes de um item, abertos da lista sem perder o lugar nela.'),
+    text: l('Details of one item, opened from the list without losing the place in it.', 'Detalhes de um item, abertos a partir da lista sem perder a posição nela.'),
     covers: ['modal'],
     section: 'drawer',
     html: (lang) => `
@@ -257,7 +257,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'popover',
     name: l('Popover', 'Popover'),
-    text: l('A small panel with information, opened by its button with no script.', 'Um painel pequeno com informação, aberto pelo próprio botão sem script.'),
+    text: l('A small panel with information, opened by its button with no script.', 'Um painel pequeno com informações, aberto pelo próprio botão, sem script.'),
     covers: ['popover'],
     section: 'popover',
     html: (lang) => `
@@ -270,7 +270,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'dropdown',
     name: l('Dropdown menu', 'Menu suspenso'),
-    text: l('A list of actions for one item, with a group label, a shortcut and a destructive action last.', 'Lista de ações de um item, com rótulo de grupo, atalho e ação destrutiva por último.'),
+    text: l('A list of actions for one item, with a group label, a shortcut and a destructive action last.', 'Uma lista de ações de um item, com rótulo de grupo e atalho, e a ação destrutiva por último.'),
     covers: ['dropdown'],
     section: 'dropdown',
     size: 'wide',
@@ -344,7 +344,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'drawer-start',
     name: l('Drawer from the start side', 'Painel do lado do começo'),
-    text: l('The phone menu of an application, opened from the top bar.', 'O menu de celular de uma aplicação, aberto pela barra do topo.'),
+    text: l('The phone menu of an application, opened from the top bar.', 'O menu do celular de uma aplicação, aberto pela barra superior.'),
     covers: ['modal'],
     section: 'drawer-start',
     html: (lang) => drawerStart(lang, 'cat-drawer-start', '#c-drawer-start'),
@@ -352,7 +352,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'sheet',
     name: l('Bottom sheet', 'Folha inferior'),
-    text: l('A modal that rises from the bottom edge. The content scrolls and the actions stay in view.', 'Um modal que sobe da borda de baixo. O conteúdo rola e as ações ficam à vista.'),
+    text: l('A modal that rises from the bottom edge. The content scrolls and the actions stay in view.', 'Um modal que sobe pela borda inferior. O conteúdo rola, e as ações continuam visíveis.'),
     covers: ['sheet'],
     section: 'sheet',
     html: (lang) => sheet(lang, 'cat-sheet'),
@@ -360,7 +360,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'command',
     name: l('Command palette', 'Paleta de comandos'),
-    text: l('Search pages and actions from the keyboard. Opens with the button; `data-hotkey` adds a keyboard shortcut.', 'Busca páginas e ações pelo teclado. Abre pelo botão; `data-hotkey` acrescenta um atalho de teclado.'),
+    text: l('Search pages and actions from the keyboard. Opens with the button; `data-hotkey` adds a keyboard shortcut.', 'Busca páginas e ações pelo teclado. Abre pelo botão, e `data-hotkey` adiciona um atalho.'),
     covers: ['command'],
     section: 'overview',
     states: ['aria-selected', 'aria-disabled'],
@@ -381,7 +381,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'loading-bar',
     name: l('Loading bar', 'Barra de carregamento'),
-    text: l('A thin bar for a page or a region on its way. This site shows it on slow page changes.', 'Uma barra fina para uma página ou região a caminho. Este site a mostra nas trocas de página lentas.'),
+    text: l('A thin bar for a page or a region on its way. This site shows it on slow page changes.', 'Uma barra fina para uma página ou região em carregamento. Este site a mostra quando a troca de página é lenta.'),
     covers: ['loading-bar'],
     section: 'bar',
     layout: 'block',

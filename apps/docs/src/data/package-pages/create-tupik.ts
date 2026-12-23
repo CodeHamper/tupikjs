@@ -26,8 +26,8 @@ export const createTupik: PackageLanding = {
   title: l('A new Tupik app in ', 'Um app Tupik novo em '),
   accent: l('one command.', 'um comando.'),
   lead: l(
-    'Pick a runtime, get a typed app with access declared on every route, a contract baseline, audit scripts and the files an AI agent needs to keep it that way.',
-    'Escolha o runtime e receba um app tipado com access declarado em toda rota, uma base de contrato, scripts de auditoria e os arquivos que um agente de IA precisa para manter tudo assim.',
+    'Pick a runtime and you get a typed app. Every route declares its access, and the project comes with a contract baseline, audit scripts and the files an AI agent needs to keep it that way.',
+    'Escolha o runtime e receba um app tipado, com o access declarado em toda rota. O projeto já traz uma base de contrato, scripts de auditoria e os arquivos que um agente de IA precisa para manter tudo assim.',
   ),
   description: l(
     'create-tupik scaffolds a Tupik app for Node.js, Bun, Cloudflare Workers or a Pages site, plus complete example apps. Writes files only, never runs install.',
@@ -48,7 +48,7 @@ export const createTupik: PackageLanding = {
       title: l('Every template, ready to create', 'Todos os templates, prontos para criar'),
       lead: l(
         'The same showcase as /examples/: one card per template with the exact create command. Filter by kind and runtime, or open the marketplace for the deploy guides.',
-        'A mesma vitrine de /examples/: um card por template com o comando de criação exato. Filtre por tipo e runtime, ou abra a vitrine pelos guias de deploy.',
+        'A mesma vitrine de /examples/: um card por template com o comando de criação exato. Filtre por tipo e runtime, ou abra a vitrine completa para ver os guias de deploy.',
       ),
     },
   },
@@ -73,7 +73,7 @@ export const createTupik: PackageLanding = {
         id: 'access',
         icon: 'lock',
         title: l('Access on every route', 'Access em toda rota'),
-        text: l('The starter routes declare `public` or `authenticated`, and `authenticate` returns `null` until you connect sessions.', 'As rotas iniciais declaram `public` ou `authenticated`, e o `authenticate` devolve `null` até você ligar as sessões.'),
+        text: l('The starter routes declare `public` or `authenticated`, and `authenticate` returns `null` until you connect sessions.', 'As rotas iniciais declaram `public` ou `authenticated`, e o `authenticate` devolve `null` até você conectar as sessões.'),
       },
       {
         id: 'checks',
@@ -97,7 +97,7 @@ export const createTupik: PackageLanding = {
         id: 'pages',
         icon: 'layout',
         title: l('A site, not only an API', 'Um site, não só uma API'),
-        text: l('`--template pages` creates a Preact SSR and islands site on Tupik UI, with a landing, blog, docs or dashboard theme.', '`--template pages` cria um site Preact com SSR e ilhas sobre o Tupik UI, com tema landing, blog, docs ou dashboard.'),
+        text: l('`--template pages` creates a Preact SSR and islands site on Tupik UI, with a landing, blog, docs or dashboard theme.', '`--template pages` cria um site Preact com SSR e ilhas sobre o Tupik UI, com um dos temas landing, blog, docs ou dashboard.'),
       },
       {
         id: 'offline',
@@ -106,7 +106,7 @@ export const createTupik: PackageLanding = {
         title: l('Writes files, nothing else', 'Escreve arquivos e mais nada'),
         text: l(
           'The CLI never runs install, so it works offline and leaves the package manager to you. It refuses a non-empty folder unless you pass `--force`.',
-          'A CLI nunca roda install, então funciona offline e deixa o gerenciador de pacotes com você. Ela recusa pasta com arquivos, a menos que você passe `--force`.',
+          'A CLI nunca roda install, então funciona offline e deixa o gerenciador de pacotes com você. Ela recusa uma pasta que já tenha arquivos, a menos que você passe `--force`.',
         ),
       },
     ],
@@ -118,7 +118,7 @@ export const createTupik: PackageLanding = {
       lead: l('Missing answers are asked interactively; flags skip the questions.', 'O que faltar é perguntado no terminal; as flags pulam as perguntas.'),
     },
     points: [
-      l('`npm create tupik@latest`, `pnpm create tupik` and `npx create-tupik` run the same CLI.', '`npm create tupik@latest`, `pnpm create tupik` e `npx create-tupik` rodam a mesma CLI.'),
+      l('`npm create tupik@latest`, `pnpm create tupik` and `npx create-tupik` run the same CLI.', '`npm create tupik@latest`, `pnpm create tupik` e `npx create-tupik` executam a mesma CLI.'),
       l('`--theme` implies `--template pages`; `--example` implies the Node.js runtime.', '`--theme` implica `--template pages`; `--example` implica o runtime Node.js.'),
       l(
         'The next steps print the commands of the package manager that started the CLI (`pnpm create tupik` prints pnpm commands); npm when it cannot tell. The bun template keeps its bun commands.',

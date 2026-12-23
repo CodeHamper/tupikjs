@@ -17,10 +17,10 @@ const UI_LINE = lineOf('@tupik/ui');
 const BUMP_HEAD = [l('Bump', 'Versão'), l('What it may change', 'O que pode mudar'), l('Examples', 'Exemplos')];
 
 const core = section(
-  l('Core packages: semver on 1.x', 'Pacotes do núcleo: semver na 1.x'),
+  l('Core packages: semver on 1.x', 'Pacotes do core: semver na 1.x'),
   p(
     'The 17 core packages (<code>@tupik/core</code>, <code>@tupik/schema</code>, the runtime adapters, <code>@tupik/client</code>, <code>@tupik/openapi</code>, <code>@tupik/middleware</code>, <code>@tupik/testing</code> and the others, plus <code>create-tupik</code>) are stable since 1.0.0 and share one version number. A caret range such as <code>^1.0.0</code> accepts every 1.x release, so a minor or a patch never breaks a program that compiled and ran before it.',
-    'Os 17 pacotes do núcleo (<code>@tupik/core</code>, <code>@tupik/schema</code>, os adaptadores de runtime, <code>@tupik/client</code>, <code>@tupik/openapi</code>, <code>@tupik/middleware</code>, <code>@tupik/testing</code> e os demais, mais o <code>create-tupik</code>) são estáveis desde a 1.0.0 e compartilham um único número de versão. Um range com circunflexo como <code>^1.0.0</code> aceita toda versão 1.x, então um minor ou um patch nunca quebra um programa que compilava e rodava antes dele.',
+    'Os 17 pacotes do core (<code>@tupik/core</code>, <code>@tupik/schema</code>, os adaptadores de runtime, <code>@tupik/client</code>, <code>@tupik/openapi</code>, <code>@tupik/middleware</code>, <code>@tupik/testing</code> e os demais, mais o <code>create-tupik</code>) são estáveis desde a 1.0.0 e compartilham um único número de versão. Um range com circunflexo como <code>^1.0.0</code> aceita toda versão 1.x, então um minor ou um patch nunca quebra um programa que compilava e rodava antes dele.',
   ),
   table(l('What each kind of 1.x release may change', 'O que cada tipo de versão 1.x pode mudar'), BUMP_HEAD, [
     [
@@ -85,7 +85,7 @@ const zeroX = section(
   ),
   p(
     'How a break is announced: every change to a package carries a changeset, and the release writes it to the <code>CHANGELOG.md</code> next to the package (for example <a href="https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/CHANGELOG.md">packages/pages/CHANGELOG.md</a>). Read the entries of a new minor before you upgrade. On 0.x a caret range only follows patches (<code>^0.7.0</code> accepts 0.7.x, not 0.8.0), so moving to the next minor is always a change you make on purpose.',
-    'Como uma quebra é anunciada: toda mudança num pacote leva um changeset, e a versão o grava no <code>CHANGELOG.md</code> ao lado do pacote (por exemplo <a href="https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/CHANGELOG.md">packages/pages/CHANGELOG.md</a>). Leia as entradas de um minor novo antes de atualizar. Na 0.x um range com circunflexo só segue patches (<code>^0.7.0</code> aceita 0.7.x, não 0.8.0), então passar para o minor seguinte é sempre uma mudança feita de propósito.',
+    'Como uma quebra é anunciada: toda mudança num pacote leva um changeset, e o release o grava no <code>CHANGELOG.md</code> ao lado do pacote (por exemplo <a href="https://github.com/CodeHamper/tupikjs/blob/main/packages/pages/CHANGELOG.md">packages/pages/CHANGELOG.md</a>). Leia as entradas de um minor novo antes de atualizar. Na 0.x um range com circunflexo só segue patches (<code>^0.7.0</code> aceita 0.7.x, não 0.8.0), então passar para o minor seguinte é sempre uma mudança feita de propósito.',
   ),
   note(
     'There is no separate experimental flag. What can still change is what ships in a 0.x package. Code that is not in a published package (unreleased <code>main</code>, the benchmarks, the files a template copies into your project) carries no compatibility promise; once copied, template files are your code.',
@@ -105,17 +105,17 @@ const runtimes = section(
     [
       l('Node.js 22.12+ and 24', 'Node.js 22.12+ e 24'),
       '<code>@tupik/node</code>',
-      l('Supported. The whole test suite, with coverage thresholds, and the example apps run in CI on Node 22 and 24 for every push, and the <code>api-node</code> template answers the smoke cases below. 22.12 is the floor of <code>engines</code>.', 'Suportado. A suíte de testes inteira, com limites de cobertura, e os apps de exemplo rodam no CI em Node 22 e 24 a cada push, e o template <code>api-node</code> responde aos casos de smoke abaixo. 22.12 é o piso do <code>engines</code>.'),
+      l('Supported. The whole test suite, with coverage thresholds, and the example apps run in CI on Node 22 and 24 for every push, and the <code>api-node</code> template answers the smoke cases below. 22.12 is the floor of <code>engines</code>.', 'Suportado. A suíte de testes inteira, com limites de cobertura, roda no CI em Node 22 e 24 a cada push, assim como os apps de exemplo. O template <code>api-node</code> responde aos casos de smoke abaixo. 22.12 é o piso do <code>engines</code>.'),
     ],
     [
       'Bun',
       '<code>@tupik/bun</code>',
-      l('Supported. On every push, CI starts the <code>api-bun</code> template with <code>bun run</code> and sends it the smoke cases below. That job is not a required check yet.', 'Suportado. A cada push, o CI sobe o template <code>api-bun</code> com <code>bun run</code> e envia a ele os casos de smoke abaixo. Esse job ainda não é obrigatório.'),
+      l('Supported. On every push, CI starts the <code>api-bun</code> template with <code>bun run</code> and sends it the smoke cases below. That job is not a required check yet.', 'Suportado. A cada push, o CI sobe o template <code>api-bun</code> com <code>bun run</code> e envia os casos de smoke abaixo. Esse job ainda não é obrigatório.'),
     ],
     [
       'Cloudflare Workers',
       '<code>@tupik/edge</code>',
-      l('Supported. Runs in production. On every push, CI starts the <code>api-workers</code> template on workerd, the Workers runtime, with <code>wrangler dev --local</code> and sends it the smoke cases below; that job is not a required check yet. The deployed platform itself is checked by hand.', 'Suportado. Roda em produção. A cada push, o CI sobe o template <code>api-workers</code> no workerd, o runtime do Workers, com <code>wrangler dev --local</code> e envia a ele os casos de smoke abaixo; esse job ainda não é obrigatório. A plataforma publicada em si é conferida à mão.'),
+      l('Supported. Runs in production. On every push, CI starts the <code>api-workers</code> template on workerd, the Workers runtime, with <code>wrangler dev --local</code> and sends it the smoke cases below; that job is not a required check yet. The deployed platform itself is checked by hand.', 'Suportado. Roda em produção. A cada push, o CI sobe o template <code>api-workers</code> no workerd, o runtime do Workers, com <code>wrangler dev --local</code> e envia os casos de smoke abaixo; esse job ainda não é obrigatório. A plataforma publicada em si é conferida à mão.'),
     ],
     [
       'Deno',
@@ -130,7 +130,7 @@ const runtimes = section(
     [
       l('Other fetch-based runtimes', 'Outros runtimes baseados em fetch'),
       '<code>@tupik/edge</code>',
-      l('Not verified, so not supported. They may work; no release checks them.', 'Não verificados, portanto não suportados. Podem funcionar; nenhuma versão os confere.'),
+      l('Not verified, so not supported. They may work; no release checks them.', 'Não verificados, portanto não suportados. Podem funcionar; nenhuma release os verifica.'),
     ],
   ]),
   p(
@@ -175,7 +175,7 @@ const releases = section(
   list(
     l(
       '<strong>Releases go through Changesets.</strong> Every pull request that changes a package adds a changeset, and CI refuses one without it. Merged changesets pile up in a "Version Packages" pull request that bumps the versions and writes the changelogs; merging it is the release, published from CI with npm provenance. Nothing is published from a workstation.',
-      '<strong>As versões passam pelo Changesets.</strong> Todo pull request que muda um pacote adiciona um changeset, e o CI recusa o que vier sem. Os changesets aceitos se acumulam num pull request "Version Packages" que sobe as versões e escreve os changelogs; o merge dele é a versão, publicada pelo CI com proveniência no npm. Nada é publicado de uma máquina local.',
+      '<strong>As versões passam pelo Changesets.</strong> Todo pull request que muda um pacote adiciona um changeset, e o CI recusa um pull request sem ele. Os changesets aceitos se acumulam num pull request "Version Packages" que atualiza as versões e escreve os changelogs; o merge dele é o release, publicado pelo CI com proveniência no npm. Nada é publicado de uma máquina local.',
     ),
     l(
       '<strong>Bugs and feature requests:</strong> <a href="https://github.com/CodeHamper/tupikjs/issues">GitHub issues</a>, with the package, its version and the smallest app that shows the problem.',
@@ -195,7 +195,7 @@ export const supportGuide: ContentGuide = {
   slug: 'support',
   lead: l(
     'What each Tupik version promises: semver for the 1.x core, the rules for the packages still on 0.x, which runtimes are checked and how, and where to report a problem.',
-    'O que cada versão do Tupik promete: semver para o núcleo 1.x, as regras dos pacotes ainda na 0.x, quais runtimes são conferidos e como, e onde reportar um problema.',
+    'O que cada versão do Tupik promete: semver para o core 1.x, as regras dos pacotes ainda na 0.x, quais runtimes são conferidos e como, e onde reportar um problema.',
   ),
   sections,
 };

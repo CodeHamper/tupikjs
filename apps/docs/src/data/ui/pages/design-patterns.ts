@@ -21,16 +21,16 @@ const page: UiDocPage = {
             `
             1. **One important thing at a time.** Each section has one idea, each area has one primary action. The rest stays in the background.
             2. **Hierarchy through contrast.** Size, weight, color and space work together. If everything is bold, nothing is.
-            3. **Steady rhythm.** A few spacing values, always the same (see Spacing). Alignment to a grid.
+            3. **Steady rhythm.** A few spacing values, always the same (see Spacing). Align everything to a grid.
             4. **Real content.** Real numbers, names and text make the product credible. Lorem ipsum hides problems.
             5. **Every state designed.** Empty, loading, error, success, disabled and focus are part of the screen, not exceptions.
             `,
             `
             1. **Uma coisa importante por vez.** Cada seção tem uma ideia, cada área uma ação primária. O resto fica em segundo plano.
             2. **Hierarquia por contraste.** Tamanho, peso, cor e espaço trabalham juntos. Se tudo é negrito, nada é.
-            3. **Ritmo constante.** Poucos valores de espaço, sempre os mesmos (veja Espaço). Alinhamento a uma grade.
-            4. **Conteúdo real.** Números, nomes e textos de verdade mostram o produto. Lorem ipsum esconde problemas.
-            5. **Todo estado desenhado.** Vazio, carregando, erro, sucesso, desabilitado e foco são parte da tela, não exceção.
+            3. **Ritmo constante.** Use poucos valores de espaço, sempre os mesmos (veja Espaço), e alinhe tudo a uma grade.
+            4. **Conteúdo real.** Números, nomes e textos reais tornam o produto crível. Lorem ipsum esconde problemas.
+            5. **Todo estado desenhado.** Vazio, carregando, erro, sucesso, desabilitado e foco fazem parte da tela, não são casos à parte.
             `,
           ),
         },
@@ -44,12 +44,12 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            The order that works for almost every product. Start from a landing block in [Blocks](/ui/docs/blocks/) when one fits.
+            This order works for almost every product. If a landing block in [Blocks](/ui/docs/blocks/) fits, start from it.
 
             | # | Section | Components | What it must say |
             | --- | --- | --- | --- |
             | 1 | Navigation | \`navbar\` | Brand, 3 to 5 links, one action |
-            | 2 | Hero | \`hero\`, \`pill\`, \`display\`, \`lead\`, \`hero-actions\`, \`screenshot\` | The benefit in one sentence, for whom, one main action |
+            | 2 | Hero | \`hero\`, \`pill\`, \`display\`, \`lead\`, \`hero-actions\`, \`screenshot\` | The benefit in one sentence, the audience, one main action |
             | 3 | Social proof | \`logo-cloud\` or \`metric\` | Who already uses it, in numbers |
             | 4 | Features | \`section-header\`, \`bento\` or \`grid-auto\` + \`feature\` | 3 to 6 benefits, each with a concrete result |
             | 5 | How it works | \`steps\` or \`split\` | 3 steps or a before and after |
@@ -57,23 +57,23 @@ const page: UiDocPage = {
             | 7 | Pricing | \`price-card\`, \`tabs-pills\` | 2 to 3 plans, one highlighted |
             | 8 | FAQ | \`accordion\` | The 4 to 6 real objections |
             | 9 | Closing call to action | \`cta-band\` | Repeat the hero's action |
-            | 10 | Footer | \`footer\` | Links, legal, contact |
+            | 10 | Footer | \`footer\` | Links, legal notices, contact |
             `,
             `
-            A ordem que funciona para quase todo produto. Parta de um bloco de landing em [Blocos](/ui/docs/blocks/) quando algum servir.
+            Esta ordem funciona para quase todo produto. Se algum bloco de landing em [Blocos](/ui/docs/blocks/) servir, comece por ele.
 
             | # | Seção | Componentes | O que precisa dizer |
             | --- | --- | --- | --- |
             | 1 | Navegação | \`navbar\` | Marca, 3 a 5 links, uma ação |
-            | 2 | Herói | \`hero\`, \`pill\`, \`display\`, \`lead\`, \`hero-actions\`, \`screenshot\` | O benefício em uma frase, para quem é, uma ação principal |
-            | 3 | Prova social | \`logo-cloud\` ou \`metric\` | Quem já usa, em números |
+            | 2 | Herói | \`hero\`, \`pill\`, \`display\`, \`lead\`, \`hero-actions\`, \`screenshot\` | O benefício em uma frase, o público e uma ação principal |
+            | 3 | Prova social | \`logo-cloud\` ou \`metric\` | Quem já usa, com números |
             | 4 | Recursos | \`section-header\`, \`bento\` ou \`grid-auto\` + \`feature\` | 3 a 6 benefícios, cada um com resultado concreto |
             | 5 | Como funciona | \`steps\` ou \`split\` | 3 passos ou um antes e depois |
             | 6 | Depoimentos | \`testimonial\` | Pessoas com nome, empresa e resultado |
             | 7 | Preços | \`price-card\`, \`tabs-pills\` | 2 a 3 planos, um destacado |
             | 8 | Dúvidas | \`accordion\` | As 4 a 6 objeções reais |
             | 9 | Chamada final | \`cta-band\` | Repetir a ação do herói |
-            | 10 | Rodapé | \`footer\` | Links, legal, contato |
+            | 10 | Rodapé | \`footer\` | Links, avisos legais, contato |
             `,
           ),
         },
@@ -103,8 +103,8 @@ const page: UiDocPage = {
             - **Cabeçalho da página**: \`page-header\` com título, uma linha de contexto e as ações à direita (primária por último).
             - **Aviso, se houver**: \`alert\` logo abaixo do cabeçalho, nunca no meio da tabela.
             - **Resumo**: \`stat-group\` com 3 ou 4 números que respondem "como estou?".
-            - **Detalhe**: cartões com gráfico, lista ou tabela. A tabela leva \`toolbar\` em cima e paginação no \`card-footer\`.
-            - **Estados**: \`empty\` quando não há dados, \`skeleton\` carregando, \`alert-danger\` em falha.
+            - **Detalhe**: cartões com gráfico, lista ou tabela. Uma tabela recebe um \`toolbar\` no topo e a paginação no \`card-footer\`.
+            - **Estados**: \`empty\` quando não há dados, \`skeleton\` durante o carregamento, \`alert-danger\` em caso de falha.
             `,
           ),
         },
@@ -138,12 +138,12 @@ const page: UiDocPage = {
             | Tudo centralizado, inclusive texto longo | Alinhe à esquerda; centralize só herói curto e cabeçalhos de seção |
             | Três cartões idênticos com ícone, título e texto vago | Use \`bento\` com tamanhos diferentes, ou mostre um pedaço do produto (tabela, número, gráfico) dentro do cartão |
             | Gradiente roxo em tudo | Uma cor de marca, gradiente só num ponto (herói ou chamada final) |
-            | Títulos genéricos ("Nossos recursos", "Bem-vindo") | Título diz o benefício: "Feche o mês em uma tarde" |
+            | Títulos genéricos ("Nossos recursos", "Bem-vindo") | O título diz o benefício: "Feche o mês em uma tarde" |
             | Emoji no lugar de ícone | Ícones de traço do conjunto (\`.icon\`) |
             | Sombras pesadas e bordas grossas | \`shadow-xs\`/\`sm\` em superfícies paradas, borda de 1px |
-            | Espaços iguais em todo lugar | Mais espaço entre seções do que dentro delas (proximidade) |
-            | Botões demais competindo | Uma \`btn-primary\` por área |
-            | Texto cinza claro ilegível | \`text-muted\` para apoio, \`text-subtle\` só para metadado curto |
+            | Espaçamento igual em todo lugar | Mais espaço entre seções do que dentro delas (proximidade) |
+            | Botões demais disputando atenção | Uma \`btn-primary\` por área |
+            | Texto cinza claro, difícil de ler | \`text-muted\` para apoio, \`text-subtle\` só para metadado curto |
             | Números redondos e falsos ("100+ clientes") | Números específicos: "3.214 empresas", "96% conciliado" |
             | Imagem de banco de imagens genérica | Captura do produto (\`screenshot\`) ou nada |
             `,
@@ -169,7 +169,7 @@ const page: UiDocPage = {
             - Botão: verbo + objeto ("Criar cobrança"). Link: diz para onde vai ("Ver todas as cobranças").
             - Título de seção: o benefício ou a pergunta do usuário, não o nome da seção.
             - Erro: o que aconteceu e como resolver ("O CPF precisa de 11 números"). Nunca "Erro inválido".
-            - Estado vazio: por que está vazio + a ação que resolve ("Nenhuma cobrança ainda. Crie a primeira e ela aparece aqui.").
+            - Estado vazio: o motivo e a ação que resolve ("Nenhuma cobrança ainda. Crie a primeira e ela aparece aqui.").
             - Frases curtas. Português direto, sem jargão. Números com formato brasileiro (R$ 1.200,00, 12/03/2026).
             `,
           ),
@@ -221,7 +221,7 @@ const page: UiDocPage = {
             - Todo campo com \`label\` ligado por \`for\`/\`id\`. Placeholder não é rótulo.
             - Botão só de ícone com \`aria-label\`; ícone decorativo com \`aria-hidden="true"\`.
             - Estado por atributo: \`aria-current\`, \`aria-selected\`, \`aria-invalid\`, \`aria-busy\`, \`aria-pressed\`.
-            - Contraste: tokens semânticos já passam AA. Não coloque texto sobre imagem sem fundo.
+            - Contraste: os tokens semânticos já atendem AA. Não coloque texto sobre imagem sem fundo.
             - O foco visível já vem pronto: nunca remova \`outline\` sem pôr outro indicador.
             `,
           ),

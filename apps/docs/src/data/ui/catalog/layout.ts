@@ -54,7 +54,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'stack-cluster',
     name: l('Stack and cluster', 'Pilha e fileira'),
-    text: l('A stack puts the children in a column with one gap. A cluster wraps them in a row.', 'Uma pilha põe os filhos numa coluna com um espaço só. Uma fileira os quebra em linhas.'),
+    text: l('A stack puts the children in a column with one gap. A cluster wraps them in a row.', 'Uma pilha dispõe os filhos numa coluna com um único espaçamento. Uma fileira os quebra em linhas.'),
     covers: ['stack', 'cluster'],
     section: 'stack',
     size: 'wide',
@@ -122,7 +122,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'grid-reel',
     name: l('Auto grid and reel', 'Grade automática e carrossel'),
-    text: l('The grid fits as many equal columns as the width allows. The reel scrolls sideways with snap.', 'A grade cabe quantas colunas iguais a largura permitir. O carrossel rola para o lado com snap.'),
+    text: l('The grid fits as many equal columns as the width allows. The reel scrolls sideways with snap.', 'A grade acomoda o máximo de colunas iguais que a largura permitir. O carrossel rola na horizontal, com snap.'),
     covers: ['grid-auto', 'reel'],
     section: 'grid-auto',
     size: 'wide',
@@ -188,7 +188,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'resizable',
     name: l('Resizable panels', 'Painéis redimensionáveis'),
-    text: l('Drag the divider or use the arrow keys. On a phone the panels stack.', 'Arraste o divisor ou use as setas. No celular os painéis empilham.'),
+    text: l('Drag the divider or use the arrow keys. On a phone the panels stack.', 'Arraste o divisor ou use as setas. No celular, os painéis ficam um sobre o outro.'),
     covers: ['resizable'],
     section: 'overview',
     size: 'wide',

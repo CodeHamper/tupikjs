@@ -72,7 +72,7 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Declare <code>schema</code> na rota; o app valida antes do handler e o tipo de <code>ctx.body</code> é
-            inferido do schema. O <code>@tupik/core</code> não depende de nenhuma lib de validação.
+            inferido do schema. O <code>@tupik/core</code> não depende de nenhuma biblioteca de validação.
           </>
         }
       />
@@ -89,9 +89,9 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Sem schema de <code>params</code>, <code>ctx.params</code> é um <code>Record&lt;string, string&gt;</code>.
-            Declare um quando quiser um id tipado e validado. Um schema de <code>response</code> corta os campos que
+            Declare um quando quiser um id tipado e validado. Um schema de <code>response</code> remove os campos que
             ele não declara (<code>createApp({'{ response }'})</code>: <code>'strip'</code> por padrão,{' '}
-            <code>'validate'</code> ou <code>'off'</code>). Classes de dado e o corte estão no{' '}
+            <code>'validate'</code> ou <code>'off'</code>). As classes de dados e o corte estão no{' '}
             <a href="/docs/security/">modelo de segurança</a>.
           </>
         }

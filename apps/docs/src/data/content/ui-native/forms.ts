@@ -14,7 +14,7 @@ export const formsGuide: ContentGuide = {
       l('How it fits together', 'Como as peças se encaixam'),
       p(
         'The fields take their value and their error as props, and keep no form state. The error is a text, so any library that follows <a href="https://standardschema.dev">Standard Schema</a> works. The examples here use <code>@tupik/schema</code>:',
-        'Os campos recebem o valor e o erro como props, e não guardam estado de formulário. O erro é um texto, então qualquer biblioteca que segue o <a href="https://standardschema.dev">Standard Schema</a> serve. Os exemplos daqui usam o <code>@tupik/schema</code>:',
+        'Os campos recebem o valor e o erro como props, e não guardam estado de formulário. O erro é um texto, então qualquer biblioteca que siga o <a href="https://standardschema.dev">Standard Schema</a> serve. Os exemplos daqui usam o <code>@tupik/schema</code>:',
       ),
       code('npm install @tupik/schema @tupik/core', 'terminal'),
     ),
@@ -52,7 +52,7 @@ export const formsGuide: ContentGuide = {
         ),
         l(
           '<code>required</code> marks the field. The schema is what refuses an empty value.',
-          'O <code>required</code> marca o campo. Quem recusa o valor vazio é o schema.',
+          'O <code>required</code> marca o campo. É o schema que recusa um valor vazio.',
         ),
       ),
     ),
@@ -60,7 +60,7 @@ export const formsGuide: ContentGuide = {
       l('Dates', 'Datas'),
       p(
         '<code>DateField</code> holds a day as <code>YYYY-MM-DD</code>, or <code>null</code> with no choice. It never gives you a <code>Date</code>: a delivery day has no time zone, and the text does not change when the phone travels.',
-        'O <code>DateField</code> guarda o dia como <code>YYYY-MM-DD</code>, ou <code>null</code> sem escolha. Ele nunca devolve um <code>Date</code>: um dia de entrega não tem fuso horário, e o texto não muda quando o celular viaja.',
+        'O <code>DateField</code> guarda o dia como <code>YYYY-MM-DD</code>, ou <code>null</code> se nada foi escolhido. Ele nunca devolve um <code>Date</code>. Um dia de entrega não tem fuso horário, e o texto não muda quando o celular viaja.',
       ),
       list(
         l(
@@ -77,7 +77,7 @@ export const formsGuide: ContentGuide = {
         ),
         l(
           'For a birth date, prefer an <code>Input</code> with a numeric keyboard: going back decades in a calendar is slow.',
-          'Para data de nascimento, prefira um <code>Input</code> com teclado numérico: voltar décadas num calendário é lento.',
+          'Para data de nascimento, prefira um <code>Input</code> com teclado numérico. Voltar décadas num calendário é lento.',
         ),
       ),
       note(
@@ -90,11 +90,11 @@ export const formsGuide: ContentGuide = {
       list(
         l(
           'Set <code>keyboardType</code>, <code>autoComplete</code> and <code>textContentType</code>, so the phone offers the right keys and the saved data.',
-          'Defina <code>keyboardType</code>, <code>autoComplete</code> e <code>textContentType</code>, para o celular oferecer as teclas certas e os dados salvos.',
+          'Defina <code>keyboardType</code>, <code>autoComplete</code> e <code>textContentType</code>, para que o celular ofereça o teclado certo e sugira os dados salvos.',
         ),
         l(
           '<code>secureTextEntry</code> hides a password and adds the button that shows it.',
-          'O <code>secureTextEntry</code> esconde a senha e traz o botão que a mostra.',
+          'O <code>secureTextEntry</code> esconde a senha e inclui o botão que a mostra.',
         ),
         l(
           'Currency and unit go in <code>prefix</code> and <code>suffix</code>. They are read with the label and stay out of the value.',

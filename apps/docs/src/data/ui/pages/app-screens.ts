@@ -309,7 +309,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'The `.page-header` opens every app screen: a `.page-title` (the `h1`, the only one on the page) with the `.page-description` on the left and `.page-actions` on the right. **The main action of the screen goes in `.page-actions`**, always as the only `btn-primary`; secondary actions sit beside it. On narrow screens the blocks wrap onto separate lines.',
-            'O `.page-header` abre cada tela do app: `.page-title` (o `h1`, único na página) com `.page-description` à esquerda e `.page-actions` à direita. **A ação principal da tela vai em `.page-actions`**, sempre como o único `btn-primary`; ações secundárias ficam ao lado dela. Em telas estreitas os blocos quebram em linhas.',
+            'O `.page-header` abre cada tela do app: `.page-title` (o `h1`, único na página) com `.page-description` à esquerda e `.page-actions` à direita. **A ação principal da tela vai em `.page-actions`**, sempre como o único `btn-primary`; ações secundárias ficam ao lado dela. Em telas estreitas, os blocos vão para linhas separadas.',
           ),
         },
         {
@@ -350,7 +350,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'The order from top to bottom: page header, a notice (only when something needs action), a strip of indicators, a chart next to the recent activity, and the table of the latest records. Two columns come from `grid lg:grid-cols-3`, with the chart in `lg:col-span-2`. Combine it with the sidebar and top bar above for the full app.',
-            'A ordem de cima para baixo: cabeçalho de página, aviso (só se houver algo que exige ação), faixa de indicadores, gráfico ao lado da atividade recente, e a tabela dos últimos registros. Duas colunas em `grid lg:grid-cols-3` com o gráfico em `lg:col-span-2`. Combine com a barra lateral e o topo acima para o app completo.',
+            'A ordem, de cima para baixo: cabeçalho de página, aviso (só quando algo exige ação), faixa de indicadores, gráfico ao lado da atividade recente e a tabela dos registros mais recentes. Duas colunas vêm de `grid lg:grid-cols-3`, com o gráfico em `lg:col-span-2`. Combine com a barra lateral e o topo acima para ter o app completo.',
           ),
         },
         {
@@ -400,10 +400,10 @@ const page: UiDocPage = {
             - Color in the interface is for state (success, overdue, alert), not for decoration.
             `,
             `
-            - **Navegação rasa:** barra lateral com no máximo 7 itens principais, em até 2 grupos. Mais que dois níveis de menu, repense a estrutura.
+            - **Navegação rasa:** barra lateral com no máximo 7 itens principais, em até 2 grupos. Se precisar de mais de dois níveis de menu, repense a estrutura.
             - Um \`h1\` por tela, e é o \`.page-title\`. Seções internas usam \`h2\` (\`card-title\`, \`form-section-title\`).
-            - A ação principal da tela fica em \`.page-actions\`, à direita do título. Ações de uma linha da tabela ficam no fim da própria linha; ações de um card ficam no \`card-header\` ou \`card-footer\`.
-            - Um só \`btn-primary\` por tela (ou por card/modal). O resto é \`btn\` ou \`btn-ghost\`.
+            - A ação principal da tela fica em \`.page-actions\`, à direita do título. Ações de uma linha da tabela ficam no fim da própria linha; ações de um cartão ficam no \`card-header\` ou no \`card-footer\`.
+            - Um só \`btn-primary\` por tela (ou por cartão ou modal). O resto é \`btn\` ou \`btn-ghost\`.
             - Marque a página atual na barra lateral com \`aria-current="page"\`, não só com cor.
             - Densidade: tabelas e listas de uso diário usam \`table-compact\` e \`btn-sm\`; telas de leitura e configuração usam o espaçamento padrão.
             - Mantenha o conteúdo numa largura legível. O \`.app-content\` já limita por \`--content-w\`; para telas de formulário ou texto use \`max-w-xl\` ou \`max-w-3xl\` dentro dele.

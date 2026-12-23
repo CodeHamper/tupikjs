@@ -52,9 +52,9 @@ export default defineFrameworkDocPage({
         }
         pt={
           <>
-            <code>streamSse(body)</code> é um async generator que segue o formato <code>text/event-stream</code> (evento
+            <code>streamSse(body)</code> é um async generator que segue o formato <code>text/event-stream</code> (um evento
             sem a linha em branco final é descartado). <code>connectSse(url, options)</code> abre o stream e, com{' '}
-            <code>reconnect</code>, reabre após uma queda.
+            <code>reconnect</code>, o reabre quando a conexão cai.
           </>
         }
       />
@@ -71,10 +71,11 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Como manda a especificação WHATWG, um quadro com <code>retry:</code> ou <code>id:</code> e sem{' '}
-            <code>data</code> não gera evento, mas vale. <code>streamSse(body, {'{ onControl }'})</code> o entrega ao{' '}
+            <code>data</code> não gera evento, mas ainda é aplicado. <code>streamSse(body, {'{ onControl }'})</code> o entrega ao{' '}
             <code>onControl</code> como <code>{'{ id?, retry? }'}</code>, e o <code>connectSse</code> o usa no
             intervalo de reconexão e no próximo <code>Last-Event-ID</code>. Um servidor que envia{' '}
-            <code>retry: 3000</code> ao conectar não precisa mais de <code>reconnect.delayMs</code> igual.
+            <code>retry: 3000</code> ao conectar não exige mais que <code>reconnect.delayMs</code> tenha o mesmo
+            valor.
           </>
         }
       />
@@ -108,7 +109,7 @@ export default defineFrameworkDocPage({
           <>
             <code>rpc.modulo.metodo(args)</code> vira <code>client.request(verbo, '/modulo/metodo', args)</code>; o
             verbo padrão é POST e <code>withMethod</code> troca o verbo de um ramo. Os segmentos são codificados;{' '}
-            <code>.</code> e <code>..</code> lançam erro.
+            <code>.</code> e <code>..</code> lançam um erro.
           </>
         }
       />

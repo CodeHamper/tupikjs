@@ -146,7 +146,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'checkbox-group',
     name: l('Checkbox and radio', 'Checkbox e radio'),
-    text: l('Checkboxes for several answers and radios for one, each row a single click target.', 'Checkboxes para várias respostas e radios para uma só, cada linha é uma área clicável.'),
+    text: l('Checkboxes for several answers and radios for one, each row a single click target.', 'Checkboxes para várias respostas e radios para uma só, e cada linha inteira é uma área clicável.'),
     covers: ['checkbox-radio', 'choice'],
     section: 'choices',
     size: 'wide',
@@ -219,7 +219,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'switch',
     name: l('Switch', 'Interruptor'),
-    text: l('A setting that takes effect right away, with no save button. Role switch tells it is on or off.', 'Uma configuração que vale na hora, sem botão de salvar. O papel switch diz que está ligada ou desligada.'),
+    text: l('A setting that takes effect right away, with no save button. Role switch tells it is on or off.', 'Uma configuração que vale na hora, sem botão de salvar. O papel switch informa se está ligada ou desligada.'),
     covers: ['switch'],
     section: 'switch-range',
     states: ['checked', 'disabled'],

@@ -40,8 +40,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'For articles, terms of use and documentation, wrap the content in `<article class="prose">`. Headings, paragraphs, lists, quotes, tables and images get comfortable spacing, size and reading color, and the width is capped at `68ch`. Inside it, a paragraph with `.lead` becomes the opening of the text.\n\nSizes: `prose-sm` (15px) for help and panels, the default (18px, line-height 1.7) for blogs, and `prose-lg` (19px) for long, editorial reading.',
-            'Para artigos, termos de uso e documentação, basta envolver o conteúdo em `<article class="prose">`. Títulos, parágrafos, listas, citações, tabelas e imagens ganham espaçamento, tamanho e cor de leitura confortável, e a largura é limitada a `68ch`. Dentro dele, um parágrafo com `.lead` vira a abertura do texto.\n\nTamanhos: `prose-sm` (15px) para ajuda e painéis, padrão (18px, entrelinha 1.7) para blog, `prose-lg` (19px) para leitura longa e editorial.',
+            'For articles, terms of use and documentation, wrap the content in `<article class="prose">`. Headings, paragraphs, lists, quotes, tables and images get comfortable spacing, size and reading color. The width is capped at `68ch`. Inside it, a paragraph with `.lead` becomes the opening of the text.\n\nSizes: `prose-sm` (15px) for help and panels, the default (18px, line-height 1.7) for blogs, and `prose-lg` (19px) for long, editorial reading.',
+            'Para artigos, termos de uso e documentação, basta envolver o conteúdo em `<article class="prose">`. Títulos, parágrafos, listas, citações, tabelas e imagens ganham espaçamento, tamanho e cor de leitura confortáveis. A largura fica limitada a `68ch`. Dentro dele, um parágrafo com `.lead` vira a abertura do texto.\n\nTamanhos: `prose-sm` (15px) para ajuda e painéis, padrão (18px, entrelinha 1.7) para blog, `prose-lg` (19px) para leitura longa e editorial.',
           ),
         },
         {
@@ -103,9 +103,9 @@ const page: UiDocPage = {
             | Elemento | O que acontece |
             | --- | --- |
             | \`h1\` a \`h6\` | Fonte de títulos, tamanhos em escala, balanceamento de linhas. |
-            | \`a\` sem classe | Cor da marca, sublinhado fino. Com classe (\`btn\`, \`nav-link\`), herda a cor e a classe manda. |
+            | \`a\` sem classe | Cor da marca, sublinhado fino. Com classe (\`btn\`, \`nav-link\`), herda a cor e a classe tem prioridade. |
             | \`ul\` e \`ol\` sem classe | Mantêm marcadores. Com classe viram lista limpa. |
-            | \`code\`, \`kbd\`, \`pre\` | Fonte mono; \`code\` em linha ganha fundo, \`kbd\` parece tecla, \`pre\` vira bloco escuro com rolagem. |
+            | \`code\`, \`kbd\`, \`pre\` | Fonte monoespaçada; \`code\` em linha ganha fundo, \`kbd\` parece tecla, \`pre\` vira bloco escuro com rolagem. |
             | \`hr\` | Linha fina na cor da borda. |
             | \`:focus-visible\` | Anel de foco visível em tudo que recebe teclado. |
             `,
@@ -140,7 +140,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.accordion` turns a list of `<details>` into frequently asked questions, with no JavaScript. Each `<summary>` is the question and `.accordion-body` the answer. Add `open` to the first item to show one expanded. `accordion-card` swaps the rows for separate cards, good on colored backgrounds.',
-            '`.accordion` transforma uma lista de `<details>` em perguntas frequentes, sem JavaScript. Cada `<summary>` é a pergunta e `.accordion-body` a resposta. Use `open` no primeiro item se quiser mostrar um exemplo aberto. `accordion-card` troca as linhas por cartões separados, bom para fundos coloridos.',
+            '`.accordion` transforma uma lista de `<details>` em perguntas frequentes, sem JavaScript. Cada `<summary>` é a pergunta e `.accordion-body` a resposta. Use `open` no primeiro item para que ele já venha aberto. `accordion-card` troca as linhas por cartões separados, útil em fundos coloridos.',
           ),
         },
         {
@@ -230,7 +230,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.divider` separates blocks. With text in the middle ("or") it is the standard for sign-in screens; empty (`<div class="divider"></div>`) it becomes a plain line with margin. For a simple line with no extra margin, use `<hr>`.',
-            '`.divider` separa blocos. Com texto no meio ("ou") é o padrão de telas de entrada; vazio (`<div class="divider"></div>`) vira só uma linha com margem. Para uma linha simples sem margem extra, use `<hr>`.',
+            '`.divider` separa blocos. Com texto no meio ("ou"), é o padrão em telas de entrada; vazio (`<div class="divider"></div>`) vira só uma linha com margem. Para uma linha simples sem margem extra, use `<hr>`.',
           ),
         },
         {
@@ -296,7 +296,7 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
           kind: 'md',
           text: l(
             'The `.quote` is for a testimonial or a featured line, larger than the `blockquote` in `.prose`. Put the text in a `<blockquote>` and the author in a `<figcaption>` or a `.person` after it. Inside running text, prefer the plain `blockquote` of `.prose`.',
-            '`.quote` é para depoimento ou frase em destaque, maior que o `blockquote` do `.prose`. Ponha o texto em `<blockquote>` e a autoria numa `<figcaption>` ou `.person` depois dele. Dentro de texto corrido, prefira o `blockquote` simples do `.prose`.',
+            '`.quote` é para depoimento ou frase em destaque, maior que o `blockquote` do `.prose`. Ponha o texto em `<blockquote>` e o autor numa `<figcaption>` ou num `.person` logo depois. Dentro de texto corrido, prefira o `blockquote` simples do `.prose`.',
           ),
         },
         {
@@ -325,7 +325,7 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
           kind: 'md',
           text: l(
             'Icons are 24x24 stroke SVGs with the `icon` class. They inherit the text color and the font size (`1.25em`). Fix the size with `icon-sm` (16px) or `icon-lg` (24px), and fill solid shapes (a star, a dot) with `icon-fill`. Inside `btn`, `alert`, `sidebar-link` and `menu-item`, the component already sets the size.\n\nThe full set, with the SVG content of each icon ready to copy, is on the [Icons](/ui/docs/icons/) page. Here are 12 of the most used:',
-            'Ícones são SVG de traço na grade 24x24, com a classe `icon`. Eles herdam a cor do texto e o tamanho da fonte (`1.25em`). Fixe o tamanho com `icon-sm` (16px) ou `icon-lg` (24px) e preencha formas cheias com `icon-fill` (estrela, ponto). Dentro de `btn`, `alert`, `sidebar-link` e `menu-item` o componente já ajusta o tamanho.\n\nA lista completa, com o conteúdo de cada SVG para copiar, fica na página [Ícones](/ui/docs/icons/). Aqui estão 12 dos mais usados:',
+            'Ícones são SVG de traço na grade 24x24, com a classe `icon`. Eles herdam a cor do texto e o tamanho da fonte (`1.25em`). Defina o tamanho com `icon-sm` (16px) ou `icon-lg` (24px) e use `icon-fill` para formas preenchidas (estrela, ponto). Dentro de `btn`, `alert`, `sidebar-link` e `menu-item` o componente já ajusta o tamanho.\n\nA lista completa, com o conteúdo de cada SVG para copiar, fica na página [Ícones](/ui/docs/icons/). Aqui estão 12 dos mais usados:',
           ),
         },
         {
@@ -374,7 +374,7 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
             - FAQ é \`.accordion\` com \`<details>\`, não botões com JavaScript. Coloque as perguntas mais comuns primeiro e responda em até 3 frases.
             - Código em linha usa \`<code>\`; atalhos usam \`<kbd>\`; mais de uma linha usa \`.code-block\`.
             - Todo ícone decorativo leva \`aria-hidden="true"\`; ícone sozinho num botão leva \`aria-label\` no botão.
-            - Não monte o texto com \`<br>\` para criar espaço. O \`.prose\` e o \`.stack\` já cuidam do ritmo vertical.
+            - Não use \`<br>\` para criar espaço. O \`.prose\` e o \`.stack\` já cuidam do ritmo vertical.
             - Use \`.divider\` para separar opções ("ou"), e \`<hr>\` para trocar de assunto dentro de um texto.
             `,
           ),

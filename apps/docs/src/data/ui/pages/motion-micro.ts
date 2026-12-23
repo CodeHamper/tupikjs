@@ -9,7 +9,7 @@ const page: UiDocPage = {
   title: l('Micro-interactions', 'Micro-interações'),
   description: l(
     'Logo rails, counters, text reveal, typewriter, floating and pulsing details, hover lifts, tilt and page transitions.',
-    'Faixas de logos, contadores, texto revelado, máquina de escrever, flutuar e pulsar, elevação no hover, inclinação e transições entre páginas.',
+    'Faixas de logos, contadores, texto que se revela, máquina de escrever, flutuação e pulso, elevação no hover, inclinação e transições entre páginas.',
   ),
   sections: [
     {
@@ -20,7 +20,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'The pieces below are the ones you would use on a landing page: a headline that reveals word by word, a subtitle and buttons that follow, and a logo rail that never stops. Every effect is an attribute on a normal core element.',
-            'As peças abaixo são as que você usaria numa página de entrada: um título que aparece palavra por palavra, um subtítulo e botões que vêm depois, e uma faixa de logos que não para. Cada efeito é um atributo num elemento comum do núcleo.',
+            'As peças abaixo são as que você usaria numa landing page: um título que aparece palavra por palavra, um subtítulo e botões que vêm depois, e uma faixa de logos que não para. Cada efeito é um atributo em um elemento HTML comum.',
           ),
         },
         {
@@ -151,7 +151,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Use `data-count-to` with the final number. The number counts up when it is visible and is formatted for the element\'s language: `1,284` in English, `1.284` in Portuguese. Use `data-count-prefix`, `data-count-suffix`, `data-count-decimals` and `data-count-duration` (default `1600`). The HTML already holds the final value, so the page reads correctly without the script.',
-            'Use `data-count-to` com o número final. O número conta quando aparece e é formatado para o idioma do elemento: `1.284` em português, `1,284` em inglês. Use `data-count-prefix`, `data-count-suffix`, `data-count-decimals` e `data-count-duration` (padrão `1600`). O HTML já traz o valor final, então a página lê certo sem o script.',
+            'Use `data-count-to` com o número final. O número começa a contar quando fica visível e é formatado para o idioma do elemento: `1.284` em português, `1,284` em inglês. Use `data-count-prefix`, `data-count-suffix`, `data-count-decimals` e `data-count-duration` (padrão `1600`). O HTML já traz o valor final, então a página fica correta sem o script.',
           ),
         },
         {
@@ -192,10 +192,10 @@ const page: UiDocPage = {
             `
             | Atributo ou classe | Efeito |
             | --- | --- |
-            | \`data-motion-text\` | Revela o texto palavra por palavra. Precisa do script. Marcação interna dentro dele vira palavras simples. |
+            | \`data-motion-text\` | Revela o texto palavra por palavra. Precisa do script. Marcação interna vira texto simples. |
             | \`.motion-typewriter\` | Digita a linha uma vez e deixa um cursor piscando. Defina \`--motion-chars\` com o número de caracteres. Só CSS. |
             | \`.motion-float\` | Subida e descida suave em loop, para ícones e ilustrações. |
-            | \`.motion-pulse\` | Um anel que abre atrás do elemento, para status ao vivo e a única chamada que importa. |
+            | \`.motion-pulse\` | Um anel que se abre atrás do elemento, para status ao vivo e para a única chamada que importa. |
             `,
           ),
         },
@@ -293,9 +293,9 @@ const page: UiDocPage = {
             \`@view-transition\` applies to the whole document, so it lives in its own file, \`view-transitions.css\`, outside the layers. Browsers without support navigate as usual.
             `,
             `
-            As transições entre páginas são opcionais. Adicione a folha de estilo em todas as páginas do mesmo site; o navegador então faz cross-fade entre as páginas ao navegar. Elementos podem manter a identidade entre páginas com um nome compartilhado.
+            As transições entre páginas são opcionais. Adicione a folha de estilo em todas as páginas do mesmo site; o navegador então faz cross-fade entre as páginas ao navegar. Elementos podem manter a identidade entre páginas se tiverem um nome compartilhado.
 
-            \`@view-transition\` vale para o documento inteiro, então fica num arquivo próprio, \`view-transitions.css\`, fora das camadas. Navegadores sem suporte navegam normalmente.
+            \`@view-transition\` vale para o documento inteiro, por isso fica num arquivo próprio, \`view-transitions.css\`, fora das camadas. Navegadores sem suporte navegam normalmente.
             `,
           ),
         },

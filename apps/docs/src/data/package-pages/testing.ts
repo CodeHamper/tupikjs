@@ -36,7 +36,7 @@ export const testing: PackageLanding = {
   accent: l('on every route.', 'em todas as rotas.'),
   lead: l(
     'Send requests through `app.fetch` without opening a socket, check responses against the route contract, and let the kit write the authorization tests and throw hostile input at every route.',
-    'Mande requisições pelo `app.fetch` sem abrir socket, confira as respostas com o contrato da rota e deixe o kit escrever os testes de autorização e jogar entrada hostil em todas as rotas.',
+    'Envie requisições pelo `app.fetch` sem abrir socket, confira as respostas com o contrato da rota e deixe o kit escrever os testes de autorização e enviar entradas hostis a todas as rotas.',
   ),
   description: l(
     'In-process TestKit for Tupik apps: app.inject() without sockets, contract assertions, generated authorization tests and a seeded security fuzzer (tupik-fuzz).',
@@ -47,7 +47,7 @@ export const testing: PackageLanding = {
   facts: [
     { value: l('0', '0'), label: l('sockets opened: requests go straight to app.fetch', 'sockets abertos: as requisições vão direto ao app.fetch') },
     { value: l('5', '5'), label: l('failure kinds the fuzzer reports', 'tipos de falha que o fuzzer aponta') },
-    { value: l('30', '30'), label: l('sampled variations per route by default', 'variações sorteadas por rota no padrão') },
+    { value: l('30', '30'), label: l('sampled variations per route by default', 'variações sorteadas por rota, por padrão') },
     { value: l('1', '1'), label: l('seed to replay the exact same run', 'semente para repetir a mesma rodada') },
   ],
   benefits: {
@@ -64,7 +64,7 @@ export const testing: PackageLanding = {
         title: l('Authorization tests generated from your routes', 'Testes de autorização gerados das rotas'),
         text: l(
           '`generateAccessTests` writes the cases for you: no principal gets 401, and on `owner` routes the owner is served while another principal gets 403 or 404.',
-          'O `generateAccessTests` escreve os casos por você: sem principal vem 401, e nas rotas `owner` o dono é atendido enquanto outro principal recebe 403 ou 404.',
+          'O `generateAccessTests` gera os casos para você: sem principal, a resposta é 401, e nas rotas `owner` o dono é atendido enquanto outro principal recebe 403 ou 404.',
         ),
       },
       {
@@ -80,7 +80,7 @@ export const testing: PackageLanding = {
         id: 'seed',
         icon: 'repeat',
         title: l('Same seed, same inputs', 'Mesma semente, mesmas entradas'),
-        text: l('Inputs come from each route JSON Schema and a seed. A failure in CI replays on your machine.', 'As entradas vêm do JSON Schema de cada rota e de uma semente. Uma falha no CI se repete na sua máquina.'),
+        text: l('Inputs come from each route JSON Schema and a seed. A failure in CI replays on your machine.', 'As entradas vêm do JSON Schema de cada rota e de uma semente. Uma falha do CI pode ser reproduzida na sua máquina.'),
       },
       {
         id: 'inject',
@@ -92,7 +92,7 @@ export const testing: PackageLanding = {
         id: 'contract',
         icon: 'file-text',
         title: l('Contract assertions', 'Asserções de contrato'),
-        text: l('`expectContract` sends a request and validates the body against `schema.response` for the status it got.', 'O `expectContract` manda a requisição e valida o corpo contra o `schema.response` do status recebido.'),
+        text: l('`expectContract` sends a request and validates the body against `schema.response` for the status it got.', 'O `expectContract` envia a requisição e valida o corpo contra o `schema.response` do status recebido.'),
       },
       {
         id: 'problems',
@@ -119,15 +119,15 @@ export const testing: PackageLanding = {
       lead: l('A request test, the generated access cases and a fuzz run, side by side.', 'Um teste de requisição, os casos de acesso gerados e uma rodada de fuzz, lado a lado.'),
     },
     points: [
-      l('A fixture names a valid request and a record owned by `principals.owner`.', 'Uma fixture indica uma requisição válida e um registro do `principals.owner`.'),
-      l('`principals.anonymous` sends a CSRF token so writes still reach the 401 of access.', '`principals.anonymous` manda um token CSRF para que escritas ainda cheguem ao 401 do acesso.'),
+      l('A fixture names a valid request and a record owned by `principals.owner`.', 'Uma fixture descreve uma requisição válida e um registro que pertence a `principals.owner`.'),
+      l('`principals.anonymous` sends a CSRF token so writes still reach the 401 of access.', '`principals.anonymous` envia um token CSRF para que as escritas ainda cheguem à verificação de acesso e recebam o 401.'),
       l('`formatFuzzReport` turns the report into readable text for the CI log.', '`formatFuzzReport` transforma o relatório em texto legível para o log do CI.'),
     ],
     code: usage,
     label: 'notes.test.ts',
   },
   cta: {
-    title: l('Catch broken access before your users do', 'Pegue acesso quebrado antes dos usuários'),
+    title: l('Catch broken access before your users do', 'Encontre acessos quebrados antes que os usuários encontrem'),
     lead: l('Install it as a dev dependency and generate the access tests for one module.', 'Instale como dependência de desenvolvimento e gere os testes de acesso de um módulo.'),
   },
 };

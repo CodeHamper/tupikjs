@@ -13,7 +13,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'navbar',
     name: l('Navbar', 'Barra de navegação'),
-    text: l('A compact top bar with brand, links and actions. The phone menu takes over on narrow bars.', 'Uma barra de topo compacta, com marca, links e ações. O menu do celular assume em barras estreitas.'),
+    text: l('A compact top bar with brand, links and actions. The phone menu takes over on narrow bars.', 'Uma barra de topo compacta, com marca, links e ações. O menu do celular substitui os links em barras estreitas.'),
     covers: ['navbar'],
     section: 'navbar',
     size: 'full',
@@ -50,7 +50,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'tabs',
     name: l('Tabs', 'Abas'),
-    text: l('Switch the views of one object without reloading. Arrow keys move between tabs.', 'Troca as visões de um mesmo objeto sem recarregar. As setas movem entre as abas.'),
+    text: l('Switch the views of one object without reloading. Arrow keys move between tabs.', 'Troca as visões de um mesmo objeto sem recarregar a página. As setas passam de uma aba para outra.'),
     covers: ['tabs'],
     section: 'tabs',
     size: 'wide',
@@ -116,7 +116,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'pagination',
     name: l('Pagination', 'Paginação'),
-    text: l('Page links with the current page marked and the arrow at the start disabled.', 'Links de página com a página atual marcada e a seta do início desabilitada.'),
+    text: l('Page links with the current page marked and the arrow at the start disabled.', 'Links de página com a página atual marcada e a seta anterior desabilitada.'),
     covers: ['pagination'],
     section: 'pagination',
     states: ['aria-current="page"', 'aria-disabled="true"'],
@@ -191,7 +191,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'tree',
     name: l('Tree', 'Árvore'),
-    text: l('Folders that open and collapse. Arrows walk through them and letters find a name.', 'Pastas que abrem e recolhem. As setas andam por elas e as letras acham um nome.'),
+    text: l('Folders that open and collapse. Arrows walk through them and letters find a name.', 'Pastas que abrem e recolhem. As setas navegam por elas, e digitar letras localiza um nome.'),
     covers: ['tree'],
     section: 'overview',
     layout: 'block',

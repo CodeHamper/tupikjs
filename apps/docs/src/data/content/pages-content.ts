@@ -10,7 +10,7 @@ export const pagesContentSections: readonly GuideSection[] = [
     code(snippet.contentSnippet, 'src/content/posts.ts'),
     p(
       'Each Markdown file is parsed once at startup: the frontmatter is validated by <code>schema</code> and cut to it like page props, so a <code>secret</code> field never leaves, and a bad file fails with its name. Entries with <code>draft: true</code> are left out unless <code>drafts</code> is on.',
-      'Cada arquivo Markdown é lido uma vez na subida: o frontmatter é validado pelo <code>schema</code> e cortado a ele como as props de página, então um campo <code>secret</code> nunca sai, e um arquivo errado falha com o nome dele. Entradas com <code>draft: true</code> ficam de fora, a não ser com <code>drafts</code> ligado.',
+      'Cada arquivo Markdown é lido uma vez na inicialização: o frontmatter é validado pelo <code>schema</code> e cortado a ele como as props de página, então um campo <code>secret</code> nunca sai, e um arquivo inválido falha com o nome dele. Entradas com <code>draft: true</code> ficam de fora, a não ser com <code>drafts</code> ligado.',
     ),
     list(
       l(
@@ -23,7 +23,7 @@ export const pagesContentSections: readonly GuideSection[] = [
       ),
       l(
         'A field the schema does not declare is cut silently by default. <code>unknownFields: \'error\'</code> throws at startup instead, naming the file and the field; the default is <code>\'error\'</code> in dev and <code>\'strip\'</code> otherwise, so pass it to fail the build too.',
-        'Um campo que o schema não declara é cortado em silêncio por padrão. <code>unknownFields: \'error\'</code> gera erro na subida, com o nome do arquivo e do campo; o padrão é <code>\'error\'</code> no dev e <code>\'strip\'</code> fora dele, então passe a opção para falhar o build também.',
+        'Um campo que o schema não declara é cortado em silêncio por padrão. <code>unknownFields: \'error\'</code> lança um erro na inicialização, com o nome do arquivo e do campo; o padrão é <code>\'error\'</code> no dev e <code>\'strip\'</code> fora dele, então passe a opção para falhar o build também.',
       ),
       l(
         '<code>body</code> is the Markdown as written, without the frontmatter, for a <code>.md</code> copy of the page or an <code>llms-full.txt</code>. It is raw text: escape it before putting it in HTML.',
@@ -33,14 +33,14 @@ export const pagesContentSections: readonly GuideSection[] = [
     code(snippet.imageSnippet, 'src/pages/index.tsx'),
     p(
       '<code>Image</code> requires <code>width</code> and <code>height</code>, so the page does not jump while it loads. It is lazy unless <code>priority</code>; with <code>widths</code> and a <code>loader</code> (<code>cloudflareImages</code>, <code>queryLoader</code> or yours) it writes a <code>srcset</code>.',
-      'O <code>Image</code> exige <code>width</code> e <code>height</code>, então a página não pula enquanto carrega. É preguiçoso, a não ser com <code>priority</code>; com <code>widths</code> e um <code>loader</code> (<code>cloudflareImages</code>, <code>queryLoader</code> ou o seu) gera um <code>srcset</code>.',
+      'O <code>Image</code> exige <code>width</code> e <code>height</code>, então a página não pula enquanto carrega. Ele usa carregamento preguiçoso (lazy), a não ser com <code>priority</code>; com <code>widths</code> e um <code>loader</code> (<code>cloudflareImages</code>, <code>queryLoader</code> ou o seu) gera um <code>srcset</code>.',
     ),
   ),
   section(
     l('Markdown', 'Markdown'),
     p(
       'Collections use the built-in renderer: CommonMark and GFM to safe HTML with no other package, with the same options under <code>markdown</code> (<code>html</code>, <code>slugs</code>). Syntax, options, numbers and how to move from remark are on <a href="/docs/markdown/">Markdown</a>.',
-      'As coleções usam o renderizador embutido: CommonMark e GFM para HTML seguro sem outro pacote, com as mesmas opções em <code>markdown</code> (<code>html</code>, <code>slugs</code>). Sintaxe, opções, números e como sair do remark estão em <a href="/docs/markdown/">Markdown</a>.',
+      'As coleções usam o renderizador embutido: CommonMark e GFM para HTML seguro sem outro pacote, com as mesmas opções em <code>markdown</code> (<code>html</code>, <code>slugs</code>). Sintaxe, opções, medições e como sair do remark estão em <a href="/docs/markdown/">Markdown</a>.',
     ),
   ),
   section(

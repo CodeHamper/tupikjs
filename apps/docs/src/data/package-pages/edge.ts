@@ -54,8 +54,8 @@ export const edge: PackageLanding = {
   benefits: {
     heading: {
       eyebrow: l('What the adapter does', 'O que o adaptador faz'),
-      title: l('A Worker module, not a wrapper', 'Um módulo de Worker, não um invólucro'),
-      lead: l('The request goes straight into the app. The adapter only wires the events around it.', 'A requisição entra direto no app. O adaptador só liga os eventos em volta.'),
+      title: l('A plain Worker module', 'Um módulo de Worker comum'),
+      lead: l('The request goes straight into the app. The adapter only wires the events around it.', 'A requisição entra diretamente no app. O adaptador só conecta os eventos ao redor.'),
     },
     items: [
       {
@@ -98,7 +98,7 @@ export const edge: PackageLanding = {
         title: l('Failures without the payload', 'Falhas sem o conteúdo'),
         text: l(
           'A failed message is logged with the error name and message id only, never its body, which can carry personal data or tokens.',
-          'Uma mensagem que falha é registrada só com o nome do erro e o id, nunca com o corpo, que pode trazer dado pessoal ou token.',
+          'Uma mensagem que falha é registrada só com o nome do erro e o id da mensagem, nunca com o corpo, que pode trazer dado pessoal ou token.',
         ),
       },
       {
@@ -114,10 +114,10 @@ export const edge: PackageLanding = {
         id: 'fastly',
         icon: 'compass',
         wide: true,
-        title: l('Runtime quirks, written down', 'Particularidades de cada runtime, documentadas'),
+        title: l('Runtime quirks, written down', 'Diferenças entre runtimes, documentadas'),
         text: l(
           'Deno passes `ServeHandlerInfo` as the second argument, so read config with `Deno.env`. Fastly only dispatches the `fetch` event: use `addEventListener`, pass the `FetchEvent` and its `waitUntil` becomes `ctx.runtime.executionCtx`.',
-          'O Deno passa o `ServeHandlerInfo` como segundo argumento, então leia a configuração com `Deno.env`. O Fastly só dispara o evento `fetch`: use `addEventListener`, passe o `FetchEvent` e o `waitUntil` dele vira `ctx.runtime.executionCtx`.',
+          'O Deno passa o `ServeHandlerInfo` como segundo argumento, então leia a configuração com `Deno.env`. O Fastly só dispara o evento `fetch`: use `addEventListener`, passe o `FetchEvent`, e o `waitUntil` dele vira `ctx.runtime.executionCtx`.',
         ),
       },
     ],
@@ -130,7 +130,7 @@ export const edge: PackageLanding = {
     },
     points: [
       l('Deno: `Deno.serve(toEdgeHandler(app))`.', 'Deno: `Deno.serve(toEdgeHandler(app))`.'),
-      l('Pass `onError(error, { queue, messageId, attempts })` to report failures elsewhere.', 'Passe `onError(error, { queue, messageId, attempts })` para mandar as falhas a outro lugar.'),
+      l('Pass `onError(error, { queue, messageId, attempts })` to report failures elsewhere.', 'Passe `onError(error, { queue, messageId, attempts })` para encaminhar as falhas a outro lugar.'),
       l('Pair it with `edgeCache` from `@tupik/middleware` for public reads.', 'Combine com o `edgeCache` do `@tupik/middleware` para leituras públicas.'),
     ],
     code: usage,

@@ -29,7 +29,7 @@ export const bun: PackageLanding = {
   accent: l('Tupik answers it.', 'o Tupik responde.'),
   lead: l(
     "The app's paths go to `Bun.serve({ routes })`, so Bun's native router does the matching. The native `Request` reaches your app untouched, and paths Bun cannot express fall back to `fetch`.",
-    'Os caminhos do app vão para o `Bun.serve({ routes })`, então o roteador nativo do Bun faz a escolha. O `Request` nativo chega ao app sem conversão, e o caminho que o Bun não sabe expressar cai no `fetch`.',
+    'Os caminhos do app vão para o `Bun.serve({ routes })`, então o roteador nativo do Bun faz a escolha. O `Request` nativo chega ao app sem conversão, e os caminhos que o Bun não consegue expressar caem no `fetch`.',
   ),
   description: l(
     "Bun adapter for Tupik: serveBun registers the app's paths as native Bun.serve routes, keeps fetch as fallback and forwards every other Bun.serve option.",
@@ -47,7 +47,7 @@ export const bun: PackageLanding = {
     heading: {
       eyebrow: l('What the adapter does', 'O que o adaptador faz'),
       title: l("Bun's router, Tupik's rules", 'O roteador do Bun, as regras do Tupik'),
-      lead: l('Bun does the matching. Hooks, access, validation and 405 still come from the app.', 'O Bun faz a escolha da rota. Hooks, access, validação e 405 continuam vindo do app.'),
+      lead: l('Bun does the matching. Hooks, access, validation and 405 still come from the app.', 'O Bun faz a escolha da rota. Hooks, access, validação e 405 continuam sendo tratados pelo app.'),
     },
     items: [
       {
@@ -73,7 +73,7 @@ export const bun: PackageLanding = {
         id: 'no-conversion',
         icon: 'arrow-right',
         title: l('The native Request, as is', 'O Request nativo, do jeito que veio'),
-        text: l('Bun already speaks the Fetch API, so the adapter passes the request straight to the app.', 'O Bun já fala a Fetch API, então o adaptador passa a requisição direto ao app.'),
+        text: l('Bun already speaks the Fetch API, so the adapter passes the request straight to the app.', 'O Bun já fala a Fetch API, então o adaptador passa a requisição diretamente ao app.'),
       },
       {
         id: 'sync',

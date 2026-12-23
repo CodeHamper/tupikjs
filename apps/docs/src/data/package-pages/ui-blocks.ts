@@ -40,7 +40,7 @@ export const uiBlocks: PackageLanding = {
   icon: 'layout',
   tagline: l('Ready sections and full pages in plain HTML for Tupik UI.', 'Seções prontas e páginas completas em HTML puro para o Tupik UI.'),
   title: l('Pages you copy, ', 'Páginas que você copia, '),
-  accent: l('not rebuild.', 'não refaz.'),
+  accent: l('instead of rebuilding.', 'em vez de refazer.'),
   lead: l(
     `${count} blocks and 8 full templates, from the landing hero to the sign-in code screen, the inbox and the kanban board. Plain HTML: open the file, copy the markup, change the text.`,
     `${count} blocos e 8 templates completos, do herói da landing à tela de código de acesso, a caixa de entrada e o quadro kanban. HTML puro: abra o arquivo, copie a marcação, troque o texto.`,
@@ -108,7 +108,7 @@ export const uiBlocks: PackageLanding = {
         id: 'interactions',
         icon: 'clock',
         title: l('Interactions with a note', 'Interações com instrução'),
-        text: l('Hold to confirm, undo toast and file upload say in a comment at the top what your app must wire.', 'Segurar para confirmar, desfazer e envio de arquivo dizem num comentário no topo o que o seu app precisa ligar.'),
+        text: l('Hold to confirm, undo toast and file upload say in a comment at the top what your app must wire.', 'Confirmação por pressão longa, aviso de desfazer e envio de arquivo trazem num comentário, no topo, o que o seu app precisa ligar.'),
       },
       {
         id: 'index',
@@ -136,7 +136,7 @@ export const uiBlocks: PackageLanding = {
     },
     points: [
       l('Blocks use only classes from `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts` and `blocks.css`.', 'Os blocos usam só classes do `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts` e do `blocks.css`.'),
-      l('Menus, tabs, code fields and password toggles come from `ui.js`; blocks ship no script of their own.', 'Menus, abas, campos de código e mostrar senha vêm do `ui.js`; os blocos não trazem script próprio.'),
+      l('Menus, tabs, code fields and password toggles come from `ui.js`; blocks ship no script of their own.', 'Menus, abas, campos de código e o botão de mostrar senha vêm do `ui.js`; os blocos não trazem script próprio.'),
       l('Block text is in English: replace it before you publish.', 'O texto dos blocos está em inglês: troque antes de publicar.'),
     ],
     code: usage,

@@ -11,25 +11,25 @@ const d1Drizzle: ContentGuide = {
   slug: 'recipes/d1-drizzle',
   lead: l(
     'Cloudflare D1 with Drizzle: bindings checked at startup, the owner checked before the handler and again in the query.',
-    'Cloudflare D1 com Drizzle: bindings conferidos na subida, o dono conferido antes do handler e de novo na consulta.',
+    'Cloudflare D1 com Drizzle: bindings conferidos na inicialização, o dono conferido antes do handler e de novo na consulta.',
   ),
   sections: [
     section(
       l('Validate the bindings', 'Validar os bindings'),
       p(
         '<a href="/docs/env/"><code>@tupik/env</code></a> declares <code>DB: binding.d1()</code>. <code>withEnv</code> checks it on the first request of each isolate; a missing binding answers a generic 500 and logs the problem once. Handlers read the typed value with <code>getEnv&lt;Vars&gt;(ctx)</code>.',
-        'O <a href="/docs/env/"><code>@tupik/env</code></a> declara <code>DB: binding.d1()</code>. O <code>withEnv</code> confere na primeira requisição de cada isolate; binding ausente responde um 500 genérico e vai para o log uma vez. Os handlers leem o valor tipado com <code>getEnv&lt;Vars&gt;(ctx)</code>.',
+        'O <a href="/docs/env/"><code>@tupik/env</code></a> declara <code>DB: binding.d1()</code>. O <code>withEnv</code> confere na primeira requisição de cada isolate; um binding ausente responde com um 500 genérico, e o problema vai para o log uma vez. Os handlers leem o valor tipado com <code>getEnv&lt;Vars&gt;(ctx)</code>.',
       ),
     ),
     section(
       l('Owner in two places', 'Dono em dois lugares'),
       p(
         '<code>access.owner</code> loads only the owner id and runs before the handler: a note of another user answers 404, so its existence is not revealed. The handler query also filters by <code>ctx.principal.id</code>. If someone later removes the rule, the query is still safe.',
-        'O <code>access.owner</code> carrega só o id do dono e roda antes do handler: a nota de outro usuário responde 404, sem revelar que existe. A consulta do handler também filtra por <code>ctx.principal.id</code>. Se alguém tirar a regra depois, a consulta continua segura.',
+        'O <code>access.owner</code> carrega só o id do dono e roda antes do handler: a nota de outro usuário responde 404, sem revelar que existe. A consulta do handler também filtra por <code>ctx.principal.id</code>. Se a regra for removida depois, a consulta continua segura.',
       ),
       p(
         'Select the columns you return. A <code>select()</code> of the whole row is what <a href="/docs/lint/"><code>tupik/no-raw-row-response</code></a> warns about; a response schema also cuts undeclared fields.',
-        'Selecione as colunas que devolve. Um <code>select()</code> da linha inteira é o que o <a href="/docs/lint/"><code>tupik/no-raw-row-response</code></a> aponta; um schema de resposta também corta campos não declarados.',
+        'Selecione as colunas que devolve. Um <code>select()</code> que traz a linha inteira é o que o <a href="/docs/lint/"><code>tupik/no-raw-row-response</code></a> aponta; um schema de resposta também corta campos não declarados.',
       ),
       code(d1App, 'worker.ts'),
     ),
@@ -102,11 +102,11 @@ const validators: ContentGuide = {
       list(
         l(
           'Zod 3 has no <code>z.toJSONSchema</code> and no Standard JSON Schema. Use <code>zod-to-json-schema</code> as the converter, or move to Zod 4.',
-          'O Zod 3 não tem <code>z.toJSONSchema</code> nem Standard JSON Schema. Use o <code>zod-to-json-schema</code> como conversor, ou passe para o Zod 4.',
+          'O Zod 3 não tem <code>z.toJSONSchema</code> nem Standard JSON Schema. Use o <code>zod-to-json-schema</code> como conversor, ou migre para o Zod 4.',
         ),
         l(
           'An open object (<code>additionalProperties</code> allowed, or <code>.passthrough()</code>) cannot be stripped: Tupik keeps it whole. Close response objects.',
-          'Um objeto aberto (com <code>additionalProperties</code>, ou <code>.passthrough()</code>) não pode ser cortado: o Tupik o mantém inteiro. Feche os objetos de resposta.',
+          'Um objeto aberto (com <code>additionalProperties</code> permitido, ou com <code>.passthrough()</code>) não pode ser cortado: o Tupik o mantém inteiro. Feche os objetos de resposta.',
         ),
         l(
           'Async refinements make validation asynchronous and cost an <code>await</code> per request. Keep request schemas synchronous where you can (see <a href="/docs/performance/">Performance</a>).',
@@ -128,21 +128,21 @@ const mcpRecipe: ContentGuide = {
       l('1. Pick the routes', '1. Escolher as rotas'),
       p(
         'Mark the routes the agent may call with <code>tags: [\'mcp\']</code>. Everything else stays invisible. Prefer read routes: GET is marked read-only, while PUT, PATCH and DELETE carry the destructive hint.',
-        'Marque as rotas que o agente pode chamar com <code>tags: [\'mcp\']</code>. O resto fica invisível. Prefira rotas de leitura: GET sai marcada como somente leitura, enquanto PUT, PATCH e DELETE levam a dica de destrutiva.',
+        'Marque as rotas que o agente pode chamar com <code>tags: [\'mcp\']</code>. O resto fica invisível. Prefira rotas de leitura: GET sai marcada como somente leitura, enquanto PUT, PATCH e DELETE recebem a dica de destrutiva.',
       ),
     ),
     section(
       l('2. Classify what is sensitive', '2. Classificar o que é sensível'),
       p(
         'Classify the response schema. By default <code>pii</code> and <code>health</code> fields are removed from the tool result and listed in <code>_meta[\'tupik/removed\']</code>. <code>allowDataClasses: [\'pii\']</code> releases names and e-mails here; the diagnosis stays out. <code>secret</code> never goes.',
-        'Classifique o schema de resposta. Por padrão os campos <code>pii</code> e <code>health</code> saem do resultado da ferramenta e ficam listados em <code>_meta[\'tupik/removed\']</code>. Aqui o <code>allowDataClasses: [\'pii\']</code> libera nome e e-mail; o diagnóstico fica fora. <code>secret</code> nunca vai.',
+        'Classifique o schema de resposta. Por padrão os campos <code>pii</code> e <code>health</code> saem do resultado da ferramenta e ficam listados em <code>_meta[\'tupik/removed\']</code>. Com <code>allowDataClasses: [\'pii\']</code>, nome e e-mail são liberados; o diagnóstico continua fora. <code>secret</code> nunca vai.',
       ),
     ),
     section(
       l('3. Mount the server', '3. Montar o servidor'),
       p(
         'Serve <code>mcp.fetch</code> on <code>/mcp</code> next to the app. <code>allowedOrigins</code> lists the browser origins that may call it; requests without <code>Origin</code> (server agents) pass.',
-        'Sirva o <code>mcp.fetch</code> em <code>/mcp</code> ao lado do app. O <code>allowedOrigins</code> lista as origens de navegador que podem chamar; pedidos sem <code>Origin</code> (agentes em servidor) passam.',
+        'Sirva o <code>mcp.fetch</code> em <code>/mcp</code> ao lado do app. O <code>allowedOrigins</code> lista as origens de navegador que podem chamar; requisições sem <code>Origin</code> (agentes em servidor) passam.',
       ),
       code(mcpApp, 'worker.ts'),
     ),
@@ -150,7 +150,7 @@ const mcpRecipe: ContentGuide = {
       l('4. Call a tool', '4. Chamar uma ferramenta'),
       p(
         'The tool name is the route\'s operation id. The call becomes <code>GET /patients/p1</code> with the <code>authorization</code> header of the MCP request. Without a token the result is <code>UNAUTHORIZED</code>; for a patient of another doctor it is <code>NOT_FOUND</code>.',
-        'O nome da ferramenta é o operation id da rota. A chamada vira <code>GET /patients/p1</code> com o header <code>authorization</code> do pedido MCP. Sem token o resultado é <code>UNAUTHORIZED</code>; para paciente de outro médico é <code>NOT_FOUND</code>.',
+        'O nome da ferramenta é o operation id da rota. A chamada vira <code>GET /patients/p1</code> com o header <code>authorization</code> da requisição MCP. Sem token, o resultado é <code>UNAUTHORIZED</code>; para o paciente de outro médico, é <code>NOT_FOUND</code>.',
       ),
       code(mcpCall, 'request.http'),
     ),
@@ -163,7 +163,7 @@ const mcpRecipe: ContentGuide = {
         ),
         l(
           'A token with wide scopes gives the agent wide access. Issue agent tokens with the smallest scope, for example with <a href="/docs/middleware/api-key/"><code>apiKey</code></a> scopes.',
-          'Token com escopo largo dá acesso largo ao agente. Emita tokens de agente com o menor escopo, por exemplo com os escopos do <a href="/docs/middleware/api-key/"><code>apiKey</code></a>.',
+          'Um token com escopo amplo dá ao agente acesso amplo. Emita tokens de agente com o menor escopo possível, por exemplo com os escopos do <a href="/docs/middleware/api-key/"><code>apiKey</code></a>.',
         ),
         l(
           'Batches, GET streams and sessions are not offered. Clients that need them get an error or 405.',

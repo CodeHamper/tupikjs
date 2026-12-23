@@ -14,7 +14,7 @@ const page: UiDocPage = {
   title: l('Buttons', 'Botões'),
   description: l(
     'Actions with a clear hierarchy: one primary per area, everything else secondary or ghost.',
-    'Ações com hierarquia clara: uma primária por área, o resto secundário ou fantasma.',
+    'Ações com hierarquia clara: uma primária por área, as demais secundárias ou fantasmas.',
   ),
   sections: [
     {
@@ -25,7 +25,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            Every button starts with \`btn\`. The variant states the weight of the action, not the color you want to see.
+            Every button starts with \`btn\`. The variant sets the weight of the action, not its color.
 
             | Class | When to use |
             | --- | --- |
@@ -39,18 +39,18 @@ const page: UiDocPage = {
             | \`btn-link\` | An action that looks like a link, inside text or a card footer. |
             `,
             `
-            Todo botão começa com \`btn\`. A variante diz o peso da ação, não a cor que você quer ver.
+            Todo botão começa com \`btn\`. A variante define o peso da ação, não a cor do botão.
 
             | Classe | Quando usar |
             | --- | --- |
-            | \`btn-primary\` | A ação principal da área. **Uma por seção, card ou modal.** |
+            | \`btn-primary\` | A ação principal da área. **Uma por seção, cartão ou modal.** |
             | \`btn\` (padrão) | Ações secundárias ao lado da primária: Cancelar, Exportar. |
             | \`btn-secondary\` | Secundária sem borda, para barras de ferramentas. |
             | \`btn-soft\` | Destaque leve na cor da marca, sem competir com a primária. |
             | \`btn-ghost\` | Ações terciárias e botões de ícone em barras. |
             | \`btn-danger\` | Ação destrutiva, de preferência dentro de um modal de confirmação. |
             | \`btn-inverse\` | Contraste máximo sobre fundo claro (chamada final, banners). |
-            | \`btn-link\` | Ação com cara de link, dentro de texto ou rodapé de card. |
+            | \`btn-link\` | Ação com aparência de link, dentro de texto ou no rodapé de um cartão. |
             `,
           ),
         },
@@ -87,7 +87,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Five heights: `btn-xs` (28px), `btn-sm` (32px), default (40px), `btn-lg` (48px) and `btn-xl` (56px). A page hero uses `btn-lg`; tables and toolbars use `btn-sm`.',
-            'Cinco alturas: `btn-xs` (28px), `btn-sm` (32px), padrão (40px), `btn-lg` (48px) e `btn-xl` (56px). Herói de página usa `btn-lg`; tabela e barra de ferramentas usam `btn-sm`.',
+            'Cinco alturas: `btn-xs` (28px), `btn-sm` (32px), padrão (40px), `btn-lg` (48px) e `btn-xl` (56px). O herói da página usa `btn-lg`; tabelas e barras de ferramentas usam `btn-sm`.',
           ),
         },
         {
@@ -116,8 +116,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'Put the `<svg class="icon">` before or after the text; the button adjusts size and spacing. An icon-only button takes `btn-icon` and **always** an `aria-label`.',
-            'Coloque o `<svg class="icon">` antes ou depois do texto; o botão ajusta tamanho e espaço. Botão só de ícone leva `btn-icon` e **sempre** `aria-label`.',
+            'Put the `<svg class="icon">` before or after the text. The button adjusts its size and spacing. An icon-only button takes `btn-icon` and **always** an `aria-label`.',
+            'Coloque o `<svg class="icon">` antes ou depois do texto. O botão ajusta o tamanho e o espaçamento. Um botão só com ícone recebe `btn-icon` e **sempre** um `aria-label`.',
           ),
         },
         {
@@ -159,7 +159,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Disabled with `disabled` (or `aria-disabled="true"` on links). Loading with `aria-busy="true"`: the text hides, the spinner shows and the width stays the same.',
-            'Desabilitado com `disabled` (ou `aria-disabled="true"` em links). Carregando com `aria-busy="true"`: o texto some, aparece a rodinha e a largura não muda.',
+            'Desabilitado com `disabled` (ou `aria-disabled="true"` em links). Carregando com `aria-busy="true"`: o texto some, aparece um indicador de carregamento e a largura não muda.',
           ),
         },
         {
@@ -185,7 +185,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`btn-pill` rounds fully; `btn-block` takes the full width (narrow forms, pricing cards, phones).',
-            '`btn-pill` arredonda por completo; `btn-block` ocupa a largura toda (formulários estreitos, cards de preço, celular).',
+            '`btn-pill` deixa as bordas totalmente arredondadas; `btn-block` ocupa toda a largura (formulários estreitos, cartões de preço, celulares).',
           ),
         },
         {
@@ -211,7 +211,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Buttons joined together to pick one option among a few. Mark the active one with `aria-pressed="true"`.',
-            'Botões colados para escolher uma opção entre poucas. Marque a ativa com `aria-pressed="true"`.',
+            'Botões unidos para escolher uma opção entre poucas. Marque a ativa com `aria-pressed="true"`.',
           ),
         },
         {
@@ -248,11 +248,11 @@ const page: UiDocPage = {
             - Do not recolor buttons with utilities (\`bg-*\`). If you need another color, change the brand (see Customize).
             `,
             `
-            - Texto do botão é verbo + objeto: "Salvar alterações", "Criar cobrança". Evite "OK", "Enviar" solto e "Clique aqui".
+            - Texto do botão é verbo + objeto: "Salvar alterações", "Criar cobrança". Evite "OK", "Enviar" sozinho e "Clique aqui".
             - Uma \`btn-primary\` por área. Se duas ações parecem primárias, uma delas é secundária.
             - Em grupos, a primária fica à direita (formulários, modais) ou à esquerda (herói, onde é lida primeiro).
-            - Link que navega é \`<a class="btn">\`; ação na página é \`<button>\`.
-            - Não troque a cor do botão com utilitários (\`bg-*\`). Se precisa de outra cor, mude a marca (veja Personalizar).
+            - Um link que navega usa \`<a class="btn">\`; uma ação na página usa \`<button>\`.
+            - Não troque a cor do botão com utilitários (\`bg-*\`). Se precisar de outra cor, altere a marca (veja Personalizar).
             `,
           ),
         },

@@ -25,12 +25,12 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            Put \`data-date-field\` on a \`.date-field\` around an \`<input type="date">\`. The input stays the field: it holds the value in \`YYYY-MM-DD\`, takes typing, goes with the form and checks \`min\`, \`max\` and \`required\`. \`ui.js\` adds a button and a calendar in place of the browser picker.
+            Put \`data-date-field\` on a \`.date-field\` around an \`<input type="date">\`. The input stays the field: it holds the value in \`YYYY-MM-DD\`, accepts typing, is submitted with the form and validates \`min\`, \`max\` and \`required\`. \`ui.js\` adds a button and a calendar in place of the browser picker.
 
             Without JavaScript, and in a browser without the popover API, people get the native picker.
             `,
             `
-            Coloque \`data-date-field\` num \`.date-field\` em volta de um \`<input type="date">\`. O input continua sendo o campo: guarda o valor em \`AAAA-MM-DD\`, aceita digitação, vai com o formulário e confere \`min\`, \`max\` e \`required\`. O \`ui.js\` acrescenta um botão e um calendário no lugar do seletor do navegador.
+            Coloque \`data-date-field\` num \`.date-field\` em volta de um \`<input type="date">\`. O input continua sendo o campo: guarda o valor em \`AAAA-MM-DD\`, aceita digitação, é enviado com o formulário e valida \`min\`, \`max\` e \`required\`. O \`ui.js\` acrescenta um botão e um calendário no lugar do seletor do navegador.
 
             Sem JavaScript, e em navegador sem a API de popover, a pessoa usa o seletor nativo.
             `,
@@ -64,7 +64,7 @@ const page: UiDocPage = {
             | \`data-disabled-dates="2026-12-24 2026-12-25"\` | \`.date-field\` | Datas avulsas que não podem ser escolhidas |
             | \`data-week-start="1"\` | \`.date-field\` | Primeiro dia da semana; domingo por padrão |
 
-            Um dia bloqueado aparece riscado e não faz nada ao ser escolhido. Se alguém o digitar, o campo fica inválido com uma mensagem, e o formulário não é enviado. Confira também no servidor: o navegador não é garantia.
+            Um dia bloqueado aparece riscado e não faz nada ao ser escolhido. Se alguém o digitar, o campo fica inválido com uma mensagem, e o formulário não é enviado. Valide também no servidor: o navegador não garante essa regra.
             `,
           ),
         },
@@ -138,7 +138,7 @@ const page: UiDocPage = {
             - Show the accepted range in a \`.hint\` when there is one.
             `,
             `
-            - Todo campo de data tem um \`<label>\`; o botão do calendário tira o nome dele.
+            - Todo campo de data tem um \`<label>\`; o botão do calendário usa o mesmo nome.
             - Para um período, use dois campos ("De" e "Até") e defina o \`min\` do segundo quando o primeiro mudar.
             - Para data de nascimento, use um \`<input type="date">\` simples: digitar é mais rápido que andar pelos anos.
             - Mostre a faixa aceita num \`.hint\` quando houver uma.

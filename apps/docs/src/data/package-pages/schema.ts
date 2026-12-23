@@ -35,8 +35,8 @@ export const schema: PackageLanding = {
   title: l('Validate with any library, ', 'Valide com qualquer biblioteca, '),
   accent: l('answer one way.', 'responda de um jeito só.'),
   lead: l(
-    'Route input checked by any Standard Schema v1 library, failures turned into application/problem+json, and JSON serializers compiled for a known shape. No validator is bundled.',
-    'A entrada da rota é conferida por qualquer biblioteca Standard Schema v1, as falhas viram application/problem+json e os serializadores JSON são compilados para um formato conhecido. Nenhum validador vem junto.',
+    'Route input is checked by any Standard Schema v1 library. Failures become application/problem+json responses, and JSON serializers are compiled for a known shape. No validator is bundled.',
+    'A entrada da rota é conferida por qualquer biblioteca Standard Schema v1. As falhas viram respostas application/problem+json, e os serializadores JSON são compilados para um formato conhecido. Nenhum validador vem junto.',
   ),
   description: l(
     'Standard Schema v1 for Tupik: validate body, query, params and headers with Zod, Valibot or ArkType, RFC 9457 problem details and a compiled JSON serializer.',
@@ -87,19 +87,19 @@ export const schema: PackageLanding = {
         id: 'problem',
         icon: 'file-text',
         title: l('RFC 9457 responses', 'Respostas RFC 9457'),
-        text: l('`toProblemDetails` and `problemResponse` turn a `ValidationError` into `application/problem+json`.', '`toProblemDetails` e `problemResponse` transformam um `ValidationError` em `application/problem+json`.'),
+        text: l('`toProblemDetails` and `problemResponse` turn a `ValidationError` into `application/problem+json`.', '`toProblemDetails` e `problemResponse` convertem um `ValidationError` em `application/problem+json`.'),
       },
       {
         id: 'sync',
         icon: 'zap',
         title: l('Precompiled, synchronous', 'Pré-compilado e síncrono'),
-        text: l('`fromAjv`, `fromTypeBox` and `fromTypia` wrap compiled validators as synchronous schemas: no `await` in the engine.', '`fromAjv`, `fromTypeBox` e `fromTypia` embrulham validadores compilados como schemas síncronos: nenhum `await` no motor.'),
+        text: l('`fromAjv`, `fromTypeBox` and `fromTypia` wrap compiled validators as synchronous schemas: no `await` in the engine.', '`fromAjv`, `fromTypeBox` e `fromTypia` envolvem validadores compilados como schemas síncronos: o motor não usa `await`.'),
       },
       {
         id: 'serializer',
         icon: 'code',
         title: l('Compiled serializer', 'Serializador compilado'),
-        text: l('`compileSerializer(shape)` resolves keys and property access once, then follows `JSON.stringify` rules.', '`compileSerializer(shape)` resolve chaves e acesso a propriedades uma vez e depois segue as regras do `JSON.stringify`.'),
+        text: l('`compileSerializer(shape)` resolves keys and property access once, then follows `JSON.stringify` rules.', '`compileSerializer(shape)` resolve as chaves e os acessos às propriedades uma vez, e depois segue as regras do `JSON.stringify`.'),
       },
       {
         id: 'async',
@@ -122,7 +122,7 @@ export const schema: PackageLanding = {
     points: [
       l('`isValidationError` tells a validation failure from any other error.', '`isValidationError` separa uma falha de validação de qualquer outro erro.'),
       l('`VALIDATION_PROBLEM_TYPE` is the `type` URI every validation problem carries.', '`VALIDATION_PROBLEM_TYPE` é a URI de `type` que todo problema de validação carrega.'),
-      l('Values `JSON.stringify` would drop are dropped by the compiled serializer too.', 'Valores que o `JSON.stringify` descartaria o serializador compilado também descarta.'),
+      l('Values `JSON.stringify` would drop are dropped by the compiled serializer too.', 'O serializador compilado também descarta os valores que o `JSON.stringify` descartaria.'),
     ],
     code: usage,
     label: 'validate.ts',
@@ -142,6 +142,6 @@ export const schema: PackageLanding = {
   },
   cta: {
     title: l('Keep your validator, standardize the errors', 'Mantenha o validador, padronize os erros'),
-    lead: l('Install it next to the core and pass your schema to the route.', 'Instale junto do núcleo e passe o seu schema para a rota.'),
+    lead: l('Install it next to the core and pass your schema to the route.', 'Instale junto do core e passe o seu schema para a rota.'),
   },
 };

@@ -12,7 +12,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'button',
     name: l('Button', 'Botão'),
-    text: l('Eight variants that state the weight of the action, not its color.', 'Oito variantes que dizem o peso da ação, não a cor.'),
+    text: l('Eight variants that state the weight of the action, not its color.', 'Oito variantes que indicam o peso da ação, não a cor.'),
     covers: ['button'],
     section: 'variants',
     size: 'wide',
@@ -29,7 +29,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'button-sizes',
     name: l('Button sizes and icons', 'Tamanhos e ícones do botão'),
-    text: l('Five heights, an icon before or after the text, and icon-only buttons with a label.', 'Cinco alturas, ícone antes ou depois do texto e botão só de ícone com rótulo.'),
+    text: l('Five heights, an icon before or after the text, and icon-only buttons with a label.', 'Cinco alturas, ícone antes ou depois do texto e botões só de ícone, com rótulo.'),
     covers: ['button'],
     section: 'sizes',
     size: 'wide',
@@ -57,7 +57,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'button-group',
     name: l('Button group', 'Grupo de botões'),
-    text: l('Buttons joined together to pick one option among a few.', 'Botões colados para escolher uma opção entre poucas.'),
+    text: l('Buttons joined together to pick one option among a few.', 'Botões unidos para escolher uma opção entre algumas.'),
     covers: ['button-group'],
     section: 'group',
     html: (lang) => `
@@ -70,7 +70,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'segmented',
     name: l('Segmented control', 'Controle segmentado'),
-    text: l('A single choice in pill form, made of radio inputs and no script.', 'Escolha única em forma de pílula, feita de radios e sem script.'),
+    text: l('A single choice in pill form, made of radio inputs and no script.', 'Escolha única em forma de pílula, feita com radios e sem script.'),
     covers: ['segmented'],
     section: 'controls',
     html: (lang) => `
@@ -82,7 +82,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'copy-button',
     name: l('Copy button', 'Botão de copiar'),
-    text: l('Copies a fixed text or the content of another element and confirms it for two seconds.', 'Copia um texto fixo ou o conteúdo de outro elemento e confirma por dois segundos.'),
+    text: l('Copies a fixed text or the content of another element and confirms it for two seconds.', 'Copia um texto fixo ou o conteúdo de outro elemento e mostra a confirmação por dois segundos.'),
     covers: ['copy-button'],
     html: (lang) => `
 <code id="cat-copy-command">npm install @tupik/ui</code>

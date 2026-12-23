@@ -9,7 +9,7 @@ const page: UiDocPage = {
   title: l('Motion', 'Animação'),
   description: l(
     'Entrances, scroll effects and micro-interactions as attributes and classes, with reduced motion built in.',
-    'Entradas, efeitos de scroll e micro-interações como atributos e classes, com movimento reduzido já tratado.',
+    'Entradas, efeitos de scroll e microinterações em forma de atributos e classes, com movimento reduzido já tratado.',
   ),
   sections: [
     {
@@ -27,7 +27,7 @@ const page: UiDocPage = {
             `
             Movimento é opcional. Instale o \`@tupik/ui-motion\` e adicione um atributo para dizer o que deve se mover. Nada precisa de script para aparecer: o conteúdo já está na tela antes de qualquer animação.
 
-            Abaixo, os três cards sobem um depois do outro conforme chegam à tela.
+            Abaixo, os três cartões sobem um após o outro, conforme entram na tela.
             `,
           ),
         },
@@ -110,7 +110,7 @@ const page: UiDocPage = {
             - **Content first.** Text and numbers are in the HTML. Scripts only change how they arrive.
             `,
             `
-            - **Um efeito por área.** Uma página pode ter a entrada do título, um stagger de cards e um contador. Não todos ao mesmo tempo no mesmo bloco.
+            - **Um efeito por área.** Uma página pode ter a entrada do título, um stagger de cards e um contador. Não todos juntos no mesmo bloco.
             - **Movimento explica, não enfeita.** Use quando algo entra, muda ou responde à pessoa.
             - **Curto e suave.** Entradas levam de 600 a 800 milissegundos com curva de desaceleração. Loops são lentos (6 segundos ou mais).
             - **Conteúdo primeiro.** Texto e números já estão no HTML. O script só muda como eles chegam.
@@ -150,7 +150,7 @@ const page: UiDocPage = {
             | Entradas (\`data-motion\`) | Fade simples, sem movimento, escala ou desfoque. |
             | Stagger | O mesmo fade, sem atraso entre os itens. |
             | Revelar e escala ao rolar | Fade simples. |
-            | Parallax, marquee, máquina de escrever, flutuar, pulso | Desligados. O marquee vira uma linha que se rola. |
+            | Parallax, marquee, máquina de escrever, flutuar, pulso | Desligados. O marquee vira uma linha que dá para rolar. |
             | Contadores | Mostram o número final de uma vez. |
             | Transições entre páginas | Cross-fade sem mover elementos. |
 

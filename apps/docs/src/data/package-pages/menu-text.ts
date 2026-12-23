@@ -13,7 +13,7 @@ export const menuTexts: Readonly<Record<string, Localized>> = {
   '@tupik/middleware': l('29 middlewares, from CORS to JWT', '29 middlewares, do CORS ao JWT'),
   '@tupik/openapi': l('OpenAPI 3.1 from your routes', 'OpenAPI 3.1 a partir das rotas'),
   '@tupik/mcp': l('Your routes as MCP tools', 'Suas rotas como ferramentas MCP'),
-  '@tupik/env': l('Typed environment, secrets kept out', 'Ambiente tipado, segredos fora do log'),
+  '@tupik/env': l('Typed environment, secrets kept out', 'Ambiente tipado, segredos fora dos logs'),
   '@tupik/password': l('Argon2id hashing in WebAssembly', 'Hash Argon2id em WebAssembly'),
   '@tupik/infra': l('Storage, logging and tracing', 'Armazenamento, log e tracing'),
   '@tupik/testing': l('In-process tests and fuzzing', 'Testes no processo e fuzzing'),

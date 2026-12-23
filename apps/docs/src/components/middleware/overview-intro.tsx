@@ -35,7 +35,7 @@ export function AttachSection() {
         <code>ModuleBuilder.use()</code> and <code>TupikApp.use()</code>.
       </p>
       <p lang="pt-BR">
-        Cada export é uma factory que retorna um <code>MiddlewareHandler</code> do core. Há dois escopos:
+        Cada export é uma factory que devolve um <code>MiddlewareHandler</code> do core. Há dois escopos:
         <code>ModuleBuilder.use()</code> e <code>TupikApp.use()</code>.
       </p>
       <CodeBlock code={contract} label="contract.ts" />
@@ -99,7 +99,7 @@ export function PipelineSection() {
       <p lang="pt-BR">
         O caminho completo da requisição é <code>onRequest</code> → <code>body</code> → <code>schema</code> →{' '}
         <code>preHandler</code> → <code>middleware</code> → <code>access</code> → <code>handler</code> →{' '}
-        <code>onSend</code>. Um 413 ou um erro de validação é respondido antes de o middleware rodar. A regra{' '}
+        <code>onSend</code>. O middleware envolve só a rota casada, então um 404, um 413 ou um erro de validação gerado pelo engine nunca chega até ele. A regra{' '}
         <code>access</code> da rota roda depois do middleware, então CORS e log também veem o 401/403.
       </p>
     </>
