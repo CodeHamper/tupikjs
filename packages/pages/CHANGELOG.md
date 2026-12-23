@@ -1,5 +1,14 @@
 # @tupik/pages
 
+## 0.11.2
+
+### Patch Changes
+
+- d458df3: Tests only: the ones that keep the Markdown renderer linear on hostile input measure processor time, so a busy machine no longer
+  fails them. The limit is the same. No code changed.
+- Updated dependencies [9558b88]
+  - @tupik/core@1.14.0
+
 ## 0.11.1
 
 ### Patch Changes
