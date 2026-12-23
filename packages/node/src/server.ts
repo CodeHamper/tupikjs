@@ -737,7 +737,10 @@ function writeResponse(res: ServerResponse, response: Response): void | Promise<
 }
 
 async function streamResponse(res: ServerResponse, response: Response): Promise<void> {
-  const body = response.body;
+  // A HEAD answer sends headers only: its body is released unread, or a stream would keep its handler running.
+  const head = res.req?.method === 'HEAD';
+  if (head) discard(response);
+  const body = head ? null : response.body;
   if (res.destroyed) {
     // 'close' may already have fired, so no listener would ever see it.
     body?.cancel().catch(() => undefined);

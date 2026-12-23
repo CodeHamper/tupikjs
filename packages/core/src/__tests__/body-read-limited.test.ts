@@ -56,3 +56,31 @@ describe('readLimitedBytes', () => {
     await expect(readLimitedBytes(failing, 10)).rejects.toThrow('broken');
   });
 });
+
+describe('readLimitedBytes memory', () => {
+  it('returns bytes that own exactly their buffer, however the body was split', async () => {
+    const bytes = await readLimitedBytes(chunked(['a', 'bc', 'd', 'e', 'f']), 1024);
+    expect(new TextDecoder().decode(bytes.buffer as ArrayBuffer)).toBe('abcdef');
+  });
+
+  it('keeps the memory of a body sent in one-byte chunks near its size, not one object per chunk', async () => {
+    const size = 1024 * 1024;
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent === size) {
+          controller.close();
+          return;
+        }
+        sent += 1;
+        controller.enqueue(new Uint8Array(1));
+      },
+    });
+    const before = process.memoryUsage().heapUsed;
+    const bytes = await readLimitedBytes(stream, size);
+    const grown = process.memoryUsage().heapUsed - before;
+    expect(bytes.byteLength).toBe(size);
+    // Retaining each one-byte chunk costs about 250 bytes of heap: about 250 MiB here.
+    expect(grown).toBeLessThan(64 * 1024 * 1024);
+  }, 30_000);
+});

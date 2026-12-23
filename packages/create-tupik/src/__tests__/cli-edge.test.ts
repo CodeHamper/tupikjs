@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -151,6 +151,20 @@ describe('run — edge cases', () => {
     await expect(run(['.', '-t', 'node'], t.io)).resolves.toBe(1);
     expect(t.err()).toMatch(/is not empty\. Use --force/);
     await expect(readdir(cwd)).resolves.toEqual(['keep.txt']);
+  });
+
+  it('refuses to write through a symbolic link in the target folder, even with --force', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'create-tupik-outside-'));
+    try {
+      await mkdir(join(cwd, 'app'));
+      await symlink(outside, join(cwd, 'app', 'src'));
+      const t = io(cwd);
+      await expect(run(['app', '-t', 'node', '--force'], t.io)).resolves.toBe(1);
+      expect(t.err()).toMatch(/"src" is a symbolic link/);
+      await expect(readdir(outside)).resolves.toEqual([]);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('reports non-Error throwables via String()', async () => {

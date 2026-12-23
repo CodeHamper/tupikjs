@@ -48,6 +48,8 @@ export function timeout<TDeps extends Record<string, unknown> = Record<string, u
       const result = await Promise.race([work, expired]);
       if (result !== EXPIRED) return result;
       controller.abort(new DOMException('Request timed out after ' + ms + ' ms', 'TimeoutError'));
+      // The answer that comes later has no one to receive it: its body is released, not left open.
+      work.then((late) => void late?.body?.cancel().catch(() => undefined), () => undefined);
       return problem(status, code, title);
     } finally {
       clearTimeout(timer);

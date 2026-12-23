@@ -47,14 +47,17 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Decodes standard base64 (with or without padding); `undefined` when malformed. */
+/**
+ * Decodes standard base64 (with or without padding); `undefined` when malformed or when another spelling of the same
+ * bytes was given (the unused bits of the last character must be zero).
+ */
 export function fromBase64(text: string): Uint8Array<ArrayBuffer> | undefined {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return undefined;
   try {
     const binary = atob(text);
     const out = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) out[index] = binary.charCodeAt(index);
-    return out;
+    return toBase64(out).replace(/=+$/, '') === text.replace(/=+$/, '') ? out : undefined;
   } catch {
     return undefined;
   }
