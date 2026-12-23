@@ -1,5 +1,19 @@
 # @tupik/node
 
+## 1.16.0
+
+### Patch Changes
+
+- 5d43ef6: Requests with a body are answered faster on `@tupik/node` and `@tupik/uws`. The engine reads a JSON body straight from
+  the server into one buffer, and the web stream and the `Headers` of the request are only created when a handler, a hook
+  or a middleware asks for them. `ctx.req.body`, `text()`, `json()`, `clone()`, the body limits and the 413, 415 and 499
+  answers work as before.
+  
+  `new NodeRequest(...)` of `@tupik/node` also takes a `BodySource` (`{ open(), read(limit) }`) as its body, for servers
+  that have the bytes and not a stream.
+- Updated dependencies [5d43ef6]
+  - @tupik/core@1.16.0
+
 ## 1.15.0
 
 ### Patch Changes

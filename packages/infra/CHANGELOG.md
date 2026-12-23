@@ -1,5 +1,12 @@
 # @tupik/infra
 
+## 1.16.0
+
+### Patch Changes
+
+- a628dc5: The documentation of `Storage` says what exists: the package has the in-memory implementation only, and the middlewares
+  of `@tupik/middleware` do not use this interface.
+
 ## 1.15.0
 
 No changes in this release.

@@ -1,6 +1,6 @@
 {
   "name": "@tupik/postgres",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "PostgreSQL stores for the Tupik middlewares: idempotency and webhook deduplication, sessions and rate limits shared by every instance. You bring the driver; no runtime dependencies.",
   "license": "MIT",
   "keywords": [
