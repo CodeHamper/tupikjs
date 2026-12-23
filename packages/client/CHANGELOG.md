@@ -1,5 +1,21 @@
 # @tupik/client
 
+## 1.13.0
+
+### Patch Changes
+
+- 4034d5e: The type of `error.code` on a typed call has the codes the engine sends. `VALIDATION_ERROR`, which every app answers when a
+  schema refuses the input, was missing, so comparing with it did not compile. The union also has the codes that become
+  problems with `createApp({ errorFormat: 'problem' })` (`INVALID_BODY`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`...). New
+  exported type: `EngineProblemCode`. Nothing changes at runtime. A `switch` over `error.code` that ends in a `never` check has
+  to handle the new codes, which could already arrive.
+- ac324a1: READMEs checked against the code. The usage examples of `@tupik/core`, `@tupik/middleware`, `@tupik/node`, `@tupik/uws`
+  and `@tupik/testing` compile in strict mode. New in the text: every `createApp` option, the timeouts and retries of
+  `@tupik/client`, `create-tupik --example`, and how npm, pnpm and bun pass flags to `create-tupik`. The rule links that
+  `tupik-lint` writes in SARIF (`helpUri`) now reach the section of the rule. No code changed.
+- Updated dependencies [ac324a1]
+  - @tupik/core@1.13.0
+
 ## 1.12.1
 
 ### Patch Changes
