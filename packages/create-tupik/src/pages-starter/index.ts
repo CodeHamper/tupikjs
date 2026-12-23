@@ -17,8 +17,8 @@ export const DEFAULT_PAGES_THEME: PagesTheme = 'landing';
  * moves on its own; `@tupik/ui` and `@tupik/ui-blocks` share the UI lockstep version. The release script
  * (`.github/scripts/version-packages.mjs`) rewrites both when a version pull request bumps them.
  */
-export const PAGES_RANGE = '^0.11.2';
-export const UI_RANGE = '^0.7.1';
+export const PAGES_RANGE = '^0.12.0';
+export const UI_RANGE = '^0.7.2';
 /** The MDX compiler plugin of the `docs` theme. */
 export const MDX_RANGE = '^3.1.1';
 
