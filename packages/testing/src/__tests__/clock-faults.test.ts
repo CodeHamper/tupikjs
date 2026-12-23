@@ -63,10 +63,13 @@ describe('time and failures against the real middleware', () => {
         createModule('/pay', { access: 'public' }).use(idempotency({ store, principal: false })).post('/', { handler: () => ({ run: (runs += 1) }) }),
       );
       const pay = () => createTestApp(app).post('/pay', {}, { headers: { 'idempotency-key': 'k' } });
-      expect((await pay()).status).toBe(500);
-      await pay();
-      await pay();
-      expect(runs, JSON.stringify(plan)).toBeLessThanOrEqual(1);
+      // The middleware tries the failed call again: the client gets the answer of the one run, now and on a repeat.
+      for (let request = 0; request < 3; request += 1) {
+        const response = await pay();
+        expect(response.status, JSON.stringify(plan)).toBe(200);
+        expect(await response.json()).toEqual({ run: 1 });
+      }
+      expect(runs, JSON.stringify(plan)).toBe(1);
     }
   });
 });
