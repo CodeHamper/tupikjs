@@ -57,6 +57,28 @@ export function cancelBody(request: Request | RequestLike | undefined): void {
 }
 
 /**
+ * Registry key a driver's `RequestLike` implements to describe its body without building a stream nor a `Headers`:
+ * `null` without a body, the raw (lowercase) header record with one, `undefined` when only `body` and `headers` know
+ * (a hook may have changed them).
+ */
+const BODY_HEADERS: unique symbol = Symbol.for('tupik.bodyHeaders');
+
+type BodyHeader = 'content-length' | 'content-type';
+
+function bodyHeaders(request: Request | RequestLike): { readonly [name in BodyHeader]?: string } | null | undefined {
+  return (request as { [BODY_HEADERS]?: { readonly [name in BodyHeader]?: string } | null })[BODY_HEADERS];
+}
+
+/** `request.body !== null`, without creating the stream of a driver request. */
+export function hasBody(request: Request | RequestLike): boolean {
+  const headers = bodyHeaders(request);
+  return headers === undefined ? request.body !== null : headers !== null;
+}
+
+const bodyHeader = (request: Request | RequestLike, name: BodyHeader): string | null =>
+  bodyHeaders(request)?.[name] ?? request.headers.get(name);
+
+/**
  * Reads the raw bytes of a JSON request body without consuming `request`: the
  * engine reads a clone, so `ctx.req.text()`/`arrayBuffer()` keep working (e.g.
  * to verify a webhook signature over the raw bytes). `branch` is a clone taken
@@ -73,14 +95,14 @@ export async function readJsonBody(
   requireJson: boolean,
   limit: number,
 ): Promise<Uint8Array | undefined> {
-  if (request.body === null) return undefined;
+  if (!hasBody(request)) return undefined;
 
-  const header = request.headers.get('content-length');
+  const header = bodyHeader(request, 'content-length');
   if (header === '0') return undefined;
   // A non-integer length (hand-built requests, lenient runtimes) is treated as absent: the streaming cap applies.
   const declared = header !== null && /^\d+$/.test(header) ? header : null;
 
-  const contentType = request.headers.get('content-type') ?? '';
+  const contentType = bodyHeader(request, 'content-type') ?? '';
   if (!isJsonContentType(contentType)) {
     if (requireJson) {
       throw new HttpError('Unsupported Media Type: expected application/json', {

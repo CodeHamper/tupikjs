@@ -1,6 +1,6 @@
 import { defaultPrincipalId } from './access.js';
 import type { Authenticate } from './access.js';
-import { cancelBody, parseJsonBytes, readJsonBody } from './body.js';
+import { cancelBody, hasBody, parseJsonBytes, readJsonBody } from './body.js';
 import { problemJson, RouteFailure } from './catalog.js';
 import { compileRoute, FALLBACK_META, withAppTags } from './compile.js';
 import type { CompileSettings, RouteEntry, RoutePipeline } from './compile.js';
@@ -421,7 +421,7 @@ export class TupikApp<
       const issues = schema === undefined ? undefined : validateRouteInput(schema, ctx);
       return isThenable(issues) ? Promise.resolve(issues).then(proceed) : proceed(issues);
     };
-    if (ctx.req.body === null) return main();
+    if (!hasBody(ctx.req)) return main();
     // The byte limit (413) is enforced here, before the handler; JSON
     // parsing is deferred to the first `ctx.body` read unless a body schema
     // needs the value now (validation runs before the handler).

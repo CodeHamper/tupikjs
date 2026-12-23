@@ -8,25 +8,14 @@ export function pathnameOf(url: string): string {
   // A path-only URL (Bun passes one when the Host header is missing) has no authority: `//x` is a path.
   if (url[0] === '/') return new URL('.' + url, 'http://route').pathname;
   const scheme = url.indexOf('://');
+  const start = scheme === -1 ? -1 : url.indexOf('/', scheme + 3);
+  const end = url.search(/[?#]/);
   // The path begins at the first `/` after the authority; a `?` or `#` first means there is none.
-  let start = -1;
-  if (scheme !== -1) {
-    for (let index = scheme + 3; index < url.length; index += 1) {
-      const code = url.charCodeAt(index);
-      if (code === 47) {
-        start = index;
-        break;
-      }
-      if (code === 63 || code === 35) break;
-    }
-  }
-  if (start === -1) {
+  if (start === -1 || (end !== -1 && end < start)) {
     // A relative URL (a driver's RequestLike with only a path) resolves against a dummy origin, as `parseQuery` reads it.
     try { return new URL(url, 'http://route').pathname; } catch { return '/'; }
   }
-  let end = start;
-  while (end < url.length && url.charCodeAt(end) !== 63 && url.charCodeAt(end) !== 35) end += 1;
-  return url.slice(start, end);
+  return end === -1 ? url.slice(start) : url.slice(start, end);
 }
 
 /**

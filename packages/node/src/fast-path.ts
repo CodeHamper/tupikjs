@@ -21,6 +21,56 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   });
 }
 
+/** Same registry key as `BODY_HEADERS` in `@tupik/core`: tells the engine about the body without a stream or a `Headers`. */
+const BODY_HEADERS = Symbol.for('tupik.bodyHeaders');
+
+/**
+ * A request body still in its driver. Most bodies are read whole, once, so the web stream (the expensive part of a small
+ * `POST`) is only created for whoever asks for it.
+ */
+export interface BodySource {
+  /** The body as a web stream. After a `read`, a stream in the state the body was left in. Called at most once. */
+  open(): ReadableStream<Uint8Array>;
+  /** The whole body without a stream; `null` (and no further reading) once it grows past `limit`. */
+  read(limit: number): Promise<Uint8Array | null>;
+}
+
+const NO_BYTES = new Uint8Array(0);
+
+/**
+ * Bytes copied into one buffer that grows up to `limit`: keeping each chunk costs an object per transfer chunk, and
+ * a chunk may be a small view that keeps a whole socket buffer alive.
+ */
+export class ByteCollector {
+  #bytes = NO_BYTES;
+  #total = 0;
+  readonly #limit: number;
+
+  constructor(limit: number) {
+    this.#limit = limit;
+  }
+
+  /** False, without keeping the chunk, when it does not fit in `limit`. */
+  add(chunk: Uint8Array): boolean {
+    const start = this.#total;
+    const total = start + chunk.length;
+    if (total > this.#limit) return false;
+    if (total > this.#bytes.length) {
+      const grown = new Uint8Array(Math.min(this.#limit, this.#bytes.length * 2 + chunk.length));
+      grown.set(this.#bytes);
+      this.#bytes = grown;
+    }
+    this.#bytes.set(chunk, start);
+    this.#total = total;
+    return true;
+  }
+
+  bytes(): Uint8Array {
+    // A body that came in one chunk fills its buffer: no view to create.
+    return this.#total === this.#bytes.length ? this.#bytes : this.#bytes.subarray(0, this.#total);
+  }
+}
+
 /** Same registry key as `READ_BODY_ONCE` in `@tupik/core`: the engine reads the body once, without a tee. */
 const READ_BODY_ONCE = Symbol.for('tupik.readBodyOnce');
 
@@ -131,29 +181,19 @@ export function toHeaders(raw: IncomingHttpHeaders): Headers {
 /** Whole stream as bytes; `null` (stream cancelled) as soon as it grows past `limit`. */
 async function readAll(stream: ReadableStream<Uint8Array>, limit = Infinity): Promise<Uint8Array | null> {
   const reader = stream.getReader();
-  // Copied into one buffer that grows up to `limit`: keeping each chunk costs an object per transfer chunk.
-  let bytes = new Uint8Array(0);
-  let total = 0;
+  const collected = new ByteCollector(limit);
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > limit) {
+      if (done) return collected.bytes();
+      if (!collected.add(value)) {
         reader.cancel().catch(() => undefined);
         return null;
       }
-      if (total > bytes.length) {
-        const grown = new Uint8Array(Math.min(limit, bytes.length * 2 + value.length));
-        grown.set(bytes);
-        bytes = grown;
-      }
-      bytes.set(value, total - value.length);
     }
   } finally {
     reader.releaseLock();
   }
-  return bytes.subarray(0, total);
 }
 
 /**
@@ -172,7 +212,11 @@ export class NodeRequest implements RequestLike {
   readonly url: string;
   #raw: IncomingHttpHeaders;
   #headers: Headers | undefined = undefined;
-  #body: ReadableStream<Uint8Array> | null;
+  #body: ReadableStream<Uint8Array> | null = null;
+  /** The body while no stream was made of it (see `BodySource`). */
+  #source: BodySource | undefined = undefined;
+  /** The source gives its bytes once: a second read gets the state `open` reports. */
+  #sourceRead = false;
   /** The body, once the engine read it (`READ_BODY_ONCE`): later reads are served from these bytes. */
   #bytes: Uint8Array | undefined = undefined;
   #used = false;
@@ -182,13 +226,14 @@ export class NodeRequest implements RequestLike {
     method: string,
     url: string,
     rawHeaders: IncomingHttpHeaders,
-    body: ReadableStream<Uint8Array> | null,
+    body: ReadableStream<Uint8Array> | BodySource | null,
     signal?: SignalSource,
   ) {
     this.method = method;
     this.url = url;
     this.#raw = rawHeaders;
-    this.#body = body;
+    if (body !== null && 'open' in body) this.#source = body;
+    else this.#body = body;
     this.#signal = signal;
   }
 
@@ -207,9 +252,20 @@ export class NodeRequest implements RequestLike {
   }
 
   get body(): ReadableStream<Uint8Array> | null {
-    const bytes = this.#bytes;
-    if (bytes !== undefined && this.#body === null) this.#body = streamOf(bytes);
+    if (this.#body === null) {
+      if (this.#bytes !== undefined) this.#body = streamOf(this.#bytes);
+      else if (this.#source !== undefined) {
+        this.#body = this.#source.open();
+        this.#source = undefined;
+      }
+    }
     return this.#body;
+  }
+
+  /** Engine hook (`@tupik/core`): what `body` and `headers` would say about the body, while nobody read or changed them. */
+  get [BODY_HEADERS](): IncomingHttpHeaders | null | undefined {
+    if (this.#body === null && this.#source === undefined && this.#bytes === undefined) return null;
+    return this.#headers === undefined ? this.#raw : undefined;
   }
 
   /**
@@ -218,11 +274,11 @@ export class NodeRequest implements RequestLike {
    */
   async [READ_BODY_ONCE](limit: number): Promise<Uint8Array | null> {
     if (this.#used || this.#bytes !== undefined) throw new TypeError('Body has already been read');
-    const body = this.#body;
-    const bytes = body === null ? new Uint8Array(0) : await readAll(body, limit);
+    const bytes = await this.#read(limit);
     if (bytes === null) return null;
     this.#bytes = bytes;
     this.#body = null;
+    this.#source = undefined;
     return bytes;
   }
 
@@ -282,10 +338,9 @@ export class NodeRequest implements RequestLike {
     let branch: ReadableStream<Uint8Array> | null = null;
     if (this.#bytes !== undefined && (this.#body === null || !this.#body.locked)) {
       branch = streamOf(this.#bytes);
-    } else if (this.#body !== null) {
-      const [mine, theirs] = this.#body.tee();
-      this.#body = mine;
-      branch = theirs;
+    } else {
+      const { body } = this;
+      if (body !== null) [this.#body, branch] = body.tee();
     }
     const source = this.#signal;
     const signal: SignalSource | undefined =
@@ -304,10 +359,13 @@ export class NodeRequest implements RequestLike {
     if (this.#bytes !== undefined) {
       if (this.#used) throw new TypeError('Request: Body has already been consumed.');
       init.body = this.#bytes.slice();
-    } else if (this.#body !== null) {
-      if (this.#used) throw new TypeError('Request: Body has already been consumed.');
-      init.body = this.#body;
-      init.duplex = 'half';
+    } else {
+      const { body } = this;
+      if (body !== null) {
+        if (this.#used) throw new TypeError('Request: Body has already been consumed.');
+        init.body = body;
+        init.duplex = 'half';
+      }
     }
     return new Request(this.url, init);
   }
@@ -320,8 +378,17 @@ export class NodeRequest implements RequestLike {
     if (this.#used || this.#body?.locked === true) return Promise.reject(new TypeError('Body is unusable: Body has already been read'));
     this.#used = true;
     if (this.#bytes !== undefined) return Promise.resolve(this.#bytes);
-    const body = this.#body;
-    if (body === null) return Promise.resolve(new Uint8Array(0));
-    return readAll(body) as Promise<Uint8Array>;
+    // Without a limit it is never `null`.
+    return this.#read(Infinity) as Promise<Uint8Array>;
+  }
+
+  /** The unread body: straight from the driver unless somebody asked for the stream. */
+  #read(limit: number): Promise<Uint8Array | null> {
+    if (this.#source !== undefined && !this.#sourceRead) {
+      this.#sourceRead = true;
+      return this.#source.read(limit);
+    }
+    const { body } = this;
+    return body === null ? Promise.resolve(new Uint8Array(0)) : readAll(body, limit);
   }
 }
