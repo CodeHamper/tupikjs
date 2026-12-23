@@ -286,8 +286,8 @@ export function BuildSection() {
       </div>
       <p class="bench-key">
         <T
-          en={`Bars start at zero, and each chart has its own scale. The bar is the published run; the marked band below the bar and the smaller numbers go from the lowest to the highest of ${BENCHMARK.executions} runs. Sizes were the same in every run.`}
-          pt={`As barras começam em zero, e cada gráfico tem a sua escala. A barra é a execução publicada; a faixa marcada abaixo da barra e os números menores vão do menor ao maior valor de ${BENCHMARK.executions} execuções. Os tamanhos foram iguais em todas.`}
+          en={`Bars start at zero, and each chart has its own scale. The bar is the published run; the smaller numbers go from the lowest to the highest of ${BENCHMARK.executions} runs. Sizes were the same in every run.`}
+          pt={`As barras começam em zero, e cada gráfico tem a sua escala. A barra é a execução publicada; os números menores vão do menor ao maior valor de ${BENCHMARK.executions} execuções. Os tamanhos foram iguais em todas.`}
         />
       </p>
       <h3 id="benchmarks-table-title" class="bench-subtitle">
@@ -368,8 +368,8 @@ export function HttpSection() {
       </div>
       <p class="bench-key">
         <T
-          en={`${driversMethod.en}. The marked band below the bar and the smaller numbers go from the slowest to the fastest round; p99 is the median of the rounds. The load generator runs on the same machine and competes for its cores, so compare these numbers with each other and not with those of another machine.`}
-          pt={`${driversMethod.pt}. A faixa marcada abaixo da barra e os números menores vão da rodada mais lenta à mais rápida; o p99 é a mediana das rodadas. O gerador de carga roda na mesma máquina e disputa os núcleos, então compare estes números entre si e não com os de outra máquina.`}
+          en={`${driversMethod.en}. The smaller numbers go from the slowest to the fastest round; p99 is the median of the rounds. The load generator runs on the same machine and competes for its cores, so compare these numbers with each other and not with those of another machine.`}
+          pt={`${driversMethod.pt}. Os números menores vão da rodada mais lenta à mais rápida; o p99 é a mediana das rodadas. O gerador de carga roda na mesma máquina e disputa os núcleos, então compare estes números entre si e não com os de outra máquina.`}
         />
       </p>
       <p class="bench-more">
@@ -437,8 +437,8 @@ export function RouterSection() {
       </div>
       <p class="bench-key">
         <T
-          en={`The full width is ${ROUTER_LIMIT_NS} ns, the limit above which CI fails. Where there is a range, the bar goes to the slowest run and the marked band below it covers all of them. The gate keeps the best of 5 samples, so it reads lower than the mixed suite.`}
-          pt={`A largura toda são ${ROUTER_LIMIT_NS} ns, o limite acima do qual o CI falha. Onde há faixa, a barra vai até a execução mais lenta e a faixa marcada abaixo dela cobre todas. O gate fica com a melhor de 5 amostras, por isso mostra menos que a suíte mista.`}
+          en={`The full width is ${ROUTER_LIMIT_NS} ns, the limit above which CI fails. Where there is a range, the bar goes to the slowest run and the smaller numbers cover all of them. The gate keeps the best of 5 samples, so it reads lower than the mixed suite.`}
+          pt={`A largura toda são ${ROUTER_LIMIT_NS} ns, o limite acima do qual o CI falha. Onde há faixa, a barra vai até a execução mais lenta e os números menores cobrem todas. O gate fica com a melhor de 5 amostras, por isso mostra menos que a suíte mista.`}
         />
       </p>
       <p class="bench-more">
