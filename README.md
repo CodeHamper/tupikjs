@@ -119,7 +119,7 @@ Start a site (themes: `landing`, `blog`, `docs`, `dashboard`):
 
 ```bash
 npm create tupik@latest my-site -- --template pages --theme docs
-# or, without the extra `--`
+# or, where the extra `--` is optional
 pnpm create tupik@latest my-site --template pages --theme docs
 ```
 

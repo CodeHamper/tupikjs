@@ -84,7 +84,8 @@ export function parseArgs(argv: readonly string[]): CliOptions {
   const options: CliOptions = { force: false, help: false, version: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === undefined) continue;
+    // `npm create` removes the `--` before the flags; pnpm and bun pass it on.
+    if (arg === undefined || arg === '--') continue;
     if (arg === '-h' || arg === '--help') options.help = true;
     else if (arg === '-v' || arg === '--version') options.version = true;
     else if (arg === '-f' || arg === '--force') options.force = true;

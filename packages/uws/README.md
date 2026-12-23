@@ -49,13 +49,15 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
 - Tupik apps get the same lightweight request as on `@tupik/node` (no native `Request`, headers copied only when
   read, abort signal created only when read), and a synchronous `app.handle` result is written without an `await`.
 - Request bodies stream into the app with backpressure (the socket pauses while the app is not reading) and stop
-  at `bodyLimit` (default 1 MiB) with a 413.
+  at `bodyLimit` (default 1 MiB) with a 413. A `content-length` above the limit is refused before the app runs.
 - Responses whose body is known leave in one write with an exact `content-length`; streams (SSE, large files) are
   written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
 - `ctx.req.signal` aborts when the client disconnects.
 - Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
 - Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format, like
   `@tupik/node`: `{ code, message }`, or `application/problem+json` with `createApp({ errorFormat: 'problem' })`.
+- What gets logged is the same as on `@tupik/node`: a refused request (400, 401, 404, 413...) writes nothing, and the failure
+  of a handler is logged once, by the app or by its `onError` hook.
 
 ## Options
 

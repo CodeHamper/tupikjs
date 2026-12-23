@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/generate.mjs';
 import { buildManifest } from '../scripts/manifest.mjs';
@@ -9,6 +10,80 @@ import type { Manifest } from '../scripts/manifest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+/** What the app has around each example. A name used by an example and not listed here fails the test. */
+const AROUND: Readonly<Record<string, string>> = {
+  Button: 'declare const saving: boolean; declare function save(): void;',
+  Input: 'declare const email: string; declare function setEmail(text: string): void; declare const errors: { email?: string };',
+  Field: 'declare const colour: { name: string; value: string }; declare function pickColour(): void;',
+  DateField: 'declare const day: string | null; declare function setDay(day: string | null): void;',
+  Alert: 'declare function reload(): void;',
+  Sheet: 'declare const open: boolean; declare function close(): void;',
+  Tabs: "declare const periods: { value: 'day' | 'week'; label: string }[]; declare const period: 'day' | 'week'; declare function setPeriod(value: 'day' | 'week'): void;",
+  ToastProvider: 'declare function undo(): void;',
+  CommandPalette: "declare const open: boolean; declare function close(): void; declare const items: import('@tupik/ui-native').CommandItem[]; declare function go(): void;",
+  Screen: 'declare const loading: boolean; declare function reload(): void;',
+  ListItem: 'declare function open(): void;',
+  Avatar: 'declare const photo: string;',
+  Checkbox: 'declare const card: boolean; declare function setCard(on: boolean): void;',
+  Switch: 'declare const on: boolean; declare function setOn(on: boolean): void;',
+  Select: 'declare const times: { value: string; label: string }[]; declare const time: string | null; declare function setTime(value: string): void;',
+  Stepper: 'declare const quantity: number; declare function setQuantity(value: number): void;',
+  ProgressBar: 'declare const sent: number; declare const total: number;',
+  EmptyState: 'declare function order(): void;',
+};
+
+/** Each example as a file of an app: its own imports, then the names the package exports that it uses and does not import. */
+function exampleFiles(manifest: Manifest): Map<string, string> {
+  const exported = new Set([...manifest.components.map((component) => component.name), 'useToast']);
+  return new Map(
+    manifest.components.map(({ name, example }) => {
+      const imports = example.split('\n').filter((line) => line.startsWith('import '));
+      const imported = new Set(imports.flatMap((line) => [...line.matchAll(/\w+/g)].map((match) => match[0])));
+      const used = [...new Set([...example.matchAll(/<([A-Z]\w*)|\b(use[A-Z]\w*)/g)].map((match) => match[1] ?? match[2] ?? ''))];
+      const own = used.filter((id) => exported.has(id) && !imported.has(id));
+      const body = example.split('\n').filter((line) => !line.startsWith('import ')).join('\n').trim();
+      const code = [
+        ...imports,
+        own.length === 0 ? '' : `import { ${own.join(', ')} } from '@tupik/ui-native';`,
+        AROUND[name] ?? '',
+        `export function Example() {\n${body.startsWith('<') ? `return (${body});` : body}\n}`,
+      ].join('\n');
+      return [`${root}__examples__/${name}.tsx`, code];
+    }),
+  );
+}
+
+function compile(files: ReadonlyMap<string, string>): string[] {
+  const options: ts.CompilerOptions = {
+    strict: true,
+    noUncheckedIndexedAccess: true,
+    exactOptionalPropertyTypes: true,
+    noEmit: true,
+    skipLibCheck: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+    types: [],
+    paths: { react: [`${root}node_modules/@types/react/index.d.ts`], '@tupik/ui-native': [`${root}src/index.ts`] },
+  };
+  const host = ts.createCompilerHost(options);
+  const { fileExists, readFile, getSourceFile, directoryExists } = host;
+  host.fileExists = (file) => files.has(file) || fileExists(file);
+  host.readFile = (file) => files.get(file) ?? readFile(file);
+  host.directoryExists = (folder) => folder === `${root}__examples__` || (directoryExists?.(folder) ?? true);
+  host.getSourceFile = (file, target, ...rest) => {
+    const text = files.get(file);
+    return text === undefined ? getSourceFile(file, target, ...rest) : ts.createSourceFile(file, text, target, true);
+  };
+  const program = ts.createProgram([...files.keys()], options, host);
+  return [...files.keys()].flatMap((file) =>
+    ts.getPreEmitDiagnostics(program, program.getSourceFile(file)).map(
+      (problem) => `${file.slice(root.length)}: ${ts.flattenDiagnosticMessageText(problem.messageText, '\n')}`,
+    ),
+  );
+}
 
 describe('generated files', () => {
   // The program of the type checker takes a few seconds on a cold machine.
@@ -41,6 +116,10 @@ describe('manifest', () => {
       for (const prop of required) expect(tag, `${component.name}.${prop.name}`).toMatch(new RegExp(`\\s${prop.name}[=\\s]`));
     }
   });
+
+  it('compiles every example in strict TypeScript', () => {
+    expect(compile(exampleFiles(manifest))).toEqual([]);
+  }, 60_000);
 
   it('reads types, defaults and accepted values from the source', () => {
     const button = manifest.components.find((component) => component.name === 'Button');

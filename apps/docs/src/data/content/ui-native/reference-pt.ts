@@ -379,8 +379,8 @@ const componentsPt = {
     'Defina `autoComplete`, `textContentType` e `keyboardType` para o sistema poder ajudar.',
   'Label, hint and error around a control of your own.':
     'Rótulo, dica e erro em volta de um controle seu.',
-  'A control this package does not have (a native switch, a picker).':
-    'Um controle que este pacote não tem (um interruptor nativo, um seletor).',
+  'A control this package does not have (a colour picker, a slider).':
+    'Um controle que este pacote não tem (um seletor de cor, um controle deslizante).',
   'Do not wrap `Input` or `DateField`: they already have it.':
     'Não ponha em volta de `Input` nem de `DateField`: eles já trazem isso.',
   'Spread `a11y` on the component that takes the focus: without it the control has no name.':

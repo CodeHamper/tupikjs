@@ -1,6 +1,9 @@
 import { connect } from 'node:net';
-import type { Socket } from 'node:net';
+import { once } from 'node:events';
+import type { AddressInfo, Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp, createModule } from '@tupik/core';
+import { serve as serveNode } from '@tupik/node';
 import { serveUws } from '../uws.js';
 import type { UwsServer } from '../uws.js';
 
@@ -175,6 +178,52 @@ describe('@tupik/uws error reporting', () => {
     const response = await fetch('http://127.0.0.1:' + server.port + '/');
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal Server Error' });
+  });
+
+  it('logs the same as @tupik/node: nothing for a refused request, the failure of a handler once', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const ran = vi.fn();
+    const routes = createModule()
+      .post('/read', { access: 'public', handler: async (ctx) => ({ body: await ctx.req.text() }) })
+      .post('/ignore', { access: 'public', handler: () => { ran(); return {}; } })
+      .get('/boom', { access: 'public', handler: () => { throw new Error('boom'); } })
+      .get('/private', { access: 'authenticated', handler: () => ({}) });
+    const app = createApp({ authenticate: () => null }).register(routes);
+    const uws = serve(app, { bodyLimit: 8, onError });
+    const node = serveNode(app, { bodyLimit: 8, onError });
+    if (!node.listening) await once(node, 'listening');
+    const chunked = 'Transfer-Encoding: chunked\r\n\r\n5\r\n12345\r\n5\r\n67890\r\n5\r\nabcde\r\n0\r\n\r\n';
+    const declared = 'Content-Length: 12\r\n\r\n123456789012';
+    const cases: readonly (readonly [string, number])[] = [
+      ['POST /read HTTP/1.1\r\nHost: x\r\n' + declared, 413],
+      ['POST /read HTTP/1.1\r\nHost: x\r\n' + chunked, 413],
+      ['POST /ignore HTTP/1.1\r\nHost: x\r\n' + declared, 413],
+      ['GET /missing HTTP/1.1\r\nHost: x\r\n\r\n', 404],
+      ['GET /private HTTP/1.1\r\nHost: x\r\n\r\n', 401],
+      ['GET / HTTP/1.1\r\nHost: a b\r\n\r\n', 400],
+    ];
+    try {
+      for (const port of [uws.port, (node.address() as AddressInfo).port]) {
+        for (const [request, status] of cases) {
+          const conn = client(port);
+          conn.socket.write(request);
+          await vi.waitFor(() => expect(conn.text(), request).toContain('HTTP/1.1 ' + status + ' '));
+        }
+        expect(logged.mock.calls).toEqual([]);
+        // A declared length above the limit is refused before the app runs.
+        expect(ran).not.toHaveBeenCalled();
+        // The failure of a handler is still logged, once, by the app.
+        expect((await fetch('http://127.0.0.1:' + port + '/boom')).status).toBe(500);
+        expect(logged).toHaveBeenCalledOnce();
+        expect(logged.mock.calls[0]?.[0]).toBe('[tupik] GET /boom failed:');
+        logged.mockClear();
+      }
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      node.closeAllConnections();
+      node.close();
+    }
   });
 
   it('answers 413 when the app swallows the overflow and throws something else', async () => {

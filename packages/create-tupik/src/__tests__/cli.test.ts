@@ -52,6 +52,16 @@ describe('parseArgs', () => {
     expect(parseArgs(['--version'])).toMatchObject({ version: true });
   });
 
+  it('ignores a literal `--`, which pnpm and bun pass on to the CLI', () => {
+    const direct = parseArgs(['site', '--template', 'pages', '--theme', 'docs']);
+    expect(parseArgs(['site', '--', '--template', 'pages', '--theme', 'docs'])).toEqual(direct);
+    expect(parseArgs(['--', 'site', '--template', 'pages', '--theme', 'docs'])).toEqual(direct);
+    expect(parseArgs(['--'])).toEqual(parseArgs([]));
+    // It is never the value of a flag, and what follows it is still checked.
+    expect(() => parseArgs(['--template', '--', 'pages'])).toThrow(/requires a value/);
+    expect(() => parseArgs(['--', '--nope'])).toThrow(/Unknown option: --nope/);
+  });
+
   it('rejects unknown flags and missing flag values', () => {
     expect(() => parseArgs(['--nope'])).toThrow(/Unknown option/);
     expect(() => parseArgs(['--template'])).toThrow(/requires a value/);
@@ -127,6 +137,13 @@ describe('create-tupik', () => {
     const c = capture(cwd);
     expect(await run(['--wat'], c.io)).toBe(1);
     expect(c.err()).toContain('Unknown option');
+  });
+
+  it('scaffolds the template given after a literal `--`', async () => {
+    const c = capture(cwd);
+    expect(await run(['site', '--', '--template', 'pages', '--theme', 'docs'], c.io)).toBe(0);
+    expect(c.err()).toBe('');
+    expect(await readdir(join(cwd, 'site'))).toContain('vite.config.ts');
   });
 
   it('refuses a non-empty directory without --force', async () => {

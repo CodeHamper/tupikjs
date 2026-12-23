@@ -299,7 +299,19 @@ Text field with its label, hint and error. Also takes the props of the native `T
 Label, hint and error around a control of your own.
 
 ```tsx
-<Field label="Receipts">{({ a11y }) => <Switch {...a11y} value={on} onValueChange={setOn} />}</Field>
+import { Pressable } from 'react-native';
+
+<Field label="Colour">
+  {({ a11y }) => (
+    <Pressable
+      {...a11y}
+      role="button"
+      aria-valuetext={colour.name}
+      onPress={pickColour}
+      style={{ minHeight: 44, backgroundColor: colour.value }}
+    />
+  )}
+</Field>
 ```
 
 | Prop | Type | Default | |

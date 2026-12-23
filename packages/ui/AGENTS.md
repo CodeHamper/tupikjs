@@ -175,6 +175,9 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
 
 ## 7. Esqueleto de página
 
+Só com classes do `@tupik/ui`. Numa página de marketing, carregue também o `blocks.css` (`@tupik/ui-blocks`) depois do `ui.css` e troque o
+topo por `section-header` com `eyebrow`, `headline` e `lead`.
+
 ```html
 <!doctype html>
 <html lang="pt-BR" data-theme="light">
@@ -189,10 +192,9 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
   <main id="conteudo">
     <section class="section">
       <div class="container">
-        <div class="section-header">
-          <span class="eyebrow">Assunto</span>
-          <h1 class="headline">Título que diz o benefício</h1>
-          <p class="lead">Uma ou duas frases de apoio.</p>
+        <div class="stack">
+          <h1 class="text-4xl font-bold text-balance">Título que diz o benefício</h1>
+          <p class="text-lg text-muted">Uma ou duas frases de apoio.</p>
         </div>
         <!-- conteúdo: componentes + primitivas -->
       </div>

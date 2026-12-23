@@ -29,7 +29,7 @@ The table is the data source. The element draws an SVG next to it and hides the 
 
 ## Chart types
 
-The first column holds the labels and each other column is one series. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
+The first column holds the labels and each other column is one series, named by its header. Put the header in `<thead>`. Without one, a first row made only of `<th>`, or only of text, is still read as the header; any other first row is data, and the series have no names (they are numbered when there is more than one). Rows in `<tfoot>` are not drawn. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
 
 ### Line
 

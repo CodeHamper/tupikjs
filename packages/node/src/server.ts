@@ -3,6 +3,7 @@ import type { IncomingMessage, OutgoingHttpHeaders, Server } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { Buffer } from 'node:buffer';
+import { HttpError } from '@tupik/core';
 import type { LightResponseData } from '@tupik/core';
 import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
@@ -89,12 +90,15 @@ function bodyLimitOf(options: { readonly bodyLimit?: number | undefined }): numb
   return byteLimit('bodyLimit', options.bodyLimit, DEFAULT_BODY_LIMIT);
 }
 
-/** Thrown by `toWebRequest` when the request body exceeds `bodyLimit`. */
-export class PayloadTooLargeError extends Error {
-  readonly status = 413;
+/**
+ * Thrown by `toWebRequest`, and by a read of the body, when the body exceeds `bodyLimit`. An `HttpError`: a Tupik app
+ * answers 413 without logging it, since an oversized body is the client's failure.
+ */
+export class PayloadTooLargeError extends HttpError {
+  override readonly status = 413;
 
   constructor(limit: number) {
-    super('Request body exceeds ' + limit + ' bytes');
+    super('Request body exceeds ' + limit + ' bytes', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
     this.name = 'PayloadTooLargeError';
   }
 }

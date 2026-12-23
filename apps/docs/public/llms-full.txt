@@ -1392,8 +1392,18 @@ const result = await client.get('/users/:id', { params: { id: '7' }, signal: Abo
 (default 408, 425, 429, 500, 502, 503, 504). The delay starts at `baseDelayMs` (100), doubles up to `maxDelayMs` (5000)
 and follows `Retry-After`; a `Retry-After` above `maxDelayMs` ends the retries.
 
-A request refused by a schema is a `problem` with status 400 and the code `VALIDATION_ERROR`. The type of `error.code`
-lists the codes of the route and of `access`, not that one: test `error.status === 400`.
+On a typed call `error.code` is one of the codes the route declares, of `access`, or of the engine. A request refused by a
+schema is a `problem` with status 400 and the code `VALIDATION_ERROR`:
+
+```ts
+if (!result.ok && result.kind === 'problem' && result.error.code === 'VALIDATION_ERROR') {
+  console.log(result.error['errors']); // [{ pointer: '/body/name', message: 'Required' }]
+}
+```
+
+The other engine codes (`INVALID_BODY`, `PAYLOAD_TOO_LARGE`...) are problems when the app sets `errorFormat: 'problem'`;
+without it they arrive as `kind: 'http'`. The codes of middleware and of an `HttpError` you throw are not in the type:
+compare them through a `string` (`const code: string | undefined = result.error.code`).
 
 ## Server-Sent Events
 
@@ -1433,7 +1443,7 @@ and `maxAttempts` counts those attempts too.
 | --- | --- |
 | `createTypedClient<typeof app>({ baseUrl, headers?, fetch?, signal?, timeout?, credentials?, retry? })` | Typed `get`/`post`/`put`/`patch`/`delete`/`head`/`options`; results are `{ ok: true, data, response }` or `{ ok: false, kind, error, response }` with `kind` `'problem'`, `'http'`, `'network'`, `'timeout'` or `'abort'` |
 | `createClient(options)` / `TupikClient` | Untyped client (`request(method, path, options)`) |
-| `RouteErrorCode<Route>` / `AccessProblemCode` | On a typed call, a `kind: 'problem'` result types `error.code` as the route's declared `errors` codes plus `UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND` |
+| `RouteErrorCode<Route>` / `AccessProblemCode` / `EngineProblemCode` | On a typed call, a `kind: 'problem'` result types `error.code` as the route's declared `errors` codes, plus `UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND`, plus the codes of the engine (`VALIDATION_ERROR`...) |
 | `streamSse(body, { onControl? })` | Async iterator of `{ event, data, id?, retry? }`; `onControl` gets `{ id?, retry? }` of a frame without `data` |
 | `connectSse(url, { reconnect?, lastEventId?, signal?, fetch?, headers?, credentials? })` | SSE over `fetch` with optional reconnect: `Last-Event-ID` and the server `retry:` (with or without data) |
 | `createWebSocket(url, options?)` | WebSocket with an injectable constructor (`WebSocket`), `protocols` and `reconnect` (off by default) |
@@ -1724,8 +1734,8 @@ The generated files (this README, `AGENTS.md`) show npm commands, so they do not
 
 How to pass flags depends on the package manager. `npm create` needs `--` before them, as in
 `npm create tupik@latest my-api -- --template bun` above; without it npm reads `--template` as its own config and the
-template is not applied. pnpm and bun pass a literal `--` on to the CLI, which rejects it (`Unknown option: --`), so leave
-it out with them: `pnpm create tupik my-site --template pages --theme docs`.
+template is not applied. pnpm and bun do not need it: `pnpm create tupik my-site --template pages --theme docs`. They pass a
+literal `--` on to the CLI, which ignores it, so the npm form works with them too.
 
 The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.org/ui/) with four themes:
 
@@ -3084,7 +3094,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
 | `dispatchUpgrade(app, req, socket, head, options?)` | Run an `'upgrade'` event of your own server through the app |
 | `toWebRequest(req, options?)` / `sendResponse(res, response)` | Lower-level conversions |
-| `PayloadTooLargeError` | Thrown when the body exceeds `bodyLimit` (default 1 MiB) |
+| `PayloadTooLargeError` | An `HttpError` (413, `PAYLOAD_TOO_LARGE`) thrown when the body exceeds `bodyLimit` (default 1 MiB). A Tupik app answers it without logging it or calling `onError` |
 
 `bodyLimit` and `maxPayload` must be numbers `>= 0` (`Infinity` turns the limit off on purpose). `NaN` (for example
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
@@ -6076,7 +6086,7 @@ The table is the data source. The element draws an SVG next to it and hides the 
 
 ## Chart types
 
-The first column holds the labels and each other column is one series. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
+The first column holds the labels and each other column is one series, named by its header. Put the header in `<thead>`. Without one, a first row made only of `<th>`, or only of text, is still read as the header; any other first row is data, and the series have no names (they are numbered when there is more than one). Rows in `<tfoot>` are not drawn. The `type` attribute chooses the chart. Give a table a `<caption>` to name the chart for screen readers (see [Accessibility](#accessibility)).
 
 ### Line
 
@@ -6791,7 +6801,19 @@ Text field with its label, hint and error. Also takes the props of the native `T
 Label, hint and error around a control of your own.
 
 ```tsx
-<Field label="Receipts">{({ a11y }) => <Switch {...a11y} value={on} onValueChange={setOn} />}</Field>
+import { Pressable } from 'react-native';
+
+<Field label="Colour">
+  {({ a11y }) => (
+    <Pressable
+      {...a11y}
+      role="button"
+      aria-valuetext={colour.name}
+      onPress={pickColour}
+      style={{ minHeight: 44, backgroundColor: colour.value }}
+    />
+  )}
+</Field>
 ```
 
 | Prop | Type | Default | |
@@ -7263,13 +7285,15 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
 - Tupik apps get the same lightweight request as on `@tupik/node` (no native `Request`, headers copied only when
   read, abort signal created only when read), and a synchronous `app.handle` result is written without an `await`.
 - Request bodies stream into the app with backpressure (the socket pauses while the app is not reading) and stop
-  at `bodyLimit` (default 1 MiB) with a 413.
+  at `bodyLimit` (default 1 MiB) with a 413. A `content-length` above the limit is refused before the app runs.
 - Responses whose body is known leave in one write with an exact `content-length`; streams (SSE, large files) are
   written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
 - `ctx.req.signal` aborts when the client disconnects.
 - Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
 - Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format, like
   `@tupik/node`: `{ code, message }`, or `application/problem+json` with `createApp({ errorFormat: 'problem' })`.
+- What gets logged is the same as on `@tupik/node`: a refused request (400, 401, 404, 413...) writes nothing, and the failure
+  of a handler is logged once, by the app or by its `onError` hook.
 
 ## Options
 

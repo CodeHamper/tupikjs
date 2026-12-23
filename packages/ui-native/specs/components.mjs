@@ -79,10 +79,23 @@ export const components = [
     name: 'Field',
     file: 'Field.tsx',
     summary: 'Label, hint and error around a control of your own.',
-    use: 'A control this package does not have (a native switch, a picker).',
+    use: 'A control this package does not have (a colour picker, a slider).',
     avoid: 'Do not wrap `Input` or `DateField`: they already have it.',
     accessibility: ['Spread `a11y` on the component that takes the focus: without it the control has no name.'],
-    example: '<Field label="Receipts">{({ a11y }) => <Switch {...a11y} value={on} onValueChange={setOn} />}</Field>',
+    // The import shows that the control comes from react-native: this package has controls with the same names.
+    example: `import { Pressable } from 'react-native';
+
+<Field label="Colour">
+  {({ a11y }) => (
+    <Pressable
+      {...a11y}
+      role="button"
+      aria-valuetext={colour.name}
+      onPress={pickColour}
+      style={{ minHeight: 44, backgroundColor: colour.value }}
+    />
+  )}
+</Field>`,
     web: 'field',
   },
   {

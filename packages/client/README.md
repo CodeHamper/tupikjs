@@ -64,8 +64,18 @@ const result = await client.get('/users/:id', { params: { id: '7' }, signal: Abo
 (default 408, 425, 429, 500, 502, 503, 504). The delay starts at `baseDelayMs` (100), doubles up to `maxDelayMs` (5000)
 and follows `Retry-After`; a `Retry-After` above `maxDelayMs` ends the retries.
 
-A request refused by a schema is a `problem` with status 400 and the code `VALIDATION_ERROR`. The type of `error.code`
-lists the codes of the route and of `access`, not that one: test `error.status === 400`.
+On a typed call `error.code` is one of the codes the route declares, of `access`, or of the engine. A request refused by a
+schema is a `problem` with status 400 and the code `VALIDATION_ERROR`:
+
+```ts
+if (!result.ok && result.kind === 'problem' && result.error.code === 'VALIDATION_ERROR') {
+  console.log(result.error['errors']); // [{ pointer: '/body/name', message: 'Required' }]
+}
+```
+
+The other engine codes (`INVALID_BODY`, `PAYLOAD_TOO_LARGE`...) are problems when the app sets `errorFormat: 'problem'`;
+without it they arrive as `kind: 'http'`. The codes of middleware and of an `HttpError` you throw are not in the type:
+compare them through a `string` (`const code: string | undefined = result.error.code`).
 
 ## Server-Sent Events
 
@@ -105,7 +115,7 @@ and `maxAttempts` counts those attempts too.
 | --- | --- |
 | `createTypedClient<typeof app>({ baseUrl, headers?, fetch?, signal?, timeout?, credentials?, retry? })` | Typed `get`/`post`/`put`/`patch`/`delete`/`head`/`options`; results are `{ ok: true, data, response }` or `{ ok: false, kind, error, response }` with `kind` `'problem'`, `'http'`, `'network'`, `'timeout'` or `'abort'` |
 | `createClient(options)` / `TupikClient` | Untyped client (`request(method, path, options)`) |
-| `RouteErrorCode<Route>` / `AccessProblemCode` | On a typed call, a `kind: 'problem'` result types `error.code` as the route's declared `errors` codes plus `UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND` |
+| `RouteErrorCode<Route>` / `AccessProblemCode` / `EngineProblemCode` | On a typed call, a `kind: 'problem'` result types `error.code` as the route's declared `errors` codes, plus `UNAUTHORIZED`/`FORBIDDEN`/`NOT_FOUND`, plus the codes of the engine (`VALIDATION_ERROR`...) |
 | `streamSse(body, { onControl? })` | Async iterator of `{ event, data, id?, retry? }`; `onControl` gets `{ id?, retry? }` of a frame without `data` |
 | `connectSse(url, { reconnect?, lastEventId?, signal?, fetch?, headers?, credentials? })` | SSE over `fetch` with optional reconnect: `Last-Event-ID` and the server `retry:` (with or without data) |
 | `createWebSocket(url, options?)` | WebSocket with an injectable constructor (`WebSocket`), `protocols` and `reconnect` (off by default) |

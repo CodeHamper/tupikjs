@@ -40,8 +40,8 @@ export interface RequestOptions extends FetchControls {
 
 /**
  * RFC 9457 problem details (`application/problem+json`), extension members
- * included. `code` is the Tupik error code (`ctx.fail`, access denials);
- * validation problems carry none.
+ * included. `code` is the Tupik error code: a code of `ctx.fail`, of an access
+ * denial or of the engine (`VALIDATION_ERROR` for input a schema refused).
  */
 export interface Problem<TCode extends string = string> {
   type?: string;
