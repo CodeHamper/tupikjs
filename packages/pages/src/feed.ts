@@ -4,14 +4,14 @@ export interface FeedItem {
   /** Absolute http(s) URL of the entry; also its `<guid>` unless `guid` is set. */
   readonly link: string;
   /** Summary of the entry, as plain text. It is escaped, so HTML in it shows as text in a reader. */
-  readonly description?: string;
+  readonly description?: string | undefined;
   /**
    * When the entry was published: a calendar date (`2026-01-31`, read as midnight UTC, the form frontmatter
    * carries), an ISO 8601 date and time, or a `Date`. Left out, the item has no `<pubDate>`.
    */
-  readonly date?: string | Date;
+  readonly date?: string | Date | undefined;
   /** A stable id that is not the URL; written with `isPermaLink="false"`. Default: `link`. */
-  readonly guid?: string;
+  readonly guid?: string | undefined;
 }
 
 export interface FeedOptions {
@@ -21,7 +21,7 @@ export interface FeedOptions {
   readonly link: string;
   readonly description: string;
   /** Language of the feed, such as `en` or `pt-BR`. */
-  readonly language?: string;
+  readonly language?: string | undefined;
   /** Entries in the order they should appear: sort newest first before passing them. */
   readonly items: readonly FeedItem[];
 }
