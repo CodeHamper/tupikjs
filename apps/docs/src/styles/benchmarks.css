@@ -153,7 +153,9 @@
   position: relative;
   grid-row: 2;
   grid-column: 1 / -1;
-  height: 0.85rem;
+  height: 0.8rem;
+  overflow: hidden;
+  border-radius: 0 4px 4px 0;
   background: var(--tk-surface-2);
 }
 
@@ -170,15 +172,28 @@
   background: var(--tk-primary);
 }
 
-/* Do menor ao maior valor das repetições: contorno na cor do fundo para aparecer sobre a barra e fora dela. */
+/* Faixa do menor ao maior valor em uma linha própria abaixo da barra, na mesma escala, sem cortar o preenchimento. */
+.bench-chart__range-track {
+  position: relative;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  height: 0.4rem;
+  margin-top: -0.15rem;
+}
+
 .bench-chart__range {
   position: absolute;
-  top: calc(50% - 1px);
-  left: var(--from);
-  width: max(2px, calc(var(--to) - var(--from)));
-  height: 2px;
-  background: var(--tk-fg);
-  box-shadow: 0 0 0 1px var(--tk-surface);
+  inset-block: 0;
+  left: min(var(--from), calc(100% - 4px));
+  width: max(4px, calc(var(--to) - var(--from)));
+  max-width: calc(100% - min(var(--from), calc(100% - 4px)));
+  border-inline: 2px solid var(--tk-fg-muted);
+  background: color-mix(in srgb, var(--tk-fg-muted) 30%, transparent);
+}
+
+.bench-chart__row[data-highlight='true'] .bench-chart__range {
+  border-inline-color: var(--tk-primary);
+  background: color-mix(in srgb, var(--tk-primary) 32%, transparent);
 }
 
 .bench-key {
@@ -312,7 +327,9 @@
     background: Highlight;
   }
 
-  .bench-chart__range {
+  .bench-chart__range,
+  .bench-chart__row[data-highlight='true'] .bench-chart__range {
+    border-inline-color: CanvasText;
     background: CanvasText;
   }
 }
