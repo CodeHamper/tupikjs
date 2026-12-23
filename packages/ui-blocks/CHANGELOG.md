@@ -1,5 +1,12 @@
 # @tupik/ui-blocks
 
+## 0.7.2
+
+### Patch Changes
+
+- d1e30cf: `import '@tupik/ui/css'` compiles with TypeScript 6 and 7, which refuse a side-effect import of a file without types (TS2882).
+  Every CSS entry of these packages now has a type. The CSS files and their paths are the same.
+
 ## 0.7.1
 
 ### Patch Changes

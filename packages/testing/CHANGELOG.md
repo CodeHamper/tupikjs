@@ -1,5 +1,16 @@
 # @tupik/testing
 
+## 1.15.0
+
+### Patch Changes
+
+- Updated dependencies [d1e30cf]
+- Updated dependencies [d1e30cf]
+- Updated dependencies [d1e30cf]
+- Updated dependencies [d1e30cf]
+  - @tupik/openapi@1.15.0
+  - @tupik/core@1.15.0
+
 ## 1.14.0
 
 ### Patch Changes

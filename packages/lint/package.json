@@ -1,6 +1,6 @@
 {
   "name": "@tupik/lint",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "description": "Static security analysis for Tupik apps (Oxc parser): injection (SQL, shell, HTML), SSRF, path traversal, open redirects, BOLA lookups, mass assignment, leaky responses, weak cookies, CORS and crypto, hardcoded secrets. CLI with text, JSON and SARIF output.",
   "license": "MIT",
   "keywords": [

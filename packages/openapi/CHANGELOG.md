@@ -1,5 +1,33 @@
 # @tupik/openapi
 
+## 1.15.0
+
+### Minor Changes
+
+- d1e30cf: `tupik contract check` notices a field that changed type. `string` to `integer` was reported as `no changes`, in requests
+  and in responses.
+  
+  - New change `type-changed`, for example `BREAKING type-changed GET /users/:id (response.200.id: string -> integer)`. In a request it
+    is breaking when a type is no longer accepted. In a response it is breaking when another type takes its place, and a
+    warning when a type is added (a field that can now be `null`).
+  - The snapshot stays at version 2 and records `types` for each schema. Older baselines are read as before and types are not
+    compared with them: write the baseline again with `tupik contract snapshot` to start.
+  - Limits such as `maxLength` and `minimum` are still not compared.
+  
+  `tupik contract check --format json` prints `{ version, status, changes, weakenings }`. The exit codes are the same.
+- d1e30cf: `generateOpenApiDocument` writes OpenAPI 3.2 with `openapiVersion: '3.2.0'`. The default stays 3.1.0, and so does the type of
+  the default document.
+  
+  The new `eventStream` option gives the schema of the events of a route that answers `text/event-stream`. In 3.2 each event is
+  described with `itemSchema`; in 3.1 the response says it is an event stream of text, where it used to say only that it
+  succeeds.
+
+### Patch Changes
+
+- Updated dependencies [d1e30cf]
+- Updated dependencies [d1e30cf]
+  - @tupik/core@1.15.0
+
 ## 1.14.0
 
 ### Minor Changes
