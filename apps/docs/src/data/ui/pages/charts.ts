@@ -111,7 +111,7 @@ import '@tupik/ui-charts/css';`,
           kind: 'md',
           text: l(
             `
-            Write the data as a table. The first column holds the labels (categories, dates, slice names). Each further column is one series, and its header is the series name. Put the header in \`<thead>\`; the body rows are the data.
+            Write the data as a table. The first column holds the labels (categories, dates, slice names). Each further column is one series, and its header is the series name. Put the header in \`<thead>\`; the body rows are the data. Without a header, every row is data and the series have no names.
 
             The element looks for data in this order, and uses the first one it finds:
 
@@ -123,7 +123,7 @@ import '@tupik/ui-charts/css';`,
             Numbers are read from the cell text: \`1.234,56\`, \`1,234.56\`, \`R$ 120\` and \`45%\` all work. When a cell is ambiguous, put the exact number in \`data-value="1234.56"\`.
             `,
             `
-            Escreva os dados como tabela. A primeira coluna traz os rótulos (categorias, datas, nomes das fatias). Cada coluna seguinte é uma série, e o cabeçalho dela é o nome da série. Ponha o cabeçalho no \`<thead>\`; as linhas do \`<tbody>\` são os dados.
+            Escreva os dados como tabela. A primeira coluna traz os rótulos (categorias, datas, nomes das fatias). Cada coluna seguinte é uma série, e o cabeçalho dela é o nome da série. Ponha o cabeçalho no \`<thead>\`; as linhas do \`<tbody>\` são os dados. Sem cabeçalho, toda linha é dado e as séries ficam sem nome.
 
             O elemento procura os dados nesta ordem e usa o primeiro que encontrar:
 

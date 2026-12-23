@@ -17,17 +17,35 @@ function cellNumber(cell) {
 }
 
 /**
- * Tabela: primeira linha do cabeçalho (thead) traz os nomes das séries; a primeira coluna traz os rótulos.
- * Sem thead, a primeira linha da tabela é o cabeçalho.
+ * Numa tabela sem thead, a primeira linha é cabeçalho quando só tem <th>, ou quando só tem <td> e os valores são texto
+ * ("Mês | Visitas"). Uma linha com número, data-value ou "—" (valor ausente) é dado.
+ * @param {HTMLTableRowElement} row
+ */
+function isHeaderRow(row) {
+  const cells = [...row.cells];
+  if (cells.length === 0) return false;
+  const heads = cells.filter((cell) => cell.tagName === 'TH').length;
+  if (heads > 0) return heads === cells.length;
+  const values = cells.slice(1);
+  return values.every((cell) => cellNumber(cell) === null) && values.some((cell) => /\p{L}/u.test(cell.textContent ?? ''));
+}
+
+/**
+ * Tabela: a primeira coluna traz os rótulos e cada outra coluna é uma série. Os nomes das séries vêm da primeira linha
+ * do thead ou, sem ele, da primeira linha quando ela é cabeçalho (`isHeaderRow`). Sem cabeçalho nenhuma linha se perde:
+ * a série fica sem nome, ou numerada quando há mais de uma. O tfoot (totais) nunca é dado.
  * @param {HTMLTableElement} table
  * @returns {{ data: ChartData, caption: string }}
  */
 export function readTable(table) {
-  const headRow = table.tHead ? table.tHead.rows[0] : table.rows[0];
-  const bodyRows = table.tHead
-    ? [...table.tBodies].flatMap((body) => [...body.rows])
-    : [...table.rows].slice(1);
-  const names = headRow ? [...headRow.cells].slice(1).map((cell) => cell.textContent?.trim() ?? '') : [];
+  const rows = [...table.rows].filter((row) => row.parentElement !== table.tHead && row.parentElement !== table.tFoot);
+  const first = rows[0];
+  const headRow = table.tHead?.rows[0] ?? (first && isHeaderRow(first) ? first : undefined);
+  const bodyRows = headRow === first ? rows.slice(1) : rows;
+  const columns = Math.max(0, ...bodyRows.map((row) => row.cells.length - 1));
+  const names = headRow
+    ? [...headRow.cells].slice(1).map((cell) => cell.textContent?.trim() ?? '')
+    : Array.from({ length: columns }, (_, i) => (columns > 1 ? String(i + 1) : ''));
   const labels = bodyRows.map((row) => row.cells[0]?.textContent?.trim() ?? '');
   const series = names.map((name, s) => ({
     name,
