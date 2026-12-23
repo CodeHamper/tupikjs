@@ -1,0 +1,62 @@
+{
+  "name": "@tupik/postgres",
+  "version": "0.0.0",
+  "description": "PostgreSQL stores for the Tupik middlewares: idempotency and webhook deduplication, sessions and rate limits shared by every instance. You bring the driver; no runtime dependencies.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "postgres",
+    "postgresql",
+    "session-store",
+    "idempotency",
+    "rate-limit",
+    "hyperdrive"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/postgres#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/postgres"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:bun": "bun scripts/bun-sql.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@tupik/core": "workspace:^",
+    "@tupik/middleware": "workspace:^",
+    "@tupik/testing": "workspace:^",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "postgres": "^4.3.0",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^5.1.2"
+  }
+}
