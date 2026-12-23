@@ -5,6 +5,8 @@ import type { HTTPMethod } from './types.js';
  * normalized by the URL parser), without allocating a `URL` per request.
  */
 export function pathnameOf(url: string): string {
+  // A path-only URL (Bun passes one when the Host header is missing) has no authority: `//x` is a path.
+  if (url[0] === '/') return new URL('.' + url, 'http://route').pathname;
   const scheme = url.indexOf('://');
   // The path begins at the first `/` after the authority; a `?` or `#` first means there is none.
   let start = -1;
@@ -22,11 +24,8 @@ export function pathnameOf(url: string): string {
     // A relative URL (a driver's RequestLike with only a path) resolves against a dummy origin, as `parseQuery` reads it.
     try { return new URL(url, 'http://route').pathname; } catch { return '/'; }
   }
-  let end = url.length;
-  const query = url.indexOf('?', start);
-  if (query !== -1) end = query;
-  const hash = url.indexOf('#', start);
-  if (hash !== -1 && hash < end) end = hash;
+  let end = start;
+  while (end < url.length && url.charCodeAt(end) !== 63 && url.charCodeAt(end) !== 35) end += 1;
   return url.slice(start, end);
 }
 

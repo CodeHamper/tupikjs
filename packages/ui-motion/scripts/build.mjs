@@ -63,6 +63,8 @@ async function writeAtomic(file, data) {
 export async function build() {
   const out = await buildMotion();
   await mkdir(dist, { recursive: true });
+  // Tipo das entradas de CSS: o TypeScript 6+ recusa `import '@tupik/ui-motion/css'` de um arquivo sem tipos (TS2882).
+  await writeAtomic(path.join(dist, 'css.d.ts'), 'export {};\n');
   await writeAtomic(path.join(dist, 'motion.css'), out.css);
   await writeAtomic(path.join(dist, 'motion.min.css'), out.minCss);
   await writeAtomic(path.join(dist, 'view-transitions.css'), out.view);

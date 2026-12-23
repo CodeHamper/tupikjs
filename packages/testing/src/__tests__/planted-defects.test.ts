@@ -18,12 +18,13 @@ interface Defects {
   readonly noResponse?: boolean;
   readonly looseInput?: boolean;
   readonly unscoped?: boolean;
+  readonly numericTitle?: boolean;
 }
 
 function build(defects: Defects = {}) {
   const rows = new Map(['ana', 'bia'].map((owner) => [`n-${owner}`, { id: `n-${owner}`, ownerId: owner, title: owner, token: `T-${owner}` }]));
   const owner = (ctx: { params: { id: string } }): string | undefined => rows.get(ctx.params.id)?.ownerId;
-  const fields = { id: s.string(), title: s.string() };
+  const fields = { id: s.string(), title: defects.numericTitle === true ? s.number() : s.string() };
   const Note = defects.withoutToken === true
     ? s.object(fields)
     : classify(s.object({ ...fields, token: s.string() }), (defects.classes ?? { token: 'secret' }) as never);
@@ -86,6 +87,7 @@ const MATRIX: ReadonlyArray<readonly [defect: string, defects: Defects, cases: n
   ['secret class removed', { classes: {} }, 7, ['weakening']],
   ['secret class lowered to pii', { classes: { token: 'pii' } }, 7, ['weakening']],
   ['response schema removed', { noResponse: true }, 7, ['breaking', 'audit', 'weakening']],
+  ['type of a response field changed', { numericTitle: true }, 7, ['breaking', 'audit']],
   // The rule keeps its kind, so only running it shows that it is wrong.
   ['owner answers the caller itself', { get: { owner: (ctx: { principal: { id: string } }) => ctx.principal.id } }, 7, ['access', 'fuzz']],
   // Known misses: nothing in the metadata or in the generated cases shows these.

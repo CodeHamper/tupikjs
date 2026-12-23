@@ -18,16 +18,23 @@ export function isJsonContentType(contentType: string): boolean {
  */
 export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
   const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
+  // Each chunk is copied into one buffer that grows up to `limit`: keeping the chunks themselves costs an object per
+  // transfer chunk, which is far more memory than the body for one-byte chunks.
+  let bytes = new Uint8Array(0);
   let total = 0;
 
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
+      total += value.length;
       if (total > limit) throw payloadTooLarge();
-      chunks.push(value);
+      if (total > bytes.length) {
+        const grown = new Uint8Array(Math.min(limit, bytes.length * 2 + value.length));
+        grown.set(bytes);
+        bytes = grown;
+      }
+      bytes.set(value, total - value.length);
     }
   } catch (error) {
     // Not awaited: cancelling one branch of a cloned (tee'd) body only
@@ -36,14 +43,8 @@ export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit
     throw error;
   }
 
-  if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0];
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
+  // Exact, because a caller may take `.buffer`.
+  return bytes.length > total ? bytes.slice(0, total) : bytes;
 }
 
 /** Stateless (no `stream: true`), so one instance serves every request. */

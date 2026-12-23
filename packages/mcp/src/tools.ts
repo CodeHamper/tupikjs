@@ -1,7 +1,7 @@
 import type { RouteMeta, RouteSchema } from '@tupik/core';
 import { operationIdOf, routeSchemaConverter } from '@tupik/openapi';
 import type { JsonSchemaObject, SchemaConverter } from '@tupik/openapi';
-import { JSON_RPC_ERRORS, JsonRpcError } from './protocol.js';
+import { isRecord, JSON_RPC_ERRORS, JsonRpcError } from './protocol.js';
 
 /** A route as `app.routes` exposes it (a `CompiledRoute` fits). */
 export interface McpRoute {
@@ -27,10 +27,17 @@ export interface McpTool {
   readonly annotations: McpToolAnnotations;
 }
 
+/** An argument repeated in the `Mcp-Param-<name>` request header (`x-mcp-header` in its JSON Schema). */
+export interface HeaderParam {
+  readonly header: string;
+  readonly path: readonly string[];
+}
+
 export interface ToolBinding {
   readonly tool: McpTool;
   readonly route: McpRoute;
   readonly params: readonly string[];
+  readonly headerParams: readonly HeaderParam[];
 }
 
 /** Method facts for the MCP tool annotations. */
@@ -44,10 +51,6 @@ const METHOD_HINTS: Readonly<Record<string, { readonly readOnly: boolean; readon
   DELETE: { readOnly: false, destructive: true, idempotent: true },
 };
 const BODY_METHODS: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH']);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Capture name of a path segment: `:id`, or `*path` (`*` alone is `*`), as the core router reads them. */
 function captureName(segment: string): string | undefined {
@@ -90,18 +93,46 @@ function inputSchemaOf(route: McpRoute, params: readonly string[], converter: Sc
   return { type: 'object', properties, required, additionalProperties: false };
 }
 
+const HTTP_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+const HEADER_TYPES: ReadonlySet<unknown> = new Set(['string', 'integer', 'boolean']);
+
+/**
+ * Arguments annotated with `x-mcp-header`, reached through `properties` only.
+ * Clients drop a tool with an invalid annotation, so one throws here instead.
+ */
+function headerParamsOf(label: string, inputSchema: JsonSchemaObject): HeaderParam[] {
+  const found = new Map<string, HeaderParam>();
+  const visit = (node: JsonSchemaObject, path: readonly string[]): void => {
+    const name = node['x-mcp-header'];
+    if (name !== undefined) {
+      const refuse = (reason: string): Error => new Error(`@tupik/mcp: ${label} ${path.join('.')}: x-mcp-header ${reason}`);
+      if (typeof name !== 'string' || !HTTP_TOKEN.test(name)) throw refuse('must be a valid HTTP header name part, e.g. "Region"');
+      if (!HEADER_TYPES.has(node['type'])) throw refuse('is only allowed on a string, integer or boolean');
+      if (node['x-data-class'] !== undefined) throw refuse(`would expose a ${String(node['x-data-class'])} field to every proxy on the way; remove it`);
+      if (found.has(name.toLowerCase())) throw refuse(`"${name}" is already used by another argument of the tool`);
+      found.set(name.toLowerCase(), { header: `Mcp-Param-${name}`, path });
+    }
+    if (!isRecord(node['properties'])) return;
+    for (const [key, child] of Object.entries(node['properties'])) if (isRecord(child)) visit(child, [...path, key]);
+  };
+  visit(inputSchema, []);
+  return [...found.values()];
+}
+
 /** Binds an opted-in route to its tool definition. */
 export function bindTool(route: McpRoute, converter: SchemaConverter | undefined): ToolBinding {
   const params = pathParams(route.path);
   const hints = METHOD_HINTS[route.method] ?? METHOD_HINTS['POST'];
   const label = `${route.method} ${route.path}`;
+  const inputSchema = inputSchemaOf(route, params, converter);
   return {
     route,
     params,
+    headerParams: headerParamsOf(label, inputSchema),
     tool: {
       name: operationIdOf(route),
       description: `${label} (access: ${route.meta.access}). Arguments: params (path), query and body as the API contract declares them.`,
-      inputSchema: inputSchemaOf(route, params, converter),
+      inputSchema,
       annotations: {
         title: label,
         readOnlyHint: hints?.readOnly ?? false,

@@ -1,6 +1,9 @@
 // Unit test for the Phase O fixture generator. Run: node --test benchmarks/types/run.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -130,4 +133,22 @@ test('instantiation guard fails the run when a size exceeds TUPIK_TYPES_MAX_INST
   assert.equal(passing.status, 0, passing.stdout + passing.stderr);
   assert.match(passing.stdout, /instantiations <= 10000000/);
   assert.match(passing.stdout, /^Tupik @tupik\/core \d+\.\d+\.\d+\S* · @tupik\/client \d+\.\d+\.\d+\S* · commit \S+ · Node v/);
+});
+
+test('writes the cost table to the job summary of GitHub Actions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tupik-summary-'));
+  try {
+    const summary = join(dir, 'summary.md');
+    const { status, stdout } = spawnSync(process.execPath, ['benchmarks/types/run.mjs', '20'], {
+      cwd: fileURLToPath(new URL('../..', import.meta.url)),
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+    });
+    assert.equal(status, 0);
+    const text = readFileSync(summary, 'utf8');
+    assert.match(text, /^### Typed-app cost, shape: modules\n\n\| routes \| check ms \| total ms \| instantiations \| types \|\n/);
+    assert.ok(stdout.includes(text.split('\n\n')[1] ?? 'no table'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

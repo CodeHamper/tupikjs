@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isRunnableDevEnvironment, normalizePath } from 'vite';
@@ -27,6 +27,7 @@ import {
 import type { BuildFilePage, ClientManifest, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
+import { PhaseTimer, formatTimings } from './timings.js';
 
 export type { PageBudgets } from './build-report.js';
 export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute, RouteBytes, RouteCache } from './audit.js';
@@ -139,6 +140,14 @@ export interface TupikPagesOptions {
    * manifest, `preloadIslands`, `sitemap.xml`). To render everything, delete the cache folder.
    */
   readonly incremental?: boolean | string;
+  /**
+   * Print one line after the build with the time of each phase: `client` and `server` (the Vite builds), and
+   * `prerender` with its steps `import` (the server entry is loaded and the pages listed), `render` (each page is
+   * rendered and written as it is done), `write` (the files that follow the pages: llms and links) and `audit` (the
+   * audit manifest, the bytes and the budgets). The line goes to the build log, through the logger of Vite. Default
+   * false: nothing is measured or printed.
+   */
+  readonly timings?: boolean;
 }
 
 export interface AuditOptions {
@@ -209,9 +218,14 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     throw new Error('tupik-pages: `prerenderConcurrency` must be a positive whole number');
   }
 
+  if (options.timings !== undefined && typeof options.timings !== 'boolean') {
+    throw new Error('tupik-pages: `timings` must be true or false');
+  }
+
   if (options.incremental !== undefined && typeof options.incremental !== 'boolean' && (typeof options.incremental !== 'string' || options.incremental === '')) {
     throw new Error('tupik-pages: `incremental` must be true, false or the path of the cache folder');
   }
+  const timings = options.timings === true;
   const cacheDir = options.incremental === undefined || options.incremental === false ? undefined : options.incremental === true ? `${outDir}/.tupik-cache` : options.incremental;
 
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
@@ -287,10 +301,15 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             if (client === undefined || server === undefined) {
               throw new Error('tupik-pages: the builder has no client or ssr environment');
             }
+            const timer = timings ? new PhaseTimer() : undefined;
+            timer?.stage('client');
             await builder.build(client);
+            timer?.stage('server');
             await builder.build(server);
+            timer?.stage();
             if (prerender) {
               await writePrerendered(resolve(root, outDir), {
+                ...(timer === undefined ? {} : { timer }),
                 concurrency: prerenderConcurrency,
                 log: (message) => server.config.logger.info(message),
                 failOnClassifiedIslandProps,
@@ -304,6 +323,8 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 ...(cacheDir === undefined ? {} : { cacheDir: resolve(root, cacheDir) }),
               });
             }
+            timer?.stage();
+            if (timer !== undefined) server.config.logger.info(formatTimings(timer.phases()));
           },
         },
       };
@@ -456,6 +477,8 @@ interface PrerenderSettings {
   readonly root: string;
   /** `incremental`: the folder that keeps the pages of the last build. */
   readonly cacheDir?: string;
+  /** `timings`: the stages of the prerender are marked on it. */
+  readonly timer?: PhaseTimer;
 }
 
 /** Thrown by an incremental build that cannot vouch for what it reused: the build runs again and renders every page. */
@@ -553,7 +576,22 @@ async function incrementalFetch(
   return state;
 }
 
+/**
+ * Refuses a target whose path, from `root` down, goes through a symbolic link: a link left in the output would send the
+ * write to another folder. The root itself is the user's choice and is not checked.
+ */
+async function assertNoLink(root: string, target: string): Promise<void> {
+  let current = root;
+  for (const part of relative(root, target).split(sep)) {
+    current = resolve(current, part);
+    if ((await lstat(current).catch(() => undefined))?.isSymbolicLink() === true) {
+      throw new Error(`tupik-pages: ${relative(root, current)} is a symbolic link; the build does not write through it`);
+    }
+  }
+}
+
 async function prerenderAndAudit(out: string, settings: PrerenderSettings, concurrency: number, log: (message: string) => void): Promise<void> {
+  settings.timer?.stage('prerender.import');
   const mod = (await import(pathToFileURL(resolve(out, 'server', 'server.mjs')).href + `?t=${Date.now()}-${++imports}`)) as ServerModule;
   const routes = collectAuditRoutes();
   // Before anything is rendered: a site that needs a server is not written as if it did not.
@@ -566,6 +604,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const documents: PageLinks[] = [];
   const store = async (file: StaticFile): Promise<void> => {
     const target = resolve(client, file.file);
+    await assertNoLink(client, target);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, file.body);
     if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
@@ -585,6 +624,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   const pages: BuildFilePage[] = [];
   const handler = mod.default;
   let incremental: Incremental | undefined;
+  settings.timer?.stage('prerender.render');
   if (paths.length > 0 || notFound) {
     if (handler === undefined || typeof handler.fetch !== 'function') throw new Error('tupik-pages: the server entry must default-export { fetch }');
     // The output file of a path is known before it is rendered: a clash stops the build before anything is written.
@@ -605,6 +645,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
       pages.push({ path: file.path, file: file.file });
     }
   }
+  settings.timer?.stage('prerender.write');
   const extra = collectBuildFiles(pages);
   assertDistinctFiles([...pages, ...extra]);
   for (const file of extra) await write(file);
@@ -631,6 +672,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   if (count > 0) log(`tupik-pages: prerendered ${count} page${count === 1 ? '' : 's'}`);
   if (incremental !== undefined) log(`tupik-pages: incremental: reused ${incremental.reused} of ${paths.length} prerendered path${paths.length === 1 ? '' : 's'}`);
 
+  settings.timer?.stage('prerender.audit');
   const renders = auditRenders();
   const patterns = new Map(renders.map((render) => [render.path, render.pattern]));
   const routeOf = (path: string): string | undefined => patterns.get(path);
@@ -641,6 +683,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
     settings.base,
   );
   await mkdir(out, { recursive: true });
+  await assertNoLink(out, resolve(out, AUDIT_FILE));
   await writeFile(resolve(out, AUDIT_FILE), JSON.stringify(auditManifest(routes, renders, measured), null, 2) + '\n');
   if (measured.length > 0) log(bytesTable(measured, routeOf));
   if (settings.failOnClassifiedIslandProps) {
@@ -656,6 +699,7 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
   if (over.length > 0) throw new Error(`tupik-pages: over the budget (\`budgets\`, bytes not compressed):\n  ${over.join('\n  ')}`);
   // Only a build that passed every check keeps its pages for the next one.
   if (incremental !== undefined) await incremental.cache.commit(llmsHash);
+  settings.timer?.stage();
   // Last, so a build that failed above keeps the bundle that explains it. The folder holds only this build's output.
   if (settings.staticSite) {
     await rm(resolve(out, 'server'), { recursive: true, force: true });

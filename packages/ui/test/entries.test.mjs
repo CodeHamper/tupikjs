@@ -98,16 +98,25 @@ describe('@tupik/ui CSS groups', () => {
   });
 
   it('exports every group in package.json, as the readable and the minified file', () => {
+    const css = (/** @type {string} */ file) => ({ types: './dist/css.d.ts', default: file });
     for (const name of Object.keys(CSS_GROUPS)) {
-      expect(pkg.exports[`./css/${name}`], name).toBe(`./dist/css/${name}.css`);
-      expect(pkg.exports[`./css/${name}/min`], name).toBe(`./dist/css/${name}.min.css`);
+      expect(pkg.exports[`./css/${name}`], name).toEqual(css(`./dist/css/${name}.css`));
+      expect(pkg.exports[`./css/${name}/min`], name).toEqual(css(`./dist/css/${name}.min.css`));
     }
-    expect(pkg.exports['./css']).toBe('./dist/ui.css');
-    expect(pkg.exports['./min']).toBe('./dist/ui.min.css');
-    expect(pkg.exports['./tokens']).toBe('./dist/tokens.css');
+    expect(pkg.exports['./css']).toEqual(css('./dist/ui.css'));
+    expect(pkg.exports['./min']).toEqual(css('./dist/ui.min.css'));
+    expect(pkg.exports['./tokens']).toEqual(css('./dist/tokens.css'));
     expect(pkg.exports['./js']).toBe('./dist/ui.min.js');
     expect(pkg.exports['./js/readable']).toBe('./dist/ui.js');
     expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/css/**/*.css']));
+  });
+
+  // TypeScript 6 and later check side-effect imports: without the types, `import '@tupik/ui/css'` is an error (TS2882).
+  it.each(['ui', 'ui-blocks', 'ui-charts', 'ui-motion'])('gives every CSS entry of %s a type, before the file', async (name) => {
+    const { exports } = JSON.parse(await readFile(path.join(root, '..', name, 'package.json'), 'utf8'));
+    const entries = Object.entries(exports).filter(([, target]) => JSON.stringify(target).includes('.css"'));
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [subpath, target] of entries) expect(Object.entries(target), subpath).toEqual([['types', './dist/css.d.ts'], ['default', expect.stringMatching(/\.css$/)]]);
   });
 });
 

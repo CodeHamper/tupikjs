@@ -38,8 +38,8 @@ export const mcp: PackageLanding = {
   docs: { label: l('Read the MCP docs', 'Ler a documentação'), href: '/docs/mcp/' },
   facts: [
     { value: l('0', '0'), label: l('tools until you opt a route in', 'ferramentas até você escolher uma rota') },
-    { value: l('2', '2'), label: l('MCP protocol versions: 2025-06-18 and 2025-03-26', 'versões do protocolo MCP: 2025-06-18 e 2025-03-26') },
-    { value: l('4', '4'), label: l('methods: initialize, ping, tools/list, tools/call', 'métodos: initialize, ping, tools/list, tools/call') },
+    { value: l('4', '4'), label: l('MCP protocol versions on one endpoint, from 2025-03-26 to 2026-07-28', 'versões do protocolo MCP no mesmo endpoint, da 2025-03-26 à 2026-07-28') },
+    { value: l('5', '5'), label: l('methods: server/discover, initialize, ping, tools/list, tools/call', 'métodos: server/discover, initialize, ping, tools/list, tools/call') },
     { value: l('0', '0'), label: l('MCP SDK dependencies, runs wherever fetch does', 'dependências de SDK MCP, roda onde houver fetch') },
   ],
   benefits: {

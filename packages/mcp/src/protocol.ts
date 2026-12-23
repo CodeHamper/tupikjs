@@ -4,8 +4,11 @@
  * 202, plain `application/json` responses (no SSE stream).
  */
 
-/** Newest first; `initialize` echoes the client's version when listed, else offers the first. */
-export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26'] as const;
+/** Versions with the `initialize` handshake, newest first; it echoes the client's version when listed, else offers the first. */
+export const MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const;
+
+/** Versions without a handshake, newest first: every request states its version and client capabilities in `params._meta`. */
+export const MCP_STATELESS_VERSIONS = ['2026-07-28'] as const;
 
 export const JSON_RPC_ERRORS = {
   parse: -32700,
@@ -13,6 +16,8 @@ export const JSON_RPC_ERRORS = {
   methodNotFound: -32601,
   invalidParams: -32602,
   internal: -32603,
+  headerMismatch: -32020,
+  unsupportedProtocolVersion: -32022,
 } as const;
 
 export type JsonRpcId = string | number | null;
@@ -27,11 +32,14 @@ export interface JsonRpcRequest {
 /** Raised by a method handler; becomes a JSON-RPC error response. */
 export class JsonRpcError extends Error {
   readonly code: number;
+  /** `error.data` of the response; absent when `undefined`. */
+  readonly data: unknown;
 
-  constructor(code: number, message: string) {
+  constructor(code: number, message: string, data?: unknown) {
     super(message);
     this.name = 'JsonRpcError';
     this.code = code;
+    this.data = data;
   }
 }
 
@@ -41,11 +49,12 @@ export function jsonRpcResult(id: JsonRpcId, result: unknown): Response {
   return new Response(JSON.stringify({ jsonrpc: '2.0', id, result }), { status: 200, headers: JSON_HEADERS });
 }
 
-export function jsonRpcError(id: JsonRpcId, code: number, message: string, status = 200): Response {
-  return new Response(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }), { status, headers: JSON_HEADERS });
+export function jsonRpcError(id: JsonRpcId, code: number, message: string, status = 200, data?: unknown): Response {
+  // `data: undefined` is dropped by JSON.stringify.
+  return new Response(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message, data } }), { status, headers: JSON_HEADERS });
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

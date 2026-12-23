@@ -1444,6 +1444,7 @@ without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 | `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
 | `incremental` | `false` | Reuse the prerendered pages of the last build whose `prerenderKey` did not change (see [Incremental builds](#incremental-builds-incremental)). |
+| `timings` | `false` | Print one line after the build with the time of each phase: `client`, `server`, and `prerender` with its steps `import`, `render` (pages, each written as rendered), `write` and `audit`. |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
 
 - **Dev:** `vite` serves pages through the server entry; assets `always: ['/@vite/client']`, `scripts: ['/src/client.ts']`

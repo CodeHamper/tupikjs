@@ -7,3 +7,5 @@ coverage
 *.tsbuildinfo
 benchmarks/parity-report.json
 benchmarks/drivers-report.json
+packages/core/.mutation
+.stryker-tmp

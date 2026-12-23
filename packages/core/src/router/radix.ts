@@ -285,14 +285,24 @@ export class RadixRouter<T> {
     validatePath(path);
     const segments = splitPath(path);
 
+    // Every check of the pattern alone comes before the first node: a refused route leaves nothing in the tree.
+    const names = new Set<string>();
     for (let i = 0; i < segments.length; i += 1) {
-      const segment = segments[i];
-      if (segment !== undefined && segment.charCodeAt(0) === 42 && i !== segments.length - 1) {
-        throw new Error(`Wildcard must be the last segment in route "${path}"`);
+      const segment = segments[i] ?? '';
+      const first = segment.charCodeAt(0);
+      const name = segment.slice(1);
+      if (first === 42) {
+        if (i !== segments.length - 1) throw new Error(`Wildcard must be the last segment in route "${path}"`);
+        if (name.length > 0 && !PARAM_NAME.test(name)) {
+          throw new Error(`Invalid wildcard name "${name}" in route "${path}"`);
+        }
+      } else if (first === 58) {
+        if (!PARAM_NAME.test(name)) throw new Error(`Invalid parameter name "${name}" in route "${path}"`);
+        if (names.has(name)) throw new Error(`Duplicate parameter "${name}" in route "${path}"`);
+        names.add(name);
       }
     }
 
-    const names = new Set<string>();
     let paramCount = 0;
     let node = this.#rootFor(method);
 
@@ -303,13 +313,6 @@ export class RadixRouter<T> {
 
       if (first === 58) {
         const name = segment.slice(1);
-        if (name.length === 0 || !PARAM_NAME.test(name)) {
-          throw new Error(`Invalid parameter name "${name}" in route "${path}"`);
-        }
-        if (names.has(name)) {
-          throw new Error(`Duplicate parameter "${name}" in route "${path}"`);
-        }
-        names.add(name);
         if (node.param === null) {
           const child = new RadixNode<T>('');
           child.paramName = name;
@@ -325,11 +328,7 @@ export class RadixRouter<T> {
       }
 
       if (first === 42) {
-        const raw = segment.slice(1);
-        const name = raw.length === 0 ? '*' : raw;
-        if (raw.length > 0 && !PARAM_NAME.test(raw)) {
-          throw new Error(`Invalid wildcard name "${raw}" in route "${path}"`);
-        }
+        const name = segment.slice(1) || '*';
         if (node.wildcard === null) {
           const child = new RadixNode<T>('');
           child.wildcardName = name;

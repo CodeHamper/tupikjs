@@ -253,7 +253,8 @@ const mcp: ContentGuide = {
           ['<code>allowDataClasses</code>', '<code>[]</code>', l("Classes the model may receive (<code>'pii'</code>, <code>'health'</code>).", "Classes que o modelo pode receber (<code>'pii'</code>, <code>'health'</code>).")],
           ['<code>forwardHeaders</code>', "<code>['authorization', 'cookie']</code>", l('Headers copied to the app call.', 'Headers copiados para a chamada ao app.')],
           ['<code>allowedOrigins</code>', '<code>[]</code>', l('Accepted <code>Origin</code> values (DNS rebinding guard); requests without <code>Origin</code> pass.', 'Valores de <code>Origin</code> aceitos (proteção contra DNS rebinding); pedido sem <code>Origin</code> passa.')],
-          ['<code>name</code>, <code>version</code>, <code>instructions</code>', '<code>tupik</code>, <code>0.0.0</code>', l('Sent on <code>initialize</code>.', 'Enviados no <code>initialize</code>.')],
+          ['<code>name</code>, <code>version</code>, <code>instructions</code>', '<code>tupik</code>, <code>0.0.0</code>', l('Sent on <code>initialize</code> and <code>server/discover</code>.', 'Enviados no <code>initialize</code> e no <code>server/discover</code>.')],
+          ['<code>cache</code>', "<code>{ ttlMs: 300000, scope: 'private' }</code>", l('How long a client may keep the tool list (version <code>2026-07-28</code>).', 'Por quanto tempo o cliente pode guardar a lista de ferramentas (versão <code>2026-07-28</code>).')],
           ['<code>schemaConverter</code>', l('none', 'nenhum'), l('Standard Schema to JSON Schema for the tool inputs.', 'Standard Schema para JSON Schema nas entradas das ferramentas.')],
         ],
       ),
@@ -261,8 +262,12 @@ const mcp: ContentGuide = {
     section(
       l('Protocol', 'Protocolo'),
       p(
-        'Streamable HTTP, JSON-RPC 2.0, stateless: <code>initialize</code> (versions <code>2025-06-18</code> and <code>2025-03-26</code>), <code>ping</code>, <code>tools/list</code> and <code>tools/call</code>. Notifications get 202. Batches, GET streams and sessions are not offered. There is no SDK dependency, so it runs on Workers.',
-        'Streamable HTTP, JSON-RPC 2.0, sem sessão: <code>initialize</code> (versões <code>2025-06-18</code> e <code>2025-03-26</code>), <code>ping</code>, <code>tools/list</code> e <code>tools/call</code>. Notificações recebem 202. Lotes, streams por GET e sessões não são oferecidos. Não há dependência do SDK, então roda no Workers.',
+        'Streamable HTTP, JSON-RPC 2.0, stateless. One endpoint serves clients of <code>2026-07-28</code>, which have no handshake (<code>server/discover</code>, <code>tools/list</code>, <code>tools/call</code>), and of <code>2025-11-25</code>, <code>2025-06-18</code> and <code>2025-03-26</code> (<code>initialize</code>, <code>ping</code>, <code>tools/list</code>, <code>tools/call</code>). Notifications get 202. Batches, GET streams, sessions, subscriptions and tasks are not offered. There is no SDK dependency, so it runs on Workers.',
+        'Streamable HTTP, JSON-RPC 2.0, sem sessão. O mesmo endpoint atende clientes da <code>2026-07-28</code>, que não têm handshake (<code>server/discover</code>, <code>tools/list</code>, <code>tools/call</code>), e das versões <code>2025-11-25</code>, <code>2025-06-18</code> e <code>2025-03-26</code> (<code>initialize</code>, <code>ping</code>, <code>tools/list</code>, <code>tools/call</code>). Notificações recebem 202. Lotes, streams por GET, sessões, assinaturas e tasks não são oferecidos. Não há dependência do SDK, então roda no Workers.',
+      ),
+      p(
+        'With <code>2026-07-28</code> the <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> and <code>Mcp-Name</code> headers must agree with the body, or the request gets 400. <code>traceparent</code> and <code>tracestate</code> in <code>_meta</code> reach the route as headers, so its span joins the trace of the agent.',
+        'Na <code>2026-07-28</code> os headers <code>MCP-Protocol-Version</code>, <code>Mcp-Method</code> e <code>Mcp-Name</code> precisam bater com o corpo, senão o pedido recebe 400. <code>traceparent</code> e <code>tracestate</code> em <code>_meta</code> chegam à rota como headers, então o span dela entra no trace do agente.',
       ),
       p(
         'A step-by-step example with a doctor, patients and appointments is in <a href="/docs/recipes/mcp/">the MCP recipe</a>.',

@@ -1,5 +1,5 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { lstat, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { EXAMPLES, isExample, isTemplate, renderExample, renderTemplate, TEMPLATES } from './templates.js';
 import type { ExampleName, FileMap, TemplateName } from './templates.js';
@@ -233,6 +233,20 @@ async function prompt(options: CliOptions, io: CliIO, templateFlag: string | und
   }
 }
 
+/**
+ * Refuses a path that goes through a symbolic link below `root`: `--force` writes into the folder the user chose, and a
+ * link inside it would send the file elsewhere. The root itself is the user's choice and is not checked.
+ */
+async function assertNoLink(root: string, path: string): Promise<void> {
+  let current = root;
+  for (const part of relative(root, path).split(sep)) {
+    current = join(current, part);
+    if ((await lstat(current).catch(() => undefined))?.isSymbolicLink() === true) {
+      throw new CliError(`"${relative(root, current)}" is a symbolic link; create-tupik does not write through it`);
+    }
+  }
+}
+
 async function isEmptyDir(path: string): Promise<boolean> {
   try {
     return (await readdir(path)).length === 0;
@@ -329,6 +343,8 @@ export async function run(argv: readonly string[], io: CliIO): Promise<number> {
 
     const name = toPackageName(target);
     const files = scaffoldFiles(example, template, from, theme, name);
+    // Every path is checked before the first write, so a refused folder is left as it was.
+    for (const file of Object.keys(files)) await assertNoLink(target, join(target, file));
     for (const [file, contents] of Object.entries(files)) {
       const path = join(target, file);
       await mkdir(dirname(path), { recursive: true });

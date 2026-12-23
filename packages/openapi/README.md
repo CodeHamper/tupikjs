@@ -1,6 +1,6 @@
 # @tupik/openapi
 
-OpenAPI 3.1 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog),
+OpenAPI 3.1 and 3.2 generator for **Tupik** apps, built from the route metadata (`access`, data classes, error catalog),
 plus the `tupik` CLI: security audit, personal data map (LGPD/GDPR) and contract snapshot/breaking-change check.
 
 Documentation: [tupik.org/docs/openapi](https://tupik.org/docs/openapi/)
@@ -38,6 +38,28 @@ What the document gets from each route's metadata:
   A `secret` field loses its `default`, `examples` and `example` values, so a sample secret never reaches the document.
 - `application/problem+json` responses for the route's `errors` and its access denials (401/403/404), with a
   `code` enum per status.
+
+### OpenAPI 3.2 and event streams
+
+The document is 3.1.0 unless `openapiVersion: '3.2.0'` asks for the newer version. Tools read every 3.2 patch release the
+same way, so `3.2.0` is also right for 3.2.1. The two documents differ only for routes that answer Server-Sent Events:
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { generateOpenApiDocument } from '@tupik/openapi';
+import * as s from '@tupik/schema/builders';
+
+const Message = s.object({ text: s.string() });
+const app = createApp().register(createModule('/events').get('/', { access: 'public', handler: () => new Response('data: {"text":"hi"}\n\n') }));
+
+const doc = generateOpenApiDocument(app, {
+  openapiVersion: '3.2.0',
+  eventStream: (route) => (route.path === '/events' ? Message : undefined), // the JSON in `data` of each event
+});
+```
+
+In 3.2 the 200 response has an `itemSchema` that describes each event, data classes included. In 3.1, which has no field for
+it, the response says `text/event-stream` with text.
 
 ### CLI
 
@@ -122,7 +144,7 @@ and SARIF puts it in the suppression justification.
 `tupik-contract snapshot|check` stays as a standalone bin. Snapshots (version 2) record routes, methods, declared
 statuses, request schema presence, the access kind, auth level, data classes and declared error codes. When a schema exposes a JSON Schema
 they also record, per slot (`body`, `query`, `params`, `headers`, `response.<status>`), the property paths, the required
-paths and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
+paths, the JSON types and the enum values, nested objects, array items and local `$ref`s included. The diff classifies each direction:
 
 | Change | Request slot | Response slot |
 | --- | --- | --- |
@@ -130,6 +152,8 @@ paths and the enum values, nested objects, array items and local `$ref`s include
 | required field removed | compatible | warning |
 | field removed | compatible | breaking |
 | field added | compatible | compatible |
+| type no longer accepted / possible (`string` to `integer`, `number` to `integer`) | breaking | breaking when another type takes its place, else compatible |
+| type added (a field that can now be `null`) | compatible | warning |
 | enum value removed | breaking | compatible |
 | enum value added | compatible | warning |
 | enum constraint added / removed | breaking / compatible | compatible / warning |
@@ -143,7 +167,7 @@ The 401, 403 and 404 that come from `access` are not listed: a change there show
 Breaking or not is a question about clients, and opening a route breaks no client: `owner` to `'public'` is a warning
 and a removed data class is compatible. The same comparison is therefore read a second time, for security. `check`
 prints a `WEAKENED` line for each protection the baseline had and the app lost, and `--fail-on-weakening` turns them
-into exit `1`:
+into exit `1`. With `--format json` it prints one object, `{ version, status, changes, weakenings }`, for a script to read:
 
 ```
 WARNING access-changed GET /notes/:id (owner/required -> public/none)
@@ -198,7 +222,7 @@ principal id (or `subjectId: (ctx) => ...`), and `tupik data-map` lists them.
 
 | Export | Purpose |
 | --- | --- |
-| `generateOpenApiDocument(app, { info?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 document from routes and their metadata |
+| `generateOpenApiDocument(app, { info?, openapiVersion?, eventStream?, schemaConverter?, securitySchemes?, securityScheme? })` | OpenAPI 3.1 or 3.2 document from routes and their metadata |
 | `snapshotContract(app)` / `diffContracts(a, b)` / `hasBreakingChanges` / `formatContractChanges` | Contract diffing |
 | `detectWeakenings(a, b)` / `formatWeakenings` / `hasWeakenings(report)` | Protections the first snapshot had and the second lost |
 | `auditApp(app, options)` / `formatAuditText` / `auditToSarif` / `shouldFail` | Security audit |

@@ -11,7 +11,7 @@ import type { SchemaConverter } from './schema-json.js';
  * exists for `body`/`query`/`params`/`headers`. Routes with metadata
  * (`CompiledRoute.meta`) also record their access kind, auth level, data
  * classes and declared errors. When a schema exposes a JSON Schema, its property paths, required
- * fields and enum values are recorded per slot (`schemas`, version 2), for the
+ * fields, types and enum values are recorded per slot (`schemas`, version 2), for the
  * request slots and for each declared response status. The TypeScript types
  * behind a Standard Schema (`~standard.types`) are erased at runtime, so shape
  * changes that no JSON Schema describes are NOT detected: use typecheck/tests for those.
@@ -39,6 +39,11 @@ export interface ContractSchemaFacts {
   required: string[];
   /** Enum values per path: each value as JSON (`"a"`, `1`), sorted. */
   enums: Record<string, string[]>;
+  /**
+   * JSON types per path, sorted (`['null', 'string']`); the empty path is the slot itself. A path that accepts any type,
+   * or whose type cannot be read, has no entry. Absent in baselines written before types were recorded.
+   */
+  types?: Record<string, string[]>;
 }
 
 export interface ContractRequestFlags {
@@ -107,7 +112,8 @@ export type ContractChangeKind =
   | 'enum-added'
   | 'enum-removed'
   | 'enum-value-added'
-  | 'enum-value-removed';
+  | 'enum-value-removed'
+  | 'type-changed';
 
 /** `warning`: not a removal, but clients may need to handle it (e.g. a new 4xx/5xx). */
 export type ContractChangeSeverity = 'breaking' | 'warning' | 'compatible';
@@ -168,6 +174,7 @@ const SEVERITY: Readonly<Record<ContractChangeKind, ContractChangeSeverity>> = {
   'enum-removed': 'compatible',
   'enum-value-added': 'compatible',
   'enum-value-removed': 'breaking',
+  'type-changed': 'breaking',
 };
 
 const AUTH_RANK: Readonly<Record<AuthLevel, number>> = { none: 0, optional: 1, required: 2 };
@@ -214,8 +221,39 @@ function arrayOf(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
+function jsonTypeOf(value: unknown): string {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value === 'number' && Number.isInteger(value) ? 'integer' : typeof value;
+}
+
+/** Reads the JSON types a node of `root` accepts; `undefined` when it accepts any type or cannot be read. */
+function typeReader(root: Record<string, unknown>): (node: Record<string, unknown>) => ReadonlySet<string> | undefined {
+  let steps = 0;
+  const read = (node: Record<string, unknown>, refs: readonly string[]): ReadonlySet<string> | undefined => {
+    if (steps++ > MAX_FACT_STEPS) return undefined;
+    const ref = node['$ref'];
+    if (typeof ref === 'string') {
+      const target = refs.includes(ref) ? undefined : pointerTarget(root, ref);
+      return target === undefined ? undefined : read(target, [...refs, ref]);
+    }
+    const type = node['type'];
+    if (typeof type === 'string') return new Set([type]);
+    if (isStringList(type)) return new Set(type as string[]);
+    if ('const' in node) return new Set([jsonTypeOf(node['const'])]);
+    if (Array.isArray(node['enum'])) return new Set(node['enum'].map(jsonTypeOf));
+    for (const key of ['anyOf', 'oneOf'] as const) {
+      const branches = arrayOf(node[key]).map((branch) => read(branch, refs));
+      if (branches.length > 0) return branches.every((types) => types !== undefined) ? new Set(branches.flatMap((types) => [...types])) : undefined;
+    }
+    // Every `allOf` branch holds, so one that states a type is enough.
+    return arrayOf(node['allOf']).map((branch) => read(branch, refs)).find((types) => types !== undefined);
+  };
+  return (node) => read(node, []);
+}
+
 /**
- * Fields, required paths and enum values of a JSON Schema. Local `$ref`s are
+ * Fields, required paths, enum values and types of a JSON Schema. Local `$ref`s are
  * followed; a `$ref` already on the current branch is not expanded again, and a
  * total step budget keeps very large schemas bounded (the budget is deterministic).
  */
@@ -223,7 +261,17 @@ export function schemaFacts(root: Record<string, unknown>): ContractSchemaFacts 
   const fields = new Set<string>();
   const required = new Set<string>();
   const enums = new Map<string, Set<string>>();
+  // `undefined`: one of the schemas of the path accepts any type.
+  const types = new Map<string, Set<string> | undefined>();
+  const typesOf = typeReader(root);
   let steps = 0;
+
+  /** Types of a slot, field or array item. A field of several union branches has the types of all of them. */
+  const addTypes = (node: Record<string, unknown>, path: string): void => {
+    const found = typesOf(node);
+    const known = types.has(path) ? types.get(path) : new Set<string>();
+    types.set(path, found === undefined || known === undefined ? undefined : new Set([...known, ...found]));
+  };
 
   const visit = (node: Record<string, unknown>, prefix: string, optional: boolean, refs: readonly string[]): void => {
     if (steps++ > MAX_FACT_STEPS) return;
@@ -243,7 +291,10 @@ export function schemaFacts(root: Record<string, unknown>): ContractSchemaFacts 
       for (const branch of arrayOf(node[key])) visit(branch, prefix, true, refs);
     }
     const items = node['items'];
-    if (isRecord(items)) visit(items, `${prefix}[]`, optional, refs);
+    if (isRecord(items)) {
+      addTypes(items, `${prefix}[]`);
+      visit(items, `${prefix}[]`, optional, refs);
+    }
     // `required` may name a property another allOf branch declares, so each name is a field too.
     const names = Array.isArray(node['required']) ? node['required'].filter(isString) : [];
     for (const name of names) {
@@ -256,14 +307,23 @@ export function schemaFacts(root: Record<string, unknown>): ContractSchemaFacts 
     for (const [name, child] of Object.entries(properties)) {
       const path = prefix === '' ? name : `${prefix}.${name}`;
       fields.add(path);
-      if (isRecord(child)) visit(child, path, optional, refs);
+      if (isRecord(child)) {
+        addTypes(child, path);
+        visit(child, path, optional, refs);
+      }
     }
   };
+  addTypes(root, '');
   visit(root, '', false, []);
 
   const sortedEnums: Record<string, string[]> = {};
   for (const path of [...enums.keys()].sort()) sortedEnums[path] = [...(enums.get(path) ?? [])].sort();
-  return { fields: [...fields].sort(), required: [...required].sort(), enums: sortedEnums };
+  const sortedTypes: Record<string, string[]> = {};
+  for (const path of [...types.keys()].sort()) {
+    const found = types.get(path);
+    if (found !== undefined && found.size > 0) sortedTypes[path] = [...found].sort();
+  }
+  return { fields: [...fields].sort(), required: [...required].sort(), enums: sortedEnums, types: sortedTypes };
 }
 
 /** Facts of every slot of `schema` that exposes a JSON Schema; `undefined` when none does. */
@@ -398,6 +458,7 @@ const KIND_ORDER: readonly ContractChangeKind[] = [
   'required-field-removed',
   'field-removed',
   'field-added',
+  'type-changed',
   'enum-value-removed',
   'enum-added',
   'enum-removed',
@@ -521,8 +582,29 @@ function diffMetaFacts(before: ContractRoute, after: ContractRoute, push: PushCh
   }
 }
 
+/** List recorded for a path; a field may be called `constructor`, which every object inherits. */
+function ownList(lists: Record<string, string[]> | undefined, path: string): string[] | undefined {
+  return lists !== undefined && Object.hasOwn(lists, path) ? lists[path] : undefined;
+}
+
 /**
- * Fields, required paths and enum values per slot. Request side: a new required
+ * Severity of a change of JSON types, or `undefined` when the two accept the same values. A caller breaks when a type it
+ * sends is refused. A reader breaks when none of what it reads is left, and gets a warning for a type it never saw
+ * (a field that became nullable), as for a new enum value. `number` covers `integer`.
+ */
+function typeChange(was: readonly string[], now: readonly string[], response: boolean): ContractChangeSeverity | undefined {
+  const missing = (from: readonly string[], to: readonly string[]): string[] => from.filter((type) => !to.includes(type) && !(type === 'integer' && to.includes('number')));
+  const lost = missing(was, now);
+  const gained = missing(now, was);
+  if (lost.length === 0 && gained.length === 0) return undefined;
+  if (!response) return lost.length > 0 ? 'breaking' : 'compatible';
+  if (gained.length === 0) return 'compatible';
+  // An `integer` that became `number` is still a number to the reader.
+  return lost.length > 0 ? 'breaking' : 'warning';
+}
+
+/**
+ * Fields, required paths, types and enum values per slot. Request side: a new required
  * field and a removed enum value break callers; a removed field is compatible.
  * Response side: a removed field breaks readers, a new enum value and a field that
  * stops being guaranteed are warnings. Slots missing on either side are not compared.
@@ -547,10 +629,16 @@ function diffSchemas(before: ContractRoute, after: ContractRoute, push: PushChan
       (field) => push('required-field-added', method, path, at(field), response ? 'compatible' : 'breaking'),
       (field) => push('required-field-removed', method, path, at(field), response ? 'warning' : 'compatible'),
     );
+    for (const [name, nowTypes] of Object.entries(now.types ?? {})) {
+      const wasTypes = ownList(was.types, name);
+      const severity = wasTypes === undefined ? undefined : typeChange(wasTypes, nowTypes, response);
+      if (wasTypes === undefined || severity === undefined) continue;
+      push('type-changed', method, path, `${name === '' ? slot : at(name)}: ${wasTypes.join('|')} -> ${nowTypes.join('|')}`, severity);
+    }
     const names = [...new Set([...Object.keys(was.enums), ...Object.keys(now.enums)])].sort();
     for (const name of names) {
-      const wasValues = was.enums[name];
-      const nowValues = now.enums[name];
+      const wasValues = ownList(was.enums, name);
+      const nowValues = ownList(now.enums, name);
       if (wasValues === undefined && nowValues !== undefined) push('enum-added', method, path, at(name), response ? 'compatible' : 'breaking');
       else if (wasValues !== undefined && nowValues === undefined) push('enum-removed', method, path, at(name), response ? 'warning' : 'compatible');
       else if (wasValues !== undefined && nowValues !== undefined) {
@@ -582,20 +670,29 @@ export function formatContractChanges(changes: readonly ContractChange[]): strin
 function isSchemaFacts(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const enums = value['enums'];
+  const types = value['types'];
   return isStringList(value['fields']) && isStringList(value['required'])
-    && isRecord(enums) && Object.values(enums).every(isStringList);
+    && isRecord(enums) && Object.values(enums).every(isStringList)
+    && (types === undefined || (isRecord(types) && Object.values(types).every(isStringList)));
 }
 
 function isSchemas(value: unknown): boolean {
   return value === undefined || (isRecord(value) && Object.values(value).every(isSchemaFacts));
 }
 
+function copyLists(lists: Record<string, string[]>): Record<string, string[]> {
+  return Object.fromEntries(Object.entries(lists).map(([path, values]) => [path, [...values]]));
+}
+
 function copySchemas(schemas: Record<string, ContractSchemaFacts>): Record<string, ContractSchemaFacts> {
   const copy: Record<string, ContractSchemaFacts> = {};
   for (const [slot, facts] of Object.entries(schemas)) {
-    const enums: Record<string, string[]> = {};
-    for (const [path, values] of Object.entries(facts.enums)) enums[path] = [...values];
-    copy[slot] = { fields: [...facts.fields], required: [...facts.required], enums };
+    copy[slot] = {
+      fields: [...facts.fields],
+      required: [...facts.required],
+      enums: copyLists(facts.enums),
+      ...(facts.types === undefined ? {} : { types: copyLists(facts.types) }),
+    };
   }
   return copy;
 }
@@ -654,7 +751,7 @@ export function parseContractSnapshot(value: unknown): ContractSnapshot {
       responses: [...r.responses],
     };
     if (r.schemas !== undefined) route.schemas = copySchemas(r.schemas);
-    if (r.fields !== undefined) route.fields = Object.fromEntries(Object.entries(r.fields).map(([slot, paths]) => [slot, [...paths]]));
+    if (r.fields !== undefined) route.fields = copyLists(r.fields);
     for (const fact of OPTIONAL_FACTS) {
       const value = r[fact];
       // Copies keep the parsed snapshot independent of the input JSON.

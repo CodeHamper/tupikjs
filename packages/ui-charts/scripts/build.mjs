@@ -79,6 +79,8 @@ export function buildCharts() {
   const js = bundleCharts();
   const css = `/*! @tupik/ui-charts ${pkg.version} | MIT */\n` + readFileSync(join(root, 'src', 'charts.css'), 'utf8');
   const min = minify(css);
+  // Tipo das entradas de CSS: o TypeScript 6+ recusa `import '@tupik/ui-charts/css'` de um arquivo sem tipos (TS2882).
+  writeFileSync(join(dist, 'css.d.ts'), 'export {};\n');
   writeFileSync(join(dist, 'charts.js'), js);
   writeFileSync(join(dist, 'charts.css'), css);
   writeFileSync(join(dist, 'charts.min.css'), min);

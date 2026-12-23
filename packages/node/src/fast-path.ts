@@ -131,30 +131,29 @@ export function toHeaders(raw: IncomingHttpHeaders): Headers {
 /** Whole stream as bytes; `null` (stream cancelled) as soon as it grows past `limit`. */
 async function readAll(stream: ReadableStream<Uint8Array>, limit = Infinity): Promise<Uint8Array | null> {
   const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
+  // Copied into one buffer that grows up to `limit`: keeping each chunk costs an object per transfer chunk.
+  let bytes = new Uint8Array(0);
   let total = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      total += value.byteLength;
+      total += value.length;
       if (total > limit) {
         reader.cancel().catch(() => undefined);
         return null;
       }
-      chunks.push(value);
+      if (total > bytes.length) {
+        const grown = new Uint8Array(Math.min(limit, bytes.length * 2 + value.length));
+        grown.set(bytes);
+        bytes = grown;
+      }
+      bytes.set(value, total - value.length);
     }
   } finally {
     reader.releaseLock();
   }
-  if (chunks.length === 1 && chunks[0] !== undefined) return chunks[0];
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
+  return bytes.subarray(0, total);
 }
 
 /**

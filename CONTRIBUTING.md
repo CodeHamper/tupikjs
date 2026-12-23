@@ -32,6 +32,13 @@ Run before opening a pull request; CI runs the same commands.
 | `pnpm bench:ci` | the router did not regress |
 | `pnpm llms:check` | `llms.txt` and `llms-full.txt` match their sources |
 | `pnpm test:llms` | the generator of `llms.txt` and `llms-full.txt` |
+| `node scripts/typecheck-native.mjs <tsc>` | the packages compile the same with TypeScript 7 (the header of the script says how to install it) |
+
+Not run by CI:
+
+| Command | Checks |
+| --- | --- |
+| `pnpm --filter @tupik/core test:mutation` | the router tests notice a changed router (mutation score, floor 90%; about 5 minutes, installs the tool in `packages/core/.mutation`) |
 
 Filter to one package while working: `pnpm --filter @tupik/core test`.
 

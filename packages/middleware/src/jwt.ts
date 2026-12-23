@@ -90,6 +90,8 @@ export function base64UrlDecode(input: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  // The unused bits of the last character must be zero: another spelling of the same bytes is not a signature we issued.
+  if (base64UrlEncode(bytes) !== input) throw new TypeError('Invalid base64url');
   return bytes;
 }
 
