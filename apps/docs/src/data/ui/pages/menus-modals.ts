@@ -500,7 +500,7 @@ const page: UiDocPage = {
             On a wide screen it stays at the bottom, centered, up to 40rem (\`--modal-w\`). There is no drag gesture: people close it with the button, Escape or a click outside.
             `,
             `
-            \`sheet\` faz o modal subir da borda de baixo, ao alcance do polegar. A estrutura é a mesma; quando o conteúdo é longo, o \`.modal-body\` rola e o título e as ações ficam à vista. \`--sheet-h\` define a altura máxima (85dvh por padrão).
+            \`sheet\` faz o modal subir da borda de baixo, ao alcance do polegar. A estrutura é a mesma; quando o conteúdo é longo, o \`.modal-body\` rola e o título e as ações ficam visíveis. \`--sheet-h\` define a altura máxima (85dvh por padrão).
 
             Em tela larga ela fica embaixo, centralizada, até 40rem (\`--modal-w\`). Não há gesto de arrastar: fecha-se com o botão, com Esc ou com um clique fora.
             `,
@@ -567,7 +567,7 @@ const page: UiDocPage = {
             | Situação | Use |
             | --- | --- |
             | Confirmar ou cancelar uma ação em uma frase | Modal \`modal-sm\` |
-            | Formulário curto (até 4 campos) que não muda de contexto | Modal |
+            | Formulário curto (até 4 campos) que mantém o contexto | Modal |
             | Ver ou editar detalhes de um item sem sair da lista | Painel lateral |
             | Filtros e escolhas curtas no celular | Folha inferior |
             | Fluxo longo, com várias etapas ou conteúdo que precisa de link próprio | Página |

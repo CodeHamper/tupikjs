@@ -18,7 +18,7 @@ const fields: readonly SpecialField[] = [
     title: l('One-time code', 'Código de uso único'),
     text: l(
       'Use `.otp` with `data-otp` for a code sent by SMS or e-mail. It is one real input, so paste and the phone\'s SMS autofill work; the script draws the slots. `inputmode="numeric"` and `autocomplete="one-time-code"` are required. When the last digit is typed or pasted, the field fires `tk:otp-complete`.',
-      'Use `.otp` com `data-otp` para um código enviado por SMS ou e-mail. É um único input real, então colar e o preenchimento por SMS do celular funcionam; o script desenha as casas. `inputmode="numeric"` e `autocomplete="one-time-code"` são obrigatórios. Quando o último dígito é digitado ou colado, o campo dispara `tk:otp-complete`.',
+      'Use `.otp` com `data-otp` para um código enviado por SMS ou e-mail. É um único input real, então colar e o preenchimento por SMS do celular funcionam; o script desenha os espaços do código. `inputmode="numeric"` e `autocomplete="one-time-code"` são obrigatórios. Quando o último dígito é digitado ou colado, o campo dispara `tk:otp-complete`.',
     ),
     html: l(
       `
@@ -44,7 +44,7 @@ const fields: readonly SpecialField[] = [
     title: l('Number stepper', 'Número com botões'),
     text: l(
       'Use `.stepper` with `data-stepper` for a quantity: a field with minus and plus buttons on each side. The buttons respect `min`, `max` and `step`; at a limit the button gets `aria-disabled`. Use `step="any"` for decimals: the buttons then move by 1. Keep `type="number"` on the input.',
-      'Use `.stepper` com `data-stepper` para uma quantidade: um campo com botões de menos e mais de cada lado. Os botões respeitam `min`, `max` e `step`; no limite o botão recebe `aria-disabled`. Use `step="any"` para decimais: aí os botões andam de 1 em 1. Mantenha `type="number"` no input.',
+      'Use `.stepper` com `data-stepper` para uma quantidade: um campo com botões de menos e mais de cada lado. Os botões respeitam `min`, `max` e `step`; no limite o botão recebe `aria-disabled`. Use `step="any"` para decimais: nesse caso, os botões avançam de 1 em 1. Mantenha `type="number"` no input.',
     ),
     html: l(
       `
@@ -75,8 +75,8 @@ const fields: readonly SpecialField[] = [
     id: 'range-dual',
     title: l('Dual range', 'Faixa dupla'),
     text: l(
-      'Use `.range-dual` with `data-range-dual` for a range with two handles, such as a minimum and a maximum price. Each input has its own label. The handles never cross, and each `<output for>` shows its value. `--from` and `--to` set the start and end of the filled track in the first render; the script keeps them in step.',
-      'Use `.range-dual` com `data-range-dual` para uma faixa com duas alças, como preço mínimo e máximo. Cada input tem o próprio rótulo. As alças nunca se cruzam, e cada `<output for>` mostra o seu valor. `--from` e `--to` definem o início e o fim da faixa preenchida na primeira renderização; o script os mantém em dia.',
+      'Use `.range-dual` with `data-range-dual` for a range with two handles, such as a minimum and a maximum price. Each input has its own label. The handles never cross, and each `<output for>` shows its value. `--from` and `--to` set the start and end of the filled track on first render; the script keeps them up to date.',
+      'Use `.range-dual` com `data-range-dual` para uma faixa com duas alças, como preço mínimo e máximo. Cada input tem o próprio rótulo. As alças nunca se cruzam, e cada `<output for>` mostra o seu valor. `--from` e `--to` definem o início e o fim da faixa preenchida na primeira exibição; o script os mantém atualizados.',
     ),
     html: l(
       `
@@ -107,8 +107,8 @@ const fields: readonly SpecialField[] = [
     id: 'password',
     title: l('Password with show and hide', 'Senha com mostrar e ocultar'),
     text: l(
-      'Use `.password` around a password input. The button toggles the type between password and text and keeps `aria-pressed` in step; its label does not change, because `aria-pressed` already says whether the password is visible, so write an `aria-label` that names the action ("Show password"). The button is `type="button"`, so it never submits the form.',
-      'Use `.password` em volta de um input de senha. O botão alterna o tipo entre senha e texto e mantém o `aria-pressed` em dia; o rótulo dele não muda, porque o `aria-pressed` já diz se a senha está visível, então escreva um `aria-label` com o nome da ação ("Mostrar senha"). O botão é `type="button"`, então nunca envia o formulário.',
+      'Use `.password` around a password input. The button toggles the type between password and text and keeps `aria-pressed` up to date. Its label does not change, because `aria-pressed` already says whether the password is visible. Write an `aria-label` that names the action ("Show password"). The button is `type="button"`, so it never submits the form.',
+      'Use `.password` em volta de um input de senha. O botão alterna o tipo entre senha e texto e mantém o `aria-pressed` atualizado; o rótulo dele não muda, porque o `aria-pressed` já informa se a senha está visível. Escreva um `aria-label` com o nome da ação ("Mostrar senha"). O botão é `type="button"`, então nunca envia o formulário.',
     ),
     html: l(
       `
@@ -310,12 +310,12 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            The fields on this page are part of \`@tupik/ui\`, the same stylesheet as the rest of the components. Each one is a native control first, so it works with JavaScript off: a button, a radio group, a file input. \`ui.js\` adds the comfort (drawn slots, the toggle, the list of files).
+            The fields on this page are part of \`@tupik/ui\`, the same stylesheet as the rest of the components. Each one is a native control first, so it works with JavaScript off: a button, a radio group, a file input. \`ui.js\` adds the extras (the drawn code slots, the toggle, the list of files).
 
             Every field here has a visible label, buttons with \`type="button"\`, and the same markup in English and Portuguese. Fields added to the page later (a single page app, htmx, islands) are set up on first focus, touch or drag. To set them all up at once, dispatch \`tk:init\` on the document; running it twice is safe.
             `,
             `
-            Os campos desta página fazem parte do \`@tupik/ui\`, a mesma folha de estilo dos demais componentes. Cada um é um controle nativo antes de tudo, então funciona com JavaScript desligado: um botão, um grupo de rádios, um input de arquivo. O \`ui.js\` acrescenta o conforto (casas desenhadas, o botão de mostrar, a lista de arquivos).
+            Os campos desta página fazem parte do \`@tupik/ui\`, a mesma folha de estilo dos demais componentes. Cada um é um controle nativo antes de tudo, então funciona com JavaScript desligado: um botão, um grupo de rádios, um input de arquivo. O \`ui.js\` acrescenta o resto (os espaços do código, o botão de mostrar, a lista de arquivos).
 
             Todo campo aqui tem rótulo visível, botões com \`type="button"\` e o mesmo markup em inglês e português. Campos adicionados à página depois (um app de página única, htmx, ilhas) são preparados no primeiro foco, toque ou arrasto. Para preparar todos de uma vez, dispare \`tk:init\` no documento; rodar duas vezes é seguro.
             `,
@@ -342,7 +342,7 @@ const page: UiDocPage = {
             | \`tk:init\` | none | Dispatch it to set up every field on the page now. |
             `,
             `
-            Todos os eventos sobem pelo DOM, então um único listener em \`document\` pega todos.
+            Todos os eventos sobem pelo DOM, então um único listener em \`document\` captura todos.
 
             | Evento | Detalhe | Disparado quando |
             | --- | --- | --- |
@@ -379,15 +379,15 @@ document.addEventListener('tk:files-rejected', (event) => {
             - The stars are radio buttons with a \`legend\`, so the keyboard arrows choose one. The score for display is read from \`aria-label\`, in words, not from the stars.
             - The progress ring is a \`progressbar\` with \`aria-valuenow\`. Put the number in the text too, as the example does.
             - The drop area is a label around a real file input: it takes focus with Tab, and it shows a focus ring when focused.
-            - The password button says what it does: "Show password" when hidden, "Hide password" when shown. The script keeps \`aria-pressed\` in step.
+            - The password button says what it does: "Show password" when hidden, "Hide password" when shown. The script keeps \`aria-pressed\` up to date.
             - Errors have text: "Use up to 5 topics", not only a red border. Link the message with \`aria-describedby\`.
             `,
             `
             - Dê a cada controle um rótulo visível. O código de uso único, o número com botões e o campo de tags mantêm o \`label\` com \`for\` e \`id\`; a faixa e o input de arquivo recebem \`aria-label\` quando o texto visível não basta.
             - As estrelas são botões de rádio com \`legend\`, então as setas do teclado escolhem uma. A nota de exibição é lida do \`aria-label\`, por extenso, e não das estrelas.
             - O anel de progresso é um \`progressbar\` com \`aria-valuenow\`. Coloque o número no texto também, como no exemplo.
-            - A área de soltar é um label em volta de um input de arquivo real: ela recebe foco com Tab e mostra o anel de foco quando focada.
-            - O botão de senha diz o que faz: "Mostrar senha" quando oculta, "Ocultar senha" quando visível. O script mantém o \`aria-pressed\` em dia.
+            - A área de soltar é um label em volta de um input de arquivo real: ela recebe foco com Tab e mostra o anel de foco quando recebe foco.
+            - O botão de senha diz o que faz: "Mostrar senha" quando oculta, "Ocultar senha" quando visível. O script mantém o \`aria-pressed\` atualizado.
             - Erros têm texto: "Use até 5 assuntos", não só uma borda vermelha. Ligue a mensagem com \`aria-describedby\`.
             `,
           ),

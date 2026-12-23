@@ -75,7 +75,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`badge-solid` (solid fill) and `badge-outline` (outline only) change the weight; `badge-square` removes the full rounding; `badge-lg` makes it bigger. `badge-dot` adds a dot before the text, useful in tables. The dot is decorative: the text still says the state.',
-            '`badge-solid` (cor cheia) e `badge-outline` (só contorno) mudam o peso; `badge-square` tira o arredondamento total; `badge-lg` aumenta. `badge-dot` acrescenta uma bolinha antes do texto, útil em tabelas. A bolinha é decorativa: o texto continua dizendo o estado.',
+            '`badge-solid` (preenchimento sólido) e `badge-outline` (só contorno) mudam o peso; `badge-square` tira o arredondamento completo; `badge-lg` deixa o selo maior. `badge-dot` acrescenta uma bolinha antes do texto, útil em tabelas. A bolinha é decorativa: o texto continua dizendo o estado.',
           ),
         },
         {
@@ -109,7 +109,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.indicator` wraps an icon and `.indicator-count` shows the number in the corner. The button holding the indicator needs an `aria-label` with the number spelled out, because the visual counter is not enough for screen readers.',
-            '`.indicator` envolve um ícone e `.indicator-count` mostra a quantidade no canto. O botão que contém o indicador precisa de `aria-label` com o número por extenso, porque o contador visual não é suficiente para leitor de tela.',
+            '`.indicator` envolve um ícone e `.indicator-count` mostra a quantidade no canto. O botão que contém o indicador precisa de `aria-label` com o número por extenso, porque o contador visual não basta para leitores de tela.',
           ),
         },
         {
@@ -295,7 +295,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.banner` is a full-width dark strip for site-wide notices: maintenance, a promotion, news. It sits before the `navbar`. Use at most one per page, with a single link action.',
-            '`.banner` é uma faixa escura de largura total para avisos de todo o site: manutenção, promoção, novidade. Fica antes do `navbar`. Use no máximo um por página, com uma única ação em link.',
+            '`.banner` é uma faixa escura de largura total para avisos de todo o site: manutenção, promoção, novidade. Fica antes do `navbar`. Use no máximo um por página, com um só link como ação.',
           ),
         },
         {
@@ -337,9 +337,9 @@ const page: UiDocPage = {
             The preview below shows the toast on its own, just to see the look. On your page, it sits inside the region:
             `,
             `
-            Uma \`.toast\` confirma uma ação rápida que já terminou: "Cobrança criada", "Alterações salvas". Some sozinho; não use para erro que exige ação.
+            Uma \`.toast\` confirma uma ação rápida que já terminou: "Cobrança criada", "Alterações salvas". Desaparece sozinho; não use para erro que exige ação.
 
-            Os toasts moram dentro de uma \`.toast-region\`, uma região fixa no canto inferior direito da tela. Ela leva \`aria-live="polite"\` para que leitores de tela anunciem o que entrar. Sua aplicação injeta o toast na região e remove depois de alguns segundos; com \`data-dismiss\` no botão \`.close\` a pessoa também pode fechar antes.
+            Os toasts ficam dentro de uma \`.toast-region\`, uma região fixa no canto inferior direito da tela. Ela leva \`aria-live="polite"\` para que leitores de tela anunciem cada novo toast. Sua aplicação injeta o toast na região e remove depois de alguns segundos; com \`data-dismiss\` no botão \`.close\` a pessoa também pode fechar antes.
 
             A prévia abaixo mostra o toast solto, só para ver o visual. Na sua página, ele fica dentro da região:
             `,
@@ -408,7 +408,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`data-tooltip="text"` shows a short tip on hover or focus, with CSS only. It appears above by default; `data-tooltip-pos="bottom"` places it below (use near the top of the screen).\n\nA tip complements and never replaces: an icon-only button still needs an `aria-label`. Do not put essential information or links inside tips; they do not show on touch screens.',
-            '`data-tooltip="texto"` mostra uma dica curta ao passar o mouse ou focar o elemento, só com CSS. Por padrão aparece acima; `data-tooltip-pos="bottom"` coloca abaixo (use perto do topo da tela).\n\nA dica complementa, nunca substitui: botão só de ícone ainda precisa de `aria-label`. Não coloque informação essencial ou links dentro de dicas; elas não aparecem no toque do celular.',
+            '`data-tooltip="texto"` mostra uma dica curta ao passar o mouse ou focar o elemento, só com CSS. Por padrão aparece acima; `data-tooltip-pos="bottom"` coloca abaixo (use perto do topo da tela).\n\nA dica complementa, nunca substitui: botão só de ícone ainda precisa de `aria-label`. Não coloque informação essencial ou links dentro de dicas; elas não aparecem em telas de toque.',
           ),
         },
         {
@@ -457,7 +457,7 @@ const page: UiDocPage = {
             - Cores têm um só significado: verde para sucesso, amarelo para atenção, vermelho para erro ou bloqueio, azul para informação. Não use \`badge-success\` só porque você gosta do verde.
             - Nunca comunique estado só com cor. O selo tem sempre a palavra ("Atrasado"), o alerta tem ícone e título.
             - Selo é uma ou duas palavras. Frase longa vira \`.alert\`.
-            - Alerta explica o problema e o próximo passo: "Não conseguimos cobrar o cartão. Atualize os dados para manter o plano". Evite "Erro" e "Algo deu errado" sem detalhe.
+            - Alerta explica o problema e o próximo passo: "Não conseguimos cobrar o cartão. Atualize os dados para manter o plano." Evite "Erro" e "Algo deu errado" sem detalhe.
             - Tom das mensagens: direto, sem culpar a pessoa e sem exclamações. "Alterações salvas", não "Sucesso!!!".
             - \`role="alert"\` só para erro que precisa ser lido na hora; o resto usa \`role="status"\`.
             - Botão \`.close\` sempre com \`aria-label\` e \`data-dismiss\`. Não permita fechar aviso crítico.

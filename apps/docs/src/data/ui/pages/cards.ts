@@ -98,7 +98,7 @@ const page: UiDocPage = {
             | \`card-spacious\` | Espaçamento interno maior (32px). Destaques e telas com poucos itens. |
             | \`card-flat\` | Sem sombra. Cartão dentro de uma área já elevada. |
             | \`card-muted\` | Fundo neutro, sem borda. Informação secundária. |
-            | \`card-elevated\` | Sombra mais forte. Um único item que precisa saltar da página. |
+            | \`card-elevated\` | Sombra mais forte. Um único item que precisa se destacar da página. |
             | \`card-inverse\` | Fundo escuro, texto claro. Chamadas e métricas de destaque. |
             | \`card-highlight\` | Borda na cor da marca. Plano recomendado, item ativo. |
             `,
@@ -198,7 +198,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.card-media` fills the top of the card at a 16:9 ratio. Change the ratio with `--ratio`: `style="--ratio: 4 / 3"`. The image always takes a descriptive `alt`, or `alt=""` when it only decorates.',
-            '`.card-media` ocupa o topo do cartão com proporção 16/9. Troque a proporção com `--ratio`: `style="--ratio: 4 / 3"`. A imagem sempre leva `alt` descritivo, ou `alt=""` quando só decora.',
+            '`.card-media` ocupa o topo do cartão com proporção 16/9. Troque a proporção com `--ratio`: `style="--ratio: 4 / 3"`. A imagem sempre leva `alt` descritivo, ou `alt=""` quando ela só decora.',
           ),
         },
         {
@@ -233,7 +233,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'When the whole card leads to another page, use `.card-interactive` on the card and `.card-link` on the **only** main link. The link stretches over the whole card, so there is a single focus target and a single thing for screen readers to announce.\n\nDo not put other buttons or links inside a clickable card: they would sit under the stretched link.',
-            'Quando o cartão inteiro leva a outra página, use `.card-interactive` no cartão e `.card-link` no **único** link principal. O link estica sobre o cartão todo, então há um só alvo de foco e de leitura em voz alta.\n\nNão coloque outros botões ou links dentro de um cartão clicável: eles ficariam por baixo do link esticado.',
+            'Quando o cartão inteiro leva a outra página, use `.card-interactive` no cartão e `.card-link` no **único** link principal. O link estica sobre o cartão todo, então há um só ponto de foco e um só texto para o leitor de tela anunciar.\n\nNão coloque outros botões ou links dentro de um cartão clicável: eles ficariam por baixo do link esticado.',
           ),
         },
         {
@@ -294,7 +294,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.icon-box` holds an icon in feature cards. Variants: `icon-box-lg` (48px), `icon-box-solid` (solid brand color) and `icon-box-neutral`. For a custom size, set `--size`. The icon inside is decorative (`aria-hidden`).',
-            '`.icon-box` abriga um ícone em cartões de recurso. Variações: `icon-box-lg` (48px), `icon-box-solid` (cor da marca cheia) e `icon-box-neutral`. Para um tamanho próprio, use `--size`. O ícone dentro é decorativo (`aria-hidden`).',
+            '`.icon-box` abriga um ícone em cartões de recursos. Variações: `icon-box-lg` (48px), `icon-box-solid` (cor da marca sólida) e `icon-box-neutral`. Para outro tamanho, defina `--size`. O ícone dentro é decorativo (`aria-hidden`).',
           ),
         },
         {
@@ -334,7 +334,7 @@ const page: UiDocPage = {
 
             Cores para iniciais: padrão (marca), \`avatar-neutral\` e \`avatar-accent\`. \`avatar-square\` troca o círculo por um quadrado arredondado (empresas e lojas).
 
-            A foto leva \`alt\` com o nome. Iniciais são texto visível, então já são lidas; se a pessoa aparecer sem nome ao lado, acrescente \`aria-label\`.
+            A foto leva \`alt\` com o nome. Iniciais são texto visível, então já são lidas; se a pessoa aparecer sem o nome ao lado, acrescente \`aria-label\`.
             `,
           ),
         },
@@ -357,8 +357,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            '`.avatar-status` is the presence dot in the corner of the avatar. It only conveys color: add text such as "Online" outside the avatar when the state matters. `.avatar-group` overlaps several avatars to show who takes part; end with a "+3" avatar for the rest.',
-            '`.avatar-status` é a bolinha de presença no canto do avatar. Ela só indica cor: acrescente texto como "Online" fora do avatar quando o estado importar. `.avatar-group` sobrepõe vários avatares para mostrar quem participa; termine com um avatar "+3" para o restante.',
+            '`.avatar-status` is the presence dot in the corner of the avatar. It only conveys color: add text such as "Online" outside the avatar when the state matters. `.avatar-group` overlaps several avatars to show who takes part. End it with a "+3" avatar for the rest.',
+            '`.avatar-status` é a bolinha de presença no canto do avatar. Ela só indica cor: acrescente texto como "Online" fora do avatar quando o estado importar. `.avatar-group` sobrepõe vários avatares para mostrar quem participa. Termine com um avatar "+3" para as demais pessoas.',
           ),
         },
         {
@@ -397,8 +397,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            '`.person` joins an avatar, `.person-name` and `.person-meta` in one row that cuts long text with an ellipsis. Use it in team lists, conversation headers and table rows.',
-            '`.person` junta avatar, `.person-name` e `.person-meta` numa linha que corta o texto longo com reticências. Use em listas de equipe, cabeçalhos de conversa e linhas de tabela.',
+            '`.person` puts an avatar, `.person-name` and `.person-meta` in one row. Long text is cut with an ellipsis. Use it in team lists, conversation headers and table rows.',
+            '`.person` junta avatar, `.person-name` e `.person-meta` numa linha. O texto longo é cortado com reticências. Use em listas de equipe, cabeçalhos de conversa e linhas de tabela.',
           ),
         },
         {
@@ -470,7 +470,7 @@ const page: UiDocPage = {
             - Um nível de superfície por área: um painel é um cartão, não um cartão dentro de outro cartão dentro da página.
             - Em grades, todos os cartões da linha têm o mesmo modificador. Só um \`card-highlight\` por grupo.
             - Cartão clicável tem um único \`.card-link\` e nenhum outro controle dentro.
-            - O título do cartão é um título real (\`h2\`, \`h3\`), na hierarquia da página.
+            - O título do cartão usa um título real (\`h2\`, \`h3\`), na hierarquia certa da página.
             - Botão de ação principal fica no \`.card-footer\`, à direita, e é um só.
             - Não force largura nem cor do cartão com utilitários (\`bg-*\`, \`w-*\`). Limite a largura no wrapper (\`max-w-md\`) ou na grade.
             - Avatar de foto sempre tem \`alt\` com o nome; avatar de iniciais usa no máximo duas letras.

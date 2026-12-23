@@ -26,7 +26,7 @@ const page: UiDocPage = {
   title: l('Customize', 'Personalizar'),
   description: l(
     'Change the brand, radius, density and font with a few variables, or build your own copy from the config.',
-    'Troque marca, raio, densidade e fonte com algumas variáveis, ou gere um build próprio a partir do config.',
+    'Troque marca, raio, densidade e fonte com algumas variáveis, ou gere um build próprio a partir do arquivo de config.',
   ),
   sections: [
     {
@@ -50,7 +50,7 @@ const page: UiDocPage = {
             Your CSS sits outside the layers, so this rule wins without \`!important\`.
             `,
             `
-            As paletas \`brand\`, \`accent\` e \`neutral\` são calculadas em OKLCH a partir de matiz (\`-h\`, 0 a 360) e croma (\`-c\`, saturação). Mudar o matiz recolore botões, links, foco, gráficos e destaques, mantendo a mesma luminosidade em cada degrau, então o contraste não quebra.
+            As paletas \`brand\`, \`accent\` e \`neutral\` são calculadas em OKLCH a partir de matiz (\`-h\`, 0 a 360) e croma (\`-c\`, saturação). Mudar o matiz recolore botões, links, foco, gráficos e destaques, e a luminosidade de cada degrau se mantém, então o contraste é preservado.
 
             \`\`\`css
             :root {
@@ -191,7 +191,7 @@ const page: UiDocPage = {
             The config has: \`breakpoints\`, \`spacing\`, \`root\` (loose tokens), \`fontSizes\`, \`maxWidths\`, \`colors\` (palettes and lightness curves), \`brandPresets\` and \`themes\` (light and dark). Comments inside the file explain each block.
             `,
             `
-            Para mudar a escala de espaço, os pontos de quebra, os tokens de tema ou adicionar paletas, edite \`ui.config.mjs\` e gere de novo:
+            Para mudar a escala de espaço, os pontos de quebra, os tokens de tema ou adicionar paletas, edite \`ui.config.mjs\` e gere o build de novo:
 
             \`\`\`bash
             npm run build      # gera dist/ui.css, ui.min.css, ui.js e classes.txt
@@ -228,7 +228,7 @@ const page: UiDocPage = {
             \`\`\`
             `,
             `
-            Escreva na camada de componentes e use só tokens semânticos; ele vai funcionar no escuro e perder para os utilitários, como os nativos:
+            Escreva-o na camada de componentes e use só tokens semânticos. Assim ele funciona no tema escuro e perde para os utilitários, como acontece com os nativos:
 
             \`\`\`css
             @layer tk.components {

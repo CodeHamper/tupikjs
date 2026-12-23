@@ -73,7 +73,7 @@ const page: UiDocPage = {
   title: l('Icons', 'Ícones'),
   description: l(
     `${icons.length} stroke icons on a 24 grid, inline or from one sprite, with a searchable gallery.`,
-    `${icons.length} ícones de traço na grade 24, inline ou de um sprite só, com galeria pesquisável.`,
+    `${icons.length} ícones de traço numa grade de 24, inline ou a partir de um sprite, com galeria pesquisável.`,
   ),
   sections: [
     {
@@ -94,14 +94,14 @@ const page: UiDocPage = {
             Always add \`aria-hidden="true"\` when an icon sits next to text. An icon-only button needs \`aria-label\` on the button.
             `,
             `
-            Os ícones são desenhos de traço na grade 24 por 24. A classe \`icon\` define o traço, a cor (\`currentColor\`) e o tamanho, então o ícone acompanha o texto ao redor.
+            Os ícones são desenhos de traço numa grade de 24 por 24. A classe \`icon\` define o traço, a cor (\`currentColor\`) e o tamanho, então o ícone acompanha o texto ao redor.
 
             Duas formas de usar:
 
             - **Inline**: copie para a página as formas que precisar. Sem requisição, sem dependência. Bom para poucos ícones.
-            - **Sprite**: aponte o \`<use>\` para \`/ui/assets/icons.svg#i-<nome>\`. Um arquivo serve todos os ícones e o navegador guarda em cache. Bom para menus, listas e tabelas.
+            - **Sprite**: aponte o \`<use>\` para \`/ui/assets/icons.svg#i-<nome>\`. Um arquivo serve todos os ícones, e o navegador o guarda em cache. Bom para menus, listas e tabelas.
 
-            Use sempre \`aria-hidden="true"\` quando o ícone acompanha um texto. Botão só de ícone precisa de \`aria-label\` no botão.
+            Use sempre \`aria-hidden="true"\` quando o ícone acompanha um texto. Um botão só de ícone precisa de \`aria-label\`.
             `,
           ),
         },
@@ -184,7 +184,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Search by name, category or meaning (try "money" or "chat"). Click an icon to copy its sprite snippet. Names are in English and do not change between languages.',
-            'Pesquise por nome, categoria ou sentido (teste "money" ou "chat"). Clique em um ícone para copiar o trecho do sprite. Os nomes são em inglês e não mudam entre idiomas.',
+            'Pesquise por nome, categoria ou significado (teste "money" ou "chat"). Clique em um ícone para copiar o trecho do sprite. Os nomes são em inglês e não mudam entre idiomas.',
           ),
         },
         {

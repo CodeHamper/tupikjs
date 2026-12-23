@@ -27,13 +27,13 @@ Antes de escrever código:
 
 Ao escrever:
 - Use componentes (btn, card, table, stat, hero, price-card...) e primitivas de layout (container, section, stack, cluster, grid-auto, split). Utilitários só para ajuste fino.
-- Use só classes que existem em classes.txt. Não invente classes nem escreva CSS se um componente resolve.
+- Use só classes que existem em classes.txt. Não invente classes, nem escreva CSS quando um componente já resolve.
 - Cores só por tokens semânticos (text-muted, bg-surface, border-subtle, bg-primary). Nunca hex, rgb ou style de cor.
 - Uma btn-primary por área. Texto real em português, específico, sem lorem ipsum.
 - Estados: vazio, carregando, erro e foco onde houver dados ou formulário.
 - Acessível: label em todo campo, aria-label em botão de ícone, aria-current no menu, um h1.
 
-Antes de entregar, rode o checklist de https://tupik.org/ui/docs/design-patterns/ e confira em 375px e 1280px.`;
+Antes de entregar, siga o checklist de https://tupik.org/ui/docs/design-patterns/ e teste em 375px e 1280px.`;
 
 /** Bloco de código do prompt, sem indentação (o md precisa da cerca na coluna zero). */
 const fence = (body: string): string => `\`\`\`text\n${body}\n\`\`\``;
@@ -45,7 +45,7 @@ const page: UiDocPage = {
   title: l('For AI agents', 'Para agentes de IA'),
   description: l(
     'How to get an AI agent to produce good screens with Tupik UI: files to read, base prompt, rules and checklist.',
-    'Como fazer um agente de IA gerar telas boas com o Tupik UI: arquivos para ler, prompt base, regras e checklist.',
+    'Como orientar um agente de IA a gerar boas telas com o Tupik UI: arquivos para ler, prompt base, regras e checklist.',
   ),
   sections: [
     {
@@ -56,7 +56,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Agents produce generic interfaces because they start from zero and improvise classes and colors. Tupik UI gives the agent three things: **ready parts** (components and blocks), **a closed vocabulary** (the list of valid classes) and **written rules** (design patterns and a checklist). This page says where each one lives.',
-            'Agentes geram interfaces genéricas porque partem do zero e improvisam classes e cores. O Tupik UI resolve isso dando ao agente três coisas: **peças prontas** (componentes e blocos), **um vocabulário fechado** (a lista de classes válidas) e **regras escritas** (padrões de design e checklist). Esta página diz onde está cada uma.',
+            'Agentes geram interfaces genéricas porque partem do zero e improvisam classes e cores. Para isso, o Tupik UI dá ao agente três coisas: **peças prontas** (componentes e blocos), **um vocabulário fechado** (a lista de classes válidas) e **regras escritas** (padrões de design e checklist). Esta página mostra onde está cada uma.',
           ),
         },
       ],
@@ -131,7 +131,7 @@ const page: UiDocPage = {
             Para o agente seguir as regras sem você repetir o prompt:
 
             1. Copie [AGENTS.md](/ui/AGENTS.md) para a raiz do projeto, ou cole o conteúdo no \`AGENTS.md\`, \`CLAUDE.md\` ou nas regras do editor que você já usa.
-            2. Instale o pacote (\`npm install @tupik/ui\`). A lista de classes fica em \`node_modules/@tupik/ui/dist/classes.txt\` e as regras em \`node_modules/@tupik/ui/AGENTS.md\`, disponíveis sem rede.
+            2. Instale o pacote (\`npm install @tupik/ui\`). A lista de classes fica em \`node_modules/@tupik/ui/dist/classes.txt\` e as regras em \`node_modules/@tupik/ui/AGENTS.md\`, disponíveis sem acesso à rede.
             3. Peça telas citando o bloco: "crie a página de agendamentos a partir do bloco de painel em /ui/docs/blocks/".
             `,
           ),
@@ -194,12 +194,12 @@ const page: UiDocPage = {
             | O agente faz | Deveria |
             | --- | --- |
             | Inventa \`btn-blue\`, \`card-shadow\`, \`text-gray\` | Conferir em classes.txt; usar \`btn-primary\`, \`card-elevated\`, \`text-muted\` |
-            | Escreve \`<style>\` com cores e espaços próprios | Usar componente + utilitário; CSS novo só para algo que não existe, com tokens |
-            | Monta botão com seis utilitários | Usar \`btn\` + variante |
+            | Escreve um \`<style>\` com cores e espaçamentos próprios | Usar componente + utilitário; CSS novo só para algo que não existe, com tokens |
+            | Monta um botão com seis utilitários | Usar \`btn\` + variante |
             | \`style="color: #666"\` | \`class="text-muted"\` |
-            | Grade com \`grid-cols-3\` sem responsivo | \`grid-auto\` ou \`grid gap-6 md:grid-cols-3\` |
-            | Esquece estados vazio e carregando | \`empty\`, \`skeleton\` e \`loading\` |
-            | Ícones em emoji | SVG com \`class="icon"\` (o conjunto em [Ícones](/ui/docs/icons/)) |
+            | Grade com \`grid-cols-3\`, sem versão responsiva | \`grid-auto\` ou \`grid gap-6 md:grid-cols-3\` |
+            | Esquece os estados de vazio e de carregamento | \`empty\`, \`skeleton\` e \`loading\` |
+            | Emoji como ícone | SVG com \`class="icon"\` (o conjunto em [Ícones](/ui/docs/icons/)) |
             | Muda a cor do botão com \`bg-*\` | Mudar a marca com \`--tk-brand-h\` |
             `,
           ),
@@ -227,12 +227,12 @@ const page: UiDocPage = {
             `
             Peça para o agente responder a estes itens antes de dizer que terminou:
 
-            1. Todas as classes existem em classes.txt (liste as que não existirem: deve ser zero).
+            1. Todas as classes existem em classes.txt (liste as que não existirem; o número deve ser zero).
             2. Nenhum hex, rgb, hsl ou \`style\` de cor.
             3. Uma \`btn-primary\` por área.
             4. De qual bloco partiu e quais componentes usou.
             5. Funciona em 375px e 1280px e com \`data-theme="dark"\`.
-            6. Estados vazio, carregando e erro onde há dados.
+            6. Estados de vazio, de carregamento e de erro onde há dados.
             7. Textos reais em português.
             `,
           ),

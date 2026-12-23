@@ -22,22 +22,22 @@ const templates: readonly { file: string; title: Localized; description: Localiz
   {
     file: 'settings.html',
     title: l('Settings', 'Configurações'),
-    description: l('Tabs, long forms, notification switches and a danger zone.', 'Abas, formulários longos, interruptores de avisos e área de risco.'),
+    description: l('Tabs, long forms, notification switches and a danger zone.', 'Abas, formulários longos, chaves de notificação e zona de perigo.'),
   },
   {
     file: 'blog-post.html',
     title: l('Blog post', 'Artigo de blog'),
-    description: l('Article with prose, quotes, code, a sticky table of contents and a newsletter.', 'Artigo com texto corrido, citações, código, índice lateral e boletim.'),
+    description: l('Article with prose, quotes, code, a sticky table of contents and a newsletter.', 'Artigo com texto, citações, código, índice fixo e boletim informativo.'),
   },
   {
     file: 'verify.html',
     title: l('Verify', 'Verificação'),
-    description: l('Code screen next to the sign-in: code slots, a resend timer and a link to change the e-mail.', 'Tela do código ao lado do login: casas do código, contagem para reenviar e link para trocar o e-mail.'),
+    description: l('Code screen next to the sign-in: code slots, a resend timer and a link to change the e-mail.', 'Tela do código ao lado do login: campos para o código, contagem para reenviar e link para trocar o e-mail.'),
   },
   {
     file: 'account.html',
     title: l('Account', 'Conta'),
-    description: l('Profile, security with sessions and password, and notification settings.', 'Perfil, segurança com sessões e senha, e configurações de avisos.'),
+    description: l('Profile, security with sessions and password, and notification settings.', 'Perfil, segurança (sessões e senha) e configurações de notificações.'),
   },
   {
     file: 'inbox.html',
@@ -119,7 +119,7 @@ const page: UiDocPage = {
             Para usar um template no seu projeto, aponte essas linhas para o pacote ou para o CDN:
 
             - **CDN**: \`${uiCdn('ui.min.css')}\`, \`${uiCdn('blocks.min.css')}\` e \`${uiCdn('ui.js')}\`.
-            - **Pacote**: instale \`@tupik/ui\` e \`@tupik/ui-blocks\` e use \`node_modules/@tupik/ui/dist/ui.css\`, \`node_modules/@tupik/ui-blocks/dist/blocks.css\` e \`node_modules/@tupik/ui/dist/ui.js\` (relativo ao arquivo HTML).
+            - **Pacote**: instale \`@tupik/ui\` e \`@tupik/ui-blocks\` e use \`node_modules/@tupik/ui/dist/ui.css\`, \`node_modules/@tupik/ui-blocks/dist/blocks.css\` e \`node_modules/@tupik/ui/dist/ui.js\` (em relação ao arquivo HTML).
 
             Mantenha o atributo \`lang\` do \`<html>\` no idioma da sua página.
             `,

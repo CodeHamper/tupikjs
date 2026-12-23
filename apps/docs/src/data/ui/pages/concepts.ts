@@ -42,7 +42,7 @@ const page: UiDocPage = {
 
             - Um utilitário sempre vence o componente: \`<div class="card p-8">\` aumenta o espaço interno sem brigar por especificidade.
             - **Qualquer CSS seu que não esteja numa camada vence todo o Tupik UI**, não importa a ordem de carregamento ou a especificidade. Você nunca precisa de \`!important\`.
-            - A base usa \`:where()\`, com especificidade zero: HTML puro fica apresentável, e qualquer classe sobrescreve.
+            - A base usa \`:where()\`, que tem especificidade zero: HTML puro já fica apresentável, e qualquer classe pode sobrescrevê-la.
             `,
           ),
         },
@@ -130,7 +130,7 @@ const page: UiDocPage = {
             - \`data-theme="dark"\`: escuro.
             - \`data-theme="auto"\`: segue o sistema operacional.
 
-            No \`<html>\` vale para a página toda; numa \`<section>\` vale só para ela. Um botão com \`data-theme-toggle\` alterna e o \`ui.js\` guarda a escolha.
+            No \`<html>\` vale para a página toda; numa \`<section>\` vale só para ela. Um botão com \`data-theme-toggle\` alterna o tema, e o \`ui.js\` guarda a escolha.
             `,
           ),
         },
@@ -180,7 +180,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`section-inverse`, `card-inverse`, `cta-band`, `sidebar-dark` and `toast-inverse` change the background and also redefine the text, border and surface tokens inside them. Components placed there stay correct.',
-            '`section-inverse`, `card-inverse`, `cta-band`, `sidebar-dark` e `toast-inverse` trocam fundo e também redefinem os tokens de texto, borda e superfície dentro delas. Componentes colocados ali continuam corretos.',
+            '`section-inverse`, `card-inverse`, `cta-band`, `sidebar-dark` e `toast-inverse` trocam fundo e também redefinem os tokens de texto, borda e superfície dentro delas. Os componentes colocados ali continuam corretos.',
           ),
         },
       ],
@@ -234,7 +234,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            States use the accessibility attributes you would write anyway. One piece of information, one place:
+            States use the accessibility attributes you would write anyway, so each piece of information lives in one place:
 
             | State | Attribute |
             | --- | --- |
@@ -247,7 +247,7 @@ const page: UiDocPage = {
             | Number trend | \`data-trend="up"\` / \`"down"\` |
             `,
             `
-            Estados usam os atributos de acessibilidade que você já precisaria escrever. Uma informação, um lugar:
+            Os estados usam os atributos de acessibilidade que você escreveria de qualquer forma, e cada informação fica num lugar só:
 
             | Estado | Atributo |
             | --- | --- |
@@ -280,13 +280,13 @@ const page: UiDocPage = {
             - Dismiss: \`data-dismiss\` removes the notice or toast.
             `,
             `
-            Tudo funciona sem JS, exceto o que precisa dele. O arquivo (cerca de 3 kB, sem dependências) só adiciona:
+            Tudo funciona sem JS, exceto o que depende dele. O arquivo (cerca de 3 kB, sem dependências) só adiciona:
 
             - Abas: clique e setas do teclado em \`[role="tablist"]\`.
-            - Modal: \`data-open="id"\` abre, \`data-close\` fecha, clique no fundo fecha.
+            - Modal: \`data-open="id"\` abre, \`data-close\` fecha, clicar no fundo também fecha.
             - Menus \`<details>\`: fecham ao clicar fora e com Esc.
-            - Tema: \`data-theme-toggle\`, com a escolha salva.
-            - Dispensar: \`data-dismiss\` remove o aviso ou toast.
+            - Tema: \`data-theme-toggle\` alterna o tema, e a escolha fica salva.
+            - Dispensar: \`data-dismiss\` remove o aviso ou o toast.
             `,
           ),
         },

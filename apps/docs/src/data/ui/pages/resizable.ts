@@ -30,7 +30,7 @@ const page: UiDocPage = {
             The panels are side by side from 48rem up. On a phone they stack, each at its own height, and the divider goes away. Without JavaScript the size is fixed and the divider is a plain line.
             `,
             `
-            Um \`.resizable\` guarda um \`.resizable-pane\`, um \`.resizable-handle\` e outro \`.resizable-pane\`. \`--pane\` é o tamanho do primeiro painel, em porcentagem. \`data-min\` e \`data-max\` o limitam (15 e 85 por padrão).
+            Um \`.resizable\` contém um \`.resizable-pane\`, um \`.resizable-handle\` e outro \`.resizable-pane\`. \`--pane\` é o tamanho do primeiro painel, em porcentagem. \`data-min\` e \`data-max\` o limitam (15 e 85 por padrão).
 
             Os painéis ficam lado a lado a partir de 48rem. No celular eles empilham, cada um com a sua altura, e o divisor some. Sem JavaScript o tamanho é fixo e o divisor é só uma linha.
             `,
@@ -70,7 +70,7 @@ const page: UiDocPage = {
             \`tk:resize\` (\`{ value }\`, the percentage) fires when a drag ends or a key moves the divider. The package does not store it; keep it where it fits your product.
             `,
             `
-            O divisor é uma parada de foco: as setas movem 2%, com Shift 10%; Home e End vão aos limites. Clique duplo volta ao tamanho inicial.
+            O divisor é uma parada de foco: as setas movem 2%, com Shift, 10%; Home e End vão aos limites. Clique duplo volta ao tamanho inicial.
 
             \`tk:resize\` (\`{ value }\`, a porcentagem) dispara quando um arraste termina ou uma tecla move o divisor. O pacote não o guarda; salve onde fizer sentido no seu produto.
             `,

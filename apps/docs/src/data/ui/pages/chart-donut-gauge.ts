@@ -9,7 +9,7 @@ const page: UiDocPage = {
   title: l('Donut, gauge and sparkline', 'Rosca, medidor e minigráfico'),
   description: l(
     'Shares of a whole, progress toward a goal, trends in stat cards, and a complete dashboard built from the parts.',
-    'Partes de um todo, progresso até uma meta, tendências em cartões de indicador e um painel completo montado com as peças.',
+    'Partes de um todo, progresso até uma meta, tendências em cartões de indicador e um painel completo montado a partir das peças.',
   ),
   sections: [
     {
@@ -91,7 +91,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A gauge shows one value between `min` and `max` (0 and 100 by default). Give it the value with `value`, and a `label` to say what it measures. Values outside the limits stop at the end of the arc.',
-            'Um medidor mostra um valor entre `min` e `max` (0 e 100 por padrão). Informe o valor com `value` e um `label` para dizer o que ele mede. Valores fora dos limites param na ponta do arco.',
+            'Um medidor mostra um valor entre `min` e `max` (0 e 100 por padrão). Informe o valor com `value` e um `label` para dizer o que ele mede. Valores fora dos limites ficam travados na ponta do arco.',
           ),
         },
         {
@@ -120,7 +120,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`<tk-sparkline>` is a line with no axes, sized to sit under a number. Give it the values in a `values` attribute or a table, and add `area` to fill it. It ends with a dot on the last value and keeps the same tooltip and keyboard behavior as the big charts.',
-            '`<tk-sparkline>` é uma linha sem eixos, dimensionada para ficar embaixo de um número. Informe os valores no atributo `values` ou em uma tabela, e adicione `area` para preenchê-la. Ela termina com um ponto no último valor e tem o mesmo tooltip e o mesmo comportamento de teclado dos gráficos grandes.',
+            '`<tk-sparkline>` é uma linha sem eixos, dimensionada para ficar abaixo de um número. Informe os valores no atributo `values` ou em uma tabela, e adicione `area` para preenchê-la. Ela termina com um ponto no último valor e tem o mesmo tooltip e o mesmo comportamento de teclado dos gráficos grandes.',
           ),
         },
         {
@@ -169,7 +169,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A complete panel built only from core classes (`card`, `stat`, `grid-auto`, `stack`) and four charts. Resize the window to see the grid fall into one column.',
-            'Um painel completo montado só com classes do núcleo (`card`, `stat`, `grid-auto`, `stack`) e quatro gráficos. Redimensione a janela para ver a grade cair em uma coluna.',
+            'Um painel completo montado só com classes do core (`card`, `stat`, `grid-auto`, `stack`) e quatro gráficos. Redimensione a janela para ver a grade virar uma coluna.',
           ),
         },
         {

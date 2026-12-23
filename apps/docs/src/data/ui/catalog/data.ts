@@ -9,7 +9,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'card',
     name: l('Card', 'Cartão'),
-    text: l('A surface with an optional header, body and footer, each one a plain block.', 'Uma superfície com cabeçalho, corpo e rodapé opcionais, cada um um bloco simples.'),
+    text: l('A surface with an optional header, body and footer, each one a plain block.', 'Uma superfície com cabeçalho, corpo e rodapé opcionais, cada um deles um bloco simples.'),
     covers: ['card'],
     section: 'anatomy',
     size: 'wide',
@@ -103,7 +103,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'avatars',
     name: l('Avatars and presence', 'Avatares e presença'),
-    text: l('Initials in five sizes, a square for companies, and a group that overlaps people.', 'Iniciais em cinco tamanhos, um quadrado para empresas e um grupo que sobrepõe pessoas.'),
+    text: l('Initials in five sizes, a square for companies, and a group that overlaps people.', 'Iniciais em cinco tamanhos, um quadrado para empresas e um grupo com pessoas sobrepostas.'),
     covers: ['avatar', 'avatar-group'],
     section: 'avatars',
     size: 'wide',
@@ -128,7 +128,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'person',
     name: l('Person', 'Pessoa'),
-    text: l('A name and a line of detail beside an avatar, cut with an ellipsis when long.', 'Um nome e uma linha de detalhe ao lado do avatar, cortados com reticências quando longos.'),
+    text: l('A name and a line of detail beside an avatar, cut with an ellipsis when long.', 'Um nome e uma linha de detalhe ao lado do avatar, cortados com reticências quando são longos.'),
     covers: ['person'],
     section: 'person',
     layout: 'block',
@@ -419,7 +419,7 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'carousel',
     name: l('Carousel', 'Carrossel'),
-    text: l('Native scrolling with snap, buttons and a count. It never moves by itself.', 'Rolagem nativa com encaixe, botões e contagem. Nunca anda sozinho.'),
+    text: l('Native scrolling with snap, buttons and a count. It never moves by itself.', 'Rolagem nativa com encaixe, botões e contagem. Nunca se move sozinho.'),
     covers: ['carousel'],
     section: 'overview',
     size: 'wide',

@@ -34,7 +34,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Add `.motion-progress` as the first child of the page. It is fixed at the top and grows with the scroll. The example below scrolls inside its own frame, so the bar follows that frame.',
-            'Adicione `.motion-progress` como primeiro filho da página. Ela fica fixa no topo e cresce com o scroll. O exemplo abaixo rola dentro do próprio quadro, então a barra acompanha esse quadro.',
+            'Adicione `.motion-progress` como primeiro filho da página. Ela fica fixa no topo e cresce com o scroll. O exemplo abaixo rola dentro do próprio quadro, por isso a barra acompanha esse quadro.',
           ),
         },
         {
@@ -78,7 +78,7 @@ ${rowsPt(6)}
           kind: 'md',
           text: l(
             'Use `.motion-scroll-reveal` for a fade and rise tied to the scroll. Unlike `data-motion`, the effect follows the scroll both ways: scroll back up and it returns.',
-            'Use `.motion-scroll-reveal` para um fade e subida presos ao scroll. Diferente de `data-motion`, o efeito segue o scroll nos dois sentidos: ao voltar, ele retorna.',
+            'Use `.motion-scroll-reveal` para um fade e subida presos ao scroll. Diferente de `data-motion`, o efeito segue o scroll nos dois sentidos: ao rolar de volta para cima, ele some de novo.',
           ),
         },
         {
@@ -107,7 +107,7 @@ ${rowsPt(5, ' motion-scroll-reveal')}
           kind: 'md',
           text: l(
             'Use `.motion-scroll-scale` for an image or feature card that grows as it comes into the view. Good for a single hero visual; avoid it on long lists.',
-            'Use `.motion-scroll-scale` para uma imagem ou card de destaque que cresce ao entrar na tela. Bom para um visual de herói; evite em listas longas.',
+            'Use `.motion-scroll-scale` para uma imagem ou cartão de destaque que cresce ao entrar na tela. Bom para uma única imagem de herói; evite em listas longas.',
           ),
         },
         {
@@ -152,7 +152,7 @@ ${rowsPt(5, ' motion-scroll-reveal')}
           kind: 'md',
           text: l(
             'Use `.motion-parallax` with `--motion-speed` to move an element slower or faster than the scroll. `0.2` is subtle; above `0.5` the effect starts to feel like motion sickness. Keep it on decorative blocks, not on text you need to read.',
-            'Use `.motion-parallax` com `--motion-speed` para mover um elemento mais devagar ou mais rápido que o scroll. `0.2` é sutil; acima de `0.5` o efeito começa a cansar. Use em blocos decorativos, não em textos que a pessoa precisa ler.',
+            'Use `.motion-parallax` com `--motion-speed` para mover um elemento mais devagar ou mais rápido que o scroll. `0.2` é sutil; acima de `0.5` o efeito começa a causar enjoo. Use em blocos decorativos, não em textos que a pessoa precisa ler.',
           ),
         },
         {
@@ -218,7 +218,7 @@ ${rowsPt(5, ' motion-scroll-reveal')}
           kind: 'md',
           text: l(
             'Add `.motion-columns` to a grid and give it one column per direct child. While the block crosses the view, the odd columns rise and the even columns sink, so a wall of cards feels like it has depth. `--motion-columns-range` sets the travel (default `4rem`) and `--motion-column-speed` multiplies it for one column. The columns move outside their box, so leave room above and below them.',
-            'Adicione `.motion-columns` a uma grade e deixe uma coluna por filho direto. Enquanto o bloco atravessa a tela, as colunas ímpares sobem e as pares descem, então um painel de cards ganha profundidade. `--motion-columns-range` define o percurso (padrão `4rem`) e `--motion-column-speed` multiplica esse percurso numa coluna. As colunas saem da própria caixa, então deixe espaço acima e abaixo delas.',
+            'Adicione `.motion-columns` a uma grade e deixe uma coluna por filho direto. Enquanto o bloco atravessa a tela, as colunas ímpares sobem e as pares descem, então um conjunto de cartões parece ter profundidade. `--motion-columns-range` define o percurso (padrão `4rem`) e `--motion-column-speed` multiplica esse percurso numa coluna. As colunas saem da própria caixa, então deixe espaço acima e abaixo delas.',
           ),
         },
         {

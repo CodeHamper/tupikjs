@@ -31,7 +31,7 @@ const page: UiDocPage = {
             `
             \`.navbar\` é a barra do topo do site: fica fixa ao rolar, com fundo translúcido. Dentro dela, um \`.container\` e um \`.navbar-inner\` alinham marca (\`.navbar-brand\`), links (\`.navbar-links\`) e ações (\`.navbar-actions\`, empurradas para a direita).
 
-            Cada link é um \`.nav-link\`; a página atual leva \`aria-current="page"\`. Em telas estreitas os links somem e entra o menu do celular: um \`<details class="navbar-mobile">\` com um botão de ícone e um \`.navbar-mobile-panel\`. Funciona sem JavaScript; o \`ui.js\` só o fecha ao tocar em um link ou apertar Esc.
+            Cada link é um \`.nav-link\`; a página atual leva \`aria-current="page"\`. Em telas estreitas os links somem e o menu do celular assume o lugar deles: um \`<details class="navbar-mobile">\` com um botão de ícone e um \`.navbar-mobile-panel\`. Funciona sem JavaScript; o \`ui.js\` só o fecha ao tocar em um link ou apertar Esc.
 
             A prévia abaixo é uma página isolada, então a barra gruda como num site de verdade.
             `,
@@ -180,7 +180,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A `.pagination` with `.page-link` items. The current page takes `aria-current="page"`; arrows at the ends disable with `aria-disabled="true"` (the link stops receiving clicks). Every arrow link needs an `aria-label`, and the list sits inside a `nav` with an `aria-label`.',
-            '`.pagination` com `.page-link`. A página atual leva `aria-current="page"`; setas nas pontas desabilitam com `aria-disabled="true"` (o link deixa de receber clique). Todo link de seta precisa de `aria-label`, e a lista fica dentro de um `nav` com `aria-label`.',
+            '`.pagination` com `.page-link`. A página atual leva `aria-current="page"`; setas nas pontas ficam desabilitadas com `aria-disabled="true"` (o link deixa de receber clique). Todo link de seta precisa de `aria-label`, e a lista fica dentro de um `nav` com `aria-label`.',
           ),
         },
         {
@@ -384,7 +384,7 @@ const page: UiDocPage = {
             `
             Um \`[data-combobox]\` é um campo de texto com sugestões: um \`input[role="combobox"]\` e um \`role="listbox"\` de itens \`role="option"\`. As setas abrem a lista e andam por ela, Enter escolhe e Esc fecha. Escolher dispara \`input\` e \`change\` no campo.
 
-            Com \`data-combobox-filter\`, a lista abre e encolhe enquanto se digita, sem ligar para acentos, e \`data-keywords\` acrescenta palavras que encontram uma opção. Deixe o atributo de fora quando é a sua aplicação que decide o que mostrar, como numa busca no servidor.
+            Com \`data-combobox-filter\`, a lista abre e encolhe enquanto se digita, ignorando acentos. \`data-keywords\` acrescenta palavras que também levam a uma opção. Omita o atributo quando a sua aplicação decide o que mostrar, como numa busca no servidor.
             `,
           ),
         },

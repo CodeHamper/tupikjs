@@ -77,7 +77,7 @@ const page: UiDocPage = {
 
             - \`neutral\`: cinzas levemente tingidos. Texto, bordas, fundos.
             - \`brand\`: a cor da marca (padrão: azul sinal do Tupik). Ações, links, foco.
-            - \`accent\`: cor de apoio (padrão: âmbar). Destaques pontuais, estrelas, gradientes.
+            - \`accent\`: a cor de apoio (padrão: âmbar). Destaques pontuais, estrelas, gradientes.
             - \`success\`, \`warning\`, \`danger\`, \`info\`: só para status.
             `,
           ),
@@ -157,7 +157,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Status always comes with text or an icon, never with color alone.',
-            'Status sempre aparece com texto ou ícone junto, nunca só como cor.',
+            'Um status sempre vem com texto ou ícone, nunca só com cor.',
           ),
         },
         {

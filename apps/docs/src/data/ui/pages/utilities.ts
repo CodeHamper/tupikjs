@@ -125,9 +125,9 @@ const page: UiDocPage = {
             | Prefixo | Quando vale | Exemplo |
             | --- | --- | --- |
             ${breakpointRowsPt}
-            | \`hover:\` | mouse em cima | \`hover:bg-surface-2\` |
+            | \`hover:\` | mouse sobre o elemento | \`hover:bg-surface-2\` |
             | \`focus:\` | foco por teclado | \`focus:shadow-md\` |
-            | \`group-hover:\` | mouse em cima do pai com \`group\` | \`group-hover:text-primary\` |
+            | \`group-hover:\` | mouse sobre o pai, que tem \`group\` | \`group-hover:text-primary\` |
 
             ${variantCounts(true).pt}
 

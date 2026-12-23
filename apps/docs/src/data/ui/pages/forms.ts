@@ -28,7 +28,7 @@ const page: UiDocPage = {
             `
             Todo campo é um \`.field\`: rótulo, controle e texto de apoio empilhados. O \`label\` aponta para o controle com \`for\` e \`id\`. Use \`.hint\` para explicar o formato e \`.label-optional\` para marcar o que pode ficar em branco.
 
-            Os controles são \`.input\`, \`.select\` e \`.textarea\`, sempre com a largura total do \`.field\`. Para limitar a largura, limite o \`.field\` (ou o wrapper), nunca o controle.
+            Os controles são \`.input\`, \`.select\` e \`.textarea\`, sempre com a largura total do \`.field\`. Para limitar a largura, limite o \`.field\` (ou o elemento que o envolve), nunca o controle.
             `,
           ),
         },
@@ -263,7 +263,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Wrap the control and its text in a `<label class="choice">`: the whole row is the click target. `.choice-description` adds a quieter explanation. Use `checkbox` for several answers and `radio` (same `name`) for one.\n\nGroup them with `<fieldset>` and `<legend class="label">`, so screen readers announce the question before each option.',
-            'Envolva o controle e o texto num `<label class="choice">`: a área clicável é a linha toda. `.choice-description` acrescenta uma explicação em tom mais fraco. Use `checkbox` para várias respostas e `radio` (mesmo `name`) para uma só.\n\nAgrupe com `<fieldset>` e `<legend class="label">`, para que leitores de tela anunciem a pergunta antes de cada opção.',
+            'Envolva o controle e o texto num `<label class="choice">`: a área clicável é a linha toda. `.choice-description` acrescenta uma explicação em tom mais discreto. Use `checkbox` para várias respostas e `radio` (mesmo `name`) para uma só.\n\nAgrupe com `<fieldset>` e `<legend class="label">`, para que leitores de tela anunciem a pergunta antes de cada opção.',
           ),
         },
         {
@@ -416,7 +416,7 @@ const page: UiDocPage = {
             \`.range\` suits approximate values, such as a discount limit. Show the chosen value as text, and keep a number field too when precision matters.
             `,
             `
-            \`.switch\` é para uma preferência que vale na hora (ligar, desligar), sem botão de salvar. Use \`role="switch"\` num \`input type="checkbox"\` e mantenha o rótulo ao lado. Se a mudança só vale depois de salvar, prefira \`checkbox\`.
+            \`.switch\` é para uma preferência que entra em vigor na hora (ligar ou desligar), sem botão de salvar. Use \`role="switch"\` num \`input type="checkbox"\` e mantenha o rótulo ao lado. Se a mudança só vale depois de salvar, prefira \`checkbox\`.
 
             \`.range\` serve para valores aproximados, como um limite de desconto. Mostre o valor escolhido em texto, e mantenha também um campo numérico quando a precisão importar.
             `,

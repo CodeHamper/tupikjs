@@ -32,16 +32,16 @@ const page: UiDocPage = {
             | \`blur\` | Fades in from a soft blur. For large visuals. |
             `,
             `
-            Adicione \`data-motion\` com o efeito. O elemento aparece uma vez, assim que entra na tela (os 8% de baixo não contam), e fica visível.
+            Adicione \`data-motion\` com o efeito. O elemento aparece uma vez, assim que entra na tela (os 8% inferiores da tela não contam), e fica visível.
 
             | Valor | Efeito |
             | --- | --- |
             | \`fade\` | Só opacidade. A escolha mais segura para textos. |
-            | \`fade-up\` | Sobe de baixo. O padrão para cards e seções. |
+            | \`fade-up\` | Sobe a partir de baixo. O padrão para cartões e seções. |
             | \`fade-down\` | Desce de cima. Bom para avisos e cabeçalhos. |
             | \`slide-left\` | Entra pela esquerda. |
             | \`slide-right\` | Entra pela direita. |
-            | \`scale\` | Cresce a partir de 92%. Para imagens e cards de destaque. |
+            | \`scale\` | Cresce a partir de 92%. Para imagens e cartões de destaque. |
             | \`blur\` | Aparece de um desfoque suave. Para visuais grandes. |
             `,
           ),
@@ -76,7 +76,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Change the distance with `--motion-distance` on the element or a parent (default `1.5rem`). Change the start scale or blur with `--motion-from-scale` and `--motion-from-filter` for a custom entrance.',
-            'Mude a distância com `--motion-distance` no elemento ou num pai (padrão `1.5rem`). Mude a escala inicial ou o desfoque com `--motion-from-scale` e `--motion-from-filter` para uma entrada própria.',
+            'Mude a distância com `--motion-distance` no elemento ou num pai (padrão `1.5rem`). Para uma entrada própria, mude a escala ou o desfoque inicial com `--motion-from-scale` e `--motion-from-filter`.',
           ),
         },
       ],
@@ -89,7 +89,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Use `data-motion-delay` and `data-motion-duration` in milliseconds to sequence elements that are not in a list. Keep delays under 400 ms: past that, the page feels slow.',
-            'Use `data-motion-delay` e `data-motion-duration` em milissegundos para ordenar elementos que não estão numa lista. Mantenha atrasos abaixo de 400 ms: depois disso a página parece lenta.',
+            'Use `data-motion-delay` e `data-motion-duration` em milissegundos para sequenciar elementos que não estão numa lista. Mantenha atrasos abaixo de 400 ms: depois disso a página parece lenta.',
           ),
         },
         {
@@ -125,9 +125,9 @@ const page: UiDocPage = {
             Use \`data-stagger-step\` for the gap in milliseconds (default \`80\`). Lists of four to six items feel best. Longer lists should reveal in groups, not one by one.
             `,
             `
-            Coloque \`data-stagger\` no pai. Cada filho direto recebe o próximo índice e entra um depois do outro. O valor é a entrada dos filhos que não definem o próprio \`data-motion\`.
+            Coloque \`data-stagger\` no pai. Cada filho direto recebe o próximo índice e entra um depois do outro. O valor define a entrada dos filhos que não têm um \`data-motion\` próprio.
 
-            Use \`data-stagger-step\` para o intervalo em milissegundos (padrão \`80\`). Listas de quatro a seis itens ficam melhores. Listas maiores devem aparecer em grupos, não um a um.
+            Use \`data-stagger-step\` para o intervalo em milissegundos (padrão \`80\`). Listas de quatro a seis itens funcionam melhor. Listas maiores devem aparecer em grupos, não um a um.
             `,
           ),
         },
@@ -171,7 +171,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Content added later (a list loaded from an API, a modal opened by script) is not observed on its own. Call `init` on the new root. Calling it twice is safe: each element is prepared once.',
-            'Conteúdo adicionado depois (uma lista carregada de uma API, um modal aberto por script) não é observado sozinho. Chame `init` na nova raiz. Chamar duas vezes é seguro: cada elemento é preparado uma vez.',
+            'Conteúdo adicionado depois (uma lista carregada de uma API, um modal aberto por script) não é observado sozinho. Chame `init` na nova raiz. Chamar duas vezes é seguro: cada elemento é preparado uma só vez.',
           ),
         },
         {

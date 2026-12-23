@@ -43,7 +43,7 @@ const page: UiDocPage = {
   title: l('State and icon effects', 'Efeitos de estado e ícones'),
   description: l(
     'Odometer counters, a sliding mark for tabs and segmented controls, and icons that move when you point at them.',
-    'Contadores odômetro, uma marca que desliza entre abas e controles segmentados, e ícones que se mexem ao apontar para eles.',
+    'Contadores em odômetro, uma marca que desliza entre abas e controles segmentados, e ícones que se mexem quando o ponteiro passa por eles.',
   ),
   sections: [
     {
@@ -90,7 +90,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Add `.motion-indicator` to `.tabs`, to `.tabs.tabs-pills` or to `.segmented`. One mark slides under the selected option when you click, press a key or resize the window. It follows `aria-selected="true"`, `aria-pressed="true"` or the checked radio, and options added later are picked up too. A radio checked from code fires no event: dispatch `change` on it so the mark follows.',
-            'Adicione `.motion-indicator` a `.tabs`, a `.tabs.tabs-pills` ou a `.segmented`. Uma marca desliza sob a opção escolhida ao clicar, apertar uma tecla ou redimensionar a janela. Ela segue `aria-selected="true"`, `aria-pressed="true"` ou o rádio marcado, e as opções adicionadas depois também entram. Um rádio marcado pelo código não dispara evento: dispare um `change` nele para a marca acompanhar.',
+            'Adicione `.motion-indicator` a `.tabs`, a `.tabs.tabs-pills` ou a `.segmented`. Uma marca desliza sob a opção escolhida quando você clica, pressiona uma tecla ou redimensiona a janela. Ela segue `aria-selected="true"`, `aria-pressed="true"` ou o rádio marcado, e as opções adicionadas depois também são reconhecidas. Um rádio marcado pelo código não dispara evento: dispare um `change` nele para a marca acompanhar.',
           ),
         },
         {
@@ -159,7 +159,7 @@ const page: UiDocPage = {
             | \`.motion-icon-draw\` | Draws the stroke from start to end. |
             `,
             `
-            Coloque uma classe no \`svg.icon\`. A animação toca uma vez quando o ícone, ou um pai interativo (\`a\`, \`button\`, \`label\`, \`summary\`, \`[role="button"]\` ou qualquer elemento com \`.motion-icon-host\`), recebe o ponteiro ou o foco pelo teclado. Use \`.motion-icon-host\` num card ou numa linha de lista que funciona como gatilho.
+            Coloque uma classe no \`svg.icon\`. A animação toca uma vez quando o ícone, ou um pai interativo (\`a\`, \`button\`, \`label\`, \`summary\`, \`[role="button"]\` ou qualquer elemento com \`.motion-icon-host\`), recebe o ponteiro ou o foco pelo teclado. Use \`.motion-icon-host\` num cartão ou numa linha de lista que funciona como gatilho.
 
             | Classe | Efeito |
             | --- | --- |
@@ -183,7 +183,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Icons from `@tupik/ui-icons` are inline shapes here. `.motion-icon-draw` needs the shapes in the page itself: with the sprite (`<use>`) the shapes live in another document, so the draw falls back to an approximate length (`--motion-icon-dash`, default `48`). Prefer inline SVG for drawn icons.',
-            'Os ícones de `@tupik/ui-icons` entram aqui como traços inline. `.motion-icon-draw` precisa dos traços na própria página: com o sprite (`<use>`) os traços ficam em outro documento, então o desenho usa um comprimento aproximado (`--motion-icon-dash`, padrão `48`). Prefira SVG inline para os ícones que desenham.',
+            'Aqui, os ícones de `@tupik/ui-icons` aparecem como traços inline. `.motion-icon-draw` precisa dos traços na própria página: com o sprite (`<use>`) os traços ficam em outro documento, então o desenho usa um comprimento aproximado (`--motion-icon-dash`, padrão `48`). Para ícones que desenham o traço, prefira SVG inline.',
           ),
         },
       ],
@@ -202,7 +202,7 @@ const page: UiDocPage = {
             - An icon that only decorates a label stays \`aria-hidden="true"\`; an icon that is the whole button needs an \`aria-label\` on the button.
             `,
             `
-            - Com \`prefers-reduced-motion: reduce\` o odômetro mostra o valor final de uma vez, a marca deslizante não é montada (fica o estilo de selecionado do próprio componente) e os ícones animados não fazem nada.
+            - Com \`prefers-reduced-motion: reduce\` o odômetro mostra o valor final de uma vez, a marca deslizante não é montada (continua o estilo de selecionado do próprio componente) e os ícones animados não fazem nada.
             - O odômetro mantém o número real no texto para os leitores de tela. Não esconda o texto com \`display: none\` para deixar o contador mais limpo.
             - A marca deslizante segue a opção selecionada, não o mouse: o estado de selecionado continua vindo de \`aria-selected\`, \`aria-pressed\` ou \`checked\`, então quem usa teclado e leitor de tela recebe a mesma informação.
             - Um ícone que só enfeita um rótulo fica com \`aria-hidden="true"\`; um ícone que é o botão inteiro precisa de \`aria-label\` no botão.

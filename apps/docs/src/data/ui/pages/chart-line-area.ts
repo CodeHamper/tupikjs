@@ -20,7 +20,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Each further column is a line. The first column is the x axis: dates written as `2026-03` or `2026-03-14` are shown in the reader\'s language (`Mar 2026`, or `março de 2026` in the tooltip). The y axis gets round ticks that always include the data range; lines do not have to start at zero.',
-            'Cada coluna seguinte vira uma linha. A primeira coluna é o eixo x: datas escritas como `2026-03` ou `2026-03-14` aparecem no idioma de quem lê (`mar 2026`, ou `março de 2026` no tooltip). O eixo y recebe marcas redondas que sempre cobrem os dados; as linhas não precisam começar em zero.',
+            'Cada coluna seguinte vira uma linha. A primeira coluna é o eixo x: datas escritas como `2026-03` ou `2026-03-14` aparecem no idioma de quem lê (`mar 2026`, ou `março de 2026` no tooltip). O eixo y usa marcas redondas que sempre incluem o intervalo dos dados; as linhas não precisam começar em zero.',
           ),
         },
         {
@@ -67,7 +67,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Empty cells are gaps: the line stops and starts again at the next value. Use `curve="linear"` to connect points with straight segments, which suits data measured at irregular times.',
-            'Células vazias são buracos: a linha para e recomeça no próximo valor. Use `curve="linear"` para ligar os pontos com segmentos retos, o que combina com dados medidos em horários irregulares.',
+            'Células vazias são lacunas: a linha para e recomeça no próximo valor. Use `curve="linear"` para ligar os pontos com segmentos retos, o que é adequado para dados medidos em horários irregulares.',
           ),
         },
         {
@@ -114,7 +114,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`type="area"` fills under each line with a soft gradient, and always starts at zero so the size of the area is honest. With `stacked`, each series sits on top of the previous one, and the top edge is the total.',
-            '`type="area"` preenche a área sob cada linha com um gradiente suave, e sempre começa no zero para que o tamanho da área seja honesto. Com `stacked`, cada série fica em cima da anterior, e a borda de cima é o total.',
+            '`type="area"` preenche a área sob cada linha com um gradiente suave, e sempre começa no zero para que o tamanho da área seja honesto. Com `stacked`, cada série fica sobre a anterior, e a borda superior é o total.',
           ),
         },
         {
@@ -165,7 +165,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`format="compact"` writes 12.5K on the axis and in the tooltip, `format="currency"` uses the `currency` code, and the locale of the page sets the separators. This example uses USD in English and BRL in Portuguese.',
-            '`format="compact"` escreve 12,5 mil no eixo e no tooltip, `format="currency"` usa o código de `currency`, e o idioma da página define os separadores. Este exemplo usa USD em inglês e BRL em português.',
+            '`format="compact"` escreve 12,5 mil no eixo e no tooltip, `format="currency"` usa o código definido em `currency`, e o idioma da página define os separadores. Este exemplo usa USD em inglês e BRL em português.',
           ),
         },
         {

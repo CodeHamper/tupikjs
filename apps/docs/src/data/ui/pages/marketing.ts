@@ -209,12 +209,12 @@ const page: UiDocPage = {
             | \`.eyebrow\` | Rótulo curto acima do título ("Recursos", "Preços"). |
             | \`.display\` | Título do herói. **Um por página**, no \`h1\`. |
             | \`.headline\` | Título de seção (\`h2\`). |
-            | \`.title\` | Título de bloco ou card (\`h3\`). |
+            | \`.title\` | Título de bloco ou cartão (\`h3\`). |
             | \`.lead\` | Parágrafo de abertura, em cinza e com até 40rem. |
             | \`.text-highlight\` | Palavra na cor da marca. |
             | \`.text-gradient\` | Palavra com degradê da marca. Uma por título, no máximo. |
 
-            \`.section-header\` junta eyebrow, \`headline\` e \`lead\` com o espaçamento certo e a margem inferior para o conteúdo; \`section-header-center\` centraliza. Toda seção da página começa com um. \`.pill\` é o selo pequeno acima do título do herói para anunciar uma novidade (um \`badge\`, o texto e uma seta); é um link.
+            \`.section-header\` junta o eyebrow, o \`headline\` e o \`lead\` com o espaçamento certo e a margem inferior para o conteúdo; \`section-header-center\` centraliza. Toda seção da página começa com um. \`.pill\` é o selo pequeno acima do título do herói para anunciar uma novidade (um \`badge\`, o texto e uma seta); é um link.
             `,
           ),
         },
@@ -377,7 +377,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A `.logo-cloud` lines up customer names or logos in gray, quieter than the content. `.metric` shows a large number with a caption; use 3 or 4 side by side in a `grid`. Only use customers and numbers you can prove.',
-            '`.logo-cloud` alinha nomes ou logos de clientes em cinza, num tom mais discreto que o conteúdo. `.metric` mostra um número grande com legenda; use 3 ou 4 lado a lado numa `grid`. Só use clientes e números reais, que você consiga provar.',
+            '`.logo-cloud` alinha nomes ou logos de clientes em cinza, num tom mais discreto que o conteúdo. `.metric` mostra um número grande com legenda; use 3 ou 4 lado a lado numa `grid`. Só use clientes e números que você consiga comprovar.',
           ),
         },
         {
@@ -459,7 +459,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A grid of blocks in different sizes to highlight 4 to 6 features. From medium screens up it has 6 columns: each item takes 2; `bento-wide` takes 4, `bento-half` takes 3 and `bento-full` the whole row. On phones everything stacks. The blocks are plain `.card`s; `card-inverse` gives one dark block for contrast.',
-            'Grade de blocos de tamanhos diferentes para destacar 4 a 6 recursos. A partir de telas médias são 6 colunas: cada item ocupa 2; `bento-wide` ocupa 4, `bento-half` ocupa 3 e `bento-full` a linha toda. No celular tudo empilha. Os blocos são `.card` comuns; `card-inverse` dá um bloco escuro de contraste.',
+            'Grade de blocos de tamanhos diferentes para destacar 4 a 6 recursos. A partir de telas médias são 6 colunas: cada item ocupa 2; `bento-wide` ocupa 4, `bento-half` ocupa 3 e `bento-full` a linha toda. No celular tudo empilha. Os blocos são `.card` simples; `card-inverse` dá um bloco escuro para contraste.',
           ),
         },
         {
@@ -514,7 +514,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'One `.card.price-card` per plan, in a 3-column grid. Inside: `price-name` and a description, `price-amount` (the value in a `<strong>` and the period in a `<span>`), a `btn-block` button and the `.check-list` (benefits with a check in the brand color; an item the plan does **not** include takes `li.is-off`, with faded text, and stays in the list so visitors can compare). The recommended plan takes `card-highlight price-featured` with `data-label="Most popular"`, which draws the badge on top. Only **one** plan is featured, with the only `btn-primary` of the group. A `.segmented` control above the grid switches the billing period; the classes only draw the control, and your script changes the prices.',
-            'Um `.card.price-card` por plano, numa grade de 3 colunas. Dentro: `price-name` e descrição, `price-amount` (valor em `<strong>` e periodicidade em `<span>`), um botão `btn-block` e a `.check-list` (benefícios com um check na cor da marca; o item que o plano **não** inclui leva `li.is-off`, com texto apagado, e continua na lista para o visitante comparar). O plano recomendado leva `card-highlight price-featured` com `data-label="Mais escolhido"`, que desenha o selo no topo. Só **um** plano em destaque, com o único `btn-primary` do grupo. Um controle `.segmented` acima da grade troca o período de cobrança; as classes só desenham o controle, e o seu script troca os preços.',
+            'Um `.card.price-card` por plano, numa grade de 3 colunas. Dentro: `price-name` e descrição, `price-amount` (valor em `<strong>` e periodicidade em `<span>`), um botão `btn-block` e a `.check-list` (benefícios com um check na cor da marca; o item que o plano **não** inclui leva `li.is-off`, com texto esmaecido, e continua na lista para o visitante comparar). O plano recomendado leva `card-highlight price-featured` com `data-label="Mais escolhido"`, que desenha o selo no topo. Só **um** plano em destaque, com o único `btn-primary` do grupo. Um controle `.segmented` acima da grade troca o período de cobrança; as classes só desenham o controle, e o seu script troca os preços.',
           ),
         },
         {
@@ -549,7 +549,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A `.testimonial` inside a `.card.card-flat` holds the stars, the quote and the person. The stars use `.stars` with an `aria-label` ("5 out of 5 stars"). The author uses `.person` with name, company and city. Use testimonials from real customers with a concrete result, and place them inside `.grid-auto`.',
-            'Um `.testimonial` num `.card.card-flat` organiza estrelas, citação e a pessoa. As estrelas usam `.stars` com `aria-label` ("5 de 5 estrelas"). A autoria usa `.person` com nome, empresa e cidade. Use depoimentos de clientes reais, com resultado concreto, e coloque-os dentro de `.grid-auto`.',
+            'Um `.testimonial` num `.card.card-flat` reúne as estrelas, a citação e a pessoa. As estrelas usam `.stars` com `aria-label` ("5 de 5 estrelas"). A autoria usa `.person` com nome, empresa e cidade. Use depoimentos de clientes reais, com resultado concreto, e coloque-os dentro de `.grid-auto`.',
           ),
         },
         {
@@ -641,7 +641,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A `.footer` holds a `.footer-grid` with the brand (`.footer-brand`) and columns of links (`footer-title` and `.footer-links`), and a `.footer-bottom` with the copyright and legal links. Each column is a `<nav>` with an `aria-label`. `--cols` sets the number of link columns on large screens.',
-            '`.footer` leva `.footer-grid` com a marca (`.footer-brand`) e colunas de links (`footer-title` e `.footer-links`), e `.footer-bottom` com direitos e links legais. Cada coluna é um `<nav>` com `aria-label`. `--cols` ajusta o número de colunas de links em telas grandes.',
+            '`.footer` leva `.footer-grid` com a marca (`.footer-brand`) e colunas de links (`footer-title` e `.footer-links`), e `.footer-bottom` com os direitos autorais e os links legais. Cada coluna é um `<nav>` com `aria-label`. `--cols` ajusta o número de colunas de links em telas grandes.',
           ),
         },
         {
@@ -709,7 +709,7 @@ const page: UiDocPage = {
             - O título diz o **benefício**, não o nome do recurso: "Receba no dia certo", não "Módulo de cobranças".
             - No herói, no máximo **2 botões**: um \`btn-primary\` e um secundário. A mesma ação principal volta na chamada final.
             - Um só \`display\` e um só \`h1\` por página. Seções usam \`headline\` em \`h2\`; cards usam \`title\` ou \`feature-title\` em \`h3\`.
-            - Use números reais e específicos ("3.200 empresas", "4 h por semana"). Nada de "milhares de clientes satisfeitos" sem dado.
+            - Use números reais e específicos ("3.200 empresas", "4 h por semana"). Nada de "milhares de clientes satisfeitos" sem dado por trás.
             - Só um plano em destaque, e o texto do botão diz o que acontece ("Começar teste", "Falar com vendas").
             - Alterne o fundo das seções (\`section\`, \`section-muted\`) para separar blocos sem linhas.
             - Imagens e logos precisam de \`alt\`; elementos só decorativos (\`hero-glow\`, \`hero-grid\`) levam \`aria-hidden="true"\`.

@@ -272,7 +272,7 @@ const page: UiDocPage = {
             Everything that changes while the conversation runs is an attribute, not a class: who wrote (\`data-role\`), an answer still arriving (\`aria-busy="true"\`), a step running or done (\`data-state\`). Change the attribute and the look follows.
             `,
             `
-            Uma tela em que uma pessoa conversa com um assistente é feita de poucas partes que se repetem: a lista de mensagens (\`.chat\` e \`.message\`), as etapas que o assistente executou (\`.tool-call\`), de onde veio uma resposta (\`.citation\` e \`.sources\`) e a caixa de escrever (\`.composer\`). São HTML comum: uma lista, \`<details>\`, links e um \`<form>\`.
+            Uma tela em que uma pessoa conversa com um assistente é feita de poucas partes que se repetem: a lista de mensagens (\`.chat\` e \`.message\`), as etapas que o assistente executou (\`.tool-call\`), de onde veio uma resposta (\`.citation\` e \`.sources\`) e a caixa de escrita (\`.composer\`). São HTML comum: uma lista, \`<details>\`, links e um \`<form>\`.
 
             Tudo que muda enquanto a conversa acontece é atributo, não classe: quem escreveu (\`data-role\`), uma resposta ainda chegando (\`aria-busy="true"\`), uma etapa executando ou concluída (\`data-state\`). Troque o atributo e a aparência acompanha.
             `,
@@ -506,14 +506,14 @@ form.addEventListener('submit', async (event) => {
             - Keep the conversation readable: limit its width (\`max-w-3xl\` on the wrapper) and leave the composer visible at the bottom.
             `,
             `
-            - A lista de mensagens é um \`<ol class="chat">\` dentro de um \`<div role="log" aria-label="…">\`. O papel fica no invólucro: no \`<ol>\` ele substituiria o papel de lista. Mensagens novas entram no fim; o foco fica onde estava.
+            - A lista de mensagens é um \`<ol class="chat">\` dentro de um \`<div role="log" aria-label="…">\`. O papel fica no elemento externo: no \`<ol>\` ele substituiria o papel de lista. Mensagens novas entram no fim; o foco fica onde estava.
             - Diga em texto quem escreveu cada mensagem. Lado, balão e cor não bastam.
             - Um estado por vez em cada resposta: \`.typing\` antes da primeira palavra, \`aria-busy="true"\` enquanto chega, nada quando termina, \`data-state="error"\` quando falha.
             - Toda chamada de ferramenta que começou termina em \`done\` ou \`error\`, com o estado escrito em \`.tool-call-status\`.
             - Uma referência sempre aponta para uma fonte listada na mesma página, e a lista segue a ordem das referências.
             - O campo de escrita tem um botão primário. Enquanto uma resposta é gerada, ele vira um botão de parar e o formulário ganha \`aria-busy="true"\`.
             - O textarea tem rótulo (pode ser \`sr-only\`), e o atalho fica escrito em \`.composer-hint\`.
-            - Mantenha a conversa legível: limite a largura (\`max-w-3xl\` no invólucro) e deixe o campo de escrita visível embaixo.
+            - Mantenha a conversa legível: limite a largura (\`max-w-3xl\` no elemento que a envolve) e deixe o campo de escrita visível embaixo.
             `,
           ),
         },

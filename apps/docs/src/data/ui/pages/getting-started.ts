@@ -104,11 +104,11 @@ const page: UiDocPage = {
             The script is 11.9 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
             `,
             `
-            Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; entradas são do \`@tupik/ui-motion\`).
+            Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; as animações de entrada ficam no \`@tupik/ui-motion\`).
 
             ### Pelo CDN
 
-            O jsDelivr serve os arquivos direto do npm, já minificados. \`@${UI_CDN_RANGE}\` recebe correções sem mudança que quebre:
+            O jsDelivr serve os arquivos direto do npm, já minificados. \`@${UI_CDN_RANGE}\` recebe correções sem mudanças incompatíveis:
 
             \`\`\`html
             <link rel="stylesheet" href="${CSS}">
@@ -153,14 +153,14 @@ const page: UiDocPage = {
             | \`actions\` | 3,2 kB |
             | \`forms\` | 4,7 kB |
             | \`navigation\` | 3,5 kB |
-            | \`overlays\` (modal, gaveta, folha, paleta de comandos, popover, aviso, esqueleto, carregamento) | 2,7 kB |
+            | \`overlays\` (modal, gaveta, folha, paleta de comandos, popover, aviso, esqueleto, carregamento) | 2,8 kB |
             | \`data\` (tabelas, indicadores, listas, texto longo, carrossel) | 3,3 kB |
             | \`chat\` | 2,4 kB |
             | \`effects\` | 1,5 kB |
             | \`utilities\` (todas as classes utilitárias) | 16,8 kB |
             | tudo (\`ui.min.css\`) | 36,2 kB |
 
-            O script tem 11,9 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista-os com a definição completa de cada entrada.
+            O script tem 11,9 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista essas entradas com a definição completa de cada uma.
             `,
           ),
         },
@@ -174,7 +174,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'This skeleton is the starting point for almost every page. Archivo is recommended for text; the CSS falls back to the system font if the web font does not load.',
-            'Este é o esqueleto que quase toda página usa. A fonte Archivo é recomendada (o CSS cai para a fonte do sistema se ela não carregar).',
+            'Quase toda página parte deste esqueleto. Recomendamos a fonte Archivo para o texto; se a fonte web não carregar, o CSS usa a fonte do sistema.',
           ),
         },
         {
@@ -293,7 +293,7 @@ const page: UiDocPage = {
               '```',
             ].join('\n'),
             [
-              'O pacote principal basta para páginas, formulários e painéis. Quatro pacotes complementares somam mais, e cada um se instala sozinho:',
+              'O pacote principal basta para páginas, formulários e painéis. Quatro pacotes complementares ampliam o conjunto, e cada um se instala separadamente:',
               '',
               optionalListPt,
               '',
@@ -348,14 +348,14 @@ const page: UiDocPage = {
             - [Component catalog](/ui/components/): every component live on one page, grouped by purpose.
             - [Buttons](/ui/docs/buttons/) and the other components: each one with a live example and code to copy.
             - [Design patterns](/ui/docs/design-patterns/): the rules for space, color and hierarchy.
-            - [For AI agents](/ui/docs/ai-agents/): how to have an agent produce good screens with Tupik UI.
+            - [For AI agents](/ui/docs/ai-agents/): how to get good screens from an agent with Tupik UI.
             `,
             `
             - [Conceitos](/ui/docs/concepts/): camadas, tokens e temas, em 5 minutos.
             - [Catálogo de componentes](/ui/components/): todos os componentes ao vivo numa página, agrupados por função.
             - [Botões](/ui/docs/buttons/) e os demais componentes: cada um com exemplo vivo e código para copiar.
             - [Padrões de design](/ui/docs/design-patterns/): as regras de espaço, cor e hierarquia.
-            - [Para agentes de IA](/ui/docs/ai-agents/): como fazer um agente gerar telas boas com o Tupik UI.
+            - [Para agentes de IA](/ui/docs/ai-agents/): como orientar um agente a gerar boas telas com o Tupik UI.
             `,
           ),
         },

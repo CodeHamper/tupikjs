@@ -72,7 +72,7 @@ export const progressIndeterminateSection: UiSection = {
       kind: 'md',
       text: l(
         '`progress-sm` and `progress-lg` change the thickness of the bar. `progress-indeterminate` is for a wait with no known amount: a segment travels along the track. Write `role="progressbar"` with a name and **no** `aria-valuenow`; the missing value is what says the amount is unknown.\n\nAs soon as the amount is known, remove the class and set `--value` and `aria-valuenow`. Under `prefers-reduced-motion` the indeterminate bar stays still, as a dimmed full bar.',
-        '`progress-sm` e `progress-lg` mudam a espessura da barra. `progress-indeterminate` é para uma espera sem quantidade conhecida: um trecho percorre a trilha. Escreva `role="progressbar"` com um nome e **sem** `aria-valuenow`; a falta do valor é o que diz que a quantidade é desconhecida.\n\nAssim que a quantidade for conhecida, tire a classe e defina `--value` e `aria-valuenow`. Com `prefers-reduced-motion` a barra indeterminada fica parada, como uma barra cheia esmaecida.',
+        '`progress-sm` e `progress-lg` mudam a espessura da barra. `progress-indeterminate` é para uma espera sem quantidade conhecida: um trecho percorre a trilha. Escreva `role="progressbar"` com um nome e **sem** `aria-valuenow`; a ausência do valor é o que indica que a quantidade é desconhecida.\n\nAssim que a quantidade for conhecida, tire a classe e defina `--value` e `aria-valuenow`. Com `prefers-reduced-motion` a barra indeterminada fica parada, como uma barra cheia esmaecida.',
       ),
     },
     {
@@ -100,7 +100,7 @@ export const stepsVerticalSection: UiSection = {
       kind: 'md',
       text: l(
         '`steps-vertical` stacks the steps with the line on the left. Use it on narrow screens, in a side column, or when a flow has more steps than fit in a row.\n\n`aria-current="step"` on the item in progress is enough: the same attribute is announced and draws the step, so `data-state="current"` is not needed with it. Finished steps keep `data-state="done"`.',
-        '`steps-vertical` empilha as etapas com a linha à esquerda. Use em telas estreitas, numa coluna lateral, ou quando o fluxo tem mais etapas do que cabem numa linha.\n\n`aria-current="step"` no item em andamento basta: o mesmo atributo é anunciado e desenha a etapa, então `data-state="current"` não é necessário junto. Etapas concluídas mantêm `data-state="done"`.',
+        '`steps-vertical` empilha as etapas com a linha à esquerda. Use em telas estreitas, numa coluna lateral, ou quando o fluxo tem mais etapas do que cabem numa linha.\n\n`aria-current="step"` no item em andamento basta: o mesmo atributo é anunciado e desenha a etapa, então `data-state="current"` não é necessário ao lado dele. Etapas concluídas mantêm `data-state="done"`.',
       ),
     },
     {
@@ -245,7 +245,7 @@ export const copySection: UiSection = {
         `
         Qualquer botão copia texto com o \`ui.js\`: \`data-copy="<seletor>"\` copia o texto (ou o valor, num campo) do elemento que o seletor encontra, e \`data-copy-text="…"\` copia um texto fixo.
 
-        Depois de copiar, o botão ganha \`data-copied\` por dois segundos e fica na cor de sucesso. Um botão só de texto mostra a confirmação no lugar do texto; um botão com ícone mantém o conteúdo. A confirmação ("Copiado", ou o texto de \`data-copied-label\`) também é anunciada por uma região \`role="status"\` escondida da tela, e um evento \`tk:copy\` com \`{ text }\` borbulha a partir do botão. No cabeçalho de um \`.code-block\` o botão ganha a aparência discreta do cabeçalho.
+        Depois de copiar, o botão ganha \`data-copied\` por dois segundos e fica na cor de sucesso. Um botão só de texto mostra a confirmação no lugar do texto; um botão com ícone mantém o conteúdo. A confirmação ("Copiado", ou o texto de \`data-copied-label\`) também é anunciada por uma região \`role="status"\` escondida da tela, e o evento \`tk:copy\`, com \`{ text }\`, sobe a partir do botão. No cabeçalho de um \`.code-block\` o botão ganha a aparência discreta do cabeçalho.
         `,
       ),
     },

@@ -255,7 +255,7 @@ const page: UiDocPage = {
             | \`.actions\` | Last column, minimal width, aligned to the right, for action buttons. |
             `,
             `
-            Envolva a \`<table class="table">\` em \`.table-wrap\`: ela dá borda, cantos e rolagem horizontal no celular. Dentro de um \`.card\` o \`.table-wrap\` perde a borda sozinho. Use \`<th scope="col">\` e, quando o título da tabela não está visível, um \`<caption class="sr-only">\`.
+            Envolva a \`<table class="table">\` em \`.table-wrap\`: ela dá borda, cantos e rolagem horizontal no celular. Dentro de um \`.card\`, o \`.table-wrap\` não tem borda própria. Use \`<th scope="col">\` e, quando o título da tabela não está visível, um \`<caption class="sr-only">\`.
 
             | Classe | Efeito |
             | --- | --- |
@@ -352,7 +352,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'The most common app composition: a card with a title and primary action, a `.toolbar` with search and filter, the table, and a `.card-footer` with the count and pagination. The `.toolbar` sits inside the card, above the `.table-wrap`.',
-            'A composição mais comum de um app: card com título e ação primária, `.toolbar` com busca e filtro, tabela, e `.card-footer` com contagem e paginação. A `.toolbar` fica dentro do card, acima do `.table-wrap`.',
+            'A composição mais comum de um app: um cartão com título e ação primária, uma `.toolbar` com busca e filtro, a tabela e um `.card-footer` com contagem e paginação. A `.toolbar` fica dentro do cartão, acima do `.table-wrap`.',
           ),
         },
         {
@@ -370,7 +370,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.stat` shows a number with a label. `.stat-value` accepts a `<small>` for the cents or the unit. `.stat-footer` carries the context, and `.stat-delta` with `data-trend="up"` (green) or `"down"` (red) shows the change; without `data-trend` it stays neutral. The arrow is drawn by CSS.\n\nCareful: "going up" is not always good. The arrow follows the direction of the number and the color follows the effect: add `data-tone="good"`, `"bad"` or `"neutral"` when they differ (late payments falling: `data-trend="down" data-tone="good"`).',
-            '`.stat` mostra um número com rótulo. `.stat-value` aceita um `<small>` para os centavos ou a unidade. `.stat-footer` leva o contexto, e `.stat-delta` com `data-trend="up"` (verde) ou `"down"` (vermelho) mostra a variação; sem `data-trend` ele fica neutro. A seta é desenhada pelo CSS. Atenção: "subiu" nem sempre é bom. A seta segue a direção do número e a cor segue o efeito: some `data-tone="good"`, `"bad"` ou `"neutral"` quando eles não coincidem (inadimplência caindo: `data-trend="down" data-tone="good"`).',
+            '`.stat` mostra um número com rótulo. `.stat-value` aceita um `<small>` para os centavos ou a unidade. `.stat-footer` leva o contexto, e `.stat-delta` com `data-trend="up"` (verde) ou `"down"` (vermelho) mostra a variação; sem `data-trend` ele fica neutro. A seta é desenhada pelo CSS. Atenção: "subiu" nem sempre é bom. A seta segue a direção do número e a cor segue o efeito: acrescente `data-tone="good"`, `"bad"` ou `"neutral"` quando os dois não coincidirem (inadimplência caindo: `data-trend="down" data-tone="good"`).',
           ),
         },
         {
@@ -420,7 +420,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.stat-group` joins several `.stat` items into a single strip, separated by thin lines and without a card around each one. It is the top of any dashboard. The columns adjust to the available width.',
-            '`.stat-group` junta vários `.stat` numa faixa única, separados por linhas finas e sem um card em volta de cada um. É o topo de qualquer dashboard. As colunas se ajustam à largura disponível.',
+            '`.stat-group` junta vários `.stat` numa faixa única, separados por linhas finas e sem um cartão em volta de cada um. É o topo de qualquer painel. As colunas se ajustam à largura disponível.',
           ),
         },
         {
@@ -453,7 +453,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'A simple chart made with CSS only, for trends and quick comparisons. Each `<span>` is a bar: `--v` goes from 0 to 1 (share of the height), `data-label` writes the label underneath and `data-muted` fades the bar (a period in progress or a projection). `--h` sets the total height and `--gap` the space between bars.\n\nA chart like this has no axes, so **write the values as text** next to it (a `stat` or a caption) and give it `role="img"` with an `aria-label` that sums up the reading. For charts with axes, series and tooltips, use a charting library.',
-            'Gráfico simples só com CSS, para tendência e comparação rápida. Cada `<span>` é uma barra: `--v` vai de 0 a 1 (proporção da altura), `data-label` escreve o rótulo embaixo e `data-muted` apaga a barra (período em andamento ou projeção). `--h` muda a altura total e `--gap` o espaço entre barras.\n\nComo o gráfico não tem eixos, **escreva os valores em texto** perto dele (um `stat` ou uma legenda) e dê `role="img"` com `aria-label` resumindo a leitura. Para gráficos com eixos, séries e tooltips, use uma biblioteca de gráficos.',
+            'Gráfico simples só com CSS, para tendência e comparação rápida. Cada `<span>` é uma barra: `--v` vai de 0 a 1 (proporção da altura), `data-label` escreve o rótulo embaixo e `data-muted` deixa a barra esmaecida (período em andamento ou projeção). `--h` muda a altura total e `--gap` o espaço entre barras.\n\nComo o gráfico não tem eixos, **escreva os valores em texto** perto dele (um `stat` ou uma legenda) e dê `role="img"` com `aria-label` resumindo a leitura. Para gráficos com eixos, séries e tooltips, use uma biblioteca de gráficos.',
           ),
         },
         {
@@ -471,7 +471,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.list` stacks rows separated by dividers. Each `.list-item` is a flex row; `.list-item-main` takes the leftover space and lets the text truncate with `min-width: 0`. Inside a card, use `.list-padded` to add side margins; with `.list-interactive` the rows react to the mouse (use it when the whole row is a link or button).',
-            '`.list` empilha linhas com divisor. Cada `.list-item` é uma linha flex; `.list-item-main` ocupa o espaço que sobra e deixa o texto truncar com `min-width: 0`. Dentro de um card use `.list-padded` para dar margem lateral; com `.list-interactive` as linhas reagem ao mouse (use quando a linha inteira é um link ou botão).',
+            '`.list` empilha linhas com divisor. Cada `.list-item` é uma linha flex; `.list-item-main` ocupa o espaço que sobra e deixa o texto truncar com `min-width: 0`. Dentro de um cartão, use `.list-padded` para dar margem lateral; com `.list-interactive` as linhas reagem ao mouse (use quando a linha inteira é um link ou botão).',
           ),
         },
         {
@@ -526,7 +526,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             'Use `<ol class="timeline">` with a `<time>` and one text per item. Put the most recent first for an activity log, and the oldest first for a process with steps (order, payment, delivery).',
-            'Use `<ol class="timeline">` com `<time>` e um texto por item. Coloque o mais recente primeiro quando for um log de atividade, e o mais antigo primeiro quando for um processo com etapas (pedido, pagamento, entrega).',
+            'Use `<ol class="timeline">` com `<time>` e um texto por item. Coloque o mais recente primeiro quando for um registro de atividades, e o mais antigo primeiro quando for um processo com etapas (pedido, pagamento, entrega).',
           ),
         },
         {
@@ -557,7 +557,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             '`.empty` fills the spot of a list or table when there is no data. Say what is missing and offer the next step (a button). With `empty-dashed` it becomes a dashed area, good for "drop files here" or a first use. A search with no results is another case: suggest clearing the filter.',
-            '`.empty` ocupa o lugar da lista ou tabela quando não há dados. Diga o que falta e ofereça o próximo passo (um botão). Com `empty-dashed` ele vira uma área tracejada, boa para "arraste arquivos aqui" ou primeiro uso. Resultado de busca sem itens é outro caso: sugira limpar o filtro.',
+            '`.empty` ocupa o lugar da lista ou tabela quando não há dados. Diga o que falta e ofereça o próximo passo (um botão). Com `empty-dashed` ele vira uma área tracejada, boa para "arraste arquivos aqui" ou para o primeiro uso. Resultado de busca sem itens é outro caso: sugira limpar o filtro.',
           ),
         },
         {
@@ -592,7 +592,7 @@ const page: UiDocPage = {
             `
             **Progress** (\`.progress\`): set \`--value\` as a percentage and use \`role="progressbar"\` with \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` and a name. Variants: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` changes the thickness.
 
-            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content on its way; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\` and a name on an element that has a role, such as a \`<section>\`: an \`aria-label\` on a plain \`<div>\` is not read. For the ring with a visible text, and for the page bar, see [Loading](/ui/docs/loading/).
+            **Spinner** (\`.spinner\`, \`spinner-lg\`) for short waits without predictable content. **Skeleton** (\`.skeleton\`) mimics the shape of the content that is about to arrive; use \`skeleton-text\` for text lines and \`skeleton-circle\` for avatars. Regions that are loading take \`aria-busy="true"\` and a name on an element that has a role, such as a \`<section>\`: an \`aria-label\` on a plain \`<div>\` is not read. For the ring with a visible text, and for the page bar, see [Loading](/ui/docs/loading/).
             `,
             `
             **Progresso** (\`.progress\`): defina \`--value\` em porcentagem e use \`role="progressbar"\` com \`aria-valuenow\`, \`aria-valuemin\`, \`aria-valuemax\` e um nome. Variantes: \`progress-success\`, \`progress-warning\`, \`progress-danger\`. \`--h\` muda a espessura.
