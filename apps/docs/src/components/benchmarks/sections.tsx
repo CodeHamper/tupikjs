@@ -2,10 +2,11 @@ import { BENCHMARK, BENCHMARK_RESULTS, type BenchmarkResult } from '@site-data/b
 import { l, type Localized } from '@site-data/i18n';
 import { REPO_URL, VERSION } from '@site-data/site';
 import { DRIVERS, MEASURED, ROUTER, commitUrl, driversMethod, kilobytes, nanoseconds, thousands, type DriverResult } from '@site-data/tupik-measurements';
-import { isOutdated, timesAsMuch } from '../../lib/benchmark-charts.js';
+import { axisOf, isOutdated, roundScale, sharesUnder, timesAsMuch } from '../../lib/benchmark-charts.js';
 import { bilingual } from '../../lib/numbers.js';
 import { T } from '../shell/T.js';
-import { BarChart, DirectionTag, type BarChartRow, type Direction } from './BarChart.js';
+import { BarChart, DirectionTag, REFERENCE, type BarChartRow, type BarSegment, type Direction } from './BarChart.js';
+import { BuildRace, type RaceRun } from './BuildRace.js';
 
 /** `values` in the page language, joined into one text. */
 const text = (template: (format: (value: number) => string) => string): Localized =>
@@ -27,7 +28,27 @@ const tupik = resultOf('tupik');
 const astro = resultOf('astro');
 const next = resultOf('next');
 const cold = ({ buildMs }: BenchmarkResult): number => buildMs[0] ?? Number.NaN;
+const cached = ({ buildMs }: BenchmarkResult): number => buildMs[1] ?? Number.NaN;
 const testedCore = BENCHMARK.tupik.find((item) => item.name === '@tupik/core')?.version ?? '';
+
+/** `3.6×` and `3,6×`: cut, never rounded up. */
+const times = (larger: number, smaller: number): Localized => text((n) => `${n(timesAsMuch(larger, smaller))}×`);
+
+/** How a row compares with the reference one: `3.6× the time`. */
+function ratio(value: number, reference: number, unit: Localized): Localized {
+  if (value === reference) return REFERENCE;
+  const { en, pt } = times(value, reference);
+  return l(`${en} ${unit.en}`, `${pt} ${unit.pt}`);
+}
+
+/** The one sentence a reader should leave a section with. */
+function Takeaway({ en, pt }: Localized) {
+  return (
+    <p class="bench-takeaway">
+      <T en={en} pt={pt} />
+    </p>
+  );
+}
 
 /** Says that the numbers are of an older Tupik as soon as a release moves past the one measured. */
 function ReleaseNote({ measured }: { readonly measured: string }) {
@@ -53,10 +74,10 @@ interface Verdict {
 const VERDICTS: readonly Verdict[] = [
   {
     href: '#build',
-    label: l(`Cold build, ${BENCHMARK.pages} pages`, `Build frio, ${BENCHMARK.pages} páginas`),
-    value: ms(cold(tupik)),
+    label: l(`Cached build, ${BENCHMARK.pages} pages`, `Build com cache, ${BENCHMARK.pages} páginas`),
+    value: ms(cached(tupik)),
     direction: 'lower',
-    context: text((n) => `Astro ${n(cold(astro))} ms · Next.js ${n(cold(next))} ms`),
+    context: text((n) => `Astro ${n(cached(astro))} ms · Next.js ${n(cached(next))} ms`),
   },
   {
     href: '#build',
@@ -84,29 +105,53 @@ const VERDICTS: readonly Verdict[] = [
   },
 ];
 
+/** The comparison the page opens with. The numbers are ratios of the published cold builds. */
+export function HeadlineRatios() {
+  return (
+    <div class="bench-headline" data-headline>
+      <p class="bench-headline__title" id="benchmarks-headline">
+        <T en="Cold build time, with Tupik Pages as 1×" pt="Tempo de build frio, com o Tupik Pages como 1×" />
+      </p>
+      <ul class="bench-headline__list" aria-labelledby="benchmarks-headline">
+        {BENCHMARK_RESULTS.map((result) => {
+          const value = times(cold(result), cold(tupik));
+          return (
+            <li data-highlight={result.id === 'tupik' ? 'true' : undefined} key={result.id}>
+              <strong class="bench-headline__ratio">
+                <T en={value.en} pt={value.pt} />
+              </strong>
+              <span class="bench-headline__name">{result.label}</span>
+              <span class="bench-headline__value">
+                <T {...ms(cold(result))} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const slowestTupik = tupik.buildRangeMs[0]?.max ?? Number.NaN;
+const fastestAstro = astro.buildRangeMs[0]?.min ?? Number.NaN;
+
 export function VerdictSection() {
   return (
     <section class="bench-verdict" aria-labelledby="benchmarks-verdict-title">
       <h2 id="benchmarks-verdict-title" class="visually-hidden">
         <T en="At a glance" pt="Em resumo" />
       </h2>
-      <p class="bench-verdict__summary" data-verdict>
-        <T
-          en={`On this site, a cold build takes Astro ${timesAsMuch(cold(astro), cold(tupik))} times as long as Tupik Pages and Next.js ${timesAsMuch(cold(next), cold(tupik))} times. It is one small site on one machine: read the times as an order of magnitude.`}
-          pt={`Neste site, o build frio do Astro leva ${bilingual(timesAsMuch(cold(astro), cold(tupik))).pt} vezes o tempo do Tupik Pages, e o do Next.js, ${bilingual(timesAsMuch(cold(next), cold(tupik))).pt} vezes. É um site pequeno em uma máquina: leia os tempos como ordem de grandeza.`}
-        />
-      </p>
-      <ul class="metrics__grid">
+      <ul class="bench-facts">
         {VERDICTS.map((verdict) => (
-          <li class="metric" key={verdict.label.en}>
-            <a class="metric__label" href={verdict.href}>
+          <li class="bench-fact" key={verdict.label.en}>
+            <a class="bench-fact__label" href={verdict.href}>
               <T en={verdict.label.en} pt={verdict.label.pt} />
             </a>
-            <span class="metric__value">
+            <span class="bench-fact__value">
               <T en={verdict.value.en} pt={verdict.value.pt} />
             </span>
             <DirectionTag direction={verdict.direction} />
-            <span class="metric__condition">
+            <span class="bench-fact__context">
               <T en={verdict.context.en} pt={verdict.context.pt} />
             </span>
           </li>
@@ -116,10 +161,59 @@ export function VerdictSection() {
   );
 }
 
-const BUILDS: readonly { readonly id: string; readonly label: Localized }[] = [
+/** What the numbers support and where they stop, before the charts. */
+export function ReadingSection() {
+  return (
+    <section class="bench-reading" aria-label="How to read these numbers" data-aria-en="How to read these numbers" data-aria-pt="Como ler estes números">
+      <div class="bench-reading__side" data-side="says">
+        <h2>
+          <T en="What the data says" pt="O que os dados dizem" />
+        </h2>
+        <p data-verdict>
+          <T
+            en={`On this site, a cold build takes Astro ${timesAsMuch(cold(astro), cold(tupik))} times as long as Tupik Pages and Next.js ${timesAsMuch(cold(next), cold(tupik))} times. It is one small site on one machine: read the times as an order of magnitude.`}
+            pt={`Neste site, o build frio do Astro leva ${bilingual(timesAsMuch(cold(astro), cold(tupik))).pt} vezes o tempo do Tupik Pages, e o do Next.js, ${bilingual(timesAsMuch(cold(next), cold(tupik))).pt} vezes. É um site pequeno em uma máquina: leia os tempos como ordem de grandeza.`}
+          />
+        </p>
+        <p data-worst-case>
+          <T
+            en={`The order did not change between runs: the slowest of ${BENCHMARK.executions} cold builds on Tupik Pages took ${bilingual(slowestTupik).en}\u00a0ms, and the fastest on Astro took ${bilingual(fastestAstro).en}\u00a0ms.`}
+            pt={`A ordem não mudou entre as execuções: o mais lento dos ${BENCHMARK.executions} builds frios do Tupik Pages levou ${bilingual(slowestTupik).pt}\u00a0ms, e o mais rápido do Astro, ${bilingual(fastestAstro).pt}\u00a0ms.`}
+          />
+        </p>
+      </div>
+      <div class="bench-reading__side" data-side="limits">
+        <h2>
+          <T en="What it does not say" pt="O que eles não dizem" />
+        </h2>
+        <p>
+          <T
+            en="The HTTP numbers compare Tupik drivers with each other. They do not place Tupik next to other HTTP frameworks."
+            pt="Os números HTTP comparam os drivers do Tupik entre si. Eles não colocam o Tupik ao lado de outros frameworks HTTP."
+          />
+        </p>
+        <p>
+          <T
+            en="Images, islands, data fetching and sites with thousands of pages were not measured."
+            pt="Imagens, islands, busca de dados e sites com milhares de páginas não foram medidos."
+          />{' '}
+          <a href="#method">
+            <T en="Method and limits" pt="Método e limites" />
+          </a>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const BUILDS: readonly { readonly id: RaceRun['id']; readonly label: Localized }[] = [
   { id: 'cold', label: l('Build 1 (cold)', 'Build 1 (frio)') },
   { id: 'cached', label: l('Build 2 (cached)', 'Build 2 (com cache)') },
 ];
+
+/** The time axis of the build chart ends on a round number above the slowest published build. */
+export const BUILD_SCALE = roundScale(Math.max(...BENCHMARK_RESULTS.flatMap((result) => result.buildMs)));
+export const OUTPUT_SCALE = roundScale(Math.max(...BENCHMARK_RESULTS.map((result) => result.bytes.total)));
 
 const BYTE_ROWS = [
   { key: 'html', label: l('HTML', 'HTML') },
@@ -139,19 +233,40 @@ const buildRowsOf = (run: number): readonly BarChartRow[] =>
       value,
       range,
       text: ms(value),
+      ratio: ratio(value, tupik.buildMs[run] ?? Number.NaN, l('the time', 'o tempo')),
       detail: l(`${bilingual(range.min).en} to ${bilingual(range.max).en}`, `${bilingual(range.min).pt} a ${bilingual(range.max).pt}`),
       highlight: result.id === 'tupik',
     };
   });
+
+const RACE_RUNS: readonly [RaceRun, RaceRun] = [
+  { id: 'cold', label: l('Cold', 'Frio'), rows: buildRowsOf(0) },
+  { id: 'cached', label: l('Cached', 'Com cache'), rows: buildRowsOf(1) },
+];
+
+const seconds = (value: number): Localized => text((n) => `${n(value / 1000)} s`);
+
+/** What the output is made of. CSS is under 1 kB in every tool, too small to draw, so it goes with the rest. */
+const outputParts = ({ bytes }: BenchmarkResult): readonly BarSegment[] =>
+  [
+    { id: 'html', label: l('HTML', 'HTML'), value: bytes.html },
+    { id: 'js', label: l('JS', 'JS'), value: bytes.js },
+    { id: 'rest', label: l('CSS and other', 'CSS e outros'), value: bytes.css + bytes.other },
+  ]
+    .filter((part) => part.value > 0)
+    .map((part) => ({ ...part, text: kilobytes(part.value) }));
 
 const OUTPUT_ROWS: readonly BarChartRow[] = BENCHMARK_RESULTS.map((result) => ({
   id: result.id,
   label: l(result.label, result.label),
   value: result.bytes.total,
   text: kilobytes(result.bytes.total),
-  detail: result.bytes.js === 0 ? l('no JS', 'sem JS') : l(`${kilobytes(result.bytes.js).en} of JS`, `${kilobytes(result.bytes.js).pt} de JS`),
+  ratio: ratio(result.bytes.total, tupik.bytes.total, l('the size', 'o tamanho')),
+  segments: outputParts(result),
   highlight: result.id === 'tupik',
 }));
+
+const megaTick = (value: number): Localized => text((n) => (value === 0 ? '0' : `${n(value / 1_000_000)} MB`));
 
 const NOTES: readonly Localized[] = [
   l(
@@ -246,50 +361,54 @@ export function BuildSection() {
           <T en="Site build" pt="Build do site" />
         </h2>
       </header>
+      <Takeaway
+        en="Tupik Pages finished first in both builds and wrote the smallest site, with no JavaScript in it."
+        pt="O Tupik Pages terminou primeiro nos dois builds e escreveu o menor site, sem JavaScript."
+      />
       <p class="bench-lead">
         <T
           en={`The same site, three build tools. ${BENCHMARK.pages} static pages built by Tupik Pages, Astro and Next.js on the same machine, from the same files.`}
           pt={`O mesmo site, três ferramentas de build. ${BENCHMARK.pages} páginas estáticas geradas por Tupik Pages, Astro e Next.js na mesma máquina, a partir dos mesmos arquivos.`}
         />
       </p>
-      <p class="benchmarks-tested" data-tupik-tested>
-        <strong>
-          <T en="Tupik tested" pt="Tupik testado" />
-        </strong>
-        {BENCHMARK.tupik.map((item) => (
-          <code key={item.name}>
-            {item.name} {item.version}
-          </code>
-        ))}
-        <a href={`${REPO_URL}/commit/${BENCHMARK.commit}`}>
-          <code>commit {BENCHMARK.commit}</code>
-        </a>
-      </p>
-      <p class="benchmarks-tested" data-compared>
-        <strong>
-          <T en="Compared with" pt="Comparado com" />
-        </strong>
-        {[astro, next].flatMap((result) =>
-          result.versions.map((item) => (
-            <code key={item.name}>
-              {item.name} {item.version}
-            </code>
-          )),
-        )}
-      </p>
       <ReleaseNote measured={testedCore} />
       <div class="bench-charts">
-        {BUILDS.map((build, run) => (
-          <BarChart id={build.id} title={build.label} direction="lower" rows={buildRowsOf(run)} key={build.id} />
-        ))}
-        <BarChart id="output" title={l('Site output', 'Saída do site')} direction="lower" rows={OUTPUT_ROWS} />
+        <BuildRace title={l('Time to build the site', 'Tempo para gerar o site')} runs={RACE_RUNS} scale={BUILD_SCALE} format={seconds} />
+        <BarChart id="output" title={l('Size of what was written', 'Tamanho do que foi escrito')} direction="lower" rows={OUTPUT_ROWS} axis={{ scale: OUTPUT_SCALE, format: megaTick }} wide />
       </div>
       <p class="bench-key">
         <T
-          en={`Bars start at zero, and each chart has its own scale. The bar is the published run; the smaller numbers go from the lowest to the highest of ${BENCHMARK.executions} runs. Sizes were the same in every run.`}
-          pt={`As barras começam em zero, e cada gráfico tem a sua escala. A barra é a execução publicada; os números menores vão do menor ao maior valor de ${BENCHMARK.executions} execuções. Os tamanhos foram iguais em todas.`}
+          en={`Bars start at zero, and both builds share one time axis. The bar is the published run; the smaller numbers go from the lowest to the highest of ${BENCHMARK.executions} runs. Sizes were the same in every run. Ratios are cut to one decimal, never rounded up.`}
+          pt={`As barras começam em zero, e os dois builds usam o mesmo eixo de tempo. A barra é a execução publicada; os números menores vão do menor ao maior valor de ${BENCHMARK.executions} execuções. Os tamanhos foram iguais em todas. As razões são cortadas em uma casa decimal, nunca arredondadas para cima.`}
         />
       </p>
+      <div class="bench-provenance">
+        <p class="benchmarks-tested" data-tupik-tested>
+          <strong>
+            <T en="Tupik tested" pt="Tupik testado" />
+          </strong>
+          {BENCHMARK.tupik.map((item) => (
+            <code key={item.name}>
+              {item.name} {item.version}
+            </code>
+          ))}
+          <a href={`${REPO_URL}/commit/${BENCHMARK.commit}`}>
+            <code>commit {BENCHMARK.commit}</code>
+          </a>
+        </p>
+        <p class="benchmarks-tested" data-compared>
+          <strong>
+            <T en="Compared with" pt="Comparado com" />
+          </strong>
+          {[astro, next].flatMap((result) =>
+            result.versions.map((item) => (
+              <code key={item.name}>
+                {item.name} {item.version}
+              </code>
+            )),
+          )}
+        </p>
+      </div>
       <h3 id="benchmarks-table-title" class="bench-subtitle">
         <T en="Every number of the published run" pt="Todos os números da execução publicada" />
       </h3>
@@ -311,6 +430,11 @@ const DRIVER_LABELS = [
   { key: 'uws', label: l('@tupik/uws, 1 process', '@tupik/uws, 1 processo') },
 ] as const;
 
+/** One scale for GET and POST, so a bar of one chart can be compared with a bar of the other. */
+export const HTTP_SCALE = roundScale(Math.max(...DRIVER_LABELS.flatMap(({ key }) => [DRIVERS[key].get.reqPerSec, DRIVERS[key].post.reqPerSec])));
+
+const requestTick = (value: number): Localized => value === 0 ? l('0', '0') : l(`${value / 1000}k`, `${value / 1000} mil`);
+
 const driverRows = (route: 'get' | 'post'): readonly BarChartRow[] =>
   DRIVER_LABELS.map(({ key, label }) => {
     const result = DRIVERS[key][route];
@@ -320,6 +444,7 @@ const driverRows = (route: 'get' | 'post'): readonly BarChartRow[] =>
       value: result.reqPerSec,
       range: result,
       text: requests(result),
+      ratio: ratio(result.reqPerSec, DRIVERS.node[route].reqPerSec, l('the requests', 'as requisições')),
       detail: l(
         `${thousands(result.min).en} to ${thousands(result.max).en}, p99 ${result.p99} ms`,
         `${thousands(result.min).pt} a ${thousands(result.max).pt}, p99 ${result.p99} ms`,
@@ -354,24 +479,30 @@ export function HttpSection() {
           <T en="HTTP requests per second" pt="Requisições HTTP por segundo" />
         </h2>
       </header>
+      <Takeaway
+        en={`On GET, four workers answer ${times(DRIVERS.workers4.get.reqPerSec, DRIVERS.node.get.reqPerSec).en} the requests of one process, and @tupik/uws answers ${times(DRIVERS.uws.get.reqPerSec, DRIVERS.node.get.reqPerSec).en} without a second process.`}
+        pt={`No GET, quatro workers respondem ${times(DRIVERS.workers4.get.reqPerSec, DRIVERS.node.get.reqPerSec).pt} as requisições de um processo, e o @tupik/uws responde ${times(DRIVERS.uws.get.reqPerSec, DRIVERS.node.get.reqPerSec).pt} sem um segundo processo.`}
+      />
       <p class="bench-lead">
         <T
           en="The same app on each Tupik driver for Node.js. No other framework is in this measurement, so it compares the drivers and nothing else."
           pt="O mesmo app em cada driver do Tupik para Node.js. Nenhum outro framework está nesta medição, então ela compara os drivers e mais nada."
         />
       </p>
-      <MeasuredLine />
       <ReleaseNote measured={MEASURED.version} />
       <div class="bench-charts">
-        <BarChart id="get" title={l('GET /json', 'GET /json')} direction="higher" rows={driverRows('get')} />
-        <BarChart id="post" title={l('POST /echo, validated body', 'POST /echo, corpo validado')} direction="higher" rows={driverRows('post')} />
+        <BarChart id="get" title={l('GET /json', 'GET /json')} direction="higher" rows={driverRows('get')} axis={{ scale: HTTP_SCALE, format: requestTick }} />
+        <BarChart id="post" title={l('POST /echo, validated body', 'POST /echo, corpo validado')} direction="higher" rows={driverRows('post')} axis={{ scale: HTTP_SCALE, format: requestTick }} />
       </div>
       <p class="bench-key">
         <T
-          en={`${driversMethod.en}. The smaller numbers go from the slowest to the fastest round; p99 is the median of the rounds. The load generator runs on the same machine and competes for its cores, so compare these numbers with each other and not with those of another machine.`}
-          pt={`${driversMethod.pt}. Os números menores vão da rodada mais lenta à mais rápida; o p99 é a mediana das rodadas. O gerador de carga roda na mesma máquina e disputa os núcleos, então compare estes números entre si e não com os de outra máquina.`}
+          en={`${driversMethod.en}. Both charts use the same scale. The smaller numbers go from the slowest to the fastest round; p99 is the median of the rounds. The load generator runs on the same machine and competes for its cores, so compare these numbers with each other and not with those of another machine.`}
+          pt={`${driversMethod.pt}. Os dois gráficos usam a mesma escala. Os números menores vão da rodada mais lenta à mais rápida; o p99 é a mediana das rodadas. O gerador de carga roda na mesma máquina e disputa os núcleos, então compare estes números entre si e não com os de outra máquina.`}
         />
       </p>
+      <div class="bench-provenance">
+        <MeasuredLine />
+      </div>
       <p class="bench-more">
         <a href="/docs/performance/">
           <T en="What the drivers do, and how to use workers" pt="O que os drivers fazem e como usar workers" />
@@ -383,6 +514,17 @@ export function HttpSection() {
 
 /** End of the router scale: the limit of the CI gate, `router.matchP99MaxNs` in benchmarks/budgets.json. */
 export const ROUTER_LIMIT_NS = 200;
+/** The target of the project for a lookup, stated in /docs/router/. */
+const ROUTER_TARGET_NS = 150;
+const ROUTER_AXIS = {
+  scale: axisOf(ROUTER_LIMIT_NS, 50),
+  format: (value: number): Localized => l(`${value} ns`, `${value} ns`),
+  notes: { [ROUTER_TARGET_NS]: l('target', 'meta'), [ROUTER_LIMIT_NS]: l('limit', 'limite') },
+};
+
+/** Time one process has for each request at the published GET rate, in nanoseconds. */
+const requestNs = 1e9 / DRIVERS.node.get.reqPerSec;
+export const LOOKUP_SHARE = sharesUnder(ROUTER.gateWorst, requestNs);
 
 const span = ({ min, max }: { readonly min: number; readonly max: number }): Localized =>
   l(`${nanoseconds(min).en} to ${nanoseconds(max).en}`, `${nanoseconds(min).pt} a ${nanoseconds(max).pt}`);
@@ -424,16 +566,19 @@ export function RouterSection() {
           <T en="Router lookup" pt="Busca no roteador" />
         </h2>
       </header>
+      <Takeaway
+        en={`Finding the route takes less than ${bilingual(LOOKUP_SHARE).en}% of the time of a GET request.`}
+        pt={`Achar a rota leva menos de ${bilingual(LOOKUP_SHARE).pt}% do tempo de uma requisição GET.`}
+      />
       <p class="bench-lead">
         <T
-          en="The time to find a route, in nanoseconds. It is a small part of a request: the HTTP numbers above include everything else."
-          pt="O tempo para achar uma rota, em nanossegundos. É uma parte pequena da requisição: os números HTTP acima incluem todo o resto."
+          en={`At ${thousands(DRIVERS.node.get.reqPerSec).en} req/s, one process spends about ${Math.round(requestNs / 1000)} µs on each request, and the slowest route kind takes ${nanoseconds(ROUTER.gateWorst).en.replace(' ', '\u00a0')} to find. The HTTP numbers above include everything else.`}
+          pt={`Com ${thousands(DRIVERS.node.get.reqPerSec).pt} req/s, um processo gasta cerca de ${Math.round(requestNs / 1000)} µs em cada requisição, e o tipo de rota mais lento leva ${nanoseconds(ROUTER.gateWorst).pt.replace(' ', '\u00a0')} para ser achado. Os números HTTP acima incluem todo o resto.`}
         />
       </p>
-      <MeasuredLine />
       <ReleaseNote measured={MEASURED.version} />
-      <div class="bench-charts bench-charts--wide">
-        <BarChart id="router" title={l('Time per lookup', 'Tempo por busca')} direction="lower" rows={ROUTER_ROWS} max={ROUTER_LIMIT_NS} />
+      <div class="bench-charts">
+        <BarChart id="router" title={l('Time per lookup', 'Tempo por busca')} direction="lower" rows={ROUTER_ROWS} axis={ROUTER_AXIS} wide />
       </div>
       <p class="bench-key">
         <T
@@ -441,6 +586,9 @@ export function RouterSection() {
           pt={`A largura toda são ${ROUTER_LIMIT_NS} ns, o limite acima do qual o CI falha. Onde há faixa, a barra vai até a execução mais lenta e os números menores cobrem todas. O gate fica com a melhor de 5 amostras, por isso mostra menos que a suíte mista.`}
         />
       </p>
+      <div class="bench-provenance">
+        <MeasuredLine />
+      </div>
       <p class="bench-more">
         <a href="/docs/router/">
           <T en="How the router works" pt="Como o roteador funciona" />

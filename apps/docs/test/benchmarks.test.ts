@@ -6,7 +6,7 @@ import { DOCS_LINKS, RESOURCE_SECTIONS, activeFromPath } from '../src/data/nav.j
 import { ogCards } from '../src/data/og.js';
 import { REPO_URL, VERSION } from '../src/data/site.js';
 import { DRIVERS, MEASURED, ROUTER, commitUrl, nanoseconds, thousands } from '../src/data/tupik-measurements.js';
-import { ROUTER_LIMIT_NS } from '../src/components/benchmarks/sections.js';
+import { BUILD_SCALE, HTTP_SCALE, LOOKUP_SHARE, OUTPUT_SCALE, ROUTER_LIMIT_NS } from '../src/components/benchmarks/sections.js';
 import { timesAsMuch } from '../src/lib/benchmark-charts.js';
 import { bilingual } from '../src/lib/numbers.js';
 import { SITE_CSS, siteCssHref } from '../src/lib/site-assets.js';
@@ -129,14 +129,14 @@ function panel(html: string, id: string): string {
   return html.slice(start, end === -1 ? html.indexOf('</main>', start) : end);
 }
 
-/** One chart: its bars as drawn, by row id. */
-function bars(html: string, chart: string): ReadonlyMap<string, { bar: number }> {
+/** One chart: its bars as drawn, by row id. `name` is the custom property with the length of the bar. */
+function bars(html: string, chart: string, name = 'bar'): ReadonlyMap<string, { bar: number }> {
   const start = html.indexOf(`data-chart="${chart}"`);
   expect(start, chart).toBeGreaterThanOrEqual(0);
   const body = html.slice(start, html.indexOf('</ul>', start));
   return new Map(
     body.split('<li ').slice(1).map((row) => {
-      const value = /--bar: ([\d.]+)%/.exec(row)?.[1];
+      const value = new RegExp(`--${name}: ([\\d.]+)%`).exec(row)?.[1];
       return [/data-row="([^"]+)"/.exec(row)?.[1] ?? '', { bar: value === undefined ? Number.NaN : Number(value) }] as const;
     }),
   );
@@ -207,7 +207,7 @@ describe('benchmarks page layout', () => {
   it('says in words which way each metric improves', async () => {
     const html = await (await get('/benchmarks/')).text();
     const direction = (chart: string) => /data-direction="(\w+)"/.exec(html.slice(html.indexOf(`data-chart="${chart}"`)))?.[1];
-    for (const chart of ['cold', 'cached', 'output', 'router']) expect(direction(chart), chart).toBe('lower');
+    for (const chart of ['race', 'output', 'router']) expect(direction(chart), chart).toBe('lower');
     for (const chart of ['get', 'post']) expect(direction(chart), chart).toBe('higher');
     for (const text of ['lower is better', 'menor é melhor', 'higher is better', 'maior é melhor']) expect(html).toContain(text);
   });
@@ -229,25 +229,74 @@ describe('benchmarks page layout', () => {
 describe('benchmarks charts', () => {
   it('draws the build bars from zero, in proportion to the published times and sizes', async () => {
     const html = await (await get('/benchmarks/')).text();
-    for (const [chart, run] of [['cold', 0], ['cached', 1]] as const) {
-      const drawn = bars(html, chart);
-      const max = Math.max(...BENCHMARK_RESULTS.map((result) => result.buildRangeMs[run]?.max ?? 0));
+    for (const [build, run] of [['cold', 0], ['cached', 1]] as const) {
+      const drawn = bars(html, 'race', build);
+      expect([...drawn.keys()]).toEqual(BENCHMARK_RESULTS.map((result) => result.id));
       for (const result of BENCHMARK_RESULTS) {
-        const row = drawn.get(result.id);
-        expect(row?.bar, `${chart} ${result.id}`).toBeCloseTo(((result.buildMs[run] ?? 0) / max) * 100, 0);
+        // Both builds on one scale. The same milliseconds drive the replay in real time.
+        expect(drawn.get(result.id)?.bar, `${build} ${result.id}`).toBeCloseTo(((result.buildMs[run] ?? 0) / BUILD_SCALE.max) * 100, 0);
+        expect(html).toMatch(new RegExp(`class="bench-chart__fill"[^>]*data-${build}="${result.buildMs[run]}"`));
       }
+      // Best first: the order of the rows is the order of the results.
+      const times = BENCHMARK_RESULTS.map((result) => result.buildMs[run] ?? Number.NaN);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
     }
     expect(html).not.toContain('--from:');
     expect(html).not.toContain('--to:');
     const output = bars(html, 'output');
-    const largest = Math.max(...BENCHMARK_RESULTS.map((result) => result.bytes.total));
-    for (const result of BENCHMARK_RESULTS) expect(output.get(result.id)?.bar).toBeCloseTo((result.bytes.total / largest) * 100, 0);
+    for (const result of BENCHMARK_RESULTS) expect(output.get(result.id)?.bar).toBeCloseTo((result.bytes.total / OUTPUT_SCALE.max) * 100, 0);
+    for (const [route, chart] of [['get', bars(html, 'get')], ['post', bars(html, 'post')]] as const) {
+      for (const key of ['node', 'workers4', 'uws'] as const) expect(chart.get(key)?.bar, `${route} ${key}`).toBeCloseTo((DRIVERS[key][route].reqPerSec / HTTP_SCALE.max) * 100, 0);
+    }
+  });
+
+  it('splits the output into parts that add up to the total', async () => {
+    const html = await (await get('/benchmarks/')).text();
+    const chart = html.slice(html.indexOf('data-chart="output"'));
+    for (const result of BENCHMARK_RESULTS) {
+      const row = chart.slice(chart.indexOf(`data-row="${result.id}"`), chart.indexOf('</li>', chart.indexOf(`data-row="${result.id}"`)));
+      const parts = [...row.matchAll(/--grow: (\d+)/g)].map((match) => Number(match[1]));
+      expect(parts.reduce((sum, part) => sum + part, 0), result.label).toBe(result.bytes.total);
+      expect(row.includes('data-part="js"'), result.label).toBe(result.bytes.js > 0);
+      // Every part is named in text, next to its swatch.
+      expect(row.match(/bench-chart__legend-item/g)).toHaveLength(parts.length);
+    }
+  });
+
+  it('writes next to every row how it compares with the first one, from the data', async () => {
+    const html = await (await get('/benchmarks/')).text();
+    const ratios = (chart: string) => {
+      const start = html.indexOf(`data-chart="${chart}"`);
+      return [...html.slice(start, html.indexOf('</ul>', start)).matchAll(/bench-chart__ratio"><span lang="en">([^<]+)</g)].map((match) => match[1]);
+    };
+    const [tupik, ...rest] = BENCHMARK_RESULTS;
+    if (tupik === undefined) throw new Error('no results');
+    expect(ratios('race')).toEqual([
+      'baseline', 'baseline',
+      ...rest.flatMap((result) => [0, 1].map((run) => `${timesAsMuch(result.buildMs[run] ?? 0, tupik.buildMs[run] ?? 0)}× the time`)),
+    ]);
+    expect(ratios('output')).toEqual(['baseline', ...rest.map((result) => `${timesAsMuch(result.bytes.total, tupik.bytes.total)}× the size`)]);
+    // Spelled out, from 76,641 / 28,300 and 53,268 / 28,300.
+    expect(ratios('get')).toEqual(['baseline', '2.7× the requests', '1.8× the requests']);
+    expect(ratios('post')).toEqual(['baseline', '2.8× the requests', '1.3× the requests']);
+    expect(html).toContain('3,6×');
+    expect(html).toContain('8,7×');
+  });
+
+  it('switches between the two builds with native radios, and offers the replay only through the script', async () => {
+    const html = await (await get('/benchmarks/')).text();
+    const race = html.slice(html.indexOf('data-chart="race"'), html.indexOf('data-chart="output"'));
+    expect(race).toMatch(/<fieldset[^>]*><legend/);
+    expect(race.match(/type="radio" name="build-run"/g)).toHaveLength(2);
+    expect(race.match(/ checked/g)).toHaveLength(1);
+    expect(/<button[^>]*data-race-play[^>]*>/.exec(race)?.[0]).toMatch(/ hidden/);
+    for (const run of ['cold', 'cached']) expect(race.match(new RegExp(`data-run="${run}"`, 'g'))).toHaveLength(BENCHMARK_RESULTS.length);
   });
 
   it('hides the drawing from assistive technology and writes every value as text', async () => {
     const html = await (await get('/benchmarks/')).text();
     const tracks = html.match(/<span class="bench-chart__track"[^>]*>/g) ?? [];
-    expect(tracks).toHaveLength(3 * 3 + 3 * 2 + 3);
+    expect(tracks).toHaveLength(3 * 2 + 3 * 2 + 3);
     for (const track of tracks) expect(track).toContain('aria-hidden="true"');
     const bandTracks = html.match(/bench-chart__band/g) ?? [];
     expect(bandTracks).toHaveLength(0);
@@ -295,6 +344,17 @@ describe('honesty of the benchmarks page', () => {
       expect(verdict).toContain(`${timesAsMuch(other, tupik)} times`);
       expect(timesAsMuch(other, tupik)).toBeLessThanOrEqual(other / tupik);
     }
+    // "The order did not change between runs" and "finished first in both builds".
+    const range = (id: string, run: number) => BENCHMARK_RESULTS.find((result) => result.id === id)?.buildRangeMs[run];
+    for (const run of [0, 1]) {
+      expect(range('tupik', run)?.max).toBeLessThan(range('astro', run)?.min ?? 0);
+      expect(range('astro', run)?.max).toBeLessThan(range('next', run)?.min ?? 0);
+    }
+    const worst = html.slice(html.indexOf('data-worst-case'), html.indexOf('</p>', html.indexOf('data-worst-case')));
+    for (const text of ['1,326', '2.839']) expect(worst).toContain(text);
+    // "less than 0.3% of the time of a GET request"
+    expect(ROUTER.gateWorst / (1e9 / DRIVERS.node.get.reqPerSec)).toBeLessThan(LOOKUP_SHARE / 100);
+    expect(panel(html, 'router')).toContain(`less than ${LOOKUP_SHARE}%`);
     expect(verdict).toContain('order of magnitude');
     expect(verdict).toContain('ordem de grandeza');
   });
@@ -349,10 +409,23 @@ describe('benchmarks stylesheet', () => {
     expect(css('metrics.css')).toMatch(/\.downloads-table \.downloads-table__num \{\s*text-align: right;/);
   });
 
-  it('lets the table fit a phone and has no motion to turn off', () => {
+  it('lets the table fit a phone and supports forced colors', () => {
     expect(css('benchmarks.css')).toMatch(/\.benchmarks-table \{\s*min-width: 0;/);
-    expect(css('benchmarks.css')).not.toMatch(/animation|transition/);
     expect(css('benchmarks.css')).toContain('forced-colors: active');
+  });
+
+  it('moves only for readers who did not ask for less motion, with transform and never forever', () => {
+    const sheet = css('benchmarks.css');
+    const start = sheet.indexOf('@media (prefers-reduced-motion: no-preference) {');
+    expect(start).toBeGreaterThan(0);
+    const end = sheet.indexOf('\n}\n', start);
+    const outside = sheet.slice(0, start) + sheet.slice(end);
+    expect(outside).not.toMatch(/\b(animation|transition)\b/);
+    expect(sheet).not.toContain('infinite');
+    const frames = /@keyframes bench-grow \{([\s\S]*?)\n\}/.exec(sheet)?.[1] ?? '';
+    expect([...frames.matchAll(/([a-z-]+):/g)].map((match) => match[1])).toEqual(['transform']);
+    // A held-back bar is drawn when the page is printed.
+    expect(/@media print \{[\s\S]*?\n\}/.exec(sheet)?.[0]).toContain("[data-reveal='wait']");
   });
 
   it('confines every bar inside its own row and card, with no band or tick marks below it', () => {
@@ -364,6 +437,8 @@ describe('benchmarks stylesheet', () => {
     expect(sheet).not.toContain('--to');
     expect(sheet).toMatch(/\.bench-chart \{[^}]*position: relative;[^}]*min-width: 0;[^}]*overflow: hidden;/);
     expect(sheet).toMatch(/\.bench-chart__row \{[^}]*position: relative;[^}]*min-width: 0;/);
+    // The value never takes the width of the label.
+    expect(sheet).toMatch(/\.bench-chart__row \{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\);/);
     expect(sheet).toMatch(/\.bench-chart__label \{[^}]*grid-row: 1;[^}]*grid-column: 1;/);
     expect(sheet).toMatch(/\.bench-chart__value \{[^}]*grid-row: 1;[^}]*grid-column: 2;/);
     expect(sheet).toMatch(/\.bench-chart__track \{[^}]*position: relative;[^}]*grid-row: 2;[^}]*overflow: hidden;/);
