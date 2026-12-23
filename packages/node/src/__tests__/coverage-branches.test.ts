@@ -4,6 +4,7 @@ import type { IncomingHttpHeaders, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Socket } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp, createModule } from '@tupik/core';
 import { PayloadTooLargeError, serve, toWebRequest } from '../server.js';
 import type { NodeApp, ServeOptions } from '../server.js';
 
@@ -224,6 +225,25 @@ describe('@tupik/node — error handling edges', () => {
       expect(JSON.parse(result.body)).toEqual({ code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' });
       expect(onError).not.toHaveBeenCalled();
     } finally { await stop(server); }
+  });
+
+  it('answers 413 for a Tupik app without logging it nor calling its onError hooks', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onError = vi.fn();
+    const hook = vi.fn();
+    const route = () => createModule().post('/', { access: 'public', handler: async (ctx) => ({ body: await ctx.req.text() }) });
+    for (const app of [createApp().register(route()), createApp().onError(hook).register(route())]) {
+      const { server, port, base } = await start(app, { bodyLimit: 8, onError });
+      try {
+        // Without a declared length the overflow is found while the app reads.
+        const chunked = await chunkedPost(port, ['12345', '67890', 'abcde']);
+        expect(chunked.status).toBe(413);
+        expect(JSON.parse(chunked.body)).toEqual({ code: 'PAYLOAD_TOO_LARGE', message: 'Payload Too Large' });
+        expect((await fetch(base + '/', { method: 'POST', body: 'a'.repeat(50) })).status).toBe(413);
+      } finally { await stop(server); }
+    }
+    expect([logged, onError, hook].map((spy) => spy.mock.calls)).toEqual([[], [], []]);
+    logged.mockRestore();
   });
 
   it('destroys the socket when the body overflows after the response headers are out', async () => {

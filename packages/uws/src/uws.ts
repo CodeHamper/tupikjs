@@ -1,4 +1,4 @@
-import { requestHasBody, requestUrl } from '@tupik/node';
+import { PayloadTooLargeError, requestHasBody, requestUrl } from '@tupik/node';
 import uWS from 'uWebSockets.js';
 import type { HttpRequest, HttpResponse, TemplatedApp, us_listen_socket } from 'uWebSockets.js';
 import { appDispatch, defaultOnError, readHeaders, readTarget } from './request.js';
@@ -45,13 +45,6 @@ export interface UwsServer {
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
-
-class PayloadTooLarge extends Error {
-  constructor() {
-    super('Request body exceeds the limit');
-    this.name = 'PayloadTooLargeError';
-  }
-}
 
 interface Body {
   readonly stream: ReadableStream<Uint8Array>;
@@ -100,7 +93,7 @@ export class HttpConnections {
  * chunk is copied. Above `limit` the stream errors and the request is answered 413. When the app reads
  * slower than the client sends, the socket is paused until the stream is pulled again.
  */
-function readBody(exchange: Exchange, limit: number, declared: number | undefined): Body {
+function readBody(exchange: Exchange, limit: number): Body {
   let received = 0;
   let paused = false;
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -125,11 +118,6 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
       { highWaterMark: 4 },
     ),
   };
-  if (declared !== undefined && declared > limit) {
-    body.overflowed = true;
-    controller.error(new PayloadTooLarge());
-    return body;
-  }
   exchange.res.onData((chunk, isLast) => {
     if (body.overflowed) return;
     if (isLast) body.complete = true;
@@ -137,7 +125,7 @@ function readBody(exchange: Exchange, limit: number, declared: number | undefine
     if (received > limit) {
       body.overflowed = true;
       try {
-        controller.error(new PayloadTooLarge());
+        controller.error(new PayloadTooLargeError(limit));
       } catch {
         // Already closed or errored.
       }
@@ -189,7 +177,7 @@ async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
 
 function fail(app: UwsApp, exchange: Exchange, error: unknown, body: Body | null, onError: (error: unknown) => void): void {
   if (exchange.aborted) return;
-  if (error instanceof PayloadTooLarge || body?.overflowed === true) {
+  if (error instanceof PayloadTooLargeError || body?.overflowed === true) {
     answer(app, exchange, 413, 'PAYLOAD_TOO_LARGE', 'Payload Too Large', true);
     return;
   }
@@ -242,7 +230,9 @@ export function createUwsHandler(
     exchange.onAbort(leave);
     try {
       if (requestHasBody(method, headers)) {
-        body = readBody(exchange, limit, declaredLength === undefined ? undefined : Number(declaredLength));
+        // As on `@tupik/node`: a declared length above the limit is refused before the app runs.
+        if (declaredLength !== undefined && Number(declaredLength) > limit) throw new PayloadTooLargeError(limit);
+        body = readBody(exchange, limit);
       }
       const result: MaybeResponse = dispatch.call(
         dispatch.request(method, url, headers, body?.stream ?? null, () => exchange.signal()),
@@ -261,7 +251,7 @@ export function createUwsHandler(
           if (body !== null && !body.stream.locked && !body.overflowed) await drain(body.stream);
           if (body?.overflowed === true) {
             discard(response);
-            throw new PayloadTooLarge();
+            throw new PayloadTooLargeError(limit);
           }
           return writeResponse(exchange, response, head);
         })

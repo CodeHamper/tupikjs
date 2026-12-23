@@ -91,7 +91,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
 | `dispatchUpgrade(app, req, socket, head, options?)` | Run an `'upgrade'` event of your own server through the app |
 | `toWebRequest(req, options?)` / `sendResponse(res, response)` | Lower-level conversions |
-| `PayloadTooLargeError` | Thrown when the body exceeds `bodyLimit` (default 1 MiB) |
+| `PayloadTooLargeError` | An `HttpError` (413, `PAYLOAD_TOO_LARGE`) thrown when the body exceeds `bodyLimit` (default 1 MiB). A Tupik app answers it without logging it or calling `onError` |
 
 `bodyLimit` and `maxPayload` must be numbers `>= 0` (`Infinity` turns the limit off on purpose). `NaN` (for example
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
