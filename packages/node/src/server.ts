@@ -103,6 +103,13 @@ export class PayloadTooLargeError extends HttpError {
   }
 }
 
+/**
+ * What a read of the body fails with when the client leaves in the middle of the upload. An `HttpError`, like the 413: a
+ * Tupik app does not log it nor call its `onError` hooks. Nobody receives the answer; 499 is what an access log or a
+ * trace shows instead of a 500. `@tupik/uws` uses the same status and code.
+ */
+const clientDisconnected = (): HttpError => new HttpError('Client disconnected', { status: 499, code: 'CLIENT_DISCONNECTED' });
+
 const defaultOnError = (error: unknown): void => {
   // The name only: messages and stacks can carry request data.
   console.error('[@tupik/node] unhandled error: ' + (error instanceof Error ? error.name : typeof error));
@@ -587,8 +594,9 @@ function streamBody(req: IncomingMessage, limit: number): StreamedBody {
     controller.close();
   };
   // 'close' before 'end': the client went away mid-upload.
-  const onClose = (): void => fail(new Error('Request aborted'));
-  const onError = (error: Error): void => fail(error);
+  const onClose = (): void => fail(clientDisconnected());
+  // Node reports the same departure first as an `ECONNRESET`; any other error is a real failure and goes out as it is.
+  const onError = (error: NodeJS.ErrnoException): void => fail(error.code === 'ECONNRESET' ? clientDisconnected() : error);
   const stream = new ReadableStream<Uint8Array>({
     start(ready) {
       controller = ready;

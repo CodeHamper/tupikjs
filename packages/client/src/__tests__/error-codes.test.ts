@@ -105,6 +105,8 @@ describe('typed client — error codes from the route catalog', () => {
         [...readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8').matchAll(/(?:code: |code \?\? |, )'([A-Z]+(?:_[A-Z]+)+|UNAUTHORIZED|FORBIDDEN)'/g)].map((match) => match[1]),
       ),
     );
+    // Written for logs and traces only: the client it is about has already left, so it is no code a client can get.
+    expect(written.delete('CLIENT_DISCONNECTED')).toBe(true);
     expect([...written].sort()).toEqual(Object.keys(known).sort());
   });
 

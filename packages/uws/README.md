@@ -52,7 +52,8 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
   at `bodyLimit` (default 1 MiB) with a 413. A `content-length` above the limit is refused before the app runs.
 - Responses whose body is known leave in one write with an exact `content-length`; streams (SSE, large files) are
   written chunk by chunk, waiting for `onWritable` when uWS is full, and cancelled when the client leaves.
-- `ctx.req.signal` aborts when the client disconnects.
+- `ctx.req.signal` aborts when the client disconnects. In the middle of an upload, the read of the body also fails with an
+  `HttpError` (499, `CLIENT_DISCONNECTED`), which is not logged as a failure of the handler.
 - Errors outside the app answer a generic 500; `onError` receives the error, and the default logs its name only.
 - Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format, like
   `@tupik/node`: `{ code, message }`, or `application/problem+json` with `createApp({ errorFormat: 'problem' })`.

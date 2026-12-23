@@ -127,6 +127,114 @@ describe('toasts', () => {
     expect(screen.queryByText('Saved')).toBeNull();
   });
 
+  describe('while the person has it', () => {
+    const pass = (ms: number): Promise<void> => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    /** react-native-web reads the finger from the event, not only its type. */
+    const touch = (type: 'touchstart' | 'touchend' | 'touchcancel', target: Element): void => {
+      const finger = { identifier: 1, target, pageX: 0, pageY: 0, clientX: 0, clientY: 0, force: 1 };
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      fireEvent(target, Object.assign(event, { changedTouches: [finger], touches: type === 'touchstart' ? [finger] : [] }));
+    };
+    const mouse = (type: string, pointerType: string): Event => Object.assign(new Event(type, { bubbles: true }), { pointerType });
+    const ways: readonly (readonly [string, (on: Element) => void, (on: Element) => void])[] = [
+      ['a finger', (on) => touch('touchstart', on), (on) => touch('touchend', on)],
+      ['a finger the system takes away', (on) => touch('touchstart', on), (on) => touch('touchcancel', on)],
+      ['a mouse', (on) => fireEvent(on, mouse('pointerover', 'mouse')), (on) => fireEvent(on, mouse('pointerout', 'mouse'))],
+      ['the focus', (on) => fireEvent.focusIn(on), (on) => fireEvent.focusOut(on)],
+    ];
+
+    it.each(ways)('stays under %s, and then takes the time it had left', async (_name, take, letGo) => {
+      vi.useFakeTimers();
+      const api = setup();
+      show(api, { title: 'Saved' });
+      await pass(2000);
+      take(screen.getByText('Saved'));
+      await pass(60_000);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      letGo(screen.getByText('Saved'));
+      await pass(2900);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      await pass(200);
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('stays at least one second more after the finger goes up', async () => {
+      vi.useFakeTimers();
+      const api = setup();
+      show(api, { title: 'Saved' });
+      await pass(4990);
+      touch('touchstart', screen.getByText('Saved'));
+      await pass(1000);
+      touch('touchend', screen.getByText('Saved'));
+      await pass(900);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      await pass(200);
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('waits for the last hold to end', async () => {
+      vi.useFakeTimers();
+      const api = setup();
+      show(api, { title: 'Saved' });
+      await pass(0);
+      const text = screen.getByText('Saved');
+      fireEvent.focusIn(text);
+      touch('touchstart', text);
+      touch('touchend', text);
+      await pass(10_000);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      fireEvent.focusOut(text);
+      await pass(5100);
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('is not held by the pointer a browser makes up after a tap', async () => {
+      vi.useFakeTimers();
+      const api = setup();
+      show(api, { title: 'Saved' });
+      await pass(0);
+      fireEvent(screen.getByText('Saved'), mouse('pointerover', 'touch'));
+      await pass(5100);
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('holds from before the system says how long it stays', async () => {
+      vi.useFakeTimers();
+      const api = setup();
+      show(api, { title: 'Saved' });
+      touch('touchstart', screen.getByText('Saved'));
+      await pass(60_000);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      touch('touchend', screen.getByText('Saved'));
+      await pass(4900);
+      expect(screen.queryByText('Saved')).toBeTruthy();
+      await pass(200);
+      expect(screen.queryByText('Saved')).toBeNull();
+    });
+
+    it('does not make room for a fourth one: another leaves', () => {
+      const api = setup();
+      show(api, { title: 'One' });
+      show(api, { title: 'Two' });
+      show(api, { title: 'Three' });
+      touch('touchstart', screen.getByText('One'));
+      show(api, { title: 'Four' });
+      expect(screen.queryByText('One')).toBeTruthy();
+      expect(screen.queryByText('Two')).toBeNull();
+    });
+
+    it('makes room when every other is taken too', () => {
+      const api = setup();
+      for (const title of ['One', 'Two', 'Three']) {
+        show(api, { title });
+        touch('touchstart', screen.getByText(title));
+      }
+      show(api, { title: 'Four' });
+      expect(screen.queryByText('One')).toBeNull();
+      expect(screen.queryByText('Four')).toBeTruthy();
+    });
+  });
+
   it('with an action, stays until the person decides', async () => {
     vi.useFakeTimers();
     const undo = vi.fn();

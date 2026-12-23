@@ -184,7 +184,8 @@ export const components = [
     accessibility: [
       'Announced without taking the focus.',
       'Stays 5 seconds, or longer when Android asks for it. With an action, it stays until closed.',
-      'At most three on screen: the oldest leaves first, and one with an action only when all have one.',
+      'The time stops while the person touches it, points at it or has the focus in it, and at least 1 second is left after that.',
+      'At most three on screen: the oldest leaves first, one with an action only when all have one, and one being touched last.',
       'Goes above the keyboard.',
     ],
     example: 'const toast = useToast();\ntoast.show({ title: "Order sent", action: { label: "Undo", onPress: undo } });',

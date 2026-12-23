@@ -101,6 +101,10 @@ without any limit.
 Errors the driver answers itself (413, the 400 for an unsafe `Host`, 500) use the app's error format: `{ code, message }`,
 or RFC 9457 `application/problem+json` when the app is created with `errorFormat: 'problem'`.
 
+When the client leaves in the middle of an upload, the read of the body fails with an `HttpError` (499,
+`CLIENT_DISCONNECTED`). It is not a failure of the handler: a Tupik app does not log it nor call `onError`, and the status
+an access log or a trace sees is 499 instead of 500. An error the handler throws on its own is still logged.
+
 ## Lifecycle hooks
 
 `serve` runs the hooks of a Tupik app: `onStartup` before it listens, `onShutdown` after the drain on a signal.

@@ -154,12 +154,16 @@ describe('idempotency', () => {
   it('422 for the same key with another body, 409 while the first is running', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
+    let enter: () => void = () => undefined;
+    const entered = new Promise<void>((resolve) => (enter = resolve));
     const { app } = setup(async () => {
+      enter();
       await gate;
       return { done: true };
     });
     const running = app.fetch(order('k2'));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The handler runs, so the entry is in the store: no guess of how long that takes.
+    await entered;
     const conflict = await app.fetch(order('k2'));
     expect(conflict.status).toBe(409);
     expect(await conflict.json()).toMatchObject({ code: 'IDEMPOTENCY_IN_PROGRESS' });

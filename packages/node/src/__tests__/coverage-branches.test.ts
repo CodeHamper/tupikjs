@@ -78,6 +78,23 @@ describe('@tupik/node — toWebRequest adaptation', () => {
     req.headers = { host: 'h', 'content-length': '10' };
     await expect(toWebRequest(req, { bodyLimit: 4 })).rejects.toBeInstanceOf(PayloadTooLargeError);
   });
+
+  it('tells a client that left from any other failure of the upload', async () => {
+    const read = async (error?: Error): Promise<unknown> => {
+      const req = new IncomingMessage(new Socket());
+      req.method = 'POST';
+      req.url = '/up';
+      req.headers = { host: 'h', 'content-length': '10' };
+      const text = (await toWebRequest(req)).text().catch((reason: unknown) => reason);
+      req.destroy(error);
+      return text;
+    };
+    const left = { status: 499, code: 'CLIENT_DISCONNECTED' };
+    expect(await read()).toMatchObject(left);
+    expect(await read(Object.assign(new Error('aborted'), { code: 'ECONNRESET' }))).toMatchObject(left);
+    const other = Object.assign(new Error('read failed'), { code: 'EIO' });
+    expect(await read(other)).toBe(other);
+  });
 });
 
 describe('@tupik/node — response writing edges', () => {
