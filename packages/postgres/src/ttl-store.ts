@@ -2,7 +2,7 @@ import type { StoreContext, TtlStore } from '@tupik/middleware';
 import { parseJson, PgTable, tableName } from './table.js';
 import type { PgStoreOptions } from './table.js';
 
-const DEFAULT_TABLE = 'tupik_kv';
+export const DEFAULT_TTL_TABLE = 'tupik_kv';
 const EXPIRES = `$3::float8 * interval '1 millisecond'`;
 
 /**
@@ -11,14 +11,14 @@ const EXPIRES = `$3::float8 * interval '1 millisecond'`;
  */
 export class PgTtlStore extends PgTable implements TtlStore {
   /** Migration SQL for the table. The store never runs it. */
-  static schema(table = DEFAULT_TABLE): string {
+  static schema(table = DEFAULT_TTL_TABLE): string {
     // `text`, not `jsonb`: jsonb refuses NUL and rewrites the text that `setIf` compares. No index on expires_at: every
     // write would have to update it, and only the purge would read it.
     return `CREATE TABLE IF NOT EXISTS ${tableName(table, 'PgTtlStore').sql} (key text PRIMARY KEY, expires_at timestamptz NOT NULL, value text NOT NULL);`;
   }
 
   constructor(options: PgStoreOptions) {
-    super(options, DEFAULT_TABLE, 'PgTtlStore');
+    super(options, DEFAULT_TTL_TABLE, 'PgTtlStore');
   }
 
   async get(key: string, context?: StoreContext): Promise<unknown> {

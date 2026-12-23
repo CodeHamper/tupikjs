@@ -4,7 +4,7 @@
 //   TUPIK_POSTGRES_URL=postgres://... bun scripts/bun-sql.mjs
 import { SQL } from 'bun';
 import { rateLimitStoreContract, sessionStoreContract, ttlStoreContract } from '@tupik/testing';
-import { fromPostgresJs, PgRateLimitStore, PgSessionStore, PgTtlStore } from '../dist/index.mjs';
+import { fromPostgresJs, onceInTransaction, PgRateLimitStore, PgSessionStore, PgTtlStore } from '../dist/index.mjs';
 
 const url = process.env.TUPIK_POSTGRES_URL;
 if (url === undefined) throw new Error('TUPIK_POSTGRES_URL is not set');
@@ -27,5 +27,16 @@ for (const [contract, Store] of [[ttlStoreContract, PgTtlStore], [sessionStoreCo
   failed += rejected;
   console.log(`${contract.name} on Bun ${Bun.version}: ${cases.length - rejected} of ${cases.length} passed`);
 }
+
+// onceInTransaction in sql.begin(): 40 callers of one key, one effect, and a clear refusal outside a transaction.
+const table = `bun_${crypto.randomUUID().slice(0, 8)}_once`;
+await client.query(PgTtlStore.schema(table));
+let runs = 0;
+const once = (tx) => onceInTransaction(fromPostgresJs(tx), { key: 'k', fingerprint: 'f', ttlMs: 60_000, table }, async () => (runs += 1));
+const answers = await Promise.all(Array.from({ length: 40 }, () => sql.begin(once)));
+const refused = await once(sql).then(() => false, (error) => /inside a transaction/.test(error.message));
+const exact = runs === 1 && refused && answers.every((answer) => answer.result === 1);
+if (!exact) failed += 1;
+console.log(`onceInTransaction on Bun ${Bun.version}: ${exact ? 'passed' : 'failed'}`);
 await sql.end();
 process.exit(failed === 0 ? 0 : 1);
