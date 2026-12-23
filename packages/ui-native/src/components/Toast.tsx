@@ -20,7 +20,10 @@ export interface ToastOptions {
   tone?: StatusTone;
   /** One action (undo, see). A toast with an action stays until the person closes it. */
   action?: { label: string; onPress: () => void };
-  /** Time on screen in ms, 5000 by default. The system may extend it for who needs more time. */
+  /**
+   * Time on screen in ms, 5000 by default. The system may extend it for who needs more time, and it does not run while the
+   * person touches the toast, points at it or has the focus in it.
+   */
   duration?: number;
 }
 
@@ -35,21 +38,29 @@ interface ToastEntry extends ToastOptions {
   id: number;
   /** On its way out: still drawn, no longer counted. */
   leaving: boolean;
+  /** Under a finger, a mouse or the focus: its time does not run. */
+  held: boolean;
 }
 
 /** Toasts on screen at the same time. */
 const MAX_TOASTS = 3;
 
-/** One toast too many makes the oldest leave, and one with an action only when every other has one: it may be the undo. */
+/**
+ * One toast too many makes the oldest leave: one with an action only when every other has one, since it may be the undo, and
+ * one the person is touching only when there is no other.
+ */
 function makeRoom(toasts: readonly ToastEntry[]): readonly ToastEntry[] {
   const staying = toasts.filter((toast) => !toast.leaving);
   if (staying.length <= MAX_TOASTS) return toasts;
   const older = staying.slice(0, -1);
-  const out = older.find((toast) => toast.action === undefined) ?? older[0];
+  const free = older.filter((toast) => !toast.held);
+  const out = free.find((toast) => toast.action === undefined) ?? free[0] ?? older[0];
   return toasts.map((toast) => (toast === out ? { ...toast, leaving: true } : toast));
 }
 
 const DEFAULT_DURATION = 5000;
+/** Least time left when the person lets go, so the toast does not leave from under the finger. The same as in `@tupik/ui`. */
+const MIN_LEFT = 1000;
 
 const ToastContext = createContext<ToastApi | undefined>(undefined);
 
@@ -99,9 +110,12 @@ export function ToastProvider({ children }: ToastProviderProps): ReactNode {
   const remove = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
+  const hold = useCallback((id: number, held: boolean) => {
+    setToasts((current) => current.map((toast) => (toast.id === id ? { ...toast, held } : toast)));
+  }, []);
   const show = useCallback((options: ToastOptions) => {
     const id = nextId.current++;
-    setToasts((current) => makeRoom([...current, { ...options, id, leaving: false }]));
+    setToasts((current) => makeRoom([...current, { ...options, id, leaving: false, held: false }]));
     announce(options.description === undefined ? options.title : `${options.title}. ${options.description}`);
     return id;
   }, []);
@@ -119,7 +133,7 @@ export function ToastProvider({ children }: ToastProviderProps): ReactNode {
           style={[styles.region, { bottom: Math.max(insets.bottom, keyboard) + space[4] }]}
         >
           {toasts.map((toast) => (
-            <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} onLeft={remove} />
+            <ToastCard key={toast.id} toast={toast} onDismiss={dismiss} onHold={hold} onLeft={remove} />
           ))}
         </View>
       </View>
@@ -130,14 +144,16 @@ export function ToastProvider({ children }: ToastProviderProps): ReactNode {
 interface ToastCardProps {
   toast: ToastEntry;
   onDismiss: (id: number) => void;
+  /** The person took the toast, or let go of it. */
+  onHold: (id: number, held: boolean) => void;
   /** The exit ended. */
   onLeft: (id: number) => void;
 }
 
-function ToastCard({ toast, onDismiss, onLeft }: ToastCardProps): ReactNode {
+function ToastCard({ toast, onDismiss, onHold, onLeft }: ToastCardProps): ReactNode {
   const styles = useStyles();
   const { colors, messages } = useTheme();
-  const { id, leaving, title, description, tone = 'success', action, duration = DEFAULT_DURATION } = toast;
+  const { id, leaving, held, title, description, tone = 'success', action, duration = DEFAULT_DURATION } = toast;
   const { mounted, progress } = usePresence(!leaving);
   const persistent = action !== undefined;
 
@@ -145,21 +161,51 @@ function ToastCard({ toast, onDismiss, onLeft }: ToastCardProps): ReactNode {
     if (!mounted) onLeft(id);
   }, [mounted, onLeft, id]);
 
+  const holds = useRef(new Set<'touch' | 'pointer' | 'focus'>());
+  const take = (by: 'touch' | 'pointer' | 'focus') => (): void => {
+    holds.current.add(by);
+    onHold(id, true);
+  };
+  const letGo = (by: 'touch' | 'pointer' | 'focus') => (): void => {
+    holds.current.delete(by);
+    if (holds.current.size === 0) onHold(id, false);
+  };
+
+  /** Time left, once it started to run. */
+  const left = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (persistent) return undefined;
+    if (persistent || held) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let started = 0;
     let active = true;
-    void recommendedTimeout(duration).then((time) => {
-      if (active) timer = setTimeout(() => onDismiss(id), time);
-    });
+    const run = (time: number): void => {
+      if (!active) return;
+      left.current = time;
+      started = Date.now();
+      timer = setTimeout(() => onDismiss(id), time);
+    };
+    if (left.current === undefined) void recommendedTimeout(duration).then(run);
+    else run(Math.max(left.current, MIN_LEFT));
     return () => {
       active = false;
+      if (timer === undefined || left.current === undefined) return;
       clearTimeout(timer);
+      left.current -= Date.now() - started;
     };
-  }, [persistent, duration, id, onDismiss]);
+  }, [persistent, held, duration, id, onDismiss]);
 
   return (
     <Animated.View
+      onTouchStart={take('touch')}
+      onTouchEnd={letGo('touch')}
+      onTouchCancel={letGo('touch')}
+      // Only a mouse: after a tap, a browser sends the enter of a pointer that never leaves.
+      onPointerEnter={(event) => {
+        if (event.nativeEvent.pointerType === 'mouse') take('pointer')();
+      }}
+      onPointerLeave={letGo('pointer')}
+      onFocus={take('focus')}
+      onBlur={letGo('focus')}
       style={[
         styles.toast,
         leaving && styles.leaving,

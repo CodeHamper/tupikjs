@@ -459,8 +459,10 @@ const componentsPt = {
     'É anunciado sem tomar o foco.',
   'Stays 5 seconds, or longer when Android asks for it. With an action, it stays until closed.':
     'Fica 5 segundos, ou mais quando o Android pede. Com uma ação, fica até ser fechado.',
-  'At most three on screen: the oldest leaves first, and one with an action only when all have one.':
-    'No máximo três na tela: o mais antigo sai primeiro, e um com ação só sai quando todos têm uma.',
+  'The time stops while the person touches it, points at it or has the focus in it, and at least 1 second is left after that.':
+    'O tempo para enquanto a pessoa toca nele, aponta para ele ou tem o foco nele, e depois disso resta pelo menos 1 segundo.',
+  'At most three on screen: the oldest leaves first, one with an action only when all have one, and one being touched last.':
+    'No máximo três na tela: o mais antigo sai primeiro, um com ação só sai quando todos têm uma, e um que está sendo tocado sai por último.',
   'Goes above the keyboard.':
     'Fica acima do teclado.',
   'Spinner with text, for a wait with no known shape.':
