@@ -1,5 +1,13 @@
 # @tupik/ui-motion
 
+## 0.7.1
+
+### Patch Changes
+
+- ac324a1: READMEs checked against the code. `@tupik/ui`: the plain page example uses only classes of the package. `@tupik/ui-charts`:
+  `legend`, `label`, `value` and `values` are described as they work, and the accessible name comes from the `<caption>` of
+  the table. `@tupik/ui-blocks`: the extra files that the landing and dashboard templates load. No code changed.
+
 ## 0.7.0
 
 No changes in this release.

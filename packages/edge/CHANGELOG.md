@@ -1,5 +1,12 @@
 # @tupik/edge
 
+## 1.13.0
+
+### Patch Changes
+
+- Updated dependencies [ac324a1]
+  - @tupik/core@1.13.0
+
 ## 1.12.1
 
 ### Patch Changes

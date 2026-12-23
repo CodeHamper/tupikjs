@@ -1,5 +1,19 @@
 # @tupik/pages
 
+## 0.11.1
+
+### Patch Changes
+
+- 4034d5e: `virtual:tupik-pages/assets` and `virtual:tupik-pages/images` are typed as `PageAssets` and `ImageManifest`. The declarations
+  used relative imports, which TypeScript refuses there, and with `skipLibCheck` both modules became `any`. The optional fields
+  of `rssFeed` (`language`, `description`, `date`, `guid`) accept `undefined`, so the optional fields of a collection can be passed
+  as they are under `exactOptionalPropertyTypes`.
+- ac324a1: README checked against the code: the `createPages` examples no longer use the variable they declare, `classify` and
+  `unknownFields` are described as they work, the API table lists `collectPrerenderPaths`, `checkLinks` and `llmsFiles`, and
+  the links work on npm. No code changed.
+- Updated dependencies [ac324a1]
+  - @tupik/core@1.13.0
+
 ## 0.11.0
 
 ### Minor Changes

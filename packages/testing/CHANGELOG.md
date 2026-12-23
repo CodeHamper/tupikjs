@@ -1,5 +1,34 @@
 # @tupik/testing
 
+## 1.13.0
+
+### Minor Changes
+
+- f93bb44: `fuzz` and `tupik fuzz` reduce each failing input and give a token that sends it again.
+  
+  - `FuzzFailure.minimal`: the smallest request found that still fails for the same reason (fewer fields, shorter
+    strings, simpler numbers). The extra requests go out after all the cases, at most 200 per failure
+    (`shrinkRuns`, `--shrink-runs`; `0` turns it off). A seed still generates the same cases.
+  - `FuzzFailure.replay`: a `tf1_...` token for `fuzz(app, { replay })` or `tupik fuzz <module> --replay <token>`. It
+    holds the route, the kind of principal and the input, never the headers or cookies of principals and fixtures.
+  - `FuzzFailure.reproducible`: `false` when the request did not fail again by itself.
+- f93bb44: - `createTestClock()`: a clock for the `now` option of stores and middleware. Rate limit windows and TTLs are tested
+    with `clock.advance(60_000)` instead of a sleep.
+  - `injectFaults(target, { increment: 3 })`: a store or client whose chosen calls fail, before the work or after it
+    (`when: 'after'`), with a count of the calls made.
+  - `ttlStoreContract` checks `setIf` and `deleteIf` when the store has them.
+
+### Patch Changes
+
+- ac324a1: READMEs checked against the code. The usage examples of `@tupik/core`, `@tupik/middleware`, `@tupik/node`, `@tupik/uws`
+  and `@tupik/testing` compile in strict mode. New in the text: every `createApp` option, the timeouts and retries of
+  `@tupik/client`, `create-tupik --example`, and how npm, pnpm and bun pass flags to `create-tupik`. The rule links that
+  `tupik-lint` writes in SARIF (`helpUri`) now reach the section of the rule. No code changed.
+- Updated dependencies [f93bb44]
+- Updated dependencies [ac324a1]
+  - @tupik/openapi@1.13.0
+  - @tupik/core@1.13.0
+
 ## 1.12.1
 
 ### Patch Changes

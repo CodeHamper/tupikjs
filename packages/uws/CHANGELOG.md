@@ -1,5 +1,23 @@
 # @tupik/uws
 
+## 1.13.0
+
+### Patch Changes
+
+- 4034d5e: A request body above `bodyLimit` no longer writes a stack trace to the log, nor calls the `onError` hooks of a Tupik app: it is
+  answered 413 like the other failures of the client. `@tupik/uws` logged every one of them, and `@tupik/node` the ones sent
+  without a `content-length`. `PayloadTooLargeError` of `@tupik/node` is now an `HttpError` with the code `PAYLOAD_TOO_LARGE`.
+  `@tupik/uws` refuses a `content-length` above the limit before the app runs, as `@tupik/node` does; before, the handler ran and
+  its answer was replaced by the 413. Failures of a handler are still logged.
+- ac324a1: READMEs checked against the code. The usage examples of `@tupik/core`, `@tupik/middleware`, `@tupik/node`, `@tupik/uws`
+  and `@tupik/testing` compile in strict mode. New in the text: every `createApp` option, the timeouts and retries of
+  `@tupik/client`, `create-tupik --example`, and how npm, pnpm and bun pass flags to `create-tupik`. The rule links that
+  `tupik-lint` writes in SARIF (`helpUri`) now reach the section of the rule. No code changed.
+- Updated dependencies [4034d5e]
+- Updated dependencies [ac324a1]
+  - @tupik/node@1.13.0
+  - @tupik/core@1.13.0
+
 ## 1.12.1
 
 ### Patch Changes

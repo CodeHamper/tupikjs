@@ -1,5 +1,14 @@
 # @tupik/ui-native
 
+## 0.2.1
+
+### Patch Changes
+
+- ac324a1: README: a link to the guide on the site, the install command of the example, complete examples of validation and of
+  `usePressScale`, and the `useReduceMotion` hook. No code changed.
+- 4034d5e: The example of `Field` in the README and in the manifest shows a control of `react-native` with its import. It used to show a
+  `Switch` that reads as the one of this package but takes other props.
+
 ## 0.2.0
 
 ### Minor Changes
