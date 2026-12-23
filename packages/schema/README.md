@@ -61,7 +61,7 @@ console.log(await validateSchema(positive, -1, { pointer: '/body' }));
 | `isStandardSchema(value)` | Structural Standard Schema v1 check |
 | `validateSchema(schema, value, { pointer? })` | Sync/async result normalized to `{ success, value \| issues }` with JSON Pointer paths |
 | `validateRoute` / `parseRoute` | Validate `body`/`query`/`params`/`headers` of a route at once |
-| `ValidationError`, `toProblemDetails`, `problemResponse` | RFC 9457 problem details (`VALIDATION_PROBLEM_TYPE`) |
+| `ValidationError`, `isValidationError`, `toProblemDetails`, `problemResponse` | RFC 9457 problem details, with the `type` `VALIDATION_PROBLEM_TYPE` and the `code` `VALIDATION_ERROR` |
 | `compileSerializer(shape)` | Precompiled JSON serializer for a known shape |
 | `fromAjv(validate)` / `fromTypeBox(compiled)` / `fromTypia(validate)` | Precompiled validators as synchronous Standard Schema (no `await` in the engine) |
 
