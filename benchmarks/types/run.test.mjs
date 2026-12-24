@@ -123,7 +123,7 @@ test('instantiation guard fails the run when a size exceeds TUPIK_TYPES_MAX_INST
     spawnSync(process.execPath, ['benchmarks/types/run.mjs', '20'], {
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       encoding: 'utf8',
-      env: { ...process.env, TUPIK_TYPES_MAX_INSTANTIATIONS: String(max) },
+      env: { ...process.env, TUPIK_TYPES_MAX_MS: '600000', TUPIK_TYPES_MAX_INSTANTIATIONS: String(max) },
     });
   const failing = run(1);
   assert.equal(failing.status, 1, failing.stdout + failing.stderr);
@@ -135,6 +135,16 @@ test('instantiation guard fails the run when a size exceeds TUPIK_TYPES_MAX_INST
   assert.match(passing.stdout, /^Tupik @tupik\/core \d+\.\d+\.\d+\S* · @tupik\/client \d+\.\d+\.\d+\S* · commit \S+ · Node v/);
 });
 
+test('time guard fails the run when a size exceeds TUPIK_TYPES_MAX_MS', () => {
+  const { status, stderr } = spawnSync(process.execPath, ['benchmarks/types/run.mjs', '20'], {
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
+    encoding: 'utf8',
+    env: { ...process.env, TUPIK_TYPES_MAX_MS: '0.001' },
+  });
+  assert.equal(status, 1, stderr);
+  assert.match(stderr, /FAIL: 20 routes took \d+ ms total \(> TUPIK_TYPES_MAX_MS=0\.001\)/);
+});
+
 test('writes the cost table to the job summary of GitHub Actions', () => {
   const dir = mkdtempSync(join(tmpdir(), 'tupik-summary-'));
   try {
@@ -142,7 +152,7 @@ test('writes the cost table to the job summary of GitHub Actions', () => {
     const { status, stdout } = spawnSync(process.execPath, ['benchmarks/types/run.mjs', '20'], {
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       encoding: 'utf8',
-      env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
+      env: { ...process.env, TUPIK_TYPES_MAX_MS: '600000', GITHUB_STEP_SUMMARY: summary },
     });
     assert.equal(status, 0);
     const text = readFileSync(summary, 'utf8');
