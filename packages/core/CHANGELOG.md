@@ -1,5 +1,20 @@
 # @tupik/core
 
+## 1.20.0
+
+### Minor Changes
+
+- bc90904: `ctx.json(data, contentType)` sends the JSON with that `content-type` instead of `application/json; charset=utf-8`. The
+  response is shaped as before, and only that response changes.
+- bc90904: New `createApp({ onRefusal })`: a hook that answers the requests validation (400) and `access` (401, 403, 404) refuse, for
+  an app whose clients already expect another error format. It receives an `HttpError` with the `status`, `code` and
+  `message` of the refusal, and the validation issues in `details`. Without it, or when it returns nothing, the answer is
+  the same `application/problem+json` as before. Middleware sees the status of the translated answer after `await next()`,
+  and `onError` hooks still do not receive refusals.
+- bc90904: A route may set its own `bodyLimit`, higher or lower than the one of `createApp`, which stays the limit of the other
+  routes. `serve` of `@tupik/node` and `@tupik/uws` has a limit for every body (1 MiB by default): a higher route limit needs
+  `serve(app, { bodyLimit })` at least as high.
+
 ## 1.19.0
 
 No changes in this release.

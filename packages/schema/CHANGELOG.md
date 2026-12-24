@@ -1,5 +1,14 @@
 # @tupik/schema
 
+## 1.20.0
+
+### Patch Changes
+
+- Updated dependencies [bc90904]
+- Updated dependencies [bc90904]
+- Updated dependencies [bc90904]
+  - @tupik/core@1.20.0
+
 ## 1.19.0
 
 ### Patch Changes
