@@ -9,7 +9,7 @@ export interface RedisStoreOptions {
   prefix?: string;
 }
 
-/** What the stores share: the client and the prefix of the keys. Every command names one key, so a cluster can route it. */
+/** What the stores share: the client and the prefix of the keys. Every command names a key, so a cluster can route it. */
 export abstract class RedisKeys {
   readonly #client: RedisSource;
   readonly #prefix: string;
@@ -27,9 +27,10 @@ export abstract class RedisKeys {
     return resolveClient(this.#client, context, this.#label).command([name, this.#prefix + key, ...args]);
   }
 
-  /** Runs a script on one key. Redis runs a script alone: no other command lands between its steps. */
-  protected async script(context: StoreContext | undefined, source: string, key: string, ...args: string[]): Promise<unknown> {
-    return resolveClient(this.#client, context, this.#label).command(['EVAL', source, '1', this.#prefix + key, ...args]);
+  /** Runs a script on a key, or on several of one cluster slot. Redis runs it alone: no other command lands between its steps. */
+  protected async script(context: StoreContext | undefined, source: string, key: string | readonly string[], ...args: string[]): Promise<unknown> {
+    const keys = (typeof key === 'string' ? [key] : key).map((each) => this.#prefix + each);
+    return resolveClient(this.#client, context, this.#label).command(['EVAL', source, String(keys.length), ...keys, ...args]);
   }
 }
 

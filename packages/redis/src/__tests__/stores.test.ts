@@ -1,12 +1,12 @@
 import { createApp, createModule } from '@tupik/core';
 import { idempotency, rateLimit } from '@tupik/middleware';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fromIoredis, fromNodeRedis, RedisRateLimitStore, RedisTtlStore } from '../index.js';
+import { fromIoredis, fromNodeRedis, RedisRateLimitStore, RedisSessionStore, RedisTtlStore } from '../index.js';
 import type { RedisCommands, RedisSource } from '../index.js';
 import { backends, freshPrefix } from './backends.js';
 import type { Backend } from './backends.js';
 
-const Stores = [RedisTtlStore, RedisRateLimitStore] as const;
+const Stores = [RedisTtlStore, RedisRateLimitStore, RedisSessionStore] as const;
 
 /** A client that records the commands and answers `reply`. */
 function recorder(reply: unknown = null): RedisCommands & { readonly calls: string[][] } {
