@@ -181,7 +181,7 @@ expiry follows the clock of the database, the same one for every instance.
 | Store | For | Guarantee |
 | --- | --- | --- |
 | `PgTtlStore` | `idempotency`, `webhookSignature` | One of any number of concurrent requests takes an absent or expired key; an attempt finishes only its own entry |
-| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step |
+| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step, and a logout next to it ends the session |
 | `PgRateLimitStore` | `rateLimit` | Every hit counts, one fixed window per key |
 
 The table of `PgRateLimitStore` is `UNLOGGED`: a busy key is much faster, and the counters start again after a crash of
@@ -222,7 +222,7 @@ deployed Hyperdrive were not tried; the driver of Neon has a `Pool` with the int
 | Export | Description |
 | --- | --- |
 | `new PgTtlStore({ client, table?, now? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
-| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `deleteByUser`, `touch`, `extend`, `rotate` |
+| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `destroy`, `deleteByUser`, `touch`, `extend`, `rotate` |
 | `new PgRateLimitStore({ client, table?, now? })` | `RateLimitStore`: `get`, `increment` |
 | `Store.schema(table?)` | Static, on each store: the SQL that creates its table |
 | `store.purgeExpired(context?, { batch? })` | On each store: deletes expired rows, answers how many |

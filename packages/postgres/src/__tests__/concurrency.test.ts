@@ -98,6 +98,22 @@ describe.skipIf(SERVER_URL === undefined)('with 20 connections to a server', { t
     }
   });
 
+  it('a logout that still has the old key ends the session, wherever a rotation is', async () => {
+    const table = freshTable();
+    await migrate(backend.client, PgSessionStore.schema(table));
+    const store = new PgSessionStore({ client: backend.client, table });
+    const now = Date.now();
+    for (let round = 1; round <= 100; round += 1) {
+      const record: SessionRecord = { data: { v: '\u0000' }, userId: 'u', lineage: `l${round}`, createdAt: now, expiresAt: now + 60_000, absoluteExpiresAt: now + 600_000 };
+      await store.set('k', record);
+      await store.set('other', { ...record, lineage: 'other' });
+      if (round % 2 === 0) await store.rotate('k', 'n');
+      await Promise.all([store.rotate(round % 2 === 0 ? 'n' : 'k', 'next'), store.destroy('k', record), store.rotate('next', 'last')]);
+      expect(await Promise.all(['k', 'n', 'next', 'last'].map((key) => store.get(key)))).toEqual([undefined, undefined, undefined, undefined]);
+      expect(await store.deleteByUser('u')).toBe(1);
+    }
+  });
+
   it('several purges at once share the rows and spare a key that is being taken over', async () => {
     const { store, table } = await ttlStore();
     await backend.client.query(`INSERT INTO "${table}" (key, expires_at, value) SELECT 'k' || g, now() - interval '1 second', '1' FROM generate_series(1, 5000) g`);

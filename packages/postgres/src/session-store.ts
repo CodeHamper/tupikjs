@@ -17,7 +17,8 @@ function toRecord(row: Record<string, unknown>): SessionRecord | undefined {
 /**
  * `SessionStore` for `session`, with an index on the user. Revocation is one statement and immediate. `touch`,
  * `extend` and `rotate` are one conditional `UPDATE` each: they never bring back a session that another request
- * destroyed, and only `touch` changes the data.
+ * destroyed, and only `touch` changes the data. `destroy` is one `DELETE`, which waits for a rotation of the same row and
+ * then deletes the moved one.
  */
 export class PgSessionStore extends PgTable implements SessionStore {
   /** Migration SQL for the table and its index. The store never runs it. */
@@ -54,6 +55,17 @@ export class PgSessionStore extends PgTable implements SessionStore {
 
   async delete(key: string, context?: StoreContext): Promise<void> {
     await this.rows(context, `DELETE FROM ${this.table} WHERE key = $1`, [key]);
+  }
+
+  async destroy(key: string, record: SessionRecord, context?: StoreContext): Promise<void> {
+    if (record.userId === undefined || record.lineage === undefined) return this.delete(key, context);
+    // As text: PostgreSQL refuses to read a field of a JSON document that has a NUL in any of its strings. Data cannot
+    // fake the match, because the quotes inside a JSON string are escaped and the value is random.
+    await this.rows(context, `DELETE FROM ${this.table} WHERE key = $1 OR (user_id = $2 AND strpos(record, $3) > 0)`, [
+      key,
+      record.userId,
+      `"lineage":${JSON.stringify(record.lineage)}`,
+    ]);
   }
 
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {
