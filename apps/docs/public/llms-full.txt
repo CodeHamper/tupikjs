@@ -3073,7 +3073,8 @@ replayed for `ttlMs` (24 hours by default):
 - A throw or a 5xx releases the key, so the retry runs the handler.
 - The replay has the status, the headers and the body of the first response, plus `idempotent-replayed: true`. It leaves out
   `set-cookie`, `date`, and `ratelimit` and `ratelimit-*`, which describe the request that got them. Register `rateLimit`
-  before `idempotency`: it counts the replay too, and the replay gets its current values. Registered after, it does not
+  before `idempotency`: it counts the replay too, and the replay gets its current values. Over the limit, a repeat of a finished request gets 429 like any
+  other: the client should wait and send the same key, never a new one. Registered after, it does not
   see replays, they carry no `ratelimit-*`, and its own 429 is stored and replayed like any answer below 500.
 - If the process dies inside the handler (a deploy, no memory left, a Workers time limit), nothing releases the key.
   Retries answer 409 until `pendingTtlMs`, which is `ttlMs` unless you set it. The 409 is the safe side: nobody knows
