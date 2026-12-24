@@ -68,6 +68,14 @@ const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const KEY = /^[\x21-\x7e]{1,255}$/;
 /** Never replayed: a cookie belongs to the response that set it. */
 const NOT_REPLAYED: ReadonlySet<string> = new Set(['set-cookie', 'content-length', 'date']);
+
+/**
+ * Whether a header (lowercase) belongs to the stored response. The `ratelimit-*` ones describe the request that got
+ * them: `rateLimit` counts the replay too and adds its current values.
+ */
+function isReplayed(name: string): boolean {
+  return !NOT_REPLAYED.has(name) && name !== 'ratelimit' && !name.startsWith('ratelimit-');
+}
 const DEFAULT_METHODS = ['POST', 'PATCH'] as const;
 
 function isEntry(value: unknown): value is Entry {
@@ -79,7 +87,8 @@ function isEntry(value: unknown): value is Entry {
 }
 
 function replay(entry: Done): Response {
-  const headers = new Headers(entry.headers.map(([name, value]) => [name, value]));
+  // Filtered here as well: an entry stored by an earlier version still has the rate limit headers.
+  const headers = new Headers(entry.headers.filter(([name]) => isReplayed(name)).map(([name, value]) => [name, value]));
   headers.set('idempotent-replayed', 'true');
   const body = fromBase64(entry.body);
   const empty = entry.status === 204 || entry.status === 205 || entry.status === 304;
@@ -90,7 +99,7 @@ function replay(entry: Done): Response {
  * `Idempotency-Key` support for unsafe methods (default `POST`, `PATCH`;
  * `methods` adds others, `header` reads the key from another header).
  * The first response per key + principal + route (status, headers except
- * `set-cookie`, body) is stored and replayed with `idempotent-replayed:
+ * `set-cookie` and `ratelimit-*`, body) is stored and replayed with `idempotent-replayed:
  * true`. Reusing a key with another body or query string answers `422
  * IDEMPOTENCY_KEY_REUSED`; a retry while the first is still running answers
  * `409 IDEMPOTENCY_IN_PROGRESS`. Errors (thrown or 5xx) are not stored, so
@@ -182,7 +191,7 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
     }
     const headers: Array<[string, string]> = [];
     response.headers.forEach((value, name) => {
-      if (!NOT_REPLAYED.has(name)) headers.push([name, value]);
+      if (isReplayed(name)) headers.push([name, value]);
     });
     const done: Done = { state: 'done', fingerprint, status: response.status, headers, body: toBase64(bytes) };
     await attempts.complete(() => completeAttempt(store, storeKey, pending, done, ttlMs, context));

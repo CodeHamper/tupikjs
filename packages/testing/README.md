@@ -53,7 +53,7 @@ await t.close();
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
-| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `touch`, `extend` and `rotate`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
+| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `destroy`, `touch`, `extend` and `rotate`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
 | `rateLimitStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a fixed-window counter must pass (`get`, `increment`: the `RateLimitStore` of `@tupik/middleware`), including concurrent hits |
 
 ### Page forms
@@ -229,7 +229,8 @@ for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), el
   user only; `touch` and `extend` (when the store has them) never create a record, and `extend` changes nothing but the
   expiry. Next to a concurrent `touch` the data stays, and next to a concurrent delete the session stays deleted.
   `rotate` moves the record with its user and expiry; a concurrent `touch` moves along or is refused, and one of two
-  rotations wins. `atomic: false` leaves the races out: there, a request that overlaps can undo a logout or an update.
+  rotations wins. `destroy` ends the session under the key it was rotated to as well, also next to a concurrent rotation,
+  and no other session of the user. `atomic: false` leaves the races out: there, a request that overlaps can undo a logout or an update.
 - `rateLimitStoreContract`: hits count from 1, `get` does not count, the window does not move with later hits and a new
   one opens after it. Concurrent hits all count; `atomic: false` accepts a store that loses some.
 

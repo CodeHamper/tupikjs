@@ -1,7 +1,7 @@
 # @tupik/redis
 
-Redis stores for the middlewares of **Tupik**: rate limits, webhook deliveries and idempotency keys that every instance
-of the app shares. You bring the client; the package has no runtime dependencies and never opens a connection.
+Redis stores for the middlewares of **Tupik**: rate limits, sessions, webhook deliveries and idempotency keys that every
+instance of the app shares. You bring the client; the package has no runtime dependencies and never opens a connection.
 
 The version is `0.x`: a minor may change the API.
 
@@ -77,6 +77,28 @@ After any of these, a repeat runs the handler again. That is acceptable for a ra
 repeat. **For payments use PostgreSQL**: `PgTtlStore`, or `onceInTransaction`, which commits the key with your data
 (both in [`@tupik/postgres`](../postgres)).
 
+## Sessions
+
+```ts
+import { session } from '@tupik/middleware';
+import { fromIoredis, RedisSessionStore } from '@tupik/redis';
+
+const sessions = session<{ cart: string[] }>({ store: new RedisSessionStore({ client: fromIoredis(redis) }) });
+```
+
+A logout, `revokeAll()` and `revokeUser()` take effect at once in every instance, and a request that was already running
+cannot bring the session back. Pass `userId` to `create()`: the store keeps an index of the sessions of each user, and
+finds them without a scan of the server.
+
+- **Use a server with `noeviction`**, apart from a cache. An evicted session is a sign-out. An evicted index is worse: its
+  sessions keep working and `revokeAll()` no longer finds them.
+- **Restart and failover.** Without persistence a restart signs everyone out. Replication is asynchronous: a replica that
+  takes over may miss the last writes, a logout among them. When a logout must survive that, use `PgSessionStore`.
+- **Cluster.** A session and the index of its user change in one script, so their keys must be in one slot. The default
+  prefix, `tupik:{sess}:`, has a hash tag for that, and puts all sessions on one node. A `prefix` of your own needs a tag
+  too (`shop:{sess}:`); without one a cluster refuses the scripts. A single server does not care.
+- `expiresAt` is computed by the app and compared with the clock of the server: keep both in sync (NTP).
+
 ## One client per request
 
 `client` can be a function of the `env` of the request, for platforms that hand out bindings there. This one reaches
@@ -117,11 +139,16 @@ other service.
 | Store | For | Keys | Guarantee |
 | --- | --- | --- | --- |
 | `RedisRateLimitStore` | `rateLimit` | a hash per key, `tupik:rl:` | Every hit counts, one fixed window per key, one round trip per hit |
+| `RedisSessionStore` | `session` | a hash per session and a sorted set per user, `tupik:{sess}:` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step |
 | `RedisTtlStore` | `webhookSignature`, `idempotency` | a string per key, `tupik:kv:` | One of any number of concurrent requests takes an absent key; an attempt finishes only its own entry |
 
-- Every key has an expiry, so there is nothing to clean up.
-- Each method is one command or one script (`EVAL`) on one key. The role of the app needs `GET`, `SET`, `DEL`, `HMGET`,
-  `HINCRBY`, `HGET`, `HSET`, `PEXPIREAT`, `TIME` and `EVAL`.
+- Every key has an expiry, so there is nothing to clean up. The index of a user expires with the last of their sessions,
+  and drops expired ones on each write.
+- Each method is one command or one script (`EVAL`). The role of the app needs `GET`, `SET`, `DEL`, `HMGET`, `HINCRBY`,
+  `HGET`, `HSET`, `PEXPIREAT`, `TIME` and `EVAL`; for sessions also `EXISTS`, `RENAME`, `ZADD`, `ZREM`, `ZRANGE`,
+  `ZREVRANGE` and `ZREMRANGEBYSCORE`.
+- The scripts of `RedisSessionStore` read from the session the key of the index of its user, and from the index the keys
+  of the sessions. A service that refuses scripts with keys not listed in the call cannot run them.
 - `prefix` replaces the start of the keys: `new RedisTtlStore({ client, prefix: 'shop:hooks:' })`. Two apps on one server
   need different ones.
 - Expiry follows the clock of the server. The `ratelimit-reset` header compares it with the clock of the app: keep both
@@ -132,20 +159,19 @@ other service.
 The stores log nothing and pass the errors of the client on. TLS, credentials and timeouts belong to the client you
 create.
 
-There is no session store here: revoking every session of a user takes several keys, which is not one atomic step in a
-cluster. Use `PgSessionStore` or `D1SessionStore`.
-
 ## Tested with
 
-The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `rateLimitStoreContract`) run in CI on Redis
-6.2 and 8 with `ioredis`, `redis` (protocols 2 and 3) and the Redis client of Bun, with races over 10 connections.
-Redis Cluster, Sentinel, Valkey and services over HTTP were not tried.
+The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `sessionStoreContract`,
+`rateLimitStoreContract`) run in CI on Redis 6.2 and 8 with `ioredis`, `redis` (protocols 2 and 3) and the Redis client of
+Bun, with races over 10 connections. Outside CI, the same suites passed once on a Redis Cluster of three nodes (8.2,
+`ioredis`). Sentinel, Valkey and services over HTTP were not tried.
 
 ## API
 
 | Export | Description |
 | --- | --- |
 | `new RedisRateLimitStore({ client, prefix? })` | `RateLimitStore`: `get`, `increment` |
+| `new RedisSessionStore({ client, prefix? })` | `SessionStore`: `get`, `set`, `delete`, `destroy`, `deleteByUser`, `touch`, `extend`, `rotate` |
 | `new RedisTtlStore({ client, prefix? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
 | `fromIoredis(redis)` | A client over `ioredis` |
 | `fromNodeRedis(client)` | A client over `redis` |

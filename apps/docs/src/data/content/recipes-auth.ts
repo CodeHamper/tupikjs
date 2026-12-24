@@ -67,8 +67,8 @@ const sessionCsrf: ContentGuide = {
           'Cookies <code>__Host-</code> exigem HTTPS. Em <code>http://localhost</code>, sem HTTPS, use <code>cookie: { name, secure: false }</code> no <code>session</code> e <code>cookieName</code> com <code>secure: false</code> no <code>csrf</code>, só em desenvolvimento.',
         ),
         l(
-          'A request that was running when its session was destroyed cannot write it back (memory and D1 stores). With <code>KVSessionStore</code>, logout can take about a minute to reach every location, and a request that started before the logout can still write the session back in that window. Use <code>D1SessionStore</code> when revocation must be immediate.',
-          'Uma requisição que estava rodando quando a sessão foi destruída não consegue regravá-la (stores de memória e D1). Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais, e uma requisição iniciada antes do logout ainda pode regravar a sessão nessa janela. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
+          'A request that was running when its session was destroyed cannot write it back (memory, D1, PostgreSQL and Redis stores). With <code>KVSessionStore</code>, logout can take about a minute to reach every location, and a request that started before the logout can still write the session back in that window. Use <code>D1SessionStore</code> when revocation must be immediate.',
+          'Uma requisição que estava rodando quando a sessão foi destruída não consegue regravá-la (stores de memória, D1, PostgreSQL e Redis). Com <code>KVSessionStore</code>, o logout pode levar cerca de um minuto para chegar a todos os locais, e uma requisição iniciada antes do logout ainda pode regravar a sessão nessa janela. Use <code>D1SessionStore</code> quando a revogação precisa ser imediata.',
         ),
       ),
     ),

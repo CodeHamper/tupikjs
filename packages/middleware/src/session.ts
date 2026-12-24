@@ -20,7 +20,7 @@ export interface SessionCookieOptions {
 }
 
 export interface SessionOptions {
-  /** Where records live: `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` or your own. */
+  /** Where records live: `MemorySessionStore`, `D1SessionStore`, `KVSessionStore`, `PgSessionStore` (`@tupik/postgres`), `RedisSessionStore` (`@tupik/redis`) or your own. */
   store: SessionStore;
   /** Idle (sliding) lifetime. Default 30 minutes. */
   idleTimeoutMs?: number;
@@ -54,7 +54,10 @@ export interface SessionHandle<TData> {
    * was destroyed or rotated by another request meanwhile, no new session is issued.
    */
   rotate(): Promise<void>;
-  /** Deletes the current session and clears the cookie. */
+  /**
+   * Deletes the current session and clears the cookie. A session with a `userId` that another request rotated
+   * meanwhile ends too, in a store with `destroy` (every store of `@tupik/*`).
+   */
   destroy(): Promise<void>;
   /** Deletes every session of the current user (logout everywhere); returns how many. */
   revokeAll(): Promise<number>;
@@ -152,6 +155,8 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
     let id: string | undefined;
     let record: SessionRecord | undefined;
     let written = false;
+    /** The session this request had until another one destroyed or rotated it. */
+    let stale: { id: string; record: SessionRecord } | undefined;
 
     const raw = parseCookies(ctx.req.headers.get('cookie'))[name];
     if (raw !== undefined) {
@@ -174,12 +179,20 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
     // The session was destroyed by another request while this one was running: stop using it. The cookie is left
     // alone: the browser may hold a newer one already (logout, then sign-in), and an unknown one is cleared on load.
     const lost = (): void => {
+      if (id !== undefined && record !== undefined) stale = { id, record };
       id = undefined;
       record = undefined;
       written = true;
     };
     const drop = async (): Promise<void> => {
-      if (id !== undefined) await store.delete(await storeKey(id), context);
+      const held = id !== undefined && record !== undefined ? { id, record } : stale;
+      if (held !== undefined) {
+        const key = await storeKey(held.id);
+        // The key may be an old one by now: `destroy` also reaches the record that a rotation moved.
+        if (typeof store.destroy === 'function') await store.destroy(key, held.record, context);
+        else await store.delete(key, context);
+      }
+      stale = undefined;
       id = undefined;
       record = undefined;
       written = true;
@@ -210,6 +223,7 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
           createdAt: at,
           expiresAt: Math.min(at + idle, absoluteExpiresAt),
           absoluteExpiresAt,
+          lineage: randomToken(),
         };
         const freshId = randomToken();
         await save(freshId, fresh);
@@ -261,7 +275,7 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
         adopt(moved);
       },
       async destroy() {
-        if (id === undefined) return;
+        if (id === undefined && stale === undefined) return;
         await drop();
         cookies.push(clear);
       },

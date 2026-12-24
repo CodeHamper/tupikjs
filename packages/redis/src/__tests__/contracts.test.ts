@@ -1,6 +1,6 @@
-import { rateLimitStoreContract, ttlStoreContract } from '@tupik/testing';
+import { rateLimitStoreContract, sessionStoreContract, ttlStoreContract } from '@tupik/testing';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { RedisRateLimitStore, RedisTtlStore } from '../index.js';
+import { RedisRateLimitStore, RedisSessionStore, RedisTtlStore } from '../index.js';
 import { backends, freshPrefix } from './backends.js';
 import type { Backend } from './backends.js';
 
@@ -17,6 +17,7 @@ describe.each(backends)('on %s', (_name, open) => {
   const waits = { elapse: sleep, ttlMs: 1000 };
   const suites = [
     ['ttlStoreContract', ttlStoreContract({ create: () => new RedisTtlStore({ client: backend.client, prefix: freshPrefix() }), ...waits })],
+    ['sessionStoreContract', sessionStoreContract({ create: () => new RedisSessionStore({ client: backend.client, prefix: freshPrefix() }), ...waits })],
     ['rateLimitStoreContract', rateLimitStoreContract({ create: () => new RedisRateLimitStore({ client: backend.client, prefix: freshPrefix() }), ...waits })],
   ] as const;
   describe.concurrent.each(suites)('%s', (_contract, cases) => {

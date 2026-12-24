@@ -1,5 +1,6 @@
+import type { SessionRecord } from '@tupik/middleware';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { RedisRateLimitStore, RedisTtlStore } from '../index.js';
+import { RedisRateLimitStore, RedisSessionStore, RedisTtlStore } from '../index.js';
 import { freshPrefix, ioredis, nodeRedis, SERVER_URL } from './backends.js';
 import type { Backend } from './backends.js';
 
@@ -52,5 +53,40 @@ describe.skipIf(SERVER_URL === undefined)('with 10 connections of two clients to
     }
     expect(last.size).toBeGreaterThan(5);
     expect([...last.values()].reduce((sum, count) => sum + count, 0)).toBe(hits);
+  });
+
+  it('sessions: a renewal keeps an update, a rotation happens once, and nothing survives a logout', async () => {
+    const prefix = freshPrefix();
+    const stores = connections.map(({ client }) => new RedisSessionStore({ client, prefix }));
+    const [first] = stores as [RedisSessionStore];
+    const now = Date.now();
+    const record = (v: number, lineage: string): SessionRecord => ({ data: { v }, userId: 'u', lineage, createdAt: now, expiresAt: now + 60_000, absoluteExpiresAt: now + 600_000 });
+    for (let round = 1; round <= 100; round += 1) {
+      const lineage = `l${round}`;
+      await first.set('k', record(0, lineage));
+      await first.set('other', record(7, 'other'));
+      const written = await spread(stores, 20, (store, index) => (index === 10 ? store.touch('k', record(round, lineage)) : store.extend('k', now + 90_000)));
+      expect(written.every(Boolean)).toBe(true);
+      expect((await first.get('k'))?.data).toEqual({ v: round });
+
+      const [updated, ...moved] = await spread(stores, 10, async (store, index) =>
+        index === 0 ? store.touch('k', record(-round, lineage)) : (await store.rotate('k', `n${index}`)) !== undefined,
+      );
+      const winners = moved.flatMap((won, index) => (won ? [`n${index + 1}`] : []));
+      expect(winners).toHaveLength(1);
+      const winner = winners[0] ?? '';
+      expect((await first.get(winner))?.data).toEqual({ v: updated === true ? -round : round });
+
+      // The logout still has the first key, and the session moves once more next to it.
+      await spread(stores, 20, async (store, index) => {
+        if (index === 10) await (round % 2 === 0 ? store.deleteByUser('u') : store.destroy('k', record(0, lineage)));
+        else if (index % 3 === 0) await store.rotate(winner, 'next');
+        else if (index % 3 === 1) await store.touch(winner, record(-1, lineage));
+        else await store.extend('next', now + 90_000);
+      });
+      expect(await Promise.all(['k', winner, 'next'].map((key) => first.get(key)))).toEqual([undefined, undefined, undefined]);
+      expect((await first.get('other'))?.data).toEqual(round % 2 === 0 ? undefined : { v: 7 });
+      expect(await first.deleteByUser('u')).toBe(round % 2 === 0 ? 0 : 1);
+    }
   });
 });

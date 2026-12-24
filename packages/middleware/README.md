@@ -88,7 +88,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 
 | Export | Purpose |
 | --- | --- |
-| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back. Pass it to `csrf({ session })` |
+| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back, and a `destroy()` reaches a session that was rotated meanwhile. Pass it to `csrf({ session })` |
 | `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Which store to use](#which-store-to-use) |
 | `tenant<TTenant>(options: TenantOptions<TTenant>): TenantMiddleware<TTenant>`, `getTenantId(ctx)` | Workspace from header (`x-workspace-id`), subdomain or function; mandatory `verify(ctx, tenantId)` |
 | `clientIp(options: ClientIpOptions): MiddlewareHandler`, `getClientIp(ctx)` | One trusted client IP (same rules as `rateLimit`) for `logger`, `audit`, `captcha`, `ipAllow`, `rateLimit({ keyGenerator: getClientIp })` |
@@ -120,14 +120,14 @@ one instance of the app, a memory store keeps one set of records in each: use a 
 | --- | --- | --- | --- |
 | An operation that must not run twice (a charge, an order) | `onceInTransaction` | `onceInTransaction` | `onceInBatch` |
 | Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore`; `RedisTtlStore` when a repeat does no harm | `D1TtlStore` |
-| Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore` | `D1SessionStore` |
+| Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore`; `RedisSessionStore` when a failover may lose the last logouts | `D1SessionStore` |
 | Rate limit | `MemoryStore` | `RedisRateLimitStore`; `PgRateLimitStore` without Redis | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
 
 - The `Pg*` stores and `onceInTransaction` are in [`@tupik/postgres`](../postgres), which also works on Workers through
   Hyperdrive. The `Redis*` stores are in [`@tupik/redis`](../redis).
 - PostgreSQL keeps what it committed, but each rate-limited request is a write to your database. Redis is cheaper there
   and removes expired keys itself, but an eviction, a restart without persistence or a failover can lose a key: do not
-  keep the idempotency keys of payments in it. It has no session store.
+  keep the idempotency keys of payments in it. For sessions it needs a server with `noeviction`.
 - Memory is lost on a restart: an idempotency key too. For payments use D1 or PostgreSQL even with one process.
 - `KVTtlStore` and `KVSessionStore` are eventually consistent and cannot compare and write in one step: two racing
   requests may both run, and a logout can take about a minute to reach every location. Do not use them for payments.
@@ -194,6 +194,7 @@ SessionStore
   get(key, ctx?)                    live record, or undefined when absent or expired
   set(key, record, ctx?)            create or replace
   delete(key, ctx?)
+  destroy?(key, record, ctx?)       optional; delete key and the record a rotation moved that session to
   deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
   touch?(key, record, ctx?)         optional; replace a live record, never create one
   extend?(key, expiresAt, ctx?)     optional; move the expiry of a live record, nothing else
@@ -228,15 +229,26 @@ record and writes it back with the new expiry: an `update()` between those two c
 same time leaves no session, and of two rotations one wins. Without it the middleware copies the record and deletes the
 old one, and a write that lands between those calls is lost.
 
-Where `touch`, `extend` and `rotate` are implemented:
+**`destroy` (optional).** It ends the session that `record` was loaded from: it deletes `key` and, when another request
+rotated that session meanwhile, the record at its new key. That one has the same `userId` and the same `lineage`, a random
+value that `create()` puts in the record and that updates and rotations keep. Look for it in the user index, never with a
+scan, and in one atomic step when the backend can. `destroy()` of the session uses it, and so does `create()` for the
+session it replaces. Without it the middleware calls `delete(key)`, and a session rotated meanwhile stays alive.
 
-- `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional `UPDATE ... WHERE` each): atomic.
+Where `destroy`, `touch`, `extend` and `rotate` are implemented:
+
+- `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional statement each), `RedisSessionStore` (one
+  script each): atomic.
 - `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
   location. A request that started before a logout can still write the session back. The window is one KV round trip
   per write, not the whole request. Use `D1SessionStore` when a logout must always win.
-  It has no `rotate`.
-- After a rotation the old id is dead, in any store: an `update()` or a `destroy()` from a request that still carries it
-  does nothing to the new session. `revokeAll()` and `revokeUser()` go by user, so they reach it.
+  It has no `rotate`. `destroy` lists the sessions of the user and reads each one, and misses a rotated one that its
+  location has not seen yet.
+- After a rotation the old id is dead, in any store: an `update()` from a request that still carries it does nothing to
+  the new session. A `destroy()` from a request that loaded the session before the rotation ends the new one too.
+- That `destroy()` goes by the user index. It reaches only the old id when the session has no `userId`, when it was
+  created before `lineage` existed, or when the store has no `destroy`. `revokeAll()` and `revokeUser()` need only the
+  `userId`.
 - Two `update()` calls at once: the last one wins. `update()` replaces the data, it does not merge it.
 
 ### Webhook deliveries and idempotency keys
@@ -258,6 +270,11 @@ replayed for `ttlMs` (24 hours by default):
 - A retry while the key is held answers `409 IDEMPOTENCY_IN_PROGRESS`. The client should wait and send the same key
   again: it gets the stored response, or runs the handler if the first attempt failed.
 - A throw or a 5xx releases the key, so the retry runs the handler.
+- The replay has the status, the headers and the body of the first response, plus `idempotent-replayed: true`. It leaves out
+  `set-cookie`, `date`, and `ratelimit` and `ratelimit-*`, which describe the request that got them. Register `rateLimit`
+  before `idempotency`: it counts the replay too, and the replay gets its current values. Over the limit, a repeat of a finished request gets 429 like any
+  other: the client should wait and send the same key, never a new one. Registered after, it does not
+  see replays, they carry no `ratelimit-*`, and its own 429 is stored and replayed like any answer below 500.
 - If the process dies inside the handler (a deploy, no memory left, a Workers time limit), nothing releases the key.
   Retries answer 409 until `pendingTtlMs`, which is `ttlMs` unless you set it. The 409 is the safe side: nobody knows
   whether the charge went through. With a shorter `pendingTtlMs` the retry runs the handler again sooner, so use one

@@ -2,7 +2,7 @@ import { createApp, createModule } from '@tupik/core';
 import type { TupikApp } from '@tupik/core';
 import { describe, expect, it } from 'vitest';
 import { D1SessionStore, KVSessionStore, MemorySessionStore, session } from '../index.js';
-import type { SessionHandle, SessionStore } from '../index.js';
+import type { KVNamespaceLike, SessionHandle, SessionStore } from '../index.js';
 import { SqliteD1, FakeKV } from './fakes.js';
 import { request } from './helpers.js';
 
@@ -96,7 +96,14 @@ function setup(make: Factory): Harness {
     })
     .post('/logout', {
       handler: async (ctx) => {
+        const found = sessions.get(ctx).id !== undefined;
         await sessions.get(ctx).destroy();
+        return { found };
+      },
+    })
+    .post('/rotate', {
+      handler: async (ctx) => {
+        await sessions.get(ctx).rotate();
         return { ok: true };
       },
     })
@@ -370,5 +377,107 @@ describe.each(atomicStores)('rotate() next to an update() on %s', (_name, make) 
       expect(await h.revokeUser()).toBe(1);
     }
     expect(rounds).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** Every call to `kv` waits for `gate` first: one step is one round trip. */
+function gatedKv(kv: FakeKV, gate: Gate): KVNamespaceLike {
+  return {
+    get: async (key) => (await gate.pass(), kv.get(key)),
+    put: async (key, value, options) => (await gate.pass(), kv.put(key, value, options)),
+    delete: async (key) => (await gate.pass(), kv.delete(key)),
+    list: async (options) => (await gate.pass(), kv.list(options)),
+  };
+}
+
+const destroyStores: typeof atomicStores = [
+  ...atomicStores,
+  // Every location sees a write at once here. In the real one a moved session that has not arrived yet is missed.
+  ['KVSessionStore, once its writes have arrived', (clock, gate) => new KVSessionStore({ namespace: gatedKv(new FakeKV(clock), gate), now: () => clock.now })],
+];
+
+describe.each(destroyStores)('destroy() next to a rotate() on %s', (_name, make) => {
+  async function start(): Promise<{ h: Harness; gate: Gate; cookie: string }> {
+    const gate: Gate = { pass: noop };
+    const h = setup((clock) => make(clock, gate));
+    return { h, gate, cookie: await login(h) };
+  }
+
+  it('ends the session that another request rotated, once or several times, and clears the cookie', async () => {
+    const { h, cookie } = await start();
+    const other = await login(h);
+    let latest = cookie;
+    const response = await race(h, cookie, (handle) => handle.destroy(), async () => {
+      for (let turn = 0; turn < 3; turn += 1) latest = cookieOf(await call(h, '/rotate', latest));
+      expect(await me(h, latest)).toEqual({ userId: 'u1', n: 0 });
+    });
+    expect(response.headers.getSetCookie()).toEqual([expect.stringContaining('Max-Age=0')]);
+    expect(await me(h, latest)).toBeNull();
+    // The other sign-in of the same user stays.
+    expect(await me(h, other)).toEqual({ userId: 'u1', n: 0 });
+    expect(await h.revokeUser()).toBe(1);
+  });
+
+  it('ends it also after an update() that found the old id gone', async () => {
+    const { h, cookie } = await start();
+    let latest = '';
+    const act = async (handle: SessionHandle<Data>): Promise<void> => {
+      await handle.update({ userId: 'u1', n: 1 });
+      expect(handle.id).toBeUndefined();
+      await handle.destroy();
+    };
+    const response = await race(h, cookie, act, async () => (latest = cookieOf(await call(h, '/rotate', cookie))));
+    expect(await me(h, latest)).toBeNull();
+    expect(response.headers.getSetCookie()).toEqual([expect.stringContaining('Max-Age=0')]);
+    expect(await h.revokeUser()).toBe(0);
+  });
+
+  it('a create() with the old id replaces the rotated session', async () => {
+    const { h, cookie } = await start();
+    let latest = '';
+    const create = (handle: SessionHandle<Data>): Promise<void> => handle.create({ userId: 'u1', n: 9 }, { userId: 'u1' });
+    const response = await race(h, cookie, create, async () => (latest = cookieOf(await call(h, '/rotate', cookie))));
+    expect(await me(h, latest)).toBeNull();
+    expect(await me(h, cookieOf(response))).toEqual({ userId: 'u1', n: 9 });
+    expect(await h.revokeUser()).toBe(1);
+  });
+
+  it.each([
+    ['the logout lands in the rotation', '/rotate', '/logout'],
+    ['the rotation lands in the logout', '/logout', '/rotate'],
+  ])('leaves no session, wherever %s', async (_case, outer, inner) => {
+    let rounds = 0;
+    const logouts: boolean[] = [];
+    for (let inside = true; inside; rounds += 1) {
+      const { h, gate, cookie } = await start();
+      const responses = new Map<string, Response>();
+      const run = (path: string) => async (): Promise<unknown> => responses.set(path, await call(h, path, cookie));
+      inside = await runInside(gate, rounds, run(outer), run(inner));
+      const issued = cookieOf(responses.get('/rotate') as Response);
+      const { found } = (await responses.get('/logout')?.json()) as { found: boolean };
+      logouts.push(found);
+      // A logout that starts when the rotation has ended brings an id that nobody knows: that one ends nothing.
+      expect(await me(h, cookie)).toBeNull();
+      expect(issued !== '' && (await me(h, issued)) !== null).toBe(!found);
+      expect(await h.revokeUser()).toBe(found ? 0 : 1);
+    }
+    expect(rounds).toBeGreaterThanOrEqual(3);
+    expect(logouts).toContain(true);
+  });
+});
+
+describe('destroy() after a rotation, without a way to the new record', () => {
+  it.each<[string, Factory, string | undefined]>([
+    ['a store without destroy()', (clock) => withoutTouch(new MemorySessionStore({ now: () => clock.now })), 'u1'],
+    ['a session without userId', (clock) => new MemorySessionStore({ now: () => clock.now }), undefined],
+  ])('%s: the old id ends, the new one stays', async (_name, make, userId) => {
+    const h = setup(make);
+    const first = await race(h, '', (handle) => handle.create({ userId: 'u1', n: 0 }, userId === undefined ? {} : { userId }), noop);
+    const cookie = cookieOf(first);
+    let latest = '';
+    const response = await race(h, cookie, (handle) => handle.destroy(), async () => (latest = cookieOf(await call(h, '/rotate', cookie))));
+    expect(response.status).toBe(200);
+    expect(await me(h, cookie)).toBeNull();
+    expect(await me(h, latest)).toEqual({ userId: 'u1', n: 0 });
   });
 });
