@@ -54,9 +54,11 @@ describe('highlight', () => {
     const hostile = ['"'.repeat(25000), '/*'.repeat(12000), "'a".repeat(12000), 'r#"'.repeat(8000), '#['.repeat(12000), 'a('.repeat(12000), '<!--'.repeat(6000), '`'.repeat(25000), '$'.repeat(25000), ' --x'.repeat(6000), 'x = '.repeat(6000), '"""'.repeat(8000)];
     for (const language of Object.keys(LANGUAGES)) {
       for (const code of hostile) {
-        const started = performance.now();
+        // CPU time of this process: a busy machine makes the clock run on, not the work grow.
+        const start = process.cpuUsage();
         highlight(code, language);
-        expect(performance.now() - started, `${language}: ${code.slice(0, 6)}`).toBeLessThan(300);
+        const { user, system } = process.cpuUsage(start);
+        expect((user + system) / 1000, `${language}: ${code.slice(0, 6)}`).toBeLessThan(300);
       }
     }
   });
