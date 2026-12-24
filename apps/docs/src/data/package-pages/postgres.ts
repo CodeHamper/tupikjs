@@ -121,7 +121,7 @@ export const postgres: PackageLanding = {
       { feature: l('Shared by several instances', 'Compartilhado por várias instâncias'), cells: [true, true, true, true, false] },
       { feature: l('One winner for concurrent requests', 'Um vencedor em requisições simultâneas'), cells: [true, true, true, false, true] },
       { feature: l('Key and data in one transaction', 'Chave e dados na mesma transação'), cells: [l('onceInTransaction', 'onceInTransaction'), l('onceInBatch', 'onceInBatch'), false, false, false] },
-      { feature: l('Immediate logout', 'Logout imediato'), cells: [true, true, l('no session store', 'sem store de sessão'), l('about a minute', 'cerca de um minuto'), true] },
+      { feature: l('Immediate logout', 'Logout imediato'), cells: [true, true, true, l('about a minute', 'cerca de um minuto'), true] },
       { feature: l('Survives a restart', 'Sobrevive a um reinício'), cells: [true, true, l('with persistence', 'com persistência'), true, false] },
       { feature: l('Rate limit store', 'Store de rate limit'), cells: [true, l('use a Durable Object', 'use um Durable Object'), true, false, true] },
     ],

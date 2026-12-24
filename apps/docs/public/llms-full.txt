@@ -520,7 +520,7 @@ export const app = createApp({
 | --- | --- | --- |
 | `rateLimit({ windowMs, limit, trust \| keyGenerator, store? })` | `trust: 'cloudflare'` on Workers, `'proxy'` behind a proxy you run; `keyGenerator: getClientIp` with `clientIp()`, or per user `async (ctx) => (await ctx.getPrincipal())?.id`; a shared store with several instances (`DurableObjectRateLimitStore` or `CloudflareRateLimitStore` on Workers, `RedisRateLimitStore` of `@tupik/redis` or `PgRateLimitStore` of `@tupik/postgres` elsewhere) | trust `x-forwarded-for` without a proxy; rely on `MemoryStore` across isolates |
 | `clientIp({ trust, trustedHops? })`, `getClientIp(ctx)` | one trusted client IP for `logger`, `audit`, `captcha`, `ipAllow` | read `x-forwarded-for` yourself |
-| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore`, or `PgSessionStore` of `@tupik/postgres`, in production (their writes are atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
+| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore`, or `PgSessionStore` of `@tupik/postgres` or `RedisSessionStore` of `@tupik/redis` (server with `noeviction`), in production (their writes are atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
 | `csrf({ secret, session, origins })` | every cookie-authenticated app; register after `session` | skip it because the API "is JSON" |
 | `jwt({ secret, audience?, issuer? })`, `signJwt`, `verifyJwt` | secret of 32+ bytes from env; short `expiresInSec`; `kid` map for rotation | tokens without `exp`; secrets in code |
 | `apiKey({ prefix, lookup, scopes? })`, `generateApiKey`, `hashApiKey` | store only `hashApiKey(key)`; scopes per key | store or log the raw key |
@@ -2889,7 +2889,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 
 | Export | Purpose |
 | --- | --- |
-| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back. Pass it to `csrf({ session })` |
+| `session<TData>(options: SessionOptions): SessionMiddleware<TData>` | Opaque `__Host-` session cookie (32 random bytes), store sees only `sha256(id)`; sliding + absolute expiry; `get(ctx)` gives `create`/`update`/`rotate`/`destroy`/`revokeAll`; `revokeUser(userId)`. A request that was running when its session was destroyed cannot write it back, and a `destroy()` reaches a session that was rotated meanwhile. Pass it to `csrf({ session })` |
 | `MemorySessionStore`, `D1SessionStore`, `KVSessionStore` | Session stores with a user index (`D1SessionStore.schema()` gives the migration); see [Which store to use](#which-store-to-use) |
 | `tenant<TTenant>(options: TenantOptions<TTenant>): TenantMiddleware<TTenant>`, `getTenantId(ctx)` | Workspace from header (`x-workspace-id`), subdomain or function; mandatory `verify(ctx, tenantId)` |
 | `clientIp(options: ClientIpOptions): MiddlewareHandler`, `getClientIp(ctx)` | One trusted client IP (same rules as `rateLimit`) for `logger`, `audit`, `captcha`, `ipAllow`, `rateLimit({ keyGenerator: getClientIp })` |
@@ -2921,14 +2921,14 @@ one instance of the app, a memory store keeps one set of records in each: use a 
 | --- | --- | --- | --- |
 | An operation that must not run twice (a charge, an order) | `onceInTransaction` | `onceInTransaction` | `onceInBatch` |
 | Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore`; `RedisTtlStore` when a repeat does no harm | `D1TtlStore` |
-| Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore` | `D1SessionStore` |
+| Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore`; `RedisSessionStore` when a failover may lose the last logouts | `D1SessionStore` |
 | Rate limit | `MemoryStore` | `RedisRateLimitStore`; `PgRateLimitStore` without Redis | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
 
 - The `Pg*` stores and `onceInTransaction` are in [`@tupik/postgres`](../postgres), which also works on Workers through
   Hyperdrive. The `Redis*` stores are in [`@tupik/redis`](../redis).
 - PostgreSQL keeps what it committed, but each rate-limited request is a write to your database. Redis is cheaper there
   and removes expired keys itself, but an eviction, a restart without persistence or a failover can lose a key: do not
-  keep the idempotency keys of payments in it. It has no session store.
+  keep the idempotency keys of payments in it. For sessions it needs a server with `noeviction`.
 - Memory is lost on a restart: an idempotency key too. For payments use D1 or PostgreSQL even with one process.
 - `KVTtlStore` and `KVSessionStore` are eventually consistent and cannot compare and write in one step: two racing
   requests may both run, and a logout can take about a minute to reach every location. Do not use them for payments.
@@ -2995,6 +2995,7 @@ SessionStore
   get(key, ctx?)                    live record, or undefined when absent or expired
   set(key, record, ctx?)            create or replace
   delete(key, ctx?)
+  destroy?(key, record, ctx?)       optional; delete key and the record a rotation moved that session to
   deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
   touch?(key, record, ctx?)         optional; replace a live record, never create one
   extend?(key, expiresAt, ctx?)     optional; move the expiry of a live record, nothing else
@@ -3029,15 +3030,26 @@ record and writes it back with the new expiry: an `update()` between those two c
 same time leaves no session, and of two rotations one wins. Without it the middleware copies the record and deletes the
 old one, and a write that lands between those calls is lost.
 
-Where `touch`, `extend` and `rotate` are implemented:
+**`destroy` (optional).** It ends the session that `record` was loaded from: it deletes `key` and, when another request
+rotated that session meanwhile, the record at its new key. That one has the same `userId` and the same `lineage`, a random
+value that `create()` puts in the record and that updates and rotations keep. Look for it in the user index, never with a
+scan, and in one atomic step when the backend can. `destroy()` of the session uses it, and so does `create()` for the
+session it replaces. Without it the middleware calls `delete(key)`, and a session rotated meanwhile stays alive.
 
-- `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional `UPDATE ... WHERE` each): atomic.
+Where `destroy`, `touch`, `extend` and `rotate` are implemented:
+
+- `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional statement each), `RedisSessionStore` (one
+  script each): atomic.
 - `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
   location. A request that started before a logout can still write the session back. The window is one KV round trip
   per write, not the whole request. Use `D1SessionStore` when a logout must always win.
-  It has no `rotate`.
-- After a rotation the old id is dead, in any store: an `update()` or a `destroy()` from a request that still carries it
-  does nothing to the new session. `revokeAll()` and `revokeUser()` go by user, so they reach it.
+  It has no `rotate`. `destroy` lists the sessions of the user and reads each one, and misses a rotated one that its
+  location has not seen yet.
+- After a rotation the old id is dead, in any store: an `update()` from a request that still carries it does nothing to
+  the new session. A `destroy()` from a request that loaded the session before the rotation ends the new one too.
+- That `destroy()` goes by the user index. It reaches only the old id when the session has no `userId`, when it was
+  created before `lineage` existed, or when the store has no `destroy`. `revokeAll()` and `revokeUser()` need only the
+  `userId`.
 - Two `update()` calls at once: the last one wins. `update()` replaces the data, it does not merge it.
 
 ### Webhook deliveries and idempotency keys
@@ -3059,6 +3071,10 @@ replayed for `ttlMs` (24 hours by default):
 - A retry while the key is held answers `409 IDEMPOTENCY_IN_PROGRESS`. The client should wait and send the same key
   again: it gets the stored response, or runs the handler if the first attempt failed.
 - A throw or a 5xx releases the key, so the retry runs the handler.
+- The replay has the status, the headers and the body of the first response, plus `idempotent-replayed: true`. It leaves out
+  `set-cookie`, `date`, and `ratelimit` and `ratelimit-*`, which describe the request that got them. Register `rateLimit`
+  before `idempotency`: it counts the replay too, and the replay gets its current values. Registered after, it does not
+  see replays, they carry no `ratelimit-*`, and its own 429 is stored and replayed like any answer below 500.
 - If the process dies inside the handler (a deploy, no memory left, a Workers time limit), nothing releases the key.
   Retries answer 409 until `pendingTtlMs`, which is `ttlMs` unless you set it. The 409 is the safe side: nobody knows
   whether the charge went through. With a shorter `pendingTtlMs` the retry runs the handler again sooner, so use one
@@ -5914,7 +5930,7 @@ expiry follows the clock of the database, the same one for every instance.
 | Store | For | Guarantee |
 | --- | --- | --- |
 | `PgTtlStore` | `idempotency`, `webhookSignature` | One of any number of concurrent requests takes an absent or expired key; an attempt finishes only its own entry |
-| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step |
+| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step, and a logout next to it ends the session |
 | `PgRateLimitStore` | `rateLimit` | Every hit counts, one fixed window per key |
 
 The table of `PgRateLimitStore` is `UNLOGGED`: a busy key is much faster, and the counters start again after a crash of
@@ -5955,7 +5971,7 @@ deployed Hyperdrive were not tried; the driver of Neon has a `Pool` with the int
 | Export | Description |
 | --- | --- |
 | `new PgTtlStore({ client, table?, now? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
-| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `deleteByUser`, `touch`, `extend`, `rotate` |
+| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `destroy`, `deleteByUser`, `touch`, `extend`, `rotate` |
 | `new PgRateLimitStore({ client, table?, now? })` | `RateLimitStore`: `get`, `increment` |
 | `Store.schema(table?)` | Static, on each store: the SQL that creates its table |
 | `store.purgeExpired(context?, { batch? })` | On each store: deletes expired rows, answers how many |
@@ -5977,8 +5993,8 @@ MIT
 
 # @tupik/redis
 
-Redis stores for the middlewares of **Tupik**: rate limits, webhook deliveries and idempotency keys that every instance
-of the app shares. You bring the client; the package has no runtime dependencies and never opens a connection.
+Redis stores for the middlewares of **Tupik**: rate limits, sessions, webhook deliveries and idempotency keys that every
+instance of the app shares. You bring the client; the package has no runtime dependencies and never opens a connection.
 
 The version is `0.x`: a minor may change the API.
 
@@ -6054,6 +6070,28 @@ After any of these, a repeat runs the handler again. That is acceptable for a ra
 repeat. **For payments use PostgreSQL**: `PgTtlStore`, or `onceInTransaction`, which commits the key with your data
 (both in [`@tupik/postgres`](../postgres)).
 
+## Sessions
+
+```ts
+import { session } from '@tupik/middleware';
+import { fromIoredis, RedisSessionStore } from '@tupik/redis';
+
+const sessions = session<{ cart: string[] }>({ store: new RedisSessionStore({ client: fromIoredis(redis) }) });
+```
+
+A logout, `revokeAll()` and `revokeUser()` take effect at once in every instance, and a request that was already running
+cannot bring the session back. Pass `userId` to `create()`: the store keeps an index of the sessions of each user, and
+finds them without a scan of the server.
+
+- **Use a server with `noeviction`**, apart from a cache. An evicted session is a sign-out. An evicted index is worse: its
+  sessions keep working and `revokeAll()` no longer finds them.
+- **Restart and failover.** Without persistence a restart signs everyone out. Replication is asynchronous: a replica that
+  takes over may miss the last writes, a logout among them. When a logout must survive that, use `PgSessionStore`.
+- **Cluster.** A session and the index of its user change in one script, so their keys must be in one slot. The default
+  prefix, `tupik:{sess}:`, has a hash tag for that, and puts all sessions on one node. A `prefix` of your own needs a tag
+  too (`shop:{sess}:`); without one a cluster refuses the scripts. A single server does not care.
+- `expiresAt` is computed by the app and compared with the clock of the server: keep both in sync (NTP).
+
 ## One client per request
 
 `client` can be a function of the `env` of the request, for platforms that hand out bindings there. This one reaches
@@ -6094,11 +6132,16 @@ other service.
 | Store | For | Keys | Guarantee |
 | --- | --- | --- | --- |
 | `RedisRateLimitStore` | `rateLimit` | a hash per key, `tupik:rl:` | Every hit counts, one fixed window per key, one round trip per hit |
+| `RedisSessionStore` | `session` | a hash per session and a sorted set per user, `tupik:{sess}:` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step |
 | `RedisTtlStore` | `webhookSignature`, `idempotency` | a string per key, `tupik:kv:` | One of any number of concurrent requests takes an absent key; an attempt finishes only its own entry |
 
-- Every key has an expiry, so there is nothing to clean up.
-- Each method is one command or one script (`EVAL`) on one key. The role of the app needs `GET`, `SET`, `DEL`, `HMGET`,
-  `HINCRBY`, `HGET`, `HSET`, `PEXPIREAT`, `TIME` and `EVAL`.
+- Every key has an expiry, so there is nothing to clean up. The index of a user expires with the last of their sessions,
+  and drops expired ones on each write.
+- Each method is one command or one script (`EVAL`). The role of the app needs `GET`, `SET`, `DEL`, `HMGET`, `HINCRBY`,
+  `HGET`, `HSET`, `PEXPIREAT`, `TIME` and `EVAL`; for sessions also `EXISTS`, `RENAME`, `ZADD`, `ZREM`, `ZRANGE`,
+  `ZREVRANGE` and `ZREMRANGEBYSCORE`.
+- The scripts of `RedisSessionStore` read from the session the key of the index of its user, and from the index the keys
+  of the sessions. A service that refuses scripts with keys not listed in the call cannot run them.
 - `prefix` replaces the start of the keys: `new RedisTtlStore({ client, prefix: 'shop:hooks:' })`. Two apps on one server
   need different ones.
 - Expiry follows the clock of the server. The `ratelimit-reset` header compares it with the clock of the app: keep both
@@ -6109,20 +6152,19 @@ other service.
 The stores log nothing and pass the errors of the client on. TLS, credentials and timeouts belong to the client you
 create.
 
-There is no session store here: revoking every session of a user takes several keys, which is not one atomic step in a
-cluster. Use `PgSessionStore` or `D1SessionStore`.
-
 ## Tested with
 
-The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `rateLimitStoreContract`) run in CI on Redis
-6.2 and 8 with `ioredis`, `redis` (protocols 2 and 3) and the Redis client of Bun, with races over 10 connections.
-Redis Cluster, Sentinel, Valkey and services over HTTP were not tried.
+The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `sessionStoreContract`,
+`rateLimitStoreContract`) run in CI on Redis 6.2 and 8 with `ioredis`, `redis` (protocols 2 and 3) and the Redis client of
+Bun, with races over 10 connections. Outside CI, the same suites passed once on a Redis Cluster of three nodes (8.2,
+`ioredis`). Sentinel, Valkey and services over HTTP were not tried.
 
 ## API
 
 | Export | Description |
 | --- | --- |
 | `new RedisRateLimitStore({ client, prefix? })` | `RateLimitStore`: `get`, `increment` |
+| `new RedisSessionStore({ client, prefix? })` | `SessionStore`: `get`, `set`, `delete`, `destroy`, `deleteByUser`, `touch`, `extend`, `rotate` |
 | `new RedisTtlStore({ client, prefix? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
 | `fromIoredis(redis)` | A client over `ioredis` |
 | `fromNodeRedis(client)` | A client over `redis` |
@@ -6325,7 +6367,7 @@ await t.close();
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
-| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `touch`, `extend` and `rotate`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
+| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `destroy`, `touch`, `extend` and `rotate`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
 | `rateLimitStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a fixed-window counter must pass (`get`, `increment`: the `RateLimitStore` of `@tupik/middleware`), including concurrent hits |
 
 ### Page forms
@@ -6501,7 +6543,8 @@ for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), el
   user only; `touch` and `extend` (when the store has them) never create a record, and `extend` changes nothing but the
   expiry. Next to a concurrent `touch` the data stays, and next to a concurrent delete the session stays deleted.
   `rotate` moves the record with its user and expiry; a concurrent `touch` moves along or is refused, and one of two
-  rotations wins. `atomic: false` leaves the races out: there, a request that overlaps can undo a logout or an update.
+  rotations wins. `destroy` ends the session under the key it was rotated to as well, also next to a concurrent rotation,
+  and no other session of the user. `atomic: false` leaves the races out: there, a request that overlaps can undo a logout or an update.
 - `rateLimitStoreContract`: hits count from 1, `get` does not count, the window does not move with later hits and a new
   one opens after it. Concurrent hits all count; `atomic: false` accepts a store that loses some.
 

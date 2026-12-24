@@ -41,8 +41,8 @@ export const middlewareGuides: readonly MiddlewareGuide[] = [
     slug: 'session',
     title: l('Sessions', 'Sessões'),
     description: l(
-      'Server-side sessions behind an opaque __Host- cookie, with D1, KV or memory stores, rotation and revocation.',
-      'Sessões no servidor atrás de um cookie __Host- opaco, com stores D1, KV ou memória, rotação e revogação.',
+      'Server-side sessions behind an opaque __Host- cookie, with D1, KV, PostgreSQL, Redis or memory stores, rotation and revocation.',
+      'Sessões no servidor atrás de um cookie __Host- opaco, com stores D1, KV, PostgreSQL, Redis ou memória, rotação e revogação.',
     ),
     summary: l('Opaque session cookie, pluggable store, rotation and revocation.', 'Cookie de sessão opaco, store plugável, rotação e revogação.'),
     lead: l(
@@ -87,7 +87,7 @@ app.register(
     }),
 );`,
     options: [
-      opt('store', 'SessionStore', 'Required. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore of @tupik/postgres or your own (get, set, delete, deleteByUser).', 'Obrigatório. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore do @tupik/postgres ou o seu (get, set, delete, deleteByUser).'),
+      opt('store', 'SessionStore', 'Required. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore of @tupik/postgres, RedisSessionStore of @tupik/redis or your own (get, set, delete, deleteByUser).', 'Obrigatório. MemorySessionStore, D1SessionStore, KVSessionStore, PgSessionStore do @tupik/postgres, RedisSessionStore do @tupik/redis ou o seu (get, set, delete, deleteByUser).'),
       opt('idleTimeoutMs', 'number', '30 minutes. Sliding expiry, renewed on use.', '30 minutos. Expiração deslizante, renovada no uso.'),
       opt('absoluteTimeoutMs', 'number', '7 days. Hard limit from create(); also the cookie Max-Age.', '7 dias. Limite rígido desde o create(); também o Max-Age do cookie.'),
       opt('touchIntervalMs', 'number', 'min(60 s, idle / 10). Minimum gain before the sliding expiry is written again.', 'min(60 s, idle / 10). Ganho mínimo na expiração antes de regravá-la.'),
@@ -98,6 +98,7 @@ app.register(
       l('A missing store, a non-positive timeout or absolute &lt; idle throws at creation, and so does an invalid cookie name or prefix rule.', 'Sem store, timeout não positivo ou absoluto &lt; idle faz a criação lançar um erro, assim como um nome de cookie ou uma regra de prefixo inválidos.'),
       l('An unknown, expired or malformed cookie is cleared with <code>Max-Age=0</code>; the request goes on without a session.', 'Um cookie desconhecido, expirado ou malformado é limpo com <code>Max-Age=0</code>; a requisição segue sem sessão.'),
       l('<code>update()</code> and <code>rotate()</code> throw without an active session; <code>sessions.get(ctx)</code> throws when the middleware did not run.', '<code>update()</code> e <code>rotate()</code> lançam sem sessão ativa; <code>sessions.get(ctx)</code> lança quando o middleware não rodou.'),
+      l('<code>destroy()</code> also ends the session when another request rotated it meanwhile. It finds the new id through the user, so pass <code>userId</code> to <code>create()</code>: without it, only the old id ends.', '<code>destroy()</code> também encerra a sessão quando outra requisição a rotacionou nesse meio-tempo. Ele acha o id novo pelo usuário, então passe <code>userId</code> ao <code>create()</code>: sem ele, só o id antigo é encerrado.'),
       l('KV keeps entries at least 60 s and propagates deletes slowly: revocation can take about a minute to reach every location.', 'O KV guarda entradas por pelo menos 60 s e propaga exclusões devagar: a revogação pode levar cerca de um minuto para chegar a todos os locais.'),
     ],
     whenNot: l(
@@ -325,10 +326,10 @@ const github = createModule('/webhooks/github')
     lead: l('Let clients retry a POST safely: the same key returns the same result instead of charging twice.', 'Deixe o cliente repetir um POST com segurança: a mesma chave devolve o mesmo resultado em vez de cobrar duas vezes.'),
     signature: 'idempotency(options: IdempotencyOptions): MiddlewareHandler',
     what: l(
-      'For <code>POST</code> and <code>PATCH</code> with an <code>Idempotency-Key</code>, the first response (status, headers except <code>set-cookie</code>, body) is kept per key, principal and route, and replayed with <code>idempotent-replayed: true</code>. The same key with another body answers <code>422 IDEMPOTENCY_KEY_REUSED</code>; a retry while the first request still runs answers <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Thrown errors and 5xx are not kept, so the client can retry.',
-      'Para <code>POST</code> e <code>PATCH</code> com <code>Idempotency-Key</code>, a primeira resposta (status, headers menos <code>set-cookie</code>, corpo) é guardada por chave, principal e rota, e repetida com <code>idempotent-replayed: true</code>. A mesma chave com outro corpo responde <code>422 IDEMPOTENCY_KEY_REUSED</code>; uma nova tentativa enquanto a primeira ainda roda responde <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Erros lançados e respostas 5xx não ficam guardados, então o cliente pode tentar de novo.',
+      'For <code>POST</code> and <code>PATCH</code> with an <code>Idempotency-Key</code>, the first response (status, headers except <code>set-cookie</code> and <code>ratelimit-*</code>, body) is kept per key, principal and route, and replayed with <code>idempotent-replayed: true</code>. The same key with another body answers <code>422 IDEMPOTENCY_KEY_REUSED</code>; a retry while the first request still runs answers <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Thrown errors and 5xx are not kept, so the client can retry.',
+      'Para <code>POST</code> e <code>PATCH</code> com <code>Idempotency-Key</code>, a primeira resposta (status, headers menos <code>set-cookie</code> e <code>ratelimit-*</code>, corpo) é guardada por chave, principal e rota, e repetida com <code>idempotent-replayed: true</code>. A mesma chave com outro corpo responde <code>422 IDEMPOTENCY_KEY_REUSED</code>; uma nova tentativa enquanto a primeira ainda roda responde <code>409 IDEMPOTENCY_IN_PROGRESS</code>. Erros lançados e respostas 5xx não ficam guardados, então o cliente pode tentar de novo.',
     ),
-    order: l('Register it on the routes with side effects, after the session or JWT middleware that <code>authenticate</code> reads. It runs before <code>access</code>, so <code>principal</code> reads the caller with <code>await ctx.getPrincipal()</code> (the app\'s <code>authenticate</code>, run once per request and reused by <code>access</code>).', 'Registre nas rotas com efeitos colaterais, depois do middleware de sessão ou JWT que o <code>authenticate</code> lê. Ele roda antes do <code>access</code>, então a opção <code>principal</code> identifica quem chama com <code>await ctx.getPrincipal()</code> (o <code>authenticate</code> do app, executado uma vez por requisição e reaproveitado pelo <code>access</code>).'),
+    order: l('Register it on the routes with side effects, after the session or JWT middleware that <code>authenticate</code> reads. It runs before <code>access</code>, so <code>principal</code> reads the caller with <code>await ctx.getPrincipal()</code> (the app\'s <code>authenticate</code>, run once per request and reused by <code>access</code>). Put <code>rateLimit</code> before it: the limiter then counts a replay too and gives it the current <code>ratelimit-*</code> values.', 'Registre nas rotas com efeitos colaterais, depois do middleware de sessão ou JWT que o <code>authenticate</code> lê. Ele roda antes do <code>access</code>, então a opção <code>principal</code> identifica quem chama com <code>await ctx.getPrincipal()</code> (o <code>authenticate</code> do app, executado uma vez por requisição e reaproveitado pelo <code>access</code>). Ponha o <code>rateLimit</code> antes dele: assim o limite também conta a resposta repetida e ela leva os valores atuais de <code>ratelimit-*</code>.'),
     example: `import { createModule } from '@tupik/core';
 import { D1TtlStore, idempotency } from '@tupik/middleware';
 
