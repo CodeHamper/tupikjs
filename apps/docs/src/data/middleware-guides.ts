@@ -218,8 +218,8 @@ const app = createApp()
       'Ele recusa primeiro pelo <code>content-length</code>, depois conta os bytes transmitidos em um clone, então um tamanho ausente ou falso não escapa. O handler continua lendo <code>ctx.req</code>, e <code>getRawBody(ctx)</code> devolve os bytes já lidos.',
     ),
     order: l(
-      'The engine already applies <code>createApp({ bodyLimit })</code> (1 MiB) to JSON bodies before middleware; use this one for smaller per-route limits and for non-JSON bodies (uploads, form data, raw text).',
-      'O engine já aplica <code>createApp({ bodyLimit })</code> (1 MiB) a corpos JSON antes dos middlewares; use este para limites menores por rota e para corpos não JSON (uploads, formulários, texto cru).',
+      'The engine already applies <code>createApp({ bodyLimit })</code> (1 MiB), or the <code>bodyLimit</code> of the route, to JSON bodies before middleware; use this one for a limit on a whole module and for non-JSON bodies (uploads, form data, raw text).',
+      'O engine já aplica <code>createApp({ bodyLimit })</code> (1 MiB), ou o <code>bodyLimit</code> da rota, a corpos JSON antes dos middlewares; use este para um limite no módulo inteiro e para corpos não JSON (uploads, formulários, texto cru).',
     ),
     example: `import { createModule } from '@tupik/core';
 import { bodyLimit, getRawBody } from '@tupik/middleware';
