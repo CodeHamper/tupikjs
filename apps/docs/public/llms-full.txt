@@ -3368,8 +3368,9 @@ serve(app, { port: 3000, return503OnClosing: true });
 
 With the option on, from the moment the server closes (a signal, or your own `server.close()`):
 
-- a new request, a WebSocket upgrade included, gets 503 in the error format of the app, as `new HttpError('Service Unavailable', { status: 503 })` would (code `HTTP_ERROR`). The app does
-  not run, so the client or the load balancer can safely send it to another instance;
+- a new request, a WebSocket upgrade included, gets 503 in the error format of the app (code `HTTP_ERROR`, as
+  `new HttpError('Service Unavailable', { status: 503 })` would). The app does not run, so the client or the load balancer can
+  safely send it to another instance;
 - the requests in flight finish, and every answer that has not started yet carries `Connection: close`.
 
 It needs a server created by `serve`; `dispatch` does not know your server. In a cluster each worker applies it once the
