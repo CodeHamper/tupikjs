@@ -1,5 +1,14 @@
 # @tupik/uws
 
+## 1.18.0
+
+### Patch Changes
+
+- Updated dependencies [6b1debb]
+- Updated dependencies [6b1debb]
+  - @tupik/node@1.18.0
+  - @tupik/core@1.18.0
+
 ## 1.17.0
 
 ### Patch Changes
