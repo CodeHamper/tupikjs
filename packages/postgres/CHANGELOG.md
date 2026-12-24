@@ -1,5 +1,21 @@
 # @tupik/postgres
 
+## 0.2.0
+
+### Minor Changes
+
+- 008fe0b: `onceInTransaction(tx, { key, fingerprint, ttlMs, table? }, work)` runs an operation once per key, in your transaction.
+  
+  The key, the stored result and what `work` writes through `tx` are committed together, so a crash, an error or a lost
+  answer of `COMMIT` leaves either all of them or none. A repeat gets `{ replayed: true, result }`; the same key with
+  another fingerprint throws `IdempotencyKeyReusedError`. Concurrent calls with one key wait for the first, so set a
+  `lock_timeout`. It uses a table of `PgTtlStore` and fails before writing anything when `tx` is not inside a transaction.
+
+### Patch Changes
+
+- 008fe0b: `PgSessionStore` has `rotate`: `rotate()` of a session is one statement, so it no longer loses an `update()` that another
+  request made at the same time. It takes effect with the version of `@tupik/middleware` that calls the new method.
+
 ## 0.1.0
 
 ### Minor Changes

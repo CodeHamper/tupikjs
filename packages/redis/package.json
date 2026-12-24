@@ -1,6 +1,6 @@
 {
   "name": "@tupik/redis",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Redis stores for the Tupik middlewares: rate limits, webhook deduplication and idempotency keys shared by every instance. You bring the client; no runtime dependencies.",
   "license": "MIT",
   "keywords": [

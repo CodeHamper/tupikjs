@@ -1,5 +1,11 @@
 # @tupik/bun
 
+## 1.17.0
+
+### Patch Changes
+
+- @tupik/core@1.17.0
+
 ## 1.16.0
 
 ### Patch Changes
