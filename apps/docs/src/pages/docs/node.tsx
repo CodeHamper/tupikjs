@@ -160,8 +160,8 @@ export default defineFrameworkDocPage({
         en={
           <>
             A request can still arrive on a connection that was just opened, or behind a slow one on the same socket. By
-            default it runs. With <code>return503OnClosing: true</code> it gets a 503 <code>SERVICE_UNAVAILABLE</code>{' '}
-            without running the app, so it can be sent to another instance, and the answers of the requests in flight
+            default it runs. With <code>return503OnClosing: true</code> it gets a 503 (code <code>HTTP_ERROR</code>) without
+            running the app, so it can be sent to another instance, and the answers of the requests in flight
             carry <code>Connection: close</code>. <code>connectionTimeout</code> also counts while a handler runs or a
             stream is silent, so keep it above both; an open WebSocket follows its own <code>idleTimeout</code>.
           </>
@@ -169,8 +169,8 @@ export default defineFrameworkDocPage({
         pt={
           <>
             Uma requisição ainda pode chegar numa conexão recém-aberta, ou atrás de uma lenta no mesmo socket. Por
-            padrão ela roda. Com <code>return503OnClosing: true</code>, ela recebe um 503{' '}
-            <code>SERVICE_UNAVAILABLE</code> sem rodar o app, então pode ser enviada a outra instância, e as respostas das
+            padrão ela roda. Com <code>return503OnClosing: true</code>, ela recebe um 503 (código{' '}
+            <code>HTTP_ERROR</code>) sem rodar o app, então pode ser enviada a outra instância, e as respostas das
             requisições em andamento levam <code>Connection: close</code>. O <code>connectionTimeout</code> também conta
             enquanto um handler roda ou um stream fica em silêncio, então deixe-o acima dos dois; um WebSocket aberto
             segue o próprio <code>idleTimeout</code>.

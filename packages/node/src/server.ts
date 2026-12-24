@@ -75,7 +75,7 @@ export interface ServeOptions extends ClusterOptions {
   maxRequestsPerSocket?: number;
   /**
    * While the server closes (a drain on a signal, or `server.close()`), answer a request that arrives on an open
-   * connection with 503 `SERVICE_UNAVAILABLE` instead of running the app, and send `Connection: close` with the
+   * connection with 503 instead of running the app, and send `Connection: close` with the
    * responses still in flight, so clients do not reuse a socket that is about to be closed. Default false: such a
    * request still runs.
    */
@@ -200,7 +200,7 @@ function closingServer(app: NodeApp, options: ServeOptions): Server {
   }
   const server: Server = createServer({ ServerResponse: ClosingResponse }, (req, res) => {
     if (server.listening) void handleRequest(app, req, res, options);
-    else writeError(app, res, 503, 'SERVICE_UNAVAILABLE', 'Service Unavailable');
+    else writeError(app, res, 503, 'HTTP_ERROR', 'Service Unavailable');
   });
   return server;
 }
@@ -342,7 +342,7 @@ function acceptUpgrades(server: Server, app: NodeApp, options: Pick<ServeOptions
     if (server.listenerCount('upgrade') > 1) return;
     if (options.return503OnClosing === true && !server.listening) {
       socket.on('error', () => socket.destroy());
-      refuseUpgrade(app, req, socket, 503, 'SERVICE_UNAVAILABLE', 'Service Unavailable');
+      refuseUpgrade(app, req, socket, 503, 'HTTP_ERROR', 'Service Unavailable');
       return;
     }
     void upgradeRequest(app, req, socket, head, options, live);

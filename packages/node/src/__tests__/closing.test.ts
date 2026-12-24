@@ -106,7 +106,7 @@ describe('return503OnClosing', () => {
     await other.closed;
     expect(statuses(other.text())).toEqual(['503']);
     expect(other.text()).toMatch(/connection: close/i);
-    expect(other.text()).toContain('{"code":"SERVICE_UNAVAILABLE","message":"Service Unavailable"}');
+    expect(other.text()).toContain('{"code":"HTTP_ERROR","message":"Service Unavailable"}');
 
     // The next request of the busy socket, sent before its first answer.
     slow.send('/fast');
@@ -151,7 +151,7 @@ describe('return503OnClosing', () => {
     for (const each of [post, ws]) {
       expect(statuses(each.text())).toEqual(['503']);
       expect(each.text()).toContain('application/problem+json');
-      expect(each.text()).toContain('"code":"SERVICE_UNAVAILABLE"');
+      expect(each.text()).toContain('"code":"HTTP_ERROR"');
     }
     release();
     await slow.closed;
