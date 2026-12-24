@@ -85,7 +85,7 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 
 | Export | Purpose |
 | --- | --- |
-| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout? })` | Starts a `node:http` server once the app's `onStartup` hooks are done; returns the `Server` |
+| `serve(app, { port?, hostname?, bodyLimit?, onError?, webSocket?, gracefulShutdown?, shutdownTimeout?, return503OnClosing?, connectionTimeout?, maxRequestsPerSocket? })` | Starts a `node:http` server once the app's `onStartup` hooks are done; returns the `Server` |
 | `serve(app, { workers: n \| 'auto', reusePort?, shutdownTimeout? })` | `node:cluster` workers (SO_REUSEPORT on Linux, Node ≥ 22.12); the primary gets a `ServeCluster` (`ready`, `workers`, `close()`). A crashed worker is respawned after 100 ms, doubling up to 5 s; after 10 deaths in a row without a listening worker, the primary stops respawning |
 | `dispatch(app, req, res, options?)` | Handle one request inside your own server |
 | `upgradeWebSocket(ctx, handlers, options?)` | Accept a WebSocket from a route handler (`open`, `message`, `close`, `error`) |
@@ -139,8 +139,47 @@ were busy). Open WebSockets get a 1001 close.
   to exit and nothing is sent.
 - A second signal while draining ends the process at once.
 - The listeners (one per signal, shared by every server of the process) are removed when the server closes.
+- `return503OnClosing: true` sheds load while the server closes: see below.
 - `gracefulShutdown: false` registers nothing. With `workers`, the primary process handles the signals and the option
   does not apply.
+
+### Requests that arrive while the server closes
+
+Closing the server closes the idle keep-alive sockets, but a request can still arrive on a connection that was just
+opened, or behind a slow request on the same socket. By default it runs like any other, and the answer says
+`Connection: keep-alive` although the socket is about to be closed: a client that reuses it can get a connection reset.
+
+```ts
+serve(app, { port: 3000, return503OnClosing: true });
+```
+
+With the option on, from the moment the server closes (a signal, or your own `server.close()`):
+
+- a new request, a WebSocket upgrade included, gets 503 `SERVICE_UNAVAILABLE` in the error format of the app. The app does
+  not run, so the client or the load balancer can safely send it to another instance;
+- the requests in flight finish, and every answer that has not started yet carries `Connection: close`.
+
+It needs a server created by `serve`; `dispatch` does not know your server. In a cluster each worker applies it once the
+primary disconnects it.
+
+## Socket limits
+
+| Option | `node:http` property | Default |
+| --- | --- | --- |
+| `headersTimeout` | `server.headersTimeout`: time to receive the headers | Node's (60 s) |
+| `requestTimeout` | `server.requestTimeout`: time to receive the whole request | Node's (300 s) |
+| `keepAliveTimeout` | `server.keepAliveTimeout`: idle time between two requests | Node's (5 s) |
+| `connectionTimeout` | `server.timeout`: time without any traffic, a request in flight included | `0` (off) |
+| `maxRequestsPerSocket` | `server.maxRequestsPerSocket`: requests served on one socket | `0` (no limit) |
+
+- `connectionTimeout` destroys the socket without an answer, so keep it above your slowest handler and the longest silence
+  of a stream (send SSE comments more often than that). An open WebSocket follows its own `idleTimeout` instead. It does
+  not replace `headersTimeout` and `requestTimeout`, which stop a client that sends one byte at a time.
+- `maxRequestsPerSocket` answers the last request with `Connection: close`; Node answers a later one on that socket with an
+  empty 503. It moves long-lived clients to new instances behind a load balancer.
+- Both must be integers `>= 0`; anything else throws a `RangeError` at startup.
+- These options, like `return503OnClosing`, exist only in this driver. `@tupik/uws`, `@tupik/bun` and `@tupik/edge` do not
+  have them: there the runtime or the platform owns the sockets.
 
 ## License
 

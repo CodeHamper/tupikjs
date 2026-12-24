@@ -11,3 +11,14 @@ export function byteLimit(name: string, value: number | undefined, fallback: num
   }
   return value;
 }
+
+/**
+ * A `node:http` limit where `0` means "off": an integer `>= 0`, or `undefined` to keep Node's default. Node checks these
+ * values late (on a connection) or never, so a bad one fails here, at startup.
+ */
+export function countLimit(name: string, value: number | undefined): number | undefined {
+  if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+    throw new RangeError(name + ' must be an integer >= 0 (0 disables it), received ' + String(value));
+  }
+  return value;
+}

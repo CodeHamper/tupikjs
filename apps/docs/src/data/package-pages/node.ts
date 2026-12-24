@@ -88,7 +88,7 @@ export const node: PackageLanding = {
         id: 'timeouts',
         icon: 'clock',
         title: l('Timeouts you can set', 'Timeouts ajustáveis'),
-        text: l('`headersTimeout`, `requestTimeout` and `keepAliveTimeout` map straight to the `node:http` server.', '`headersTimeout`, `requestTimeout` e `keepAliveTimeout` vão direto para o servidor `node:http`.'),
+        text: l('`headersTimeout`, `requestTimeout`, `keepAliveTimeout`, `connectionTimeout` and `maxRequestsPerSocket` map straight to the `node:http` server.', '`headersTimeout`, `requestTimeout`, `keepAliveTimeout`, `connectionTimeout` e `maxRequestsPerSocket` vão direto para o servidor `node:http`.'),
       },
       {
         id: 'own-server',

@@ -121,6 +121,12 @@ sockets with 1001. Differences that come from uWS:
   (permessage-deflate) are not negotiated, as on Node.
 - `webSocket: false` skips the `ws('/*')` route, to register your own uWS `ws` routes on `app`.
 
+## Differences from `@tupik/node`
+
+- `connectionTimeout`, `maxRequestsPerSocket`, `keepAliveTimeout` and the other socket options of `@tupik/node` are options of
+  `node:http`: uWS has its own timeouts and `serveUws` does not expose them.
+- There is no `return503OnClosing`. `close()` always ends the responses in flight with `Connection: close`.
+
 ## Key API
 
 | Export | Purpose |

@@ -24,6 +24,13 @@ const server = serve(createApp().register(routes), {
   requestTimeout: 30_000, // «also headersTimeout and keepAliveTimeout|também headersTimeout e keepAliveTimeout»
 });`;
 
+const closingCode = `serve(app, {
+  port: 3000,
+  return503OnClosing: true, // «503 to requests that arrive while it closes (default false)|503 para requisições que chegam enquanto ele fecha (padrão false)»
+  connectionTimeout: 60_000, // «no traffic for 60 s: the socket is destroyed (default 0, off)|60 s sem tráfego: o socket é destruído (padrão 0, desligado)»
+  maxRequestsPerSocket: 1_000, // «then the client reconnects (default 0, no limit)|depois o cliente reconecta (padrão 0, sem limite)»
+});`;
+
 const workersCode = `// «each worker runs this file again; the same call only listens|cada worker roda este arquivo de novo; a mesma chamada só escuta»
 serve(app, { port: 3000, workers: 'auto' }); // «or a number|ou um número»`;
 
@@ -145,6 +152,32 @@ export default defineFrameworkDocPage({
           </>
         }
       />
+
+      <h3>
+        <T en="Requests that arrive while it closes" pt="Requisições que chegam enquanto ele fecha" />
+      </h3>
+      <P
+        en={
+          <>
+            A request can still arrive on a connection that was just opened, or behind a slow one on the same socket. By
+            default it runs. With <code>return503OnClosing: true</code> it gets a 503 <code>SERVICE_UNAVAILABLE</code>{' '}
+            without running the app, so it can be sent to another instance, and the answers of the requests in flight
+            carry <code>Connection: close</code>. <code>connectionTimeout</code> also counts while a handler runs or a
+            stream is silent, so keep it above both; an open WebSocket follows its own <code>idleTimeout</code>.
+          </>
+        }
+        pt={
+          <>
+            Uma requisição ainda pode chegar numa conexão recém-aberta, ou atrás de uma lenta no mesmo socket. Por
+            padrão ela roda. Com <code>return503OnClosing: true</code>, ela recebe um 503{' '}
+            <code>SERVICE_UNAVAILABLE</code> sem rodar o app, então pode ser enviada a outra instância, e as respostas das
+            requisições em andamento levam <code>Connection: close</code>. O <code>connectionTimeout</code> também conta
+            enquanto um handler roda ou um stream fica em silêncio, então deixe-o acima dos dois; um WebSocket aberto
+            segue o próprio <code>idleTimeout</code>.
+          </>
+        }
+      />
+      <CodeBlock code={closingCode} label="server.ts" />
 
       <NodeWebSocketSection />
 

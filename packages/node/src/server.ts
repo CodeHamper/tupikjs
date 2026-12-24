@@ -1,5 +1,5 @@
 import { createServer, ServerResponse } from 'node:http';
-import type { IncomingMessage, OutgoingHttpHeaders, Server } from 'node:http';
+import type { IncomingMessage, OutgoingHttpHeader, OutgoingHttpHeaders, Server } from 'node:http';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { Buffer } from 'node:buffer';
@@ -8,7 +8,7 @@ import type { LightResponseData } from '@tupik/core';
 import cluster from 'node:cluster';
 import { joinCluster, reusePortSupported, serveCluster, workerCount, workerPort } from './cluster.js';
 import type { ClusterOptions, ServeCluster } from './cluster.js';
-import { byteLimit } from './limits.js';
+import { byteLimit, countLimit } from './limits.js';
 import { listenWhenStarted, stopApp } from './lifecycle.js';
 import { drainOnSignals, shutdownTimeoutOf } from './shutdown.js';
 import { BODYLESS_METHODS, ByteCollector, NodeRequest, requestUrl, toHeaders } from './fast-path.js';
@@ -60,6 +60,26 @@ export interface ServeOptions extends ClusterOptions {
   requestTimeout?: number;
   /** Idle time (ms) before a keep-alive socket is closed (`server.keepAliveTimeout`). Node default. */
   keepAliveTimeout?: number;
+  /**
+   * Time (ms) without any traffic before a socket is destroyed (`server.timeout`), a request in flight included: keep
+   * it above the slowest handler and the longest silence of a stream (SSE). An open WebSocket follows its own
+   * `idleTimeout` instead. An integer >= 0; `0` disables it. Default 0, as in Node.
+   */
+  connectionTimeout?: number;
+  /**
+   * Requests served on one keep-alive socket (`server.maxRequestsPerSocket`). The last one is answered with
+   * `Connection: close`, which tells the client to reconnect; Node answers a later request on the same socket with an
+   * empty 503, and `keepAliveTimeout` closes a socket the client leaves open. Spreads long-lived clients over the
+   * instances behind a load balancer. An integer >= 0; `0` means no limit. Default 0, as in Node.
+   */
+  maxRequestsPerSocket?: number;
+  /**
+   * While the server closes (a drain on a signal, or `server.close()`), answer a request that arrives on an open
+   * connection with 503 `SERVICE_UNAVAILABLE` instead of running the app, and send `Connection: close` with the
+   * responses still in flight, so clients do not reuse a socket that is about to be closed. Default false: such a
+   * request still runs.
+   */
+  return503OnClosing?: boolean;
   /**
    * Handle `Upgrade` requests through the app, so routes can call
    * `upgradeWebSocket`. Default true. The driver steps aside when another
@@ -135,6 +155,8 @@ export function serve(app: NodeApp, options?: ServeOptions): Server;
 export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeCluster {
   // Validated up front: a bad limit fails at startup instead of on every request (or not at all).
   bodyLimitOf(options);
+  const connectionTimeout = countLimit('connectionTimeout', options.connectionTimeout);
+  const maxRequestsPerSocket = countLimit('maxRequestsPerSocket', options.maxRequestsPerSocket);
   const shutdownTimeout = shutdownTimeoutOf(options.shutdownTimeout);
   const hostname = options.hostname ?? '127.0.0.1';
   const port = options.port ?? 0;
@@ -144,18 +166,42 @@ export function serve(app: NodeApp, options: ServeOptions = {}): Server | ServeC
     const count = workerCount(options.workers ?? 1);
     return serveCluster(count, { port, hostname, reusePort, shutdownTimeout });
   }
-  const server = createServer((req, res) => {
-    void handleRequest(app, req, res, options);
-  });
+  const server =
+    options.return503OnClosing === true
+      ? closingServer(app, options)
+      : createServer((req, res) => {
+          void handleRequest(app, req, res, options);
+        });
   if (options.headersTimeout !== undefined) server.headersTimeout = options.headersTimeout;
   if (options.requestTimeout !== undefined) server.requestTimeout = options.requestTimeout;
   if (options.keepAliveTimeout !== undefined) server.keepAliveTimeout = options.keepAliveTimeout;
+  if (connectionTimeout !== undefined) server.timeout = connectionTimeout;
+  if (maxRequestsPerSocket !== undefined) server.maxRequestsPerSocket = maxRequestsPerSocket;
   if (options.webSocket !== false) acceptUpgrades(server, app, options);
   if (clustered) joinCluster(server, () => stopApp(app, Number.POSITIVE_INFINITY));
   else if (options.gracefulShutdown !== false) drainOnSignals(server, shutdownTimeout, () => stopApp(app, shutdownTimeout));
   // `exclusive`: each worker owns its SO_REUSEPORT socket instead of the primary's shared one.
   const address = { port: workerPort(port), host: hostname };
   listenWhenStarted(app, server, () => void server.listen(reusePort ? { ...address, reusePort, exclusive: true } : address));
+  return server;
+}
+
+/**
+ * The server of `return503OnClosing`. Separate from the default one, so that a server without the option pays for
+ * nothing. `listening` turns false as soon as `close()` is called, whoever calls it.
+ */
+function closingServer(app: NodeApp, options: ServeOptions): Server {
+  /** Every response written while the server closes ends its connection. */
+  class ClosingResponse extends ServerResponse {
+    override writeHead(status: number, reason?: string | OutgoingHttpHeaders | OutgoingHttpHeader[], headers?: OutgoingHttpHeaders | OutgoingHttpHeader[]): this {
+      if (!server.listening) this.shouldKeepAlive = false;
+      return typeof reason === 'string' ? super.writeHead(status, reason, headers) : super.writeHead(status, reason ?? headers);
+    }
+  }
+  const server: Server = createServer({ ServerResponse: ClosingResponse }, (req, res) => {
+    if (server.listening) void handleRequest(app, req, res, options);
+    else writeError(app, res, 503, 'SERVICE_UNAVAILABLE', 'Service Unavailable');
+  });
   return server;
 }
 
@@ -289,11 +335,16 @@ function handleRequest(
  * server lifecycle: `server.close()` (which calls `closeIdleConnections`)
  * starts a 1001 closing handshake on each, `closeAllConnections()` drops them.
  */
-function acceptUpgrades(server: Server, app: NodeApp, options: Pick<ServeOptions, 'onError'>): void {
+function acceptUpgrades(server: Server, app: NodeApp, options: Pick<ServeOptions, 'onError' | 'return503OnClosing'>): void {
   const live = new Set<LiveWebSocket>();
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     // Someone else handles upgrades on this server: leave the socket to them.
     if (server.listenerCount('upgrade') > 1) return;
+    if (options.return503OnClosing === true && !server.listening) {
+      socket.on('error', () => socket.destroy());
+      refuseUpgrade(app, req, socket, 503, 'SERVICE_UNAVAILABLE', 'Service Unavailable');
+      return;
+    }
     void upgradeRequest(app, req, socket, head, options, live);
   });
   const closeIdle = server.closeIdleConnections.bind(server);
