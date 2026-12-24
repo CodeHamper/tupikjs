@@ -91,7 +91,7 @@ function setup(make: Factory): Harness {
     .post('/set', {
       handler: async (ctx) => {
         await sessions.get(ctx).update({ userId: 'u1', n: Number(new URL(ctx.req.url).searchParams.get('n')) });
-        return { ok: true };
+        return { kept: sessions.get(ctx).data !== undefined };
       },
     })
     .post('/logout', {
@@ -241,6 +241,41 @@ describe.each(stores)('session races on %s', (_name, make) => {
     const response = await race(h, cookie, async (handle) => handle.update({ userId: 'u1', n: 7 }), async () => undefined);
     expect(response.status).toBe(200);
     expect(await me(h, cookie)).toEqual({ userId: 'u1', n: 7 });
+    expect(await h.revokeUser()).toBe(1);
+  });
+});
+
+// The stores with an atomic `rotate`. In the others an update between the copy and the delete is still lost.
+describe.each(stores.slice(0, 2))('rotate() next to an update() on %s', (_name, make) => {
+  it('keeps every update that was accepted, wherever it lands', async () => {
+    const kept: boolean[] = [];
+    for (let turns = 0; turns < 12; turns += 1) {
+      const h = setup(make);
+      const cookie = await login(h);
+      h.act.run = (handle) => handle.rotate();
+      h.release.resolve();
+      const rotation = call(h, '/slow', cookie);
+      // The last update arrives after the rotation, when the old id is gone.
+      if (turns === 11) await rotation;
+      for (let turn = 0; turn < turns; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+      // 500 when the request found no session at all: update() needs one.
+      const response = await call(h, '/set?n=2', cookie);
+      const accepted = response.status === 200 && ((await response.json()) as { kept: boolean }).kept;
+      kept.push(accepted);
+      expect(await me(h, cookieOf(await rotation))).toEqual({ userId: 'u1', n: accepted ? 2 : 0 });
+      expect(await me(h, cookie)).toBeNull();
+    }
+    expect([kept.at(0), kept.at(-1)]).toEqual([true, false]);
+  });
+
+  it('two rotations of one session leave one session', async () => {
+    const h = setup(make);
+    const cookie = await login(h);
+    h.act.run = (handle) => handle.rotate();
+    h.release.resolve();
+    const issued = (await Promise.all([call(h, '/slow', cookie), call(h, '/slow', cookie)])).map(cookieOf).filter((each) => each !== '');
+    expect(issued).toHaveLength(1);
+    expect(await me(h, issued[0] ?? '')).toEqual({ userId: 'u1', n: 0 });
     expect(await h.revokeUser()).toBe(1);
   });
 });

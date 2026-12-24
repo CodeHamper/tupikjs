@@ -97,6 +97,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
 | `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running or, after a crash, until `pendingTtlMs`; `principal` may be async, `principal: false` shares keys on purpose |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add`, `setIf` and `deleteIf` are atomic in memory and D1; KV has no conditional write) |
+| `onceInBatch(db, { key, fingerprint, ttlMs, result, table?, now? }, statements)`, `IdempotencyKeyReusedError` | Commits a D1 batch once per key, the key included; see [An operation once, in one transaction](#an-operation-once-in-one-transaction) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
 | `audit(options: AuditOptions): MiddlewareHandler` | Access trail (principal, tenant, record ids, status, masked IP) to a sink; never the body |
@@ -117,16 +118,22 @@ one instance of the app, a memory store keeps one set of records in each: use a 
 
 | Need | One process | Node.js or Bun, several instances | Cloudflare Workers |
 | --- | --- | --- | --- |
-| Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore` | `D1TtlStore` |
+| An operation that must not run twice (a charge, an order) | `onceInTransaction` | `onceInTransaction` | `onceInBatch` |
+| Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore`; `RedisTtlStore` when a repeat does no harm | `D1TtlStore` |
 | Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore` | `D1SessionStore` |
-| Rate limit | `MemoryStore` | `PgRateLimitStore` | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
+| Rate limit | `MemoryStore` | `RedisRateLimitStore`; `PgRateLimitStore` without Redis | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
 
-- The `Pg*` stores are in [`@tupik/postgres`](../postgres), which also works on Workers through Hyperdrive.
+- The `Pg*` stores and `onceInTransaction` are in [`@tupik/postgres`](../postgres), which also works on Workers through
+  Hyperdrive. The `Redis*` stores are in [`@tupik/redis`](../redis).
+- PostgreSQL keeps what it committed, but each rate-limited request is a write to your database. Redis is cheaper there
+  and removes expired keys itself, but an eviction, a restart without persistence or a failover can lose a key: do not
+  keep the idempotency keys of payments in it. It has no session store.
 - Memory is lost on a restart: an idempotency key too. For payments use D1 or PostgreSQL even with one process.
 - `KVTtlStore` and `KVSessionStore` are eventually consistent and cannot compare and write in one step: two racing
   requests may both run, and a logout can take about a minute to reach every location. Do not use them for payments.
 - There is no D1 store for rate limits: each request would be a billed write to a database that runs one query at a time.
-- No store makes your handler and its key one transaction. Keep a unique constraint in your database as well.
+- No store makes your handler and its key one transaction. `onceInTransaction` (PostgreSQL) and `onceInBatch` (D1) do,
+  for an operation that is a write to that database.
 
 **D1.** `schema()` returns the SQL for a migration. `D1TtlStore.schema(table, { compact: true })` returns a table that
 costs half the writes, 3 rows per idempotent request (claim, response, purge) instead of 6. Use it when the stored
@@ -145,6 +152,39 @@ handler again: move at a quiet time, or start using the new table for one route 
 Expired rows are never read, but they stay until `purgeExpired(context?, { batch })` runs. It deletes 1000 rows per
 statement until none is left; call it from a Cron Trigger with `purgeExpired({ env })`.
 
+### An operation once, in one transaction
+
+`idempotency` with `D1TtlStore` writes the key, runs the handler and writes the response: a crash in between leaves the key
+pending. When the operation is a set of D1 writes, `onceInBatch` commits the key and the writes together, in one
+`batch()`:
+
+```ts
+import { onceInBatch } from '@tupik/middleware';
+import type { D1BatchDatabaseLike } from '@tupik/middleware';
+
+export async function pay(db: D1BatchDatabaseLike, userId: string, key: string, body: { cents: number; hash: string }) {
+  const id = crypto.randomUUID(); // made here: the result is stored before the statements run
+  return onceInBatch(db, { key: `pay:${userId}:${key}`, fingerprint: body.hash, ttlMs: 24 * 60 * 60_000, result: { id } }, [
+    db.prepare('INSERT INTO charges (id, user_id, cents) VALUES (?1, ?2, ?3)').bind(id, userId, body.cents),
+    db.prepare('UPDATE accounts SET balance = balance - ?1 WHERE user_id = ?2').bind(body.cents, userId),
+  ]); // { replayed: false, result }, then { replayed: true, result } for each repeat
+}
+```
+
+- **A statement that changes no row does not undo the batch.** Above, a user without an account is charged and nothing is
+  debited. Put what must hold in the tables: `CHECK (balance >= 0)`, `UNIQUE`, a foreign key. Those errors undo the
+  whole batch and leave the key free.
+- The statements are fixed before the batch runs: a write cannot depend on a read made inside it.
+- The same key with another `fingerprint` throws `IdempotencyKeyReusedError` (`code: 'IDEMPOTENCY_KEY_REUSED'`).
+- After an error without an answer (a timeout, a lost connection), call it again with the same key: it replays when the
+  batch was committed and runs when it was not.
+- Put the user and the operation in `key`. `result` is stored as JSON.
+- Pass the binding itself, not a session of `withSession()` that may read from a replica.
+- The keys go to a table of `D1TtlStore` (`table`, default `tupik_kv`), apart from the entries of the store, and its
+  `purgeExpired()` removes them. Do not put `idempotency` on the same route.
+
+A call to a payment provider is not a D1 write, and no batch undoes it: pass the key on to the provider.
+
 ### Store contracts
 
 A custom store implements the methods below (a sketch of the signatures, not a program):
@@ -157,6 +197,7 @@ SessionStore
   deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
   touch?(key, record, ctx?)         optional; replace a live record, never create one
   extend?(key, expiresAt, ctx?)     optional; move the expiry of a live record, nothing else
+  rotate?(key, newKey, ctx?)        optional; move a live record to newKey in one step and return it
 
 TtlStore
   get(key, ctx?)                    live value, or undefined
@@ -181,14 +222,21 @@ there was one; `get` answers the new `expiresAt` afterwards. The sliding renewal
 does not undo an `update()` that another request made meanwhile. In a store without it the middleware reads the current
 record and writes it back with the new expiry: an `update()` between those two calls is lost.
 
-Where `touch` and `extend` are implemented:
+**`rotate` (optional).** It moves the live record of `key` to `newKey` as it is in the store and returns it, or returns
+`undefined` when there is none. It must be one atomic step; otherwise leave it out. `rotate()` of the session uses it: an
+`update()` of another request moves along or is refused (its handle has no session after that), a `revokeAll()` at the
+same time leaves no session, and of two rotations one wins. Without it the middleware copies the record and deletes the
+old one, and a write that lands between those calls is lost.
+
+Where `touch`, `extend` and `rotate` are implemented:
 
 - `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional `UPDATE ... WHERE` each): atomic.
 - `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
   location. A request that started before a logout can still write the session back. The window is one KV round trip
   per write, not the whole request. Use `D1SessionStore` when a logout must always win.
-- `rotate()` copies the record to a new key, which takes several calls: an `update()` or a logout that lands during the
-  rotation can still be lost in any store.
+  It has no `rotate`.
+- After a rotation the old id is dead, in any store: an `update()` or a `destroy()` from a request that still carries it
+  does nothing to the new session. `revokeAll()` and `revokeUser()` go by user, so they reach it.
 - Two `update()` calls at once: the last one wins. `update()` replaces the data, it does not merge it.
 
 ### Webhook deliveries and idempotency keys
@@ -301,7 +349,7 @@ const auth = createModule('/auth').use(loginLimit).post('/login', { access: 'pub
 ```
 
 Behind Cloudflare alone, use `trust: 'cloudflare'` instead. A `MemoryStore` counts per process: with several instances
-or on Workers use a shared store (`PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
+or on Workers use a shared store (`RedisRateLimitStore` of `@tupik/redis`, `PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
 `CloudflareRateLimitStore`).
 
 ### Numeric options

@@ -13,8 +13,24 @@ retries safely with `Idempotency-Key`.
   `idempotency({ required: true })`: a retried key replays the first response, the same key with another body
   answers 422.
 
-Delivery ids and stored responses live in a `TtlStore`: `MemoryTtlStore` on one Node.js instance, `D1TtlStore` on
-Workers or with several instances.
+Delivery ids and stored responses live in a `TtlStore`. `src/server.ts` uses `MemoryTtlStore`: enough for one process,
+and lost on a restart. On Workers use `D1TtlStore`. With several Node.js instances, or to survive a restart, use
+PostgreSQL (`npm install @tupik/postgres pg`):
+
+```ts
+import { PgTtlStore } from '@tupik/postgres';
+import { Pool } from 'pg';
+
+// Once, in a migration: the SQL of PgTtlStore.schema(), which creates the table tupik_kv.
+const client = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5_000, statement_timeout: 5_000 });
+client.on('error', (error) => console.error('idle PostgreSQL connection failed:', error.message));
+
+const store = new PgTtlStore({ client }); // pass it to createWebhooksApp({ ..., store })
+setInterval(() => void store.purgeExpired().catch(() => console.error('purge failed')), 10 * 60_000).unref();
+```
+
+The refund here is a counter. A real one that writes to the same PostgreSQL can commit the key with its own rows through
+`onceInTransaction` of `@tupik/postgres`, in place of `idempotency`.
 
 ```bash
 GITHUB_WEBHOOK_SECRET=... STRIPE_WEBHOOK_SECRET=... MERCHANT_KEY_HASH=... pnpm start

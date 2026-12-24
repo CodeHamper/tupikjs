@@ -1,0 +1,61 @@
+{
+  "name": "@tupik/redis",
+  "version": "0.0.0",
+  "description": "Redis stores for the Tupik middlewares: rate limits, webhook deduplication and idempotency keys shared by every instance. You bring the client; no runtime dependencies.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "redis",
+    "valkey",
+    "rate-limit",
+    "idempotency",
+    "webhook"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/redis#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/redis"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:bun": "bun scripts/bun-redis.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/middleware": "workspace:^",
+    "@tupik/testing": "workspace:^",
+    "@types/ioredis-mock": "^8.2.0",
+    "@types/node": "^22.0.0",
+    "ioredis": "^6.2.0",
+    "ioredis-mock": "^9.0.0",
+    "redis": "^6.4.0",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^5.1.2"
+  }
+}

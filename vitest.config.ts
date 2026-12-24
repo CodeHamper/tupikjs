@@ -24,6 +24,7 @@ const packageFloors = {
   openapi: { statements: 96, branches: 90, functions: 95, lines: 98 },
   password: { statements: 89, branches: 81, functions: 96, lines: 94 },
   postgres: { statements: 100, branches: 96, functions: 100, lines: 100 },
+  redis: { statements: 100, branches: 96, functions: 100, lines: 100 },
   schema: { statements: 97, branches: 92, functions: 100, lines: 99 },
   testing: { statements: 94, branches: 86, functions: 95, lines: 97 },
   'ui-native': { statements: 99, branches: 94, functions: 99, lines: 99 },

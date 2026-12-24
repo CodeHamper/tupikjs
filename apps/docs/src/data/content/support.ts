@@ -62,8 +62,8 @@ const core = section(
 const zeroX = section(
   l('Packages still on 0.x', 'Pacotes ainda na 0.x'),
   p(
-    `Two groups are still on 0.x and move on their own version lines: <code>@tupik/pages</code> (${PAGES_LINE} today) and the five Tupik UI packages, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> and <code>@tupik/ui-blocks</code> (${UI_LINE} today, in lockstep). <code>@tupik/ui-native</code> and <code>@tupik/postgres</code> are also on 0.x, each on a line of its own. A release of one line does not bump the others.`,
-    `Dois grupos ainda estão na 0.x e seguem linhas de versão próprias: o <code>@tupik/pages</code> (${PAGES_LINE} hoje) e os cinco pacotes do Tupik UI, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> e <code>@tupik/ui-blocks</code> (${UI_LINE} hoje, na mesma versão). O <code>@tupik/ui-native</code> e o <code>@tupik/postgres</code> também estão na 0.x, cada um na sua própria linha. Uma versão de uma linha não muda a das outras.`,
+    `Two groups are still on 0.x and move on their own version lines: <code>@tupik/pages</code> (${PAGES_LINE} today) and the five Tupik UI packages, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> and <code>@tupik/ui-blocks</code> (${UI_LINE} today, in lockstep). <code>@tupik/ui-native</code>, <code>@tupik/postgres</code> and <code>@tupik/redis</code> are also on 0.x, each on a line of its own. A release of one line does not bump the others.`,
+    `Dois grupos ainda estão na 0.x e seguem linhas de versão próprias: o <code>@tupik/pages</code> (${PAGES_LINE} hoje) e os cinco pacotes do Tupik UI, <code>@tupik/ui</code>, <code>@tupik/ui-motion</code>, <code>@tupik/ui-charts</code>, <code>@tupik/ui-icons</code> e <code>@tupik/ui-blocks</code> (${UI_LINE} hoje, na mesma versão). O <code>@tupik/ui-native</code>, o <code>@tupik/postgres</code> e o <code>@tupik/redis</code> também estão na 0.x, cada um na sua própria linha. Uma versão de uma linha não muda a das outras.`,
   ),
   list(
     l(

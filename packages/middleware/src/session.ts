@@ -51,7 +51,7 @@ export interface SessionHandle<TData> {
   update(data: TData): Promise<void>;
   /**
    * Moves the current session to a new id (after a privilege change). Throws without a session. If the session
-   * was destroyed meanwhile, no new session is issued.
+   * was destroyed or rotated by another request meanwhile, no new session is issued.
    */
   rotate(): Promise<void>;
   /** Deletes the current session and clears the cookie. */
@@ -228,6 +228,20 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
       async rotate() {
         const active = current('rotate');
         const oldKey = await storeKey(active.id);
+        const freshId = randomToken();
+        const freshKey = await storeKey(freshId);
+        const adopt = (moved: SessionRecord): void => {
+          id = freshId;
+          record = moved;
+          written = true;
+          cookies.push(issue(freshId, moved, now()));
+        };
+        if (typeof store.rotate === 'function') {
+          const moved = await store.rotate(oldKey, freshKey, context);
+          if (moved === undefined) lost();
+          else adopt(moved);
+          return;
+        }
         const stored = await store.get(oldKey, context);
         if (stored === undefined) {
           lost();
@@ -236,8 +250,6 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
         // Another request may have updated the session since this one loaded it. After a write of this request its own
         // record is the newer one: an eventually consistent store may still answer with what was there before.
         const moved = written ? active.record : stored;
-        const freshId = randomToken();
-        const freshKey = await storeKey(freshId);
         await store.set(freshKey, moved, context);
         // A destroy that landed between the read and the write must not leave the copy alive.
         if ((await store.get(oldKey, context)) === undefined) {
@@ -246,10 +258,7 @@ export function session<TData, TDeps extends Record<string, unknown> = Record<st
           return;
         }
         await store.delete(oldKey, context);
-        id = freshId;
-        record = moved;
-        written = true;
-        cookies.push(issue(freshId, moved, now()));
+        adopt(moved);
       },
       async destroy() {
         if (id === undefined) return;

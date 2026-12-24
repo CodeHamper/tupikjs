@@ -46,6 +46,15 @@ export interface SessionStore {
    * an `update()` that lands between those two calls is lost.
    */
   extend?(key: string, expiresAt: number, context?: StoreContext): Awaitable<boolean>;
+  /**
+   * Optional. Moves the live record of `key` to `newKey` as it is in the store,
+   * in one atomic step, and returns it; `undefined` when `key` holds no live
+   * record (nothing is written then). `rotate()` of a session uses it, so an
+   * `update()` of another request either moves along or is refused. Leave it out
+   * when the backend cannot do both in one step: the middleware then copies and
+   * deletes, and a write that lands between those calls is lost.
+   */
+  rotate?(key: string, newKey: string, context?: StoreContext): Awaitable<SessionRecord | undefined>;
 }
 
 function isSessionRecord(value: unknown): value is SessionRecord {
@@ -120,6 +129,14 @@ export class MemorySessionStore implements SessionStore {
     if (record === undefined || record.expiresAt <= this.#now()) return false;
     record.expiresAt = expiresAt;
     return true;
+  }
+
+  rotate(key: string, newKey: string): SessionRecord | undefined {
+    const record = this.get(key);
+    if (record === undefined) return undefined;
+    this.delete(key);
+    this.set(newKey, record);
+    return record;
   }
 
   deleteByUser(userId: string): number {
@@ -230,7 +247,7 @@ export interface D1SessionStoreOptions {
 
 /**
  * D1 store with an index on `user_id`: revocation is one statement and immediate.
- * `touch` and `extend` are one conditional `UPDATE` each, so they are atomic.
+ * `touch`, `extend` and `rotate` are one conditional `UPDATE` each, so they are atomic.
  */
 export class D1SessionStore implements SessionStore {
   readonly #database: BindingSource<D1DatabaseLike>;
@@ -297,6 +314,14 @@ export class D1SessionStore implements SessionStore {
       .bind(key, expiresAt, this.#now())
       .run();
     return (result.meta?.changes ?? 0) > 0;
+  }
+
+  async rotate(key: string, newKey: string, context?: StoreContext): Promise<SessionRecord | undefined> {
+    const row = await this.#db(context)
+      .prepare(`UPDATE ${this.#table} SET key = ?2 WHERE key = ?1 AND expires_at > ?3 RETURNING record`)
+      .bind(key, newKey, this.#now())
+      .first<{ record: string }>();
+    return row === null ? undefined : parseRecord(row.record);
   }
 
   async deleteByUser(userId: string, context?: StoreContext): Promise<number> {

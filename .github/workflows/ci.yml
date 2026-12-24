@@ -281,10 +281,53 @@ jobs:
         run: npm install -g bun@1.4.5 && bun --version
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@tupik/postgres...
-      - name: Stores on pg and postgres
+      - name: Stores and transactions on pg and postgres
         run: pnpm --filter @tupik/postgres test
-      - name: Stores on the SQL client of Bun
+      - name: Stores and transactions on the SQL client of Bun
         run: pnpm --filter @tupik/postgres test:bun
+
+  redis:
+    # @tupik/redis on real servers, the oldest version tested and the newest: the store contracts on three clients and the
+    # races that need several connections. `verify` runs the same suites on an in-process mock.
+    # Not a required check on branch protection.
+    name: redis (${{ matrix.version }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: 6.2
+            image: redis:6.2-alpine@sha256:3f9c6e23ed6bea3b41d0ef709fc164c1a0b7c00d5a21a60e0e9c33ada5496881
+          - version: 8
+            image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    services:
+      redis:
+        image: ${{ matrix.image }}
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      TUPIK_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - name: Install Bun
+        run: npm install -g bun@1.4.5 && bun --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter=@tupik/redis...
+      - name: Stores on ioredis and node-redis
+        run: pnpm --filter @tupik/redis test
+      - name: Stores on the Redis client of Bun
+        run: pnpm --filter @tupik/redis test:bun
 
   ui-native-demo:
     # The Expo demo of @tupik/ui-native, outside the workspace (own lockfile): types, tests on the JavaScript of React

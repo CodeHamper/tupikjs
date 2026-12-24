@@ -143,22 +143,27 @@ test('@tupik/ui-native is a line of its own once it has a version, and is left o
   assert.equal(planRelease({ packages: at('0.1.0'), releases: [], readChangelog }).name, 'Tupik 1.7.0 · Pages 0.8.0 · UI 0.2.0 · UI Native 0.1.0');
 });
 
-test('@tupik/postgres is a line of its own once it has a version, and does not mix with the core line', () => {
-  const at = (version) => [...packages, { name: '@tupik/postgres', version, dir: 'postgres' }];
-  assert.deepEqual(groupPackages(at('0.0.0')).map((line) => line.key), ['core', 'pages', 'ui']);
-  const lines = groupPackages(at('0.1.0'));
-  assert.deepEqual(lines.map((line) => line.key), ['core', 'pages', 'ui', 'postgres']);
-  assert.equal(lines[0].packages.some((pkg) => pkg.name === '@tupik/postgres'), false);
-  const plan = planRelease({
-    packages: at('0.1.0'),
-    releases: [{ body: '<!-- tupik-release:core@1.7.0 pages@0.8.0 ui@0.2.0 -->' }],
-    readChangelog,
+for (const { name, key, label } of [
+  { name: '@tupik/postgres', key: 'postgres', label: 'Postgres' },
+  { name: '@tupik/redis', key: 'redis', label: 'Redis' },
+]) {
+  test(`${name} is a line of its own once it has a version, and does not mix with the core line`, () => {
+    const at = (version) => [...packages, { name, version, dir: key }];
+    assert.deepEqual(groupPackages(at('0.0.0')).map((line) => line.key), ['core', 'pages', 'ui']);
+    const lines = groupPackages(at('0.1.0'));
+    assert.deepEqual(lines.map((line) => line.key), ['core', 'pages', 'ui', key]);
+    assert.equal(lines[0].packages.some((pkg) => pkg.name === name), false);
+    const plan = planRelease({
+      packages: at('0.1.0'),
+      releases: [{ body: '<!-- tupik-release:core@1.7.0 pages@0.8.0 ui@0.2.0 -->' }],
+      readChangelog,
+    });
+    assert.equal(plan.tag, `${name}@0.1.0`);
+    assert.equal(plan.name, `Tupik ${label} 0.1.0`);
+    assert.deepEqual(plan.lines, [`${key}@0.1.0`]);
+    assert.equal(planRelease({ packages: at('0.1.0'), releases: [], readChangelog }).name, `Tupik 1.7.0 · Pages 0.8.0 · UI 0.2.0 · ${label} 0.1.0`);
   });
-  assert.equal(plan.tag, '@tupik/postgres@0.1.0');
-  assert.equal(plan.name, 'Tupik Postgres 0.1.0');
-  assert.deepEqual(plan.lines, ['postgres@0.1.0']);
-  assert.equal(planRelease({ packages: at('0.1.0'), releases: [], readChangelog }).name, 'Tupik 1.7.0 · Pages 0.8.0 · UI 0.2.0 · Postgres 0.1.0');
-});
+}
 
 test('runRelease lists releases, creates the missing train and is idempotent on a rerun', async () => {
   const root = await mkdtemp(join(tmpdir(), 'tupik-releases-'));

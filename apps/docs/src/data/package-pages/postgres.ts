@@ -62,6 +62,16 @@ export const postgres: PackageLanding = {
         ),
       },
       {
+        id: 'once',
+        icon: 'shield-check',
+        wide: true,
+        title: l('The key commits with your data', 'A chave entra no mesmo commit dos seus dados'),
+        text: l(
+          '`onceInTransaction` runs an operation inside your transaction and stores the key and the result with it. A crash leaves all of it or nothing, and a retry gets the first result. Tested with 100 operations, 5 clients each and injected failures: 100 effects.',
+          'O `onceInTransaction` roda uma operação dentro da sua transação e guarda a chave e o resultado junto. Uma queda deixa tudo ou nada, e uma nova tentativa recebe o primeiro resultado. Testado com 100 operações, 5 clientes em cada e falhas injetadas: 100 efeitos.',
+        ),
+      },
+      {
         id: 'sessions',
         icon: 'user-lock',
         title: l('Logout everywhere, at once', 'Logout em todo lugar, na hora'),
@@ -104,15 +114,16 @@ export const postgres: PackageLanding = {
     heading: {
       eyebrow: l('Compared', 'Comparado'),
       title: l('Which store to use', 'Qual store usar'),
-      lead: l('The other stores are in `@tupik/middleware`.', 'Os outros stores ficam no `@tupik/middleware`.'),
+      lead: l('The Redis stores are in `@tupik/redis`, the others in `@tupik/middleware`.', 'Os stores do Redis ficam no `@tupik/redis`; os outros, no `@tupik/middleware`.'),
     },
-    columns: ['PostgreSQL', 'D1', 'Workers KV', 'Memory'],
+    columns: ['PostgreSQL', 'D1', 'Redis', 'Workers KV', 'Memory'],
     rows: [
-      { feature: l('Shared by several instances', 'Compartilhado por várias instâncias'), cells: [true, true, true, false] },
-      { feature: l('One winner for concurrent requests', 'Um vencedor em requisições simultâneas'), cells: [true, true, false, true] },
-      { feature: l('Immediate logout', 'Logout imediato'), cells: [true, true, l('about a minute', 'cerca de um minuto'), true] },
-      { feature: l('Survives a restart', 'Sobrevive a um reinício'), cells: [true, true, true, false] },
-      { feature: l('Rate limit store', 'Store de rate limit'), cells: [true, l('use a Durable Object', 'use um Durable Object'), false, true] },
+      { feature: l('Shared by several instances', 'Compartilhado por várias instâncias'), cells: [true, true, true, true, false] },
+      { feature: l('One winner for concurrent requests', 'Um vencedor em requisições simultâneas'), cells: [true, true, true, false, true] },
+      { feature: l('Key and data in one transaction', 'Chave e dados na mesma transação'), cells: [l('onceInTransaction', 'onceInTransaction'), l('onceInBatch', 'onceInBatch'), false, false, false] },
+      { feature: l('Immediate logout', 'Logout imediato'), cells: [true, true, l('no session store', 'sem store de sessão'), l('about a minute', 'cerca de um minuto'), true] },
+      { feature: l('Survives a restart', 'Sobrevive a um reinício'), cells: [true, true, l('with persistence', 'com persistência'), true, false] },
+      { feature: l('Rate limit store', 'Store de rate limit'), cells: [true, l('use a Durable Object', 'use um Durable Object'), true, false, true] },
     ],
   },
   cta: {

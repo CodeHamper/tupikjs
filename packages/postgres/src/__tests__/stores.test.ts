@@ -73,12 +73,13 @@ describe('statements', () => {
     await sessions.set(marker, record(0, marker));
     await sessions.touch(marker, record(0, marker));
     await sessions.extend(marker, 1);
+    await sessions.rotate(marker, marker);
     await sessions.deleteByUser(marker);
     await sessions.delete(marker);
     const limits = new PgRateLimitStore({ client });
     await limits.get(marker);
     await limits.increment(marker, 1);
-    expect(client.calls).toHaveLength(14);
+    expect(client.calls).toHaveLength(15);
     for (const { text, values } of client.calls) {
       expect(text).not.toContain(marker);
       expect(JSON.stringify(values)).toContain(marker);

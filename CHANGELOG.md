@@ -4,8 +4,8 @@ This file is a summary across the packages. The complete history of each package
 (written by Changesets from the changesets of every release), and each release train has a GitHub release at
 [github.com/CodeHamper/tupikjs/releases](https://github.com/CodeHamper/tupikjs/releases).
 
-Tupik has five version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native` and
-`@tupik/postgres` on their own).
+Tupik has six version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native`,
+`@tupik/postgres` and `@tupik/redis` on their own).
 Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
@@ -14,7 +14,8 @@ Each line moves together inside itself, not across lines:
 | UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.7.0 | `packages/ui*/CHANGELOG.md` |
 | Pages, 0.x | `@tupik/pages` | 0.11.0 | `packages/pages/CHANGELOG.md` |
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.0 | `packages/ui-native/CHANGELOG.md` |
-| Postgres, 0.x | `@tupik/postgres` | not released yet | `packages/postgres/CHANGELOG.md` |
+| Postgres, 0.x | `@tupik/postgres` | 0.1.0 | `packages/postgres/CHANGELOG.md` |
+| Redis, 0.x | `@tupik/redis` | not released yet | `packages/redis/CHANGELOG.md` |
 
 The sections below list the release trains of the core line. A train is the set of versions bumped by one
 "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a

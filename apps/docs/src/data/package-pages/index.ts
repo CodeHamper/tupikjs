@@ -4,6 +4,7 @@ import { schema } from './schema';
 import { client } from './client';
 import { middleware } from './middleware';
 import { postgres } from './postgres';
+import { redis } from './redis';
 import { openapi } from './openapi';
 import { mcp } from './mcp';
 import { env } from './env';
@@ -27,7 +28,7 @@ export type { Comparison, ComparisonRow, PackageDemo, PackageDemoBlock, PackageD
 
 /** Landings de pacote em /packages/<slug>/, na ordem do índice: framework, runtimes e depois a UI. Pacote novo: um arquivo nesta pasta e uma linha aqui. */
 export const packageLandings: readonly PackageLanding[] = [
-  core, schema, client, middleware, postgres, openapi, mcp, env, password, infra, testing, lint, createTupik, node, bun, edge, hono, uws, uiIcons, uiMotion, uiBlocks, uiCharts, uiNative,
+  core, schema, client, middleware, postgres, redis, openapi, mcp, env, password, infra, testing, lint, createTupik, node, bun, edge, hono, uws, uiIcons, uiMotion, uiBlocks, uiCharts, uiNative,
 ];
 
 export const PACKAGES_PATH = '/packages/';
