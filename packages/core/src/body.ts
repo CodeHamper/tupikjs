@@ -5,6 +5,12 @@ function payloadTooLarge(): HttpError {
   return new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
 }
 
+/** `limit` when it is a number of bytes a body can be held to; `label` names the route of a wrong one. */
+export function checkedLimit(limit: number, label = ''): number {
+  if (!Number.isFinite(limit) || limit < 0) throw new RangeError(label + 'bodyLimit must be a non-negative number');
+  return limit;
+}
+
 /** Matches the media type only (parameters such as `note=application/json` do not count), case-insensitively. */
 export function isJsonContentType(contentType: string): boolean {
   const mediaType = (contentType.split(';', 1)[0] ?? '').trim().toLowerCase();

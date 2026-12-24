@@ -236,10 +236,10 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
     return this;
   };
 
-  json = (data: unknown): Response => {
+  json = (data: unknown, contentType?: string): Response => {
     const shape = this[SHAPE_RESPONSE];
     const value = shape === undefined ? data : shape(data, this.#statusCode ?? 200);
-    return this.#respond(JSON.stringify(value), 'application/json; charset=utf-8');
+    return this.#respond(JSON.stringify(value), 'application/json; charset=utf-8', contentType);
   };
 
   text = (data: string): Response => this.#respond(data, 'text/plain; charset=utf-8');
@@ -271,10 +271,12 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
     throw new RouteFailure(code, detail);
   };
 
-  #respond(data: string, contentType: string): Response {
+  /** `explicit` wins over the `content-type` of the draft; without either, `contentType`. */
+  #respond(data: string, contentType: string, explicit?: string): Response {
     const status = this.#statusCode ?? 200;
     const own = this.#resHeaders;
-    if (own === undefined) {
+    // A driver writes a light response as is, so a type the caller gave goes through `Headers`, which checks it.
+    if (own === undefined && explicit === undefined) {
       // No custom header: skip copying a `Headers`, and let a driver that
       // understands light responses write the body without a native Response.
       if (lightStatus(status) && acceptsLightResponse(this.req)) {
@@ -283,7 +285,7 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
       return new Response(data, { status, headers: { 'content-type': contentType } });
     }
     const headers = new Headers(own);
-    if (!headers.has('content-type')) headers.set('content-type', contentType);
+    if (explicit !== undefined || !headers.has('content-type')) headers.set('content-type', explicit ?? contentType);
     return new Response(data, { status, headers });
   }
 }

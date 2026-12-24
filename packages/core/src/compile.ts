@@ -1,9 +1,10 @@
 import { guardHandler, planAccess } from './access.js';
 import type { Access, AccessPlan, Authenticate } from './access.js';
+import { checkedLimit } from './body.js';
 import type { ErrorDefinition } from './catalog.js';
 import { compileResponseShaper, routeDataClasses } from './data-classes.js';
 import type { ResponseMode, ResponseShaper, SchemaConverter } from './data-classes.js';
-import type { Lifecycle } from './lifecycle.js';
+import type { Lifecycle, RefusalHook } from './lifecycle.js';
 import { collectTags } from './meta.js';
 import type { DeclaredRouteMeta, RouteMeta } from './meta.js';
 import { promised } from './internal.js';
@@ -22,6 +23,8 @@ export interface RouteEntry<TDeps extends Record<string, unknown>> {
   readonly scope: Lifecycle<TDeps>;
   /** Response shaping (strip/validate/secret removal); `undefined` when nothing to do. */
   readonly shaper: ResponseShaper | undefined;
+  /** Largest JSON body, in bytes: the route's own limit or the app's. */
+  readonly bodyLimit: number;
   /** The route's own runner (module middleware + guarded handler). */
   readonly run: RoutePipeline<TDeps>;
   /** `run` wrapped by the app-level middleware, cached per version. */
@@ -36,6 +39,8 @@ export interface CompileSettings {
   readonly response: ResponseMode;
   readonly converter: SchemaConverter | undefined;
   readonly dev: boolean;
+  readonly bodyLimit: number;
+  readonly onRefusal: RefusalHook | undefined;
 }
 
 /** Facts known when a route is declared (`RouteContract.meta`). */
@@ -80,7 +85,8 @@ export function compileRoute<TDeps extends Record<string, unknown>>(
   });
   const meta: RouteMeta = { ...contract.meta, access: plan.kind, auth: plan.auth, ...(unshaped.length > 0 && { unshaped }) };
   const route: CompiledRoute<TDeps> = { method, path, pipeline, meta, ...(schema !== undefined && { schema }) };
-  return { route, scope, shaper, run, pipeline: run, version: -1 };
+  const bodyLimit = checkedLimit(contract.bodyLimit ?? settings.bodyLimit, label + ': ');
+  return { route, scope, shaper, bodyLimit, run, pipeline: run, version: -1 };
 }
 
 /** `route` with the tags of the app-level middleware added to its meta. */
