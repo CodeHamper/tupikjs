@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PageAssets } from '@tupik/pages';
 import { contentGuides } from '@site-data/content';
@@ -92,6 +93,20 @@ describe('content guides', () => {
       expect(html).toContain(runtime);
     }
     expect(html).toContain('href="https://github.com/CodeHamper/tupikjs/security/advisories/new"');
+  });
+
+  it('publishes the support window of each version line, with the same dates as the release policy', async () => {
+    const html = await (await get('/docs/support/')).text();
+    expect(html).toContain('Support window of each version line');
+    expect(html).toContain('Janela de suporte de cada linha de versão');
+    expect(html).toContain('There is no LTS line');
+    const policy = readFileSync(new URL('../../../docs/RELEASING.md', import.meta.url), 'utf8');
+    const rows = policy.slice(policy.indexOf('### Support windows')).split('\n').filter((line) => line.startsWith('| ')).slice(2, 9);
+    const dates = rows.flatMap((row) => row.match(/\d{4}-\d{2}-\d{2}/g) ?? []);
+    expect(dates).toEqual(['2026-12-02', '2026-12-02', '2026-12-02', '2026-12-06', '2026-12-06', '2026-12-22', '2026-12-23']);
+    const start = html.indexOf('Where the fixes land');
+    const shown = html.slice(start, html.indexOf('</table>', start)).match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+    expect([...new Set(shown)]).toEqual([...new Set(dates)]);
   });
 
   it('renders the runtime parity table from the generated smoke results', async () => {

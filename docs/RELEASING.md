@@ -24,7 +24,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/pages` | the page framework (Preact SSR, islands, static build); its own version line, first published by hand at 0.1.0, released by CI since |
 | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
 | `@tupik/postgres` | PostgreSQL stores for the middlewares; its own version line, outside both groups; no dependencies, and the types it takes from `@tupik/middleware` are copied into its declarations; first published by hand at 0.1.0 on 2026-12-23, released by CI since |
-| `@tupik/redis` | Redis stores for the middlewares; its own version line, outside both groups; no dependencies, like `@tupik/postgres`. **Not on npm yet:** its first version (0.1.0) is published by hand, see "A new package" |
+| `@tupik/redis` | Redis stores for the middlewares; its own version line, outside both groups; no dependencies, like `@tupik/postgres`. First published by hand at 0.1.0 on 2026-12-23, released by CI since |
 | `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
 
 Never published: the examples, `@tupik/docs` (site) and `benchmarks` (the last two `private` and in `.changeset/config.json#ignore`).
@@ -80,6 +80,23 @@ Rules:
    breaking something on purpose and seeing the check refuse it. The table in
    `packages/testing/src/__tests__/planted-defects.test.ts` states which tool notices which planted defect, the misses
    included; a row that gets worse fails CI. Never loosen a rule, a row or a security test to make CI pass.
+
+### Support windows
+
+The same table is on the support page; change both together. Dates are the day the first version was published on npm.
+
+| Line | First release | Gets fixes until | Where the fixes land |
+| --- | --- | --- | --- |
+| Core before 1.0 | before 2026-12-02 | 2026-12-02 (ended with 1.0.0) | nowhere: move to 1.x |
+| Core 1.x (current) | 2026-12-02 | no end date set | the latest 1.x minor; the window of a minor ends when the next one is released |
+| Core 2.x | no date set | - | does not exist yet |
+| `@tupik/pages` 0.x | 2026-12-06 | no end date set | the latest 0.x minor |
+| Tupik UI 0.x | 2026-12-06 | no end date set | the latest 0.x minor |
+| `@tupik/ui-native` 0.x | 2026-12-22 | no end date set | the latest 0.x minor |
+| `@tupik/postgres` 0.x, `@tupik/redis` 0.x | 2026-12-23 | no end date set | the latest 0.x minor of each |
+
+There is no LTS line. Before releasing a 2.0.0, the maintainer decides how long 1.x still gets fixes and writes the date
+here, on the support page and in `SECURITY.md`.
 
 ## Supported runtimes
 
