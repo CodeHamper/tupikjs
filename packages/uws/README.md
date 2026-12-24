@@ -66,7 +66,7 @@ The gain depends on the route: the more your handler does, the less the HTTP ser
 | --- | --- | --- |
 | `port` | `0` | Port; read the one picked by the OS from `server.port` |
 | `hostname` | `'127.0.0.1'` | Bind address |
-| `bodyLimit` | 1 MiB | Larger request bodies get 413 |
+| `bodyLimit` | 1 MiB | Larger request bodies get 413. It covers every body, so a route with a higher `bodyLimit` of its own needs this one at least as high |
 | `onError` | logs the error name | Unexpected failures (the client gets a generic 500) |
 | `app` | `uWS.App()` | An existing `App()` or `SSLApp()`, to add native uWS routes next to the Tupik app |
 | `webSocket` | `true` | `upgradeWebSocket` through the app on `ws('/*')`; `{ maxPayloadLength }` sets the uWS ceiling (16 MiB); `false` turns it off |

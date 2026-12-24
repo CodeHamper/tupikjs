@@ -93,6 +93,9 @@ serve(createApp({ authenticate: findUser }).register(live), { port: 3000 });
 | `toWebRequest(req, options?)` / `sendResponse(res, response)` | Lower-level conversions |
 | `PayloadTooLargeError` | An `HttpError` (413, `PAYLOAD_TOO_LARGE`) thrown when the body exceeds `bodyLimit` (default 1 MiB). A Tupik app answers it without logging it or calling `onError` |
 
+`bodyLimit` covers every body and comes before the limits of the app: a route with a higher `bodyLimit` of its own needs
+`serve(app, { bodyLimit })` at least as high. The other JSON routes keep the limit of `createApp`.
+
 `bodyLimit` and `maxPayload` must be numbers `>= 0` (`Infinity` turns the limit off on purpose). `NaN` (for example
 `Number(process.env.LIMIT)` when the variable is unset), a negative value or a string throws a `RangeError`: `serve`
 throws at startup, `toWebRequest` rejects, `upgradeWebSocket` throws (the route answers 500), instead of reading

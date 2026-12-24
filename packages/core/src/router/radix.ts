@@ -138,8 +138,8 @@ export class MatchState<T> {
    * Throws `URIError` on malformed percent-encoding.
    */
   param(name: string): string | undefined {
-    const index = this.names.indexOf(name);
-    return index === -1 || index >= this.count ? undefined : this.#decoded(index);
+    const raw = this.rawParam(name);
+    return raw === undefined ? raw : decodeCapture(raw);
   }
 
   /** Decoded parameters. Throws `URIError` on malformed percent-encoding. */
@@ -149,7 +149,7 @@ export class MatchState<T> {
     const result: Record<string, string> = {};
     for (let i = 0; i < this.count; i += 1) {
       const name = this.names[i];
-      if (name !== undefined) result[name] = this.#decoded(i);
+      if (name !== undefined) result[name] = decodeCapture(this.#raw(i));
     }
     // Only reached when decoding succeeded, so malformed paths keep throwing.
     if (entry !== undefined) entry.params = { ...result };
@@ -158,10 +158,6 @@ export class MatchState<T> {
 
   #raw(index: number): string {
     return this.#path.slice(this.starts[index] ?? 0, this.ends[index] ?? 0);
-  }
-
-  #decoded(index: number): string {
-    return decodeCapture(this.#raw(index));
   }
 
   #grow(minimum: number): void {
@@ -177,21 +173,20 @@ export class MatchState<T> {
 }
 
 class RadixNode<T> {
-  readonly segment: string;
+  /** Name of the capture a `param` or `wildcard` node stands for; empty on a static node. */
+  readonly name: string;
   readonly children: StaticChild<T>[] = [];
   param: RadixNode<T> | null = null;
-  paramName = '';
   wildcard: RadixNode<T> | null = null;
-  wildcardName = '';
   value: T | undefined = undefined;
   hasValue = false;
 
-  constructor(segment: string) {
-    this.segment = segment;
+  constructor(name = '') {
+    this.name = name;
   }
 
-  /** Compares a path slice against stored segments without allocating. */
-  findChild(path: string, start: number, end: number): RadixNode<T> | undefined {
+  /** Compares a path slice (by default the whole string, a segment) against stored segments without allocating. */
+  findChild(path: string, start = 0, end = path.length): RadixNode<T> | undefined {
     const length = end - start;
     for (let i = 0; i < this.children.length; i += 1) {
       const child = this.children[i];
@@ -208,14 +203,6 @@ class RadixNode<T> {
     return undefined;
   }
 
-  findChildBySegment(segment: string): RadixNode<T> | undefined {
-    for (let i = 0; i < this.children.length; i += 1) {
-      const child = this.children[i];
-      if (child !== undefined && child.segment === segment) return child.node;
-    }
-    return undefined;
-  }
-
   addChild(segment: string, node: RadixNode<T>): void {
     this.children.push({ segment, node });
   }
@@ -227,17 +214,9 @@ function splitPath(path: string): string[] {
 }
 
 function countSegments(path: string): number {
-  const length = path.length;
-  if (length <= 1) return 0;
+  if (path.length <= 1) return 0;
   let count = 0;
-  let position = 1;
-  while (position < length) {
-    const slash = path.indexOf('/', position);
-    count += 1;
-    if (slash === -1) break;
-    position = slash + 1;
-  }
-  if (path.charCodeAt(length - 1) === 47 && length > 1) count += 1;
+  for (let slash = 0; slash !== -1; slash = path.indexOf('/', slash + 1)) count += 1;
   return count;
 }
 
@@ -312,39 +291,23 @@ export class RadixRouter<T> {
     for (const segment of segments) {
       const first = segment.charCodeAt(0);
 
-      if (first === 58) {
-        const name = segment.slice(1);
-        if (node.param === null) {
-          const child = new RadixNode<T>('');
-          child.paramName = name;
-          node.param = child;
-        } else if (node.param.paramName !== name) {
-          throw new Error(
-            `Conflicting parameter "${name}" in route "${path}" (existing "${node.param.paramName}")`,
-          );
-        }
-        node = node.param;
-        continue;
-      }
-
-      if (first === 42) {
+      if (first === 58 || first === 42) {
+        const kind = first === 58 ? 'param' : 'wildcard';
+        // Only a wildcard may be unnamed.
         const name = segment.slice(1) || '*';
-        if (node.wildcard === null) {
-          const child = new RadixNode<T>('');
-          child.wildcardName = name;
-          node.wildcard = child;
-        } else if (node.wildcard.wildcardName !== name) {
+        const capture: RadixNode<T> = (node[kind] ??= new RadixNode<T>(name));
+        if (capture.name !== name) {
           throw new Error(
-            `Conflicting wildcard "${name}" in route "${path}" (existing "${node.wildcard.wildcardName}")`,
+            `Conflicting ${first === 58 ? 'parameter' : kind} "${name}" in route "${path}" (existing "${capture.name}")`,
           );
         }
-        node = node.wildcard;
+        node = capture;
         continue;
       }
 
-      let child = node.findChildBySegment(segment);
+      let child = node.findChild(segment);
       if (child === undefined) {
-        child = new RadixNode<T>(segment);
+        child = new RadixNode<T>();
         node.addChild(segment, child);
       }
       node = child;
@@ -374,7 +337,7 @@ export class RadixRouter<T> {
       const first = segment.charCodeAt(0);
       if (first === 58) node = node.param ?? undefined;
       else if (first === 42) node = node.wildcard ?? undefined;
-      else node = node.findChildBySegment(segment);
+      else node = node.findChild(segment);
     }
     if (node === undefined || !node.hasValue) return this;
     node.value = undefined;
@@ -402,9 +365,8 @@ export class RadixRouter<T> {
 
     const cacheable = this.#cacheSize > 0 && path.length <= MAX_CACHED_PATH;
     if (cacheable) {
-      const cache = this.#caches.get(method);
-      const cached = cache?.get(path);
-      if (cache !== undefined && cached !== undefined) {
+      const cached = this.#caches.get(method)?.get(path);
+      if (cached !== undefined) {
         this.#stats.hits += 1;
         cached.referenced = true;
         state.load(cached.names, cached.starts, cached.ends, cached.value, cached.wildcard);
@@ -447,7 +409,7 @@ export class RadixRouter<T> {
   #rootFor(method: HTTPMethod): RadixNode<T> {
     let root = this.#roots.get(method);
     if (root === undefined) {
-      root = new RadixNode<T>('');
+      root = new RadixNode<T>();
       this.#roots.set(method, root);
     }
     return root;
@@ -466,49 +428,34 @@ export class RadixRouter<T> {
         state.value = node.value;
         return true;
       }
-      // `/files/*` also matches `/files`, with an empty capture.
-      const wildcard = node.wildcard;
-      if (wildcard === null || !wildcard.hasValue) return false;
-      state.record(wildcard.wildcardName, path.length, path.length);
-      state.wildcard = true;
-      state.value = wildcard.value;
-      return true;
-    }
+    } else {
+      const slash = path.indexOf('/', position);
+      const end = slash === -1 ? path.length : slash;
+      const nextPosition = slash === -1 ? path.length : slash + 1;
 
-    const slash = path.indexOf('/', position);
-    const end = slash === -1 ? path.length : slash;
-    const nextPosition = slash === -1 ? path.length : slash + 1;
-    const length = end - position;
-
-    if (length > 0) {
+      // An empty segment (`/a//b`) matches a static one only.
       const child = node.findChild(path, position, end);
       if (child !== undefined && this.#match(child, path, segmentCount, segmentIndex + 1, nextPosition, state)) {
         return true;
       }
-    } else {
-      const child = node.findChildBySegment('');
-      if (child !== undefined && this.#match(child, path, segmentCount, segmentIndex + 1, nextPosition, state)) {
-        return true;
+
+      if (end > position && node.param !== null) {
+        const saved = state.count;
+        state.record(node.param.name, position, end);
+        if (this.#match(node.param, path, segmentCount, segmentIndex + 1, nextPosition, state)) {
+          return true;
+        }
+        state.count = saved;
       }
     }
 
-    if (length > 0 && node.param !== null) {
-      const saved = state.count;
-      state.record(node.param.paramName, position, end);
-      if (this.#match(node.param, path, segmentCount, segmentIndex + 1, nextPosition, state)) {
-        return true;
-      }
-      state.count = saved;
-    }
-
-    if (node.wildcard !== null && node.wildcard.hasValue) {
-      state.record(node.wildcard.wildcardName, position, path.length);
-      state.wildcard = true;
-      state.value = node.wildcard.value;
-      return true;
-    }
-
-    return false;
+    // The rest of the path, empty when no segment is left: `/files/*` also matches `/files`.
+    const wildcard = node.wildcard;
+    if (wildcard === null || !wildcard.hasValue) return false;
+    state.record(wildcard.name, position, path.length);
+    state.wildcard = true;
+    state.value = wildcard.value;
+    return true;
   }
 
   #store(method: HTTPMethod, path: string, state: MatchState<T>): void {

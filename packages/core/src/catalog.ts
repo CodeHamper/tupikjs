@@ -1,3 +1,8 @@
+import { HttpError } from './errors.js';
+import { withContextHeaders } from './internal.js';
+import type { RefusalHook } from './lifecycle.js';
+import type { TupikContext } from './types.js';
+
 /**
  * Typed error catalog. Codes are declared once (`defineErrors`), listed per
  * route (`errors: [...]`) and raised with `ctx.fail(code)`, which the engine
@@ -58,15 +63,29 @@ export interface Problem {
   readonly detail?: string;
 }
 
-/** Response with an RFC 9457 body: the one place that sets the `application/problem+json` media type. */
-export function problemJson(body: object, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
+/** RFC 9457 response (`application/problem+json`) with the `code` extension member. */
+export function problemResponse(problem: Problem): Response {
+  return new Response(JSON.stringify(problem), {
+    status: problem.status,
     headers: { 'content-type': 'application/problem+json; charset=utf-8' },
   });
 }
 
-/** RFC 9457 response (`application/problem+json`) with the `code` extension member. */
-export function problemResponse(problem: Problem): Response {
-  return problemJson(problem, problem.status);
+/**
+ * Answer of a request that validation or `access` refused: what `onRefusal` returns, else `problem`. It is returned,
+ * never thrown: the middleware around it must see the status after `await next()` (access log, audit, security
+ * headers). A translated answer takes the context headers like any other error answer (no `set-cookie`, see
+ * `withContextHeaders`). A hook that throws is logged and the request stays refused.
+ */
+export function refuse(
+  problem: Problem & { readonly errors?: unknown },
+  ctx: TupikContext,
+  onRefusal: RefusalHook | undefined,
+): Response | Promise<Response> {
+  const standard = (): Response => withContextHeaders(problemResponse(problem), ctx);
+  if (onRefusal === undefined) return standard();
+  const { title, status, code, errors: details } = problem;
+  return (async () => onRefusal(new HttpError(title, { status, code, details }), ctx))()
+    .catch((error: unknown) => console.error('[tupik] onRefusal threw:', error))
+    .then((response) => (response instanceof Response ? withContextHeaders(response, ctx, true) : standard()));
 }

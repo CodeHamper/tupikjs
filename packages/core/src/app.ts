@@ -1,7 +1,8 @@
 import { defaultPrincipalId } from './access.js';
 import type { Authenticate } from './access.js';
-import { cancelBody, hasBody, parseJsonBytes, readJsonBody } from './body.js';
-import { problemJson, RouteFailure } from './catalog.js';
+import { cancelBody, checkedLimit, hasBody, parseJsonBytes, readJsonBody } from './body.js';
+import { problemResponse, refuse, RouteFailure } from './catalog.js';
+import type { Problem } from './catalog.js';
 import { compileRoute, FALLBACK_META, withAppTags } from './compile.js';
 import type { CompileSettings, RouteEntry, RoutePipeline } from './compile.js';
 import { createContext } from './context.js';
@@ -10,7 +11,7 @@ import { HttpError } from './errors.js';
 import { allowHeader, encodeRoutePath, errorResponse, finalize, internalErrorResponse, pathnameOf } from './http.js';
 import { deferBody, isThenable, promised, setResponseShaper, setRouteMeta, withContextHeaders } from './internal.js';
 import { Lifecycle, runAll } from './lifecycle.js';
-import type { ErrorHook, RequestHook, SendHook, ShutdownHook, StartupHook } from './lifecycle.js';
+import type { ErrorHook, RefusalHook, RequestHook, SendHook, ShutdownHook, StartupHook } from './lifecycle.js';
 import type { ModuleBuilder } from './module.js';
 import { createRunner } from './pipeline.js';
 import { RadixRouter } from './router/radix.js';
@@ -26,7 +27,7 @@ import type {
   RouteSchema,
   TupikContext,
 } from './types.js';
-import { validateRouteInput, validationResponse } from './validation.js';
+import { validateRouteInput, validationProblem } from './validation.js';
 import type { ValidationIssue } from './validation.js';
 
 /**
@@ -47,7 +48,8 @@ export interface AppOptions<TDeps extends Record<string, unknown> = Record<strin
   exposeErrors?: boolean;
   /**
    * Maximum JSON request body size in bytes parsed by the engine. Larger
-   * bodies are rejected with 413. Default 1 MiB. Only JSON bodies are
+   * bodies are rejected with 413. Default 1 MiB; a route may set its own
+   * `bodyLimit`, higher or lower. Only JSON bodies are
    * limited: a handler reading another body (`ctx.req.text()`, `arrayBuffer()`,
    * a stream) reads it unbounded, so it must cap the size itself.
    */
@@ -80,6 +82,13 @@ export interface AppOptions<TDeps extends Record<string, unknown> = Record<strin
    * `{ status, title, code }`, the format validation, `access` and `ctx.fail` always use.
    */
   errorFormat?: 'json' | 'problem';
+  /**
+   * Answers the requests that validation (400) or `access` (401, 403, 404) refuses, to give them the error format of
+   * the app: `(error) => Response.json({ code: error.code, message: error.message }, { status: error.status })`.
+   * Without it, or when it returns nothing, they are `application/problem+json`. Middleware sees the answer after
+   * `await next()`, as it sees the standard one. `onError` hooks never receive a refusal: they are for failures.
+   */
+  onRefusal?: RefusalHook<TDeps>;
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
@@ -128,7 +137,7 @@ function methodOf(request: Request | RequestLike): HTTPMethod {
  * middleware to right after the `onRequest` hooks.
  * `onRequest`/`preHandler` hooks may return a `Response` to short-circuit.
  * Errors go to module `onError`, then app `onError` (`ctx.fail` and `HttpError`
- * skip them). Startup/shutdown hooks of every registered module stay global.
+ * skip them, and refusals go to `onRefusal`). Startup/shutdown hooks of every registered module stay global.
  *
  * Unmatched requests run the app-level hooks and middleware too (so CORS can
  * answer a preflight), then end in 405 + `Allow` when the path exists under
@@ -153,7 +162,6 @@ export class TupikApp<
   readonly #middlewareFirst: boolean;
   readonly #services: TDeps;
   readonly #exposeErrors: boolean;
-  readonly #bodyLimit: number;
   readonly #settings: CompileSettings;
   readonly #router = new RadixRouter<RouteEntry<TDeps>>();
   /**
@@ -181,11 +189,7 @@ export class TupikApp<
     this.#exposeErrors = options.exposeErrors ?? false;
     this.#middlewareFirst = options.middlewareFirst ?? false;
     this[PROBLEM_ERRORS] = options.errorFormat === 'problem';
-    const bodyLimit = options.bodyLimit ?? DEFAULT_BODY_LIMIT;
-    if (!Number.isFinite(bodyLimit) || bodyLimit < 0) {
-      throw new RangeError('bodyLimit must be a non-negative number');
-    }
-    this.#bodyLimit = bodyLimit;
+    const bodyLimit = checkedLimit(options.bodyLimit ?? DEFAULT_BODY_LIMIT);
     const principalId = options.principalId;
     this.#settings = {
       // Erased to the engine's untyped principal; `TPrincipal` only types user code.
@@ -194,10 +198,13 @@ export class TupikApp<
       response: options.response ?? 'strip',
       converter: options.schemaConverter,
       dev: options.dev ?? false,
+      bodyLimit,
+      // Erased like `authenticate`: it is only called with the contexts of this app.
+      onRefusal: options.onRefusal as RefusalHook | undefined,
     };
     const run = createRunner<TDeps>([], (ctx) => this.#unmatched(ctx));
     const route: CompiledRoute<TDeps> = { method: 'GET', path: '/*', pipeline: promised(run), meta: FALLBACK_META };
-    this.#fallback = { route, scope: new Lifecycle<TDeps>(), shaper: undefined, run, pipeline: run, version: -1 };
+    this.#fallback = { route, scope: new Lifecycle<TDeps>(), shaper: undefined, bodyLimit, run, pipeline: run, version: -1 };
   }
 
   get services(): TDeps {
@@ -409,7 +416,7 @@ export class TupikApp<
     const { route, scope } = entry;
     const schema = route.schema;
     const proceed = (issues: ValidationIssue[] | undefined): Response | Promise<Response> => {
-      if (issues !== undefined) return withContextHeaders(validationResponse(issues), ctx);
+      if (issues !== undefined) return refuse(validationProblem(issues), ctx, this.#settings.onRefusal);
       // With `middlewareFirst` the app middleware is already around this call.
       const pipeline = this.#middlewareFirst ? entry.run : this.#pipelineFor(entry);
       if (!this.#lifecycle.hasPreHandler && !scope.hasPreHandler) return pipeline(ctx);
@@ -426,7 +433,7 @@ export class TupikApp<
     // parsing is deferred to the first `ctx.body` read unless a body schema
     // needs the value now (validation runs before the handler).
     const eager = schema?.body !== undefined;
-    return readJsonBody(ctx.req, branch, eager, this.#bodyLimit).then((bytes) => {
+    return readJsonBody(ctx.req, branch, eager, entry.bodyLimit).then((bytes) => {
       // Unread (not JSON): an open tee branch would buffer what the handler reads.
       cancelBody(branch);
       if (bytes !== undefined) {
@@ -480,7 +487,8 @@ export class TupikApp<
     if (error instanceof RouteFailure) {
       const code = error.code;
       const definition = route.meta.errors.find((candidate) => candidate.code === code);
-      if (definition !== undefined) return problemJson({ ...definition, detail: error.detail }, definition.status);
+      // `JSON.stringify` leaves out an undefined `detail`.
+      if (definition !== undefined) return problemResponse({ ...definition, detail: error.detail } as Problem);
       error = new Error(
         `${route.method} ${route.path}: ctx.fail('${code}') is not in the route's errors; add it: errors: [catalog.${code}]`,
       );

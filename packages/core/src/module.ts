@@ -33,6 +33,11 @@ export type RouteOptions<
   TDefaultAuth = undefined,
 > = {
   schema?: TSchema;
+  /**
+   * Largest JSON body of this route, in bytes (413 above it), instead of `createApp({ bodyLimit })`: higher for an
+   * import, lower for a login. The limit of the server in front (`serve({ bodyLimit })`, 1 MiB) still applies.
+   */
+  bodyLimit?: number;
   /** Error codes the handler may raise with `ctx.fail` (from `defineErrors`). */
   errors?: TErrors;
   /** Free-form marks for `RouteMeta.tags` (audits, docs). */
@@ -43,6 +48,7 @@ export type RouteOptions<
 /** Options of a declared route once its types are erased (the engine's view). */
 interface AnyRouteOptions {
   readonly schema?: RouteSchema;
+  readonly bodyLimit?: number;
   readonly errors?: readonly ErrorDefinition[];
   readonly tags?: readonly string[];
   readonly access?: unknown;
@@ -306,6 +312,7 @@ export class ModuleBuilder<
     const contract: RouteContract<TDeps> = {
       method,
       path: resolved,
+      bodyLimit: options.bodyLimit,
       middlewares: this.#middlewares.slice(),
       // Registration erases the schema-specific input type. Runtime validation
       // (Step 4) restores the declared shape before the handler runs.

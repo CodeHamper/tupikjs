@@ -1,4 +1,4 @@
-import { problemJson } from './catalog.js';
+import type { Problem } from './catalog.js';
 import { caseInsensitiveHeaders } from './context.js';
 import { isThenable } from './internal.js';
 import type { RouteSchema, StandardSchemaV1, TupikContext } from './types.js';
@@ -77,8 +77,9 @@ export function validateRouteInput<TDeps extends Record<string, unknown>>(
   return pending ? Promise.all(outcomes).then(settle) : settle(outcomes as FieldResult[]);
 }
 
-export function validationResponse(issues: readonly ValidationIssue[]): Response {
-  const body = {
+/** RFC 9457 body of a request that does not match the schemas of its route. */
+export function validationProblem(issues: readonly ValidationIssue[]): Problem & { readonly errors: readonly ValidationIssue[] } {
+  return {
     type: 'https://tupik.org/problems/validation-error',
     title: 'Validation failed',
     status: 400,
@@ -86,7 +87,5 @@ export function validationResponse(issues: readonly ValidationIssue[]): Response
     detail: 'The request contains ' + issues.length + ' validation issue(s).',
     errors: issues,
   };
-
-  return problemJson(body, 400);
 }
 

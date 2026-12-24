@@ -1,3 +1,4 @@
+import type { HttpError } from './errors.js';
 import type { TupikContext } from './types.js';
 
 export type StartupHook<TDeps extends Record<string, unknown>> = (deps: TDeps) => void | Promise<void>;
@@ -19,6 +20,16 @@ export type SendHook<TDeps extends Record<string, unknown>> = (
 
 export type ErrorHook<TDeps extends Record<string, unknown>> = (
   error: unknown,
+  ctx: TupikContext<TDeps, Record<string, unknown>>,
+) => Response | void | Promise<Response | void>;
+
+/**
+ * `createApp({ onRefusal })`: answers a request that validation or `access` refused, in the app's own format.
+ * `error` has the `status`, `code` and `message` of the standard answer, and the validation issues in `details`.
+ * Returning nothing keeps the standard `application/problem+json`.
+ */
+export type RefusalHook<TDeps extends Record<string, unknown> = Record<string, unknown>> = (
+  error: HttpError,
   ctx: TupikContext<TDeps, Record<string, unknown>>,
 ) => Response | void | Promise<Response | void>;
 

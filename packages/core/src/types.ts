@@ -101,7 +101,8 @@ export interface TupikContext<
   status: (code: number) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
   header: (name: string, value: string) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
   setHeaders: (headers: Record<string, string>) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
-  json: (data: unknown) => Response;
+  /** JSON response, shaped by the route's response schema. `contentType` replaces `application/json; charset=utf-8`. */
+  json: (data: unknown, contentType?: string) => Response;
   text: (data: string) => Response;
   html: (data: string) => Response;
   stream: (readable: ReadableStream) => Response;
@@ -186,6 +187,8 @@ export interface RouteContract<TDeps extends Record<string, unknown> = Record<st
   method: HTTPMethod;
   path: string;
   schema?: RouteSchema;
+  /** Largest JSON body in bytes; `undefined` takes the limit of the app. */
+  bodyLimit?: number | undefined;
   middlewares: MiddlewareHandler<TDeps>[];
   handler: Handler<TDeps, RouteSchema>;
   /** Access rule as declared (route or module default); `undefined` is rejected by `register`. */

@@ -8,7 +8,8 @@ before the handler and answers `400 application/problem+json` with JSON Pointer 
 reads the typed output: `ctx.body`, `ctx.query`, `ctx.params`, `ctx.headers`.
 
 - Header schemas see lower-case names (`'x-api-key'`).
-- Bodies above `createApp({ bodyLimit })` (default 1 MiB) get 413.
+- Bodies above `createApp({ bodyLimit })` (default 1 MiB) get 413. A route may set its own `bodyLimit`, higher (an import)
+  or lower (a login); above 1 MiB, `serve(app, { bodyLimit })` of the Node and uWS drivers has to go up too.
 - A validator that throws is a 500 with a generic body, never its message.
 - Bound every string and array (`max`): the fuzzer sends 64 KiB strings.
 
@@ -119,6 +120,9 @@ export const app = createApp({ authenticate: (): User | null => null }).register
 - Every error body has a `code`. Validation, `access` and `ctx.fail` answer `application/problem+json`; an unknown
   route, 405, 413, 415, invalid JSON, `HttpError` and 500 answer `{ code, message }` unless the app is created with
   `errorFormat: 'problem'`.
+- Existing clients expect another shape? `createApp({ onRefusal: (error) => Response.json({ code: error.code, message:
+  error.message, details: error.details }, { status: error.status }) })` translates what validation (400) and `access`
+  (401, 403, 404) refuse. Do not use `onError` for that: it never receives a refusal.
 - `ctx.fail(code, detail?)` only accepts the codes in the route `errors` (type error otherwise) and answers
   RFC 9457 `application/problem+json` with `status`, `title`, `code` and the optional `type` and `detail`.
 - The typed client (`@tupik/client`) sees `error.code` as the union of those codes plus the access denials

@@ -1,5 +1,5 @@
-import { problemResponse } from './catalog.js';
-import { withContextHeaders } from './internal.js';
+import { refuse } from './catalog.js';
+import type { RefusalHook } from './lifecycle.js';
 import type { Handler, HandlerResult, RouteSchema, TupikContext } from './types.js';
 
 /**
@@ -159,10 +159,6 @@ const DENIALS = {
   404: { status: 404, title: 'Not Found', code: 'NOT_FOUND' },
 } as const;
 
-function deny(status: keyof typeof DENIALS, ctx: AnyContext): Response {
-  return withContextHeaders(problemResponse(DENIALS[status]), ctx);
-}
-
 /** Default principal id: `principal.id` for objects, the value itself for primitives. */
 export function defaultPrincipalId(principal: unknown): unknown {
   return typeof principal === 'object' && principal !== null ? (principal as { id?: unknown }).id : principal;
@@ -173,6 +169,7 @@ export interface GuardOptions {
   readonly authenticate: Authenticate | undefined;
   readonly principalId: (principal: unknown) => unknown;
   readonly label: string;
+  readonly onRefusal: RefusalHook | undefined;
 }
 
 /**
@@ -185,7 +182,7 @@ export function guardHandler<TDeps extends Record<string, unknown>>(
   handler: Handler<TDeps, RouteSchema>,
   options: GuardOptions,
 ): Handler<TDeps, RouteSchema> {
-  const { plan, authenticate, principalId, label } = options;
+  const { plan, authenticate, principalId, label, onRefusal } = options;
   if (plan.auth === 'none') return handler;
   if (authenticate === undefined) {
     throw new TypeError(
@@ -199,22 +196,22 @@ export function guardHandler<TDeps extends Record<string, unknown>>(
     const anyCtx = ctx as unknown as AnyContext;
     const principal: unknown = await anyCtx.getPrincipal();
     (anyCtx as { principal: unknown }).principal = principal;
-    if (principal === null && plan.auth === 'required') return deny(401, anyCtx);
+    if (principal === null && plan.auth === 'required') return refuse(DENIALS[401], anyCtx, onRefusal);
     if (plan.check !== undefined) {
       const result = await plan.check(anyCtx);
       if (result instanceof Response) return result;
-      if (result !== true) return deny(403, anyCtx);
+      if (result !== true) return refuse(DENIALS[403], anyCtx, onRefusal);
     }
     if (plan.owner !== undefined) {
       const owner = await plan.owner(anyCtx);
-      if (owner === undefined || owner === null) return deny(404, anyCtx);
+      if (owner === undefined || owner === null) return refuse(DENIALS[404], anyCtx, onRefusal);
       const id = principalId(principal);
       if (id === undefined || id === null) {
         throw new TypeError(
           `${label}: access.owner needs the principal id; return { id } from authenticate or pass createApp({ principalId })`,
         );
       }
-      if (owner !== id) return deny(plan.ownerMismatch, anyCtx);
+      if (owner !== id) return refuse(DENIALS[plan.ownerMismatch], anyCtx, onRefusal);
     }
     return handler(ctx);
   };
