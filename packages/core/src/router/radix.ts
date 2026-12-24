@@ -2,10 +2,9 @@ import type { HTTPMethod } from '../types.js';
 
 /**
  * Names of a captured value. `__proto__` is refused because `params['__proto__'] = value` calls the prototype setter
- * and drops the value; `constructor` and `prototype` because code that copies or merges params by key can reach a
- * prototype through them.
+ * and drops the value. Every other name, `constructor` included, becomes an own key.
  */
-const PARAM_NAME = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_]+$/;
+const PARAM_NAME = /^(?!__proto__$)[A-Za-z0-9_]+$/;
 /** Longer paths are matched but never cached (bounds cache memory per entry). */
 const MAX_CACHED_PATH = 256;
 

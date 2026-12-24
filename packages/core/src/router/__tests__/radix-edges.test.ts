@@ -45,30 +45,25 @@ describe('RadixRouter — registration guards', () => {
   });
 });
 
-describe('RadixRouter — reserved capture names', () => {
-  const reserved = ['__proto__', 'constructor', 'prototype'];
-
-  it('refuses them as parameter and as wildcard, and leaves nothing in the tree', () => {
-    for (const name of reserved) {
-      for (const [path, message] of [
-        ['/:' + name, /Invalid parameter name .* reserved or malformed/],
-        ['/a/:' + name + '/b', /Invalid parameter name .* reserved or malformed/],
-        ['/a/*' + name, /Invalid wildcard name .* reserved or malformed/],
-      ] as const) {
-        const router = new RadixRouter<string>();
-        expect(() => router.insert('GET', path, 'x'), path).toThrow(message);
-        expect(() => router.insert('GET', path, 'x'), path).toThrow('"' + name + '"');
-        expect(router.size).toBe(0);
-        router.insert('GET', '/:id', 'ok');
-        expect(router.match('GET', '/1')?.params).toEqual({ id: '1' });
-      }
+describe('RadixRouter — the reserved capture name', () => {
+  it('refuses `__proto__` as parameter and as wildcard, and leaves nothing in the tree', () => {
+    for (const [path, message] of [
+      ['/:__proto__', /Invalid parameter name "__proto__" .* reserved or malformed/],
+      ['/a/:__proto__/b', /Invalid parameter name "__proto__" .* reserved or malformed/],
+      ['/a/*__proto__', /Invalid wildcard name "__proto__" .* reserved or malformed/],
+    ] as const) {
+      const router = new RadixRouter<string>();
+      expect(() => router.insert('GET', path, 'x'), path).toThrow(message);
+      expect(router.size).toBe(0);
+      router.insert('GET', '/:id', 'ok');
+      expect(router.match('GET', '/1')?.params).toEqual({ id: '1' });
     }
   });
 
   it('keeps every name whose value reaches the params, on a fresh and on a cached match', () => {
     const names = [
       'id', 'user_id', 'name', '_', '_id', 'ID2', '0', 'proto', '__proto', 'proto__', '___proto__', '__proto___', 'constructors', 'my_constructor',
-      'Constructor', 'prototypes', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__', '__lookupSetter__',
+      'constructor', 'prototype', 'Constructor', 'prototypes', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__', '__lookupSetter__',
     ];
     for (const name of names) {
       const router = new RadixRouter<string>().insert('GET', '/p/:' + name, 'param').insert('GET', '/w/*' + name, 'wildcard');

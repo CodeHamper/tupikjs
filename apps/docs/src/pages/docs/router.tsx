@@ -91,16 +91,16 @@ export default defineFrameworkDocPage({
           <>
             <code>:name</code> segments capture a whole segment; <code>state.param('id')</code> returns the decoded
             value and <code>state.params()</code> builds the full object. Duplicate or conflicting names at the same
-            position throw on <code>insert</code>. So do the reserved names <code>__proto__</code>,{' '}
-            <code>constructor</code> and <code>prototype</code>, for parameters and wildcards.
+            position throw on <code>insert</code>. So does the reserved name <code>__proto__</code>,
+            for parameters and wildcards.
           </>
         }
         pt={
           <>
             Segmentos <code>:nome</code> capturam um segmento inteiro; <code>state.param('id')</code> devolve o valor
             decodificado e <code>state.params()</code> monta o objeto completo. Nomes duplicados ou conflitantes na
-            mesma posição fazem o <code>insert</code> lançar um erro. O mesmo vale para os nomes reservados{' '}
-            <code>__proto__</code>, <code>constructor</code> e <code>prototype</code>, em parâmetros e wildcards.
+            mesma posição fazem o <code>insert</code> lançar um erro. O mesmo vale para o nome reservado{' '}
+            <code>__proto__</code>, em parâmetros e wildcards.
           </>
         }
       />

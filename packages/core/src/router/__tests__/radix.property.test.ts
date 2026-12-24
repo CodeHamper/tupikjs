@@ -57,11 +57,11 @@ function hasOwnDuplicateParam(parts: readonly Part[]): boolean {
   return new Set(names).size !== names.length;
 }
 
-/** Capture names the router refuses to register: they reach a prototype, or are lost, in a plain `params` object. */
-const RESERVED = ['__proto__', 'constructor', 'prototype'];
+/** The capture name the router refuses to register: its value is lost in a plain `params` object. */
+const RESERVED = '__proto__';
 
 function hasReservedName(parts: readonly Part[]): boolean {
-  return parts.some((part) => part.kind !== STATIC && RESERVED.includes(part.text));
+  return parts.some((part) => part.kind !== STATIC && part.text === RESERVED);
 }
 
 /** True when the two patterns cannot both be registered for one method: same node with another name, or a duplicate. */
@@ -172,11 +172,12 @@ function asMethod(value: string): HTTPMethod {
   return value as HTTPMethod;
 }
 
-// Generators. Words include `__proto__` and `constructor` on purpose: plain data in a path, refused as the name of a capture.
+// Generators. Words include `__proto__` and `constructor` on purpose: plain data in a path. As the name of a capture, only
+// `__proto__` is refused.
 const methodArb = fc.constantFrom<HTTPMethod>('GET', 'POST', 'HEAD', 'PUT');
 const staticWordArb = fc.constantFrom('a', 'b', 'ab', '__proto__', 'constructor', 'toString', '');
-const validNameArb = fc.constantFrom('id', 'x', 'toString', 'hasOwnProperty');
-const paramNameArb = fc.oneof({ weight: 6, arbitrary: validNameArb }, { weight: 1, arbitrary: fc.constantFrom(...RESERVED) });
+const validNameArb = fc.constantFrom('id', 'x', 'constructor', 'prototype', 'toString', 'hasOwnProperty');
+const paramNameArb = fc.oneof({ weight: 6, arbitrary: validNameArb }, { weight: 1, arbitrary: fc.constant(RESERVED) });
 const wildNameArb = fc.constantFrom('', 'rest', '', 'rest', '__proto__');
 
 const routeArb: fc.Arbitrary<Route> = fc
@@ -428,11 +429,11 @@ describe('RadixRouter — property tests against a reference matcher', () => {
     );
   });
 
-  it('refuses every reserved capture name wherever it is in the pattern', () => {
+  it('refuses the reserved capture name wherever it is in the pattern', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...RESERVED), fc.constantFrom(':', '*'), fc.array(staticWordArb, { maxLength: 3 }), (name, mark, before) => {
+      fc.property(fc.constantFrom(':', '*'), fc.array(staticWordArb, { maxLength: 3 }), (mark, before) => {
         const router = new RadixRouter<string>();
-        expect(() => router.insert('GET', `/${[...before, mark + name].join('/')}`, 'x')).toThrow(/reserved or malformed/);
+        expect(() => router.insert('GET', `/${[...before, mark + RESERVED].join('/')}`, 'x')).toThrow(/reserved or malformed/);
         expect(router.size).toBe(0);
         expect(router.allowedMethods(`/${[...before, 'x'].join('/')}`)).toEqual([]);
       }),
