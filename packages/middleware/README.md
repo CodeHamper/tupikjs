@@ -325,6 +325,30 @@ const api = createModule('/api')
 Anonymous requests get no key from these functions: `rateLimit` then follows `onMissingKey` (`'allow'` by default, which
 lets them through uncounted; `'reject'` answers 400 `CLIENT_KEY_MISSING`), and `idempotency` keys them without a principal.
 
+### Client IP behind proxies
+
+`clientIp` and `rateLimit` read one header, the one `trust` names, and give no IP when it does not hold one:
+
+| Request, with `trust: 'proxy'` | `trustedHops: 1` | `trustedHops: 2` |
+| --- | --- | --- |
+| `x-forwarded-for: <forged>, 203.0.113.7` | `203.0.113.7` | the forged entry: see below |
+| `x-forwarded-for: <forged>, 203.0.113.7, 10.0.0.1` | `10.0.0.1` | `203.0.113.7` |
+| `x-forwarded-for: 203.0.113.7` | `203.0.113.7` | none: fewer entries than hops |
+| `x-forwarded-for: 203.0.113.7:51234` | `203.0.113.7` | none |
+| `x-forwarded-for: unknown`, or only `x-real-ip` | none | none |
+
+- `trustedHops` must be the exact number of proxies of yours, on every path to the app. If some requests skip a proxy, the
+  client writes the entry that is read. Close the direct path to the app first; the header cannot prove it was not used.
+- `trustedHops` that is not an integer `>= 1` (`0`, a negative, `NaN`, `'2'`) throws when the middleware is created, and so
+  does `trustedHops` with `trust: 'cloudflare'`.
+- An entry that is not an IPv4 or IPv6 address counts as no IP. The entry next to it, `x-real-ip` and `forwarded` are
+  never used instead.
+- The port some proxies add and an IPv6 zone (`%eth0`) are dropped, and an IPv4-mapped address (`::ffff:203.0.113.7`)
+  becomes its IPv4. An IPv6 address with a port needs brackets (`[2001:db8::1]:443`): without them the port cannot be told
+  from the address. Other spellings of one IPv6 address (`2001:0db8::1`) are not unified.
+- Without an IP, `ipAllow` answers 403 and `rateLimit` follows `onMissingKey`: with the default `'allow'`, a request whose
+  entry is `unknown` is **not counted**. Use `'reject'` on login routes.
+
 ### Rate limiting login and signup
 
 The default `onMissingKey: 'allow'` is kept for compatibility, but it means a request whose key does not resolve is

@@ -1,6 +1,6 @@
 /**
  * Entry script for the cluster test: the primary and every worker run it.
- * The primary prints `READY <port>` once all workers listen.
+ * The primary prints `READY <port>` once all workers listen, and each worker `CLOSING <pid>` once its server closes.
  */
 import cluster from 'node:cluster';
 import { createApp, createModule } from '@tupik/core';
@@ -21,8 +21,20 @@ const app = createApp().register(
 const result = serve(app, {
   port: 0,
   workers: Number(process.env['WORKERS'] ?? '2'),
+  return503OnClosing: process.env['RETURN_503'] === '1',
   ...(process.env['REUSE_PORT'] === undefined ? {} : { reusePort: process.env['REUSE_PORT'] === '1' }),
 });
+
+if ('listening' in result) {
+  // With a shared socket, `disconnect` only fires after the drain: watch the server itself.
+  result.once('listening', () => {
+    const watch = setInterval(() => {
+      if (result.listening) return;
+      clearInterval(watch);
+      process.stdout.write('CLOSING ' + process.pid + '\n');
+    }, 5).unref();
+  });
+}
 
 if (cluster.isPrimary && 'ready' in result) {
   const port = await result.ready;

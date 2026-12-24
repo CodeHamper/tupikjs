@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { createRequire } from 'node:module';
+import { connect } from 'node:net';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { reusePortSupported } from '../server.js';
@@ -60,6 +61,41 @@ describe.each([
         const [code] = (await exited) as [number | null];
         expect(code).toBe(0);
         await expect(fetch(base + '/pid')).rejects.toThrow();
+      } finally {
+        if (child.exitCode === null) child.kill('SIGKILL');
+      }
+    },
+    20_000,
+  );
+
+  it.skipIf(reuse === '1' && !reusePortSupported())(
+    'answers 503 with return503OnClosing once the primary disconnects the worker',
+    async () => {
+      const { child, base } = await start({ WORKERS: '1', REUSE_PORT: reuse, RETURN_503: '1' });
+      try {
+        const closing = new Promise<void>((resolve) => {
+          let out = '';
+          child.stdout?.on('data', (chunk: string) => {
+            out += chunk;
+            if (out.includes('CLOSING ')) resolve();
+          });
+        });
+        // Accepted before the `fetch` below, whose answer proves that the only worker owns it.
+        const socket = connect(Number(new URL(base).port), '127.0.0.1');
+        let text = '';
+        socket.setEncoding('latin1').on('data', (chunk: string) => (text += chunk));
+        const closed = once(socket, 'close');
+        await once(socket, 'connect');
+        await pids(base, 1);
+        const exited = once(child, 'exit');
+        child.kill('SIGTERM');
+        await closing;
+        socket.write('GET /pid HTTP/1.1\r\nHost: a\r\n\r\n');
+        await closed;
+        expect(text).toMatch(/^HTTP\/1\.1 503 /);
+        expect(text).toMatch(/connection: close/i);
+        expect(text).not.toContain('"pid"');
+        expect(((await exited) as [number | null])[0]).toBe(0);
       } finally {
         if (child.exitCode === null) child.kill('SIGKILL');
       }

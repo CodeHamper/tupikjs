@@ -45,6 +45,45 @@ describe('RadixRouter — registration guards', () => {
   });
 });
 
+describe('RadixRouter — the reserved capture name', () => {
+  it('refuses `__proto__` as parameter and as wildcard, and leaves nothing in the tree', () => {
+    for (const [path, message] of [
+      ['/:__proto__', /Invalid parameter name "__proto__" .* reserved or malformed/],
+      ['/a/:__proto__/b', /Invalid parameter name "__proto__" .* reserved or malformed/],
+      ['/a/*__proto__', /Invalid wildcard name "__proto__" .* reserved or malformed/],
+    ] as const) {
+      const router = new RadixRouter<string>();
+      expect(() => router.insert('GET', path, 'x'), path).toThrow(message);
+      expect(router.size).toBe(0);
+      router.insert('GET', '/:id', 'ok');
+      expect(router.match('GET', '/1')?.params).toEqual({ id: '1' });
+    }
+  });
+
+  it('keeps every name whose value reaches the params, on a fresh and on a cached match', () => {
+    const names = [
+      'id', 'user_id', 'name', '_', '_id', 'ID2', '0', 'proto', '__proto', 'proto__', '___proto__', '__proto___', 'constructors', 'my_constructor',
+      'constructor', 'prototype', 'Constructor', 'prototypes', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf', '__defineGetter__', '__lookupSetter__',
+    ];
+    for (const name of names) {
+      const router = new RadixRouter<string>().insert('GET', '/p/:' + name, 'param').insert('GET', '/w/*' + name, 'wildcard');
+      for (const [path, value] of [['/p/abc', 'abc'], ['/w/a/b', 'a/b']] as const) {
+        for (let round = 0; round < 2; round += 1) {
+          const params = router.match('GET', path)?.params ?? {};
+          expect(Object.entries(params), path + ' ' + name).toEqual([[name, value]]);
+          expect(Object.getPrototypeOf(params)).toBe(Object.prototype);
+        }
+      }
+    }
+  });
+
+  it('leaves static segments and request paths with those words alone', () => {
+    const router = new RadixRouter<string>().insert('GET', '/__proto__/constructor', 'static').insert('GET', '/users/:id', 'user');
+    expect(router.match('GET', '/__proto__/constructor')?.value).toBe('static');
+    expect(router.match('GET', '/users/__proto__')?.params).toEqual({ id: '__proto__' });
+  });
+});
+
 describe('RadixRouter — remove', () => {
   it('removes only the named route and leaves the others matching', () => {
     const router = new RadixRouter<string>();

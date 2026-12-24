@@ -1,6 +1,10 @@
 import type { HTTPMethod } from '../types.js';
 
-const PARAM_NAME = /^[A-Za-z0-9_]+$/;
+/**
+ * Names of a captured value. `__proto__` is refused because `params['__proto__'] = value` calls the prototype setter
+ * and drops the value. Every other name, `constructor` included, becomes an own key.
+ */
+const PARAM_NAME = /^(?!__proto__$)[A-Za-z0-9_]+$/;
 /** Longer paths are matched but never cached (bounds cache memory per entry). */
 const MAX_CACHED_PATH = 256;
 
@@ -294,21 +298,18 @@ export class RadixRouter<T> {
       if (first === 42) {
         if (i !== segments.length - 1) throw new Error(`Wildcard must be the last segment in route "${path}"`);
         if (name.length > 0 && !PARAM_NAME.test(name)) {
-          throw new Error(`Invalid wildcard name "${name}" in route "${path}"`);
+          throw new Error(`Invalid wildcard name "${name}" in route "${path}": reserved or malformed`);
         }
       } else if (first === 58) {
-        if (!PARAM_NAME.test(name)) throw new Error(`Invalid parameter name "${name}" in route "${path}"`);
+        if (!PARAM_NAME.test(name)) throw new Error(`Invalid parameter name "${name}" in route "${path}": reserved or malformed`);
         if (names.has(name)) throw new Error(`Duplicate parameter "${name}" in route "${path}"`);
         names.add(name);
       }
     }
 
-    let paramCount = 0;
     let node = this.#rootFor(method);
 
-    for (let i = 0; i < segments.length; i += 1) {
-      const segment = segments[i];
-      if (segment === undefined) continue;
+    for (const segment of segments) {
       const first = segment.charCodeAt(0);
 
       if (first === 58) {
@@ -323,7 +324,6 @@ export class RadixRouter<T> {
           );
         }
         node = node.param;
-        paramCount += 1;
         continue;
       }
 
@@ -339,7 +339,6 @@ export class RadixRouter<T> {
           );
         }
         node = node.wildcard;
-        paramCount += 1;
         continue;
       }
 
@@ -358,7 +357,8 @@ export class RadixRouter<T> {
     node.hasValue = true;
     this.#size += 1;
     this.#caches.clear();
-    if (paramCount > this.#maxParams) this.#maxParams = paramCount;
+    // One capture per segment at most.
+    this.#maxParams = Math.max(this.#maxParams, segments.length);
     return this;
   }
 

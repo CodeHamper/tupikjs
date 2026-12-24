@@ -57,6 +57,13 @@ function hasOwnDuplicateParam(parts: readonly Part[]): boolean {
   return new Set(names).size !== names.length;
 }
 
+/** The capture name the router refuses to register: its value is lost in a plain `params` object. */
+const RESERVED = '__proto__';
+
+function hasReservedName(parts: readonly Part[]): boolean {
+  return parts.some((part) => part.kind !== STATIC && part.text === RESERVED);
+}
+
 /** True when the two patterns cannot both be registered for one method: same node with another name, or a duplicate. */
 function blocks(a: readonly Part[], b: readonly Part[]): boolean {
   for (let i = 0; ; i += 1) {
@@ -76,7 +83,7 @@ function blocks(a: readonly Part[], b: readonly Part[]): boolean {
 function acceptInOrder(routes: readonly Route[]): Route[] {
   const accepted: Route[] = [];
   for (const route of routes) {
-    if (hasOwnDuplicateParam(route.parts)) continue;
+    if (hasOwnDuplicateParam(route.parts) || hasReservedName(route.parts)) continue;
     const rejected = accepted.some((other) => other.method === route.method && blocks(other.parts, route.parts));
     if (!rejected) accepted.push(route);
   }
@@ -165,12 +172,13 @@ function asMethod(value: string): HTTPMethod {
   return value as HTTPMethod;
 }
 
-// Generators. Words include `__proto__` and `constructor` on purpose: they must behave like any other name.
+// Generators. Words include `__proto__` and `constructor` on purpose: plain data in a path. As the name of a capture, only
+// `__proto__` is refused.
 const methodArb = fc.constantFrom<HTTPMethod>('GET', 'POST', 'HEAD', 'PUT');
 const staticWordArb = fc.constantFrom('a', 'b', 'ab', '__proto__', 'constructor', 'toString', '');
-// `__proto__` is not a parameter name here on purpose: a captured `__proto__` is dropped from `params`, a known gap pinned below.
-const paramNameArb = fc.constantFrom('id', 'x', 'constructor', 'hasOwnProperty');
-const wildNameArb = fc.constantFrom('', 'rest');
+const validNameArb = fc.constantFrom('id', 'x', 'constructor', 'prototype', 'toString', 'hasOwnProperty');
+const paramNameArb = fc.oneof({ weight: 6, arbitrary: validNameArb }, { weight: 1, arbitrary: fc.constant(RESERVED) });
+const wildNameArb = fc.constantFrom('', 'rest', '', 'rest', '__proto__');
 
 const routeArb: fc.Arbitrary<Route> = fc
   .record({
@@ -312,6 +320,7 @@ describe('RadixRouter — property tests against a reference matcher', () => {
         for (const route of routes) {
           const expectedReject =
             hasOwnDuplicateParam(route.parts) ||
+            hasReservedName(route.parts) ||
             accepted.some((other) => other.method === route.method && blocks(other.parts, route.parts));
           let rejected = false;
           try {
@@ -391,7 +400,7 @@ describe('RadixRouter — property tests against a reference matcher', () => {
 
   it('round-trips a parameter value through encodeURIComponent, keeping encoded separators encoded', async () => {
     await fc.assert(
-      fc.property(paramNameArb, fc.string({ unit: 'grapheme', minLength: 1, maxLength: 12 }), (name, value) => {
+      fc.property(validNameArb, fc.string({ unit: 'grapheme', minLength: 1, maxLength: 12 }), (name, value) => {
         const router = new RadixRouter<string>();
         router.insert('GET', `/users/:${name}`, 'user');
         const match = router.match('GET', `/users/${encodeURIComponent(value)}`);
@@ -409,10 +418,10 @@ describe('RadixRouter — property tests against a reference matcher', () => {
       fc.property(fc.string({ unit: 'grapheme', maxLength: 10 }), (method) => {
         fc.pre(method !== 'HEAD' && method !== 'GET');
         const router = new RadixRouter<string>();
-        router.insert(asMethod(method), '/:constructor/:hasOwnProperty', 'hit');
+        router.insert(asMethod(method), '/:toString/:hasOwnProperty', 'hit');
         const match = router.match(asMethod(method), '/a/b');
         expect(match?.value).toBe('hit');
-        expect(Object.getOwnPropertyDescriptor(match?.params ?? {}, 'constructor')?.value).toBe('a');
+        expect(Object.getOwnPropertyDescriptor(match?.params ?? {}, 'toString')?.value).toBe('a');
         expect(Object.getOwnPropertyDescriptor(match?.params ?? {}, 'hasOwnProperty')?.value).toBe('b');
         expect(router.match('GET', '/a/b')).toBeNull();
       }),
@@ -420,12 +429,15 @@ describe('RadixRouter — property tests against a reference matcher', () => {
     );
   });
 
-  // Known gap: `params` is a plain object, so `__proto__` is not stored in it (nothing is polluted; `param()` returns it).
-  // The test turns red once that is fixed: then drop `.fails`.
-  it.fails('keeps a captured parameter named __proto__ in params', () => {
-    const router = new RadixRouter<string>();
-    router.insert('GET', '/:__proto__', 'hit');
-    const match = router.match('GET', '/x');
-    expect(Object.getOwnPropertyDescriptor(match?.params ?? {}, '__proto__')?.value).toBe('x');
+  it('refuses the reserved capture name wherever it is in the pattern', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(':', '*'), fc.array(staticWordArb, { maxLength: 3 }), (mark, before) => {
+        const router = new RadixRouter<string>();
+        expect(() => router.insert('GET', `/${[...before, mark + RESERVED].join('/')}`, 'x')).toThrow(/reserved or malformed/);
+        expect(router.size).toBe(0);
+        expect(router.allowedMethods(`/${[...before, 'x'].join('/')}`)).toEqual([]);
+      }),
+      SEARCH,
+    );
   });
 });

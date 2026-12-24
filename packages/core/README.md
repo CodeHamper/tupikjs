@@ -66,6 +66,8 @@ inherits the default of its module; without one the route does not compile and `
 `Response`, an object (JSON) or a string, or use `ctx.json`, `ctx.text`, `ctx.html`, `ctx.stream`, `ctx.redirect`,
 `ctx.status`, `ctx.header`, `ctx.setHeaders`, `ctx.cookie`, `ctx.setCookie` and `ctx.fail`.
 
+A parameter or wildcard name has letters, digits and `_`. `__proto__` is reserved: registering a route with it throws.
+
 Without a `params` schema, `ctx.params` is a `Record<string, string>` read from the path, not typed from it: under
 `noUncheckedIndexedAccess`, `ctx.params.id` is `string | undefined`. Declare
 `schema: { params: s.object({ id: s.string() }) }` (the builders of `@tupik/schema/builders`, or any Standard Schema v1

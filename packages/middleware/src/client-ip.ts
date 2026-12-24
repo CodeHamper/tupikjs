@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from '@tupik/core';
+import { ipAddress } from './ip.js';
 
 /**
  * Which network layer the client IP comes from:
@@ -11,7 +12,12 @@ export type RateLimitTrust = 'cloudflare' | 'proxy';
 
 export interface ClientIpOptions {
   trust: RateLimitTrust;
-  /** Number of proxies you control in front of the app (only with `trust: 'proxy'`). Default 1. */
+  /**
+   * Number of proxies you control in front of the app (only with `trust: 'proxy'`). An integer >= 1; anything else
+   * throws at creation. Default 1. It must be the exact number, on every path to the app: with a higher one, a client
+   * that comes through fewer proxies chooses the entry that is read. An `x-forwarded-for` with fewer entries than
+   * this gives no IP.
+   */
   trustedHops?: number;
 }
 
@@ -34,24 +40,22 @@ export function checkClientIpOptions(
   return { trust, trustedHops };
 }
 
-function trimmed(value: string | null | undefined): string | undefined {
-  const result = value?.trim();
-  return result === undefined || result === '' ? undefined : result;
-}
-
 /**
  * Client IP under an explicit trust model, or `undefined` when it cannot be
- * determined. Never falls back to another header: a client can forge any
- * header your edge does not overwrite.
+ * determined: the header is missing, has fewer entries than `trustedHops`, or
+ * the entry is not an IP address (a port or an IPv6 zone after it is dropped, and
+ * `::ffff:192.0.2.1` gives `192.0.2.1`). Never falls back
+ * to another entry or header: a client can forge any header your edge does not
+ * overwrite.
  */
 export function resolveClientIp(headers: { get(name: string): string | null }, options: ClientIpOptions): string | undefined {
-  if (options.trust === 'cloudflare') return trimmed(headers.get('cf-connecting-ip'));
+  if (options.trust === 'cloudflare') return ipAddress(headers.get('cf-connecting-ip') ?? '');
   const forwarded = headers.get('x-forwarded-for');
   if (forwarded === null) return undefined;
   const hops = forwarded.split(',');
   // Each proxy appends the peer it received from: the entry added by the
   // outermost trusted proxy sits `trustedHops` positions from the right.
-  return trimmed(hops[hops.length - (options.trustedHops ?? 1)]);
+  return ipAddress(hops[hops.length - (options.trustedHops ?? 1)] ?? '');
 }
 
 /**

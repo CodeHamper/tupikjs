@@ -59,6 +59,76 @@ const core = section(
   ),
 );
 
+const WINDOW_HEAD = [
+  l('Line', 'Linha'),
+  l('First release', 'Primeira versão'),
+  l('Gets fixes until', 'Recebe correções até'),
+  l('Where the fixes land', 'Onde saem as correções'),
+];
+
+/** Datas de publicação no npm. A mesma tabela está em docs/RELEASING.md ("Support windows"): mude as duas juntas. */
+const windows = section(
+  l('Support window of each version line', 'Janela de suporte de cada linha de versão'),
+  p(
+    'Dates are the day, in UTC, the first version of the line was published on npm. A window with no date is still open.',
+    'As datas são o dia, em UTC, em que a primeira versão da linha foi publicada no npm. Uma janela sem data continua aberta.',
+  ),
+  table(l('Support window of each version line', 'Janela de suporte de cada linha de versão'), WINDOW_HEAD, [
+    [
+      l('Core before 1.0', 'Core antes da 1.0'),
+      l('Not published on npm', 'Não publicado no npm'),
+      l('2026-12-02 (ended with 1.0.0)', '2026-12-02 (terminou com a 1.0.0)'),
+      l('Nowhere: move to 1.x.', 'Em lugar nenhum: passe para a 1.x.'),
+    ],
+    [
+      l('<strong>Core 1.x</strong> (current)', '<strong>Core 1.x</strong> (atual)'),
+      '2026-12-02',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 1.x minor. The window of a minor ends when the next one is released.', 'O minor 1.x mais recente. A janela de um minor termina quando o seguinte é lançado.'),
+    ],
+    [
+      l('Core 2.x', 'Core 2.x'),
+      l('No date set', 'Sem data definida'),
+      '-',
+      l('Does not exist yet.', 'Ainda não existe.'),
+    ],
+    [
+      '<code>@tupik/pages</code> 0.x',
+      '2026-12-06',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      'Tupik UI 0.x',
+      '2026-12-06',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      '<code>@tupik/ui-native</code> 0.x',
+      '2026-12-22',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      '<code>@tupik/postgres</code> 0.x',
+      '2026-12-23',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      '<code>@tupik/redis</code> 0.x',
+      '2026-12-24',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+  ]),
+  note(
+    'There is no LTS line: no older minor gets fixes on its own. How long 1.x gets fixes after a 2.0.0 is not decided; this table gets the date when it is.',
+    'Não há linha LTS: nenhum minor antigo recebe correções à parte. Por quanto tempo a 1.x recebe correções depois de uma 2.0.0 ainda não foi decidido; esta tabela recebe a data quando for.',
+  ),
+);
+
 const zeroX = section(
   l('Packages still on 0.x', 'Pacotes ainda na 0.x'),
   p(
@@ -189,7 +259,7 @@ const releases = section(
 );
 
 /** Seções da página de suporte, na ordem da página. */
-const sections: readonly GuideSection[] = [core, zeroX, runtimes, parity, releases];
+const sections: readonly GuideSection[] = [core, windows, zeroX, runtimes, parity, releases];
 
 export const supportGuide: ContentGuide = {
   slug: 'support',

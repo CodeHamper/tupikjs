@@ -189,12 +189,15 @@ const app = createApp()
   .use(rateLimit({ windowMs: 60_000, limit: 100, keyGenerator: getClientIp }));`,
     options: [
       opt('trust', "'cloudflare' | 'proxy'", 'Required. Which layer sets the IP header.', 'Obrigatório. Qual camada define o header de IP.'),
-      opt('trustedHops', 'number', "1, only with trust: 'proxy'. Proxies you control in front of the app.", "1, só com trust: 'proxy'. Proxies que você controla na frente do app."),
+      opt('trustedHops', 'number', "1, only with trust: 'proxy'. The exact number of proxies you control, on every path to the app.", "1, só com trust: 'proxy'. O número exato de proxies que você controla, em todo caminho até o app."),
     ],
     shape: "interface ClientIpOptions { trust: 'cloudflare' | 'proxy'; trustedHops? }",
     errors: [
       l('A missing or unknown <code>trust</code>, or <code>trustedHops</code> that is not an integer ≥ 1 with <code>proxy</code>, throws at creation.', 'Um <code>trust</code> ausente ou desconhecido, ou um <code>trustedHops</code> que não seja inteiro ≥ 1 com <code>proxy</code>, faz a criação lançar um erro.'),
-      l('No trusted header: <code>getClientIp(ctx)</code> is <code>undefined</code>. It never falls back to another header.', 'Sem header confiável: <code>getClientIp(ctx)</code> é <code>undefined</code>. Nunca cai para outro header.'),
+      l(
+        'No trusted header, fewer <code>x-forwarded-for</code> entries than <code>trustedHops</code>, or an entry that is not an IP address: <code>getClientIp(ctx)</code> is <code>undefined</code>. It never falls back to another entry or header. A port or an IPv6 zone after the address is dropped, and an IPv4-mapped address gives its IPv4.',
+        'Sem header confiável, com menos entradas em <code>x-forwarded-for</code> do que <code>trustedHops</code>, ou com uma entrada que não é um endereço IP: <code>getClientIp(ctx)</code> é <code>undefined</code>. Nunca cai para outra entrada nem outro header. Uma porta ou zona IPv6 depois do endereço é descartada, e um endereço IPv4 mapeado em IPv6 vira o IPv4.',
+      ),
     ],
     whenNot: l(
       "If the app is reachable without your proxy or Cloudflare, any client can forge these headers: lock the origin first. The IP is personal data; it never identifies a user alone.",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clientIp, getClientIp, ipAllow, rateLimit } from '../index.js';
+import { clientIp, getClientIp, ipAllow, rateLimit, resolveClientIp } from '../index.js';
+import type { ClientIpOptions } from '../index.js';
 import { harness, request } from './helpers.js';
 import { createApp, createModule } from '@tupik/core';
 
@@ -41,6 +42,99 @@ describe('clientIp', () => {
     const init = { headers: { 'cf-connecting-ip': '203.0.113.9' } };
     expect((await app.fetch(request('/', init))).status).toBe(200);
     expect((await app.fetch(request('/', init))).status).toBe(429);
+  });
+});
+
+describe('clientIp against forged headers', () => {
+  const resolve = (headers: Record<string, string> | [string, string][], options: ClientIpOptions): string | undefined =>
+    resolveClientIp(new Headers(headers), options);
+
+  it('reads the entry of the outermost trusted proxy, whatever the client put before it', () => {
+    const forged = ['', '1.1.1.1', '1.1.1.1, 2.2.2.2', 'unknown', ',,,', '127.0.0.1, ::1', 'a'.repeat(4000)];
+    for (const sent of forged) {
+      const prefix = sent === '' ? '' : sent + ', ';
+      expect(resolve({ 'x-forwarded-for': prefix + '203.0.113.7' }, { trust: 'proxy' }), sent).toBe('203.0.113.7');
+      expect(resolve({ 'x-forwarded-for': prefix + '203.0.113.7, 10.0.0.1' }, { trust: 'proxy', trustedHops: 2 }), sent).toBe('203.0.113.7');
+      expect(resolve({ 'x-forwarded-for': prefix + '203.0.113.7,10.0.0.1 ,10.0.0.2' }, { trust: 'proxy', trustedHops: 3 }), sent).toBe('203.0.113.7');
+    }
+    // Two headers, the forged one first: `Headers` joins them in order.
+    expect(resolve([['x-forwarded-for', '1.1.1.1'], ['x-forwarded-for', '203.0.113.7']], { trust: 'proxy' })).toBe('203.0.113.7');
+  });
+
+  it('gives no IP when the header has fewer entries than trusted hops', () => {
+    expect(resolve({ 'x-forwarded-for': '1.1.1.1' }, { trust: 'proxy', trustedHops: 2 })).toBeUndefined();
+    expect(resolve({ 'x-forwarded-for': '1.1.1.1, 2.2.2.2' }, { trust: 'proxy', trustedHops: Number.MAX_SAFE_INTEGER })).toBeUndefined();
+    expect(resolve({ 'x-forwarded-for': '' }, { trust: 'proxy' })).toBeUndefined();
+  });
+
+  it('never reads a header the trust model does not name', () => {
+    const others = { 'x-real-ip': '7.7.7.7', forwarded: 'for=7.7.7.7', 'true-client-ip': '7.7.7.7', 'x-client-ip': '7.7.7.7' };
+    expect(resolve({ ...others, 'cf-connecting-ip': '7.7.7.7' }, { trust: 'proxy' })).toBeUndefined();
+    expect(resolve({ ...others, 'x-forwarded-for': '7.7.7.7' }, { trust: 'cloudflare' })).toBeUndefined();
+    expect(resolve({ ...others, 'x-forwarded-for': '203.0.113.7' }, { trust: 'proxy' })).toBe('203.0.113.7');
+  });
+
+  it('gives no IP for an entry that is not one, without looking at the next entry', () => {
+    for (const entry of ['unknown', '_hidden', 'example.com', '999.1.1.1', '1.2.3', '1.2.3.4.5', '1.2.3.4:', '1.2.3.4:x', '[::1', '::1]', '[1.2.3.4.5]:1', '<script>', '1.2.3.4 5.6.7.8']) {
+      expect(resolve({ 'x-forwarded-for': '1.1.1.1, ' + entry }, { trust: 'proxy' }), entry).toBeUndefined();
+      expect(resolve({ 'cf-connecting-ip': entry }, { trust: 'cloudflare' }), entry).toBeUndefined();
+    }
+  });
+
+  it('drops the port some proxies add, so that a new connection is not a new client', async () => {
+    const cases = { '203.0.113.7:51234': '203.0.113.7', '[2001:db8::1]:443': '2001:db8::1', '[2001:db8::1]': '2001:db8::1', '2001:db8::1': '2001:db8::1' };
+    for (const [entry, address] of Object.entries(cases)) {
+      expect(resolve({ 'x-forwarded-for': entry }, { trust: 'proxy' })).toBe(address);
+    }
+    const { app } = harness(rateLimit({ windowMs: 1000, limit: 1, trust: 'proxy' }));
+    const from = (port: number) => app.fetch(request('/', { headers: { 'x-forwarded-for': '203.0.113.7:' + port } }));
+    expect((await from(50001)).status).toBe(200);
+    expect((await from(50002)).status).toBe(429);
+  });
+
+  it('gives one client one key: the IPv4 of a mapped address, and no IPv6 zone', async () => {
+    const cases = {
+      '::ffff:198.51.100.1': '198.51.100.1', '::FFFF:c633:6401': '198.51.100.1', '[::ffff:198.51.100.1]:443': '198.51.100.1',
+      'fe80::1%eth0': 'fe80::1', '[fe80::1%eth0]:443': 'fe80::1', '::1%<script>alert(1)</script>': '::1', '::ffff:198.51.100.1%1': '198.51.100.1',
+    };
+    for (const [entry, address] of Object.entries(cases)) {
+      expect(resolve({ 'x-forwarded-for': entry }, { trust: 'proxy' }), entry).toBe(address);
+    }
+    const { app } = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy' }));
+    const from = (entry: string) => app.fetch(request('/', { headers: { 'x-forwarded-for': entry } }));
+    expect((await from('::ffff:198.51.100.1')).status).toBe(200);
+    expect((await from('198.51.100.1')).status).toBe(429);
+  });
+
+  it('does not count an entry that is not an IP by default, and refuses it with onMissingKey: reject', async () => {
+    const send = (app: { fetch(request: Request): Promise<Response> }) => app.fetch(request('/', { headers: { 'x-forwarded-for': 'unknown' } }));
+    const allowed = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy' }));
+    expect([(await send(allowed.app)).status, (await send(allowed.app)).status]).toEqual([200, 200]);
+    const rejected = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy', onMissingKey: 'reject' }));
+    expect((await send(rejected.app)).status).toBe(400);
+  });
+
+  it('refuses every trustedHops that is not an integer >= 1, in clientIp and in rateLimit', () => {
+    for (const value of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1', '2', true, null, [1], () => 1]) {
+      const trustedHops = value as number;
+      expect(() => clientIp({ trust: 'proxy', trustedHops }), String(value)).toThrow(/clientIp: trustedHops must be an integer >= 1/);
+      expect(() => rateLimit({ windowMs: 1, limit: 1, trust: 'proxy', trustedHops }), String(value)).toThrow(/rateLimit: trustedHops must be an integer >= 1/);
+    }
+    for (const trust of [true, 1, '', 'Proxy', 'loopback', null]) {
+      expect(() => clientIp({ trust: trust as unknown as 'proxy' }), String(trust)).toThrow(/trust must be/);
+    }
+  });
+
+  it('keeps a request without an IP out of an allowlist, and out of a limiter set to reject', async () => {
+    const module = createModule('', { access: 'public' })
+      .use(clientIp({ trust: 'proxy', trustedHops: 2 }))
+      .use(ipAllow({ allow: ['0.0.0.0/0', '::/0'] }))
+      .get('/', { handler: () => ({}) });
+    const app = createApp().register(module);
+    // It skipped the outer proxy, so its only entry is the one the client could choose.
+    expect((await app.fetch(request('/', { headers: { 'x-forwarded-for': '10.0.0.1', 'x-real-ip': '10.0.0.1' } }))).status).toBe(403);
+    const limited = harness(rateLimit({ windowMs: 1000, limit: 1, trust: 'proxy', trustedHops: 2, onMissingKey: 'reject' }));
+    expect((await limited.app.fetch(request('/', { headers: { 'x-forwarded-for': '10.0.0.1' } }))).status).toBe(400);
   });
 });
 
