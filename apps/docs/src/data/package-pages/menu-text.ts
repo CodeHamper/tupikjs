@@ -12,6 +12,7 @@ export const menuTexts: Readonly<Record<string, Localized>> = {
   '@tupik/client': l('Typed RPC client, SSE and WebSocket', 'Cliente RPC tipado, SSE e WebSocket'),
   '@tupik/middleware': l('29 middlewares, from CORS to JWT', '29 middlewares, do CORS ao JWT'),
   '@tupik/postgres': l('Shared stores in PostgreSQL', 'Stores compartilhados em PostgreSQL'),
+  '@tupik/redis': l('Shared rate limits in Redis', 'Rate limit compartilhado no Redis'),
   '@tupik/openapi': l('OpenAPI 3.1 from your routes', 'OpenAPI 3.1 a partir das rotas'),
   '@tupik/mcp': l('Your routes as MCP tools', 'Suas rotas como ferramentas MCP'),
   '@tupik/env': l('Typed environment, secrets kept out', 'Ambiente tipado, segredos fora dos logs'),

@@ -337,7 +337,7 @@ const payments = createModule('/payments')
   }))
   .post('/', { access: 'authenticated', handler: (ctx) => charge(ctx.body) });`,
     options: [
-      opt('store', 'TtlStore', 'Required. MemoryTtlStore, D1TtlStore and PgTtlStore of @tupik/postgres are atomic; KVTtlStore can race.', 'Obrigatório. MemoryTtlStore, D1TtlStore e o PgTtlStore do @tupik/postgres são atômicos; KVTtlStore pode sofrer condição de corrida.'),
+      opt('store', 'TtlStore', 'Required. MemoryTtlStore, D1TtlStore, PgTtlStore of @tupik/postgres and RedisTtlStore of @tupik/redis are atomic; KVTtlStore can race. Redis can lose a key: not for payments.', 'Obrigatório. MemoryTtlStore, D1TtlStore, o PgTtlStore do @tupik/postgres e o RedisTtlStore do @tupik/redis são atômicos; KVTtlStore pode sofrer condição de corrida. O Redis pode perder uma chave: não use para pagamento.'),
       opt('principal', '(ctx) => Awaitable<string | undefined>', 'Absent. Keys of different callers never collide. May be async.', 'Ausente. Chaves de chamadores diferentes nunca colidem. Pode ser async.'),
       opt('ttlMs', 'number', '24 h.', '24 h.'),
       opt('pendingTtlMs', 'number', 'ttlMs. How long an unfinished attempt holds its key; keep it above the longest run of the handler.', 'ttlMs. Por quanto tempo uma tentativa inacabada segura a chave; deixe-o acima da execução mais longa do handler.'),

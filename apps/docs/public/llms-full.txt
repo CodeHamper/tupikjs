@@ -518,9 +518,9 @@ export const app = createApp({
 
 | Middleware | Safe use | Never |
 | --- | --- | --- |
-| `rateLimit({ windowMs, limit, trust \| keyGenerator, store? })` | `trust: 'cloudflare'` on Workers, `'proxy'` behind a proxy you run; `keyGenerator: getClientIp` with `clientIp()`, or per user `async (ctx) => (await ctx.getPrincipal())?.id`; on Workers a shared store (`DurableObjectRateLimitStore`, `CloudflareRateLimitStore`) | trust `x-forwarded-for` without a proxy; rely on `MemoryStore` across isolates |
+| `rateLimit({ windowMs, limit, trust \| keyGenerator, store? })` | `trust: 'cloudflare'` on Workers, `'proxy'` behind a proxy you run; `keyGenerator: getClientIp` with `clientIp()`, or per user `async (ctx) => (await ctx.getPrincipal())?.id`; a shared store with several instances (`DurableObjectRateLimitStore` or `CloudflareRateLimitStore` on Workers, `RedisRateLimitStore` of `@tupik/redis` or `PgRateLimitStore` of `@tupik/postgres` elsewhere) | trust `x-forwarded-for` without a proxy; rely on `MemoryStore` across isolates |
 | `clientIp({ trust, trustedHops? })`, `getClientIp(ctx)` | one trusted client IP for `logger`, `audit`, `captcha`, `ipAllow` | read `x-forwarded-for` yourself |
-| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore` in production (its `touch` is atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
+| `session({ store, idleTimeoutMs?, absoluteTimeoutMs? })` | `D1SessionStore`, or `PgSessionStore` of `@tupik/postgres`, in production (their writes are atomic; `KVSessionStore` cannot close the logout race); `create` after login, `rotate` after privilege change | store user data you do not need; put the session id in logs; a custom store that cannot do a conditional write (`touch`) under a logout race |
 | `csrf({ secret, session, origins })` | every cookie-authenticated app; register after `session` | skip it because the API "is JSON" |
 | `jwt({ secret, audience?, issuer? })`, `signJwt`, `verifyJwt` | secret of 32+ bytes from env; short `expiresInSec`; `kid` map for rotation | tokens without `exp`; secrets in code |
 | `apiKey({ prefix, lookup, scopes? })`, `generateApiKey`, `hashApiKey` | store only `hashApiKey(key)`; scopes per key | store or log the raw key |
@@ -530,7 +530,8 @@ export const app = createApp({
 | `bodyLimit({ maxBytes })`, `getRawBody(ctx)` | small limits on public routes | read unbounded bodies |
 | `timeout({ ms })`, `getSignal(ctx)` | pass `getSignal(ctx)` to `fetch` and database calls | long work without a signal |
 | `webhookSignature({ preset \| secret, header, store? })` | presets `github`, `stripe`, `asaas`; a `D1TtlStore` for dedup (a repeat that is still running gets 503 + `Retry-After`, which providers retry; a failed attempt is released) | parse the body before verifying; compare signatures with `===`; answer 200 to a repeat that is still running |
-| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id`; `principal: false` only when sharing keys between callers is deliberate | `KVTtlStore` when races matter (use `D1TtlStore`); no `principal` on an authenticated route (callers would replay each other's responses; the route is tagged `idempotency-without-principal` and warns once) |
+| `idempotency({ store, principal, required? })` | payments and other non-repeatable `POST`s; `principal: async (ctx) => (await ctx.getPrincipal())?.id`; `principal: false` only when sharing keys between callers is deliberate | `KVTtlStore` when races matter (use `D1TtlStore`, or `PgTtlStore` of `@tupik/postgres`); no `principal` on an authenticated route (callers would replay each other's responses; the route is tagged `idempotency-without-principal` and warns once) |
+| `onceInBatch(db, { key, fingerprint, ttlMs, result }, statements)` for D1, `onceInTransaction(tx, { key, fingerprint, ttlMs }, work)` of `@tupik/postgres` | an operation that is a write to that database and must happen once: the key commits with the data; user id in `key`, hash of the body in `fingerprint` | calling an external API inside the transaction; passing a pool as `tx`; adding `idempotency` to the same route |
 | `captcha({ secret, production: true })` | sign-up and public forms; fails closed | `allowMissingSecretInDev` in production |
 | `audit({ sink, principal?, params? })` | trail of who touched which record (LGPD/GDPR); never logs bodies | log bodies "for audit" |
 | `errorReporter({ dsn })` | Sentry-compatible, redacted before sending | send raw errors with request data |
@@ -2895,6 +2896,7 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `webhookSignature(options: WebhookSignatureOptions): MiddlewareHandler` | HMAC-SHA256 (hex/base64, `sha256=`, Stripe `t=,v1=`) or static token, constant time, timestamp window, delivery dedup (503 + `Retry-After` while the first attempt runs); presets `github`, `stripe`, `asaas` |
 | `idempotency(options: IdempotencyOptions): MiddlewareHandler` | `Idempotency-Key` replay (`header` names another header, `methods` the covered methods, default `POST` and `PATCH`); 422 on a different body or query string, 409 while running or, after a crash, until `pendingTtlMs`; `principal` may be async, `principal: false` shares keys on purpose |
 | `MemoryTtlStore`, `D1TtlStore`, `KVTtlStore` | TTL stores for dedup and idempotency (`add`, `setIf` and `deleteIf` are atomic in memory and D1; KV has no conditional write) |
+| `onceInBatch(db, { key, fingerprint, ttlMs, result, table?, now? }, statements)`, `IdempotencyKeyReusedError` | Commits a D1 batch once per key, the key included; see [An operation once, in one transaction](#an-operation-once-in-one-transaction) |
 | `captcha(options: CaptchaOptions): MiddlewareHandler` | Cloudflare Turnstile siteverify, fail closed; no secret throws unless `allowMissingSecretInDev` (never with `production: true`) |
 | `apiKey<TPrincipal>(options: ApiKeyOptions<TPrincipal>): ApiKeyMiddleware<TPrincipal>`, `generateApiKey`, `hashApiKey` | Prefixed keys, only SHA-256 looked up, scopes, constant-time check |
 | `audit(options: AuditOptions): MiddlewareHandler` | Access trail (principal, tenant, record ids, status, masked IP) to a sink; never the body |
@@ -2915,16 +2917,22 @@ one instance of the app, a memory store keeps one set of records in each: use a 
 
 | Need | One process | Node.js or Bun, several instances | Cloudflare Workers |
 | --- | --- | --- | --- |
-| Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore` | `D1TtlStore` |
+| An operation that must not run twice (a charge, an order) | `onceInTransaction` | `onceInTransaction` | `onceInBatch` |
+| Idempotency keys, webhook deliveries | `MemoryTtlStore` | `PgTtlStore`; `RedisTtlStore` when a repeat does no harm | `D1TtlStore` |
 | Sessions with immediate logout | `MemorySessionStore` | `PgSessionStore` | `D1SessionStore` |
-| Rate limit | `MemoryStore` | `PgRateLimitStore` | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
+| Rate limit | `MemoryStore` | `RedisRateLimitStore`; `PgRateLimitStore` without Redis | `DurableObjectRateLimitStore` (exact), `CloudflareRateLimitStore` (per location) |
 
-- The `Pg*` stores are in [`@tupik/postgres`](../postgres), which also works on Workers through Hyperdrive.
+- The `Pg*` stores and `onceInTransaction` are in [`@tupik/postgres`](../postgres), which also works on Workers through
+  Hyperdrive. The `Redis*` stores are in [`@tupik/redis`](../redis).
+- PostgreSQL keeps what it committed, but each rate-limited request is a write to your database. Redis is cheaper there
+  and removes expired keys itself, but an eviction, a restart without persistence or a failover can lose a key: do not
+  keep the idempotency keys of payments in it. It has no session store.
 - Memory is lost on a restart: an idempotency key too. For payments use D1 or PostgreSQL even with one process.
 - `KVTtlStore` and `KVSessionStore` are eventually consistent and cannot compare and write in one step: two racing
   requests may both run, and a logout can take about a minute to reach every location. Do not use them for payments.
 - There is no D1 store for rate limits: each request would be a billed write to a database that runs one query at a time.
-- No store makes your handler and its key one transaction. Keep a unique constraint in your database as well.
+- No store makes your handler and its key one transaction. `onceInTransaction` (PostgreSQL) and `onceInBatch` (D1) do,
+  for an operation that is a write to that database.
 
 **D1.** `schema()` returns the SQL for a migration. `D1TtlStore.schema(table, { compact: true })` returns a table that
 costs half the writes, 3 rows per idempotent request (claim, response, purge) instead of 6. Use it when the stored
@@ -2943,6 +2951,39 @@ handler again: move at a quiet time, or start using the new table for one route 
 Expired rows are never read, but they stay until `purgeExpired(context?, { batch })` runs. It deletes 1000 rows per
 statement until none is left; call it from a Cron Trigger with `purgeExpired({ env })`.
 
+### An operation once, in one transaction
+
+`idempotency` with `D1TtlStore` writes the key, runs the handler and writes the response: a crash in between leaves the key
+pending. When the operation is a set of D1 writes, `onceInBatch` commits the key and the writes together, in one
+`batch()`:
+
+```ts
+import { onceInBatch } from '@tupik/middleware';
+import type { D1BatchDatabaseLike } from '@tupik/middleware';
+
+export async function pay(db: D1BatchDatabaseLike, userId: string, key: string, body: { cents: number; hash: string }) {
+  const id = crypto.randomUUID(); // made here: the result is stored before the statements run
+  return onceInBatch(db, { key: `pay:${userId}:${key}`, fingerprint: body.hash, ttlMs: 24 * 60 * 60_000, result: { id } }, [
+    db.prepare('INSERT INTO charges (id, user_id, cents) VALUES (?1, ?2, ?3)').bind(id, userId, body.cents),
+    db.prepare('UPDATE accounts SET balance = balance - ?1 WHERE user_id = ?2').bind(body.cents, userId),
+  ]); // { replayed: false, result }, then { replayed: true, result } for each repeat
+}
+```
+
+- **A statement that changes no row does not undo the batch.** Above, a user without an account is charged and nothing is
+  debited. Put what must hold in the tables: `CHECK (balance >= 0)`, `UNIQUE`, a foreign key. Those errors undo the
+  whole batch and leave the key free.
+- The statements are fixed before the batch runs: a write cannot depend on a read made inside it.
+- The same key with another `fingerprint` throws `IdempotencyKeyReusedError` (`code: 'IDEMPOTENCY_KEY_REUSED'`).
+- After an error without an answer (a timeout, a lost connection), call it again with the same key: it replays when the
+  batch was committed and runs when it was not.
+- Put the user and the operation in `key`. `result` is stored as JSON.
+- Pass the binding itself, not a session of `withSession()` that may read from a replica.
+- The keys go to a table of `D1TtlStore` (`table`, default `tupik_kv`), apart from the entries of the store, and its
+  `purgeExpired()` removes them. Do not put `idempotency` on the same route.
+
+A call to a payment provider is not a D1 write, and no batch undoes it: pass the key on to the provider.
+
 ### Store contracts
 
 A custom store implements the methods below (a sketch of the signatures, not a program):
@@ -2955,6 +2996,7 @@ SessionStore
   deleteByUser(userId, ctx?)        how many sessions were removed (the revocation index)
   touch?(key, record, ctx?)         optional; replace a live record, never create one
   extend?(key, expiresAt, ctx?)     optional; move the expiry of a live record, nothing else
+  rotate?(key, newKey, ctx?)        optional; move a live record to newKey in one step and return it
 
 TtlStore
   get(key, ctx?)                    live value, or undefined
@@ -2979,14 +3021,21 @@ there was one; `get` answers the new `expiresAt` afterwards. The sliding renewal
 does not undo an `update()` that another request made meanwhile. In a store without it the middleware reads the current
 record and writes it back with the new expiry: an `update()` between those two calls is lost.
 
-Where `touch` and `extend` are implemented:
+**`rotate` (optional).** It moves the live record of `key` to `newKey` as it is in the store and returns it, or returns
+`undefined` when there is none. It must be one atomic step; otherwise leave it out. `rotate()` of the session uses it: an
+`update()` of another request moves along or is refused (its handle has no session after that), a `revokeAll()` at the
+same time leaves no session, and of two rotations one wins. Without it the middleware copies the record and deletes the
+old one, and a write that lands between those calls is lost.
+
+Where `touch`, `extend` and `rotate` are implemented:
 
 - `MemorySessionStore`, `D1SessionStore` and `PgSessionStore` (one conditional `UPDATE ... WHERE` each): atomic.
 - `KVSessionStore`: not atomic. KV has no compare-and-set, and a delete can take about a minute to be seen in every
   location. A request that started before a logout can still write the session back. The window is one KV round trip
   per write, not the whole request. Use `D1SessionStore` when a logout must always win.
-- `rotate()` copies the record to a new key, which takes several calls: an `update()` or a logout that lands during the
-  rotation can still be lost in any store.
+  It has no `rotate`.
+- After a rotation the old id is dead, in any store: an `update()` or a `destroy()` from a request that still carries it
+  does nothing to the new session. `revokeAll()` and `revokeUser()` go by user, so they reach it.
 - Two `update()` calls at once: the last one wins. `update()` replaces the data, it does not merge it.
 
 ### Webhook deliveries and idempotency keys
@@ -3099,7 +3148,7 @@ const auth = createModule('/auth').use(loginLimit).post('/login', { access: 'pub
 ```
 
 Behind Cloudflare alone, use `trust: 'cloudflare'` instead. A `MemoryStore` counts per process: with several instances
-or on Workers use a shared store (`PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
+or on Workers use a shared store (`RedisRateLimitStore` of `@tupik/redis`, `PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
 `CloudflareRateLimitStore`).
 
 ### Numeric options
@@ -5609,7 +5658,8 @@ MIT
 # @tupik/postgres
 
 PostgreSQL stores for the middlewares of **Tupik**: idempotency keys and webhook deliveries, sessions and rate limits
-that every instance of the app shares. You bring the driver and create the tables; the package has no runtime
+that every instance of the app shares, plus `onceInTransaction`, which commits an idempotency key together with your data.
+You bring the driver and create the tables; the package has no runtime
 dependencies and never opens a connection.
 
 The version is `0.x`: a minor may change the API.
@@ -5683,6 +5733,64 @@ import postgres from 'postgres';
 const store = new PgTtlStore({ client: fromPostgresJs(postgres(process.env.DATABASE_URL!)) });
 ```
 
+## Run an operation once, in your transaction
+
+`idempotency` stores the key in one transaction and your handler writes in another. If the process dies between the two,
+nobody knows whether the operation happened. `onceInTransaction` puts both in one: the key, the result and your writes
+are committed together, or none of them is.
+
+```ts
+import { onceInTransaction } from '@tupik/postgres';
+import type { Pool } from 'pg';
+
+export async function createOrder(pool: Pool, userId: string, key: string, order: { sku: string; hash: string }) {
+  const tx = await pool.connect(); // one connection for the whole transaction, not the pool
+  let broken: unknown;
+  try {
+    await tx.query("BEGIN; SET LOCAL lock_timeout = '3s'; SET LOCAL statement_timeout = '5s'");
+    const outcome = await onceInTransaction(
+      tx,
+      { key: `orders:${userId}:${key}`, fingerprint: order.hash, ttlMs: 24 * 60 * 60_000 },
+      async () => {
+        const { rows } = await tx.query('INSERT INTO orders (user_id, sku) VALUES ($1, $2) RETURNING id', [userId, order.sku]);
+        return { id: rows[0].id as string };
+      },
+    );
+    await tx.query('COMMIT');
+    return outcome; // { replayed: false, result }, then { replayed: true, result } for each repeat
+  } catch (error) {
+    await tx.query('ROLLBACK').catch((failure) => (broken = failure));
+    throw error;
+  } finally {
+    tx.release(broken !== undefined); // a connection that cannot roll back is closed
+  }
+}
+```
+
+With `postgres` or Bun `SQL`, `sql.begin` opens the transaction and rolls back on a throw:
+`sql.begin((tx) => onceInTransaction(fromPostgresJs(tx), options, work))`. With PGlite, `db.transaction((tx) => ...)`.
+
+- **Every write goes through `tx`.** A query sent to the pool inside `work` is outside the transaction.
+- **No external calls in `work`.** A rollback does not undo a request to a payment gateway or an e-mail, and the
+  transaction stays open while it runs. Write the intent in the transaction, call the provider after `COMMIT` with the
+  same key as its idempotency key, and store the outcome.
+- **A throw frees the key.** Roll back and the next attempt runs `work` again. After a lost connection, or no answer to
+  `COMMIT`, call again with the same key: it replays when the first attempt was committed and runs when it was not.
+- **Concurrent calls with one key wait** for the first transaction to end, and then replay its result or, after a
+  rollback, run. `lock_timeout` limits that wait (SQLSTATE `55P03`; answer `409` and let the client retry) and
+  `statement_timeout` limits each statement. Set `idle_in_transaction_session_timeout` on the role too: a process that
+  hangs in `work` holds the key. A replay holds the key until its own transaction ends.
+- **Another request with the same key** throws `IdempotencyKeyReusedError` (`code: 'IDEMPOTENCY_KEY_REUSED'`; the
+  `idempotency` middleware answers `422` there). `fingerprint` tells requests apart: use a hash of the body.
+- **The key is yours to scope.** Put the user and the operation in it, or one user can read the result of another.
+- `result` is stored as JSON: a replay gets a `Date` back as text. It is kept for `ttlMs` after `work` ends.
+- Outside a transaction (a pool, or no `BEGIN`) it throws before writing anything.
+- One key per transaction. Two, taken in a different order by two transactions, can deadlock.
+- Under `REPEATABLE READ` or `SERIALIZABLE` a race is a serialization error (`40001`): run the transaction again.
+
+The keys go to a table of `PgTtlStore` (`table`, default `tupik_kv`), next to the entries of the store and apart from
+them. `purgeExpired()` of that store removes both. Do not put `idempotency` on the same route: one of them is enough.
+
 ## Cloudflare Workers with Hyperdrive
 
 A connection cannot outlive the request that opened it, so the client comes from a function. `perRequest` runs it once
@@ -5730,7 +5838,7 @@ expiry follows the clock of the database, the same one for every instance.
 | Store | For | Guarantee |
 | --- | --- | --- |
 | `PgTtlStore` | `idempotency`, `webhookSignature` | One of any number of concurrent requests takes an absent or expired key; an attempt finishes only its own entry |
-| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session |
+| `PgSessionStore` | `session` | Revocation is immediate; a renewal changes only the expiry; no write brings back a deleted session; a rotation is one step |
 | `PgRateLimitStore` | `rateLimit` | Every hit counts, one fixed window per key |
 
 The table of `PgRateLimitStore` is `UNLOGGED`: a busy key is much faster, and the counters start again after a crash of
@@ -5738,11 +5846,13 @@ the server or a failover. Do not make the other two unlogged: a lost idempotency
 
 ## Limits
 
-- **The key and your data are separate transactions.** If the process dies between the commit of your handler and the
-  write of the response, retries answer `409` until `pendingTtlMs`, and one after that runs the handler again. For
-  payments, also put a unique constraint on the operation or pass the key to the provider.
+- **With `idempotency`, the key and your data are separate transactions.** If the process dies between the commit of
+  your handler and the write of the response, retries answer `409` until `pendingTtlMs`, and one after that runs the
+  handler again. When the operation is a write to this database, use `onceInTransaction`. When it is a call to a provider,
+  pass the key on to it.
 - **Rate limiting writes to the database for each request.** Under a flood the writes to one key queue up in the pool.
   Keep a limit at the edge or the proxy as well, and use the pool of the limiter for nothing else if it is busy.
+  `RedisRateLimitStore` of [`@tupik/redis`](../redis) keeps that load off the database.
 - **Sessions carry the clock of the app.** `expiresAt` is computed by the app and compared with the clock of the
   database: keep both in sync (NTP). The same goes for the `ratelimit-reset` header.
 - **Isolation.** The statements expect `READ COMMITTED`, the default. A role with `default_transaction_isolation` set to
@@ -5759,7 +5869,9 @@ the client you create.
 
 The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `sessionStoreContract`,
 `rateLimitStoreContract`) run in CI on PGlite and on PostgreSQL 15 and 19 with `pg`, `postgres` and the SQL client of
-Bun, with races over 20 connections. Hyperdrive was tried with its local emulation only. Neon, Supabase, PgBouncer and a
+Bun, with races over 20 connections. `onceInTransaction` runs on the same drivers and versions: 40 concurrent calls with
+one key, and 100 operations sent by 5 clients each with errors, killed connections and lost answers of `COMMIT`, which
+leave exactly 100 effects. Hyperdrive was tried with its local emulation only. Neon, Supabase, PgBouncer and a
 deployed Hyperdrive were not tried; the driver of Neon has a `Pool` with the interface of `pg`.
 
 ## API
@@ -5767,15 +5879,178 @@ deployed Hyperdrive were not tried; the driver of Neon has a `Pool` with the int
 | Export | Description |
 | --- | --- |
 | `new PgTtlStore({ client, table?, now? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
-| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `deleteByUser`, `touch`, `extend` |
+| `new PgSessionStore({ client, table?, now? })` | `SessionStore`: `get`, `set`, `delete`, `deleteByUser`, `touch`, `extend`, `rotate` |
 | `new PgRateLimitStore({ client, table?, now? })` | `RateLimitStore`: `get`, `increment` |
 | `Store.schema(table?)` | Static, on each store: the SQL that creates its table |
 | `store.purgeExpired(context?, { batch? })` | On each store: deletes expired rows, answers how many |
+| `onceInTransaction(tx, { key, fingerprint, ttlMs, table? }, work)` | Runs `work` once per key in the open transaction of `tx`; answers `{ replayed, result }` |
+| `IdempotencyKeyReusedError` | Thrown for a key that was used with another fingerprint |
 | `perRequest(create)` | A client source that calls `create(env)` once per request |
 | `fromPostgresJs(sql)` | A client over `postgres` or Bun `SQL` |
-| `PgQueryable`, `PgSource`, `PgStoreOptions`, `PgPurgeOptions`, `UnsafeSql` | Types |
+| `PgQueryable`, `PgSource`, `PgStoreOptions`, `PgPurgeOptions`, `PgOnceOptions`, `PgOnceResult`, `UnsafeSql` | Types |
 
 `now` replaces the clock of the database, for tests.
+
+## License
+
+MIT
+
+---
+
+<!-- source: packages/redis/README.md -->
+
+# @tupik/redis
+
+Redis stores for the middlewares of **Tupik**: rate limits, webhook deliveries and idempotency keys that every instance
+of the app shares. You bring the client; the package has no runtime dependencies and never opens a connection.
+
+The version is `0.x`: a minor may change the API.
+
+## Install
+
+```bash
+npm install @tupik/redis @tupik/middleware ioredis
+```
+
+`ioredis` is one option. Any client below works:
+
+| Client | How to pass it |
+| --- | --- |
+| `ioredis` | `fromIoredis(redis)` |
+| `redis` (node-redis), connected | `fromNodeRedis(client)` |
+| Bun `RedisClient` | `{ command: ([name, ...args]) => redis.send(name, args) }` |
+| Another client | an object with `command(args: string[])` that resolves to the reply, `args[0]` being the name of the command |
+
+## Rate limit
+
+```ts
+import { createApp, createModule } from '@tupik/core';
+import { clientIp, getClientIp, rateLimit } from '@tupik/middleware';
+import { fromIoredis, RedisRateLimitStore } from '@tupik/redis';
+import { Redis } from 'ioredis';
+
+const redis = new Redis(process.env.REDIS_URL!, { commandTimeout: 500, maxRetriesPerRequest: 1 });
+redis.on('error', (error) => console.error('Redis connection failed:', error.message));
+
+const api = createModule('/api')
+  .use(clientIp({ trust: 'proxy' }))
+  .use(rateLimit({ windowMs: 60_000, limit: 100, keyGenerator: getClientIp, store: new RedisRateLimitStore({ client: fromIoredis(redis) }) }))
+  .get('/ping', { access: 'public', handler: () => ({ pong: true }) });
+
+export const app = createApp().register(api);
+```
+
+With `redis`:
+
+```ts
+import { fromNodeRedis, RedisRateLimitStore } from '@tupik/redis';
+import { createClient } from 'redis';
+
+const client = createClient({ url: process.env.REDIS_URL!, disableOfflineQueue: true });
+client.on('error', (error) => console.error('Redis connection failed:', error.message));
+await client.connect();
+
+const store = new RedisRateLimitStore({ client: fromNodeRedis(client) });
+```
+
+**When Redis is down**, the store throws and the request answers `500`: the limiter does not let requests through
+uncounted. The options above make that quick. Without them both clients keep commands in a queue while they reconnect,
+and the requests wait with them.
+
+## Webhook deliveries and idempotency keys
+
+```ts
+import { webhookSignature } from '@tupik/middleware';
+import { fromIoredis, RedisTtlStore } from '@tupik/redis';
+
+const store = new RedisTtlStore({ client: fromIoredis(redis) });
+const github = webhookSignature({ preset: 'github', secret: process.env.GITHUB_WEBHOOK_SECRET!, store });
+```
+
+The same store works in `idempotency({ store, principal })`, but Redis can forget a key before its time:
+
+- **Eviction.** With a `maxmemory-policy` other than `noeviction`, a full server drops keys. Give these keys a server (not
+  just a database number) with `noeviction`, apart from a cache.
+- **Restart.** Without persistence the keys are gone. With `appendfsync everysec` the last second can be.
+- **Failover.** Replication is asynchronous: a replica that takes over may not have the last keys.
+
+After any of these, a repeat runs the handler again. That is acceptable for a rate limit and for a handler that can
+repeat. **For payments use PostgreSQL**: `PgTtlStore`, or `onceInTransaction`, which commits the key with your data
+(both in [`@tupik/postgres`](../postgres)).
+
+## One client per request
+
+`client` can be a function of the `env` of the request, for platforms that hand out bindings there. This one reaches
+Redis over HTTP, for a service that takes a command as a JSON array and answers `{ result }` or `{ error }`:
+
+```ts
+import { RedisRateLimitStore } from '@tupik/redis';
+
+interface Env {
+  REDIS_REST_URL: string;
+  REDIS_REST_TOKEN: string;
+}
+
+const store = new RedisRateLimitStore({
+  client: (env) => {
+    const { REDIS_REST_URL, REDIS_REST_TOKEN } = env as Env;
+    return {
+      command: async (args) => {
+        const response = await fetch(REDIS_REST_URL, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${REDIS_REST_TOKEN}` },
+          body: JSON.stringify(args),
+        });
+        const reply = (await response.json()) as { result?: unknown; error?: string };
+        if (reply.error !== undefined) throw new Error(`Redis: ${reply.error}`);
+        return reply.result;
+      },
+    };
+  },
+});
+```
+
+Such a service must run `EVAL`. On Workers, `DurableObjectRateLimitStore` and `D1TtlStore` of `@tupik/middleware` need no
+other service.
+
+## What each store does
+
+| Store | For | Keys | Guarantee |
+| --- | --- | --- | --- |
+| `RedisRateLimitStore` | `rateLimit` | a hash per key, `tupik:rl:` | Every hit counts, one fixed window per key, one round trip per hit |
+| `RedisTtlStore` | `webhookSignature`, `idempotency` | a string per key, `tupik:kv:` | One of any number of concurrent requests takes an absent key; an attempt finishes only its own entry |
+
+- Every key has an expiry, so there is nothing to clean up.
+- Each method is one command or one script (`EVAL`) on one key. The role of the app needs `GET`, `SET`, `DEL`, `HMGET`,
+  `HINCRBY`, `HGET`, `HSET`, `PEXPIREAT`, `TIME` and `EVAL`.
+- `prefix` replaces the start of the keys: `new RedisTtlStore({ client, prefix: 'shop:hooks:' })`. Two apps on one server
+  need different ones.
+- Expiry follows the clock of the server. The `ratelimit-reset` header compares it with the clock of the app: keep both
+  in sync (NTP).
+- A client that sends a command again after a lost connection (`ioredis` does by default) can count one hit twice.
+- Read from the primary: a replica may be behind.
+
+The stores log nothing and pass the errors of the client on. TLS, credentials and timeouts belong to the client you
+create.
+
+There is no session store here: revoking every session of a user takes several keys, which is not one atomic step in a
+cluster. Use `PgSessionStore` or `D1SessionStore`.
+
+## Tested with
+
+The contract suites of [`@tupik/testing`](../testing) (`ttlStoreContract`, `rateLimitStoreContract`) run in CI on Redis
+6.2 and 8 with `ioredis`, `redis` (protocols 2 and 3) and the Redis client of Bun, with races over 10 connections.
+Redis Cluster, Sentinel, Valkey and services over HTTP were not tried.
+
+## API
+
+| Export | Description |
+| --- | --- |
+| `new RedisRateLimitStore({ client, prefix? })` | `RateLimitStore`: `get`, `increment` |
+| `new RedisTtlStore({ client, prefix? })` | `TtlStore`: `get`, `add`, `set`, `delete`, `setIf`, `deleteIf` |
+| `fromIoredis(redis)` | A client over `ioredis` |
+| `fromNodeRedis(client)` | A client over `redis` |
+| `RedisCommands`, `RedisSource`, `RedisStoreOptions`, `IoredisLike`, `NodeRedisLike` | Types |
 
 ## License
 
@@ -5974,7 +6249,7 @@ await t.close();
 | `TestPrincipals` | `{ owner?, other?, anonymous? }`, each `{ headers?, cookies? }` |
 | `storageContract({ create, elapse?, ttlMs? })` | Cases a key/value storage with optional TTL must pass (`get`, `set`, `delete`, `clear`, optional `keys`: the `Storage` of `@tupik/infra`) |
 | `ttlStoreContract({ create, elapse?, ttlMs?, atomicAdd? })` | Cases a TTL store must pass (`get`, `add`, `set`, `delete`: the `TtlStore` of `@tupik/middleware`), including a single winner for concurrent `add` and, when the store has them, `setIf` and `deleteIf` |
-| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `touch` and `extend`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
+| `sessionStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a session store must pass (`get`, `set`, `delete`, `deleteByUser`, optional `touch`, `extend` and `rotate`: the `SessionStore` of `@tupik/middleware`), races between a renewal, an update and a logout included |
 | `rateLimitStoreContract({ create, elapse?, ttlMs?, atomic? })` | Cases a fixed-window counter must pass (`get`, `increment`: the `RateLimitStore` of `@tupik/middleware`), including concurrent hits |
 
 ### Page forms
@@ -6149,7 +6424,8 @@ for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), el
 - `sessionStoreContract`: the whole record comes back until its `expiresAt`; `deleteByUser` removes the sessions of that
   user only; `touch` and `extend` (when the store has them) never create a record, and `extend` changes nothing but the
   expiry. Next to a concurrent `touch` the data stays, and next to a concurrent delete the session stays deleted.
-  `atomic: false` leaves those two races out: there, a request that overlaps can undo a logout or an update.
+  `rotate` moves the record with its user and expiry; a concurrent `touch` moves along or is refused, and one of two
+  rotations wins. `atomic: false` leaves the races out: there, a request that overlaps can undo a logout or an update.
 - `rateLimitStoreContract`: hits count from 1, `get` does not count, the window does not move with later hits and a new
   one opens after it. Concurrent hits all count; `atomic: false` accepts a store that loses some.
 
@@ -8584,8 +8860,24 @@ retries safely with `Idempotency-Key`.
   `idempotency({ required: true })`: a retried key replays the first response, the same key with another body
   answers 422.
 
-Delivery ids and stored responses live in a `TtlStore`: `MemoryTtlStore` on one Node.js instance, `D1TtlStore` on
-Workers or with several instances.
+Delivery ids and stored responses live in a `TtlStore`. `src/server.ts` uses `MemoryTtlStore`: enough for one process,
+and lost on a restart. On Workers use `D1TtlStore`. With several Node.js instances, or to survive a restart, use
+PostgreSQL (`npm install @tupik/postgres pg`):
+
+```ts
+import { PgTtlStore } from '@tupik/postgres';
+import { Pool } from 'pg';
+
+// Once, in a migration: the SQL of PgTtlStore.schema(), which creates the table tupik_kv.
+const client = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5_000, statement_timeout: 5_000 });
+client.on('error', (error) => console.error('idle PostgreSQL connection failed:', error.message));
+
+const store = new PgTtlStore({ client }); // pass it to createWebhooksApp({ ..., store })
+setInterval(() => void store.purgeExpired().catch(() => console.error('purge failed')), 10 * 60_000).unref();
+```
+
+The refund here is a counter. A real one that writes to the same PostgreSQL can commit the key with its own rows through
+`onceInTransaction` of `@tupik/postgres`, in place of `idempotency`.
 
 ```bash
 GITHUB_WEBHOOK_SECRET=... STRIPE_WEBHOOK_SECRET=... MERCHANT_KEY_HASH=... pnpm start
