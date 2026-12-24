@@ -158,7 +158,14 @@ With the option on, from the moment the server closes (a signal, or your own `se
 - a new request, a WebSocket upgrade included, gets 503 in the error format of the app (code `HTTP_ERROR`, as
   `new HttpError('Service Unavailable', { status: 503 })` would). The app does not run, so the client or the load balancer can
   safely send it to another instance;
-- the requests in flight finish, and every answer that has not started yet carries `Connection: close`.
+- the requests in flight finish, and every answer that has not started yet carries `Connection: close`. A request
+  already waiting behind one of them on the same socket gets no answer: the client sees `Connection: close` and sends it
+  again. Behind a stream that had started, it gets the 503;
+- a `Connection` header set by the handler itself wins and is sent as it is. On a signal the socket still closes as soon as
+  it is idle; after a plain `server.close()`, `keepAliveTimeout` closes it.
+
+The 503 is sent without reading the body of the request. A client in the middle of a large upload can see a connection
+reset instead of the 503, and one that sent `Expect: 100-continue` still gets `100 Continue` first.
 
 It needs a server created by `serve`; `dispatch` does not know your server. In a cluster each worker applies it once the
 primary disconnects it.
@@ -170,12 +177,15 @@ primary disconnects it.
 | `headersTimeout` | `server.headersTimeout`: time to receive the headers | Node's (60 s) |
 | `requestTimeout` | `server.requestTimeout`: time to receive the whole request | Node's (300 s) |
 | `keepAliveTimeout` | `server.keepAliveTimeout`: idle time between two requests | Node's (5 s) |
-| `connectionTimeout` | `server.timeout`: time without any traffic, a request in flight included | `0` (off) |
+| `connectionTimeout` | `server.timeout`: time without any traffic, a request in flight included, but not between two requests | `0` (off) |
 | `maxRequestsPerSocket` | `server.maxRequestsPerSocket`: requests served on one socket | `0` (no limit) |
 
 - `connectionTimeout` destroys the socket without an answer, so keep it above your slowest handler and the longest silence
   of a stream (send SSE comments more often than that). An open WebSocket follows its own `idleTimeout` instead. It does
   not replace `headersTimeout` and `requestTimeout`, which stop a client that sends one byte at a time.
+- Between two requests of a keep-alive socket `keepAliveTimeout` applies instead of `connectionTimeout`, even when it is
+  longer: with `connectionTimeout: 1_000` and `keepAliveTimeout: 5_000`, an idle socket stays open for about 5 s after an
+  answer. Only with `keepAliveTimeout: 0` does `connectionTimeout` close it.
 - `maxRequestsPerSocket` answers the last request with `Connection: close`; Node answers a later one on that socket with an
   empty 503. It moves long-lived clients to new instances behind a load balancer.
 - Both must be integers `>= 0`; anything else throws a `RangeError` at startup.

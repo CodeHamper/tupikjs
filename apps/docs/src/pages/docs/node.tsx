@@ -162,8 +162,11 @@ export default defineFrameworkDocPage({
             A request can still arrive on a connection that was just opened, or behind a slow one on the same socket. By
             default it runs. With <code>return503OnClosing: true</code> it gets a 503 (code <code>HTTP_ERROR</code>) without
             running the app, so it can be sent to another instance, and the answers of the requests in flight
-            carry <code>Connection: close</code>. <code>connectionTimeout</code> also counts while a handler runs or a
-            stream is silent, so keep it above both; an open WebSocket follows its own <code>idleTimeout</code>.
+            carry <code>Connection: close</code>; a request already waiting behind one of them gets no answer, and the client
+            sends it again. <code>connectionTimeout</code> also counts while a handler runs or a
+            stream is silent, so keep it above both. Between two requests of a keep-alive
+            socket, <code>keepAliveTimeout</code> applies instead, unless it is 0; an open WebSocket follows its
+            own <code>idleTimeout</code>.
           </>
         }
         pt={
@@ -171,8 +174,10 @@ export default defineFrameworkDocPage({
             Uma requisição ainda pode chegar numa conexão recém-aberta, ou atrás de uma lenta no mesmo socket. Por
             padrão ela roda. Com <code>return503OnClosing: true</code>, ela recebe um 503 (código{' '}
             <code>HTTP_ERROR</code>) sem rodar o app, então pode ser enviada a outra instância, e as respostas das
-            requisições em andamento levam <code>Connection: close</code>. O <code>connectionTimeout</code> também conta
-            enquanto um handler roda ou um stream fica em silêncio, então deixe-o acima dos dois; um WebSocket aberto
+            requisições em andamento levam <code>Connection: close</code>; uma requisição já na fila atrás de uma delas fica sem
+            resposta, e o cliente a envia de novo. O <code>connectionTimeout</code> também conta
+            enquanto um handler roda ou um stream fica em silêncio, então deixe-o acima dos dois. Entre duas requisições
+            de um socket keep-alive, vale o <code>keepAliveTimeout</code>, a menos que ele seja 0; um WebSocket aberto
             segue o próprio <code>idleTimeout</code>.
           </>
         }

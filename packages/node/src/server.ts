@@ -62,8 +62,9 @@ export interface ServeOptions extends ClusterOptions {
   keepAliveTimeout?: number;
   /**
    * Time (ms) without any traffic before a socket is destroyed (`server.timeout`), a request in flight included: keep
-   * it above the slowest handler and the longest silence of a stream (SSE). An open WebSocket follows its own
-   * `idleTimeout` instead. An integer >= 0; `0` disables it. Default 0, as in Node.
+   * it above the slowest handler and the longest silence of a stream (SSE). While a keep-alive socket waits for its
+   * next request, `keepAliveTimeout` applies instead, unless it is 0. An open WebSocket follows its own `idleTimeout`.
+   * An integer >= 0; `0` disables it. Default 0, as in Node.
    */
   connectionTimeout?: number;
   /**
@@ -76,7 +77,8 @@ export interface ServeOptions extends ClusterOptions {
   /**
    * While the server closes (a drain on a signal, or `server.close()`), answer a request that arrives on an open
    * connection with 503 instead of running the app, and send `Connection: close` with the
-   * responses still in flight, so clients do not reuse a socket that is about to be closed. Default false: such a
+   * responses still in flight, so clients do not reuse a socket that is about to be closed. A request already waiting
+   * behind one of them gets no answer. A `Connection` header set by the handler is sent as it is. Default false: such a
    * request still runs.
    */
   return503OnClosing?: boolean;

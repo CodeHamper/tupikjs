@@ -82,6 +82,8 @@ async function client(port: number): Promise<Client> {
   };
 }
 
+const UPGRADE = 'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n';
+
 const statuses = (text: string): string[] => [...text.matchAll(/HTTP\/1\.1 (\d{3})/g)].map((match) => match[1] ?? '');
 
 /** Waits until the server has accepted `count` connections. */
@@ -115,7 +117,9 @@ describe('return503OnClosing', () => {
     release();
     await slow.closed;
     expect(await drained).toBe(true);
-    expect(statuses(slow.text())[0]).toBe('200');
+    // Its answer says `Connection: close`, so nothing follows it: the client sends the second one again elsewhere.
+    expect(statuses(slow.text())).toEqual(['200']);
+    expect(slow.text()).toMatch(/connection: close/i);
     expect(slow.text()).toContain('{"slow":true}');
     expect(calls).toEqual(['/slow']);
   });
@@ -146,7 +150,7 @@ describe('return503OnClosing', () => {
     await entered;
     server.close();
     post.socket.write('POST /fast HTTP/1.1\r\nHost: a\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}');
-    ws.send('/ws', 'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n');
+    ws.send('/ws', UPGRADE);
     await Promise.all([post.closed, ws.closed]);
     for (const each of [post, ws]) {
       expect(statuses(each.text())).toEqual(['503']);
@@ -156,6 +160,63 @@ describe('return503OnClosing', () => {
     release();
     await slow.closed;
     expect(calls).toEqual(['/slow']);
+  });
+
+  it('answers 503 to an upgrade with webSocket: false', async () => {
+    const { app, release, entered, calls } = gated();
+    const { server, port } = await start(app, { return503OnClosing: true, webSocket: false });
+    const slow = await client(port);
+    const ws = await client(port);
+    await connections(server, 2);
+    slow.send('/slow');
+    await entered;
+    server.close();
+    ws.send('/ws', UPGRADE);
+    await ws.closed;
+    expect(statuses(ws.text())).toEqual(['503']);
+    release();
+    await slow.closed;
+    expect(calls).toEqual(['/slow']);
+  });
+
+  it('finishes a stream that started before the close, then answers 503 to the next request of the socket', async () => {
+    let part: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let runs = 0;
+    const fetch = async () => {
+      runs += 1;
+      return new Response(new ReadableStream<Uint8Array>({ start: (controller) => void (part = controller) }));
+    };
+    const { server, port } = await start({ fetch }, { return503OnClosing: true });
+    const one = await client(port);
+    one.send('/');
+    while (part === undefined) await new Promise((resolve) => setTimeout(resolve, 5));
+    part.enqueue(new TextEncoder().encode('first'));
+    await one.received('first');
+    server.close();
+    one.send('/');
+    part.enqueue(new TextEncoder().encode('last'));
+    part.close();
+    await one.closed;
+    expect(statuses(one.text())).toEqual(['200', '503']);
+    expect(one.text()).toMatch(/last\r\n0\r\n\r\nHTTP\/1\.1 503/);
+    expect(runs).toBe(1);
+  });
+
+  it('sends a Connection header set by the handler as it is, and the drain still closes the socket', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    let enter: () => void = () => undefined;
+    const entered = new Promise<void>((resolve) => (enter = resolve));
+    const fetch = () => new Promise<Response>((resolve) => ((answer = resolve), enter()));
+    const { server, port } = await start({ fetch }, { return503OnClosing: true });
+    const one = await client(port);
+    one.send('/');
+    await entered;
+    const drained = drain(server, 10_000);
+    answer(new Response('x', { headers: { connection: 'keep-alive' } }));
+    await one.closed;
+    expect(await drained).toBe(true);
+    expect(one.text()).toMatch(/connection: keep-alive/i);
+    expect(one.text()).not.toMatch(/connection: close/i);
   });
 
   it('keeps connections alive and streams as usual until the server closes', async () => {
@@ -207,11 +268,30 @@ describe('connectionTimeout', () => {
     expect(silent.text() + slow.text()).toBe('');
   });
 
+  it('gives way to keepAliveTimeout between two requests, unless that is 0', async () => {
+    const { app } = gated();
+    const { port } = await start(app, { connectionTimeout: 300, keepAliveTimeout: 60_000 });
+    const idle = await client(port);
+    idle.send('/fast');
+    await idle.received('{"ok":true}');
+    // Only a lower bound: a slow machine waits longer, it does not fail.
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    idle.send('/fast');
+    while (statuses(idle.text()).length < 2) await Promise.race([once(idle.socket, 'data'), idle.closed.then(() => Promise.reject(new Error('closed')))]);
+    expect(statuses(idle.text())).toEqual(['200', '200']);
+
+    const off = await start(app, { connectionTimeout: 300, keepAliveTimeout: 0 });
+    const closing = await client(off.port);
+    closing.send('/fast');
+    await closing.received('{"ok":true}');
+    await closing.closed;
+  });
+
   it('leaves an open WebSocket to its own idleTimeout', async () => {
     const { app } = gated();
     const { port } = await start(app, { connectionTimeout: 80 });
     const ws = await client(port);
-    ws.send('/ws', 'Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n');
+    ws.send('/ws', UPGRADE);
     await ws.received('hi');
     expect(await Promise.race([ws.closed.then(() => 'closed'), new Promise((resolve) => setTimeout(() => resolve('open'), 400))])).toBe('open');
   });
