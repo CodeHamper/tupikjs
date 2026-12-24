@@ -1,5 +1,15 @@
 # @tupik/testing
 
+## 1.20.0
+
+### Patch Changes
+
+- Updated dependencies [bc90904]
+- Updated dependencies [bc90904]
+- Updated dependencies [bc90904]
+  - @tupik/core@1.20.0
+  - @tupik/openapi@1.20.0
+
 ## 1.19.0
 
 ### Minor Changes
