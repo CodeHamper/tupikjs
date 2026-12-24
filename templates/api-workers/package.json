@@ -16,15 +16,15 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
-    "@tupik/core": "^1.18.1",
-    "@tupik/edge": "^1.18.1"
+    "@tupik/core": "^1.19.0",
+    "@tupik/edge": "^1.19.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.6.0",
     "wrangler": "^4.0.0",
-    "@tupik/openapi": "^1.18.1",
-    "@tupik/testing": "^1.18.1"
+    "@tupik/openapi": "^1.19.0",
+    "@tupik/testing": "^1.19.0"
   }
 }

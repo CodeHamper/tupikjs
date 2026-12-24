@@ -1,5 +1,18 @@
 # @tupik/testing
 
+## 1.19.0
+
+### Minor Changes
+
+- ebcba03: `sessionStoreContract` covers the optional `destroy(key, record)` of a session store: it ends the session also under the
+  key it was rotated to, next to a concurrent rotation too, and no other session of the user. A store without `destroy`
+  passes as before.
+
+### Patch Changes
+
+- @tupik/core@1.19.0
+  - @tupik/openapi@1.19.0
+
 ## 1.18.1
 
 ### Patch Changes

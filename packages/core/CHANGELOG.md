@@ -1,5 +1,9 @@
 # @tupik/core
 
+## 1.19.0
+
+No changes in this release.
+
 ## 1.18.1
 
 No changes in this release.

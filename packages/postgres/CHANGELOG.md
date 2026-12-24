@@ -1,5 +1,12 @@
 # @tupik/postgres
 
+## 0.3.0
+
+### Minor Changes
+
+- ebcba03: `PgSessionStore` has `destroy`: a logout also ends the session when another request rotated it meanwhile. It takes effect
+  with the version of `@tupik/middleware` that calls the new method. The table does not change.
+
 ## 0.2.0
 
 ### Minor Changes
