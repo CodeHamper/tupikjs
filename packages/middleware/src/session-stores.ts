@@ -18,6 +18,11 @@ export interface SessionRecord {
   expiresAt: number;
   /** Absolute expiry, epoch ms; sliding renewals never pass it. */
   absoluteExpiresAt: number;
+  /**
+   * Random value given by `create()` and kept by every update and rotation: the records of one sign-in share it,
+   * whatever their key. Absent in records written before it existed. Not a credential.
+   */
+  lineage?: string;
 }
 
 export interface SessionStore {
@@ -26,6 +31,14 @@ export interface SessionStore {
   /** Creates or replaces a record; it may be dropped after `record.expiresAt`. */
   set(key: string, record: SessionRecord, context?: StoreContext): Awaitable<void>;
   delete(key: string, context?: StoreContext): Awaitable<void>;
+  /**
+   * Optional. Ends the session that `record` was loaded from: deletes `key` and, when another request rotated that
+   * session meanwhile, the record it moved to, which has the same `userId` and `lineage`. Without either of them in
+   * `record` it is `delete(key)`. Find the moved record through the user index, never by a scan, and make it one
+   * atomic step when the backend can. Without it the middleware calls `delete`, and a session that was rotated
+   * meanwhile outlives a `destroy()`.
+   */
+  destroy?(key: string, record: SessionRecord, context?: StoreContext): Awaitable<void>;
   /** Deletes every session of `userId`; returns how many. */
   deleteByUser(userId: string, context?: StoreContext): Awaitable<number>;
   /**
@@ -65,7 +78,8 @@ function isSessionRecord(value: unknown): value is SessionRecord {
     typeof record['createdAt'] === 'number' &&
     typeof record['expiresAt'] === 'number' &&
     typeof record['absoluteExpiresAt'] === 'number' &&
-    (record['userId'] === undefined || typeof record['userId'] === 'string')
+    (record['userId'] === undefined || typeof record['userId'] === 'string') &&
+    (record['lineage'] === undefined || typeof record['lineage'] === 'string')
   );
 }
 
@@ -116,6 +130,14 @@ export class MemorySessionStore implements SessionStore {
     if (record === undefined) return;
     this.#records.delete(key);
     if (record.userId !== undefined) this.#byUser.get(record.userId)?.delete(key);
+  }
+
+  destroy(key: string, record: SessionRecord): void {
+    this.delete(key);
+    if (record.userId === undefined || record.lineage === undefined) return;
+    for (const other of this.#byUser.get(record.userId) ?? []) {
+      if (this.#records.get(other)?.lineage === record.lineage) this.delete(other);
+    }
   }
 
   touch(key: string, record: SessionRecord): boolean {
@@ -169,6 +191,9 @@ export interface KVSessionStoreOptions {
  * read and then write. A destroy or an `update()` that lands between those two
  * calls (or that another location has not yet seen) can be undone by the write.
  * The window is one KV round trip per write, not the whole request.
+ *
+ * `destroy` lists the sessions of the user and reads each one, to find the
+ * record that a rotation moved; one that this location has not seen yet is missed.
  */
 export class KVSessionStore implements SessionStore {
   readonly #namespace: BindingSource<KVNamespaceLike>;
@@ -210,6 +235,17 @@ export class KVSessionStore implements SessionStore {
     if (userId !== undefined) await kv.delete(this.#userPrefix(userId) + key);
   }
 
+  async destroy(key: string, record: SessionRecord, context?: StoreContext): Promise<void> {
+    // First: a rotation that is still copying the record looks at the old key again, and undoes its copy.
+    await this.delete(key, context);
+    if (record.userId === undefined || record.lineage === undefined) return;
+    const prefix = this.#userPrefix(record.userId);
+    for (const name of await listKvKeys(this.#kv(context), prefix)) {
+      const other = name.slice(prefix.length);
+      if ((await this.get(other, context))?.lineage === record.lineage) await this.delete(other, context);
+    }
+  }
+
   async touch(key: string, record: SessionRecord, context?: StoreContext): Promise<boolean> {
     const text = await this.#kv(context).get(this.#prefix + 's:' + key);
     const current = text === null ? undefined : parseRecord(text);
@@ -247,7 +283,7 @@ export interface D1SessionStoreOptions {
 
 /**
  * D1 store with an index on `user_id`: revocation is one statement and immediate.
- * `touch`, `extend` and `rotate` are one conditional `UPDATE` each, so they are atomic.
+ * `touch`, `extend` and `rotate` are one conditional `UPDATE` each and `destroy` is one `DELETE`, so they are atomic.
  */
 export class D1SessionStore implements SessionStore {
   readonly #database: BindingSource<D1DatabaseLike>;
@@ -294,6 +330,14 @@ export class D1SessionStore implements SessionStore {
 
   async delete(key: string, context?: StoreContext): Promise<void> {
     await this.#db(context).prepare(`DELETE FROM ${this.#table} WHERE key = ?1`).bind(key).run();
+  }
+
+  async destroy(key: string, record: SessionRecord, context?: StoreContext): Promise<void> {
+    if (record.userId === undefined || record.lineage === undefined) return this.delete(key, context);
+    await this.#db(context)
+      .prepare(`DELETE FROM ${this.#table} WHERE key = ?1 OR (user_id = ?2 AND json_extract(record, '$.lineage') = ?3)`)
+      .bind(key, record.userId, record.lineage)
+      .run();
   }
 
   async touch(key: string, record: SessionRecord, context?: StoreContext): Promise<boolean> {

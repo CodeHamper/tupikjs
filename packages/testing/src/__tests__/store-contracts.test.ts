@@ -150,6 +150,7 @@ describe('planted defects of a session store', () => {
     get: (key) => base.get(key) as SessionRecordShape | undefined,
     set: (key, record) => base.set(key, record),
     delete: (key) => base.delete(key),
+    destroy: (key, record) => base.destroy(key, record),
     deleteByUser: (userId) => base.deleteByUser(userId),
     touch: (key, record) => base.touch(key, record),
     extend: (key, expiresAt) => base.extend(key, expiresAt),
@@ -215,15 +216,31 @@ describe('planted defects of a session store', () => {
         deleteByUser: (userId) => [...users].filter((each) => each.startsWith(userId)).reduce((count, each) => count + base.deleteByUser(each), 0),
       });
     }, 'deleteByUser removes every session of that user and of nobody else'],
+    ['destroy goes by the key alone', (now) => { const base = memory(now); return with_(base, { destroy: (key) => base.delete(key) }); }, 'destroy, when the store has it, ends that session under any key, and no other'],
+    ['destroy ends every session of the user', (now) => {
+      const base = memory(now);
+      return with_(base, { destroy: (_key, record) => void base.deleteByUser(record.userId ?? '') });
+    }, 'destroy, when the store has it, ends that session under any key, and no other'],
+    ['destroy looks for the moved record before it deletes the key', (now) => {
+      const base = memory(now);
+      return with_(base, {
+        destroy: async (key, record) => {
+          const moved = base.get('n');
+          await turn();
+          base.delete(key);
+          if (moved?.lineage === record.lineage) base.delete('n');
+        },
+      });
+    }, 'destroy is atomic: next to concurrent rotations, no session is left'],
     ['delete does nothing', (now) => with_(memory(now), { delete: () => undefined }), 'delete removes one session'],
   ];
   it.each(defects)('%s', async (_defect, create, expected) => {
     expect(await failing(sessionStoreContract({ create }))).toContain(expected);
   });
 
-  it('a store without touch, extend and rotate passes', async () => {
+  it('a store without destroy, touch, extend and rotate passes', async () => {
     const create = (now: () => number): SessionStoreAdapter => {
-      const { touch: _touch, extend: _extend, rotate: _rotate, ...basic } = with_(memory(now), {});
+      const { destroy: _destroy, touch: _touch, extend: _extend, rotate: _rotate, ...basic } = with_(memory(now), {});
       return basic;
     };
     expect(await failing(sessionStoreContract({ create }))).toEqual([]);

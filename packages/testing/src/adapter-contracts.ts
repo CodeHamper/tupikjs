@@ -45,6 +45,8 @@ export interface SessionRecordShape {
   /** Epoch ms; the record is gone from here on. */
   expiresAt: number;
   absoluteExpiresAt: number;
+  /** Shared by the records that one sign-in had under different keys. */
+  lineage?: string;
 }
 
 /** Session records with a user index (the shape of `SessionStore` in `@tupik/middleware`). */
@@ -52,6 +54,8 @@ export interface SessionStoreAdapter {
   get(key: string): Awaitable<SessionRecordShape | undefined>;
   set(key: string, record: SessionRecordShape): Awaitable<void>;
   delete(key: string): Awaitable<void>;
+  /** Optional: deletes `key` and, when that session was rotated, the record it moved to (same `userId` and `lineage`). */
+  destroy?(key: string, record: SessionRecordShape): Awaitable<void>;
   /** Deletes every session of the user; answers how many. */
   deleteByUser(userId: string): Awaitable<number>;
   /** Optional: replaces a live record and never creates one; answers whether it wrote. */
@@ -422,8 +426,8 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
 }
 
 /**
- * The contract of a session store (`get`, `set`, `delete`, `deleteByUser` and, when present, `touch`, `extend` and
- * `rotate`), as `session` of `@tupik/middleware` uses it: a revoked session never comes back, and neither a renewal nor
+ * The contract of a session store (`get`, `set`, `delete`, `deleteByUser` and, when present, `destroy`, `touch`,
+ * `extend` and `rotate`), as `session` of `@tupik/middleware` uses it: a revoked session never comes back, and neither a renewal nor
  * a rotation undoes an update.
  * Returns the cases to register with a test runner; each one creates its own adapter through `options.create`. The
  * lifetime of the records in the expiry cases is `ttlMs`.
@@ -484,6 +488,30 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
         expectValue(`data of the session of ${show(userId)}`, (await store.get(`other-${index}`))?.data, index);
       }
       expectValue('a second deleteByUser', await store.deleteByUser('u'), 0);
+    }),
+    test('destroy, when the store has it, ends that session under any key, and no other', async (store, _elapse, now) => {
+      if (store.destroy === undefined) return;
+      const signIn = (data: unknown, userId?: string, lineage?: string): SessionRecordShape => ({
+        ...record(now(), data, userId, LONG),
+        ...(lineage === undefined ? {} : { lineage }),
+      });
+      await store.destroy('missing', signIn(0, 'u', 'l1'));
+      // What a rotation leaves: the record under another key. The text has a NUL and quotes.
+      const loaded = signIn(TEXT, 'u', 'l1');
+      await store.set('moved', loaded);
+      const others = [signIn(1, 'u', 'l2'), signIn(2, 'u'), signIn(3, 'v', 'l1'), signIn('"lineage":"l1"', 'u', 'l3')];
+      for (const [index, other] of others.entries()) await store.set(`other-${index}`, other);
+      await store.destroy('old', loaded);
+      expectValue('get of the key the session moved to', await store.get('moved'), undefined);
+      for (const [index, other] of others.entries()) expectValue(`get of another session (${index})`, await store.get(`other-${index}`), other);
+      // Without a lineage or a user there is only the key to go by.
+      await store.destroy('other-1', signIn(2, 'u'));
+      expectValue('get after destroy of a record without lineage', await store.get('other-1'), undefined);
+      const anonymous = signIn(4, undefined, 'l4');
+      await store.set('anonymous', anonymous);
+      await store.destroy('anonymous', anonymous);
+      expectValue('get after destroy of a record without userId', await store.get('anonymous'), undefined);
+      expectValue('deleteByUser after them', await store.deleteByUser('u'), 2);
     }),
     test('touch, when the store has it, replaces a live record and never creates one', async (store, elapse, now) => {
       if (store.touch === undefined) return;
@@ -587,6 +615,19 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
           expectValue('whether exactly one of two concurrent rotations moved the record', toFirst !== toSecond, true);
           expectValue(`data at the new key when touch answered ${String(wrote)}`, (await store.get(toFirst ? first : second))?.data, wrote ? 'after' : 'before');
           expectValue('get of the old key', await store.get(old), undefined);
+        }
+      }),
+      test('destroy is atomic: next to concurrent rotations, no session is left', async (store, _elapse, now) => {
+        const { destroy, rotate } = store;
+        if (destroy === undefined || rotate === undefined) return;
+        for (let round = 0; round < RACE_ROUNDS; round += 1) {
+          const loaded = { ...record(now(), round, 'u', LONG), lineage: `l${round}` };
+          await store.set('k', loaded);
+          const end = async (): Promise<void> => destroy.call(store, 'k', loaded);
+          const move = async (): Promise<unknown> => rotate.call(store, 'k', 'n');
+          await Promise.all(round % 2 === 0 ? [end(), move()] : [move(), end()]);
+          expectValue('get of the old key', await store.get('k'), undefined);
+          expectValue('get of the new key', await store.get('n'), undefined);
         }
       }),
       test('rotate is atomic: next to a concurrent deleteByUser, no session is left', async (store, _elapse, now) => {
