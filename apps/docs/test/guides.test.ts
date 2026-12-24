@@ -95,18 +95,42 @@ describe('content guides', () => {
     expect(html).toContain('href="https://github.com/CodeHamper/tupikjs/security/advisories/new"');
   });
 
-  it('publishes the support window of each version line, with the same dates as the release policy', async () => {
+  it('publishes the support window of each version line, cell by cell as in the release policy', async () => {
     const html = await (await get('/docs/support/')).text();
     expect(html).toContain('Support window of each version line');
     expect(html).toContain('Janela de suporte de cada linha de versão');
     expect(html).toContain('There is no LTS line');
-    const policy = readFileSync(new URL('../../../docs/RELEASING.md', import.meta.url), 'utf8');
-    const rows = policy.slice(policy.indexOf('### Support windows')).split('\n').filter((line) => line.startsWith('| ')).slice(2, 9);
-    const dates = rows.flatMap((row) => row.match(/\d{4}-\d{2}-\d{2}/g) ?? []);
-    expect(dates).toEqual(['2026-12-02', '2026-12-02', '2026-12-02', '2026-12-06', '2026-12-06', '2026-12-22', '2026-12-23']);
-    const start = html.indexOf('Where the fixes land');
-    const shown = html.slice(start, html.indexOf('</table>', start)).match(/\d{4}-\d{2}-\d{2}/g) ?? [];
-    expect([...new Set(shown)]).toEqual([...new Set(dates)]);
+
+    // Markup, case and the final period differ between the two; everything else must be equal, row by row.
+    const plain = (cell: string) => cell.replace(/<[^>]+>|`/g, '').trim().replace(/\.$/, '').toLowerCase();
+    const policy = readFileSync(new URL('../../../docs/RELEASING.md', import.meta.url), 'utf8').split('### Support windows')[1]?.split('\n## ')[0] ?? '';
+    const [head, , ...rows] = policy.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map(plain));
+    const page = contentGuides
+      .find((guide) => guide.slug === 'support')
+      ?.sections.flatMap((section) => section.blocks)
+      .find((block) => block.kind === 'table' && block.label.en === 'Support window of each version line');
+    if (page?.kind !== 'table') throw new Error('No support window table on the page');
+    const text = (cell: (typeof page.rows)[number][number], lang: 'en' | 'pt') => (typeof cell === 'string' ? cell : cell[lang]);
+    expect(page.head.map((cell) => plain(cell.en))).toEqual(head);
+    expect(page.rows.map((row) => row.map((cell) => plain(text(cell, 'en'))))).toEqual(rows);
+    // The Portuguese text has the same dates, and the page shows every cell.
+    const dates = (cell: string) => cell.match(/\d{4}-\d{2}-\d{2}/g);
+    for (const cell of page.rows.flat()) {
+      expect(dates(text(cell, 'pt'))).toEqual(dates(text(cell, 'en')));
+      expect(html).toContain(text(cell, 'en'));
+      expect(html).toContain(text(cell, 'pt'));
+    }
+    // What npm says about each line; a wrong date in both tables fails here.
+    expect(Object.fromEntries(rows.map(([line = '', first = '']) => [line, first]))).toEqual({
+      'core before 1.0': 'not published on npm',
+      'core 1.x (current)': '2026-12-02',
+      'core 2.x': 'no date set',
+      '@tupik/pages 0.x': '2026-12-06',
+      'tupik ui 0.x': '2026-12-06',
+      '@tupik/ui-native 0.x': '2026-12-22',
+      '@tupik/postgres 0.x': '2026-12-23',
+      '@tupik/redis 0.x': '2026-12-24',
+    });
   });
 
   it('renders the runtime parity table from the generated smoke results', async () => {
