@@ -1,5 +1,12 @@
 # @tupik/schema
 
+## 1.21.0
+
+### Patch Changes
+
+- Updated dependencies [c5fbe39]
+  - @tupik/core@1.21.0
+
 ## 1.20.0
 
 ### Patch Changes
