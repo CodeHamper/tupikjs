@@ -43,7 +43,8 @@ export function checkClientIpOptions(
 /**
  * Client IP under an explicit trust model, or `undefined` when it cannot be
  * determined: the header is missing, has fewer entries than `trustedHops`, or
- * the entry is not an IP address (a port after it is dropped). Never falls back
+ * the entry is not an IP address (a port or an IPv6 zone after it is dropped, and
+ * `::ffff:192.0.2.1` gives `192.0.2.1`). Never falls back
  * to another entry or header: a client can forge any header your edge does not
  * overwrite.
  */

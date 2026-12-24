@@ -92,6 +92,28 @@ describe('clientIp against forged headers', () => {
     expect((await from(50002)).status).toBe(429);
   });
 
+  it('gives one client one key: the IPv4 of a mapped address, and no IPv6 zone', async () => {
+    const cases = {
+      '::ffff:198.51.100.1': '198.51.100.1', '::FFFF:c633:6401': '198.51.100.1', '[::ffff:198.51.100.1]:443': '198.51.100.1',
+      'fe80::1%eth0': 'fe80::1', '[fe80::1%eth0]:443': 'fe80::1', '::1%<script>alert(1)</script>': '::1', '::ffff:198.51.100.1%1': '198.51.100.1',
+    };
+    for (const [entry, address] of Object.entries(cases)) {
+      expect(resolve({ 'x-forwarded-for': entry }, { trust: 'proxy' }), entry).toBe(address);
+    }
+    const { app } = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy' }));
+    const from = (entry: string) => app.fetch(request('/', { headers: { 'x-forwarded-for': entry } }));
+    expect((await from('::ffff:198.51.100.1')).status).toBe(200);
+    expect((await from('198.51.100.1')).status).toBe(429);
+  });
+
+  it('does not count an entry that is not an IP by default, and refuses it with onMissingKey: reject', async () => {
+    const send = (app: { fetch(request: Request): Promise<Response> }) => app.fetch(request('/', { headers: { 'x-forwarded-for': 'unknown' } }));
+    const allowed = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy' }));
+    expect([(await send(allowed.app)).status, (await send(allowed.app)).status]).toEqual([200, 200]);
+    const rejected = harness(rateLimit({ windowMs: 60_000, limit: 1, trust: 'proxy', onMissingKey: 'reject' }));
+    expect((await send(rejected.app)).status).toBe(400);
+  });
+
   it('refuses every trustedHops that is not an integer >= 1, in clientIp and in rateLimit', () => {
     for (const value of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '1', '2', true, null, [1], () => 1]) {
       const trustedHops = value as number;

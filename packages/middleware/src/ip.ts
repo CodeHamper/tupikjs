@@ -58,12 +58,15 @@ export function parseIp(text: string): Uint8Array | undefined {
 const WITH_PORT = /^(?:([\d.]+):\d{1,5}|\[([^\]]+)\](?::\d{1,5})?)$/;
 
 /**
- * The IP address in one entry of a proxy header, without its port, or `undefined` when the entry is anything else
- * (`unknown`, an obfuscated name, a host name, free text).
+ * The IP address in one entry of a proxy header, or `undefined` when the entry is anything else (`unknown`, an obfuscated
+ * name, a host name, free text). The port and the IPv6 zone (`%eth0`) are dropped, and an IPv4-mapped IPv6 address
+ * becomes its IPv4, so one client does not get two rate limit keys.
  */
 export function ipAddress(entry: string): string | undefined {
   const text = entry.trim();
   const match = WITH_PORT.exec(text);
   const address = match?.[1] ?? match?.[2] ?? text;
-  return parseIp(address) === undefined ? undefined : address;
+  const bytes = parseIp(address);
+  if (bytes === undefined) return undefined;
+  return bytes.length === 4 ? bytes.join('.') : address.replace(/%.*$/, '');
 }

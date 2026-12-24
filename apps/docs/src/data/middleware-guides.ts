@@ -195,8 +195,8 @@ const app = createApp()
     errors: [
       l('A missing or unknown <code>trust</code>, or <code>trustedHops</code> that is not an integer ≥ 1 with <code>proxy</code>, throws at creation.', 'Um <code>trust</code> ausente ou desconhecido, ou um <code>trustedHops</code> que não seja inteiro ≥ 1 com <code>proxy</code>, faz a criação lançar um erro.'),
       l(
-        'No trusted header, fewer <code>x-forwarded-for</code> entries than <code>trustedHops</code>, or an entry that is not an IP address: <code>getClientIp(ctx)</code> is <code>undefined</code>. It never falls back to another entry or header. A port after the address is dropped.',
-        'Sem header confiável, com menos entradas em <code>x-forwarded-for</code> do que <code>trustedHops</code>, ou com uma entrada que não é um endereço IP: <code>getClientIp(ctx)</code> é <code>undefined</code>. Nunca cai para outra entrada nem outro header. Uma porta depois do endereço é descartada.',
+        'No trusted header, fewer <code>x-forwarded-for</code> entries than <code>trustedHops</code>, or an entry that is not an IP address: <code>getClientIp(ctx)</code> is <code>undefined</code>. It never falls back to another entry or header. A port or an IPv6 zone after the address is dropped, and an IPv4-mapped address gives its IPv4.',
+        'Sem header confiável, com menos entradas em <code>x-forwarded-for</code> do que <code>trustedHops</code>, ou com uma entrada que não é um endereço IP: <code>getClientIp(ctx)</code> é <code>undefined</code>. Nunca cai para outra entrada nem outro header. Uma porta ou zona IPv6 depois do endereço é descartada, e um endereço IPv4 mapeado em IPv6 vira o IPv4.',
       ),
     ],
     whenNot: l(
