@@ -1,3 +1,4 @@
+import { holdRequest } from './hold-request.js';
 import { assertReconnectNumber, clampDelay } from './reconnect-delay.js';
 
 export interface SseEvent { event: string; data: string; id?: string; retry?: number; }
@@ -199,8 +200,11 @@ export async function* connectSse(url: string, options: SseConnectOptions = {}):
     if (signal !== undefined) init.signal = signal;
     if (options.credentials !== undefined) init.credentials = options.credentials;
     let lastError: unknown;
+    let release: (() => void) | undefined;
     try {
-      const response = await fetchImpl(new Request(url, init));
+      const request = new Request(url, init);
+      if (signal !== undefined) release = holdRequest(signal, request);
+      const response = await fetchImpl(request);
       if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/event-stream') || response.body === null) {
         // Release the connection before failing: the body is never read.
         await response.body?.cancel().catch(() => undefined);
@@ -226,6 +230,8 @@ export async function* connectSse(url: string, options: SseConnectOptions = {}):
       // Only failures before a response (network) are retryable; HTTP/content-type errors are final.
       if (!(error instanceof TypeError) || reconnect === undefined) throw error;
       lastError = error;
+    } finally {
+      release?.();
     }
     if (aborted() || reconnect === undefined) {
       if (lastError !== undefined && !aborted()) throw lastError;
