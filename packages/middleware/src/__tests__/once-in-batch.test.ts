@@ -26,7 +26,8 @@ const databases: [string, string, () => D1BatchDatabaseLike][] = [
   ['workerd', 'compact', () => workerd],
 ];
 
-describe.each(databases)('onceInBatch on %s, table %s', (_name, table, open) => {
+// The timeout is a guard for a stuck test: every statement of workerd is a round trip to another process.
+describe.each(databases)('onceInBatch on %s, table %s', { timeout: 30_000 }, (_name, table, open) => {
   let clock = 1_000_000;
   const now = (): number => clock;
   const setup = async () => {
