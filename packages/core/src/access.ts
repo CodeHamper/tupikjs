@@ -153,7 +153,8 @@ export function planAccess(access: unknown, label: string): AccessPlan {
   return { kind, auth, check, owner, ownerMismatch };
 }
 
-const DENIALS = {
+/** Standard answers of a refused access rule (and of a refused request with no principal, see `accessFirst`). */
+export const DENIALS = {
   401: { status: 401, title: 'Unauthorized', code: 'UNAUTHORIZED' },
   403: { status: 403, title: 'Forbidden', code: 'FORBIDDEN' },
   404: { status: 404, title: 'Not Found', code: 'NOT_FOUND' },
