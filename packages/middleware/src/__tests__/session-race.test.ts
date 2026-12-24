@@ -245,37 +245,130 @@ describe.each(stores)('session races on %s', (_name, make) => {
   });
 });
 
-// The stores with an atomic `rotate`. In the others an update between the copy and the delete is still lost.
-describe.each(stores.slice(0, 2))('rotate() next to an update() on %s', (_name, make) => {
-  it('keeps every update that was accepted, wherever it lands', async () => {
-    const kept: boolean[] = [];
-    for (let turns = 0; turns < 12; turns += 1) {
-      const h = setup(make);
-      const cookie = await login(h);
-      h.act.run = (handle) => handle.rotate();
-      h.release.resolve();
-      const rotation = call(h, '/slow', cookie);
-      // The last update arrives after the rotation, when the old id is gone.
-      if (turns === 11) await rotation;
-      for (let turn = 0; turn < turns; turn += 1) await new Promise((resolve) => setImmediate(resolve));
-      // 500 when the request found no session at all: update() needs one.
-      const response = await call(h, '/set?n=2', cookie);
-      const accepted = response.status === 200 && ((await response.json()) as { kept: boolean }).kept;
-      kept.push(accepted);
-      expect(await me(h, cookieOf(await rotation))).toEqual({ userId: 'u1', n: accepted ? 2 : 0 });
-      expect(await me(h, cookie)).toBeNull();
-    }
-    expect([kept.at(0), kept.at(-1)]).toEqual([true, false]);
-  });
+/** Awaited before each step of a store: one call of the memory store, one statement of D1. */
+interface Gate {
+  pass: () => Promise<void>;
+}
 
-  it('two rotations of one session leave one session', async () => {
-    const h = setup(make);
+/** Every call of `inner` waits for `gate` first. Optional methods that `inner` lacks stay absent. */
+function gated(inner: MemorySessionStore, gate: Gate): SessionStore {
+  return new Proxy<SessionStore>(inner, {
+    get(target, name) {
+      const method: unknown = Reflect.get(target, name, target);
+      if (typeof method !== 'function') return method;
+      return async (...args: unknown[]): Promise<unknown> => {
+        await gate.pass();
+        const result: unknown = Reflect.apply(method, target, args);
+        // One step only because it ends before anything else can run.
+        expect(result).not.toBeInstanceOf(Promise);
+        return result;
+      };
+    },
+  });
+}
+
+/**
+ * Runs `request` and, right before its store step number `at`, the whole of `rival`. Returns false when `request` has
+ * no such step: `rival` ran after it then. Walking `at` from 0 until false visits every point where `rival` can land,
+ * whatever the speed of the machine.
+ */
+async function runInside(gate: Gate, at: number, request: () => Promise<unknown>, rival: () => Promise<unknown>): Promise<boolean> {
+  let step = 0;
+  let landed = false;
+  const count = async (): Promise<void> => {
+    step += 1;
+    if (step !== at + 1) return;
+    landed = true;
+    gate.pass = noop;
+    await rival();
+    gate.pass = count;
+  };
+  gate.pass = count;
+  await request();
+  gate.pass = noop;
+  if (!landed) await rival();
+  return landed;
+}
+
+const atomicStores: [string, (clock: Clock, gate: Gate) => SessionStore][] = [
+  ['MemorySessionStore', (clock, gate) => gated(new MemorySessionStore({ now: () => clock.now }), gate)],
+  [
+    'D1SessionStore',
+    (clock, gate) => {
+      const database = new SqliteD1();
+      database.beforeStatement = () => gate.pass();
+      return new D1SessionStore({ database, now: () => clock.now });
+    },
+  ],
+];
+
+// The stores with an atomic `rotate`. In the others an update between the copy and the delete is still lost.
+describe.each(atomicStores)('rotate() next to an update() on %s', (_name, make) => {
+  async function start(): Promise<{ h: Harness; gate: Gate; cookie: string; rotate: () => Promise<Response> }> {
+    const gate: Gate = { pass: noop };
+    const h = setup((clock) => make(clock, gate));
     const cookie = await login(h);
     h.act.run = (handle) => handle.rotate();
     h.release.resolve();
-    const issued = (await Promise.all([call(h, '/slow', cookie), call(h, '/slow', cookie)])).map(cookieOf).filter((each) => each !== '');
-    expect(issued).toHaveLength(1);
-    expect(await me(h, issued[0] ?? '')).toEqual({ userId: 'u1', n: 0 });
+    return { h, gate, cookie, rotate: () => call(h, '/slow', cookie) };
+  }
+
+  /** Whether the update was accepted. 500 when the request found no session at all: update() needs one. */
+  async function update(h: Harness, cookie: string): Promise<boolean> {
+    const response = await call(h, '/set?n=2', cookie);
+    return response.status === 200 && ((await response.json()) as { kept: boolean }).kept;
+  }
+
+  /** An accepted update moved along, a refused one left no trace, and the old id is gone. */
+  async function expectMoved(h: Harness, cookie: string, rotation: Response | undefined, accepted: boolean | undefined): Promise<void> {
+    if (rotation === undefined || accepted === undefined) throw new Error('both requests must have run');
+    expect(await me(h, cookieOf(rotation))).toEqual({ userId: 'u1', n: accepted ? 2 : 0 });
+    expect(await me(h, cookie)).toBeNull();
     expect(await h.revokeUser()).toBe(1);
+  }
+
+  it('keeps every update that was accepted, wherever it lands in the rotation', async () => {
+    const kept: (boolean | undefined)[] = [];
+    for (let at = 0, inside = true; inside; at += 1) {
+      const { h, gate, cookie, rotate } = await start();
+      let rotation: Response | undefined;
+      let accepted: boolean | undefined;
+      inside = await runInside(gate, at, async () => (rotation = await rotate()), async () => (accepted = await update(h, cookie)));
+      kept.push(accepted);
+      await expectMoved(h, cookie, rotation, accepted);
+    }
+    // At least: before the session is loaded, before it is rotated, and after the rotation, when the old id is gone.
+    expect(kept.length).toBeGreaterThanOrEqual(3);
+    expect([kept.at(0), kept.at(-1)]).toEqual([true, false]);
+  });
+
+  it('refuses an update whose session was rotated meanwhile, wherever the rotation lands in it', async () => {
+    const kept: (boolean | undefined)[] = [];
+    for (let at = 0, inside = true; inside; at += 1) {
+      const { h, gate, cookie, rotate } = await start();
+      let rotation: Response | undefined;
+      let accepted: boolean | undefined;
+      inside = await runInside(gate, at, async () => (accepted = await update(h, cookie)), async () => (rotation = await rotate()));
+      kept.push(accepted);
+      await expectMoved(h, cookie, rotation, accepted);
+    }
+    // Before the session is loaded, between the load and the write, and after the write.
+    expect(kept).toEqual([false, false, true]);
+  });
+
+  it('two rotations of one session leave one session, wherever the second lands in the first', async () => {
+    let rounds = 0;
+    for (let inside = true; inside; rounds += 1) {
+      const { h, gate, rotate } = await start();
+      const responses: Response[] = [];
+      const run = async (): Promise<unknown> => responses.push(await rotate());
+      inside = await runInside(gate, rounds, run, run);
+      expect(responses).toHaveLength(2);
+      const issued = responses.map(cookieOf).filter((each) => each !== '');
+      expect(issued).toHaveLength(1);
+      expect(await me(h, issued[0] ?? '')).toEqual({ userId: 'u1', n: 0 });
+      expect(await h.revokeUser()).toBe(1);
+    }
+    expect(rounds).toBeGreaterThanOrEqual(3);
   });
 });

@@ -12,6 +12,8 @@ interface User {
   id: string;
 }
 
+vi.setConfig({ testTimeout: 30_000 });
+
 const events: string[] = [];
 
 function chatApp(options: UpgradeWebSocketOptions = {}) {
@@ -80,7 +82,9 @@ function closed(ws: WebSocket): Promise<CloseEvent> {
 }
 
 async function waitFor(check: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  // The deadline is a guard for a stuck test; the assertion that follows reports what is missing.
+  const deadline = Date.now() + 10_000;
+  while (!check() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
 /** Upgrade request over `node:http`, to see the HTTP status of a refused handshake. */

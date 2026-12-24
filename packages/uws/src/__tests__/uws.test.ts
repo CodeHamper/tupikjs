@@ -234,7 +234,7 @@ function rawOpen(port: number, request: string): Promise<string> {
   });
 }
 
-/** Sends `chunks` as a chunked POST, pausing between them so the server answers mid-upload. */
+/** Sends `chunks` as a chunked POST; the ones after the first wait for the start of the answer, so it is mid-upload. */
 function rawChunkedPost(port: number, path: string, chunks: readonly string[]): Promise<string> {
   return new Promise((resolve) => {
     const socket = connect(port, '127.0.0.1');
@@ -244,10 +244,10 @@ function rawChunkedPost(port: number, path: string, chunks: readonly string[]): 
     socket.on('error', () => undefined);
     socket.write('POST ' + path + ' HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n');
     void (async () => {
-      for (const chunk of chunks) {
+      for (const [index, chunk] of chunks.entries()) {
+        if (index === 1) await new Promise((next) => socket.once('data', next));
         if (socket.destroyed) return;
         socket.write(chunk.length.toString(16) + '\r\n' + chunk + '\r\n');
-        await delay(20);
       }
       if (!socket.destroyed) socket.end('0\r\n\r\n');
     })();

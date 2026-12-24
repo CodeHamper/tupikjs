@@ -49,6 +49,8 @@ function bindable(value: unknown): SQLInputValue {
 export class SqliteD1 implements D1BatchDatabaseLike {
   readonly sqlite = new DatabaseSync(':memory:');
   readonly log: string[] = [];
+  /** Awaited right before each statement of `prepare`, so a test can run another request at that point. */
+  beforeStatement: () => Promise<void> = async () => undefined;
   /** What `batch` runs for a statement of `prepare`. */
   readonly #steps = new WeakMap<D1PreparedStatementLike, () => unknown>();
 
@@ -59,6 +61,7 @@ export class SqliteD1 implements D1BatchDatabaseLike {
   prepare(query: string): D1PreparedStatementLike {
     const execute = async <T>(run: () => T): Promise<T> => {
       await new Promise((resolve) => setImmediate(resolve));
+      await this.beforeStatement();
       this.log.push(query);
       return run();
     };

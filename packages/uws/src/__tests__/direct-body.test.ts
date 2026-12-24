@@ -16,6 +16,10 @@ const note: StandardSchemaV1<unknown, { title: string }> = {
   },
 };
 
+// Guards for a stuck test, not waits.
+vi.setConfig({ testTimeout: 30_000 });
+const GUARD = { timeout: 10_000, interval: 5 };
+
 const servers: UwsServer[] = [];
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -75,9 +79,12 @@ describe('request body read straight from uWebSockets.js', () => {
 
   it('fails a read that starts after the client left, and one in progress', async () => {
     const codes: unknown[] = [];
+    const started = vi.fn();
     let finished = false;
     const app = rawApp(async (request) => {
       const early = request.headers.get('x-read') === 'early';
+      // The read (early) or the abort listener (late) is in place before the client can see this call.
+      started();
       if (!early) {
         await new Promise<void>((done) => request.signal.addEventListener('abort', () => done()));
         await delay(10);
@@ -89,10 +96,11 @@ describe('request body read straight from uWebSockets.js', () => {
     for (const mode of ['early', 'late']) {
       const socket = open(app);
       socket.write(`POST / HTTP/1.1\r\nHost: localhost\r\nX-Read: ${mode}\r\nContent-Length: 100\r\n\r\nstart`);
-      await delay(30);
+      await vi.waitFor(() => expect(started).toHaveBeenCalled(), GUARD);
+      started.mockClear();
       socket.destroy();
     }
-    await vi.waitFor(() => expect(finished).toBe(true));
+    await vi.waitFor(() => expect(finished).toBe(true), GUARD);
     expect(new Set(codes)).toEqual(new Set(['CLIENT_DISCONNECTED']));
   });
 

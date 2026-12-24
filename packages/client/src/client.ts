@@ -1,4 +1,5 @@
 import type { HTTPMethod } from '@tupik/core';
+import { holdRequest } from './hold-request.js';
 import { encodeSegment } from './segment.js';
 
 /** Retry policy for idempotent methods (GET, HEAD, PUT, DELETE, OPTIONS). Off unless set. */
@@ -164,7 +165,7 @@ async function toResult<TData>(response: Response): Promise<ClientResult<TData>>
 }
 
 /** One signal for the whole call: caller/client signals plus the timeout. */
-interface CallSignal { readonly signal: AbortSignal; timedOut: boolean; dispose(): void; }
+interface CallSignal { readonly signal: AbortSignal; timedOut: boolean; hold(request: Request): Request; dispose(): void; }
 
 function linkSignals(signals: readonly (AbortSignal | undefined)[], timeout: number | undefined): CallSignal {
   const controller = new AbortController();
@@ -172,6 +173,8 @@ function linkSignals(signals: readonly (AbortSignal | undefined)[], timeout: num
   const call: CallSignal = {
     signal: controller.signal,
     timedOut: false,
+    // Until the end of the call: the signal also ends the read of the response body.
+    hold: (request) => { cleanups.push(holdRequest(controller.signal, request)); return request; },
     dispose: () => { for (const cleanup of cleanups) cleanup(); },
   };
   for (const signal of signals) {
@@ -258,7 +261,7 @@ export class TupikClient {
       for (let attempt = 0; ; attempt += 1) {
         let response: Response | undefined;
         let error: unknown;
-        try { response = await this.#fetch(new Request(url, init)); } catch (caught) { error = caught; }
+        try { response = await this.#fetch(call.hold(new Request(url, init))); } catch (caught) { error = caught; }
         const delay = retry !== undefined && attempt < retry.attempts && !call.signal.aborted
           ? retryDelay(retry, attempt, response)
           : undefined;
