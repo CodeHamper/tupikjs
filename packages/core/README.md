@@ -86,6 +86,7 @@ such as Zod or Valibot) to get a validated `string`.
 | `response` | `'strip'` | Response shaping: `'strip'` cuts undeclared fields, `'validate'` also runs the response schema and sends its output, `'off'` keeps undeclared fields. `secret` fields are removed in every mode. Covers returned values and `ctx.json` only, see [Data classes](#data-classes) |
 | `schemaConverter` | none | Standard Schema to JSON Schema, for a library that does not expose its fields |
 | `middlewareFirst` | `false` | App middleware before the input is read, see [Request order](#request-order) |
+| `accessFirst` | `false` | The 401 of a route that needs a principal before the body is read and the input validated (implies `middlewareFirst`) |
 | `errorFormat` | `'json'` | `'problem'` for RFC 9457 bodies, see [Error format](#error-format) |
 | `onRefusal` | none | Answers what validation and `access` refuse in the app's own format, see [Error format](#error-format) |
 | `exposeErrors` | `false` | Sends the message of an unhandled error in the 500 body: keep it off in production |
@@ -119,6 +120,13 @@ const app = createApp({ middlewareFirst: true })
 With the option on, app middleware sees the raw `ctx.query` and `ctx.headers`, `ctx.params` is empty when a parameter
 is malformed, and `ctx.body` is not read yet (`undefined`): a middleware that needs the body reads it from `ctx.req`,
 or goes in a module, where the order does not change. The default stays off, because the order is part of the contract.
+
+`createApp({ accessFirst: true })` decides the 401 of a route that needs a principal before the body is read and the input
+is validated: an anonymous request with an invalid body gets 401, not 400, and the body is not parsed. It implies
+`middlewareFirst`, because `authenticate` runs after the app middleware. `check` and `owner` still run after validation,
+since they may read the validated input. `authenticate` then runs before module middleware and `preHandler` hooks: a
+session middleware that feeds it has to be registered with `app.use`, or every request to the route gets 401. The default
+stays off, so an anonymous request with an invalid body still gets 400.
 
 ## Body limit of a route
 

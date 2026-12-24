@@ -1,4 +1,4 @@
-import { defaultPrincipalId } from './access.js';
+import { DENIALS, defaultPrincipalId } from './access.js';
 import type { Authenticate } from './access.js';
 import { cancelBody, checkedLimit, hasBody, parseJsonBytes, readJsonBody } from './body.js';
 import { problemResponse, refuse, RouteFailure } from './catalog.js';
@@ -89,6 +89,15 @@ export interface AppOptions<TDeps extends Record<string, unknown> = Record<strin
    * `await next()`, as it sees the standard one. `onError` hooks never receive a refusal: they are for failures.
    */
   onRefusal?: RefusalHook<TDeps>;
+  /**
+   * Decides the 401 of a route that needs a principal before its body is read and its input validated: a request
+   * with no principal gets its 401 even when its body is invalid, too large or of another media type, and that body
+   * is not parsed. `authenticate` runs right after the app middleware, before module middleware and `preHandler`
+   * hooks: a session middleware that feeds it belongs in `app.use`. `check` and `owner` still run after validation,
+   * because they may read the validated input. Implies `middlewareFirst`. Default `false`: an anonymous request with an
+   * invalid body gets its 400 first.
+   */
+  accessFirst?: boolean;
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
@@ -160,6 +169,7 @@ export class TupikApp<
   readonly [ACCEPTS_REQUEST_LIKE] = true as const;
   readonly [PROBLEM_ERRORS]: boolean;
   readonly #middlewareFirst: boolean;
+  readonly #accessFirst: boolean;
   readonly #services: TDeps;
   readonly #exposeErrors: boolean;
   readonly #settings: CompileSettings;
@@ -187,7 +197,9 @@ export class TupikApp<
     // that need typed services always pass them explicitly.
     this.#services = options.services ?? ({} as unknown as TDeps);
     this.#exposeErrors = options.exposeErrors ?? false;
-    this.#middlewareFirst = options.middlewareFirst ?? false;
+    this.#accessFirst = options.accessFirst ?? false;
+    // `accessFirst` needs the app middleware before `authenticate`: a session middleware prepares the principal there.
+    this.#middlewareFirst = this.#accessFirst || (options.middlewareFirst ?? false);
     this[PROBLEM_ERRORS] = options.errorFormat === 'problem';
     const bodyLimit = checkedLimit(options.bodyLimit ?? DEFAULT_BODY_LIMIT);
     const principalId = options.principalId;
@@ -367,7 +379,16 @@ export class TupikApp<
         if (failure !== undefined) throw failure;
         return this.#input(entry, ctx, branch);
       };
-      const run = first ? (branch?: Request | RequestLike) => createRunner(this.#middlewares, () => input(branch))(ctx) : input;
+      // With `accessFirst`, neither the body nor a malformed parameter is needed to tell that the caller is anonymous.
+      const guarded = (branch?: Request | RequestLike): Response | Promise<Response> =>
+        this.#accessFirst && entry.route.meta.auth === 'required'
+          ? ctx.getPrincipal().then((principal: unknown) => {
+              if (principal !== null) return input(branch);
+              cancelBody(request);
+              return refuse(DENIALS[401], ctx, this.#settings.onRefusal);
+            })
+          : input(branch);
+      const run = first ? (branch?: Request | RequestLike) => createRunner(this.#middlewares, () => guarded(branch))(ctx) : input;
       // Hooks and body reading always wait; the rest runs synchronously when it can. A malformed parameter is
       // refused before the hooks, unless the app middleware has to see it.
       const response =
@@ -543,7 +564,7 @@ export class TupikApp<
       .then((current) => global.runSend(ctx, current))
       .then((current) => finalize(method, current), (error: unknown) => {
         // The hook refused the response: its body (maybe a stream) is dropped, so release it.
-        if (response.body !== null && !response.body.locked) response.body.cancel().catch(() => undefined);
+        cancelBody(response);
         throw error;
       });
   }

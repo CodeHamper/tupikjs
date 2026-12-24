@@ -56,9 +56,9 @@ export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit
 /** Stateless (no `stream: true`), so one instance serves every request. */
 const UTF8 = new TextDecoder();
 
-/** Cancels `request.body` without awaiting (it settles with the tee). */
-export function cancelBody(request: Request | RequestLike | undefined): void {
-  const body = request?.body;
+/** Cancels the body of a request or response without awaiting (it settles with the tee). */
+export function cancelBody(message: Pick<Request | Response | RequestLike, 'body'> | undefined): void {
+  const body = message?.body;
   if (body && !body.locked) body.cancel().catch(() => undefined);
 }
 
@@ -124,13 +124,13 @@ export async function readJsonBody(
     throw payloadTooLarge();
   }
 
-  if (branch === undefined && isNativeRequest(request)) {
+  if (branch === undefined && request instanceof Request) {
     // No hook could have read it: read the body itself (a tee costs more than the read) and serve later
     // reads of `ctx.req` from the same bytes, so a handler can still check a signature over the raw body.
     // With a declared length (checked against the limit above) HTTP framing bounds the body, so the
     // runtime's own reader is used: on Workers it costs half of a JavaScript stream loop. A chunked body
     // is counted chunk by chunk.
-    const bytes = declared === null ? await readLimitedBytes(request.body, limit) : new Uint8Array(await request.arrayBuffer());
+    const bytes = declared === null ? await readLimitedBytes(request.body as ReadableStream<Uint8Array>, limit) : new Uint8Array(await request.arrayBuffer());
     if (bytes.byteLength > limit) throw payloadTooLarge();
     replayBody(request, bytes);
     return bytes;
@@ -168,11 +168,6 @@ interface ReadsBodyOnce {
 
 function readsBodyOnce(request: Request | RequestLike): request is RequestLike & ReadsBodyOnce {
   return typeof (request as Partial<ReadsBodyOnce>)[READ_BODY_ONCE] === 'function';
-}
-
-function isNativeRequest(request: Request | RequestLike): request is Request & { body: ReadableStream<Uint8Array> } {
-  // The caller already returned for a `null` body.
-  return request instanceof Request;
 }
 
 /**
