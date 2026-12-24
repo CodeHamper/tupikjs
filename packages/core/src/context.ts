@@ -141,12 +141,7 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   }
 
   get resHeaders(): Headers {
-    let headers = this.#resHeaders;
-    if (headers === undefined) {
-      headers = new Headers();
-      this.#resHeaders = headers;
-    }
-    return headers;
+    return (this.#resHeaders ??= new Headers());
   }
 
   set resHeaders(value: Headers) {
@@ -154,12 +149,7 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   }
 
   get rawStore(): Map<string, unknown> {
-    let store = this.#rawStore;
-    if (store === undefined) {
-      store = new Map<string, unknown>();
-      this.#rawStore = store;
-    }
-    return store;
+    return (this.#rawStore ??= new Map<string, unknown>());
   }
 
   set rawStore(value: Map<string, unknown>) {

@@ -543,7 +543,7 @@ export class TupikApp<
       .then((current) => global.runSend(ctx, current))
       .then((current) => finalize(method, current), (error: unknown) => {
         // The hook refused the response: its body (maybe a stream) is dropped, so release it.
-        if (response.body !== null && !response.body.locked) response.body.cancel().catch(() => undefined);
+        cancelBody(response);
         throw error;
       });
   }
