@@ -1,5 +1,13 @@
 # @tupik/pages
 
+## 0.12.1
+
+### Patch Changes
+
+- a2f97f0: Tests only: the linear-time check of the code highlighter measures CPU time instead of the clock. The package itself does
+  not change.
+- @tupik/core@1.18.1
+
 ## 0.12.0
 
 ### Minor Changes
