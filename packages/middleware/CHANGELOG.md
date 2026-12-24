@@ -1,5 +1,24 @@
 # @tupik/middleware
 
+## 1.17.0
+
+### Minor Changes
+
+- 008fe0b: `onceInBatch(db, { key, fingerprint, ttlMs, result }, statements)` commits a D1 batch once per idempotency key. The key,
+  the result and the statements are one transaction, so a failed statement leaves nothing behind and the key free, and a
+  repeat gets `{ replayed: true, result }`. The same key with another fingerprint throws `IdempotencyKeyReusedError`. It
+  uses a table of `D1TtlStore`.
+
+### Patch Changes
+
+- 008fe0b: `session`: `rotate()` is one atomic step in `MemorySessionStore` and `D1SessionStore`. It took several store calls, so an
+  `update()` or a `revokeAll()` that landed between them could be lost, and two rotations at once left two sessions.
+  
+  `SessionStore` has a new optional method for it, `rotate(key, newKey)`: it moves the live record and returns it, or
+  returns `undefined` when there is none. A store without it (`KVSessionStore`, or one of your own) works as before. The
+  table of `D1SessionStore` does not change.
+- @tupik/core@1.17.0
+
 ## 1.16.0
 
 ### Minor Changes
