@@ -70,10 +70,6 @@ export function finalize(method: string, response: Response): Response {
 
   // The body is dropped, so cancel it: a streamed body would otherwise keep its source open.
   response.body?.cancel().catch(() => undefined);
-  return new Response(null, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  });
+  return new Response(null, response);
 }
 
