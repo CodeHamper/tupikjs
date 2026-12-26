@@ -22,7 +22,7 @@ export const createTupik: PackageLanding = {
   slug: 'create-tupik',
   name: 'create-tupik',
   icon: 'terminal',
-  tagline: l('Scaffold a Tupik app for Node.js, Bun, Workers or Pages in one command.', 'Crie um app Tupik para Node.js, Bun, Workers ou Pages num comando.'),
+  tagline: l('Scaffold a Tupik app for Node.js, Bun, Workers, Pages or mobile in one command.', 'Crie um app Tupik para Node.js, Bun, Workers, Pages ou mobile num comando.'),
   title: l('A new Tupik app in ', 'Um app Tupik novo em '),
   accent: l('one command.', 'um comando.'),
   lead: l(
@@ -30,13 +30,13 @@ export const createTupik: PackageLanding = {
     'Escolha o runtime e receba um app tipado, com o access declarado em toda rota. O projeto já traz uma base de contrato, scripts de auditoria e os arquivos que um agente de IA precisa para manter tudo assim.',
   ),
   description: l(
-    'create-tupik scaffolds a Tupik app for Node.js, Bun, Cloudflare Workers or a Pages site, plus complete example apps. Writes files only, never runs install.',
-    'O create-tupik cria um app Tupik para Node.js, Bun, Cloudflare Workers ou um site Pages, além de apps de exemplo completos. Só escreve arquivos, nunca roda install.',
+    'create-tupik scaffolds a Tupik app for Node.js, Bun, Cloudflare Workers, a Pages site or a mobile app, plus complete example apps. Writes files only, never runs install.',
+    'O create-tupik cria um app Tupik para Node.js, Bun, Cloudflare Workers, um site Pages ou um app mobile, além de apps de exemplo completos. Só escreve arquivos, nunca roda install.',
   ),
   install: 'pnpm create tupik my-api',
   docs: { label: l('Read the quickstart', 'Ler o quickstart'), href: '/docs/quickstart/' },
   facts: [
-    { value: l('4', '4'), label: l('templates: node, bun, workers, pages', 'templates: node, bun, workers, pages') },
+    { value: l('5', '5'), label: l('templates: node, bun, workers, pages, mobile', 'templates: node, bun, workers, pages, mobile') },
     { value: l('4', '4'), label: l('Pages themes: landing, blog, docs, dashboard', 'temas do Pages: landing, blog, docs, dashboard') },
     { value: l('4', '4'), label: l('complete example apps', 'apps de exemplo completos') },
     { value: l('0', '0'), label: l('runtime dependencies, works offline', 'dependências, funciona offline') },
@@ -98,6 +98,12 @@ export const createTupik: PackageLanding = {
         icon: 'layout',
         title: l('A site, not only an API', 'Um site, não só uma API'),
         text: l('`--template pages` creates a Preact SSR and islands site on Tupik UI, with a landing, blog, docs or dashboard theme.', '`--template pages` cria um site Preact com SSR e ilhas sobre o Tupik UI, com um dos temas landing, blog, docs ou dashboard.'),
+      },
+      {
+        id: 'mobile',
+        icon: 'smartphone',
+        title: l('A mobile app', 'Um app de celular'),
+        text: l('`--template mobile` creates an Expo app with a Tupik API and a workflow that builds in your own GitHub Actions.', '`--template mobile` cria um app Expo com uma API Tupik e um workflow que compila no seu próprio GitHub Actions.'),
       },
       {
         id: 'offline',

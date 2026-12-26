@@ -10,6 +10,7 @@ export const menuTexts: Readonly<Record<string, Localized>> = {
   '@tupik/core': l('Router, modules and the app engine', 'Roteador, módulos e o motor do app'),
   '@tupik/schema': l('Standard Schema validation', 'Validação com Standard Schema'),
   '@tupik/client': l('Typed RPC client, SSE and WebSocket', 'Cliente RPC tipado, SSE e WebSocket'),
+  '@tupik/mobile': l('Session, streams and links for mobile', 'Sessão, streams e links para mobile'),
   '@tupik/middleware': l('29 middlewares, from CORS to JWT', '29 middlewares, do CORS ao JWT'),
   '@tupik/postgres': l('Shared stores in PostgreSQL', 'Stores compartilhados em PostgreSQL'),
   '@tupik/redis': l('Shared limits and sessions in Redis', 'Limites e sessões no Redis'),

@@ -112,6 +112,7 @@ export const RESOURCE_SECTIONS: readonly NavPanelSection[] = [
       item('/examples/', l('Templates', 'Templates'), l('APIs, realtime, MCP and full sites', 'APIs, tempo real, MCP e sites inteiros')),
       item('/docs/examples/', l('Example apps', 'Apps de exemplo'), l('Complete apps to read and run', 'Apps completos para ler e rodar')),
       item('/packages/create-tupik/', l('create-tupik', 'create-tupik'), l('A new project in one command', 'Um projeto novo em um comando')),
+      item('/docs/mobile/', l('Mobile app', 'App mobile'), l('An Expo app on a Tupik backend', 'Um app Expo com backend Tupik')),
     ],
   },
   {

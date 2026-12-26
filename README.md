@@ -108,6 +108,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/pages`](packages/pages) | Preact SSR and islands on Tupik routes; loaders cut to their declared props, secret fields never reach the HTML (`0.x`) |
 | [`@tupik/ui`](packages/ui), [`@tupik/ui-motion`](packages/ui-motion), [`@tupik/ui-charts`](packages/ui-charts), [`@tupik/ui-icons`](packages/ui-icons), [`@tupik/ui-blocks`](packages/ui-blocks) | Zero-dependency CSS components with design tokens, light and dark themes; motion, charts, icons and blocks as add-ons (`0.x`) |
 | [`@tupik/ui-native`](packages/ui-native) | The same tokens and themes for React Native and Expo, with accessible components and no runtime dependencies (`0.x`) |
+| [`@tupik/mobile`](packages/mobile) | Session in secure storage, reconnecting SSE and WebSocket, deep links as an allow-list and an update hook for React Native apps (`0.x`) |
 | [`create-tupik`](packages/create-tupik) | Project scaffold with `AGENTS.md`, `llms.txt` and the skill |
 
 ## Pages and UI
@@ -116,7 +117,8 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 with a required `access`, and its loader output is cut to the page's declared props. [`@tupik/ui`](packages/ui) is the
 stylesheet and component set the pages use; `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and
 `@tupik/ui-blocks` add motion, charts, icons and blocks, each loaded only when a page uses it. For React Native and Expo
-there is [`@tupik/ui-native`](packages/ui-native), with the same tokens and themes.
+there is [`@tupik/ui-native`](packages/ui-native), with the same tokens and themes, and [`@tupik/mobile`](packages/mobile), with the session, streams and links of the app.
+`--template mobile` creates an Expo app with both.
 
 Start a site (themes: `landing`, `blog`, `docs`, `dashboard`):
 
@@ -132,6 +134,7 @@ The [templates](templates/README.md) show each theme and link to its demo when i
 - Pages: [`packages/pages`](packages/pages), docs at [tupik.org/docs/pages](https://tupik.org/docs/pages/)
 - UI: [`packages/ui`](packages/ui), docs at [tupik.org/ui](https://tupik.org/ui/)
 - UI for React Native: [`packages/ui-native`](packages/ui-native), docs at [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/)
+- Mobile apps: [`packages/mobile`](packages/mobile), docs at [tupik.org/docs/mobile](https://tupik.org/docs/mobile/)
 
 ## Runtimes
 
