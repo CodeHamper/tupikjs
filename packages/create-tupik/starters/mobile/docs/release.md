@@ -90,14 +90,20 @@ OIDC: it needs an API key, which goes in the `mobile-release` environment.
 
 ## 8. Over-the-air updates
 
+The server is [`@tupik/mobile-updates`](https://tupik.org/docs/mobile-updates/), which you run on your own infrastructure. Its guide has
+the workflow that publishes a bundle from this repository (`npx expo export`, then `tupik-updates publish`), with the signing key in the
+secret `TUPIK_UPDATES_PRIVATE_KEY`. Export with the same `EXPO_PUBLIC_` values as the build in the store.
+
 `src/updates.ts` is off. Without every item of this list it asks nothing and installs nothing:
 
-- [ ] `EXPO_PUBLIC_UPDATES_URL` and `EXPO_PUBLIC_UPDATES_CHANNEL`: the `https` address and the channel.
+- [ ] `EXPO_PUBLIC_UPDATES_URL` and `EXPO_PUBLIC_UPDATES_CHANNEL`: the `https` address of the manifest
+      (`https://<server>/v1/apps/<app>/manifest`) and the channel.
 - [ ] `current`: the `id` and `createdAt` (epoch ms) of the bundle that is running. After an update, they are the ones of its
       manifest, which the installer keeps; for the bundle built into the app, any id and the time of the build. Only an update
       newer than this one is taken, so nobody can bring back an old version, whose signature is still good.
-- [ ] `transport`: talks to your update server. Stop a download that goes over the `size` of the manifest.
-- [ ] `verifier`: checks the signature and the SHA-256, with a public key inside the app.
-- [ ] `installer`: the native side.
+- [ ] `transport`: `createUpdateTransport({ installationId })` of `@tupik/mobile`, with a random id that you create once and keep on the
+      phone. Never an id of the user.
+- [ ] `verifier`: checks the Ed25519 signature and the SHA-256, with the public key of `tupik-updates keygen` inside the app.
+- [ ] `installer`: the native side, which stores the bundle and its assets and starts from them. It is not part of the packages.
 
 Native changes always go through the stores.
