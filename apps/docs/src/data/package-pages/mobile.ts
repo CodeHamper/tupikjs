@@ -89,7 +89,7 @@ export const mobile: PackageLanding = {
         id: 'updates',
         icon: 'download',
         title: l('A hook for updates', 'Um gancho para atualizações'),
-        text: l('Off by default. The interface already asks for a signature and a SHA-256; the server comes later.', 'Desligado por padrão. A interface já exige assinatura e SHA-256; o servidor vem depois.'),
+        text: l('Off by default. It checks the signature and the SHA-256 of an update, and talks to a server of `@tupik/mobile-updates`.', 'Desligado por padrão. Confere a assinatura e o SHA-256 de uma atualização, e conversa com um servidor do `@tupik/mobile-updates`.'),
       },
     ],
   },

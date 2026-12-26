@@ -65,10 +65,13 @@ const updatesCode = `const updates = createUpdates({
   channel: process.env.EXPO_PUBLIC_UPDATES_CHANNEL,
   platform: 'android',
   runtimeVersion: '1',
-  // «current, transport, verifier and installer: none yet|current, transport, verifier e installer: ainda nenhum»
+  current, // «id and date of the running bundle|id e data do bundle que está rodando»
+  transport: createUpdateTransport({ installationId }), // «random, kept on the device|aleatório, guardado no aparelho»
+  verifier,
+  installer,
 });
 
-await updates.checkForUpdate(); // { status: 'disabled', missing: [...] }`;
+await updates.checkForUpdate(); // «{ status: 'disabled', missing } until every part is given|{ status: 'disabled', missing } até receber todas as partes»`;
 
 /** /docs/mobile/: do template ao build no GitHub Actions do cliente, e as peças do `@tupik/mobile`. */
 const mobile: ContentGuide = {
@@ -182,13 +185,13 @@ const mobile: ContentGuide = {
     section(
       l('Over-the-air updates', 'Atualizações pelo ar (OTA)'),
       p(
-        'This part is a hook for later. There is no update server and no native installer yet, and the hook does nothing until you configure all of it.',
-        'Esta parte é um gancho para depois. Ainda não há servidor de atualização nem instalador nativo, e o gancho não faz nada até tudo estar configurado.',
+        'The hook does nothing until you configure all of it. The server is <a href="/docs/mobile-updates/">@tupik/mobile-updates</a>, which you run yourself. There is no native installer: that part is yours.',
+        'O gancho não faz nada até tudo estar configurado. O servidor é o <a href="/docs/mobile-updates/">@tupik/mobile-updates</a>, que você mesmo roda. Não há instalador nativo: essa parte é sua.',
       ),
       code(updatesCode, 'updates.ts'),
       p(
-        'The rules are already in the interface. An update is installed only when its signature is good, it was made for this channel, platform and <code>runtimeVersion</code>, it is newer than the running one, and the size and SHA-256 of the bundle match. <code>current</code>, the id and the date of the running one, is required: an old update has a good signature too.',
-        'As regras já estão na interface. Uma atualização só é instalada quando a assinatura confere, ela foi feita para este canal, plataforma e <code>runtimeVersion</code>, é mais nova que a atual, e o tamanho e o SHA-256 do pacote batem. O <code>current</code>, com o id e a data da que está rodando, é obrigatório: uma atualização antiga também tem assinatura válida.',
+        'An update is installed only when its signature is good, it was made for this channel, platform and <code>runtimeVersion</code>, it is newer than the running one, and the size and SHA-256 of the bundle and of every asset match. <code>current</code>, the id and the date of the running one, is required: an old update has a good signature too.',
+        'Uma atualização só é instalada quando a assinatura confere, ela foi feita para este canal, plataforma e <code>runtimeVersion</code>, é mais nova que a atual, e o tamanho e o SHA-256 do bundle e de cada asset batem. O <code>current</code>, com o id e a data da que está rodando, é obrigatório: uma atualização antiga também tem assinatura válida.',
       ),
     ),
   ],

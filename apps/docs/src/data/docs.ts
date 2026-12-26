@@ -301,6 +301,10 @@ export const docs: readonly DocPage[] = [
     'Create an Expo app with the mobile template: session, live events, deep links and signed builds on your own GitHub Actions.',
     'Crie um app Expo com o template mobile: sessão, eventos ao vivo, deep links e builds assinados no seu próprio GitHub Actions.',
   ), false),
+  page('packages', 10, 'mobile-updates', l('Over-the-air updates', 'Atualizações pelo ar'), l(
+    'Run your own update server for a React Native app: publish from GitHub Actions, roll out by percentage and roll back in one request.',
+    'Rode o seu servidor de atualizações para um app React Native: publique pelo GitHub Actions, libere por porcentagem e desfaça com uma requisição.',
+  ), false),
   page('ui-native', 1, 'ui-native', l('Tupik UI for React Native', 'Tupik UI para React Native'), l(
     'Install @tupik/ui-native in an Expo or React Native app, set up the theme at the root and write the first screen.',
     'Instale o @tupik/ui-native num app Expo ou React Native, prepare o tema na raiz e escreva a primeira tela.',

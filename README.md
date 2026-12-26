@@ -109,6 +109,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/ui`](packages/ui), [`@tupik/ui-motion`](packages/ui-motion), [`@tupik/ui-charts`](packages/ui-charts), [`@tupik/ui-icons`](packages/ui-icons), [`@tupik/ui-blocks`](packages/ui-blocks) | Zero-dependency CSS components with design tokens, light and dark themes; motion, charts, icons and blocks as add-ons (`0.x`) |
 | [`@tupik/ui-native`](packages/ui-native) | The same tokens and themes for React Native and Expo, with accessible components and no runtime dependencies (`0.x`) |
 | [`@tupik/mobile`](packages/mobile) | Session in secure storage, reconnecting SSE and WebSocket, deep links as an allow-list and an update hook for React Native apps (`0.x`) |
+| [`@tupik/mobile-updates`](packages/mobile-updates) | Over-the-air update server you run yourself: signed manifests, gradual rollout, rollback, adoption, and a CLI that publishes from your own CI (`0.x`) |
 | [`create-tupik`](packages/create-tupik) | Project scaffold with `AGENTS.md`, `llms.txt` and the skill |
 
 ## Pages and UI
@@ -135,6 +136,7 @@ The [templates](templates/README.md) show each theme and link to its demo when i
 - UI: [`packages/ui`](packages/ui), docs at [tupik.org/ui](https://tupik.org/ui/)
 - UI for React Native: [`packages/ui-native`](packages/ui-native), docs at [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/)
 - Mobile apps: [`packages/mobile`](packages/mobile), docs at [tupik.org/docs/mobile](https://tupik.org/docs/mobile/)
+- Over-the-air updates: [`packages/mobile-updates`](packages/mobile-updates), docs at [tupik.org/docs/mobile-updates](https://tupik.org/docs/mobile-updates/)
 
 ## Runtimes
 
