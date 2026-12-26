@@ -1,9 +1,9 @@
 import { manifestPayload } from '@tupik/mobile';
 import { sha256Hex } from './crypto.js';
-import { buildManifest } from './manifest.js';
+import { buildManifest, isAsPublished } from './manifest.js';
 import { rollbackId, trimSlash } from './names.js';
-import type { Adoption, DeploymentResult, ManifestSignature, PrepareResult, TargetStatus } from './service.js';
-import type { AssetRef, Deployment, FileRef, Release, Signer, UpdateTarget } from './types.js';
+import type { Adoption, DeploymentResult, ManifestSignature, PrepareResult, PublishedRelease, TargetStatus } from './service.js';
+import type { AssetRef, Deployment, FileRef, Release, Signer, UpdateTarget, Verifier } from './types.js';
 
 export type PublisherTarget = Omit<UpdateTarget, 'appId'>;
 
@@ -15,6 +15,11 @@ export interface PublisherOptions {
   readonly token: string | (() => Promise<string>);
   /** Needed to publish, and to roll back when the server has no signer of the app. */
   readonly signer?: Signer;
+  /**
+   * Checks that the release a rollback brings back is the one that was published. Default: signs it again and compares, which
+   * works while the key is the same and the signer is deterministic, as `createSigner` is. Give it after changing the key.
+   */
+  readonly verifier?: Verifier;
   readonly fetch?: typeof globalThis.fetch;
   /** Wait between two attempts, for tests. */
   readonly sleep?: (ms: number) => Promise<void>;
@@ -50,18 +55,30 @@ export class UpdatesRequestError extends Error {
   }
 }
 
+export interface RollbackOptions {
+  /** An earlier release, instead of the one under the current one. */
+  readonly to?: string | undefined;
+  /**
+   * Id of the deployment to take out. With it the call can be repeated: when that deployment is already out, nothing more is
+   * undone. Default: the current one.
+   */
+  readonly from?: string | undefined;
+}
+
 export interface Publisher {
   publish(publication: Publication): Promise<PublishResult>;
   /** Changes the percentage of the current deployment. */
   setRollout(target: PublisherTarget, percentage: number): Promise<Deployment>;
-  /** Takes the current deployment out. `to` picks an earlier release instead of the one under it. */
-  rollback(target: PublisherTarget, options?: { readonly to?: string | undefined }): Promise<DeploymentResult>;
+  /** Takes the current deployment out. */
+  rollback(target: PublisherTarget, options?: RollbackOptions): Promise<DeploymentResult>;
   status(target: PublisherTarget): Promise<TargetStatus>;
   adoption(channel: string, days?: number): Promise<Adoption>;
 }
 
 const ATTEMPTS = 4;
 const PARALLEL_UPLOADS = 4;
+/** A date far ahead, signed, would make the apps refuse every later update. The server says what the current date is. */
+const MAX_AHEAD_MS = 86_400_000;
 
 interface Call {
   readonly method?: string;
@@ -91,6 +108,8 @@ export function createPublisher(options: PublisherOptions): Publisher {
   const send: typeof globalThis.fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   const now = options.now ?? Date.now;
+  const verifierOf = (key: Signer): Verifier =>
+    options.verifier ?? { verify: async (payload, signature) => (await key.sign(payload)) === signature };
 
   /** Every operation can be sent twice without harm, so a lost answer or a 5xx is tried again. */
   async function call(path: string, { method = 'GET', query = {}, json, bytes }: Call = {}): Promise<Response> {
@@ -132,6 +151,7 @@ export function createPublisher(options: PublisherOptions): Publisher {
   const signRelease = async (key: Signer, release: Release, idAt: (createdAt: number) => string, { filesUrl, current }: TargetStatus): Promise<ManifestSignature> => {
     // After the current one even when the clock of this machine is behind.
     const createdAt = Math.max(now(), (current?.createdAt ?? 0) + 1);
+    if (createdAt > now() + MAX_AHEAD_MS) throw new Error('The date of the current deployment is more than a day ahead of this machine, so nothing was signed');
     return { createdAt, signature: await key.sign(manifestPayload(buildManifest(release, idAt(createdAt), createdAt, filesUrl))) };
   };
 
@@ -185,14 +205,24 @@ export function createPublisher(options: PublisherOptions): Publisher {
       return read(`${channel}/rollout`, { method: 'PATCH', json: { platform, runtimeVersion, deploymentId: current.id, percentage } });
     },
 
-    async rollback(target, { to } = {}) {
+    async rollback(target, { to, from } = {}) {
       const { channel, platform, runtimeVersion } = target;
       const answer = await currentOf(target);
-      const body = { platform, runtimeVersion, from: answer.current.id };
+      const body = { platform, runtimeVersion, from: from ?? answer.current.id };
+      // Taken out before, or replaced since: the server tells which, and there is nothing to sign.
+      if (body.from !== answer.current.id) return read(`${channel}/rollback`, { method: 'POST', json: { ...body, to } });
       const releaseId = to ?? answer.previous?.releaseId;
       if (releaseId === undefined) throw new Error('There is no earlier release to go back to: set the rollout to 0 and publish a fixed one');
       if (signer === undefined) return read(`${channel}/rollback`, { method: 'POST', json: { ...body, to: releaseId } });
-      const release = await read<Release>(`${channel}/releases/${encodeURIComponent(releaseId)}`);
+      const release = await read<PublishedRelease>(`${channel}/releases/${encodeURIComponent(releaseId)}`);
+      // The server is not trusted with what gets signed: only content this app signed before is signed again.
+      const asked = { appId, channel, platform, runtimeVersion, releaseId };
+      if (!release.publication || !(await isAsPublished(release, release.publication, asked, verifierOf(signer)))) {
+        throw new Error(
+          `The server did not answer ${JSON.stringify(releaseId)} as it was signed when it was published, so nothing was signed. ` +
+            'After a change of keys, give the earlier public key too; otherwise check the server',
+        );
+      }
       const manifest = await signRelease(signer, release, (createdAt) => rollbackId(releaseId, createdAt), answer);
       return read(`${channel}/rollback`, { method: 'POST', json: { ...body, to: releaseId, manifest } });
     },

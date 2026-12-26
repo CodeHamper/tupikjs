@@ -2,8 +2,8 @@ import { appendFile, readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { generateToken } from './auth.js';
-import { createSigner, generateSigningKeys } from './crypto.js';
-import { RELEASE_ID } from './names.js';
+import { createSigner, createVerifier, generateSigningKeys } from './crypto.js';
+import { RELEASE_ID, trimSlash } from './names.js';
 import { createPublisher } from './publisher.js';
 import type { Publication, Publisher, PublisherTarget } from './publisher.js';
 import { releaseStoreSchema } from './sql-store.js';
@@ -27,7 +27,8 @@ Commands
   schema     Print the SQL of the tables, for D1 and PostgreSQL (--prefix)
   publish    Upload a bundle and its assets and make them current
   rollout    Change the percentage of devices that get the current update (--percentage)
-  rollback   Bring the release under the current one back, or the one of --to
+  rollback   Bring the release under the current one back, or the one of --to. With --from <id>, the
+             update to take out, it can be run again without going further back
   status     Show the current update and its history
   adoption   Show how many installations run each release (--days)
 
@@ -46,7 +47,8 @@ What to publish
 
 Credentials, from the environment only
   TUPIK_UPDATES_TOKEN         Token of the server. On GitHub Actions, --oidc uses the identity of the run instead
-  TUPIK_UPDATES_PRIVATE_KEY   Signing key, for publish and rollback`;
+  TUPIK_UPDATES_PRIVATE_KEY   Signing key, for publish and rollback
+  TUPIK_UPDATES_PUBLIC_KEY    Only to roll back to a release signed with an earlier key: the public keys, separated by commas`;
 
 const OPTIONS = {
   url: { type: 'string' },
@@ -61,6 +63,7 @@ const OPTIONS = {
   rollout: { type: 'string' },
   percentage: { type: 'string' },
   to: { type: 'string' },
+  from: { type: 'string' },
   days: { type: 'string' },
   prefix: { type: 'string' },
   oidc: { type: 'boolean' },
@@ -95,7 +98,8 @@ function serverUrl(value: string): string {
   const url = URL.canParse(value) ? new URL(value) : undefined;
   const local = url?.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url?.protocol !== 'https:' && !local) throw new UsageError('--url must be an https address: the token goes to it');
-  return value;
+  // The address is also the audience of --oidc, which the server compares.
+  return trimSlash(value);
 }
 
 function targetOf(values: Values, channel: string): PublisherTarget {
@@ -114,7 +118,7 @@ function oidcToken(env: Env, audience: string, send: typeof globalThis.fetch, no
   let token: Promise<string> | undefined;
   let askedAt = 0;
   const ask = async (): Promise<string> => {
-    const response = await send(`${url}&audience=${encodeURIComponent(audience)}`, { headers: { authorization: `Bearer ${secret}` } });
+    const response = await send(`${url}&audience=${encodeURIComponent(audience)}`, { headers: { authorization: `Bearer ${secret}` }, redirect: 'error' });
     if (!response.ok) throw new Error(`GitHub answered ${response.status} to the request of an identity token`);
     return ((await response.json()) as { value: string }).value;
   };
@@ -203,9 +207,11 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
   const token = values.oidc === true ? oidcToken(env, url, send, now) : required(env['TUPIK_UPDATES_TOKEN'], 'TUPIK_UPDATES_TOKEN (or --oidc)');
   const privateKey = env['TUPIK_UPDATES_PRIVATE_KEY'];
   if (command === 'publish') required(privateKey, 'TUPIK_UPDATES_PRIVATE_KEY');
+  const publicKeys = env['TUPIK_UPDATES_PUBLIC_KEY'];
   const publisher: Publisher = createPublisher({
     url, appId, token, now, fetch: send,
     ...(privateKey ? { signer: createSigner(privateKey) } : {}),
+    ...(publicKeys ? { verifier: createVerifier(publicKeys.split(',')) } : {}),
     ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
   });
 
@@ -231,7 +237,7 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
     const { id } = await publisher.setRollout(target, percentage);
     print(`${id} now goes to ${percentage}% of the devices`);
   } else if (command === 'rollback') {
-    const { deployment } = await publisher.rollback(target, { to: values.to });
+    const { deployment } = await publisher.rollback(target, { to: values.to, from: values.from });
     print(`${deployment.releaseId} is current again, as ${deployment.id}`);
   } else {
     const rollout = numberOf(values.rollout ?? '100', '--rollout', 0, 100);

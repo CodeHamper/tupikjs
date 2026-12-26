@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createMemoryReleaseStore, createPublisher, createSigner, rolloutPosition } from '../index.js';
-import type { ReleaseStore } from '../index.js';
+import { describe, expect, it, vi } from 'vitest';
+import { createMemoryReleaseStore, createPublisher, createSigner, createVerifier, rolloutPosition } from '../index.js';
+import type { Deployment, PublishedRelease, Release, ReleaseStore, TargetStatus, Timeline } from '../index.js';
 import { selectDeployment } from '../rollout.js';
-import { bytes, DAY, fullTarget, installations, otherKeys, setup, target } from './support.js';
+import { bytes, DAY, fullTarget, installations, keys, otherKeys, setup, target } from './support.js';
 import type { Setup } from './support.js';
 
 const devices = installations(2000);
@@ -192,7 +192,10 @@ describe('rollback', () => {
     await without.publish('r2');
     const refused = await without.send('POST', path, { token: without.ci, json });
     expect([refused.status, ((await refused.json()) as { code: string }).code]).toEqual([422, 'SIGNATURE_REQUIRED']);
-    await expect(without.publisher({ signer: createSigner(otherKeys.privateKey) }).rollback(target)).rejects.toMatchObject({ code: 'BAD_SIGNATURE' });
+    const signer = createSigner(otherKeys.privateKey);
+    await expect(without.publisher({ signer }).rollback(target)).rejects.toThrow(/nothing was signed/);
+    await expect(without.publisher({ signer, verifier: createVerifier(keys.publicKey) }).rollback(target)).rejects.toMatchObject({ code: 'BAD_SIGNATURE' });
+    expect(new Set(without.redirects)).toEqual(new Set(['error', undefined])); // undefined: the request of `send`, above
 
     const held = await setup({ signer: true });
     await held.publish('r1');
@@ -208,6 +211,136 @@ describe('rollback', () => {
     await expect(server.service.rollback(fullTarget, { from: 'r2', manifest: { createdAt: 5, signature: 'x' } }, 'x')).rejects.toMatchObject({ code: 'NOT_NEWER' });
     for (const key of server.assets.keys().filter((each) => each.includes('/r1/'))) await server.assets.delete(key);
     await expect(server.service.rollback(fullTarget, { from: 'r2' }, 'x')).rejects.toMatchObject({ code: 'FILES_MISSING' });
+  });
+});
+
+describe('rollback on a server that was broken into', () => {
+  const evil = 'e'.repeat(64);
+  const changes: [string, (release: PublishedRelease) => unknown][] = [
+    ['another bundle', (release) => ({ ...release, bundle: { sha256: evil, size: 8 } })],
+    ['another hash of the bundle', (release) => ({ ...release, bundle: { ...release.bundle, sha256: evil } })],
+    ['another size of the bundle', (release) => ({ ...release, bundle: { ...release.bundle, size: 8 } })],
+    ['another asset', (release) => ({ ...release, assets: release.assets.map((asset) => ({ ...asset, sha256: evil })) })],
+    ['no assets', (release) => ({ ...release, assets: [] })],
+    ['another app', (release) => ({ ...release, appId: 'other' })],
+    ['another channel', (release) => ({ ...release, channel: 'preview' })],
+    ['another platform', (release) => ({ ...release, platform: 'ios' })],
+    ['another runtime version', (release) => ({ ...release, runtimeVersion: '2' })],
+    ['another release', (release) => ({ ...release, releaseId: 'r2' })],
+  ];
+  const publications: [string, (publication: Deployment) => unknown][] = [
+    ['a signature that is not one', (publication) => ({ ...publication, signature: 'x' })],
+    ['another date', (publication) => ({ ...publication, createdAt: publication.createdAt + 1 })],
+    ['another address of the files', (publication) => ({ ...publication, filesUrl: 'https://evil.test' })],
+    ['another id', (publication) => ({ ...publication, id: 'r2' })],
+    ['another release id', (publication) => ({ ...publication, releaseId: 'r2' })],
+    ['the kind of a rollback', (publication) => ({ ...publication, kind: 'rollback' })],
+  ];
+
+  /** A server whose answers to the publisher pass through `change`, and a publisher that writes down what it signs to send. */
+  async function brokenInto(change: (path: string, answer: unknown) => unknown) {
+    const server = await setup();
+    for (const id of ['r1', 'r2', 'r3']) await server.publish(id);
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const response = await server.fetch(input, init);
+      if (!response.ok || response.status === 204) return response;
+      return Response.json(change(new URL(input as string).pathname.split('/channels/production/')[1] ?? '', await response.json()));
+    };
+    const signed: string[] = [];
+    const key = createSigner(keys.privateKey);
+    const signer = {
+      sign: (payload: Uint8Array<ArrayBuffer>) => {
+        signed.push(JSON.parse(new TextDecoder().decode(payload).split('\n')[1] ?? '') as string);
+        return key.sign(payload);
+      },
+    };
+    server.requests.length = 0;
+    return { server, signed, publisher: (extra = {}) => server.publisher({ fetch, signer, verifier: createVerifier(keys.publicKey), ...extra }) };
+  }
+
+  const expectNothingDone = async ({ server, signed }: Awaited<ReturnType<typeof brokenInto>>) => {
+    expect(signed).toEqual([]);
+    expect(server.requests.filter((request) => !request.startsWith('GET '))).toEqual([]);
+    expect((await server.service.manifest(fullTarget, devices[0], 'built-in'))?.id).toBe('r3');
+  };
+
+  it.each([
+    ...changes,
+    ...publications.map(([name, change]): (typeof changes)[number] => [`${name} in the publication`, (release) => ({ ...release, publication: release.publication && change(release.publication) })]),
+    ['no publication', (release: PublishedRelease) => ({ ...release, publication: null })],
+  ] as typeof changes)('signs nothing for %s', async (_name, change) => {
+    const broken = await brokenInto((path, answer) => (path.startsWith('releases/') ? change(answer as PublishedRelease) : answer));
+    await expect(broken.publisher().rollback(target, { to: 'r1' })).rejects.toThrow(/nothing was signed/);
+    await expectNothingDone(broken);
+    // Without a public key it signs the publication again to compare, and that signature goes nowhere.
+    await expect(broken.publisher({ verifier: undefined }).rollback(target, { to: 'r1' })).rejects.toThrow(/nothing was signed/);
+    broken.signed.splice(0, broken.signed.length, ...broken.signed.filter((id) => id !== 'r1'));
+    await expectNothingDone(broken);
+  });
+
+  it('signs nothing for a release of another platform or channel, although it has a good signature', async () => {
+    const broken = await brokenInto((path, answer) => (path === 'releases/r1' ? preview : answer));
+    const { server } = broken;
+    await server.publish('x1', { platform: 'ios' });
+    await server.publish('r1', { channel: 'preview', bundle: bytes('not for production') });
+    const preview = await server.service.release({ appId: 'acme', channel: 'preview', releaseId: 'r1' });
+    broken.signed.length = 0;
+    server.requests.length = 0;
+    await expect(broken.publisher().rollback(target, { to: 'x1' })).rejects.toThrow(/nothing was signed/);
+    await expect(broken.publisher().rollback(target, { to: 'r1' })).rejects.toThrow(/nothing was signed/);
+    await expectNothingDone(broken);
+  });
+
+  it('signs nothing with a date far ahead, which would block every later update', async () => {
+    const broken = await brokenInto((path, answer) => {
+      const status = answer as TargetStatus;
+      return path === 'status' ? { ...status, current: { ...status.current, createdAt: broken.server.clock.now + 2 * DAY } } : answer;
+    });
+    await expect(broken.publisher().rollback(target)).rejects.toThrow(/nothing was signed/);
+    await expect(broken.publisher().publish({ ...target, releaseId: 'r4', bundle: bytes('r4') })).rejects.toThrow(/nothing was signed/);
+    expect(broken.signed).toEqual([]);
+  });
+
+  it('goes back to a release older than the 20 of the status', async () => {
+    const server = await setup();
+    for (let index = 1; index <= 25; index += 1) await server.publish(`r${index}`);
+    expect((await server.publisher().status(target)).history.map(({ id }) => id)).not.toContain('r1');
+    expect((await server.publisher().rollback(target, { to: 'r1' })).deployment.releaseId).toBe('r1');
+    // The publication is still the first one, not the rollback that came after.
+    expect((await server.service.release({ ...fullTarget, releaseId: 'r1' })).publication).toMatchObject({ id: 'r1', kind: 'publish' });
+  });
+
+  it.each([
+    ...changes,
+    ...publications,
+  ] as [string, (record: unknown) => unknown][])('does not sign on the server either, for %s in the database', async (name, change) => {
+    const memory = createMemoryReleaseStore();
+    let changed = false;
+    const inTimeline = publications.some(([each]) => each === name);
+    const releases: ReleaseStore = {
+      ...memory,
+      async getRelease(key) {
+        const release = await memory.getRelease(key);
+        return changed && !inTimeline && key.releaseId === 'r1' ? (change(release) as Release) : release;
+      },
+      async getTimeline(key) {
+        const stored = await memory.getTimeline(key);
+        if (!changed || !inTimeline || stored === undefined) return stored;
+        const timeline: Timeline = { ...stored.timeline, deployments: stored.timeline.deployments.map((each) => (each.id === 'r1' ? (change(each) as Deployment) : each)) };
+        return { ...stored, timeline };
+      },
+    };
+    const sign = vi.fn(createSigner(keys.privateKey).sign);
+    const server = await setup({ releases, apps: [{ id: 'acme', verifier: createVerifier(keys.publicKey), signer: { sign } }] });
+    await server.publish('r1');
+    await server.publish('r2');
+    // Every file is there, so only the signature can tell.
+    changed = true;
+    const { bundle, assets } = (await releases.getRelease({ ...fullTarget, releaseId: 'r1' })) as Release;
+    server.assets.head = async (key) => [...assets, bundle].find(({ sha256 }) => key.endsWith(sha256));
+    await expect(server.service.rollback(fullTarget, { from: 'r2', to: 'r1' }, 'ops')).rejects.toMatchObject({ code: ['another id', 'the kind of a rollback'].includes(name) ? 'RELEASE_NOT_FOUND' : 'RELEASE_CHANGED' });
+    expect(sign).not.toHaveBeenCalled();
+    expect((await memory.getTimeline(fullTarget))?.timeline.deployments).toHaveLength(2);
   });
 });
 

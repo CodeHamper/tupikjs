@@ -1,6 +1,7 @@
+import { manifestPayload } from '@tupik/mobile';
 import type { UpdateManifest } from '@tupik/mobile';
-import { fileKey } from './names.js';
-import type { Release } from './types.js';
+import { fileKey, targetKey } from './names.js';
+import type { Deployment, Release, ReleaseKey, UpdateTarget, Verifier } from './types.js';
 
 export type UnsignedManifest = Omit<UpdateManifest, 'signature'>;
 
@@ -22,4 +23,21 @@ export function buildManifest(release: Release, id: string, createdAt: number, f
   };
   if (release.assets.length === 0) return fields;
   return { ...fields, assets: release.assets.map(({ path, size, sha256 }) => ({ path, url: url(sha256), size, sha256 })) };
+}
+
+/**
+ * Whether `release` is the one asked for and still has the content that was signed when it was published. A rollback signs
+ * that content again, so without this a changed record would come out of it with a good signature.
+ */
+export async function isAsPublished(
+  release: Release,
+  publication: Deployment,
+  asked: UpdateTarget & ReleaseKey,
+  verifier: Verifier,
+): Promise<boolean> {
+  const { releaseId } = asked;
+  if (targetKey(release) !== targetKey(asked) || release.releaseId !== releaseId) return false;
+  if (publication.kind !== 'publish' || publication.id !== releaseId || publication.releaseId !== releaseId) return false;
+  const payload = manifestPayload(buildManifest(release, releaseId, publication.createdAt, publication.filesUrl));
+  return verifier.verify(payload, publication.signature);
 }

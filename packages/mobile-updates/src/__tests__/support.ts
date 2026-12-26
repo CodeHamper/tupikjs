@@ -60,9 +60,11 @@ export async function setup(options: ServerSetup = {}) {
     assets,
   });
   const requests: string[] = [];
+  const redirects: (string | undefined)[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
-    // `redirect` and the like belong to a real network.
-    const { redirect: _none, ...rest } = init ?? {};
+    // It belongs to a real network, so it is only written down.
+    const { redirect, ...rest } = init ?? {};
+    redirects.push(redirect);
     const request = new Request(input as string, rest);
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
     return app.fetch(request);
@@ -84,7 +86,7 @@ export async function setup(options: ServerSetup = {}) {
       },
       ...(json === undefined ? {} : { body: JSON.stringify(json) }),
     });
-  return { app, service, assets, releases, clock, now, issue, ci, fetch, publisher, publish, send, requests };
+  return { app, service, assets, releases, clock, now, issue, ci, fetch, publisher, publish, send, requests, redirects };
 }
 
 export type Setup = Awaited<ReturnType<typeof setup>>;

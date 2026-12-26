@@ -7,6 +7,7 @@ export type {
   ManifestSignature,
   PrepareResult,
   PruneOptions,
+  PublishedRelease,
   ReleaseInput,
   RollbackInput,
   TargetStatus,
@@ -25,6 +26,6 @@ export type { R2BucketLike } from './r2-store.js';
 export { createS3AssetStore } from './s3-store.js';
 export type { S3AssetStoreOptions, S3Credentials } from './s3-store.js';
 export { createPublisher, UpdatesRequestError } from './publisher.js';
-export type { Publication, Publisher, PublisherOptions, PublisherTarget, PublishResult } from './publisher.js';
+export type { Publication, Publisher, PublisherOptions, PublisherTarget, PublishResult, RollbackOptions } from './publisher.js';
 export { rolloutPosition } from './rollout.js';
 export type * from './types.js';

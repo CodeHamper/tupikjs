@@ -99,6 +99,7 @@ export interface ReleaseStore {
   saveTimeline(target: UpdateTarget, timeline: Timeline, expected: number | undefined): Promise<boolean>;
   /** Keeps the latest record of each installation of an app. */
   recordInstall(record: InstallRecord): Promise<void>;
+  /** Most installations first. The SQL stores answer the 500 largest rows. */
   adoption(appId: string, channel: string, sinceDay: number): Promise<readonly AdoptionRow[]>;
   deleteInstalls(appId: string, beforeDay: number): Promise<void>;
 }
@@ -127,7 +128,7 @@ export interface Verifier {
   verify(payload: Uint8Array<ArrayBuffer>, signature: string): Promise<boolean>;
 }
 
-/** One app of the server. */
+/** One app of the server. Give each app its own pair of keys: the app does not check the id of the app in a manifest. */
 export interface UpdatesApp {
   readonly id: string;
   /** Checks what is published, with the public key that ships in the app. */

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSigner, createVerifier } from '../index.js';
 import { runUpdatesCli } from '../cli.js';
 import type { UpdatesCliDeps } from '../cli.js';
-import { bytes, fullTarget, installations, keys, setup, URL_BASE } from './support.js';
+import { bytes, fullTarget, installations, keys, otherKeys, setup, URL_BASE } from './support.js';
 import type { Setup } from './support.js';
 
 let cwd = '';
@@ -70,7 +70,7 @@ describe('tupik-updates publish', () => {
   it('uses the identity of the run with --oidc, asked again when it gets old', async () => {
     const server = await setup();
     await write(EXPORT);
-    const asked: [string, string | null][] = [];
+    const asked: [string, string | null, string | undefined][] = [];
     const oidc = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://actions.test/token?api=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-secret' };
     let answers = 0;
     const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -78,14 +78,15 @@ describe('tupik-updates publish', () => {
         server.clock.now += 60_000;
         return server.fetch(input, init);
       }
-      asked.push([String(input), new Headers(init?.headers).get('authorization')]);
+      asked.push([String(input), new Headers(init?.headers).get('authorization'), init?.redirect]);
       answers += 1;
       return answers === 1 ? new Response(null, { status: 500 }) : Response.json({ value: server.ci });
     };
-    const argv = ['publish', '--oidc', '--export', 'dist', ...TARGET];
+    // The slash at the end is not part of the audience.
+    const argv = ['publish', '--oidc', '--url', `${URL_BASE}/`, '--export', 'dist', ...TARGET];
     expect(await cli(server, argv, { ...run, ...oidc, TUPIK_UPDATES_TOKEN: undefined }, { fetch })).toMatchObject({ code: 1, err: expect.stringContaining('500') as string });
     expect(await cli(server, argv, { ...run, ...oidc, TUPIK_UPDATES_TOKEN: undefined }, { fetch })).toMatchObject({ code: 0 });
-    expect(asked[0]).toEqual([`https://actions.test/token?api=1&audience=${encodeURIComponent(URL_BASE)}`, 'Bearer request-secret']);
+    expect(asked[0]).toEqual([`https://actions.test/token?api=1&audience=${encodeURIComponent(URL_BASE)}`, 'Bearer request-secret', 'error']);
     expect(asked.length).toBeGreaterThan(2);
     expect(await cli(server, argv, { ...run })).toMatchObject({ code: 2, err: expect.stringContaining('id-token: write') as string });
   });
@@ -140,6 +141,27 @@ describe('the other commands', () => {
     await server.publish('r1');
     await server.publish('r2');
     expect(await cli(server, ['rollback', '--to', 'r1', ...TARGET], { TUPIK_UPDATES_PRIVATE_KEY: undefined })).toMatchObject({ code: 0 });
+  });
+
+  it('takes out only the update of --from, however many times it runs', async () => {
+    const server = await setup();
+    for (const id of ['r1', 'r2', 'r3']) await server.publish(id);
+    const argv = ['rollback', '--from', 'r3', ...TARGET];
+    const first = await cli(server, argv);
+    expect(first).toMatchObject({ code: 0, out: expect.stringMatching(/^r2 is current again/) as string });
+    expect(await cli(server, argv)).toEqual(first);
+    expect(await cli(server, ['rollback', '--from', 'r2', ...TARGET])).toMatchObject({ code: 1, err: expect.stringContaining('current deployment is another one') as string });
+    expect((await server.service.status(fullTarget)).history).toHaveLength(4);
+  });
+
+  it('goes back over a change of keys with the earlier public key', async () => {
+    const both = createVerifier([otherKeys.publicKey, keys.publicKey]);
+    const server = await setup({ apps: [{ id: 'acme', verifier: both }] });
+    await server.publish('r1');
+    await server.publish('r2');
+    const env = { TUPIK_UPDATES_PRIVATE_KEY: otherKeys.privateKey };
+    expect(await cli(server, ['rollback', ...TARGET], env)).toMatchObject({ code: 1, err: expect.stringContaining('nothing was signed') as string });
+    expect(await cli(server, ['rollback', ...TARGET], { ...env, TUPIK_UPDATES_PUBLIC_KEY: `${otherKeys.publicKey}, ${keys.publicKey}` })).toMatchObject({ code: 0 });
   });
 
   it('shows the adoption', async () => {

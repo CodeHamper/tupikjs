@@ -2,7 +2,7 @@ import { HttpError } from '@tupik/core';
 import { isAssetPath, manifestPayload } from '@tupik/mobile';
 import type { UpdateManifest } from '@tupik/mobile';
 import { sha256Hex } from './crypto.js';
-import { buildManifest } from './manifest.js';
+import { buildManifest, isAsPublished } from './manifest.js';
 import { APP_ID, BUILT_IN, fileKey, rollbackId, targetKey, trimSlash } from './names.js';
 import { baseOf, headOf, selectDeployment } from './rollout.js';
 import type {
@@ -59,6 +59,11 @@ export interface ReleaseInput extends UpdateTarget, ReleaseKey {
 export interface ManifestSignature {
   readonly createdAt: number;
   readonly signature: string;
+}
+
+/** A release with the signed deployment that published it, or `null` while it is not finished. */
+export interface PublishedRelease extends Release {
+  readonly publication: Deployment | null;
 }
 
 export interface PrepareResult {
@@ -122,7 +127,7 @@ export interface UpdatesService {
   /** The signed manifest for an installation, or `undefined` when it has nothing to install. */
   manifest(target: UpdateTarget, installationId?: string, currentId?: string): Promise<UpdateManifest | undefined>;
   file(key: ReleaseKey, sha256: string): Promise<StoredAsset | undefined>;
-  release(key: ReleaseKey): Promise<Release>;
+  release(key: ReleaseKey): Promise<PublishedRelease>;
   status(target: UpdateTarget): Promise<TargetStatus>;
   recordInstall(target: UpdateTarget, installationId: string, updateId: string): Promise<void>;
   adoption(appId: string, channel: string, days?: number): Promise<Adoption>;
@@ -159,6 +164,10 @@ function filesOf(release: { readonly bundle: FileRef; readonly assets: readonly 
 
 const contentOf = ({ platform, runtimeVersion, bundle, assets }: ReleaseInput): string =>
   JSON.stringify([platform, runtimeVersion, bundle.sha256, bundle.size, assets.map(({ path, sha256, size }) => [path, sha256, size])]);
+
+/** The deployment that published a release, not one that brought it back. */
+const publicationOf = (timeline: Timeline | undefined, releaseId: string): Deployment | undefined =>
+  timeline?.deployments.find(({ id, kind }) => id === releaseId && kind === 'publish');
 
 const targetOf = ({ appId, channel, platform, runtimeVersion }: UpdateTarget): UpdateTarget => ({ appId, channel, platform, runtimeVersion });
 
@@ -349,7 +358,7 @@ export function createUpdatesService(options: UpdatesServiceOptions): UpdatesSer
         if (releaseId === undefined) {
           throw fail(409, 'NO_PREVIOUS_RELEASE', 'There is no earlier release here; set the rollout to 0 and publish a fixed one');
         }
-        const original = timeline.deployments.find((entry) => entry.releaseId === releaseId);
+        const original = publicationOf(timeline, releaseId);
         if (original === undefined) throw fail(404, 'RELEASE_NOT_FOUND', 'That release was not published here, or was removed');
         if (releaseId === head.releaseId) throw fail(409, 'ALREADY_CURRENT', 'That release is the current one');
 
@@ -358,6 +367,9 @@ export function createUpdatesService(options: UpdatesServiceOptions): UpdatesSer
         let signed = manifest;
         if (signed === undefined) {
           if (app.signer === undefined) throw fail(422, 'SIGNATURE_REQUIRED', 'This app has no signer on the server: sign the rollback with the key of the app');
+          if (!(await isAsPublished(release, original, { ...targetOf(target), releaseId }, app.verifier))) {
+            throw fail(409, 'RELEASE_CHANGED', 'That release is not what was signed when it was published, so the server does not sign it again');
+          }
           const createdAt = Math.max(now(), head.createdAt + 1);
           const payload = manifestPayload(buildManifest(release, rollbackId(releaseId, createdAt), createdAt, filesUrl));
           signed = { createdAt, signature: await app.signer.sign(payload) };
@@ -390,7 +402,10 @@ export function createUpdatesService(options: UpdatesServiceOptions): UpdatesSer
     },
 
     file: (key, sha256) => assets.get(fileKey(key, sha256)),
-    release: releaseOf,
+    async release(key) {
+      const release = await releaseOf(key);
+      return { ...release, publication: publicationOf((await releases.getTimeline(release))?.timeline, key.releaseId) ?? null };
+    },
 
     async status(target) {
       await appOf(target.appId);
