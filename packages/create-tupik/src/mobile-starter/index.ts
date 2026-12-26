@@ -71,6 +71,8 @@ function packageJson(name: string): string {
       '@tupik/schema': TUPIK_RANGE,
       '@types/node': '^22.0.0',
       '@types/react': '~19.3.0',
+      // Named in babel.config.cjs: only a direct dependency is found there with every package manager.
+      'babel-preset-expo': '~58.0.32',
       tsx: '^4.23.15',
       typescript: '^5.6.0',
     },

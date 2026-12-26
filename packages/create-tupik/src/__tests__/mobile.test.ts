@@ -127,6 +127,11 @@ describe('contents', () => {
     }
   });
 
+  it('declares the preset babel.config.cjs names, which npm 10 and pnpm do not hoist', () => {
+    const [, preset = ''] = /presets: \['([^']+)'\]/.exec(text('babel.config.cjs')) ?? [];
+    expect(manifest.devDependencies).toHaveProperty([preset]);
+  });
+
   it('keeps the code of the API out of the app: only types cross', () => {
     for (const [path, contents] of Object.entries(files)) {
       if (!path.startsWith('src/') || path.startsWith('src/api/')) continue;
