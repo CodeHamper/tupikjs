@@ -1854,12 +1854,14 @@ link. The calls are typed from the API (`@tupik/client`), the session, streams a
 [`@tupik/mobile`](https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile), and the screens use
 [`@tupik/ui-native`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-native).
 
+- The project uses npm, whatever started the CLI: its workflow installs from `package-lock.json`.
 - `npm run api` serves the example API, `npm run android` and `npm run ios` compile and open a development app.
 - `.github/workflows/mobile.yml` checks each change and builds a signed `.aab` or `.apk` (Linux runner) or `.ipa` (macOS runner,
   optional) on request, **in your repository, with your GitHub Actions and your secrets**. The result is an artifact of the run.
   Tupik runs no build service and nothing is uploaded to a store.
 - `docs/release.md` is the checklist: store accounts, keys, secrets, variants, `versionCode` and `buildNumber`.
-- `src/updates.ts` is a hook for over-the-air updates. It does nothing until you give it a server, a verifier and an installer.
+- `src/updates.ts` is a hook for over-the-air updates. It does nothing until you give it a server, a verifier, an
+  installer and the version that is running.
 
 Replace `com.example` in `app.config.ts` before the first release.
 
@@ -3351,7 +3353,7 @@ export const session = createSession({
   store: createSecureTokenStore(SecureStore),
   refresh: async ({ refreshToken = '' }, signal) => {
     const result = await publicApi.post('/sessions/refresh', { body: { refreshToken }, signal });
-    if (result.ok) return result.data; // { accessToken, refreshToken?, expiresAt? }
+    if (result.ok) return result.data; // { accessToken, refreshToken?, expiresAt? }; without a refreshToken, the current one stays
     if (result.response?.status === 401) return null; // refused: the session ends
     throw result.error; // no answer: the session stays, to try again later
   },
@@ -3372,6 +3374,10 @@ What it takes care of:
 - The access token goes only to the origin of `baseUrl`, never to another host.
 - An answer 401 renews the token and repeats the request **once**. Any number of requests share one refresh. With `expiresAt`
   (epoch ms), the token is renewed 30 seconds before it expires.
+- A renewal that gets no answer (`refresh` threw) keeps the session, and `session.fetch` rejects with that error, as it does when
+  the network is down: try the request again later. The typed client gives it as a `network` failure. So a 401 that reaches you
+  is final: the refresh was refused, or the new token was.
+- A server that does not rotate the refresh token may leave it out of the answer: the session keeps the one it has.
 - A sign-out during a refresh is final: the tokens that arrive later are dropped, and a request of one user is
   never repeated as another. Writes to the store run one at a time.
 - Without `refresh`, a 401 to a request that carried the token ends the session.
@@ -3404,12 +3410,17 @@ useEffect(() => {
 | Backoff | 1 s, doubled up to 30 s, half of each delay random. `backoff: { baseDelayMs, maxDelayMs, maxAttempts, stableAfterMs }`. The count starts over after 5 s of a stable connection |
 | Server hints | `retry:` and `Retry-After` are the least it waits |
 | Resume | The last event id goes in `Last-Event-ID` (SSE) |
-| Ends for good | An error answer other than 408, 425, 429, 500, 502, 503 and 504, an answer that is not an event stream, or the close codes 1003, 1008, 1009 and 1010 |
+| Token | With `session.fetch`, a refresh without an answer is tried again under the same backoff. A refused one ends the stream with the session |
+| Time limits | `connectTimeoutMs`: 1 minute for an attempt to connect, renewal of the token included. `idleTimeoutMs`: silence after which an open connection counts as lost; off by default |
+| Ends for good | An error answer other than 408, 425, 429, 500, 502, 503, 504, 520 to 525, 527 and 530, an answer that is not an event stream, or the close codes 1003, 1008, 1009 and 1010 |
 | Controls | `pause()`, `resume()` (also skips the current wait, for when the network comes back), `close()`, `status`, and a `signal` |
 
 SSE needs a `fetch` that streams the body. The global one of Expo does; the one of React Native itself does not, and the stream
-ends with an error that says so. A phone that changes networks may keep a dead connection open for minutes: call `pause()` and
-`resume()` when your network library reports the change.
+ends with an error that says so.
+
+A phone that changes networks may keep a dead connection open for minutes. If the server sends something from time to time, set
+`idleTimeoutMs` above that interval: a comment counts in SSE, but in a WebSocket only a message does, because the app does not see
+the pings of the protocol. Or call `pause()` and `resume()` when your network library reports the change.
 
 A refused WebSocket handshake does not tell its status to the app, so a 401 there cannot start a refresh: give the session an
 `expiresAt`.
@@ -3441,15 +3452,28 @@ changes data must ask the user first.
 ## Updates
 
 ```ts
-const updates = createUpdates({ endpoint, channel, platform: 'android', runtimeVersion: '1', transport, verifier, installer });
+const updates = createUpdates({
+  endpoint,
+  channel,
+  platform: 'android',
+  runtimeVersion: '1',
+  current: { id: 'built-in', createdAt: BUILD_TIME }, // the bundle that is running, in epoch ms
+  transport,
+  verifier,
+  installer,
+});
 const result = await updates.checkForUpdate();
 if (result.status === 'available') await updates.applyUpdate(result.manifest);
 ```
 
 This is a hook, not an update service: there is no server and no native installer in the package yet. Until the address, the
-channel and the three ports are given, both functions answer `{ status: 'disabled', missing }` and call nothing. When they are,
+channel, `current` and the three ports are given, both functions answer `{ status: 'disabled', missing }` and call nothing. When they are,
 an update is installed only if its signature is good, it is for this channel, platform and `runtimeVersion`, it is newer than the
 running one, and the size and SHA-256 of the bundle match. `manifestPayload` gives the bytes to sign.
+
+`current` is the `id` and `createdAt` of the manifest of the running update, or the time of the build for the bundle built into the
+app. An old update has a good signature too, so without `current` the hook stays off. The size is checked after the download: a
+`transport` should stop when it goes over `manifest.size`.
 
 ## API
 

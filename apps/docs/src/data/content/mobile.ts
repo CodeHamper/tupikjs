@@ -15,7 +15,7 @@ export const session = createSession({
   store: createSecureTokenStore(SecureStore),
   refresh: async ({ refreshToken = '' }, signal) => {
     const result = await publicApi.post('/sessions/refresh', { body: { refreshToken }, signal });
-    if (result.ok) return result.data;
+    if (result.ok) return result.data; // «without a refreshToken, the current one stays|sem refreshToken, o atual continua»
     if (result.response?.status === 401) return null; // «refused: the session ends|recusado: a sessão acaba»
     throw result.error; // «no answer: try again later|sem resposta: tenta de novo depois»
   },
@@ -32,6 +32,7 @@ return status === 'signed-in' ? <Home /> : <SignIn />;`;
 const streamCode = `useEffect(() => {
   const stream = openEventStream(\`\${baseUrl}/events\`, {
     fetch: session.fetch,
+    idleTimeoutMs: 60_000, // «above the heartbeat of the server|acima do heartbeat do servidor»
     onEvent: () => reload(),
     onStatus: (status) => setLive(status === 'open'),
   });
@@ -64,7 +65,7 @@ const updatesCode = `const updates = createUpdates({
   channel: process.env.EXPO_PUBLIC_UPDATES_CHANNEL,
   platform: 'android',
   runtimeVersion: '1',
-  // «transport, verifier and installer: none yet|transport, verifier e installer: ainda nenhum»
+  // «current, transport, verifier and installer: none yet|current, transport, verifier e installer: ainda nenhum»
 });
 
 await updates.checkForUpdate(); // { status: 'disabled', missing: [...] }`;
@@ -101,6 +102,7 @@ const mobile: ContentGuide = {
         l('The tokens stay in the Keychain or Keystore, through a <code>TokenStore</code> with three functions: <code>get</code>, <code>set</code> and <code>delete</code>.', 'Os tokens ficam no Keychain ou no Keystore, por um <code>TokenStore</code> de três funções: <code>get</code>, <code>set</code> e <code>delete</code>.'),
         l('The access token goes only to the origin of <code>baseUrl</code>.', 'O token de acesso só vai para a origem de <code>baseUrl</code>.'),
         l('A 401 renews the token and repeats the request once. Requests that arrive together share one refresh.', 'Um 401 renova o token e repete a requisição uma vez. Requisições que chegam juntas dividem uma só renovação.'),
+        l('A refresh without an answer keeps the session: the request fails like one without a network, and the stream tries again. A 401 that reaches you is final.', 'Uma renovação sem resposta mantém a sessão: a requisição falha como se não houvesse rede, e o stream tenta de novo. Um 401 que chega até você é definitivo.'),
         l('A sign-out during a refresh is final: tokens that arrive later are dropped.', 'Um logout durante a renovação é definitivo: tokens que chegam depois são descartados.'),
       ),
       p('The status is ready for <code>useSyncExternalStore</code> and never contains a token:', 'O status é pronto para o <code>useSyncExternalStore</code> e nunca contém um token:'),
@@ -127,6 +129,10 @@ const mobile: ContentGuide = {
           ['<code>closed</code>', l('Ended by <code>close()</code> or by the signal. No callback runs after it.', 'Encerrado por <code>close()</code> ou pelo signal. Nenhum callback roda depois.')],
           ['<code>failed</code>', l('The server refused in a way a retry cannot fix, such as a 403.', 'O servidor recusou de um jeito que repetir não resolve, como um 403.')],
         ],
+      ),
+      p(
+        'An attempt has 1 minute to connect (<code>connectTimeoutMs</code>). A phone that changes networks may keep a dead connection open for minutes: with <code>idleTimeoutMs</code>, off by default, a connection that stays silent for that long is opened again. Set it above the interval at which the server sends something. A comment counts in SSE; in a WebSocket only a message does.',
+        'Uma tentativa tem 1 minuto para conectar (<code>connectTimeoutMs</code>). Um celular que troca de rede pode manter aberta por minutos uma conexão morta: com <code>idleTimeoutMs</code>, desligado por padrão, uma conexão em silêncio por esse tempo é aberta de novo. Use um valor acima do intervalo em que o servidor envia algo. No SSE um comentário conta; no WebSocket, só uma mensagem.',
       ),
       note(
         'SSE needs a <code>fetch</code> that streams the body. The global one of Expo does. The one of React Native without Expo does not, and the stream ends with an error that says so.',
@@ -181,8 +187,8 @@ const mobile: ContentGuide = {
       ),
       code(updatesCode, 'updates.ts'),
       p(
-        'The rules are already in the interface. An update is installed only when its signature is good, it was made for this channel, platform and <code>runtimeVersion</code>, it is newer than the running one, and the size and SHA-256 of the bundle match.',
-        'As regras já estão na interface. Uma atualização só é instalada quando a assinatura confere, ela foi feita para este canal, plataforma e <code>runtimeVersion</code>, é mais nova que a atual, e o tamanho e o SHA-256 do pacote batem.',
+        'The rules are already in the interface. An update is installed only when its signature is good, it was made for this channel, platform and <code>runtimeVersion</code>, it is newer than the running one, and the size and SHA-256 of the bundle match. <code>current</code>, the id and the date of the running one, is required: an old update has a good signature too.',
+        'As regras já estão na interface. Uma atualização só é instalada quando a assinatura confere, ela foi feita para este canal, plataforma e <code>runtimeVersion</code>, é mais nova que a atual, e o tamanho e o SHA-256 do pacote batem. O <code>current</code>, com o id e a data da que está rodando, é obrigatório: uma atualização antiga também tem assinatura válida.',
       ),
     ),
   ],
