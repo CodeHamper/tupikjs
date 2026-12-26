@@ -551,6 +551,20 @@ describe('openSocket', () => {
     }
   });
 
+  it('createSocket is not called once close() aborted, at any microtask of the opening', async () => {
+    const before: number[] = [];
+    for (let turns = 0; turns < 12; turns += 1) {
+      const { handle, requests } = socket({ headers: () => ({}) });
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      before.push(requests.length);
+      handle.close();
+      await flush();
+      expect(requests.length, `after ${turns} turns`).toBe(before[turns]);
+    }
+    // The turns covered both sides of the call.
+    expect([before[0], before[11]]).toEqual([0, 1]);
+  });
+
   it('closes a socket whose createSocket closed the stream', async () => {
     const holder: { handle?: ReturnType<typeof openSocket> } = {};
     const opened = new FakeSocket();
