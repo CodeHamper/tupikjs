@@ -2,6 +2,7 @@ import type { ContentGuide } from '../guide-blocks';
 import { examplesGuides } from './examples';
 import { markdownGuides } from './markdown';
 import { migrationGuides } from './migration';
+import { mobileGuides } from './mobile';
 import { packagesGuides } from './packages';
 import { pagesGuides } from './pages';
 import { recipesGuides } from './recipes';
@@ -10,4 +11,4 @@ import { supportGuide } from './support';
 import { uiNativeGuides } from './ui-native';
 
 /** Todos os guias escritos como dados, servidos pelas rotas de /docs. */
-export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides, ...uiNativeGuides, supportGuide];
+export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides, ...uiNativeGuides, ...mobileGuides, supportGuide];

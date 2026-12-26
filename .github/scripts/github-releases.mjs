@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Creates one GitHub Release per release train after a publish. A train is every package line that got a new
 // version and has no GitHub Release yet: the core fixed group (`@tupik/core` line), `@tupik/pages`, the UI fixed
-// group (`@tupik/ui` line), `@tupik/ui-native`, `@tupik/postgres` and `@tupik/redis`. The release is anchored on the tag of the first uncovered line in that order;
+// group (`@tupik/ui` line), `@tupik/ui-native`, `@tupik/postgres`, `@tupik/redis` and `@tupik/mobile`. The release is anchored on the tag of the first uncovered line in that order;
 // notes come from each package's CHANGELOG.md section for the version being released, ignoring entries that only
 // list dependency bumps. A marker comment in the body makes the script idempotent: a rerun or a manual dispatch
 // creates only the lines not covered by an existing release.
@@ -22,10 +22,11 @@ export const LINES = [
   { key: 'ui-native', label: 'UI Native', lead: '@tupik/ui-native' },
   { key: 'postgres', label: 'Postgres', lead: '@tupik/postgres' },
   { key: 'redis', label: 'Redis', lead: '@tupik/redis' },
+  { key: 'mobile', label: 'Mobile', lead: '@tupik/mobile' },
 ];
 
 /** Lines of one package (`@tupik/<key>`) that may not have been released yet: then there is no line to plan. */
-const OPTIONAL_LINES = new Set(['ui-native', 'postgres', 'redis']);
+const OPTIONAL_LINES = new Set(['ui-native', 'postgres', 'redis', 'mobile']);
 
 const UI_PACKAGES = new Set([
   '@tupik/ui',
@@ -60,7 +61,7 @@ const UNRELEASED = '0.0.0';
 
 /** Groups packages into the lines above; each line is released in lockstep. */
 export function groupPackages(packages) {
-  const groups = { core: [], pages: [], ui: [], 'ui-native': [], postgres: [], redis: [] };
+  const groups = { core: [], pages: [], ui: [], 'ui-native': [], postgres: [], redis: [], mobile: [] };
   for (const pkg of packages) {
     const own = pkg.name.replace('@tupik/', '');
     if (pkg.name === '@tupik/pages') groups.pages.push(pkg);

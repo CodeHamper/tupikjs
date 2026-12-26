@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">=28.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "credentialsSource": "local",
+      "env": { "APP_VARIANT": "development" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "credentialsSource": "local",
+      "android": { "buildType": "apk" },
+      "env": { "APP_VARIANT": "preview", "EXPO_PUBLIC_UPDATES_CHANNEL": "preview" }
+    },
+    "production": {
+      "distribution": "store",
+      "credentialsSource": "local",
+      "android": { "buildType": "app-bundle" },
+      "env": { "APP_VARIANT": "production", "EXPO_PUBLIC_UPDATES_CHANNEL": "production" }
+    }
+  }
+}

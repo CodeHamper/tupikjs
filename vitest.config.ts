@@ -20,6 +20,7 @@ const packageFloors = {
   lint: { statements: 96, branches: 88, functions: 98, lines: 98 },
   mcp: { statements: 93, branches: 84, functions: 97, lines: 96 },
   middleware: { statements: 94, branches: 89, functions: 96, lines: 97 },
+  mobile: { statements: 99, branches: 99, functions: 97, lines: 99 },
   node: { statements: 82, branches: 76, functions: 74, lines: 86 },
   openapi: { statements: 96, branches: 90, functions: 95, lines: 98 },
   password: { statements: 89, branches: 81, functions: 96, lines: 94 },

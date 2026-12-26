@@ -23,12 +23,13 @@ import { uiMotion } from './ui-motion';
 import { uiBlocks } from './ui-blocks';
 import { uiCharts } from './ui-charts';
 import { uiNative } from './ui-native';
+import { mobile } from './mobile';
 
 export type { Comparison, ComparisonRow, PackageDemo, PackageDemoBlock, PackageDemoKind, PackageLanding } from './types';
 
 /** Landings de pacote em /packages/<slug>/, na ordem do índice: framework, runtimes e depois a UI. Pacote novo: um arquivo nesta pasta e uma linha aqui. */
 export const packageLandings: readonly PackageLanding[] = [
-  core, schema, client, middleware, postgres, redis, openapi, mcp, env, password, infra, testing, lint, createTupik, node, bun, edge, hono, uws, uiIcons, uiMotion, uiBlocks, uiCharts, uiNative,
+  core, schema, client, mobile, middleware, postgres, redis, openapi, mcp, env, password, infra, testing, lint, createTupik, node, bun, edge, hono, uws, uiIcons, uiMotion, uiBlocks, uiCharts, uiNative,
 ];
 
 export const PACKAGES_PATH = '/packages/';

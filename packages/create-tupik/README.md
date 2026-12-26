@@ -1,6 +1,6 @@
 # create-tupik
 
-Scaffold a new **Tupik** app for Node.js, Bun or Cloudflare Workers.
+Scaffold a new **Tupik** app for Node.js, Bun or Cloudflare Workers, a Pages site or a mobile app.
 
 Documentation: [tupik.org/docs/quickstart](https://tupik.org/docs/quickstart/)
 
@@ -13,13 +13,15 @@ npm create tupik@latest my-api -- --template bun
 npx create-tupik edge-api -t workers
 npx create-tupik site --template pages --theme blog
 npx create-tupik site --from astro
+npx create-tupik my-app --template mobile
 ```
 
 ```text
 Usage: create-tupik [directory] [options]
 
 Options:
-  -t, --template <name>  node | bun | workers | pages (pages: Preact SSR + islands on Tupik UI, a preview)
+  -t, --template <name>  node | bun | workers | pages | mobile (pages: Preact SSR + islands on Tupik UI, a preview;
+                         mobile: an Expo app with a Tupik backend)
   --theme <name>         pages theme: landing | blog | docs | dashboard (default landing; implies --template pages)
   --example <name>       complete example app: minimal | webhooks | realtime | mcp-server (implies the Node.js
                          runtime; orthogonal to --template, which may only be node or omitted)
@@ -56,6 +58,28 @@ The `pages` template is a Preact SSR + islands site on [Tupik UI](https://tupik.
 | `blog` | A blog from Markdown files, with an RSS feed and `llms.txt`. |
 | `docs` | A documentation site: sidebar, article, previous/next links, a feedback island and one MDX page. |
 | `dashboard` | An app dashboard: sidebar shell, stats, charts, tables, a board, an inbox and settings. |
+
+### Mobile app (`--template mobile`)
+
+```bash
+npx create-tupik my-app --template mobile
+```
+
+An Expo and React Native app with an example Tupik API next to it: sign-in, a list with live events and a screen that opens by
+link. The calls are typed from the API (`@tupik/client`), the session, streams and links come from
+[`@tupik/mobile`](https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile), and the screens use
+[`@tupik/ui-native`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-native).
+
+- The project uses npm, whatever started the CLI: its workflow installs from `package-lock.json`.
+- `npm run api` serves the example API, `npm run android` and `npm run ios` compile and open a development app.
+- `.github/workflows/mobile.yml` checks each change and builds a signed `.aab` or `.apk` (Linux runner) or `.ipa` (macOS runner,
+  optional) on request, **in your repository, with your GitHub Actions and your secrets**. The result is an artifact of the run.
+  Tupik runs no build service and nothing is uploaded to a store.
+- `docs/release.md` is the checklist: store accounts, keys, secrets, variants, `versionCode` and `buildNumber`.
+- `src/updates.ts` is a hook for over-the-air updates. It does nothing until you give it a server, a verifier, an
+  installer and the version that is running.
+
+Replace `com.example` in `app.config.ts` before the first release.
 
 ### Example apps (`--example`)
 

@@ -6,6 +6,7 @@
 export const CREATE_TUPIK_CLI = 'packages/create-tupik/src/cli.ts';
 export const CREATE_TUPIK_TEMPLATES = 'packages/create-tupik/src/templates.ts';
 export const PAGES_STARTER = 'packages/create-tupik/src/pages-starter/index.ts';
+export const MOBILE_STARTER = 'packages/create-tupik/src/mobile-starter/index.ts';
 
 /** @type {readonly string[]} */
-export const RELEASE_SYNCED_FILES = [CREATE_TUPIK_CLI, CREATE_TUPIK_TEMPLATES, PAGES_STARTER];
+export const RELEASE_SYNCED_FILES = [CREATE_TUPIK_CLI, CREATE_TUPIK_TEMPLATES, PAGES_STARTER, MOBILE_STARTER];

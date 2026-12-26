@@ -139,11 +139,11 @@ export const apiToolPackages: readonly ApiPackage[] = [
     name: 'create-tupik',
     id: 'create-tupik',
     purpose: l(
-      'Project scaffolder. A CLI, not a library: it writes a node, bun or workers project with AGENTS.md and llms.txt and never runs install.',
-      'Gerador de projeto. Uma CLI, não uma biblioteca: grava um projeto node, bun ou workers com AGENTS.md e llms.txt e nunca roda install.',
+      'Project scaffolder. A CLI, not a library: it writes a node, bun, workers, pages or mobile project and never runs install.',
+      'Gerador de projeto. Uma CLI, não uma biblioteca: grava um projeto node, bun, workers, pages ou mobile e nunca roda install.',
     ),
     exports: [
-      { name: 'create-tupik', kind: 'cli', sig: 'pnpm create tupik my-api --template node | bun | workers [--force]', note: l('Missing directory or template are asked interactively.', 'Se faltar o diretório ou o template, a CLI pergunta de forma interativa.') },
+      { name: 'create-tupik', kind: 'cli', sig: 'pnpm create tupik my-api --template node | bun | workers | pages | mobile [--force]', note: l('Missing directory or template are asked interactively.', 'Se faltar o diretório ou o template, a CLI pergunta de forma interativa.') },
     ],
   },
 ];

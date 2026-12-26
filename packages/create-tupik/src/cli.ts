@@ -7,14 +7,16 @@ import { DEFAULT_PAGES_THEME, isPagesTheme, PAGES_TEMPLATE, PAGES_THEMES, render
 import type { PagesTheme } from './pages-starter/index.js';
 import { isMigrationSource, MIGRATION_FILE, MIGRATION_SOURCES, MIGRATION_THEME, renderMigration } from './migrate/index.js';
 import type { MigrationSource } from './migrate/index.js';
+import { MOBILE_TEMPLATE, renderMobile } from './mobile-starter/index.js';
 
 export { EXAMPLES, TEMPLATES } from './templates.js';
 export type { ExampleName, TemplateName } from './templates.js';
 export { PAGES_TEMPLATE, PAGES_THEMES } from './pages-starter/index.js';
 export type { PagesTheme } from './pages-starter/index.js';
+export { MOBILE_TEMPLATE } from './mobile-starter/index.js';
 
-/** Every `--template` value: the three runtime templates and the Pages starter. */
-export const TEMPLATE_CHOICES = [...TEMPLATES, PAGES_TEMPLATE] as const;
+/** Every `--template` value: the three runtime templates, the Pages starter and the mobile app. */
+export const TEMPLATE_CHOICES = [...TEMPLATES, PAGES_TEMPLATE, MOBILE_TEMPLATE] as const;
 
 export type TemplateChoice = (typeof TEMPLATE_CHOICES)[number];
 
@@ -60,7 +62,8 @@ export const HELP = `Usage: create-tupik [directory] [options]
 Scaffold a new Tupik app.
 
 Options:
-  -t, --template <name>  ${TEMPLATE_CHOICES.join(' | ')} (pages: Preact SSR + islands on Tupik UI, a preview)
+  -t, --template <name>  ${TEMPLATE_CHOICES.join(' | ')} (pages: Preact SSR + islands on Tupik UI, a preview;
+                         mobile: an Expo app with a Tupik backend)
   --theme <name>         pages theme: ${PAGES_THEMES.join(' | ')} (default ${DEFAULT_PAGES_THEME}; implies --template pages)
   --example <name>       complete example app: ${EXAMPLES.join(' | ')} (implies the Node.js
                          runtime; orthogonal to --template, which may only be node or omitted)
@@ -78,6 +81,7 @@ Examples:
   npx create-tupik chat --example realtime
   npx create-tupik site --template pages --theme blog
   npx create-tupik site --from astro
+  npx create-tupik my-app --template mobile
 `;
 
 export function parseArgs(argv: readonly string[]): CliOptions {
@@ -131,7 +135,7 @@ export function toPackageName(dir: string): string {
 }
 
 function assertTemplate(value: string): TemplateChoice {
-  if (value !== PAGES_TEMPLATE && !isTemplate(value)) {
+  if (value !== PAGES_TEMPLATE && value !== MOBILE_TEMPLATE && !isTemplate(value)) {
     throw new CliError('Invalid template "' + value + '". Use one of: ' + TEMPLATE_CHOICES.join(', '));
   }
   return value;
@@ -273,7 +277,9 @@ export function scaffoldFiles(
       ? from !== undefined
         ? renderMigration(from, theme ?? MIGRATION_THEME, name)
         : renderPages(theme ?? DEFAULT_PAGES_THEME, name)
-      : renderTemplate(template, name);
+      : template === MOBILE_TEMPLATE
+        ? renderMobile(name)
+        : renderTemplate(template, name);
 }
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
@@ -298,6 +304,8 @@ export function createdMessage(
   shown: string,
   packageManager: PackageManager = 'npm',
 ): string {
+  // The workflow of the mobile template installs from package-lock.json, so its project uses npm whatever started the CLI.
+  const manager = template === MOBILE_TEMPLATE ? 'npm' : packageManager;
   return (
     'Created ' +
     (example !== undefined
@@ -312,7 +320,8 @@ export function createdMessage(
     shown +
     '\n  ' +
     // The bun template runs `src/index.ts` with Bun, so it keeps its bun commands whatever started the CLI.
-    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : packageManager + ' install\n  ' + packageManager + ' run dev') +
+    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : manager + ' install\n  ' + manager + ' run ' + (template === MOBILE_TEMPLATE ? 'api' : 'dev')) +
+    (template === MOBILE_TEMPLATE ? '\n  ' + manager + ' run android   (or ios, in another terminal)' : '') +
     '\n' +
     (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : '')
   );
