@@ -1,6 +1,7 @@
 import { createApp, createModule } from '@tupik/core';
+import type { WebSocketEventType, WebSocketListener } from '@tupik/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createSession, openEventStream, StreamResponseError } from '../index.js';
+import { createSession, openEventStream, openSocket, StreamResponseError } from '../index.js';
 import type { SessionTokens, StreamStatus } from '../index.js';
 import { eventSource, fakeStore, flush } from './support.js';
 
@@ -12,8 +13,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A session and a stream over one Tupik app. `refreshes` are the answers of `/refresh`, in order. */
-async function setup(refreshes: readonly (() => Response)[], first: SessionTokens = { accessToken: 'old', refreshToken: 'r1' }) {
+/** A signed-in session over one Tupik app. `refreshes` are the answers of `/refresh`, in order. */
+async function signedIn(refreshes: readonly (() => Response)[], first: SessionTokens) {
   const source = eventSource();
   const answers = [...refreshes];
   const renewals: string[] = [];
@@ -48,6 +49,12 @@ async function setup(refreshes: readonly (() => Response)[], first: SessionToken
     },
   });
   await session.signIn(first);
+  return { session, source, renewals, tokens };
+}
+
+/** The same session with an event stream. */
+async function setup(refreshes: readonly (() => Response)[], first: SessionTokens = { accessToken: 'old', refreshToken: 'r1' }) {
+  const { session, source, renewals, tokens } = await signedIn(refreshes, first);
   const statuses: StreamStatus[] = [];
   const errors: unknown[] = [];
   const events: string[] = [];
@@ -120,4 +127,56 @@ it('a sign-out while the stream waits for the refresh ends it at the next attemp
   await vi.advanceTimersByTimeAsync(1000);
   expect(tokens).toEqual(['Bearer old', null]);
   expect(stream.status).toBe('failed');
+});
+
+it('a WebSocket never shows an expired token: it waits for the refresh and comes back with the new one', async () => {
+  const { session, renewals } = await signedIn([busy, busy, busy, renewed], { accessToken: 'old', refreshToken: 'r1', expiresAt: 40_000 });
+  const handshakes: (string | undefined)[] = [];
+  const statuses: StreamStatus[] = [];
+  const errors: unknown[] = [];
+  const messages: unknown[] = [];
+  let emit: (type: WebSocketEventType, event?: unknown) => void = () => undefined;
+  const socket = openSocket('wss://api.acme.test/ws', {
+    headers: () => session.headers(),
+    backoff: { random: () => 1 },
+    onMessage: (data) => messages.push(data),
+    onStatus: (status) => statuses.push(status),
+    onError: (error) => errors.push(error),
+    // The server accepts every handshake, then closes with 1008 the ones whose token is not good.
+    createSocket: ({ headers }) => {
+      const listeners = new Map<WebSocketEventType, WebSocketListener>();
+      const own = (type: WebSocketEventType, event: unknown = {}): void => listeners.get(type)?.(event);
+      const good = headers.authorization === 'Bearer new' || (headers.authorization === 'Bearer old' && Date.now() < 40_000);
+      handshakes.push(headers.authorization);
+      emit = own;
+      queueMicrotask(() => {
+        own('open');
+        if (!good) own('close', { code: 1008, reason: 'token' });
+      });
+      return { readyState: 1, send: () => undefined, close: () => undefined, addEventListener: (type, listener) => void listeners.set(type, listener) };
+    },
+  });
+  await flush();
+  expect(socket.status).toBe('open');
+
+  await vi.advanceTimersByTimeAsync(39_000);
+  emit('close', { code: 1006 });
+  await vi.advanceTimersByTimeAsync(1000); // 40 s: the token has just expired, and the refresh is down.
+  expect(socket.status).toBe('waiting');
+  expect(session.getStatus()).toBe('signed-in');
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(socket.status).toBe('waiting');
+  await vi.advanceTimersByTimeAsync(4000);
+  expect(socket.status).toBe('waiting');
+  await vi.advanceTimersByTimeAsync(8000);
+  expect(socket.status).toBe('open');
+  emit('message', { data: 'hello' });
+
+  expect(messages).toEqual(['hello']);
+  expect(handshakes).toEqual(['Bearer old', 'Bearer new']);
+  expect(renewals).toEqual(['r1', 'r1', 'r1', 'r1']);
+  expect(errors).toEqual([new Error('The socket closed with code 1006'), ...Array.from({ length: 3 }, () => new Error('The refresh answered 503'))]);
+  expect(statuses).not.toContain('failed');
+  expect(session.getStatus()).toBe('signed-in');
+  socket.close();
 });

@@ -3377,6 +3377,8 @@ What it takes care of:
 - A renewal that gets no answer (`refresh` threw) keeps the session, and `session.fetch` rejects with that error, as it does when
   the network is down: try the request again later. The typed client gives it as a `network` failure. So a 401 that reaches you
   is final: the refresh was refused, or the new token was.
+- `session.accessToken()` and `session.headers()` reject with that error too when the token has already expired, instead of
+  handing it to a connection that `fetch` does not make.
 - A server that does not rotate the refresh token may leave it out of the answer: the session keeps the one it has.
 - A sign-out during a refresh is final: the tokens that arrive later are dropped, and a request of one user is
   never repeated as another. Writes to the store run one at a time.
@@ -3410,7 +3412,7 @@ useEffect(() => {
 | Backoff | 1 s, doubled up to 30 s, half of each delay random. `backoff: { baseDelayMs, maxDelayMs, maxAttempts, stableAfterMs }`. The count starts over after 5 s of a stable connection |
 | Server hints | `retry:` and `Retry-After` are the least it waits |
 | Resume | The last event id goes in `Last-Event-ID` (SSE) |
-| Token | With `session.fetch`, a refresh without an answer is tried again under the same backoff. A refused one ends the stream with the session |
+| Token | With `session.fetch` or `session.headers()`, a refresh without an answer is tried again under the same backoff. With `session.fetch`, a refused one ends the stream with the session |
 | Time limits | `connectTimeoutMs`: 1 minute for an attempt to connect, renewal of the token included. `idleTimeoutMs`: silence after which an open connection counts as lost; off by default |
 | Ends for good | An error answer other than 408, 425, 429, 500, 502, 503, 504, 520 to 525, 527 and 530, an answer that is not an event stream, or the close codes 1003, 1008, 1009 and 1010 |
 | Controls | `pause()`, `resume()` (also skips the current wait, for when the network comes back), `close()`, `status`, and a `signal` |

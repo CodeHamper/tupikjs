@@ -54,9 +54,16 @@ export interface Session {
   signIn(tokens: SessionTokens): Promise<void>;
   /** Forgets the tokens at once, then deletes them from the device. Rejects when the deletion fails. */
   signOut(): Promise<void>;
-  /** A token that has not expired, renewed if needed, or `undefined` when signed out. */
+  /**
+   * A token that has not expired, renewed if needed, or `undefined` when signed out. When it expired and the renewal gets
+   * no answer, it rejects with the error of `refresh`: the session goes on, to try again later. Without `refresh`, the
+   * token as it is.
+   */
   accessToken(): Promise<string | undefined>;
-  /** `authorization` header for a connection `fetch` does not make, such as a WebSocket. Empty when signed out. */
+  /**
+   * `authorization` header for a connection `fetch` does not make, such as a WebSocket. Empty when signed out. Rejects as
+   * `accessToken` does.
+   */
   headers(): Promise<Record<string, string>>;
   /**
    * `fetch` with the access token. An unauthorized answer renews the token and repeats the request, once. When the
@@ -206,13 +213,22 @@ export function createSession(options: SessionOptions): Session {
     return mine;
   };
 
-  /** The current tokens, after a renewal when they are about to expire. */
-  const validTokens = async (): Promise<SessionTokens | undefined> => {
+  /** Whether the current token expires within `aheadMs`. */
+  const expiresIn = (aheadMs: number): boolean => tokens?.expiresAt !== undefined && now() >= tokens.expiresAt - aheadMs;
+
+  /** Reads the session and renews a token that is about to expire. Gives the failure when the renewal got no answer. */
+  const renewAhead = async (): Promise<RefreshFailure | undefined> => {
     await restore();
-    if (tokens?.expiresAt !== undefined && options.refresh !== undefined && now() >= tokens.expiresAt - refreshAheadMs) {
-      await refreshOnce(tokens);
-    }
-    return tokens;
+    if (tokens === undefined || options.refresh === undefined || !expiresIn(refreshAheadMs)) return undefined;
+    return refreshOnce(tokens);
+  };
+
+  /** For a connection the session does not see the answer of: an expired token there could not be replaced afterwards. */
+  const accessToken = async (): Promise<string | undefined> => {
+    const failure = await renewAhead();
+    // Looked at now: the token may have expired during the renewal, or a sign-in may have brought another.
+    if (failure !== undefined && expiresIn(0)) throw failure.error;
+    return tokens?.accessToken;
   };
 
   /**
@@ -242,7 +258,9 @@ export function createSession(options: SessionOptions): Session {
     // Not `request.signal`: a runtime may tie it to the request by a weak reference.
     const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
     const started = generation;
-    const used = (await abortable(validTokens(), signal))?.accessToken;
+    // Whatever the renewal gave: the server has the last word on the token, and `replaceToken` deals with its refusal.
+    await abortable(renewAhead(), signal);
+    const used = tokens?.accessToken;
     if (used === undefined || started !== generation) return send(request);
     // Copied before the first send, which consumes the body.
     const again = request.clone();
@@ -288,9 +306,9 @@ export function createSession(options: SessionOptions): Session {
       }
     },
     signOut,
-    accessToken: async () => (await validTokens())?.accessToken,
+    accessToken,
     async headers() {
-      const token = (await validTokens())?.accessToken;
+      const token = await accessToken();
       return token === undefined ? {} : { authorization: `Bearer ${token}` };
     },
     fetch: sessionFetch,

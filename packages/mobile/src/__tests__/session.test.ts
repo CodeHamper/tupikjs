@@ -443,6 +443,37 @@ describe('refresh', () => {
     expect(onError).toHaveBeenCalledWith(new Error('The session refresh timed out'));
   });
 
+  it('does not hand out an expired token when the renewal gets no answer, and shares that renewal', async () => {
+    let time = 0;
+    const down = new Error('down');
+    const refresh = vi.fn<NonNullable<SessionOptions['refresh']>>().mockRejectedValue(down);
+    const api = server(() => 'a1');
+    const { session } = setup({ now: () => time, refresh, fetch: api.send });
+    await session.signIn({ accessToken: 'a1', refreshToken: 'r1', expiresAt: 10_000 });
+    time = 9_999; // Renewed ahead of time, but still good.
+    expect(await session.accessToken()).toBe('a1');
+    time = 10_000;
+    const results = await Promise.allSettled([session.accessToken(), session.headers()]);
+    expect(results).toEqual([{ status: 'rejected', reason: down }, { status: 'rejected', reason: down }]);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(session.getStatus()).toBe('signed-in');
+    // `fetch` still asks the server, which may accept it.
+    expect((await session.fetch(`${BASE}/me`)).status).toBe(200);
+    refresh.mockResolvedValueOnce({ accessToken: 'a2' });
+    expect(await session.headers()).toEqual({ authorization: 'Bearer a2' });
+  });
+
+  it('a renewal of the previous user that fails is not an error of the next one', async () => {
+    const gate = deferred<SessionTokens | null>();
+    const { session } = setup({ refresh: () => gate.promise });
+    await session.signIn({ accessToken: 'a1', expiresAt: 1 });
+    const token = session.accessToken();
+    await flush();
+    await session.signIn({ accessToken: 'b1', expiresAt: 2_000_000 });
+    gate.reject(new Error('down'));
+    expect(await token).toBe('b1');
+  });
+
   it('goes on with the new token when it cannot be stored', async () => {
     const { store, session, onError } = setup({ refresh: async () => ({ accessToken: 'a2' }) });
     await session.signIn(soon);
