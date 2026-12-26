@@ -9,7 +9,7 @@ export const MOBILE_TEMPLATE = 'mobile';
  * Ranges of the mobile packages, which move on version lines of their own: each one is its current workspace version (a
  * test pins them), and the release script (`.github/scripts/version-packages.mjs`) rewrites both.
  */
-export const MOBILE_RANGE = '^0.0.0';
+export const MOBILE_RANGE = '^0.1.0';
 export const UI_NATIVE_RANGE = '^0.2.2';
 
 /** Versions that belong to one Expo SDK: they change together, from the `bundledNativeModules.json` of `expo`. */

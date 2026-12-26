@@ -19,7 +19,7 @@ export const EXAMPLES_URL = `${REPO_URL}/tree/main/examples`;
 export const COURSE_URL = 'https://cursos.carlosstenzel.com/introducao-tupik/';
 
 /** Versão atual dos pacotes @tupik/* publicada no npm. */
-export const VERSION = '1.21.0';
+export const VERSION = '1.22.0';
 
 /** Título e descrição padrão (home e qualquer página que não informe os seus). */
 export const SITE_TITLE: Localized = l(
