@@ -70,12 +70,14 @@ link. The calls are typed from the API (`@tupik/client`), the session, streams a
 [`@tupik/mobile`](https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile), and the screens use
 [`@tupik/ui-native`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-native).
 
+- The project uses npm, whatever started the CLI: its workflow installs from `package-lock.json`.
 - `npm run api` serves the example API, `npm run android` and `npm run ios` compile and open a development app.
 - `.github/workflows/mobile.yml` checks each change and builds a signed `.aab` or `.apk` (Linux runner) or `.ipa` (macOS runner,
   optional) on request, **in your repository, with your GitHub Actions and your secrets**. The result is an artifact of the run.
   Tupik runs no build service and nothing is uploaded to a store.
 - `docs/release.md` is the checklist: store accounts, keys, secrets, variants, `versionCode` and `buildNumber`.
-- `src/updates.ts` is a hook for over-the-air updates. It does nothing until you give it a server, a verifier and an installer.
+- `src/updates.ts` is a hook for over-the-air updates. It does nothing until you give it a server, a verifier, an
+  installer and the version that is running.
 
 Replace `com.example` in `app.config.ts` before the first release.
 

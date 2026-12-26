@@ -63,6 +63,15 @@ test('a refused access token is renewed, and the old refresh token stops working
   assert.equal(again.response?.status, 401);
 });
 
+test('the limit of sign-ins of an address does not hold back the renewals of the phones behind it', async () => {
+  const { tokens } = await signUp('gil@example.com');
+  const headers = { 'x-forwarded-for': '203.0.113.7' };
+  const signIn = () => anonymous.post('/sessions', { body: { email: 'nobody@example.com', password: 'another password' }, headers });
+  for (let attempt = 0; attempt < 10; attempt += 1) assert.equal((await signIn()).response?.status, 401);
+  assert.equal((await signIn()).response?.status, 429);
+  assert.ok((await anonymous.post('/sessions/refresh', { body: { refreshToken: tokens.refreshToken }, headers })).ok);
+});
+
 test('a sign-out ends the session on the server', async () => {
   const { api, session, tokens } = await signUp('eva@example.com');
   assert.ok((await api.delete('/sessions')).ok);

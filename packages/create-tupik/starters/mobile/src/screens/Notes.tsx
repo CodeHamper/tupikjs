@@ -31,6 +31,8 @@ export function Notes({ onOpen }: { onOpen: (id: string) => void }) {
     void load();
     const stream = openEventStream(`${API_URL}/events`, {
       fetch: session.fetch,
+      // The API sends a comment every 25 s. Two missed ones mean that the connection died, as after a change of network.
+      idleTimeoutMs: 60_000,
       onEvent: () => void load(),
       onStatus: (status) => {
         setLive(status === 'open');

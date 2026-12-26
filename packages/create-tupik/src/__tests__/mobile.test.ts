@@ -14,7 +14,7 @@ let cwd = '';
 beforeEach(async () => { cwd = await mkdtemp(join(tmpdir(), 'create-tupik-mobile-')); });
 afterEach(() => rm(cwd, { recursive: true, force: true }));
 
-async function cli(argv: readonly string[], answers = '') {
+async function cli(argv: readonly string[], answers = '', userAgent = 'pnpm/10.34.9 npm/? node/v22.12.0 linux x64') {
   let out = '';
   let err = '';
   const input = new PassThrough();
@@ -24,7 +24,7 @@ async function cli(argv: readonly string[], answers = '') {
     input,
     stdout: { write: (chunk) => { out += chunk; return true; } },
     stderr: { write: (chunk) => { err += chunk; return true; } },
-    env: { npm_config_user_agent: 'pnpm/10.34.9 npm/? node/v22.12.0 linux x64' },
+    env: { npm_config_user_agent: userAgent },
   });
   return { code, out, err };
 }
@@ -52,7 +52,7 @@ describe('--template mobile', () => {
     const { code, out, err } = await cli(['acme-shop', '--template', 'mobile']);
     expect([code, err]).toEqual([0, '']);
     expect(out).toContain('Created mobile app in acme-shop');
-    expect(out).toContain('pnpm install\n  pnpm run api\n  pnpm run android');
+    expect(out).toContain('\n  npm install\n  npm run api\n  npm run android');
     const written = await readTree(join(cwd, 'acme-shop'));
     expect(written).toEqual(files);
     expect(Object.keys(written)).toEqual(expect.arrayContaining([
@@ -151,8 +151,12 @@ describe('contents', () => {
 
   it('leaves the updates off: no server, verifier nor installer', () => {
     expect(text('src/updates.ts')).toContain('createUpdates({');
-    expect(text('src/updates.ts')).not.toMatch(/^\s*(?:transport|verifier|installer):/m);
+    expect(text('src/updates.ts')).not.toMatch(/^\s*(?:current|transport|verifier|installer):/m);
     expect(text('.env.example')).toMatch(/^EXPO_PUBLIC_UPDATES_URL=$/m);
+    // The checklist names everything the hook asks for.
+    for (const part of ['EXPO_PUBLIC_UPDATES_URL', 'EXPO_PUBLIC_UPDATES_CHANNEL', 'current', 'transport', 'verifier', 'installer']) {
+      expect(text('docs/release.md')).toMatch(new RegExp(`^- \\[ \\] .*\`${part}\``, 'm'));
+    }
   });
 });
 
@@ -222,6 +226,30 @@ describe('workflow', () => {
     expect(workflow).not.toMatch(/auto-submit|eas submit|fastlane|pull_request_target/);
     // Text of an event inside a shell line is code: it only comes in through the environment.
     for (const line of workflow.split('\n').filter((entry) => /^\s*(?:- )?run:/.test(entry))) expect(line).not.toContain('${{');
+  });
+
+  /** What each package manager needs in a workflow: a clean install from the lock file it writes. */
+  const CLEAN_INSTALL: Record<string, { run: string; lock: string }> = {
+    npm: { run: 'npm ci', lock: 'package-lock.json' },
+    pnpm: { run: 'pnpm install --frozen-lockfile', lock: 'pnpm-lock.yaml' },
+    yarn: { run: 'yarn install --immutable', lock: 'yarn.lock' },
+    bun: { run: 'bun ci', lock: 'bun.lock' },
+  };
+
+  it.each(['npm/10.9.2', 'pnpm/10.34.9', 'yarn/1.22.22', 'bun/1.4.5', ''])('installs with the manager the CLI and the README name, run through "%s"', async (userAgent) => {
+    const { out } = await cli(['app', '--template', 'mobile'], '', userAgent);
+    const [, manager = ''] = /^ {2}(\w+) install$/m.exec(out) ?? [];
+    const expected = CLEAN_INSTALL[manager];
+    if (expected === undefined) throw new Error(`no install command in: ${out}`);
+    // Every command of the message is of the same manager.
+    expect([...out.matchAll(/^ {2}(\w+) (?:install|run)\b/gm)].map((match) => match[1])).toEqual([manager, manager, manager]);
+    expect(text('README.md')).toMatch(new RegExp(`^${manager} install .*${expected.lock.replace('.', '\\.')}`, 'm'));
+    expect(text('docs/release.md')).toContain(`commit \`${expected.lock}\``);
+    for (const name of ['check', 'android', 'ios']) {
+      const steps = job(name).split('\n').map((line) => line.trim());
+      expect(steps.filter((line) => line.startsWith('cache:')), name).toEqual([`cache: ${manager}`]);
+      expect(steps.filter((line) => /^- run: (?:npm (?:ci|install)|(?:pnpm|yarn|bun) (?:ci|install))\b/.test(line)), name).toEqual([`- run: ${expected.run}`]);
+    }
   });
 
   it('has a build profile for each choice, signed with local credentials', () => {

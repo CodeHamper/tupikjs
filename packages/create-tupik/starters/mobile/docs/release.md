@@ -9,7 +9,8 @@ account. The signing keys live in the secrets of this repository. The result is 
 - [ ] Replace `com.example` in `app.config.ts` with your domain. The stores refuse it, and the identifiers cannot change
       after the first release.
 - [ ] Add an icon and a splash screen (`icon`, `android.adaptiveIcon` and the `expo-splash-screen` plugin in `app.config.ts`).
-- [ ] Commit `package-lock.json`. The workflow runs `npm ci`.
+- [ ] Install with npm and commit `package-lock.json`: the workflow runs `npm ci`. With another package manager, change every
+      `cache: npm` and `npm ci` of the workflow to its own.
 - [ ] Create a free Expo account, a project (`npx eas-cli init`) and an access token. `eas build --local` compiles on the
       runner; it only asks Expo whether the project exists.
 - [ ] Have the API on an https address. A release build without one stops when it opens.
@@ -89,6 +90,14 @@ OIDC: it needs an API key, which goes in the `mobile-release` environment.
 
 ## 8. Over-the-air updates
 
-`src/updates.ts` is off. It needs an address, a channel and three pieces of code: the transport that talks to your update server,
-the verifier that checks the signature and the SHA-256 with a public key inside the app, and the native installer. Without all of
-them it asks nothing and installs nothing. Native changes always go through the stores.
+`src/updates.ts` is off. Without every item of this list it asks nothing and installs nothing:
+
+- [ ] `EXPO_PUBLIC_UPDATES_URL` and `EXPO_PUBLIC_UPDATES_CHANNEL`: the `https` address and the channel.
+- [ ] `current`: the `id` and `createdAt` (epoch ms) of the bundle that is running. After an update, they are the ones of its
+      manifest, which the installer keeps; for the bundle built into the app, any id and the time of the build. Only an update
+      newer than this one is taken, so nobody can bring back an old version, whose signature is still good.
+- [ ] `transport`: talks to your update server. Stop a download that goes over the `size` of the manifest.
+- [ ] `verifier`: checks the signature and the SHA-256, with a public key inside the app.
+- [ ] `installer`: the native side.
+
+Native changes always go through the stores.

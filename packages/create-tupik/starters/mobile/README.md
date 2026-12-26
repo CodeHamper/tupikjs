@@ -23,7 +23,7 @@ and set `EXPO_PUBLIC_API_URL` to the address of your machine on the network.
 - `src/session.ts`: the session (`@tupik/mobile`), its refresh and the typed clients.
 - `src/links.ts`: the links the app answers to. Any other one is refused.
 - `src/screens`: sign-in, the list with live events, and a note, with components of `@tupik/ui-native`.
-- `src/updates.ts`: hook for over-the-air updates, off until you give it a server, a verifier and an installer.
+- `src/updates.ts`: hook for over-the-air updates, off until you give it all that section 8 of `docs/release.md` lists.
 - `app.config.ts`: name, identifiers and scheme of each variant (development, preview, production).
 - `eas.json`, `.github/workflows/mobile.yml`, `scripts/write-credentials.mjs`: signed builds on your own runners.
 

@@ -28,6 +28,11 @@ const NO_ACCOUNT = hashPassword(crypto.randomUUID());
 
 // Counts by client address, as your proxy reports it; without a proxy in front, as in development, nothing is counted.
 const limited = rateLimit({ windowMs: 60_000, limit: 10, trust: 'proxy' });
+/**
+ * A count of its own: the phones of a mobile operator share a few addresses, and their renewals must not use up the
+ * sign-ins of each other. It can be higher, because nobody guesses a random refresh token.
+ */
+const refreshLimited = rateLimit({ windowMs: 60_000, limit: 300, trust: 'proxy' });
 
 const accounts = createModule('/accounts', { access: 'public' })
   .use(limited)
@@ -52,18 +57,20 @@ const sessions = createModule('/sessions')
       return account === undefined || !valid ? ctx.fail('INVALID_CREDENTIALS') : store.startSession(account.id);
     },
   })
-  .post('/refresh', {
-    access: 'public',
-    schema: { body: Refresh, response: { 200: Tokens } },
-    errors: [errors.SESSION_EXPIRED],
-    handler: (ctx) => store.refreshSession(ctx.body.refreshToken) ?? ctx.fail('SESSION_EXPIRED'),
-  })
   .delete('/', {
     access: 'authenticated',
     handler: (ctx) => {
       store.endSession(ctx.principal.sessionId);
       return { ended: true };
     },
+  });
+
+const refreshes = createModule('/sessions/refresh', { access: 'public' })
+  .use(refreshLimited)
+  .post('/', {
+    schema: { body: Refresh, response: { 200: Tokens } },
+    errors: [errors.SESSION_EXPIRED],
+    handler: (ctx) => store.refreshSession(ctx.body.refreshToken) ?? ctx.fail('SESSION_EXPIRED'),
   });
 
 const NoteParams = s.object({ id: s.string({ max: 64 }) });
@@ -107,6 +114,6 @@ export const app = createApp({
     const found = token === undefined ? undefined : store.findByAccessToken(token);
     return found === undefined ? null : { id: found.accountId, sessionId: found.id };
   },
-}).register(accounts, sessions, notes, events);
+}).register(accounts, sessions, refreshes, notes, events);
 
 export type Api = typeof app;

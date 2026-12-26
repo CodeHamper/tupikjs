@@ -304,6 +304,8 @@ export function createdMessage(
   shown: string,
   packageManager: PackageManager = 'npm',
 ): string {
+  // The workflow of the mobile template installs from package-lock.json, so its project uses npm whatever started the CLI.
+  const manager = template === MOBILE_TEMPLATE ? 'npm' : packageManager;
   return (
     'Created ' +
     (example !== undefined
@@ -318,8 +320,8 @@ export function createdMessage(
     shown +
     '\n  ' +
     // The bun template runs `src/index.ts` with Bun, so it keeps its bun commands whatever started the CLI.
-    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : packageManager + ' install\n  ' + packageManager + ' run ' + (template === MOBILE_TEMPLATE ? 'api' : 'dev')) +
-    (template === MOBILE_TEMPLATE ? '\n  ' + packageManager + ' run android   (or ios, in another terminal)' : '') +
+    (template === 'bun' ? 'bun install\n  bun run src/index.ts' : manager + ' install\n  ' + manager + ' run ' + (template === MOBILE_TEMPLATE ? 'api' : 'dev')) +
+    (template === MOBILE_TEMPLATE ? '\n  ' + manager + ' run android   (or ios, in another terminal)' : '') +
     '\n' +
     (from !== undefined ? '  open ' + MIGRATION_FILE + ' and follow the TODO(migration) items\n' : '')
   );

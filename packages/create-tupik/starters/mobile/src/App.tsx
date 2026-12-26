@@ -38,7 +38,7 @@ function Shell() {
   const close = useCallback(() => setNoteId(undefined), []);
 
   useEffect(() => void session.restore(), []);
-  // Off until src/updates.ts has a server, a verifier and an installer.
+  // Off until src/updates.ts has all it needs.
   useEffect(() => void updates.checkForUpdate(), []);
   useEffect(() => links.listen(Linking, (link) => setNoteId(link.name === 'note' ? link.params.id : undefined)), []);
   useEffect(() => {
