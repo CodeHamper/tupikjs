@@ -42,7 +42,7 @@ const THEME_UI_PACKAGES: Readonly<Record<PagesTheme, readonly string[]>> = {
 };
 
 /** "my-site" -> "My Site": the brand shown in the navbar and footer. */
-function toBrand(name: string): string {
+export function toBrand(name: string): string {
   return name
     .replace(/^@[^/]+\//, '')
     .split(/[-_.~]+/)
@@ -147,7 +147,7 @@ dist
 *.log
 `;
 
-/** Placeholder written in the starter files on disk; each occurrence becomes the brand, escaped as a JSON string body. */
+/** Placeholder written in the starter files on disk; each occurrence becomes the brand of the project, escaped as a JSON string body. */
 const BRAND_TOKEN = '__TUPIK_BRAND__';
 
 /**
@@ -170,16 +170,17 @@ export function compareNames(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Every file under `folder` as a FileMap keyed by `/`-separated path, in sorted order, with the brand filled in. */
-function readStarter(folder: string, brand: string): FileMap {
-  const escaped = JSON.stringify(brand).slice(1, -1);
+/** Every file under `folder` as a FileMap keyed by `/`-separated path, in sorted order, with each token of `values` filled in. */
+export function readStarter(folder: string, values: Readonly<Record<string, string>>): FileMap {
+  const tokens = Object.entries(values).map(([token, value]) => [token, JSON.stringify(value).slice(1, -1)] as const);
+  const fill = (text: string): string => tokens.reduce((filled, [token, value]) => filled.split(token).join(value), text);
   const files: Record<string, string> = {};
   const walk = (dir: string): void => {
     const entries = readdirSync(dir, { withFileTypes: true }).sort((x, y) => compareNames(x.name, y.name));
     for (const entry of entries) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else files[relative(folder, path).split(sep).join('/')] = readFileSync(path, 'utf8').split(BRAND_TOKEN).join(escaped);
+      else files[relative(folder, path).split(sep).join('/')] = fill(readFileSync(path, 'utf8'));
     }
   };
   walk(folder);
@@ -189,13 +190,13 @@ function readStarter(folder: string, brand: string): FileMap {
 /** Build every file of the Pages starter in memory; writing is the CLI's job. */
 export function renderPages(theme: PagesTheme, name: string): FileMap {
   const starters = startersDir();
-  const brand = toBrand(name);
+  const values = { [BRAND_TOKEN]: toBrand(name) };
   return {
     'package.json': packageJson(name, theme),
     'tsconfig.json': tsconfig(),
     'README.md': readme(name, theme),
     '.gitignore': GITIGNORE,
-    ...readStarter(join(starters, 'shared'), brand),
-    ...readStarter(join(starters, theme), brand),
+    ...readStarter(join(starters, 'shared'), values),
+    ...readStarter(join(starters, theme), values),
   };
 }

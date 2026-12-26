@@ -361,6 +361,37 @@ jobs:
       - run: pnpm bundle
         working-directory: examples/ui-native-demo
 
+  mobile-template:
+    # What `create-tupik --template mobile` writes, installed from the packages of this commit: types, the tests of its API
+    # and session, and the Android and iOS bundles. No native build. Not a required check on branch protection.
+    name: mobile-template
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build --filter="./packages/*"
+      - run: pnpm -r --filter "./packages/*" pack --pack-destination "$RUNNER_TEMP/tupik-packs"
+      - run: node packages/create-tupik/dist/index.mjs "$RUNNER_TEMP/mobile-app" --template mobile
+      - run: node scripts/templates/use-local-packs.mjs "$RUNNER_TEMP/mobile-app" "$RUNNER_TEMP/tupik-packs"
+      - name: Install, check and bundle
+        working-directory: ${{ runner.temp }}/mobile-app
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run bundle
+
   templates:
     # Each template is a standalone npm project: this job proves it installs and builds without the workspace.
     # Not a required check on branch protection.

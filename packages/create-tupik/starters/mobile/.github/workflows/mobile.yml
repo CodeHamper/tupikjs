@@ -1,0 +1,143 @@
+# Checks every change, and builds the app on demand on the runners of this repository. The binaries are signed with the
+# credentials stored in the secrets of this repository and come out as artifacts of the run: nothing is sent to a store.
+# What to fill in first: docs/release.md.
+name: mobile
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, both]
+        default: android
+      profile:
+        description: Build profile of eas.json
+        type: choice
+        options: [production, preview]
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.event_name }}-${{ github.ref }}
+  # A new push replaces the check of the one before; a build is never cut in the middle.
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  EXPO_NO_TELEMETRY: 1
+  EAS_CLI: eas-cli@28.5.0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run bundle
+
+  android:
+    if: github.event_name == 'workflow_dispatch' && inputs.platform != 'ios'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Add reviewers to this environment (Settings, Environments) to approve each signed build.
+    environment: mobile-release
+    env:
+      APP_VARIANT: ${{ inputs.profile }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_LINK_HOST: ${{ vars.EXPO_PUBLIC_LINK_HOST }}
+      EXPO_PUBLIC_UPDATES_URL: ${{ vars.EXPO_PUBLIC_UPDATES_URL }}
+      OUTPUT: ${{ inputs.profile == 'production' && 'app.aab' || 'app.apk' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Write the signing credentials
+        run: node scripts/write-credentials.mjs android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Build on this runner
+        run: npx --yes "$EAS_CLI" build --local --non-interactive --platform android --profile "$APP_VARIANT" --output "$OUTPUT"
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Remove the credentials
+        if: always()
+        run: rm -rf credentials credentials.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ inputs.profile }}-${{ github.run_number }}
+          path: ${{ env.OUTPUT }}
+          if-no-files-found: error
+          retention-days: 14
+
+  # Optional: needs an Apple Developer account. macOS minutes cost more than Linux ones on private repositories.
+  ios:
+    if: github.event_name == 'workflow_dispatch' && inputs.platform != 'android'
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 120
+    environment: mobile-release
+    env:
+      APP_VARIANT: ${{ inputs.profile }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_LINK_HOST: ${{ vars.EXPO_PUBLIC_LINK_HOST }}
+      EXPO_PUBLIC_UPDATES_URL: ${{ vars.EXPO_PUBLIC_UPDATES_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Show the Xcode version (Expo SDK 58 needs 26.4 or later)
+        run: xcodebuild -version
+      - run: npm ci
+      - name: Write the signing credentials
+        run: node scripts/write-credentials.mjs ios
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      - name: Build on this runner
+        run: npx --yes "$EAS_CLI" build --local --non-interactive --platform ios --profile "$APP_VARIANT" --output app.ipa
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Remove the credentials
+        if: always()
+        run: rm -rf credentials credentials.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-${{ inputs.profile }}-${{ github.run_number }}
+          path: app.ipa
+          if-no-files-found: error
+          retention-days: 14
