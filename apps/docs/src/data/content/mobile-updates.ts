@@ -127,8 +127,8 @@ const mobileUpdates: ContentGuide = {
       l('Create the keys and the tables', 'Criar as chaves e as tabelas'),
       code('npx --package @tupik/mobile-updates tupik-updates keygen\nnpx --package @tupik/mobile-updates tupik-updates schema  # «SQL for PostgreSQL and D1|SQL para PostgreSQL e D1»', 'terminal'),
       p(
-        'The public key goes in the server and in the app. The private one goes in the secret <code>TUPIK_UPDATES_PRIVATE_KEY</code> of the repository of the app. Keep a copy in a safe place: an installed app accepts only updates signed with it.',
-        'A chave pública vai no servidor e no app. A privada vai no segredo <code>TUPIK_UPDATES_PRIVATE_KEY</code> do repositório do app. Guarde uma cópia em lugar seguro: um app instalado só aceita atualizações assinadas com ela.',
+        'The public key goes in the server and in the app. The private one goes in the secret <code>TUPIK_UPDATES_PRIVATE_KEY</code> of the repository of the app. Keep a copy in a safe place: an installed app accepts only updates signed with it. Give each app its own pair: the phone does not check which app a manifest was made for.',
+        'A chave pública vai no servidor e no app. A privada vai no segredo <code>TUPIK_UPDATES_PRIVATE_KEY</code> do repositório do app. Guarde uma cópia em lugar seguro: um app instalado só aceita atualizações assinadas com ela. Dê a cada app o seu próprio par: o celular não confere para qual app um manifest foi feito.',
       ),
     ),
     section(
@@ -155,8 +155,8 @@ const mobileUpdates: ContentGuide = {
         'Com <code>--oidc</code> o repositório não guarda token: o servidor reconhece a identidade da execução, e só do branch ou do environment que você listou. Em outro CI, <code>tupik-updates token</code> cria um token, o <code>createTokenAuth</code> recebe o SHA-256 dele, e o segredo <code>TUPIK_UPDATES_TOKEN</code> substitui o <code>--oidc</code>. Nos dois casos a credencial vale para um app, só com os escopos e canais que você der.',
       ),
       p(
-        'Running a failed job again finishes the same publication: files that already arrived are not sent twice, and a release becomes current only when all of them are there.',
-        'Rodar de novo um job que falhou termina a mesma publicação: arquivos que já chegaram não são enviados outra vez, e uma versão só passa a valer quando todos estão lá.',
+        'Running a failed job again finishes the same publication: files that already arrived are not sent twice, and a release becomes current only when all of them are there. Do it only while no newer release came out: an old job would publish its old code over it.',
+        'Rodar de novo um job que falhou termina a mesma publicação: arquivos que já chegaram não são enviados outra vez, e uma versão só passa a valer quando todos estão lá. Só faça isso enquanto não saiu versão mais nova: um job antigo publicaria o código antigo por cima dela.',
       ),
     ),
     section(
@@ -181,8 +181,12 @@ const mobileUpdates: ContentGuide = {
         ],
       ),
       p(
-        'A rollback is a new signed manifest with a new date, because the app refuses anything older than what it runs. It takes the signing key, so run it from a workflow too. To need only a token, give the app a <code>signer</code> on the server: then whoever breaks into the server can sign updates as well.',
-        'Um rollback é um novo manifest assinado, com data nova, porque o app recusa qualquer coisa mais antiga do que a que está rodando. Ele usa a chave de assinatura, então rode também por um workflow. Para precisar só de um token, dê ao app um <code>signer</code> no servidor: nesse caso, quem invadir o servidor também consegue assinar atualizações.',
+        'A rollback is a new signed manifest with a new date, because the app refuses anything older than what it runs. It takes the signing key, so run it from a workflow too: the <a href="https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile-updates#3-publish-from-your-github-actions">README</a> has one. With <code>--from</code> and the id of the update to take out, running the command again never goes back twice. Before it signs, the CLI checks that the release is the one you signed when you published it, so a server that was broken into cannot get other code signed. To need only a token, give the app a <code>signer</code> on the server: then whoever breaks into the server can sign updates as well.',
+        'Um rollback é um novo manifest assinado, com data nova, porque o app recusa qualquer coisa mais antiga do que a que está rodando. Ele usa a chave de assinatura, então rode também por um workflow: o <a href="https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile-updates#3-publish-from-your-github-actions">README</a> tem um. Com <code>--from</code> e o id da atualização a retirar, repetir o comando nunca volta duas vezes. Antes de assinar, a CLI confere se a versão é a que você assinou na publicação, então um servidor invadido não consegue a assinatura de outro código. Para precisar só de um token, dê ao app um <code>signer</code> no servidor: nesse caso, quem invadir o servidor também consegue assinar atualizações.',
+      ),
+      note(
+        'When a partial release is bad, roll back before you publish the fix. A fix at 10% reaches only the devices inside its own 10%: the others that have the bad release stay on it.',
+        'Quando uma versão parcial é ruim, faça o rollback antes de publicar a correção. Uma correção a 10% só chega aos aparelhos dentro dos 10% dela: os outros que têm a versão ruim continuam nela.',
       ),
       note(
         'Devices see a rollback the next time they ask for the manifest, which is never cached. A rollback needs an earlier release: when the first one is bad, set its rollout to 0 and publish a fixed one.',

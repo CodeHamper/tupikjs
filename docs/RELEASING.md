@@ -25,7 +25,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | the Tupik UI packages (second lockstep group, see below); first published by hand at 0.1.0 on 2026-12-06, released by CI since |
 | `@tupik/postgres` | PostgreSQL stores for the middlewares; its own version line, outside both groups; no dependencies, and the types it takes from `@tupik/middleware` are copied into its declarations; first published by hand at 0.1.0 on 2026-12-23, released by CI since |
 | `@tupik/redis` | Redis stores for the middlewares; its own version line, outside both groups; no dependencies, like `@tupik/postgres`. First published by hand at 0.1.0 on 2026-12-24 (UTC), released by CI since |
-| `@tupik/mobile` | session, streams, links and update hook for React Native; its own version line, outside both groups; depends on `@tupik/client`. **Not on npm yet:** its first version (0.1.0) is published by hand, see "A new package". Publish it together with the `create-tupik` of the same release: the mobile template installs it |
+| `@tupik/mobile` | session, streams, links and update hook for React Native; its own version line, outside both groups; depends on `@tupik/client`; first published by hand at 0.1.0 on 2026-12-26. The next versions come from CI, which needs its trusted publisher (see "One-time setup"). The mobile template of `create-tupik` installs it |
 | `@tupik/mobile-updates` | update server and publishing CLI (`tupik-updates` bin); its own version line, outside both groups; depends on `@tupik/core`, `@tupik/schema` and `@tupik/mobile`. **Not on npm yet:** its first version (0.1.0) is published by hand, see "A new package". Publish the `@tupik/mobile` of the same release first: it uses its manifest format |
 | `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
 
@@ -241,6 +241,10 @@ cd packages/<dir> && pnpm pack --pack-destination /tmp
 npm publish /tmp/<tarball>.tgz --access public   # browser approval, once
 npm trust github <name> --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
 ```
+
+Before the publish, check that the `@tupik/*` versions in the tarball's `package.json` are on npm. After it, run the failed release job again
+("Re-run" in the Actions tab, or `workflow_dispatch` on `main`): nothing is left to publish, so it only creates the tags, the
+GitHub Release and the SBOM, which the failed run did not get to.
 
 From the next release on, CI publishes it like the others.
 

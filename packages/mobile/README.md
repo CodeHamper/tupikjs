@@ -163,7 +163,8 @@ they are refused as `unsupported-assets`.
 
 `current` is the `id` and `createdAt` of the manifest of the running update, or the time of the build for the bundle built into the
 app. An old update has a good signature too, so without `current` the hook stays off. `createUpdateTransport` stops a download that goes
-over the signed size; a `transport` of your own should do the same.
+over the signed size; a `transport` of your own should do the same. No call has a time limit: `checkForUpdate(signal)` and
+`applyUpdate(manifest, signal)` stop with the `AbortSignal` you give.
 
 ## API
 
