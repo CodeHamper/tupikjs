@@ -4,8 +4,8 @@ This file is a summary across the packages. The complete history of each package
 (written by Changesets from the changesets of every release), and each release train has a GitHub release at
 [github.com/CodeHamper/tupikjs/releases](https://github.com/CodeHamper/tupikjs/releases).
 
-Tupik has six version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native`,
-`@tupik/postgres` and `@tupik/redis` on their own).
+Tupik has seven version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native`,
+`@tupik/postgres`, `@tupik/redis` and `@tupik/mobile` on their own).
 Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
@@ -16,6 +16,7 @@ Each line moves together inside itself, not across lines:
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.0 | `packages/ui-native/CHANGELOG.md` |
 | Postgres, 0.x | `@tupik/postgres` | 0.1.0 | `packages/postgres/CHANGELOG.md` |
 | Redis, 0.x | `@tupik/redis` | not released yet | `packages/redis/CHANGELOG.md` |
+| Mobile, 0.x | `@tupik/mobile` | not released yet | `packages/mobile/CHANGELOG.md` |
 
 The sections below list the release trains of the core line. A train is the set of versions bumped by one
 "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
