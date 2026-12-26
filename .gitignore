@@ -5,6 +5,7 @@ dist
 coverage
 .DS_Store
 *.tsbuildinfo
+sbom.spdx.json
 benchmarks/parity-report.json
 benchmarks/drivers-report.json
 packages/core/.mutation
