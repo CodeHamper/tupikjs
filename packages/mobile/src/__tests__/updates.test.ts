@@ -41,17 +41,27 @@ describe('not configured', () => {
   it('does nothing and says what is missing', async () => {
     const updates = createUpdates({ platform: 'ios', runtimeVersion: '1' });
     expect(updates.enabled).toBe(false);
-    const disabled = { status: 'disabled', missing: ['endpoint', 'channel', 'transport', 'verifier', 'installer'] };
+    const disabled = { status: 'disabled', missing: ['endpoint', 'channel', 'current', 'transport', 'verifier', 'installer'] };
     expect(await updates.checkForUpdate()).toEqual(disabled);
     expect(await updates.applyUpdate(signed())).toEqual(disabled);
   });
 
-  it.each(['endpoint', 'channel', 'transport', 'verifier', 'installer'] as const)('stays off without %s and calls nothing', async (part) => {
+  it.each(['endpoint', 'channel', 'current', 'transport', 'verifier', 'installer'] as const)('stays off without %s and calls nothing', async (part) => {
     const { updates, transport, installer } = setup(signed(), { [part]: undefined });
     expect(await updates.checkForUpdate()).toEqual({ status: 'disabled', missing: [part] });
     expect(await updates.applyUpdate(signed())).toMatchObject({ status: 'disabled' });
     expect(transport.check).not.toHaveBeenCalled();
     expect(installer.install).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no id', { id: '', createdAt: 100 }],
+    ['a date of an empty variable', { id: 'u1', createdAt: Number('') }],
+    ['a date that is not a number', { id: 'u1', createdAt: Number(undefined) }],
+  ])('stays off when the running bundle has %s: any old update would pass as newer', async (_name, current) => {
+    const { updates, transport } = setup(signed({ createdAt: 1 }), { current });
+    expect(await updates.checkForUpdate()).toEqual({ status: 'disabled', missing: ['current'] });
+    expect(transport.check).not.toHaveBeenCalled();
   });
 
   it('takes an empty endpoint or channel as absent, and refuses one that is not https', () => {
@@ -74,17 +84,14 @@ describe('checkForUpdate', () => {
     for (const answer of [null, undefined, signed({ id: 'u1' })]) expect(await setup(answer).updates.checkForUpdate()).toEqual({ status: 'up-to-date' });
   });
 
-  it('takes any signed update when the running one is unknown', async () => {
-    expect(await setup(signed(), { current: undefined }).updates.checkForUpdate()).toMatchObject({ status: 'available' });
-  });
-
   it.each([
     ['a changed field', { ...signed(), bundleUrl: 'https://evil.test/x.js' }, 'bad-signature'],
     ['a signature of nothing', { ...signed(), signature: 'AAAA' }, 'bad-signature'],
     ['another channel', signed({ channel: 'preview' }), 'wrong-target'],
     ['another platform', signed({ platform: 'ios' }), 'wrong-target'],
     ['another runtime', signed({ runtimeVersion: '2' }), 'wrong-target'],
-    ['an old update sent again', signed({ createdAt: 100 }), 'not-newer'],
+    ['an update as old as the running one', signed({ createdAt: 100 }), 'not-newer'],
+    ['an old update sent again', signed({ createdAt: 1 }), 'not-newer'],
     ['a bundle over http', signed({ bundleUrl: 'http://cdn.acme.test/u2.js' }), 'invalid-manifest'],
     ['a bundle over the limit', signed({ size: 60 * 1024 * 1024 }), 'invalid-manifest'],
     ['a size that is not a count', signed({ size: 1.5 }), 'invalid-manifest'],

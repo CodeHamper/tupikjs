@@ -1,5 +1,5 @@
 /** `setTimeout` fires at once for a delay past 2^31-1 ms. */
-const TIMER_MAX_MS = 2_147_483_647;
+export const TIMER_MAX_MS = 2_147_483_647;
 /** Floor of a delay: a server that refuses at once must not turn the loop into a busy one. */
 const MIN_DELAY_MS = 100;
 
@@ -24,9 +24,9 @@ export interface Backoff {
   delay(attempt: number, atLeastMs?: number): number;
 }
 
-function checked(name: string, value: number | undefined, fallback: number): number {
+export function checked(name: string, value: number | undefined, fallback: number): number {
   if (value === undefined) return fallback;
-  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) throw new RangeError(`backoff ${name} must be a number >= 0 (got ${String(value)})`);
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) throw new RangeError(`${name} must be a number >= 0 (got ${String(value)})`);
   return value;
 }
 

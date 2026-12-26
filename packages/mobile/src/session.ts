@@ -6,7 +6,7 @@ import type { TokenStore } from './token-store.js';
 
 export interface SessionTokens {
   accessToken: string;
-  /** Sent back to the server by `refresh`. */
+  /** Sent back to the server by `refresh`. A renewal that brings none keeps the one the session has. */
   refreshToken?: string;
   /** Epoch ms at which the access token expires. With it, the token is renewed before the server refuses it. */
   expiresAt?: number;
@@ -26,7 +26,8 @@ export interface SessionOptions {
   /**
    * Trades the refresh token for new tokens. Answer `null` when the server refuses it (the session ends), and throw when
    * there was no answer (the session stays, to try again later). One call runs at a time, whatever the number of
-   * requests waiting for it. Call the API with a plain client here, not with `session.fetch`.
+   * requests waiting for it. Call the API with a plain client here, not with `session.fetch`. Tokens without a
+   * `refreshToken` keep the current one, for a server that does not rotate it.
    */
   refresh?: (tokens: SessionTokens, signal: AbortSignal) => Promise<SessionTokens | null>;
   /** How long before `expiresAt` the token is renewed. Default 30000 ms. */
@@ -57,7 +58,11 @@ export interface Session {
   accessToken(): Promise<string | undefined>;
   /** `authorization` header for a connection `fetch` does not make, such as a WebSocket. Empty when signed out. */
   headers(): Promise<Record<string, string>>;
-  /** `fetch` with the access token. An unauthorized answer renews the token and repeats the request, once. */
+  /**
+   * `fetch` with the access token. An unauthorized answer renews the token and repeats the request, once. When the
+   * renewal gets no answer, it rejects with the error of `refresh`: the session goes on, and the request can be tried
+   * again. An unauthorized answer that reaches the caller is therefore final.
+   */
   readonly fetch: typeof fetch;
 }
 
@@ -83,6 +88,9 @@ function parseTokens(value: string): SessionTokens | undefined {
   };
 }
 
+/** A refresh without an answer: the tokens may still be good, so this is not a refusal. */
+interface RefreshFailure { readonly error: unknown }
+
 export function createSession(options: SessionOptions): Session {
   const { store } = options;
   const origin = originOf(options.baseUrl);
@@ -100,7 +108,7 @@ export function createSession(options: SessionOptions): Session {
   /** The store still has to be read. Stays true after a failed read, so a later request tries again. */
   let unread = true;
   let reading: Promise<void> | undefined;
-  let refreshing: Promise<void> | undefined;
+  let refreshing: Promise<RefreshFailure | undefined> | undefined;
   /** Last write to the store. Writes run one at a time, so the last call wins on the device too. */
   let lastWrite: Promise<void> = Promise.resolve();
 
@@ -156,27 +164,40 @@ export function createSession(options: SessionOptions): Session {
     await write(() => store.delete(key));
   };
 
-  const runRefresh = async (current: SessionTokens): Promise<void> => {
+  const runRefresh = async (current: SessionTokens): Promise<RefreshFailure | undefined> => {
     const started = generation;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(new Error('The session refresh timed out')), options.refreshTimeoutMs ?? 15_000);
+    let answer: SessionTokens | null;
     try {
-      const next = await abortable((options.refresh as NonNullable<SessionOptions['refresh']>)({ ...current }, timeout.signal), timeout.signal);
-      if (started !== generation) return;
-      if (next === null) return await signOut();
+      answer = await abortable((options.refresh as NonNullable<SessionOptions['refresh']>)({ ...current }, timeout.signal), timeout.signal);
+    } catch (error) {
+      report(error);
+      return { error };
+    } finally {
+      clearTimeout(timer);
+    }
+    if (started !== generation) return undefined;
+    try {
+      if (answer === null) {
+        await signOut();
+        return undefined;
+      }
+      const refreshToken = answer.refreshToken ?? current.refreshToken;
+      const next: SessionTokens = { ...answer, ...(refreshToken === undefined ? {} : { refreshToken }) };
       publish(next);
       // Looked at again when its turn comes: a sign-in may be ahead in the queue.
       await write(async () => {
         if (started === generation) await store.set(key, JSON.stringify(next));
       });
     } catch (error) {
+      // Only the device was not updated: the session in memory is already right.
       report(error);
-    } finally {
-      clearTimeout(timer);
     }
+    return undefined;
   };
-  /** Never rejects: whoever waits looks at the tokens afterwards. */
-  const refreshOnce = (current: SessionTokens): Promise<void> => {
+  /** Never rejects: whoever waits looks at the tokens afterwards, and at the failure when there was no answer. */
+  const refreshOnce = (current: SessionTokens): Promise<RefreshFailure | undefined> => {
     if (refreshing !== undefined) return refreshing;
     const mine = runRefresh(current).finally(() => {
       if (refreshing === mine) refreshing = undefined;
@@ -194,15 +215,22 @@ export function createSession(options: SessionOptions): Session {
     return tokens;
   };
 
-  /** After an unauthorized answer to a request that carried `used`: the token to repeat it with, if any. */
+  /**
+   * After an unauthorized answer to a request that carried `used`: the token to repeat it with, or `undefined` when the
+   * answer is final. Rejects when the renewal got no answer.
+   */
   const replaceToken = async (used: string, started: number): Promise<string | undefined> => {
     // The request of one user is never repeated as another.
     if (started !== generation) return undefined;
     // Another request may have renewed the token while this one was running.
     if (tokens?.accessToken !== used) return tokens?.accessToken;
+    let failure: RefreshFailure | undefined;
     if (options.refresh === undefined) await signOut().catch(report);
-    else await refreshOnce(tokens);
-    return started !== generation || tokens?.accessToken === used ? undefined : tokens?.accessToken;
+    else failure = await refreshOnce(tokens);
+    if (started !== generation) return undefined;
+    if (tokens?.accessToken !== used) return tokens?.accessToken;
+    if (failure !== undefined) throw failure.error;
+    return undefined;
   };
 
   const sessionFetch: typeof fetch = async (input, init) => {
@@ -221,9 +249,13 @@ export function createSession(options: SessionOptions): Session {
     request.headers.set('authorization', `Bearer ${used}`);
     const response = await send(request);
     if (!isUnauthorized(response)) return response;
-    const next = await abortable(replaceToken(used, started), signal);
+    const discard = async (): Promise<void> => response.body?.cancel().catch(() => undefined);
+    const next = await abortable(replaceToken(used, started), signal).catch(async (error: unknown) => {
+      await discard();
+      throw error;
+    });
     if (next === undefined) return response;
-    await response.body?.cancel().catch(() => undefined);
+    await discard();
     again.headers.set('authorization', `Bearer ${next}`);
     return send(again);
   };

@@ -145,7 +145,19 @@ describe('openEventStream', () => {
     stream.close();
   });
 
+  it.each([500, 502, 520, 521, 522, 523, 524, 525, 527, 530])('tries again after a %i', async (status) => {
+    const source = eventSource();
+    const { stream } = sse([() => new Response(null, { status }), () => source.response]);
+    await flush();
+    expect(stream.status).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(stream.status).toBe('open');
+    stream.close();
+  });
+
   it.each([
+    ['an answer of a server that does not have it', () => new Response(null, { status: 501 }), 501, /answered 501/],
+    ['an invalid certificate behind a CDN', () => new Response(null, { status: 526 }), 526, /answered 526/],
     ['a refused request', () => new Response('no', { status: 403 }), 403, /answered 403/],
     ['another content type', () => new Response('<html>'), 200, /not text\/event-stream/],
     ['an answer without a type', () => new Response(null), 200, /not text\/event-stream/],
@@ -210,6 +222,17 @@ describe('openEventStream', () => {
     await flush();
     expect(statuses).toEqual(['closed']);
     expect(events).toEqual([]);
+  });
+
+  it('lets go of an answer that arrives after close()', async () => {
+    const slow = deferred<Response>();
+    const source = eventSource();
+    const { stream } = sse([() => slow.promise]);
+    await flush();
+    stream.close();
+    slow.resolve(source.response);
+    await flush();
+    expect(source.cancelled()).toBe(true);
   });
 
   it('the signal closes the stream, and close() removes the listener', async () => {
@@ -294,6 +317,110 @@ describe('openEventStream', () => {
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
     expect(stream.status).toBe('failed');
+  });
+});
+
+describe('time limits', () => {
+  it('gives up on an attempt that does not connect, and tries again', async () => {
+    const hung = deferred<Response>();
+    const late = eventSource();
+    const good = eventSource();
+    const { stream, requests, errors, statuses } = sse([() => hung.promise, () => good.response], { connectTimeoutMs: 3000 });
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(stream.status).toBe('connecting');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[0]?.signal.aborted).toBe(true);
+    expect(errors).toEqual([new Error('The connection did not open in 3000 ms')]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(stream.status).toBe('open');
+    // The first one answers at last: it is of no use to anyone.
+    hung.resolve(late.response);
+    await flush();
+    expect(late.cancelled()).toBe(true);
+    expect(statuses).toEqual(['waiting', 'connecting', 'open']);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(stream.status).toBe('open'); // An open connection has no limit by default.
+    stream.close();
+  });
+
+  it('waits one minute by default, and forever with 0', async () => {
+    const never = () => new Promise<Response>(() => undefined);
+    const limited = sse([never]);
+    const free = sse([never], { connectTimeoutMs: 0 });
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(limited.stream.status).toBe('connecting');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(limited.stream.status).toBe('waiting');
+    expect(free.stream.status).toBe('connecting');
+    limited.stream.close();
+    free.stream.close();
+  });
+
+  it('reopens a silent stream from the last id; a comment is a sign of life', async () => {
+    const first = eventSource();
+    const second = eventSource();
+    const { stream, requests, events, errors } = sse([() => first.response, () => second.response], { idleTimeoutMs: 10_000 });
+    await flush();
+    first.write('retry: 4000\n\n');
+    first.write('id: 7\ndata: a\n\n');
+    await vi.advanceTimersByTimeAsync(9000);
+    first.write(': ping\n\n');
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(stream.status).toBe('open');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stream.status).toBe('waiting');
+    expect(errors).toEqual([new Error('The connection was silent for 10000 ms')]);
+    expect(requests[0]?.signal.aborted).toBe(true);
+    // The `retry:` of the server still counts.
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(requests[1]?.headers.get('last-event-id')).toBe('7');
+    expect(stream.status).toBe('open');
+    second.write('data: b\n\n');
+    await flush();
+    expect(events).toEqual(['a', 'b']);
+    second.end();
+    await flush();
+    expect(stream.status).toBe('waiting');
+    stream.close();
+  });
+
+  it('pause() and close() let go of a watched connection', async () => {
+    const source = eventSource();
+    const { stream, events } = sse([() => source.response], { idleTimeoutMs: 10_000 });
+    await flush();
+    stream.pause();
+    expect(vi.getTimerCount()).toBe(0);
+    source.write('data: late\n\n');
+    await flush();
+    expect(source.cancelled()).toBe(true);
+    expect(events).toEqual([]);
+    stream.close();
+  });
+
+  it('closes a silent WebSocket and opens another', async () => {
+    const { handle, at, messages } = socket({ idleTimeoutMs: 10_000 });
+    await flush();
+    at(0).emit('open');
+    await vi.advanceTimersByTimeAsync(9000);
+    at(0).emit('message', { data: 'a' });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(at(0).closes).toBe(1);
+    expect(handle.status).toBe('waiting');
+    at(0).emit('message', { data: 'ghost' });
+    await vi.advanceTimersByTimeAsync(1000);
+    at(1).emit('open');
+    expect(handle.status).toBe('open');
+    expect(messages).toEqual(['a']);
+    handle.close();
+  });
+
+  it('refuses a limit that is not a time', () => {
+    for (const value of [-1, Number.NaN]) {
+      expect(() => sse([], { connectTimeoutMs: value })).toThrow(/connectTimeoutMs/);
+      expect(() => sse([], { idleTimeoutMs: value })).toThrow(/idleTimeoutMs/);
+    }
   });
 });
 
@@ -405,6 +532,31 @@ describe('openSocket', () => {
     gate.resolve({});
     await flush();
     expect(requests).toEqual([]);
+  });
+
+  it('close() at any microtask of the opening leaves no socket open and delivers nothing', async () => {
+    for (let turns = 0; turns < 12; turns += 1) {
+      const { handle, messages } = socket({ headers: () => ({}) });
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      handle.close();
+      await flush();
+      for (const opened of FakeSocket.opened) {
+        opened.emit('open');
+        opened.emit('message', { data: 'late' });
+        expect(opened.closes, `after ${turns} turns`).toBe(1);
+      }
+      expect(messages, `after ${turns} turns`).toEqual([]);
+      expect(handle.status).toBe('closed');
+      expect(handle.send('x')).toBe(false);
+    }
+  });
+
+  it('closes a socket whose createSocket closed the stream', async () => {
+    const holder: { handle?: ReturnType<typeof openSocket> } = {};
+    const opened = new FakeSocket();
+    holder.handle = openSocket('wss://a.test', { onMessage: () => undefined, createSocket: () => { holder.handle?.close(); return opened; } });
+    await flush();
+    expect(opened.closes).toBe(1);
   });
 
   it('opens the global WebSocket with the headers as third argument', async () => {

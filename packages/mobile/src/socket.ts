@@ -3,7 +3,7 @@ import { abortable } from './abort.js';
 import { createBackoff } from './backoff.js';
 import type { BackoffOptions } from './backoff.js';
 import { startReconnecting } from './reconnect.js';
-import type { AttemptResult, StreamCallbacks, StreamHandle } from './reconnect.js';
+import type { AttemptResult, StreamCallbacks, StreamHandle, StreamTimeouts } from './reconnect.js';
 import { safely } from './report.js';
 
 /** What a socket is opened with. */
@@ -13,7 +13,7 @@ export interface SocketRequest {
   readonly headers: Readonly<Record<string, string>>;
 }
 
-export interface SocketOptions extends StreamCallbacks {
+export interface SocketOptions extends StreamCallbacks, StreamTimeouts {
   /** The `data` of each message: text, or an `ArrayBuffer` or `Blob` as the platform gives it. */
   onMessage: (data: unknown) => void;
   protocols?: readonly string[];
@@ -57,8 +57,10 @@ function closeResult(event: unknown): AttemptResult {
 export function openSocket(url: string, options: SocketOptions): SocketHandle {
   let live: WebSocketLike | undefined;
 
-  const handle = startReconnecting(async (signal, opened) => {
+  const handle = startReconnecting(async (signal, opened, active) => {
     const headers = await abortable(Promise.resolve(options.headers?.() ?? {}), signal);
+    // The abort may fall between the headers and this line, when nobody listens to it.
+    if (signal.aborted) return {};
     const socket = (options.createSocket ?? openNative)({ url, protocols: options.protocols ?? [], headers });
     if (socket.addEventListener === undefined) throw new TypeError('The socket needs addEventListener');
     const add = socket.addEventListener.bind(socket);
@@ -75,6 +77,8 @@ export function openSocket(url: string, options: SocketOptions): SocketHandle {
         finish({});
         safely(() => socket.close());
       };
+      // `createSocket` is code of the app: it may have closed the stream.
+      if (signal.aborted) return abort();
       signal.addEventListener('abort', abort, { once: true });
       add('open', () => {
         if (over) return;
@@ -82,7 +86,9 @@ export function openSocket(url: string, options: SocketOptions): SocketHandle {
         opened();
       });
       add('message', (event) => {
-        if (!over) safely(() => options.onMessage((event as { data: unknown }).data));
+        if (over) return;
+        active();
+        safely(() => options.onMessage((event as { data: unknown }).data));
       });
       // An `error` is followed by a `close`, which ends the attempt.
       add('close', (event) => finish(closeResult(event)));

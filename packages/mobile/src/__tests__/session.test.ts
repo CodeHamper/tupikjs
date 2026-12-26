@@ -241,14 +241,27 @@ describe('fetch', () => {
     expect(store.values.size).toBe(0);
   });
 
-  it('keeps the session when the refresh gets no answer', async () => {
-    const api = server(() => 'a2');
-    const { store, session, onError } = setup({ fetch: api.send, refresh: async () => { throw new TypeError('offline'); } });
+  it('keeps the session when the refresh gets no answer, and rejects with its error instead of a final 401', async () => {
+    const cancel = vi.fn();
+    const send = (async () => new Response(new ReadableStream({ cancel }), { status: 401 })) as typeof fetch;
+    const { store, session, onError } = setup({ fetch: send, refresh: async () => { throw new TypeError('offline'); } });
     await session.signIn({ accessToken: 'a1' });
-    expect((await session.fetch(`${BASE}/me`)).status).toBe(401);
+    await expect(session.fetch(`${BASE}/me`)).rejects.toThrow(new TypeError('offline'));
+    expect(cancel).toHaveBeenCalledTimes(1); // The refused answer does not hold its connection.
     expect(session.getStatus()).toBe('signed-in');
     expect(store.values.size).toBe(1);
     expect(onError).toHaveBeenCalledWith(new TypeError('offline'));
+  });
+
+  it('a sign-out during a refresh without an answer leaves the 401 to the caller', async () => {
+    const gate = deferred<SessionTokens | null>();
+    const { session } = setup({ fetch: server(() => 'a2').send, refresh: () => gate.promise });
+    await session.signIn({ accessToken: 'a1' });
+    const request = session.fetch(`${BASE}/me`);
+    await flush();
+    await session.signOut();
+    gate.reject(new TypeError('offline'));
+    expect((await request).status).toBe(401);
   });
 
   it('without refresh, an unauthorized answer ends the session', async () => {
@@ -369,6 +382,27 @@ describe('refresh', () => {
     expect(await session.accessToken()).toBe('a1');
     time = 90;
     expect(await session.accessToken()).toBeUndefined();
+  });
+
+  it('keeps the refresh token of a server that does not rotate it, in memory and on the device', async () => {
+    let time = 0;
+    let count = 0;
+    const seen: (string | undefined)[] = [];
+    const { store, session } = setup({
+      now: () => time,
+      refresh: async ({ refreshToken }) => {
+        seen.push(refreshToken);
+        count += 1;
+        return refreshToken === 'r1' ? { accessToken: `n${count}`, expiresAt: time + 100_000 } : null;
+      },
+    });
+    await session.signIn({ accessToken: 'a1', refreshToken: 'r1', expiresAt: 0 });
+    expect(await session.accessToken()).toBe('n1');
+    time = 100_000;
+    expect(await session.accessToken()).toBe('n2');
+    expect(seen).toEqual(['r1', 'r1']);
+    expect(JSON.parse(store.values.get(KEY) ?? '')).toEqual({ accessToken: 'n2', refreshToken: 'r1', expiresAt: 200_000 });
+    expect(session.getStatus()).toBe('signed-in');
   });
 
   it('a sign-out during a refresh is final', async () => {

@@ -3,7 +3,7 @@ import type { SseEvent } from '@tupik/client';
 import { createBackoff } from './backoff.js';
 import type { BackoffOptions } from './backoff.js';
 import { startReconnecting } from './reconnect.js';
-import type { AttemptResult, StreamCallbacks, StreamHandle } from './reconnect.js';
+import type { AttemptResult, StreamCallbacks, StreamHandle, StreamTimeouts } from './reconnect.js';
 import { safely } from './report.js';
 
 /** The server answered the stream request with something that is not an event stream. */
@@ -17,8 +17,11 @@ export class StreamResponseError extends Error {
   }
 }
 
-export interface EventStreamOptions extends StreamCallbacks {
-  /** Pass `session.fetch` to send the access token and renew it on a 401. Default: the global `fetch`. */
+export interface EventStreamOptions extends StreamCallbacks, StreamTimeouts {
+  /**
+   * Pass `session.fetch` to send the access token and renew it on a 401. A renewal without an answer is tried again
+   * under the backoff; a 401 that comes through is final. Default: the global `fetch`.
+   */
   fetch?: typeof fetch;
   headers?: Record<string, string>;
   onEvent: (event: SseEvent) => void;
@@ -29,8 +32,11 @@ export interface EventStreamOptions extends StreamCallbacks {
   signal?: AbortSignal;
 }
 
-/** Statuses a later attempt can fix. Any other error answer ends the stream. */
-const RETRY_STATUSES: ReadonlySet<number> = new Set([408, 425, 429, 500, 502, 503, 504]);
+/**
+ * Statuses a later attempt can fix. Any other error answer ends the stream. From 520 on they are the ones a CDN gives when
+ * it does not reach the server; 526, an invalid certificate, is not among them: it waits for a person.
+ */
+const RETRY_STATUSES: ReadonlySet<number> = new Set([408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 527, 530]);
 
 function retryAfterMs(value: string | null): number | undefined {
   if (value === null || value.trim() === '') return undefined;
@@ -58,6 +64,20 @@ function refusal(response: Response): AttemptResult | undefined {
   return undefined;
 }
 
+/** The same bytes, with a call to `active` for each chunk: a comment of the server is a sign of life but not an event. */
+function watched(body: ReadableStream<Uint8Array>, active: () => void): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      active();
+      controller.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
+
 /**
  * Subscribes to a Server-Sent Events route and keeps the subscription alive: a dropped connection is reopened under an
  * exponential backoff with jitter, with the last event id in `Last-Event-ID`. The `retry:` and `Retry-After` of the
@@ -71,23 +91,34 @@ export function openEventStream(url: string, options: EventStreamOptions): Strea
     if (fields.retry !== undefined) retryMs = fields.retry;
   };
 
-  return startReconnecting(async (signal, opened) => {
+  return startReconnecting(async (signal, opened, active) => {
     const headers = new Headers(options.headers);
     headers.set('accept', 'text/event-stream');
     if (lastEventId !== undefined && lastEventId !== '') headers.set('last-event-id', lastEventId);
     // Read at each attempt: the global fetch is replaced by the runtime after this module loads.
     const response = await (options.fetch ?? globalThis.fetch)(url, { headers, signal });
+    // Closed or timed out meanwhile, with a fetch that did not notice.
+    if (signal.aborted) {
+      await response.body?.cancel().catch(() => undefined);
+      return {};
+    }
     const refused = refusal(response);
     if (refused !== undefined) {
       await response.body?.cancel().catch(() => undefined);
       return refused;
     }
     opened();
+    active(retryMs);
+    const body = response.body as ReadableStream<Uint8Array>;
+    const note = (fields: { id?: string; retry?: number }): void => {
+      remember(fields);
+      active(fields.retry);
+    };
     let error: unknown;
     try {
-      for await (const event of streamSse(response.body as ReadableStream<Uint8Array>, { onControl: remember })) {
+      for await (const event of streamSse(options.idleTimeoutMs ? watched(body, active) : body, { onControl: note })) {
         if (signal.aborted) break;
-        remember(event);
+        note(event);
         safely(() => options.onEvent(event));
       }
     } catch (caught) {

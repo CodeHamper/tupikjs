@@ -24,7 +24,7 @@ export interface UpdateRequest {
   readonly channel: string;
   readonly platform: UpdatePlatform;
   readonly runtimeVersion: string;
-  readonly currentId: string | undefined;
+  readonly currentId: string;
 }
 
 /** Talks to the update server. */
@@ -52,7 +52,10 @@ export interface UpdatesOptions {
   channel?: string | undefined;
   platform: UpdatePlatform;
   runtimeVersion: string;
-  /** The bundle that is running. For the one built into the app, give the time of the build: without it, an old update passes as new. */
+  /**
+   * The bundle that is running; for the one built into the app, any id and the time of the build, in epoch ms. Required to
+   * turn the hook on: without it there is no telling an old update, whose signature is still good, from a new one.
+   */
   current?: { readonly id: string; readonly createdAt: number } | undefined;
   transport?: UpdateTransport | undefined;
   verifier?: UpdateVerifier | undefined;
@@ -61,7 +64,7 @@ export interface UpdatesOptions {
   maxBytes?: number;
 }
 
-type UpdatePart = 'endpoint' | 'channel' | 'transport' | 'verifier' | 'installer';
+type UpdatePart = 'endpoint' | 'channel' | 'current' | 'transport' | 'verifier' | 'installer';
 
 /** Why an update was refused. */
 export type UpdateRefusal = 'invalid-manifest' | 'wrong-target' | 'not-newer' | 'bad-signature' | 'bad-bundle' | 'unchecked';
@@ -95,14 +98,15 @@ export function manifestPayload(manifest: Omit<UpdateManifest, 'signature'>): Ui
   return new TextEncoder().encode(['tupik-update-v1', ...lines].join('\n'));
 }
 
+const isCount = (field: unknown): field is number => Number.isSafeInteger(field) && (field as number) > 0;
+
 function readManifest(value: unknown, maxBytes: number): UpdateManifest | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature } = value as Record<string, unknown>;
   const text = (field: unknown): field is string => typeof field === 'string' && field !== '';
-  const count = (field: unknown): field is number => Number.isSafeInteger(field) && (field as number) > 0;
   if (!text(id) || !text(channel) || !text(runtimeVersion) || !text(signature) || !text(bundleUrl) || !text(sha256)) return undefined;
   if (platform !== 'ios' && platform !== 'android') return undefined;
-  if (!count(createdAt) || !count(size) || size > maxBytes) return undefined;
+  if (!isCount(createdAt) || !isCount(size) || size > maxBytes) return undefined;
   if (!bundleUrl.startsWith('https://') || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
   return Object.freeze({ id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature });
 }
@@ -112,11 +116,13 @@ function readManifest(value: unknown, maxBytes: number): UpdateManifest | undefi
  * of them are given, nothing is asked, downloaded or installed. A transport without a verifier stays off.
  */
 export function createUpdates(options: UpdatesOptions): Updates {
-  const { endpoint, channel, platform, runtimeVersion, current, transport, verifier, installer } = options;
+  const { endpoint, channel, platform, runtimeVersion, transport, verifier, installer } = options;
+  // A date that cannot be compared, such as the NaN of an empty variable, would let every update through.
+  const current = options.current !== undefined && options.current.id !== '' && isCount(options.current.createdAt) ? options.current : undefined;
   const maxBytes = options.maxBytes ?? 50 * 1024 * 1024;
-  const parts = { endpoint, channel, transport, verifier, installer };
+  const parts = { endpoint, channel, current, transport, verifier, installer };
   const missing = (Object.keys(parts) as UpdatePart[]).filter((part) => parts[part] === undefined || parts[part] === '');
-  if (endpoint === undefined || endpoint === '' || channel === undefined || channel === '' || transport === undefined || verifier === undefined || installer === undefined) {
+  if (endpoint === undefined || endpoint === '' || channel === undefined || channel === '' || current === undefined || transport === undefined || verifier === undefined || installer === undefined) {
     const disabled = { status: 'disabled', missing } as const;
     return { enabled: false, checkForUpdate: async () => disabled, applyUpdate: async () => disabled };
   }
@@ -127,7 +133,7 @@ export function createUpdates(options: UpdatesOptions): Updates {
   let applying: Promise<UpdateApplication> | undefined;
 
   const check = async (signal: AbortSignal | undefined): Promise<UpdateCheck> => {
-    const answer = await transport.check({ endpoint, channel, platform, runtimeVersion, currentId: current?.id }, signal);
+    const answer = await transport.check({ endpoint, channel, platform, runtimeVersion, currentId: current.id }, signal);
     if (answer === null || answer === undefined) return { status: 'up-to-date' };
     const manifest = readManifest(answer, maxBytes);
     if (manifest === undefined) return { status: 'refused', reason: 'invalid-manifest' };
@@ -136,9 +142,9 @@ export function createUpdates(options: UpdatesOptions): Updates {
     if (manifest.channel !== channel || manifest.platform !== platform || manifest.runtimeVersion !== runtimeVersion) {
       return { status: 'refused', reason: 'wrong-target' };
     }
-    if (manifest.id === current?.id) return { status: 'up-to-date' };
+    if (manifest.id === current.id) return { status: 'up-to-date' };
     // An old manifest has a good signature too: replaying it would bring back a fixed bug.
-    if (current !== undefined && manifest.createdAt <= current.createdAt) return { status: 'refused', reason: 'not-newer' };
+    if (manifest.createdAt <= current.createdAt) return { status: 'refused', reason: 'not-newer' };
     checked.add(manifest);
     return { status: 'available', manifest };
   };
