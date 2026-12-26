@@ -7,3 +7,4 @@ export * from './socket.js';
 export * from './app-state.js';
 export * from './deep-link.js';
 export * from './updates.js';
+export * from './update-transport.js';

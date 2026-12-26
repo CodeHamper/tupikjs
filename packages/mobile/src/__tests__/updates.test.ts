@@ -1,7 +1,7 @@
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { createUpdates, manifestPayload } from '../index.js';
-import type { UpdateManifest, UpdatesOptions, UpdateVerifier } from '../index.js';
+import type { UpdateAsset, UpdateManifest, UpdatesOptions, UpdateVerifier } from '../index.js';
 import { deferred } from './support.js';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -122,7 +122,7 @@ describe('applyUpdate', () => {
     const manifest = await available(updates);
     expect(Object.isFrozen(manifest)).toBe(true);
     expect(await updates.applyUpdate(manifest)).toEqual({ status: 'applied' });
-    expect(installer.install).toHaveBeenCalledWith(manifest, bundle);
+    expect(installer.install).toHaveBeenCalledWith(manifest, bundle, []);
   });
 
   it('refuses a manifest it did not check, a copy included', async () => {
@@ -157,5 +157,86 @@ describe('applyUpdate', () => {
     const result = await updates.applyUpdate(await available(updates), AbortSignal.abort(new Error('left')));
     expect(result).toEqual({ status: 'failed', error: new Error('left') });
     expect(installer.install).not.toHaveBeenCalled();
+  });
+});
+
+describe('assets', () => {
+  const content = (path: string) => new TextEncoder().encode(`content of ${path}`);
+  const asset = (path: string, changes: Partial<UpdateAsset> = {}): UpdateAsset => ({
+    path, url: `https://cdn.acme.test/${path}`, size: content(path).byteLength, sha256: sha256(content(path)), ...changes,
+  });
+  const assets = ['a.png', 'b.png', 'fonts/c.ttf', 'd.png', 'e.png', 'f.png'].map((path) => asset(path));
+
+  function withAssets(answer: unknown, options: Partial<UpdatesOptions> = {}) {
+    const downloadAsset = vi.fn(async (wanted: UpdateAsset) => content(wanted.path));
+    const base = setup(answer);
+    const transport = { ...base.transport, downloadAsset };
+    return { ...setup(answer, { transport, installer: base.installer, ...options }), transport, installer: base.installer };
+  }
+
+  it('installs them with the bundle, in the order of the manifest', async () => {
+    const { updates, installer } = withAssets(signed({ assets }));
+    const manifest = await available(updates);
+    expect(manifest.assets).toEqual(assets);
+    expect(await updates.applyUpdate(manifest)).toEqual({ status: 'applied' });
+    expect(installer.install).toHaveBeenCalledWith(manifest, bundle, assets.map((each) => ({ ...each, bytes: content(each.path) })));
+  });
+
+  it('accepts an empty file, and a list without files as no list', async () => {
+    const { updates } = withAssets(signed({ assets: [asset('empty', { size: 0 })] }));
+    expect((await available(updates)).assets).toHaveLength(1);
+    expect(await available(withAssets(signed({ assets: [] })).updates)).not.toHaveProperty('assets');
+  });
+
+  it('signs them: a file that was added, taken out or changed breaks the signature', async () => {
+    const good = signed({ assets });
+    const { assets: _none, ...without } = good;
+    for (const answer of [without, { ...good, assets: assets.slice(1) }, { ...good, assets: [asset('a.png', { sha256: '0'.repeat(64) }), ...assets.slice(1)] }, { ...signed(), assets }]) {
+      expect(await withAssets(answer).updates.checkForUpdate()).toEqual({ status: 'refused', reason: 'bad-signature' });
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ['a path out of the folder', [asset('../x')]],
+    ['a path with a hidden step', [asset('a/./b')]],
+    ['an absolute path', [asset('/etc/x')]],
+    ['a path of Windows', [asset('a\\b')]],
+    ['a path that is not text', [{ ...asset('x'), path: 1 }]],
+    ['the same path twice', [asset('x'), asset('x')]],
+    ['an address over http', [asset('x', { url: 'http://cdn.acme.test/x' })]],
+    ['a digest that is not SHA-256', [asset('x', { sha256: 'abc' })]],
+    ['a negative size', [asset('x', { size: -1 })]],
+    ['too many files', Array.from({ length: 2001 }, (_, index) => asset(`f${index}`))],
+    ['a list that is not one', 'a.png'],
+    ['an entry that is not a file', [null]],
+    ['more bytes than the limit, bundle included', [asset('x', { size: 50 * 1024 * 1024 })]],
+  ])('refuses %s', async (_name, value) => {
+    expect(await withAssets({ ...signed(), assets: value }).updates.checkForUpdate()).toEqual({ status: 'refused', reason: 'invalid-manifest' });
+  });
+
+  it('installs nothing when one file is not the signed one, and stops asking for more', async () => {
+    const { updates, transport, installer } = withAssets(signed({ assets }));
+    transport.downloadAsset.mockResolvedValue(new Uint8Array(3));
+    expect(await updates.applyUpdate(await available(updates))).toEqual({ status: 'refused', reason: 'bad-asset' });
+    expect(transport.downloadAsset.mock.calls.length).toBeLessThan(assets.length);
+    expect(installer.install).not.toHaveBeenCalled();
+  });
+
+  it('fails when a download fails, and after an abort in the middle', async () => {
+    const lost = withAssets(signed({ assets }));
+    lost.transport.downloadAsset.mockRejectedValueOnce(new Error('lost'));
+    expect(await lost.updates.applyUpdate(await available(lost.updates))).toEqual({ status: 'failed', error: new Error('lost') });
+    const left = withAssets(signed({ assets }));
+    const controller = new AbortController();
+    left.transport.download.mockImplementationOnce(async () => { controller.abort(new Error('left')); return bundle; });
+    expect(await left.updates.applyUpdate(await available(left.updates), controller.signal)).toEqual({ status: 'failed', error: new Error('left') });
+    expect(left.transport.downloadAsset).not.toHaveBeenCalled();
+    expect(left.installer.install).not.toHaveBeenCalled();
+  });
+
+  it('refuses, before any download, an update with assets on a transport that has no way to get them', async () => {
+    const { updates, transport } = setup(signed({ assets }));
+    expect(await updates.applyUpdate(await available(updates))).toEqual({ status: 'refused', reason: 'unsupported-assets' });
+    expect(transport.download).not.toHaveBeenCalled();
   });
 });
