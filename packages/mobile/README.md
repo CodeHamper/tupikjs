@@ -144,7 +144,7 @@ const updates = createUpdates({
   platform: 'android',
   runtimeVersion: '1',
   current: { id: 'built-in', createdAt: BUILD_TIME }, // the bundle that is running, in epoch ms
-  transport,
+  transport: createUpdateTransport({ installationId }), // a random id kept on the device
   verifier,
   installer,
 });
@@ -152,14 +152,19 @@ const result = await updates.checkForUpdate();
 if (result.status === 'available') await updates.applyUpdate(result.manifest);
 ```
 
-This is a hook, not an update service: there is no server and no native installer in the package yet. Until the address, the
-channel, `current` and the three ports are given, both functions answer `{ status: 'disabled', missing }` and call nothing. When they are,
-an update is installed only if its signature is good, it is for this channel, platform and `runtimeVersion`, it is newer than the
-running one, and the size and SHA-256 of the bundle match. `manifestPayload` gives the bytes to sign.
+The server is [`@tupik/mobile-updates`](https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile-updates), which you run
+yourself, and `createUpdateTransport` talks to it. There is no native installer: `installer` and `verifier` are yours. Until the
+address, the channel, `current` and the three ports are given, both functions answer `{ status: 'disabled', missing }` and call nothing.
+When they are, an update is installed only if its signature is good, it is for this channel, platform and `runtimeVersion`, it is newer
+than the running one, and the size and SHA-256 of the bundle and of every asset match. `manifestPayload` gives the bytes to sign.
+
+The installer gets `(manifest, bundle, assets)`. A `transport` of your own needs `downloadAsset` for updates that have assets; without it
+they are refused as `unsupported-assets`.
 
 `current` is the `id` and `createdAt` of the manifest of the running update, or the time of the build for the bundle built into the
-app. An old update has a good signature too, so without `current` the hook stays off. The size is checked after the download: a
-`transport` should stop when it goes over `manifest.size`.
+app. An old update has a good signature too, so without `current` the hook stays off. `createUpdateTransport` stops a download that goes
+over the signed size; a `transport` of your own should do the same. No call has a time limit: `checkForUpdate(signal)` and
+`applyUpdate(manifest, signal)` stop with the `AbortSignal` you give.
 
 ## API
 
@@ -173,6 +178,7 @@ app. An old update has a good signature too, so without `current` the hook stays
 | `pauseInBackground(AppState, ...streams)` | Pauses in the background, resumes when active |
 | `createDeepLinks({ prefixes, routes })` | `parse`, `dispatch`, `listen` |
 | `createUpdates(options)`, `manifestPayload(manifest)` | Update hook, and what the server signs |
+| `createUpdateTransport({ installationId })` | Port of the update server: `check`, `download`, `downloadAsset`, `report` |
 
 ## License
 

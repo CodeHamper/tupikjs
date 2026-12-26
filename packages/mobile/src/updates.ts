@@ -1,5 +1,21 @@
 export type UpdatePlatform = 'ios' | 'android';
 
+/** A file that comes with the bundle, such as an image or a font. */
+export interface UpdateAsset {
+  /** Name inside the update: relative, with `/`, and without `..`. */
+  readonly path: string;
+  /** `https` address of the file. */
+  readonly url: string;
+  readonly size: number;
+  /** SHA-256 of the file, in lower-case hexadecimal. */
+  readonly sha256: string;
+}
+
+/** An asset after its size and SHA-256 were checked. */
+export interface DownloadedAsset extends UpdateAsset {
+  readonly bytes: Uint8Array;
+}
+
 /** One published update: JavaScript and assets for the native builds of one `runtimeVersion`. */
 export interface UpdateManifest {
   readonly id: string;
@@ -15,6 +31,8 @@ export interface UpdateManifest {
   readonly size: number;
   /** SHA-256 of the bundle, in lower-case hexadecimal. */
   readonly sha256: string;
+  /** Files that come with the bundle. Absent when there is none. */
+  readonly assets?: readonly UpdateAsset[];
   /** Signature of {@link manifestPayload}, in the encoding of the verifier. */
   readonly signature: string;
 }
@@ -32,6 +50,8 @@ export interface UpdateTransport {
   /** The newest update for the request, as the server sent it, or `null` when there is none. */
   check(request: UpdateRequest, signal?: AbortSignal): Promise<unknown>;
   download(manifest: UpdateManifest, signal?: AbortSignal): Promise<Uint8Array>;
+  /** Downloads one asset. Without it, an update that has assets is refused. */
+  downloadAsset?(asset: UpdateAsset, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
 /** Cryptography of the platform. The public key ships inside the app, never in the answer of the server. */
@@ -41,9 +61,9 @@ export interface UpdateVerifier {
   sha256(bytes: Uint8Array): Promise<string>;
 }
 
-/** Writes a checked bundle where the native side starts it from, and restarts the app or waits for the next launch. */
+/** Writes a checked bundle and its assets where the native side starts it from, and restarts the app or waits for the next launch. */
 export interface UpdateInstaller {
-  install(manifest: UpdateManifest, bundle: Uint8Array): Promise<void>;
+  install(manifest: UpdateManifest, bundle: Uint8Array, assets: readonly DownloadedAsset[]): Promise<void>;
 }
 
 export interface UpdatesOptions {
@@ -60,14 +80,14 @@ export interface UpdatesOptions {
   transport?: UpdateTransport | undefined;
   verifier?: UpdateVerifier | undefined;
   installer?: UpdateInstaller | undefined;
-  /** Largest bundle accepted. Default 50 MiB. */
+  /** Largest update accepted, bundle and assets together. Default 50 MiB. */
   maxBytes?: number;
 }
 
 type UpdatePart = 'endpoint' | 'channel' | 'current' | 'transport' | 'verifier' | 'installer';
 
 /** Why an update was refused. */
-export type UpdateRefusal = 'invalid-manifest' | 'wrong-target' | 'not-newer' | 'bad-signature' | 'bad-bundle' | 'unchecked';
+export type UpdateRefusal = 'invalid-manifest' | 'wrong-target' | 'not-newer' | 'bad-signature' | 'bad-bundle' | 'bad-asset' | 'unsupported-assets' | 'unchecked';
 
 export type UpdateCheck =
   /** Not configured: `missing` lists what the hook still needs. */
@@ -90,25 +110,56 @@ export interface Updates {
 
 /**
  * The bytes the server signs: a version line, then the fields in this order, each as a JSON string or number on its own
- * line. JSON escapes line breaks, so no value can pass for another field.
+ * line. JSON escapes line breaks, so no value can pass for another field. An update with assets has another version line and
+ * one more line per asset, so taking the assets out, or adding one, breaks the signature.
  */
-export function manifestPayload(manifest: Omit<UpdateManifest, 'signature'>): Uint8Array {
-  const { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256 } = manifest;
+export function manifestPayload(manifest: Omit<UpdateManifest, 'signature'>): Uint8Array<ArrayBuffer> {
+  const { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, assets = [] } = manifest;
   const lines = [id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256].map((value) => JSON.stringify(value));
-  return new TextEncoder().encode(['tupik-update-v1', ...lines].join('\n'));
+  const files = assets.map((asset) => JSON.stringify([asset.path, asset.url, asset.size, asset.sha256]));
+  return new TextEncoder().encode([assets.length === 0 ? 'tupik-update-v1' : 'tupik-update-v2', ...lines, ...files].join('\n'));
 }
 
+const MAX_ASSETS = 2000;
+const PARALLEL_DOWNLOADS = 4;
+
 const isCount = (field: unknown): field is number => Number.isSafeInteger(field) && (field as number) > 0;
+const isHttps = (field: unknown): field is string => typeof field === 'string' && field.startsWith('https://');
+const isSha256 = (field: unknown): field is string => typeof field === 'string' && /^[0-9a-f]{64}$/.test(field);
+
+/** A path that stays inside the folder of the update, on every platform. */
+export function isAssetPath(path: unknown): path is string {
+  if (typeof path !== 'string' || path.length > 512 || !/^[A-Za-z0-9_@()[\]+=, ./-]+$/.test(path)) return false;
+  return path.split('/').every((part) => part !== '' && !/^\.+$/.test(part));
+}
+
+function readAssets(value: unknown): readonly UpdateAsset[] | undefined {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > MAX_ASSETS) return undefined;
+  const assets: UpdateAsset[] = [];
+  const paths = new Set<string>();
+  for (const entry of value as unknown[]) {
+    if (typeof entry !== 'object' || entry === null) return undefined;
+    const { path, url, size, sha256 } = entry as Record<string, unknown>;
+    // An empty file is a valid asset; an empty bundle is not.
+    if (!isAssetPath(path) || paths.has(path) || !isHttps(url) || !isSha256(sha256) || (size !== 0 && !isCount(size))) return undefined;
+    paths.add(path);
+    assets.push(Object.freeze({ path, url, size, sha256 }));
+  }
+  return Object.freeze(assets);
+}
 
 function readManifest(value: unknown, maxBytes: number): UpdateManifest | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature } = value as Record<string, unknown>;
+  const { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature, ...rest } = value as Record<string, unknown>;
   const text = (field: unknown): field is string => typeof field === 'string' && field !== '';
-  if (!text(id) || !text(channel) || !text(runtimeVersion) || !text(signature) || !text(bundleUrl) || !text(sha256)) return undefined;
+  if (!text(id) || !text(channel) || !text(runtimeVersion) || !text(signature)) return undefined;
   if (platform !== 'ios' && platform !== 'android') return undefined;
-  if (!isCount(createdAt) || !isCount(size) || size > maxBytes) return undefined;
-  if (!bundleUrl.startsWith('https://') || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
-  return Object.freeze({ id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature });
+  if (!isCount(createdAt) || !isCount(size) || !isHttps(bundleUrl) || !isSha256(sha256)) return undefined;
+  const assets = readAssets(rest['assets']);
+  if (assets === undefined || assets.reduce((total, asset) => total + asset.size, size) > maxBytes) return undefined;
+  const fields: UpdateManifest = { id, channel, platform, runtimeVersion, createdAt, bundleUrl, size, sha256, signature };
+  return Object.freeze(assets.length === 0 ? fields : { ...fields, assets });
 }
 
 /**
@@ -149,13 +200,48 @@ export function createUpdates(options: UpdatesOptions): Updates {
     return { status: 'available', manifest };
   };
 
+  const matches = async (bytes: Uint8Array, file: { readonly size: number; readonly sha256: string }): Promise<boolean> =>
+    bytes.byteLength === file.size && (await verifier.sha256(bytes)) === file.sha256;
+
+  /** The checked assets in the order of the manifest, or `undefined` when one is not what was signed. */
+  const downloadAssets = async (
+    assets: readonly UpdateAsset[],
+    download: (asset: UpdateAsset) => Promise<Uint8Array>,
+  ): Promise<readonly DownloadedAsset[] | undefined> => {
+    const files: DownloadedAsset[] = [];
+    let next = 0;
+    let stopped = false;
+    const worker = async (): Promise<void> => {
+      while (!stopped && next < assets.length) {
+        const index = next++;
+        const asset = assets[index] as UpdateAsset; // the index is under the length
+        try {
+          const bytes = await download(asset);
+          if (await matches(bytes, asset)) files[index] = { ...asset, bytes };
+          else stopped = true;
+        } catch (error) {
+          stopped = true;
+          throw error;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, worker));
+    return stopped ? undefined : files;
+  };
+
   const apply = async (manifest: UpdateManifest, signal: AbortSignal | undefined): Promise<UpdateApplication> => {
+    const wanted = manifest.assets ?? [];
+    if (wanted.length > 0 && transport.downloadAsset === undefined) return { status: 'refused', reason: 'unsupported-assets' };
     const bundle = await transport.download(manifest, signal);
-    if (bundle.byteLength !== manifest.size || (await verifier.sha256(bundle)) !== manifest.sha256) {
-      return { status: 'refused', reason: 'bad-bundle' };
-    }
+    if (!(await matches(bundle, manifest))) return { status: 'refused', reason: 'bad-bundle' };
+    const assets = await downloadAssets(wanted, (asset) => {
+      if (signal?.aborted === true) throw signal.reason;
+      return (transport as Required<UpdateTransport>).downloadAsset(asset, signal); // present: checked above
+    });
+    // Nothing is installed unless every file is the signed one.
+    if (assets === undefined) return { status: 'refused', reason: 'bad-asset' };
     if (signal?.aborted === true) throw signal.reason;
-    await installer.install(manifest, bundle);
+    await installer.install(manifest, bundle, assets);
     return { status: 'applied' };
   };
 
