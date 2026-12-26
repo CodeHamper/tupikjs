@@ -286,3 +286,32 @@ Each tarball contains `package.json` (with `workspace:^` rewritten to the releas
 `LICENSE` and `dist/` (ESM `.mjs` + `.d.ts`/`.d.mts`, readable and not minified, since the consumer's bundler minifies; the core's JS drops its comments; no source maps). `@tupik/openapi` additionally
 ships `bin/contract-cli.mjs`; `create-tupik` ships only `dist/index.mjs` (its `bin`). `CHANGELOG.md` is not
 packed (`files` is `["dist"]`); it lives in the repository next to each package.
+
+## SBOM
+
+Every release has a software bill of materials, `sbom.spdx.json`, in SPDX 2.3 JSON. After the publish, the tags and
+the GitHub Release, `release.yml` runs `scripts/generate-sbom.mjs`, uploads the file as the `sbom` artifact of the run
+and attaches it to the GitHub Release. A re-run attaches it when it is missing and never replaces it.
+
+```bash
+gh release download '@tupik/core@<version>' --repo CodeHamper/tupikjs --pattern sbom.spdx.json
+pnpm sbom --out sbom.spdx.json   # the same document from a checkout, after pnpm install (--version overrides its version)
+```
+
+The release tag is the anchor of the train (step 4 of "Release procedure"), which is not always `@tupik/core`.
+
+Contents: every published package at its current version, every package resolved in `pnpm-lock.yaml` (with its purl,
+download location and SHA-512) and the relationships between them. Only `DEPENDS_ON` and `OPTIONAL_DEPENDENCY_OF`,
+followed from a published package, reach what `npm install` brings in; `PROVIDED_DEPENDENCY_OF` is a peer dependency,
+and `DEV_DEPENDENCY_OF` is tooling of this repository, the site, the examples and the benchmarks. The document is named
+after the version of `@tupik/core` and its namespace has the commit; two runs on the same commit and install differ
+only in `created`, or in nothing with `SOURCE_DATE_EPOCH` set.
+
+Limits:
+
+- Dependency versions are the ones in the lockfile, which CI tested. An application resolves the published ranges itself.
+- Licenses come from the installed manifests: a binary of another platform is not installed, so its license is
+  `NOASSERTION`. So is `licenseConcluded` of every third-party package, since nobody reviews them one by one. A license
+  id the script does not know is reported in the log and also becomes `NOASSERTION`: add it to `LICENSES`.
+- The published tarballs have no checksum in the document (npm provenance covers them), and code or assets copied into
+  a package without being a dependency are not listed.
