@@ -1,5 +1,12 @@
 # create-tupik
 
+## 1.22.1
+
+### Patch Changes
+
+- 2a4dfc5: The release checklist of `--template mobile` says how to publish over-the-air updates from the workflow of the project, with
+  `@tupik/mobile-updates` and the transport of `@tupik/mobile`.
+
 ## 1.22.0
 
 ### Minor Changes
