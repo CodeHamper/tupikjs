@@ -255,7 +255,8 @@ export function createUpdatesService(options: UpdatesServiceOptions): UpdatesSer
     for (const releaseId of doomed) {
       const key = { appId: target.appId, channel: target.channel, releaseId };
       const release = await releases.getRelease(key);
-      if (release !== undefined) {
+      // The id may have gone to another platform or runtime version after a cleanup that was cut.
+      if (release !== undefined && targetKey(release) === targetKey(target)) {
         await each([...filesOf(release).keys()], (sha256) => assets.delete(fileKey(key, sha256)));
         await releases.deleteRelease(key);
         removed.push(key);

@@ -1,5 +1,5 @@
 import { fromBase64, sha256Hex, toBase64Url, utf8 } from './crypto.js';
-import { SHA256 } from './names.js';
+import { SHA256, trimSlash } from './names.js';
 import type { Authenticator, Grant, Scope } from './types.js';
 
 const SCOPES: readonly Scope[] = ['publish', 'rollout', 'rollback', 'read'];
@@ -38,16 +38,19 @@ export function createTokenAuth(
   { now = Date.now }: { readonly now?: () => number } = {},
 ): Authenticator {
   if (typeof tokens !== 'function') {
-    for (const { name, scopes, sha256 } of tokens) {
+    for (const { name, scopes, sha256, expiresAt } of tokens) {
       checkScopes(scopes, `createTokenAuth: ${name}`);
       if (!SHA256.test(sha256)) throw new TypeError(`createTokenAuth: ${name}: sha256 must be the SHA-256 of the token in lower-case hexadecimal`);
+      if (expiresAt !== undefined && !Number.isFinite(expiresAt)) throw new TypeError(`createTokenAuth: ${name}: expiresAt must be a date in epoch ms`);
     }
   }
   return async (token) => {
     // What is compared is a digest, so the time it takes says nothing about the token.
     const digest = await sha256Hex(token);
     const found = typeof tokens === 'function' ? await tokens(digest) : tokens.find(({ sha256 }) => sha256 === digest);
-    if (found === undefined || found.sha256 !== digest || (found.expiresAt !== undefined && now() >= found.expiresAt)) return undefined;
+    if (found === undefined || found.sha256 !== digest) return undefined;
+    // A date that is not a number compares as false with everything: it must not mean "never".
+    if (found.expiresAt !== undefined && !(Number.isFinite(found.expiresAt) && now() < found.expiresAt)) return undefined;
     const { appId, scopes, channels, name } = found;
     return { appId, scopes, by: name, ...(channels === undefined ? {} : { channels }) };
   };
@@ -78,6 +81,9 @@ export interface GitHubOidcOptions {
 const KEYS_TTL_MS = 60 * 60_000;
 /** Least time between two reads of the keys because of a key id that is not known. */
 const KEYS_RETRY_MS = 60_000;
+/** Least time between two reads after one that failed. Shorter than the retries of the publisher, so they still get through. */
+const KEYS_FAILURE_MS = 2_000;
+const KEYS_TIMEOUT_MS = 10_000;
 const CLOCK_TOLERANCE_S = 60;
 
 type Claims = Readonly<Record<string, unknown>>;
@@ -95,7 +101,8 @@ function decode(segment: string | undefined): Claims | undefined {
 
 /** Accepts the OIDC token of a GitHub Actions run, so that the repository stores no token of this server. */
 export function createGitHubOidcAuth(options: GitHubOidcOptions): Authenticator {
-  const { audience, trust } = options;
+  const { trust } = options;
+  const audience = trimSlash(options.audience);
   const issuer = options.issuer ?? 'https://token.actions.githubusercontent.com';
   const now = options.now ?? Date.now;
   const load: typeof globalThis.fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
@@ -110,9 +117,10 @@ export function createGitHubOidcAuth(options: GitHubOidcOptions): Authenticator 
   let keys: ReadonlyMap<string, CryptoKey> = new Map();
   let loadedAt = Number.NEGATIVE_INFINITY;
   let loading: Promise<void> | undefined;
+  let failed: { readonly at: number; readonly error: unknown } | undefined;
 
   const loadKeys = async (): Promise<void> => {
-    const response = await load(`${issuer}/.well-known/jwks`);
+    const response = await load(`${issuer}/.well-known/jwks`, { signal: AbortSignal.timeout(KEYS_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`The keys of ${issuer} answered ${response.status}`);
     const { keys: list } = (await response.json()) as { keys: readonly (JsonWebKey & { kid?: string })[] };
     const imported = new Map<string, CryptoKey>();
@@ -123,12 +131,19 @@ export function createGitHubOidcAuth(options: GitHubOidcOptions): Authenticator 
     }
     keys = imported;
     loadedAt = now();
+    failed = undefined;
   };
 
   const keyOf = async (kid: string): Promise<CryptoKey | undefined> => {
     const age = now() - loadedAt;
     if (age >= KEYS_TTL_MS || (!keys.has(kid) && age >= KEYS_RETRY_MS)) {
-      loading ??= loadKeys().finally(() => { loading = undefined; });
+      if (loading === undefined && failed !== undefined && now() - failed.at < KEYS_FAILURE_MS) throw failed.error;
+      loading ??= loadKeys()
+        .catch((error: unknown) => {
+          failed = { at: now(), error };
+          throw error;
+        })
+        .finally(() => { loading = undefined; });
       await loading;
     }
     return keys.get(kid);
@@ -145,7 +160,7 @@ export function createGitHubOidcAuth(options: GitHubOidcOptions): Authenticator 
     // Before the keys are asked for: a token of somebody else costs no request.
     const seconds = now() / 1000;
     const { exp, nbf } = claims;
-    if (claims['iss'] !== issuer || claims['aud'] !== audience) return undefined;
+    if (claims['iss'] !== issuer || (claims['aud'] !== audience && claims['aud'] !== `${audience}/`)) return undefined;
     if (typeof exp !== 'number' || seconds >= exp + CLOCK_TOLERANCE_S) return undefined;
     if (nbf !== undefined && (typeof nbf !== 'number' || seconds + CLOCK_TOLERANCE_S < nbf)) return undefined;
 

@@ -25,7 +25,7 @@ async function oidc(options: Partial<GitHubOidcOptions> = {}, kid = 'k1') {
   const clock = { now: START };
   const jwk = await crypto.subtle.exportKey('jwk', github.publicKey);
   const served = { kid };
-  const fetch = vi.fn(async (_url: string | URL | Request) => Response.json({ keys: [{ kty: 'EC', kid: 'ec' }, { ...jwk, kid: undefined }, { ...jwk, kid: served.kid }] }));
+  const fetch = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => Response.json({ keys: [{ kty: 'EC', kid: 'ec' }, { ...jwk, kid: undefined }, { ...jwk, kid: served.kid }] }));
   return { authenticate: createGitHubOidcAuth({ audience: AUDIENCE, trust: [trust], fetch, now: () => clock.now, ...options }), fetch, clock, served };
 }
 
@@ -92,11 +92,34 @@ describe('createGitHubOidcAuth', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  it('refuses a token over 16,384 characters, even one that is signed', async () => {
+    const { authenticate } = await oidc();
+    const size = (await token({ pad: '' })).length;
+    expect(await authenticate(await token({ pad: 'x'.repeat(Math.floor(((16_384 - size) * 3) / 4) - 3) }))).toBeDefined();
+    expect(await authenticate(await token({ pad: 'x'.repeat(16_384) }))).toBeUndefined();
+  });
+
+  it('takes the audience with or without the slash at the end', async () => {
+    for (const audience of [AUDIENCE, `${AUDIENCE}/`]) {
+      const { authenticate } = await oidc({ audience });
+      expect(await authenticate(await token())).toBeDefined();
+      expect(await authenticate(await token({ aud: `${AUDIENCE}/` }))).toBeDefined();
+      expect(await authenticate(await token({ aud: `${AUDIENCE}/x` }))).toBeUndefined();
+    }
+  });
+
   it('fails, and tries again, when GitHub does not answer', async () => {
-    const { authenticate, fetch } = await oidc();
+    const { authenticate, fetch, clock } = await oidc();
     fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
     await expect(authenticate(await token())).rejects.toThrow('500');
+    // Many tokens during the failure make no request each.
+    clock.now += 1_999;
+    await expect(authenticate(await token())).rejects.toThrow('500');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    clock.now += 1;
     expect(await authenticate(await token())).toBeDefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.every(([, init]) => init?.signal instanceof AbortSignal)).toBe(true);
   });
 
   it('refuses a rule that lets any branch publish, and other mistakes', () => {
@@ -122,6 +145,18 @@ describe('createTokenAuth', () => {
     expect(lookup).toHaveBeenCalledWith(sha256);
     // A lookup that answers with the wrong row grants nothing.
     expect(await createTokenAuth(lookup)('tup_other')).toBeUndefined();
+  });
+
+  it('ends a token at its date, and never takes a date that is not one for no date', async () => {
+    const { token: secret, sha256 } = await generateToken();
+    const entry = (expiresAt: number) => ({ name: 'ci', appId: 'acme', scopes: ['read' as const], sha256, expiresAt });
+    const at = (expiresAt: number) => createTokenAuth(async () => entry(expiresAt), { now: () => START })(secret);
+    expect(await at(START + 1)).toBeDefined();
+    expect(await at(START)).toBeUndefined();
+    for (const bad of [Number(undefined), Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(() => createTokenAuth([entry(bad)])).toThrow(/ci: expiresAt/);
+      expect(await at(bad)).toBeUndefined();
+    }
   });
 
   it('refuses a token written in the configuration, and an unknown scope', async () => {

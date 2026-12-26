@@ -396,6 +396,30 @@ describe('prune', () => {
     expect((await server.service.status(fullTarget)).current?.releaseId).toBe('r1');
   });
 
+  it('leaves the release of another platform that took the id after a cleanup that was cut', async () => {
+    const memory = createMemoryReleaseStore();
+    let cut = false;
+    const releases: ReleaseStore = {
+      ...memory,
+      async deleteRelease(key) {
+        await memory.deleteRelease(key);
+        if (cut) throw new Error('process gone');
+      },
+    };
+    const server = await setup({ releases });
+    for (const id of ['v1', 'v2', 'v3']) await server.publish(id);
+    cut = true;
+    await expect(server.service.prune('acme', { keep: 1 })).rejects.toThrow('process gone');
+    cut = false;
+    await server.publish('v1', { platform: 'ios' });
+    expect(await server.service.prune('acme', { keep: 1 })).toEqual([]);
+    const manifest = await server.service.manifest({ ...fullTarget, platform: 'ios' }, devices[0]);
+    expect(manifest?.id).toBe('v1');
+    expect((await server.fetch(manifest?.bundleUrl ?? '')).status).toBe(200);
+    // And the first platform is free of it.
+    expect((await memory.getTimeline(fullTarget))?.timeline.pruning).toEqual([]);
+  });
+
   it('finishes a cleanup that was cut, and lets nobody use the id meanwhile', async () => {
     const server = await setup();
     for (const id of ['r1', 'r2', 'r3']) await server.publish(id);
