@@ -1,0 +1,71 @@
+{
+  "name": "@tupik/mobile-updates",
+  "version": "0.0.0",
+  "description": "Self-hosted over-the-air updates for React Native apps: a Tupik server with signed manifests, gradual rollout, instant rollback and adoption numbers, and a CLI that publishes from your own GitHub Actions.",
+  "license": "MIT",
+  "keywords": [
+    "tupik",
+    "typescript",
+    "react-native",
+    "expo",
+    "ota",
+    "over-the-air",
+    "updates",
+    "self-hosted",
+    "rollout",
+    "rollback"
+  ],
+  "homepage": "https://github.com/CodeHamper/tupikjs/tree/main/packages/mobile-updates#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodeHamper/tupikjs.git",
+    "directory": "packages/mobile-updates"
+  },
+  "bugs": {
+    "url": "https://github.com/CodeHamper/tupikjs/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "tupik-updates": "./bin/tupik-updates.mjs"
+  },
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.mjs"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "unbuild",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@tupik/core": "workspace:^",
+    "@tupik/mobile": "workspace:^",
+    "@tupik/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^22.0.0",
+    "miniflare": "5.20261201.0-beta",
+    "typescript": "^5.6.0",
+    "unbuild": "^3.0.0",
+    "vitest": "^5.1.2"
+  }
+}

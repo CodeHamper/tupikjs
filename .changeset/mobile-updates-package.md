@@ -1,0 +1,16 @@
+---
+'@tupik/mobile-updates': minor
+---
+
+New package: an over-the-air update server for React Native apps that you run yourself, on Node.js, Bun or Cloudflare Workers.
+
+- `createUpdatesServer` publishes a bundle and its assets, answers the signed manifest, and has gradual rollout, rollback and
+  adoption by release and channel. Every operation of the CI can be repeated.
+- Manifests are signed with Ed25519 by whoever publishes, and the server checks the signature and the SHA-256 of each file. The
+  signing key does not have to be on the server.
+- The place of a device in a rollout comes from a hash, so it stays the same while the percentage grows. A rollback is one
+  request over files that are already in the storage.
+- Releases live in PostgreSQL or D1, and files in any storage with the S3 API or in R2, behind the `ReleaseStore` and
+  `AssetStore` ports. There is a version of each in memory for tests.
+- `createGitHubOidcAuth` and `createTokenAuth` limit each credential to one app, its scopes and its channels.
+- The `tupik-updates` CLI publishes the output of `expo export` from GitHub Actions, changes the rollout and rolls back.
