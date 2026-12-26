@@ -1,5 +1,12 @@
 # @tupik/testing
 
+## 1.22.0
+
+### Patch Changes
+
+- @tupik/core@1.22.0
+  - @tupik/openapi@1.22.0
+
 ## 1.21.0
 
 ### Patch Changes

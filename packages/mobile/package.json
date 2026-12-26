@@ -1,6 +1,6 @@
 {
   "name": "@tupik/mobile",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Session, reconnecting streams, deep links and an update hook for React Native apps that talk to a Tupik backend, on top of @tupik/client.",
   "license": "MIT",
   "keywords": [
