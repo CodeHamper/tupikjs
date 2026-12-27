@@ -182,7 +182,7 @@ describe.each(backends)('RedisSessionStore on %s', (_name, open) => {
     return landed;
   }
 
-  it.each(['/set', '/logout', '/rotate', '/logout-all'])('a rotation next to %s on another instance, at every command of either', async (rival) => {
+  it.each(['/set', '/logout', '/rotate', '/logout-all'])('a rotation next to %s on another instance, at every command of either', { timeout: 30_000 }, async (rival) => {
     for (const rotationFirst of [true, false]) {
       let rounds = 0;
       const outcomes: boolean[] = [];

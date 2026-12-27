@@ -14,7 +14,7 @@ const elapse = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let failed = 0;
 for (const [contract, Store] of [[ttlStoreContract, RedisTtlStore], [sessionStoreContract, RedisSessionStore], [rateLimitStoreContract, RedisRateLimitStore]]) {
-  const cases = contract({ create: () => new Store({ client, prefix: `bun:${crypto.randomUUID()}:` }), elapse, ttlMs: 1000 });
+  const cases = contract({ create: () => new Store({ client, prefix: `bun:${crypto.randomUUID()}:` }), elapse, ttlMs: 6000 });
   const outcomes = await Promise.allSettled(cases.map((each) => each.run()));
   for (const outcome of outcomes) if (outcome.status === 'rejected') console.error(outcome.reason);
   const rejected = outcomes.filter((outcome) => outcome.status === 'rejected').length;

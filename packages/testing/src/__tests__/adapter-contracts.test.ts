@@ -1,6 +1,6 @@
-import { MemoryTtlStore } from '@tupik/middleware';
-import { describe, expect, it } from 'vitest';
-import { storageContract, ttlStoreContract } from '../index.js';
+import { MemorySessionStore, MemoryStore, MemoryTtlStore } from '@tupik/middleware';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { rateLimitStoreContract, sessionStoreContract, storageContract, ttlStoreContract } from '../index.js';
 import type { AdapterContractCase, StorageAdapter, TtlStoreAdapter } from '../index.js';
 
 interface Entry {
@@ -62,6 +62,15 @@ async function failing(cases: readonly AdapterContractCase[]): Promise<string[]>
     }
   }
   return failed;
+}
+
+/**
+ * The options for an adapter on a clock of its own, on a slow machine: each wait takes almost half a TTL longer than
+ * asked, the most the cases allow.
+ */
+function slowMachine<T>(create: (now: () => number) => T): { create: () => T; elapse: (ms: number) => void; ttlMs: number } {
+  let clock = 5_000;
+  return { create: () => create(() => clock), elapse: (ms) => void (clock += ms + 499), ttlMs: 1000 };
 }
 
 describe('storageContract', () => {
@@ -142,10 +151,30 @@ describe('storageContract', () => {
       },
       'a missing key reads as undefined',
     ],
+    [
+      'renews with 0.4 of the TTL when set replaces a live value',
+      (now) => {
+        const base = memoryStorage(now);
+        return {
+          ...base,
+          set: async (key, value, options) => {
+            const ttlMs = options?.ttlMs;
+            const renews = ttlMs !== undefined && (await base.get(key)) !== undefined;
+            await base.set(key, value, renews ? { ttlMs: 0.4 * ttlMs } : options);
+          },
+        };
+      },
+      'set replaces the expiry along with the value',
+    ],
   ];
 
   it.each(faults)('catches a storage that %s', async (_label, create, expected) => {
     expect(await failing(storageContract({ create }))).toContain(expected);
+    expect(await failing(storageContract(slowMachine(create)))).toContain(expected);
+  });
+
+  it('passes for a correct storage when every wait takes almost half a TTL longer', async () => {
+    expect(await failing(storageContract(slowMachine(memoryStorage)))).toEqual([]);
   });
 
   it('uses elapse and ttlMs for an adapter on its own clock', async () => {
@@ -238,6 +267,44 @@ describe('ttlStoreContract', () => {
       'set replaces the value and starts a new TTL',
     ],
     [
+      'renews with 0.4 of the TTL when set replaces a live value',
+      (now) => {
+        const base = memoryTtlStore(now);
+        return { ...base, set: (key, value, ttlMs) => base.set(key, value, base.get(key) === undefined ? ttlMs : 0.4 * ttlMs) };
+      },
+      'set replaces the value and starts a new TTL',
+    ],
+    [
+      'renews with 0.4 of the TTL in setIf',
+      (now) => {
+        const base = new MemoryTtlStore({ now });
+        return {
+          get: (key) => base.get(key),
+          add: (key, value, ttlMs) => base.add(key, value, ttlMs),
+          set: (key, value, ttlMs) => base.set(key, value, ttlMs),
+          delete: (key) => base.delete(key),
+          setIf: (key, expected, value, ttlMs) => base.setIf(key, expected, value, 0.4 * ttlMs),
+        };
+      },
+      'setIf, when the store has it, writes only over a live value equal to the expected one',
+    ],
+    [
+      'expires entries early',
+      (now) => {
+        const base = memoryTtlStore(now);
+        return { ...base, add: (key, value, ttlMs) => base.add(key, value, 0.4 * ttlMs), set: (key, value, ttlMs) => base.set(key, value, 0.4 * ttlMs) };
+      },
+      'a value is live before its TTL has passed',
+    ],
+    [
+      'lets a refused add extend the life of the stored value',
+      (now) => {
+        const base = memoryTtlStore(now);
+        return { ...base, add: async (key, value, ttlMs) => (await base.add(key, value, ttlMs)) || (await base.set(key, await base.get(key), ttlMs), false) };
+      },
+      'add on a live key answers false and keeps the stored value',
+    ],
+    [
       'does not delete',
       (now) => ({ ...memoryTtlStore(now), delete: () => undefined }),
       'delete removes the value, and a missing key is not an error',
@@ -263,6 +330,11 @@ describe('ttlStoreContract', () => {
 
   it.each(faults)('catches a store that %s', async (_label, create, expected) => {
     expect(await failing(ttlStoreContract({ create }))).toContain(expected);
+    expect(await failing(ttlStoreContract(slowMachine(create)))).toContain(expected);
+  });
+
+  it('passes for a correct store when every wait takes almost half a TTL longer', async () => {
+    expect(await failing(ttlStoreContract(slowMachine((now) => new MemoryTtlStore({ now }))))).toEqual([]);
   });
 
   const VALUE_IGNORING: ReadonlyArray<[string, Partial<TtlStoreAdapter>, string]> = [
@@ -284,5 +356,21 @@ describe('ttlStoreContract', () => {
     const cases = ttlStoreContract({ create: racy, atomicAdd: false });
     expect(cases.map((each) => each.name).some((name) => name.startsWith('add is atomic'))).toBe(false);
     expect(await failing(cases)).toEqual([]);
+  });
+});
+
+describe('sessionStoreContract and rateLimitStoreContract', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** `slowMachine` for the contracts that compare instants with `Date`: the store and the cases read the same faked one. */
+  const slowDate = (): { elapse: (ms: number) => void; ttlMs: number } => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    return { elapse: (ms) => void vi.setSystemTime(Date.now() + ms + 499), ttlMs: 1000 };
+  };
+
+  it('pass for correct stores when every wait takes almost half a TTL longer', async () => {
+    const slow = slowDate();
+    expect(await failing(sessionStoreContract({ create: () => new MemorySessionStore(), ...slow }))).toEqual([]);
+    expect(await failing(rateLimitStoreContract({ create: () => new MemoryStore(), ...slow }))).toEqual([]);
   });
 });

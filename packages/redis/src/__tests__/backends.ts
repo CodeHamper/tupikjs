@@ -42,14 +42,17 @@ export async function nodeRedis(RESP: 2 | 3): Promise<Backend> {
   return { client: fromNodeRedis(client), close: async () => client.destroy() };
 }
 
-type NamedBackend = readonly [name: string, open: () => Promise<Backend>];
+/** `Date`: the keys expire by the clock of this process, so a test can move it. `server`: it can only wait. */
+export type ExpiryClock = 'Date' | 'server';
+
+type NamedBackend = readonly [name: string, open: () => Promise<Backend>, clock: ExpiryClock];
 const onServer: readonly NamedBackend[] = [
-  ['ioredis', ioredis],
-  ['node-redis, RESP2', () => nodeRedis(2)],
-  ['node-redis, RESP3', () => nodeRedis(3)],
+  ['ioredis', ioredis, 'server'],
+  ['node-redis, RESP2', () => nodeRedis(2), 'server'],
+  ['node-redis, RESP3', () => nodeRedis(3), 'server'],
 ];
 
-export const backends: readonly NamedBackend[] = [['ioredis-mock', mock], ...(SERVER_URL === undefined ? [] : onServer)];
+export const backends: readonly NamedBackend[] = [['ioredis-mock', mock, 'Date'], ...(SERVER_URL === undefined ? [] : onServer)];
 
 let prefixes = 0;
 

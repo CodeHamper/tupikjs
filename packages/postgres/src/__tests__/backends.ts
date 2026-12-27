@@ -31,10 +31,13 @@ export async function postgresJs(): Promise<Backend> {
   return { client: fromPostgresJs(sql), close: () => sql.end() };
 }
 
-type NamedBackend = readonly [name: string, open: () => Promise<Backend>];
-const onServer: readonly NamedBackend[] = [['pg', pgPool], ['postgres.js', postgresJs]];
+/** `Date`: the clock of the database is the one of this process, so a test can move it. `server`: it can only wait. */
+export type DatabaseClock = 'Date' | 'server';
 
-export const backends: readonly NamedBackend[] = [['PGlite', pglite], ...(SERVER_URL === undefined ? [] : onServer)];
+type NamedBackend = readonly [name: string, open: () => Promise<Backend>, clock: DatabaseClock];
+const onServer: readonly NamedBackend[] = [['pg', pgPool, 'server'], ['postgres.js', postgresJs, 'server']];
+
+export const backends: readonly NamedBackend[] = [['PGlite', pglite, 'Date'], ...(SERVER_URL === undefined ? [] : onServer)];
 
 let tables = 0;
 

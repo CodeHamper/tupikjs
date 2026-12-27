@@ -44,8 +44,9 @@ describe.skipIf(SERVER_URL === undefined)('with 10 connections of two clients to
     const stores = connections.map(({ client }) => new RedisRateLimitStore({ client, prefix }));
     const last = new Map<number, number>();
     let hits = 0;
-    const until = Date.now() + 1_000;
-    while (Date.now() < until) {
+    const start = Date.now();
+    // For a second, and on a slow machine until enough windows ended.
+    while (Date.now() < start + 1_000 || (last.size <= 5 && Date.now() < start + 30_000)) {
       for (const { count, resetAt } of await spread(stores, 100, (store) => store.increment('k', 50))) {
         hits += 1;
         last.set(resetAt, Math.max(last.get(resetAt) ?? 0, count));

@@ -208,14 +208,16 @@ import { storageContract, ttlStoreContract } from '@tupik/testing';
 // The adapter takes a clock: expiry is checked without waiting.
 for (const c of storageContract({ create: (now) => new MyStorage({ now }) })) it(c.name, c.run);
 
-// The backend has its own clock: really wait, with a short TTL.
+// The backend has its own clock: really wait. Run the cases concurrently, so that they wait together.
 const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
-for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 200 })) it(c.name, c.run);
+for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), elapse: sleep, ttlMs: 4000 })) it.concurrent(c.name, { timeout: 30_000 }, c.run);
 ```
 
 - `create(now)` must return a new, empty adapter each time (a fresh table, a unique key prefix).
-- `ttlMs` (default 1000) is an even integer `>= 2`; a single wait is `1.5 * ttlMs` at most, and a case checks entries at half
-  the TTL and after it, never at the exact instant of expiry.
+- `ttlMs` (default 1000) is an even integer `>= 2`; a single wait is `1.5 * ttlMs` at most, the waits of a case add up to
+  `3 * ttlMs` at most, and a case never checks an entry at the exact instant of expiry. An entry that has to be live
+  is read at least half a TTL before it expires: with real waits, that half is the slack for a slow machine, so a
+  `ttlMs` of a few hundred ms fails now and then on a busy CI runner.
 - `storageContract`: a missing key reads as `undefined`, values come back equal, `delete` answers whether a live
   entry was removed, an entry without `ttlMs` does not expire, one with `ttlMs` does, `set` replaces the expiry along
   with the value, `clear` empties the storage, and `keys()` (when the adapter has it) lists live keys by prefix.
