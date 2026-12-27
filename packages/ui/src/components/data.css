@@ -137,9 +137,9 @@
 .empty > .cluster, .empty > .btn { margin-top: 0.75rem; }
 .empty-dashed { border: 1px dashed var(--tk-border-strong); border-radius: var(--tk-radius-card); }
 
-/* Cabeçalho ordenável: th[data-sortable] com <button data-sort> (o ui.js ordena
-   as linhas e marca aria-sort no th; a seta só lê esse atributo). */
-th[data-sortable] [data-sort] {
+/* Cabeçalho ordenável. th[data-sortable] com <button data-sort>: o ui.js ordena e marca aria-sort no th.
+   <button class="th-sort"> numa table[data-tk-table]: o data.js. A seta só lê aria-sort. */
+th[data-sortable] [data-sort], .th-sort {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
@@ -150,6 +150,9 @@ th[data-sortable] [data-sort] {
   border: 0;
   cursor: pointer;
 }
-th[data-sortable] [data-sort]:hover { color: var(--tk-fg); }
-th[data-sortable][aria-sort="ascending"] [data-sort]::after { content: "↑"; }
-th[data-sortable][aria-sort="descending"] [data-sort]::after { content: "↓"; }
+th[data-sortable] [data-sort]:hover, .th-sort:hover { color: var(--tk-fg); }
+.th-sort { padding-block: 0.25rem; }
+/* O texto alternativo vazio (/ "") tira a seta do nome do botão: quem diz o sentido é o aria-sort. */
+.th-sort::after { content: "↕" / ""; opacity: 0.5; }
+th[aria-sort="ascending"] :is([data-sort], .th-sort)::after { content: "↑"; content: "↑" / ""; opacity: 1; }
+th[aria-sort="descending"] :is([data-sort], .th-sort)::after { content: "↓"; content: "↓" / ""; opacity: 1; }

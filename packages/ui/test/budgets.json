@@ -6,13 +6,14 @@
     "forms": 5000,
     "navigation": 3700,
     "overlays": 2900,
-    "data": 3500,
+    "data": 3700,
     "chat": 2600,
     "effects": 1700,
     "utilities": 17700,
     "full": 37900
   },
   "js": {
-    "min": 12600
+    "min": 12600,
+    "data": 1540
   }
 }

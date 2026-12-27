@@ -26,7 +26,9 @@
     "*.css",
     "./dist/css/**/*.css",
     "./dist/ui.js",
-    "./dist/ui.min.js"
+    "./dist/ui.min.js",
+    "./dist/data.js",
+    "./dist/data.min.js"
   ],
   "publishConfig": {
     "access": "public"
@@ -61,6 +63,8 @@
     "./min": { "types": "./dist/css.d.ts", "default": "./dist/ui.min.css" },
     "./js": "./dist/ui.min.js",
     "./js/readable": "./dist/ui.js",
+    "./js/data": "./dist/data.min.js",
+    "./js/data/readable": "./dist/data.js",
     "./classes": "./dist/classes.txt",
     "./manifest": "./dist/manifest.json",
     "./config": "./ui.config.mjs",

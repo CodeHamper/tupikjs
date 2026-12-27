@@ -7233,6 +7233,7 @@ npm install @tupik/ui
 import '@tupik/ui/css';   // dist/ui.css: everything
 import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
 import '@tupik/ui/js';    // dist/ui.min.js (optional behaviors)
+import '@tupik/ui/js/data'; // dist/data.min.js (optional, the data table)
 ```
 
 A page that uses only some components can load the groups it needs instead of the whole file (see [CSS entries](#css-entries)):
@@ -7270,7 +7271,7 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./js/data` (`dist/data.min.js`, the data table; the readable source is `./js/data/readable`, `dist/data.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
 
 ### CSS entries
 
@@ -7285,15 +7286,17 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 KiB |
 | `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 KiB |
 | `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 KiB |
-| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.3 KiB |
+| `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.6 KiB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 KiB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 KiB |
 | `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 KiB |
-| `./css` (all of it) | everything above | 36.2 KiB |
+| `./css` (all of it) | everything above | 36.6 KiB |
 
 A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
 The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
+
+The data table has its own script, `dist/data.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Data table](#data-table)). It declares no name on the page.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -7412,6 +7415,47 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 
 `ui.js` adds the keyboard to the composer: Enter submits, Shift+Enter breaks the line, an empty message is not sent, and on touch screens Enter keeps breaking the line. Where the browser does not support `field-sizing: content`, it also grows the textarea with the text.
 
+## Data table
+
+`@tupik/ui/js/data` sorts, selects and pages a `table[data-tk-table]`, with or without `ui.js`. Load it with `defer` or from a bundler.
+
+```html
+<div class="table-bulk-bar" data-tk-for="invoices" hidden><strong data-selected-count>0</strong> selected</div>
+<div class="table-wrap">
+  <table class="table" id="invoices" data-tk-table data-responsive>
+    <caption class="sr-only">Invoices</caption>
+    <thead>
+      <tr>
+        <th scope="col"><input class="checkbox" type="checkbox" data-tk-select aria-label="Select all"></th>
+        <th scope="col"><button class="th-sort" type="button" data-sort="customer">Customer</button></th>
+        <th scope="col" class="num"><button class="th-sort" type="button" data-sort="amount">Amount</button></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr data-key="1042">
+        <td><input class="checkbox" type="checkbox" data-tk-select aria-label="Select Studio Lume"></td>
+        <td data-label="Customer">Studio Lume</td>
+        <td data-label="Amount" class="num" data-value="1200">$1,200.00</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<nav class="pagination" data-tk-for="invoices" aria-label="Pages">
+  <a class="page-link" aria-current="page" href="?page=1">1</a>
+  <a class="page-link" href="?page=2">2</a>
+</nav>
+```
+
+| Event, on the table | `event.detail` |
+| --- | --- |
+| `tupik:sort` | `{ column, direction }`, with `ascending`, `descending` or `none` |
+| `tupik:selection` | `{ keys }`, the `data-key` of the selected rows |
+| `tupik:page` | `{ page }`, only with `data-tk-table="remote"` |
+
+With `data-tk-table="remote"` the script does not move the rows and page links do not navigate: your code answers the events. The script keeps the current page in `data-page` on the `.pagination`, so previous and next also work on a page that has no link in a shortened list; if you draw the links again, mark yours with `aria-current="page"` and it wins. Without the remote mode, the rows are sorted in the page and the links are plain links. The older `th[data-sortable]` belongs to `ui.js`; the two scripts ignore each other's headers, so do not mix both in one table. The script needs Chrome 85, Safari 14 or Firefox 119: the first two for the `??=` operator, Firefox for ARIA through element properties (`ariaSort`).
+
+CSS only, on any `.table`: `data-density="compact"`, `data-align="center|end"` on a cell, `data-sticky-header`, `data-sticky-col` on the cells of a column (from 40rem up) and `data-responsive` with `data-label` on the cells (each row becomes a block below 40rem).
+
 ## Small behaviors
 
 - `<button data-copy="#id">` copies the text or the value of an element (`data-copy-text` copies a fixed text), marks itself with `data-copied` for two seconds, announces the confirmation and fires `tk:copy` (`{ text }`).
@@ -7449,9 +7493,9 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 ## Build and test
 
 ```bash
-pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, css/<group>(.min).css, classes.txt, manifest.json
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, data.js, data.min.js, css/<group>(.min).css, classes.txt, manifest.json
 pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
-pnpm --filter @tupik/ui typecheck   # ui.js with // @ts-check
+pnpm --filter @tupik/ui typecheck   # the scripts with // @ts-check
 ```
 
 `ui.config.mjs` holds every token (spacing, radii, shadows, type scale, palettes, themes and brand presets). The components live in `src/components/*.css`; the order of the files is set by `COMPONENTS` in `scripts/build.mjs`.

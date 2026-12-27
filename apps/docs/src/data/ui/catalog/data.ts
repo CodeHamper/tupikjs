@@ -255,6 +255,39 @@ const entries: readonly UiCatalogEntry[] = [
 </section>`,
   },
   {
+    id: 'data-table',
+    name: l('Data table', 'Tabela de dados'),
+    text: l('Rows to select, actions on the selection and sortable headers, with `@tupik/ui/js/data`.', 'Linhas para selecionar, ações sobre a seleção e cabeçalhos ordenáveis, com o `@tupik/ui/js/data`.'),
+    covers: ['data-table'],
+    section: 'data-table',
+    size: 'full',
+    layout: 'block',
+    html: (lang) => `
+<div class="card">
+  <div class="table-bulk-bar" data-tk-for="cat-data-table">
+    <span class="grow"><strong data-selected-count>1</strong> ${t(lang, 'selected', 'selecionado')}</span>
+    <button class="btn btn-sm" type="button">${t(lang, 'Send reminder', 'Enviar lembrete')}</button>
+  </div>
+  <div class="table-wrap">
+    <table class="table table-hover" id="cat-data-table" data-tk-table data-density="compact">
+      <caption class="sr-only">${t(lang, 'Customers with open invoices', 'Clientes com cobrança em aberto')}</caption>
+      <thead>
+        <tr>
+          <th scope="col"><input class="checkbox" type="checkbox" data-tk-select aria-label="${t(lang, 'Select all', 'Selecionar todos')}"></th>
+          <th scope="col"><button class="th-sort" type="button" data-sort="customer">${t(lang, 'Customer', 'Cliente')}</button></th>
+          <th scope="col" class="num" aria-sort="descending"><button class="th-sort" type="button" data-sort="balance">${t(lang, 'Open balance', 'Em aberto')}</button></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-key="aurora" aria-selected="true"><td><input class="checkbox" type="checkbox" data-tk-select checked aria-label="${t(lang, 'Select', 'Selecionar')} Padaria Aurora"></td><td>Padaria Aurora</td><td class="num" data-value="3480">${t(lang, '$3,480.00', 'R$ 3.480,00')}</td></tr>
+        <tr data-key="nexo" aria-selected="false"><td><input class="checkbox" type="checkbox" data-tk-select aria-label="${t(lang, 'Select', 'Selecionar')} Nexo Contábil"></td><td>Nexo Contábil</td><td class="num" data-value="890">${t(lang, '$890.00', 'R$ 890,00')}</td></tr>
+        <tr data-key="cafe" aria-selected="false"><td><input class="checkbox" type="checkbox" data-tk-select aria-label="${t(lang, 'Select', 'Selecionar')} Ponto Café"></td><td>Ponto Café</td><td class="num" data-value="412.5">${t(lang, '$412.50', 'R$ 412,50')}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>`,
+  },
+  {
     id: 'list',
     name: l('List', 'Lista'),
     text: l('Rows of activity with an icon, a short text and a detail line.', 'Linhas de atividade com um ícone, um texto curto e uma linha de detalhe.'),

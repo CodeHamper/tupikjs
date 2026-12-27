@@ -460,7 +460,7 @@ export async function buildUi() {
 
 /** O manifesto (dist/manifest.json): tokens, componentes e links, conferidos contra o CSS e o JS do pacote. */
 export async function buildManifestFile(tokens) {
-  return loadManifest({ tokensCss: tokens ?? (await buildUi()).tokens, components: COMPONENTS, scripts: ['ui.js', ...FIELD_SCRIPTS] });
+  return loadManifest({ tokensCss: tokens ?? (await buildUi()).tokens, components: COMPONENTS, scripts: ['ui.js', ...FIELD_SCRIPTS, 'data.js'] });
 }
 
 /** Um só script para quem usa: os comportamentos dos campos vão junto do ui.js. */
@@ -470,6 +470,11 @@ export async function buildScript() {
   const asScript = (src) => src.replace(/^import \{[^}]*\} from '\.\/field-helpers\.js';\n/m, '').replace(/^export /gm, '');
   const fields = (await Promise.all(FIELD_SCRIPTS.map(read))).map(asScript);
   return `${await read('ui.js')}\n(() => {\n${fields.join('\n')}\n})();\n`;
+}
+
+/** O script da tabela de dados (dist/data.js, @tupik/ui/js/data): um arquivo à parte, que nunca entra no ui.js. */
+export async function buildDataScript() {
+  return readFile(path.join(root, 'src', 'data.js'), 'utf8');
 }
 
 /**
@@ -497,6 +502,9 @@ async function build() {
   const script = await buildScript();
   await writeFile(path.join(dist, 'ui.js'), script);
   await writeFile(path.join(dist, 'ui.min.js'), await minifyScript(script));
+  const dataScript = await buildDataScript();
+  await writeFile(path.join(dist, 'data.js'), dataScript);
+  await writeFile(path.join(dist, 'data.min.js'), await minifyScript(dataScript));
   await mkdir(path.join(dist, 'css'), { recursive: true });
   for (const [name, group] of Object.entries(groups)) {
     await writeFile(path.join(dist, 'css', `${name}.css`), group.css);

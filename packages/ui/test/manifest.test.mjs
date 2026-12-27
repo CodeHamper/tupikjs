@@ -88,7 +88,7 @@ describe('@tupik/ui manifest', () => {
   it('matches the real files: every class, file, token and attribute exists in the package', async () => {
     const tokenNames = new Set(manifest.tokens.map((token) => token.name));
     const styles = ui.css.replace(/\/\*[\s\S]*?\*\//g, '');
-    const scripts = (await Promise.all(['ui.js', ...FIELD_SCRIPTS].map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
+    const scripts = (await Promise.all(['ui.js', ...FIELD_SCRIPTS, 'data.js'].map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
     for (const component of manifest.components) {
       const css = (await Promise.all(component.files.map((file) => readFile(path.join(root, 'src', file), 'utf8')))).join('\n');
       for (const cls of component.classes) {

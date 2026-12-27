@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { COMPONENTS, CSS_GROUPS, buildManifestFile, buildScript, buildUi, minifyScript } from '../scripts/build.mjs';
+import { COMPONENTS, CSS_GROUPS, buildDataScript, buildManifestFile, buildScript, buildUi, minifyScript } from '../scripts/build.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -108,7 +108,9 @@ describe('@tupik/ui CSS groups', () => {
     expect(pkg.exports['./tokens']).toEqual(css('./dist/tokens.css'));
     expect(pkg.exports['./js']).toBe('./dist/ui.min.js');
     expect(pkg.exports['./js/readable']).toBe('./dist/ui.js');
-    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/css/**/*.css']));
+    expect(pkg.exports['./js/data']).toBe('./dist/data.min.js');
+    expect(pkg.exports['./js/data/readable']).toBe('./dist/data.js');
+    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/data.min.js', './dist/css/**/*.css']));
   });
 
   // TypeScript 6 and later check side-effect imports: without the types, `import '@tupik/ui/css'` is an error (TS2882).
@@ -120,10 +122,23 @@ describe('@tupik/ui CSS groups', () => {
   });
 });
 
+describe('@tupik/ui table on a phone', () => {
+  it('changes only the tables with data-responsive', () => {
+    // The blocks and the names from data-label: another .table may use data-label for something else.
+    const phone = rulesOf(ui.groups.data.css).map(([, rule]) => rule).filter((rule) => rule.startsWith('@media') && rule.includes('td[data-label]'));
+    expect(phone).toHaveLength(1);
+    const selectors = [...phone[0].slice(phone[0].indexOf('{') + 1).matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
+    expect(selectors).toContain('.table[data-responsive] td[data-label]::before');
+    expect(selectors.filter((selector) => !selector.startsWith('.table[data-responsive] '))).toEqual([]);
+    // And no rule outside the phone block writes the label of a cell.
+    expect(rulesOf(ui.css).filter(([, rule]) => rule !== phone[0] && /td\[data-label\]/.test(rule))).toEqual([]);
+  });
+});
+
 describe('@tupik/ui gzip budgets', () => {
-  it('has a budget for every CSS entry and for the script, and no others', async () => {
+  it('has a budget for every CSS entry and for every script, and no others', async () => {
     expect(Object.keys(budgets.css).sort()).toEqual([...Object.keys(CSS_GROUPS), 'full'].sort());
-    expect(Object.keys(budgets.js)).toEqual(['min']);
+    expect(Object.keys(budgets.js)).toEqual(['min', 'data']);
   });
 
   it.each(Object.keys(CSS_GROUPS))('the %s entry is under its budget', (name) => {
@@ -143,5 +158,19 @@ describe('@tupik/ui gzip budgets', () => {
     expect(size, `script: ${size} bytes gzip, budget ${budgets.js.min}`).toBeLessThanOrEqual(budgets.js.min);
     expect(min).toContain('/*! Tupik UI:');
     expect(min.length).toBeLessThan(source.length);
+  });
+
+  it('the data table script is under its own budget and keeps its licence comment', async () => {
+    const source = await buildDataScript();
+    const min = await minifyScript(source);
+    const size = gz(min);
+    expect(size, `data script: ${size} bytes gzip, budget ${budgets.js.data}`).toBeLessThanOrEqual(budgets.js.data);
+    expect(min).toContain('/*! Tupik UI');
+    expect(min.length).toBeLessThan(source.length);
+  });
+
+  it('the data table script stays out of ui.js', async () => {
+    const script = await buildScript();
+    for (const mark of ['data-tk-table', 'data-tk-select', 'data-tk-for', 'th-sort', 'tupik:']) expect(script, mark).not.toContain(mark);
   });
 });

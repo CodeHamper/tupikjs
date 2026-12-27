@@ -12,7 +12,10 @@ import assetPage from '../src/pages/ui/assets/[...file].js';
  * that goes missing for any other reason fails the test, and so does an entry that is already served. When the site
  * moves to the release that has them, empty it in the same change. Do not deploy the site while it has entries.
  */
-const AWAITING_RELEASE: readonly string[] = [];
+const AWAITING_RELEASE: readonly string[] = [
+  // Its behavior also needs `@tupik/ui/js/data`: serve it as data.js (lib/ui-assets.ts) and load it where ui.js is loaded.
+  'data-table',
+];
 /** The part of a component already published that is waiting; the rest of it is served. */
 const AWAITING_CLASSES: Readonly<Record<string, readonly string[]>> = {};
 

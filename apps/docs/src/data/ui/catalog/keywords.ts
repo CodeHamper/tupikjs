@@ -45,6 +45,7 @@ export const catalogKeywords: Readonly<Record<string, string>> = {
   person: 'user profile usuario perfil',
   stat: 'kpi metric number indicador metrica numero',
   'stat-group': 'kpi metrics dashboard indicadores metricas painel',
+  'data-table': 'data grid sort select bulk actions pagination remote datatable tabela ordenar selecionar acoes em massa paginacao',
   table: 'data grid sort rows datatable tabela grade ordenar linhas',
   list: 'items itens',
   dl: 'description key value details descricao detalhes',
