@@ -110,8 +110,10 @@ export function createSession(options: SessionOptions): Session {
 
   let status: SessionStatus = 'loading';
   let tokens: SessionTokens | undefined;
-  /** Changes with each sign-in and sign-out: a read, a refresh or a request that started before one is of another session. */
+  /** Changes when a session begins or ends: a read, a refresh or a request that started before that is of another session. */
   let generation = 0;
+  /** Calls to `signOut`: one that comes during a sign-in wins over it. */
+  let signOuts = 0;
   /** The store still has to be read. Stays true after a failed read, so a later request tries again. */
   let unread = true;
   let reading: Promise<void> | undefined;
@@ -151,24 +153,43 @@ export function createSession(options: SessionOptions): Session {
     const found = stored === null ? undefined : parseTokens(stored);
     publish(found);
     // What cannot be parsed is of no use to anyone: do not leave it on the device.
-    if (stored !== null && found === undefined) await write(() => store.delete(key)).catch(report);
+    if (stored !== null && found === undefined) {
+      await write(async () => {
+        // A sign-in may have been ahead in the queue.
+        if (started === generation) await store.delete(key);
+      }).catch(report);
+    }
   };
   const restore = async (): Promise<SessionStatus> => {
     if (unread) await (reading ??= read().finally(() => { reading = undefined; }));
     return status;
   };
 
-  /** A new sign-in or sign-out: what started before it no longer applies. */
+  /** A session began or ended: what started before no longer applies. */
   const nextGeneration = (): number => {
     refreshing = undefined;
     return (generation += 1);
   };
 
-  const signOut = async (): Promise<void> => {
-    nextGeneration();
+  const forget = (): number => {
+    const ended = nextGeneration();
     unread = false;
     publish(undefined);
+    return ended;
+  };
+
+  const signOut = async (): Promise<void> => {
+    signOuts += 1;
+    forget();
     await write(() => store.delete(key));
+  };
+
+  /** The server refused the session. Unlike `signOut`, it leaves alone a sign-in that is under way. */
+  const expire = async (): Promise<void> => {
+    const ended = forget();
+    await write(async () => {
+      if (ended === generation) await store.delete(key);
+    });
   };
 
   const runRefresh = async (current: SessionTokens): Promise<RefreshFailure | undefined> => {
@@ -187,7 +208,7 @@ export function createSession(options: SessionOptions): Session {
     if (started !== generation) return undefined;
     try {
       if (answer === null) {
-        await signOut();
+        await expire();
         return undefined;
       }
       const refreshToken = answer.refreshToken ?? current.refreshToken;
@@ -241,7 +262,7 @@ export function createSession(options: SessionOptions): Session {
     // Another request may have renewed the token while this one was running.
     if (tokens?.accessToken !== used) return tokens?.accessToken;
     let failure: RefreshFailure | undefined;
-    if (options.refresh === undefined) await signOut().catch(report);
+    if (options.refresh === undefined) await expire().catch(report);
     else failure = await refreshOnce(tokens);
     if (started !== generation) return undefined;
     if (tokens?.accessToken !== used) return tokens?.accessToken;
@@ -289,12 +310,13 @@ export function createSession(options: SessionOptions): Session {
     },
     restore,
     async signIn(next) {
-      const started = nextGeneration();
+      const started = signOuts;
       try {
         await write(async () => {
           await store.set(key, JSON.stringify(next));
-          // Inside the write, so the next one in the queue already sees the new session.
-          if (started !== generation) return;
+          if (started !== signOuts) return;
+          // Only now that it is stored: until here the session before goes on, and so does a refresh of it. And inside the
+          // write, so the next one in the queue already sees the new session.
           nextGeneration();
           unread = false;
           publish({ ...next });

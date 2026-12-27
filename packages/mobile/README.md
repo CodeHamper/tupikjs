@@ -66,6 +66,8 @@ What it takes care of:
 - A server that does not rotate the refresh token may leave it out of the answer: the session keeps the one it has.
 - A sign-out during a refresh is final: the tokens that arrive later are dropped, and a request of one user is
   never repeated as another. Writes to the store run one at a time.
+- A sign-in that cannot be stored rejects and changes nothing: the session before it goes on, with the tokens of a refresh that was
+  running.
 - Without `refresh`, a 401 to a request that carried the token ends the session.
 - The state has no token in it, so a token does not reach a render or a log of the state.
 
@@ -163,7 +165,7 @@ they are refused as `unsupported-assets`.
 
 `current` is the `id` and `createdAt` of the manifest of the running update, or the time of the build for the bundle built into the
 app. An old update has a good signature too, so without `current` the hook stays off. `createUpdateTransport` stops a download that goes
-over the signed size; a `transport` of your own should do the same. No call has a time limit: `checkForUpdate(signal)` and
+over the signed size, and a manifest over 4 MiB; a `transport` of your own should do the same. No call has a time limit: `checkForUpdate(signal)` and
 `applyUpdate(manifest, signal)` stop with the `AbortSignal` you give.
 
 ## API
@@ -178,6 +180,7 @@ over the signed size; a `transport` of your own should do the same. No call has 
 | `pauseInBackground(AppState, ...streams)` | Pauses in the background, resumes when active |
 | `createDeepLinks({ prefixes, routes })` | `parse`, `dispatch`, `listen` |
 | `createUpdates(options)`, `manifestPayload(manifest)` | Update hook, and what the server signs |
+| `MAX_MANIFEST_ASSETS` | Most assets of an update, 2000: one with more is refused |
 | `createUpdateTransport({ installationId })` | Port of the update server: `check`, `download`, `downloadAsset`, `report` |
 
 ## License

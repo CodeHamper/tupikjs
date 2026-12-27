@@ -38,7 +38,8 @@ export function createBackoff(options: BackoffOptions = {}): Backoff {
     maxAttempts: checked('maxAttempts', options.maxAttempts, Infinity),
     stableAfterMs: Math.min(checked('stableAfterMs', options.stableAfterMs, 5000), TIMER_MAX_MS),
     delay(attempt, atLeastMs = 0) {
-      const ceiling = Math.min(base * 2 ** attempt, max);
+      // Finite at every step: `0 * Infinity` is NaN, and a timer with NaN fires at once.
+      const ceiling = Math.min(base * 2 ** Math.min(attempt, 30), max, TIMER_MAX_MS);
       // Half fixed, half random: spread out, and still growing from one attempt to the next.
       const jittered = ceiling / 2 + (ceiling / 2) * random();
       return Math.min(Math.max(jittered, atLeastMs, MIN_DELAY_MS), TIMER_MAX_MS);
