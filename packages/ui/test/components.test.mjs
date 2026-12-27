@@ -13,9 +13,10 @@ const { addDays, addMonths, clampDate, fold, matchesQuery, monthGrid, parseHotke
 const page = (build, options) => runPage(script, build, options);
 
 describe('bundle', () => {
-  it('declares nothing on the page, so its local names can be shortened', () => {
+  it('declares only TupikUI on the page, so its local names can be shortened', () => {
     const { globals, window } = page(() => []);
-    expect(globals()).toEqual([]);
+    expect(globals()).toEqual(['TupikUI']);
+    expect(Object.keys(window.TupikUI).sort()).toEqual(['clearErrors', 'setErrors']);
     // const and let at the top level do not show up as properties; running the script twice would throw on them.
     expect(() => vm.runInContext(script, window)).not.toThrow();
   });

@@ -1,6 +1,6 @@
 // @ts-check
 /*! Tupik UI: comportamentos opcionais | MIT */
-// Abas, modal, menus, tema, dispensar, copiar e campo de escrita. Entradas e movimento vivem no
+// Abas, modal, menus, tema, dispensar, copiar, campo de escrita e erros de formulário. Entradas e movimento vivem no
 // @tupik/ui-motion (data-motion). Sem dependências.
 (() => {
   const doc = document;
@@ -554,6 +554,72 @@
     const active = doc.activeElement;
     if (!active || active === doc.body || dialog.contains(active)) focusFirst(back ?? []);
   }, true);
+
+  // Erros de formulário: o app chama depois de validar ou de receber um 400/422. Nada aqui roda sozinho.
+  /** @type {WeakMap<HTMLFormElement, (() => void)[]>} */
+  const marks = new WeakMap();
+  /** Tira as marcas de setErrors: cada atributo e texto volta ao que era antes. */
+  /** @param {HTMLFormElement} form */
+  const clearErrors = (form) => {
+    for (const undo of marks.get(form) ?? []) undo();
+    marks.delete(form);
+  };
+  /**
+   * Marca os campos de `errors` (nome do campo e mensagem), liga cada mensagem ao campo e leva o foco ao resumo
+   * ([data-error-summary]) ou, sem ele, ao primeiro campo inválido. Troca os erros da chamada anterior.
+   * @param {HTMLFormElement} form @param {Record<string, string>} errors
+   */
+  const setErrors = (form, errors) => {
+    clearErrors(form);
+    /** @type {(() => void)[]} */
+    const undo = [];
+    marks.set(form, undo);
+    /** @param {Element} el @param {string} name @param {string | null} value */
+    const swap = (el, name, value) => {
+      const before = el.getAttribute(name);
+      /** @param {string | null} v */
+      const put = (v) => (v === null ? el.removeAttribute(name) : el.setAttribute(name, v));
+      put(value);
+      undo.push(() => put(before));
+    };
+    /** @type {HTMLElement[]} */
+    const fields = [];
+    const list = doc.createElement('ul');
+    for (const [name, message] of Object.entries(errors)) {
+      if (!message) continue;
+      // Só textContent: a mensagem pode repetir o que a pessoa digitou.
+      const item = doc.createElement('li');
+      item.textContent = message;
+      list.append(item);
+      const quoted = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(name) : name.replace(/["\\]/g, '\\$&');
+      const field = /** @type {HTMLElement | null} */ (form.querySelector(`[name="${quoted}"]`));
+      const own = form.querySelector(`[data-error-for="${quoted}"]`);
+      const slot = own ?? doc.createElement('span');
+      const before = slot.textContent;
+      slot.textContent = message;
+      undo.push(() => (own ? (own.textContent = before) : slot.remove()));
+      if (!field) continue;
+      if (!own) {
+        slot.setAttribute('data-field-error', '');
+        field.after(slot);
+      }
+      const ids = (field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      swap(field, 'aria-invalid', 'true');
+      swap(field, 'aria-describedby', [...new Set([...ids, idOf(slot)])].join(' '));
+      fields.push(field);
+    }
+    const summary = /** @type {HTMLElement | null} */ (form.querySelector('[data-error-summary]'));
+    if (summary && list.children.length) {
+      swap(summary, 'role', 'alert');
+      swap(summary, 'tabindex', '-1');
+      swap(summary, 'hidden', null);
+      summary.append(list);
+      undo.push(() => list.remove());
+      fields.unshift(summary);
+    }
+    focusFirst(fields);
+  };
+  Object.assign(window, { TupikUI: { setErrors, clearErrors } });
 
   /** O ponto caiu no fundo escuro de um modal, e não na caixa dele. */
   /** @param {EventTarget | null} target @param {MouseEvent} e @returns {target is HTMLDialogElement} */

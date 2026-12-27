@@ -1,4 +1,4 @@
-// Focus of the modals, run on the minified bundle that people load.
+// Focus of the modals and errors of a form, run on the minified bundle that people load.
 import { describe, expect, it } from 'vitest';
 import { buildScript, minifyScript } from '../scripts/build.mjs';
 import { runPage } from './mini-dom.mjs';
@@ -192,5 +192,79 @@ describe('modal: name, description and Escape', () => {
     p.$('[id="more"]').click();
     p.$('[id="dlg"]').close();
     expect(p.$('[id="more"]').getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('TupikUI.setErrors and clearErrors', () => {
+  const formPage = (summary = false) => {
+    const page = runPage(script, (h) =>
+      h('form', {},
+        ...(summary ? [h('div', { 'data-error-summary': '', hidden: '' }, h('p', {}, 'Check the form'))] : []),
+        h('input', { id: 'name', name: 'name' }),
+        h('input', { id: 'email', name: 'email', 'aria-describedby': 'hint' }),
+        h('p', { id: 'hint' }, 'Work email'),
+        h('p', { 'data-error-for': 'email' })));
+    return { ...page, form: page.$('form'), ui: page.window.TupikUI };
+  };
+
+  it('marks each field, links its message and focuses the first one', () => {
+    const p = formPage();
+    p.ui.setErrors(p.form, { email: 'Use a work email', name: 'Write your name' });
+    const slot = p.$('[data-error-for="email"]');
+    expect(slot.textContent).toBe('Use a work email');
+    expect(p.$('[id="email"]').getAttribute('aria-invalid')).toBe('true');
+    expect(p.$('[id="email"]').getAttribute('aria-describedby')).toBe(`hint ${slot.id}`);
+    const created = p.$('[data-field-error]');
+    expect(p.form.children[p.form.children.indexOf(p.$('[id="name"]')) + 1]).toBe(created);
+    expect(created.textContent).toBe('Write your name');
+    expect(p.$('[id="name"]').getAttribute('aria-describedby')).toBe(created.id);
+    expect(focused(p)).toBe('email');
+  });
+
+  it('clearErrors puts everything back', () => {
+    const p = formPage(true);
+    p.$('[id="name"]').setAttribute('aria-invalid', 'false');
+    p.ui.setErrors(p.form, { email: 'Use a work email', name: 'Write your name' });
+    p.ui.clearErrors(p.form);
+    expect(p.$('[id="email"]').hasAttribute('aria-invalid')).toBe(false);
+    expect(p.$('[id="email"]').getAttribute('aria-describedby')).toBe('hint');
+    expect(p.$('[id="name"]').getAttribute('aria-invalid')).toBe('false');
+    expect(p.$('[id="name"]').hasAttribute('aria-describedby')).toBe(false);
+    expect(p.$('[data-error-for="email"]').textContent).toBe('');
+    expect(p.$('[data-field-error]')).toBeNull();
+    const summary = p.$('[data-error-summary]');
+    expect([summary.hidden, summary.getAttribute('role'), summary.textContent]).toEqual([true, null, 'Check the form']);
+    expect(() => p.ui.clearErrors(p.form)).not.toThrow();
+  });
+
+  it('a new call replaces the errors, and an empty one clears them', () => {
+    const p = formPage();
+    p.ui.setErrors(p.form, { email: 'A', name: 'B' });
+    p.ui.setErrors(p.form, { name: 'C' });
+    expect(p.$('[id="email"]').hasAttribute('aria-invalid')).toBe(false);
+    expect(p.$$('[data-field-error]').map((el) => el.textContent)).toEqual(['C']);
+    p.ui.setErrors(p.form, {});
+    expect(p.$$('[aria-invalid]')).toEqual([]);
+    expect(p.$$('[data-field-error]')).toEqual([]);
+  });
+
+  it('writes the summary as text, announces it and gives it the focus', () => {
+    const p = formPage(true);
+    p.ui.setErrors(p.form, { name: '<img src=x onerror=alert(1)>', unknown: 'The plan has ended' });
+    const summary = p.$('[data-error-summary]');
+    expect(p.document.activeElement).toBe(summary);
+    expect([summary.hidden, summary.getAttribute('role'), summary.getAttribute('tabindex')]).toEqual([false, 'alert', '-1']);
+    expect(summary.querySelectorAll('li').map((li) => li.textContent)).toEqual(['<img src=x onerror=alert(1)>', 'The plan has ended']);
+    expect(p.$('img')).toBeNull();
+  });
+
+  it.each([['with CSS.escape', true], ['without it', false]])('finds a field whose name needs escaping, %s', (_name, native) => {
+    const name = '<script>"a\\b"</script>';
+    const page = runPage(script, (h) => h('form', {}, h('input', { id: 'odd', name })));
+    if (native) page.window.CSS = { escape: (text) => text.replace(/[^\w-]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `) };
+    page.window.TupikUI.setErrors(page.$('form'), { [name]: name });
+    expect(focused(page)).toBe('odd');
+    expect(page.$('[data-field-error]').textContent).toBe(name);
+    expect(page.$('script')).toBeNull();
   });
 });

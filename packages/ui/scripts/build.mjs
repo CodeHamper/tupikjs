@@ -474,7 +474,7 @@ export async function buildScript() {
 
 /**
  * The script minified, for dist/ui.min.js. Local names are shortened: the bundle is two functions that call themselves,
- * so it declares nothing on the page and no name in it is reachable from outside (test/components.test.mjs checks that).
+ * so TupikUI is the only name it declares on the page and no other one is reachable from outside (test/components.test.mjs checks that).
  * The licence comment is kept.
  */
 export async function minifyScript(source) {
