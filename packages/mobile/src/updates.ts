@@ -122,6 +122,12 @@ export function manifestPayload(manifest: Omit<UpdateManifest, 'signature'>): Ui
 
 /** Most assets in a manifest: the app refuses one with more. The update server takes no higher limit. */
 export const MAX_MANIFEST_ASSETS = 2000;
+
+/**
+ * Most bytes of a manifest: `createUpdateTransport` reads no further, because its signature is checked after. With the most assets,
+ * each with the longest path, it has about 2 MiB.
+ */
+export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const PARALLEL_DOWNLOADS = 4;
 
 const isCount = (field: unknown): field is number => Number.isSafeInteger(field) && (field as number) > 0;

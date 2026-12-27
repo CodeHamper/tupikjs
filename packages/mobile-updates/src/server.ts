@@ -1,5 +1,5 @@
 import { createApp, createModule, HttpError, readLimitedBytes } from '@tupik/core';
-import { MAX_MANIFEST_ASSETS } from '@tupik/mobile';
+import { MAX_MANIFEST_ASSETS, MAX_MANIFEST_BYTES } from '@tupik/mobile';
 import * as s from '@tupik/schema/builders';
 import { allows } from './auth.js';
 import { APP_ID, CHANNEL, INSTALLATION_ID, RELEASE_ID, RUNTIME_VERSION, SHA256 } from './names.js';
@@ -48,18 +48,24 @@ function installationId(req: RequestLike): string | undefined {
   return id;
 }
 
-/** What a caller may do. Never empty. */
-type Grants = readonly Grant[];
+/** What a caller may do, never empty, and the errors of the authenticators that could not tell. */
+type Caller = { readonly grants: readonly Grant[]; readonly failures: readonly unknown[] };
 interface ChannelContext {
-  readonly principal: Grants;
+  readonly principal: Caller;
   readonly params: { readonly appId: string; readonly channel: string };
 }
 
 const grantOf = ({ principal, params }: ChannelContext, scope?: Scope): Grant | undefined =>
-  principal.find((grant) => allows(grant, params.appId, params.channel, scope));
+  principal.grants.find((grant) => allows(grant, params.appId, params.channel, scope));
 
 /** The access rule of the routes of a channel: one grant with this app, this channel and this scope. */
-const scoped = (scope?: Scope) => (ctx: ChannelContext): boolean => grantOf(ctx, scope) !== undefined;
+const scoped = (scope?: Scope) => (ctx: ChannelContext): boolean => {
+  if (grantOf(ctx, scope) !== undefined) return true;
+  // The missing grant may be the one of an authenticator that failed: an error of the server, which is logged and which the
+  // publisher tries again, and not a 403.
+  if (ctx.principal.failures.length > 0) throw ctx.principal.failures[0];
+  return false;
+};
 
 /** The name for the history, of the grant that let the caller in. */
 const nameOf = (ctx: ChannelContext, scope: Scope): string => (grantOf(ctx, scope) as Grant).by; // `scoped(scope)` found it
@@ -69,7 +75,7 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
   const service = createUpdatesService(options);
   const authenticators = typeof options.auth === 'function' ? [options.auth] : options.auth;
 
-  const authenticate = async (ctx: { readonly req: RequestLike }): Promise<Grants | null> => {
+  const authenticate = async (ctx: { readonly req: RequestLike }): Promise<Caller | null> => {
     const token = /^Bearer ([^\s]+)$/i.exec(ctx.req.headers.get('authorization') ?? '')?.[1];
     if (token === undefined) return null;
     const grants: Grant[] = [];
@@ -81,14 +87,14 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
         failures.push(error);
       }
     }
-    if (grants.length > 0) return grants;
+    if (grants.length > 0) return { grants, failures };
     // Nobody knows the token, but one could not tell: that is an error of the server, not a 401.
     if (failures.length > 0) throw failures[0];
     return null;
   };
 
   /** What phones call. Nothing here needs a credential: the signature is what the app trusts. */
-  const devices = createModule<Record<string, unknown>, '/v1', Grants>('/v1')
+  const devices = createModule<Record<string, unknown>, '/v1', Caller>('/v1')
     .get('/apps/:appId/manifest', {
       access: 'public',
       schema: { params: AppParams, query: ManifestQuery },
@@ -132,7 +138,7 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
     });
 
   /** What the CI of the app calls. */
-  const channels = createModule<Record<string, unknown>, '/v1/apps/:appId/channels/:channel', Grants>('/v1/apps/:appId/channels/:channel')
+  const channels = createModule<Record<string, unknown>, '/v1/apps/:appId/channels/:channel', Caller>('/v1/apps/:appId/channels/:channel')
     .get('/status', {
       access: scoped(),
       schema: { params: ChannelParams, query: s.object(target) },
@@ -166,6 +172,9 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
     })
     .put('/releases/:releaseId', {
       access: scoped('publish'),
+      // The default, 1 MiB, is less than the most assets with the longest paths. A list over this limit would make a manifest
+      // over it too, which the apps refuse.
+      bodyLimit: MAX_MANIFEST_BYTES,
       schema: { params: ReleaseParams, body: ReleaseBody },
       handler: (ctx) => service.prepare({ ...ctx.params, ...ctx.body }),
     })

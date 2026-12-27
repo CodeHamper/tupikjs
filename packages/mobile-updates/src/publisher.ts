@@ -20,7 +20,7 @@ export interface PublisherOptions {
    * works while the key is the same and the signer is deterministic, as `createSigner` is. Give it after changing the key.
    */
   readonly verifier?: Verifier;
-  /** Time each attempt of a request may take. Default 2 minutes, and 10 minutes for one that uploads a file. */
+  /** Time each attempt of a request may take, until the end of the answer. Default 2 minutes, and 10 minutes for one that uploads a file. */
   readonly timeoutMs?: number;
   readonly fetch?: typeof globalThis.fetch;
   /** Wait between two attempts, for tests. */
@@ -124,26 +124,32 @@ export function createPublisher(options: PublisherOptions): Publisher {
   const verifierOf = (key: Signer): Verifier =>
     options.verifier ?? { verify: async (payload, signature) => (await key.sign(payload)) === signature };
 
-  /** Every operation can be sent twice without harm, so a lost answer or a 5xx is tried again. */
-  async function call(path: string, { method = 'GET', query = {}, json, bytes }: Call = {}): Promise<Response> {
+  /**
+   * Answers the body, read inside the attempt: the time limit covers it, and an answer that is cut is a lost answer.
+   * Every operation can be sent twice without harm, so a lost answer or a 5xx is tried again. That includes a rollback without
+   * `from`: the deployment to take out is read once, before the request, and the server answers a repeated one as done.
+   */
+  async function call(path: string, { method = 'GET', query = {}, json, bytes }: Call = {}): Promise<string> {
     const search = new URLSearchParams(query).toString();
     for (let attempt = 1; ; attempt += 1) {
       let failure: unknown;
+      let signal: AbortSignal | undefined;
+      const timeoutMs = timeoutFor(bytes !== undefined);
       const body = bytes ?? (json === undefined ? undefined : JSON.stringify(json));
       try {
         const headers: Record<string, string> = { authorization: `Bearer ${typeof options.token === 'function' ? await options.token() : options.token}` };
         if (json !== undefined) headers['content-type'] = 'application/json';
         if (bytes !== undefined) headers['content-type'] = 'application/octet-stream';
-        const signal = AbortSignal.timeout(timeoutFor(bytes !== undefined));
+        signal = AbortSignal.timeout(timeoutMs);
         // A redirect would send the token to another address.
         const init: RequestInit = { method, headers, redirect: 'error', signal, ...(body === undefined ? {} : { body }) };
         const response = await send(`${base}/${path}${search === '' ? '' : `?${search}`}`, init);
-        if (response.ok) return response;
+        if (response.ok) return await response.text();
         failure = await readError(response);
         if (response.status < 500 && response.status !== 429) throw failure;
       } catch (error) {
         if (error instanceof UpdatesRequestError && error === failure) throw error;
-        failure = error;
+        failure = signal?.aborted === true ? new Error(`${method} ${new URL(base).pathname}/${path} timed out after ${timeoutMs} ms`, { cause: error }) : error;
       }
       if (attempt >= ATTEMPTS) throw failure;
       await sleep(500 * 2 ** (attempt - 1));
@@ -151,7 +157,7 @@ export function createPublisher(options: PublisherOptions): Publisher {
   }
 
   // The answers are the results of the service: same package, same types.
-  const read = async <T>(path: string, init?: Call): Promise<T> => (await (await call(path, init)).json()) as T;
+  const read = async <T>(path: string, init?: Call): Promise<T> => JSON.parse(await call(path, init)) as T;
 
   const status = ({ channel, platform, runtimeVersion }: PublisherTarget): Promise<TargetStatus> =>
     read(`${channel}/status`, { query: { platform, runtimeVersion } });
@@ -205,8 +211,9 @@ export function createPublisher(options: PublisherOptions): Publisher {
       for (let attempt = 1; ; attempt += 1) {
         const manifest = await signRelease(signer, release, () => releaseId, await status({ channel, platform, runtimeVersion }));
         try {
-          const { replayed } = await read<DeploymentResult>(`${path}/activate`, { method: 'POST', json: { ...manifest, rollout } });
-          return { published: !replayed || attempt > 1, uploaded: missing.length };
+          const { replayed, deployment } = await read<DeploymentResult>(`${path}/activate`, { method: 'POST', json: { ...manifest, rollout } });
+          // Done before, but with the signature made now: it was this call, and its first answer was lost.
+          return { published: !replayed || deployment.signature === manifest.signature, uploaded: missing.length };
         } catch (error) {
           if (!(error instanceof UpdatesRequestError && error.code === 'NOT_NEWER') || attempt >= ATTEMPTS) throw error;
         }

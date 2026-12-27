@@ -165,7 +165,8 @@ they are refused as `unsupported-assets`.
 
 `current` is the `id` and `createdAt` of the manifest of the running update, or the time of the build for the bundle built into the
 app. An old update has a good signature too, so without `current` the hook stays off. `createUpdateTransport` stops a download that goes
-over the signed size, and a manifest over 4 MiB; a `transport` of your own should do the same. No call has a time limit: `checkForUpdate(signal)` and
+over the signed size, and a manifest over 4 MiB; a `transport` of your own should do the same. It uses `TextDecoder` when the engine has it.
+Without it, as in some versions of Hermes, `response.text()` reads the manifest, and the size is checked after the download. No call has a time limit: `checkForUpdate(signal)` and
 `applyUpdate(manifest, signal)` stop with the `AbortSignal` you give.
 
 ## API
@@ -181,6 +182,7 @@ over the signed size, and a manifest over 4 MiB; a `transport` of your own shoul
 | `createDeepLinks({ prefixes, routes })` | `parse`, `dispatch`, `listen` |
 | `createUpdates(options)`, `manifestPayload(manifest)` | Update hook, and what the server signs |
 | `MAX_MANIFEST_ASSETS` | Most assets of an update, 2000: one with more is refused |
+| `MAX_MANIFEST_BYTES` | Most bytes of a manifest, 4 MiB: `createUpdateTransport` refuses a larger one |
 | `createUpdateTransport({ installationId })` | Port of the update server: `check`, `download`, `downloadAsset`, `report` |
 
 ## License

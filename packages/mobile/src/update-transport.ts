@@ -1,3 +1,4 @@
+import { MAX_MANIFEST_BYTES } from './updates.js';
 import type { UpdateManifest, UpdatePlatform, UpdateTransport } from './updates.js';
 
 export interface UpdateServerTransportOptions {
@@ -29,11 +30,14 @@ export interface UpdateServerTransport extends Required<UpdateTransport> {
 
 const INSTALLATION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** The manifest is read before its signature is checked. With the most assets, each with the longest path, it has about 2 MiB. */
-const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+/** Most manifests are smaller than this. The buffer of a larger one grows as it arrives. */
+const MANIFEST_START_BYTES = 16 * 1024;
 
-/** Reads at most `size` bytes: an answer longer than that is dropped before it fills the memory. */
-async function readBytes(response: Response, size: number, refusal: string): Promise<Uint8Array> {
+/**
+ * Reads at most `size` bytes: an answer longer than that is dropped before it fills the memory. `start` is the size of the first
+ * buffer, for when `size` is a limit and not what is expected.
+ */
+async function readBytes(response: Response, size: number, refusal: string, start = size): Promise<Uint8Array> {
   const tooLarge = () => new Error(refusal);
   if (Number(response.headers.get('content-length') ?? 0) > size) throw tooLarge();
   // The fetch of React Native has no stream: the size is then checked after the download.
@@ -43,18 +47,36 @@ async function readBytes(response: Response, size: number, refusal: string): Pro
     return bytes;
   }
   const reader = response.body.getReader();
-  const bytes = new Uint8Array(size);
+  let bytes = new Uint8Array(start);
   let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) return total === size ? bytes : bytes.slice(0, total);
-    if (total + value.byteLength > size) {
+    if (done) return total === bytes.byteLength ? bytes : bytes.slice(0, total);
+    const needed = total + value.byteLength;
+    if (needed > size) {
       reader.cancel().catch(() => undefined);
       throw tooLarge();
     }
+    if (needed > bytes.byteLength) {
+      const larger = new Uint8Array(Math.min(size, Math.max(needed, bytes.byteLength * 2)));
+      larger.set(bytes);
+      bytes = larger;
+    }
     bytes.set(value, total);
-    total += value.byteLength;
+    total = needed;
   }
+}
+
+/** The text of a manifest, of at most `MAX_MANIFEST_BYTES`. */
+async function readManifest(response: Response): Promise<string> {
+  const refusal = `The manifest is larger than ${MAX_MANIFEST_BYTES} bytes`;
+  if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(await readBytes(response, MAX_MANIFEST_BYTES, refusal, MANIFEST_START_BYTES));
+  // Some versions of Hermes have no `TextDecoder`: the platform decodes, and the size is checked after the download. A text never
+  // has more characters than bytes, so nothing under the limit is refused.
+  if (Number(response.headers.get('content-length') ?? 0) > MAX_MANIFEST_BYTES) throw new Error(refusal);
+  const text = await response.text();
+  if (text.length > MAX_MANIFEST_BYTES) throw new Error(refusal);
+  return text;
 }
 
 /** Talks to a server of `@tupik/mobile-updates`. The signature and the hashes are checked by `createUpdates`, not here. */
@@ -82,8 +104,7 @@ export function createUpdateTransport(options: UpdateServerTransportOptions): Up
       const response = await send(`${endpoint}?${query}`, withSignal({ headers: await installationHeader() }, signal));
       if (response.status === 204) return null;
       if (!response.ok) throw new Error(`The update server answered ${response.status}`);
-      const bytes = await readBytes(response, MAX_MANIFEST_BYTES, `The manifest is larger than ${MAX_MANIFEST_BYTES} bytes`);
-      return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      return JSON.parse(await readManifest(response)) as unknown;
     },
     download: (manifest: UpdateManifest, signal) => download(manifest.bundleUrl, manifest.size, signal),
     downloadAsset: (asset, signal) => download(asset.url, asset.size, signal),

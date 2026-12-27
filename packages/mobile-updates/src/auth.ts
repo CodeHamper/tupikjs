@@ -32,7 +32,7 @@ export async function generateToken(): Promise<{ readonly token: string; readonl
   return { token, sha256: await sha256Hex(token) };
 }
 
-/** Tokens of `generateToken`, from a list or looked up by their SHA-256. */
+/** Tokens of `generateToken`, from a list or looked up by their SHA-256. A token that is in the list twice has both grants. */
 export function createTokenAuth(
   tokens: readonly TokenGrant[] | ((sha256: string) => Promise<TokenGrant | undefined>),
   { now = Date.now }: { readonly now?: () => number } = {},
@@ -47,12 +47,16 @@ export function createTokenAuth(
   return async (token) => {
     // What is compared is a digest, so the time it takes says nothing about the token.
     const digest = await sha256Hex(token);
-    const found = typeof tokens === 'function' ? await tokens(digest) : tokens.find(({ sha256 }) => sha256 === digest);
-    if (found === undefined || found.sha256 !== digest) return undefined;
-    // A date that is not a number compares as false with everything: it must not mean "never".
-    if (found.expiresAt !== undefined && !(Number.isFinite(found.expiresAt) && now() < found.expiresAt)) return undefined;
-    const { appId, scopes, channels, name } = found;
-    return { appId, scopes, by: name, ...(channels === undefined ? {} : { channels }) };
+    const known = typeof tokens === 'function' ? [await tokens(digest)] : tokens;
+    const grants: Grant[] = [];
+    for (const entry of known) {
+      if (entry?.sha256 !== digest) continue;
+      const { appId, scopes, channels, name, expiresAt } = entry;
+      // A date that is not a number compares as false with everything: it must not mean "never".
+      if (expiresAt !== undefined && !(Number.isFinite(expiresAt) && now() < expiresAt)) continue;
+      grants.push({ appId, scopes, by: name, ...(channels === undefined ? {} : { channels }) });
+    }
+    return grants.length > 1 ? grants : grants[0];
   };
 }
 

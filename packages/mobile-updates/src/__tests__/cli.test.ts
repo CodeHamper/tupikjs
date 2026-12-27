@@ -92,7 +92,27 @@ describe('tupik-updates publish', () => {
     expect(await cli(server, argv, { ...run })).toMatchObject({ code: 2, err: expect.stringContaining('id-token: write') as string });
   });
 
+  it('waits 30 seconds for the identity of the run, and not forever', async () => {
+    const server = await setup();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    let signal: AbortSignal | null | undefined;
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      if (!String(input).startsWith('https://actions.test')) return server.fetch(input, init);
+      signal = init?.signal;
+      return Response.json({ value: server.ci });
+    };
+    const oidc = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://actions.test/token?api=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-secret' };
+    expect(await cli(server, ['status', '--oidc', ...TARGET], oidc, { fetch })).toMatchObject({ code: 0 });
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(timeout.mock.calls[timeout.mock.results.findIndex(({ value }) => value === signal)]).toEqual([30_000]);
+    timeout.mockRestore();
+  });
+
   it.each<[string, readonly string[], Record<string, string | undefined>, RegExp]>([
+    ['an empty release name', ['publish', '--export', 'dist', '--release=', ...TARGET], {}, /^--release is empty/],
+    ['a rollout of an empty name', ['rollout', '--percentage', '5', '--release=', ...TARGET], {}, /^--release is empty/],
+    ['a rollback from an empty name', ['rollback', '--from=', ...TARGET], {}, /^--from is empty/],
+    ['a rollback to an empty name', ['rollback', '--to', '', ...TARGET], {}, /^--to is empty/],
     ['no files', ['publish', '--release', 'r', ...TARGET], {}, /either --export or --bundle/],
     ['both kinds of files', ['publish', '--release', 'r', '--export', 'dist', '--bundle', 'x', ...TARGET], {}, /either --export or --bundle/],
     ['assets next to an export', ['publish', '--release', 'r', '--export', 'dist', '--assets', 'x', ...TARGET], {}, /--assets goes with --bundle/],
