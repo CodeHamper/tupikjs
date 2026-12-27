@@ -64,6 +64,8 @@ const UI_FILES: readonly (readonly [string, string])[] = [
   ['@tupik/ui/min', 'ui.min.css'],
   ['@tupik/ui', 'ui.css'],
   ['@tupik/ui/js', 'ui.js'],
+  ['@tupik/ui/js/data', 'data.min.js'],
+  ['@tupik/ui/js/data/readable', 'data.js'],
   ['@tupik/ui/classes', 'classes.txt'],
   ['@tupik/ui-motion', 'motion.css'],
   ['@tupik/ui-motion/js', 'motion.js'],

@@ -90,6 +90,7 @@ export function exampleDocument(block: ExampleBlock): string {
   <body>
     ${body}
     <script src="${ASSET_BASE}/ui.js" defer></script>
+    <script src="${ASSET_BASE}/data.min.js" defer></script>
     <script src="${ASSET_BASE}/motion.js" defer></script>
     <script type="module" src="${ASSET_BASE}/charts.js"></script>
     ${scripts(block.scripts)}
