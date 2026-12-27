@@ -4,7 +4,8 @@ export interface ShortHashOptions {
   /**
    * Secret the HMAC-SHA-256 key is derived from, a string of at least 32 bytes (UTF-8). Without it,
    * anyone who reads the hash can find a value from a small set (an IPv4 address, an e-mail from a list) by hashing the
-   * candidates.
+   * candidates. Leave the property out for a hash without a secret: `secret: undefined` throws, because it is what a missing
+   * environment variable looks like.
    */
   secret?: string;
   /** Bytes kept from the digest, 8 to 32. Default 12 (16 characters). */
@@ -57,7 +58,7 @@ async function shortHashKey(secret: Uint8Array<ArrayBuffer>): Promise<CryptoKey>
  * The HMAC key is derived from `secret` for this function alone, so a hash is never a valid signature of a JWT or CSRF
  * token made with the same secret.
  *
- * Throws `TypeError` when `value` is not a string or `secret` is under 32 bytes, `RangeError` when `bytes` is not an
+ * Throws `TypeError` when `value` is not a string or `secret` is present and not a string of at least 32 bytes, `RangeError` when `bytes` is not an
  * integer from 8 to 32.
  */
 export async function shortHash(value: string, options: ShortHashOptions = {}): Promise<string> {
@@ -68,7 +69,7 @@ export async function shortHash(value: string, options: ShortHashOptions = {}): 
   }
   const data = encoder.encode(value);
   let digest: ArrayBuffer;
-  if (secret === undefined) {
+  if (!('secret' in options)) {
     digest = await crypto.subtle.digest('SHA-256', data);
   } else {
     const keyBytes = typeof secret === 'string' ? encoder.encode(secret) : new Uint8Array(0);

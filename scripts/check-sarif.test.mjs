@@ -46,8 +46,13 @@ describe('level of a result', () => {
     ['rule reference by id', { rules }, { rule: { id: 'b' } }, 'error'],
     ['the rule written inline, outside the standard', {}, { rule: { id: 'x', defaultConfiguration: { level: 'error' } } }, 'error'],
     ['the configuration of the rule wins over the one written inline', { rules }, { rule: { id: 'a', defaultConfiguration: { level: 'error' } } }, 'note'],
-    ['a component index out of range does not fall back to the driver', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { index: 7 } } }, 'warning'],
-    ['a component name that is not in the run does not either', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { name: 'x' } } }, 'warning'],
+    ['an empty guid next to a valid name', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { guid: '', name: extension.name } } }, 'error'],
+    ['a guid that is not in the run next to a valid name', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { guid: 'x', name: extension.name } } }, 'error'],
+    ['the guid before the name', { rules, extensions: [{ ...extension, guid: 'g' }] }, { rule: { index: 0, toolComponent: { guid: 'g', name: 'CodeQL' } } }, 'error'],
+    ['an empty component reference is the driver', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { guid: '', name: '' } } }, 'note'],
+    ['an explicit level next to a component that is not in the run', { rules }, { level: 'note', rule: { index: 0, toolComponent: { index: 7 } } }, 'note'],
+    ['an inline level next to a component that is not in the run', { rules }, { rule: { index: 0, toolComponent: { index: 7 }, defaultConfiguration: { level: 'error' } } }, 'error'],
+    ['a rule without configuration, found by id, next to a component that is not in the run', { rules: [rule('c')] }, { rule: { id: 'c', toolComponent: { index: 7 } } }, 'warning'],
     ['a component index out of range next to a valid name', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { index: 7, name: extension.name } } }, 'error'],
     ['a component index out of range next to a rule id', { rules }, { rule: { id: 'b', index: 0, toolComponent: { index: 7 } } }, 'error'],
     ['a rule without configuration', { rules: [rule('c')] }, { ruleId: 'c' }, 'warning'],
@@ -71,6 +76,12 @@ describe('level of a result', () => {
     const result = { ruleId: 'a', provenance: { invocationIndex: 0 } };
     assert.equal(resolveLevel(run({ rules, invocations }), result), 'error');
     assert.equal(resolveLevel(run({ rules, invocations }), { ...result, level: 'note' }), 'note');
+  });
+
+  it('refuses a component that is not in the run when the level depends on it', () => {
+    for (const rule of [{ index: 0, toolComponent: { index: 7 } }, { index: 0, toolComponent: { name: 'x' } }, { index: 0, toolComponent: { guid: 'x' } }, { id: 'zzz', toolComponent: { index: 7 } }]) {
+      assert.throws(() => resolveLevel(run({ rules, extensions: [extension] }), { rule }), /is not in the run: its level is unknown/, JSON.stringify(rule));
+    }
   });
 
   it('refuses a level that is not in the standard', () => {
@@ -161,6 +172,10 @@ describe('command', () => {
       'an unknown level': finding('critical'),
       'an unknown kind': log(run({ results: [{ kind: 'Fail', level: 'error' }] })),
       'a failed invocation': log(run({ invocations: [{ executionSuccessful: true }, { executionSuccessful: false }] })),
+      'an invocation that does not say how it ended': log(run({ invocations: [{}] })),
+      'an invocation with the text "true"': log(run({ invocations: [{ executionSuccessful: 'true' }] })),
+      'a null invocation': log(run({ invocations: [null] })),
+      'a component that is not in the run': log(run({ results: [{ rule: { index: 0, toolComponent: { index: 0 } } }] })),
     };
     for (const [name, content] of Object.entries(invalid)) {
       const { status, stdout } = check(write(content));
@@ -173,6 +188,11 @@ describe('command', () => {
 
   it('accepts a run whose invocations succeeded', () => {
     assert.equal(statusOf(log(run({ invocations: [{ executionSuccessful: true }] }))), 0);
+  });
+
+  it('accepts a run without invocations, which the standard makes optional', () => {
+    assert.equal(statusOf(log(run({ invocations: [] }))), 0);
+    assert.equal(statusOf(log(run())), 0);
   });
 
   it('still lists the findings of the readable files when another is not', () => {

@@ -81,12 +81,16 @@ describe('isBlockedIpAddress', () => {
     expect(isBlockedIpAddress(ip)).toBe(blocked);
   });
 
-  it.each(['', 'example.com', '1.2.3', '1.2.3.4.5', '256.1.1.1', '012.1.1.1', '8.8.8.010', '1::2::3', '8.8.8.8:443', '2130706433'])(
+  it.each(['', 'example.com', '1.2.3', '1.2.3.4.5', '256.1.1.1', '012.1.1.1', '8.8.8.010', '1::2::3', '8.8.8.8:443', '2130706433', '38.6.71.0::', '2606:4700:8.8.8.8::', '2606:4700:8.8.8.8::1'])(
     'fails closed on %j, which is not an IP literal',
     (text) => {
       expect(isBlockedIpAddress(text)).toBe(true);
     },
   );
+
+  it.each(['2606:4700::8.8.8.8', '2606:4700:0:0:0:0:8.8.8.8'])('reads the IPv4 at the end of %s', (ip) => {
+    expect(isBlockedIpAddress(ip)).toBe(false);
+  });
 
   it('fails closed on a value that is not a string', () => {
     // @ts-expect-error a lookup without an answer, in JavaScript

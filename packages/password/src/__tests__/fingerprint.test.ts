@@ -77,10 +77,21 @@ describe('shortHash', () => {
     await expect(shortHash(IP, { secret })).rejects.toThrow(/at least 32 bytes/);
   });
 
+  it('throws TypeError for a secret that is present and undefined, as from a missing environment variable', async () => {
+    const env: { RATE_LIMIT_SECRET?: string } = {};
+    // @ts-expect-error exactOptionalPropertyTypes refuses it; JavaScript and looser configurations do not
+    const hash = shortHash(IP, { secret: env.RATE_LIMIT_SECRET });
+    await expect(hash).rejects.toThrow(TypeError);
+    await expect(hash).rejects.toThrow(/secret must be a string of at least 32 bytes/);
+    await expect(shortHash(IP, { bytes: 12 })).resolves.toBe('_sUlZaoM8Y9X189b');
+  });
+
   it('throws TypeError for a value or secret that is not a string', async () => {
     // @ts-expect-error an unknown client IP, in JavaScript: every such client would share one key
     await expect(shortHash(undefined)).rejects.toThrow(TypeError);
     // @ts-expect-error a secret that is not text
     await expect(shortHash(IP, { secret: 12345 })).rejects.toThrow(TypeError);
+    // @ts-expect-error a secret read as null
+    await expect(shortHash(IP, { secret: null })).rejects.toThrow(TypeError);
   });
 });
