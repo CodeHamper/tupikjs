@@ -144,6 +144,7 @@ test('@tupik/ui-native is a line of its own once it has a version, and is left o
 });
 
 for (const { name, key, label } of [
+  { name: '@tupik/ui-react', key: 'ui-react', label: 'UI React' },
   { name: '@tupik/postgres', key: 'postgres', label: 'Postgres' },
   { name: '@tupik/redis', key: 'redis', label: 'Redis' },
   { name: '@tupik/mobile', key: 'mobile', label: 'Mobile' },
