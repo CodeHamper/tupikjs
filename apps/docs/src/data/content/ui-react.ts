@@ -106,7 +106,7 @@ async function save(event: FormEvent<HTMLFormElement>) {
     clearErrors();
     return toast('«Customer saved|Cliente salvo»', { tone: 'success' });
   }
-  const errors = formErrorsFrom(await response.json());
+  const errors = formErrorsFrom(await response.json().catch(() => null)); // «a 502 may answer with HTML|um 502 pode responder com HTML»
   if (errors) setErrors(errors);
   else toast('«Could not save|Não foi possível salvar»', { tone: 'danger' });
 }`;
@@ -183,6 +183,10 @@ const uiReact: ContentGuide = {
           ['<code>loadTupikUi()</code>, <code>loadTupikUiData()</code>', l('Promises, for code outside components.', 'Promises, para código fora de componentes.')],
         ],
       ),
+      p(
+        '<code>error</code> is the first failure among the scripts that were asked for, and stays until that script loads.',
+        'O <code>error</code> é a primeira falha entre os scripts pedidos, e fica até esse script carregar.',
+      ),
     ),
     section(
       l('A page with a table', 'Uma página com tabela'),
@@ -208,7 +212,7 @@ const uiReact: ContentGuide = {
         l('Props of DataTable', 'Props da DataTable'),
         [l('Prop', 'Prop'), l('Meaning', 'Significado')],
         [
-          ['<code>columns</code>', l('<code>{ key, header, cell?, sortable?, sortValue?, align?, label?, className? }</code>. Without <code>cell</code>, <code>key</code> has to be a field of the row.', '<code>{ key, header, cell?, sortable?, sortValue?, align?, label?, className? }</code>. Sem <code>cell</code>, a <code>key</code> precisa ser um campo da linha.')],
+          ['<code>columns</code>', l('<code>{ key, header, cell?, sortable?, sortValue?, align?, label?, className? }</code>. Without <code>cell</code>, <code>key</code> has to be a field with a text, a number, a boolean or an element: a <code>Date</code>, a list or an object needs a <code>cell</code>.', '<code>{ key, header, cell?, sortable?, sortValue?, align?, label?, className? }</code>. Sem <code>cell</code>, a <code>key</code> precisa ser um campo com texto, número, booleano ou elemento: um <code>Date</code>, uma lista ou um objeto precisa de <code>cell</code>.')],
           ['<code>rows</code>, <code>rowKey</code>', l('The rows, and the field or function that identifies one.', 'As linhas, e o campo ou a função que identifica uma.')],
           ['<code>caption</code>', l('Name for screen readers. Or <code>aria-label</code>, <code>aria-labelledby</code>.', 'Nome para leitores de tela. Ou <code>aria-label</code>, <code>aria-labelledby</code>.')],
           ['<code>density</code>, <code>stickyHeader</code>, <code>stickyColumn</code>, <code>responsive</code>', l('Layout, as in <a href="/ui/docs/data-display/#table-layout">the table of Tupik UI</a>.', 'Layout, como na <a href="/ui/docs/data-display/#table-layout">tabela do Tupik UI</a>.')],
@@ -224,19 +228,23 @@ const uiReact: ContentGuide = {
       list(
         l('The selection is what is in the table now. To select across remote pages, join the keys with yours and pass <code>selectedKeys</code>.', 'A seleção é o que está na tabela agora. Para selecionar entre páginas remotas, junte as chaves com as suas e passe <code>selectedKeys</code>.'),
         l('In a local table every row is in the page, and the ones of other pages are <code>hidden</code>. For thousands of rows, use <code>remote</code>.', 'Numa tabela local todas as linhas estão na página, e as das outras páginas ficam <code>hidden</code>. Para milhares de linhas, use <code>remote</code>.'),
-        l('New <code>rows</code> in a sorted local table are sorted again, with no event. This goes through a click on the header button, which also closes an open menu elsewhere. Keep the row objects between renders to avoid needless sorts.', '<code>rows</code> novas numa tabela local ordenada são ordenadas de novo, sem evento. Isso passa por um clique no botão do cabeçalho, que também fecha um menu aberto em outro lugar. Mantenha os objetos das linhas entre renders para evitar ordenações à toa.'),
+        l('New <code>rows</code> in a sorted local table are sorted again, with no <code>tupik:sort</code> event, and a field with the focus in a cell keeps it. This goes through a click on the header button, and that click bubbles: an <code>onClick</code> on an element around the table hears it, and a menu open elsewhere closes. Keep the row objects between renders to avoid needless sorts.', '<code>rows</code> novas numa tabela local ordenada são ordenadas de novo, sem o evento <code>tupik:sort</code>, e um campo com o foco numa célula continua com ele. Isso passa por um clique no botão do cabeçalho, e esse clique sobe: um <code>onClick</code> num elemento em volta da tabela o recebe, e um menu aberto em outro lugar fecha. Mantenha os objetos das linhas entre renders para evitar ordenações à toa.'),
       ),
     ),
     section(
       l('Modals', 'Modais'),
       code(modalCode, 'customer.tsx'),
       p(
-        'A native <code>&lt;dialog class="modal"&gt;</code>, opened with <code>showModal()</code>. <code>onClose</code> runs when the person closes it with Esc, the backdrop or a <code>data-close</code> button, and receives the value of the button. If <code>open</code> stays <code>true</code>, the dialog opens again. <code>className="drawer"</code> or <code>"sheet"</code> changes the shape.',
-        'Um <code>&lt;dialog class="modal"&gt;</code> nativo, aberto com <code>showModal()</code>. O <code>onClose</code> roda quando a pessoa fecha com Esc, no fundo ou num botão <code>data-close</code>, e recebe o valor do botão. Se <code>open</code> continuar <code>true</code>, o diálogo abre de novo. <code>className="drawer"</code> ou <code>"sheet"</code> muda a forma.',
+        'A native <code>&lt;dialog class="modal"&gt;</code>, opened with <code>showModal()</code>. <code>onClose</code> runs when the person closes it with Esc, the backdrop or a <code>data-close</code> button, and receives the value of the button, or an empty text. If <code>open</code> stays <code>true</code>, the dialog opens again. <code>className="drawer"</code> or <code>"sheet"</code> changes the shape.',
+        'Um <code>&lt;dialog class="modal"&gt;</code> nativo, aberto com <code>showModal()</code>. O <code>onClose</code> roda quando a pessoa fecha com Esc, no fundo ou num botão <code>data-close</code>, e recebe o valor do botão, ou um texto vazio. Se <code>open</code> continuar <code>true</code>, o diálogo abre de novo. <code>className="drawer"</code> ou <code>"sheet"</code> muda a forma.',
       ),
       p(
-        'A <code>ConfirmDialog</code> starts with the focus on Cancel and stays open after <code>onConfirm</code>, so a request can run with <code>busy</code>.',
-        'Um <code>ConfirmDialog</code> começa com o foco em Cancelar e continua aberto depois do <code>onConfirm</code>, para uma requisição rodar com <code>busy</code>.',
+        'The ×, the <code>data-close</code> buttons and Esc work even if the script did not load. The backdrop needs it.',
+        'O ×, os botões <code>data-close</code> e o Esc funcionam mesmo se o script não carregou. O fundo precisa dele.',
+      ),
+      p(
+        'A <code>ConfirmDialog</code> starts with the focus on Cancel and stays open after <code>onConfirm</code>, so a request can run with <code>busy</code>. <code>busy</code> turns off only the main button: Cancel, Esc and the backdrop still call <code>onClose</code> while the request runs.',
+        'Um <code>ConfirmDialog</code> começa com o foco em Cancelar e continua aberto depois do <code>onConfirm</code>, para uma requisição rodar com <code>busy</code>. O <code>busy</code> desliga só o botão principal: Cancelar, Esc e o fundo ainda chamam <code>onClose</code> com a requisição em curso.',
       ),
     ),
     section(
@@ -245,6 +253,10 @@ const uiReact: ContentGuide = {
       p(
         '<code>setErrors</code> takes an object, a <code>Map</code> or pairs of field name and message. <code>formErrorsFrom</code> reads <code>errors</code> from the body of a 400 or 422, as messages by field or as a list of issues, which is what a Tupik route answers. It returns <code>null</code> when there are none. A toast or an error set before the script is ready waits for it.',
         'O <code>setErrors</code> aceita um objeto, um <code>Map</code> ou pares de nome do campo e mensagem. O <code>formErrorsFrom</code> lê <code>errors</code> do corpo de um 400 ou 422, como mensagens por campo ou como lista de problemas, que é o que uma rota Tupik responde. Ele devolve <code>null</code> quando não há nenhum. Um aviso ou um erro que chega antes do script espera por ele.',
+      ),
+      note(
+        '<code>formErrorsFrom</code> runs only in the browser: the package is <code>\'use client\'</code>, so a Server Action cannot call it. Return the body from the action and read it in the component.',
+        'O <code>formErrorsFrom</code> roda só no navegador: o pacote é <code>\'use client\'</code>, então uma Server Action não pode chamá-lo. Devolva o corpo pela action e leia no componente.',
       ),
     ),
     section(

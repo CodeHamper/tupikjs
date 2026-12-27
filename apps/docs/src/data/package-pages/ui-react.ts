@@ -103,7 +103,7 @@ export const uiReact: PackageLanding = {
     },
     points: [
       l('Buttons, cards and fields stay as classes in your JSX.', 'Botões, cartões e campos continuam como classes no seu JSX.'),
-      l('A column whose `key` is not a field of the row needs a `cell`, or it does not compile.', 'Uma coluna cuja `key` não é um campo da linha precisa de `cell`, ou não compila.'),
+      l('A column needs a `cell`, or it does not compile, when its `key` is not a field of the row or is a date, a list or an object.', 'Uma coluna precisa de `cell`, ou não compila, quando a `key` não é um campo da linha ou é uma data, uma lista ou um objeto.'),
       l('Works next to Tailwind CSS v3, with its reset turned off.', 'Funciona ao lado do Tailwind CSS v3, com o reset dele desligado.'),
     ],
     code: usage,

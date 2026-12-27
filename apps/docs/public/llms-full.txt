@@ -8931,6 +8931,9 @@ module, or make sure a `<script>` tag runs before hydration. Two tags, or a tag 
 | `useTupikUiScripts({ base?, data? })` | Loads what you ask for, without a provider; answers `{ ready, error }` |
 | `loadTupikUi()`, `loadTupikUiData()` | The same, as promises, for code outside components |
 
+`error` is the first failure among the scripts that were asked for, and stays until that script loads. The success of one does not
+hide the failure of the other.
+
 What the server renders is complete: the rows, the first page, the selection and the links of a table are in the HTML. Only the
 behaviour waits for the scripts. Before they arrive a page link navigates to its `href`.
 
@@ -8978,12 +8981,16 @@ const [open, setOpen] = useState(false);
 
 - It is a `<dialog class="modal">` opened with `showModal()`. The browser holds the focus; `ui.js` places it, gives it back and
   closes on the backdrop.
-- `onClose(returnValue)` runs when the person closes it: Esc, the backdrop, a `data-close` button. Closing through `open` does not
+- `onClose(returnValue)` runs when the person closes it: Esc, the backdrop, a `data-close` button. The value is the one of the button
+  (`data-close="later"`, or `value` in a `<form method="dialog">`), and empty for the other ways. Closing through `open` does not
   call it. If `open` stays `true`, the dialog opens again.
+- The ×, the `data-close` buttons and Esc work even if `ui.js` did not load. The backdrop needs the script.
 - `autofocus` is a selector or a ref; `data-autofocus` on the element does the same. `confirm` (`data-confirm`) starts the focus on
   Cancel. The other props go to the `<dialog>`.
 - `className="drawer"`, `"drawer drawer-start"` or `"sheet"` changes the shape. Without a `title`, pass an `aria-label`.
 - `ConfirmDialog` stays open after `onConfirm`, so a request can run with `busy`. Set `open` to `false` when it is done.
+  `busy` turns off only the main button: Cancel, Esc and the backdrop still call `onClose` while the request runs, so cancel the request
+  there or keep `open` as it is.
 
 ## Form errors
 
@@ -8995,7 +9002,7 @@ async function save(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
   const response = await fetch('/customers', { method: 'POST', body: new FormData(event.currentTarget) });
   if (response.ok) return clearErrors();
-  const errors = formErrorsFrom(await response.json());
+  const errors = formErrorsFrom(await response.json().catch(() => null)); // a 502 may answer with HTML
   if (errors) setErrors(errors);
   else toast('Could not save', { tone: 'danger' });
 }
@@ -9007,6 +9014,8 @@ at the same time.
 
 `formErrorsFrom(body)` reads `errors` from the body of a 400 or 422: messages by field, or a list of
 `{ pointer | path | field | name, message }`. The answer of a Tupik route that refuses its input is one of these. It returns `null` when there are none.
+It runs only in the browser: the module is `'use client'`, so a Server Action cannot call it. Return the body from the action and read
+it in the component.
 
 ## Events
 
@@ -9043,7 +9052,7 @@ useTupikEvent('tk:otp-complete', ({ value }) => verify(value), { target: box });
 ```
 
 A column is `{ key, header, cell?, sortable?, sortValue?, align?, label?, className? }`. `cell` can be left out only when `key` is a
-field of the row, and the compiler checks it. `sortValue` gives the local sort a number or an ISO date when the cell has text for people.
+field of the row with a text, a number, a boolean or an element. A `Date`, a list or an object needs a `cell`, and the compiler checks it. `sortValue` gives the local sort a number or an ISO date when the cell has text for people.
 
 | Prop | |
 | --- | --- |
@@ -9065,8 +9074,10 @@ To know before using it:
   pages, join them with yours and pass `selectedKeys`.
 - The script has no pagination for a local table, so `DataTable` does that part: every row is in the page, and the ones of other pages
   are `hidden`. For thousands of rows, use `remote`. A new local sort goes back to page 1.
-- When `rows` changes in a sorted local table, the script sorts again, with no event and no announcement. It does so through a click on the
-  header button, which also closes an open menu elsewhere on the page. Keep the same row objects between renders (`useMemo`) to avoid needless sorts.
+- When `rows` changes in a sorted local table, the script sorts again, with no `tupik:sort` event and no new announcement. A field with the
+  focus in a cell keeps it. The sort goes through a click on the header button, and that click bubbles: an `onClick` on an element around
+  the table hears it (`event.nativeEvent.isTrusted` is `false`), and a menu open elsewhere on the page closes. Keep the same row objects between
+  renders (`useMemo`) to avoid needless sorts.
 - One `tr` per row: detail rows are not supported.
 
 ## Limits
