@@ -7184,7 +7184,7 @@ for (const c of ttlStoreContract({ create: () => new MyRedisTtlStore(client), el
 
 - `create(now)` must return a new, empty adapter each time (a fresh table, a unique key prefix).
 - `ttlMs` (default 1000) is an even integer `>= 2`; a single wait is `1.5 * ttlMs` at most, the waits of a case add up to
-  `2.75 * ttlMs` at most, and a case never checks an entry at the exact instant of expiry. An entry that has to be live
+  `3 * ttlMs` at most, and a case never checks an entry at the exact instant of expiry. An entry that has to be live
   is read at least half a TTL before it expires: with real waits, that half is the slack for a slow machine, so a
   `ttlMs` of a few hundred ms fails now and then on a busy CI runner.
 - `storageContract`: a missing key reads as `undefined`, values come back equal, `delete` answers whether a live
