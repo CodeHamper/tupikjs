@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { escapeHtml } from '@tupik/pages';
 import { uiDocs } from '@site-data/ui';
+import { BLOCKS, TEMPLATES } from '@site-lib/ui-assets';
 import { createSite } from '../src/site.js';
 import { allIframeExamples } from '../src/components/ui-docs/examples.js';
 import { paths as uiPaths } from '../src/static/ui.js';
@@ -135,6 +136,27 @@ describe('ui docs', () => {
     expect(svg.status).toBe(200);
     expect(svg.headers.get('content-type')).toContain('image/svg+xml');
     expect(await svg.text()).toContain('<svg');
+  });
+
+  it('serves the data table script, minified and readable, and loads it wherever an example has a data table', async () => {
+    const min = await get('/ui/assets/data.min.js');
+    expect(min.headers.get('content-type')).toContain('text/javascript');
+    const script = await min.text();
+    const readable = await (await get('/ui/assets/data.js')).text();
+    for (const source of [script, readable]) expect(source).toContain('data-tk-table');
+    expect(script.length).toBeLessThan(readable.length);
+    for (const file of ['data.min.js', 'data.js']) expect(uiAssetPaths()).toContain(`/ui/assets/${file}`);
+
+    const docs = await (await get('/ui/docs/data-display/')).text();
+    expect(docs).toMatch(/<table[^>]* data-tk-table/);
+    expect(docs).toContain('<script src="/ui/assets/data.min.js" defer');
+    for (const { slug, id } of allIframeExamples(uiDocs)) {
+      expect(await (await get(`/ui/examples/${slug}/${id}/`)).text(), `${slug}/${id}`).toContain('<script src="/ui/assets/data.min.js" defer');
+    }
+    // The blocks and the templates load ui.js alone: a data table in one of them needs the script there too.
+    for (const [file, { body }] of Object.entries({ ...BLOCKS, ...TEMPLATES })) {
+      if (typeof body === 'string' && !body.includes('data.min.js')) expect(body, file).not.toContain('data-tk-table');
+    }
   });
 
   it('answers 404 for an unknown asset', async () => {

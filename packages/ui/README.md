@@ -239,7 +239,7 @@ Screens where a person talks to an assistant are built from plain HTML with stat
 
 With `data-tk-table="remote"` the script does not move the rows and page links do not navigate: your code answers the events. The script keeps the current page in `data-page` on the `.pagination`, so previous and next also work on a page that has no link in a shortened list; if you draw the links again, mark yours with `aria-current="page"` and it wins. Without the remote mode, the rows are sorted in the page and the links are plain links. The older `th[data-sortable]` belongs to `ui.js`; the two scripts ignore each other's headers, so do not mix both in one table. The script needs Chrome 85, Safari 14 or Firefox 119: the first two for the `??=` operator, Firefox for ARIA through element properties (`ariaSort`).
 
-CSS only, on any `.table`: `data-density="compact"`, `data-align="center|end"` on a cell, `data-sticky-header`, `data-sticky-col` on the cells of a column (from 40rem up) and `data-responsive` with `data-label` on the cells (each row becomes a block below 40rem).
+CSS only, on any `.table`: `data-density="compact"`, `data-align="center|end"` on a cell, `data-sticky-header`, `data-sticky-col` on the cells of a column (from 40rem up) and `data-responsive` with `data-label` on the cells (each row becomes a block below 40rem; a `<th scope="row">` stays visible at its place in the block).
 
 ## Small behaviors
 

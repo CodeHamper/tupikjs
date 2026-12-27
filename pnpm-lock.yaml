@@ -48,20 +48,20 @@ importers:
         specifier: ^1.7.0
         version: 1.7.0
       '@tupik/ui':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.9.0
+        version: 0.9.0
       '@tupik/ui-blocks':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.9.0
+        version: 0.9.0
       '@tupik/ui-charts':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.9.0
+        version: 0.9.0
       '@tupik/ui-icons':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.9.0
+        version: 0.9.0
       '@tupik/ui-motion':
-        specifier: ^0.7.2
-        version: 0.7.2
+        specifier: ^0.9.0
+        version: 0.9.0
       preact:
         specifier: ^10.27.0
         version: 10.29.8(preact-render-to-string@6.8.3)
@@ -2625,24 +2625,24 @@ packages:
     resolution: {integrity: sha512-XIIqtT4AETu0uFO6oipMZtmxWhBszkdZSwl2DSq/PVlAKXQHoT4o6tbV4/aE5vd7LOh5xmSYKteUcqqi2yQX/A==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-blocks@0.7.2':
-    resolution: {integrity: sha512-BI0fqTRXD/bQl9KRx1rTHbHGupiCHN4eJVuYMe331XLLfdZXytxZXFy3ET3dNIuU2j8Jd4GEN8vA22aI7uVSCg==}
+  '@tupik/ui-blocks@0.9.0':
+    resolution: {integrity: sha512-uD2zuEK5T6NZz7aZ0US6R1prfrWN0ouPJ6f+0IovIt9EVZlXHYZacWIrdOGySy7Ryk0ExeRXt9OycTIOV2iljQ==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-charts@0.7.2':
-    resolution: {integrity: sha512-P6TlYCnOoas4cuTg2qtYjF/glJ0zvlL+54P82h5EhoXcYdEf1ZD8wku/di4q0OezIlL56Ah5bSMVEQnIm4UEXg==}
+  '@tupik/ui-charts@0.9.0':
+    resolution: {integrity: sha512-OYcFr88DMWqzYj0KiGxHl60vrZTlAzu+ZnczekrkGlGDieFBSlYzi6fUEYnJtS6ZRs1u+hpAGvh/r/2vIB9dPw==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-icons@0.7.2':
-    resolution: {integrity: sha512-/dUbSE2eIVd7/P5pmn/TZW478FnglaNnjYw0eFR5U1EM6IbjELJNQXebkVtrD/qWMnFM00TF6vL69IYDb5OcrA==}
+  '@tupik/ui-icons@0.9.0':
+    resolution: {integrity: sha512-A2lW/GQ0KiQmUQr6h7zhxq8FmCJ03LVdTtI0ZzkYWc0dT4o9kPO6kBSHKobPy18fT0oQpDM2zsRbVJ+0N5I/ww==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui-motion@0.7.2':
-    resolution: {integrity: sha512-zFNiMFRrV5yP4tzfczfmpOgLV2RvXiLK1TGENwtytBA4SITOt+Ef01StuTyL/CgJfMfbsiXSC34lndJnozVwGA==}
+  '@tupik/ui-motion@0.9.0':
+    resolution: {integrity: sha512-73Nby76qLjZ4EfMClanJS6JKb2JQuHTjZN1rah6Lq/413fYJzjR5gOOkOEt0QF1mdYrezYq34cG55WT97xY4zw==}
     engines: {node: '>=22.12'}
 
-  '@tupik/ui@0.7.2':
-    resolution: {integrity: sha512-jVWW+khkDun9vLs4/kS4kdRoSoDi9Cp5jZGhgBUfSGdmN+0V9q10bwI+li90Z+GZ7jSLts6/8P1h7W4hu7J4rQ==}
+  '@tupik/ui@0.9.0':
+    resolution: {integrity: sha512-LW2Cx52st8UbMpk7ufoPoGqV0S1c9/VPbx4GNOnCCcBAwVJuPkFQk7Nn3UhW2aKvS0ItVgDkpuL2mbpns6OELg==}
     engines: {node: '>=22.12'}
 
   '@turbo/darwin-64@2.11.13':
@@ -6260,15 +6260,15 @@ snapshots:
     dependencies:
       '@tupik/core': 1.7.0
 
-  '@tupik/ui-blocks@0.7.2': {}
+  '@tupik/ui-blocks@0.9.0': {}
 
-  '@tupik/ui-charts@0.7.2': {}
+  '@tupik/ui-charts@0.9.0': {}
 
-  '@tupik/ui-icons@0.7.2': {}
+  '@tupik/ui-icons@0.9.0': {}
 
-  '@tupik/ui-motion@0.7.2': {}
+  '@tupik/ui-motion@0.9.0': {}
 
-  '@tupik/ui@0.7.2': {}
+  '@tupik/ui@0.9.0': {}
 
   '@turbo/darwin-64@2.11.13':
     optional: true

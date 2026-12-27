@@ -133,6 +133,16 @@ describe('@tupik/ui table on a phone', () => {
     // And no rule outside the phone block writes the label of a cell.
     expect(rulesOf(ui.css).filter(([, rule]) => rule !== phone[0] && /td\[data-label\]/.test(rule))).toEqual([]);
   });
+
+  it('hides only the column headers with nothing to use, never the header of a row', () => {
+    // A <th scope="row"> holds data: hidden, the block of its row would have no name.
+    const phone = rulesOf(ui.groups.data.css).map(([, rule]) => rule).filter((rule) => rule.startsWith('@media') && rule.includes('td[data-label]'));
+    const rules = [...phone[0].slice(phone[0].indexOf('{') + 1).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]]);
+    const hidden = rules.filter(([, body]) => /display: none/.test(body)).map(([selector]) => selector);
+    expect(hidden).toEqual(['.table[data-responsive] thead th:not(:has(button, input))']);
+    const blocks = rules.filter(([, body]) => /display: block/.test(body)).map(([selector]) => selector);
+    expect(blocks).toEqual(['.table[data-responsive] :is(thead, tbody, tr, td, tbody th)']);
+  });
 });
 
 describe('@tupik/ui gzip budgets', () => {

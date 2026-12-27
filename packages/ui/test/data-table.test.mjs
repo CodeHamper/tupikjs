@@ -390,6 +390,19 @@ describe('data table: paging', () => {
     }
   });
 
+  it('remote: next is disabled on the last page, and a click on it goes nowhere', () => {
+    const page = pagingPage();
+    page.el('p9').click();
+    expect(page.el('next').getAttribute('aria-disabled')).toBe('true');
+    expect(page.el('next').click().defaultPrevented).toBe(true);
+    expect(page.fired()).toEqual([['page', { page: 9 }, 't']]);
+    expect(paging(page)).toEqual({ current: ['p9'], off: ['next'] });
+    // There is a way back, and next works again.
+    page.el('prev').click();
+    expect(page.fired().at(-1)).toEqual(['page', { page: 8 }, 't']);
+    expect(paging(page).off).toEqual([]);
+  });
+
   it('remote: the current page does not fire again', () => {
     const page = pagingPage();
     expect(page.el('p1').click().defaultPrevented).toBe(true);

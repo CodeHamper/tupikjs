@@ -29,6 +29,8 @@ function Layout({ children, page }: LayoutProps) {
       </main>
       <Footer context={context} />
       <script src={`${ASSET_BASE}/ui.js`} defer />
+      {/* The examples and the catalog of `/ui/**` have data tables; no other page does. */}
+      {context === 'showcase' && <script src={`${ASSET_BASE}/data.min.js`} defer />}
       {layout === 'ui' && (
         <>
           <script src={`${ASSET_BASE}/motion.js`} defer />
