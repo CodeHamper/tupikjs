@@ -1,27 +1,18 @@
 import { useEffect, useState } from 'preact/hooks';
 import { island } from '@tupik/pages';
 import { Icon } from '../components/Icon.js';
-
-const KEY = 'tupik-theme';
+import { isDark, onSystemTheme, toggleTheme } from '../theme.js';
 
 /** Island: switches the page between the light and dark theme and remembers the choice in localStorage. */
 function ThemeToggle() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
-    setDark(document.documentElement.dataset.theme === 'dark');
+    const sync = () => setDark(isDark());
+    sync();
+    return onSystemTheme(sync);
   }, []);
-  const toggle = () => {
-    const next = dark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem(KEY, next);
-    } catch {
-      /* no storage: the choice lasts for this page only */
-    }
-    setDark(!dark);
-  };
   return (
-    <button type="button" class="btn btn-ghost btn-icon" aria-pressed={dark} aria-label="Dark theme" onClick={toggle}>
+    <button type="button" class="btn btn-ghost btn-icon" aria-pressed={dark} aria-label="Dark theme" onClick={() => setDark(toggleTheme())}>
       <Icon name={dark ? 'sun' : 'moon'} />
     </button>
   );

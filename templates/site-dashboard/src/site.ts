@@ -5,6 +5,7 @@ import type { PageAssets } from '@tupik/pages';
 import { api } from './api.js';
 import { SITE } from './config.js';
 import { DEMO_SESSION, SESSION_COOKIE } from './session.js';
+import { THEME_ATTRS, THEME_SCRIPT } from './theme.js';
 
 /** The signed-in person produced by the demo `authenticate`. */
 interface Visitor {
@@ -19,9 +20,6 @@ function authenticate(ctx: TupikContext<Record<string, unknown>, Record<string, 
   return ctx.cookie(SESSION_COOKIE) === DEMO_SESSION ? DEMO_VISITOR : null;
 }
 
-// Before first paint: apply the saved theme, so a dark visitor never sees a light flash. Nothing else runs here.
-const THEME_SCRIPT = "(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();";
-
 /** App wiring shared by `src/app.ts` (Vite and Workers) and the tests: `authenticate` plus the file-routed pages. */
 export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets) {
   const app = createApp({ authenticate });
@@ -30,7 +28,7 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     assets,
     title: SITE.name,
     lang: 'en',
-    htmlAttrs: { 'data-theme': 'light' },
+    htmlAttrs: THEME_ATTRS,
     head: { scripts: [{ inline: THEME_SCRIPT }], links: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] },
     viewTransitions: true,
     prefetch: 'hover',
