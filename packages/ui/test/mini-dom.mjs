@@ -171,7 +171,7 @@ class Element extends Target {
   }
 }
 
-/** One compound selector: tag, classes, attributes, :scope and the open states. */
+/** One compound selector: tag, classes, attributes, :scope, :not() of one compound, and the states of a control. */
 function matchesCompound(el, text, scope) {
   let rest = text;
   const tag = /^[a-z][\w-]*|^\*/i.exec(rest)?.[0];
@@ -180,7 +180,7 @@ function matchesCompound(el, text, scope) {
     rest = rest.slice(tag.length);
   }
   while (rest) {
-    const m = /^(?:\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:(scope|modal|popover-open|disabled|hover))/.exec(rest);
+    const m = /^(?:\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]|:(scope|modal|popover-open|disabled|hover|checked)|:not\(([^()]+)\))/.exec(rest);
     if (!m) throw new Error(`mini-dom: selector not supported: ${text}`);
     if (m[1] && !el.classes.includes(m[1])) return false;
     if (m[2] && (!el.hasAttribute(m[2]) || (m[3] !== undefined && encodeURIComponent(el.getAttribute(m[2])) !== m[3]))) return false;
@@ -189,6 +189,8 @@ function matchesCompound(el, text, scope) {
     if (m[4] === 'popover-open' && el.popoverOpen !== true) return false;
     if (m[4] === 'disabled' && !el.hasAttribute('disabled')) return false;
     if (m[4] === 'hover') return false;
+    if (m[4] === 'checked' && el.checked !== true) return false;
+    if (m[5] && matchesCompound(el, m[5], scope)) return false;
     rest = rest.slice(m[0].length);
   }
   return true;
@@ -216,7 +218,9 @@ class HTMLElement extends Element {
   focus() {
     // Like the browser: an element that is disabled, hidden, in a closed dialog or off the page does not take focus.
     if (!this.ownerDocument.documentElement.contains(this) || this.hasAttribute('disabled') || this.closest('[hidden]') || this.closest('dialog')?.open === false) return;
-    const relatedTarget = this.ownerDocument.activeElement;
+    // The body is where the focus is when nothing has it: the event says null.
+    const { activeElement, body } = this.ownerDocument;
+    const relatedTarget = activeElement === body ? null : activeElement;
     this.ownerDocument.activeElement = this;
     this.dispatchEvent(new Ev('focusin', { bubbles: true, relatedTarget }));
   }
@@ -246,6 +250,10 @@ class HTMLInputElement extends HTMLElement {
     super(document, tag);
     this.value = '';
     this.validity = '';
+    this.checked = false;
+  }
+  get name() {
+    return this.getAttribute('name') ?? '';
   }
   get disabled() {
     return this.hasAttribute('disabled');
@@ -296,14 +304,21 @@ class HTMLButtonElement extends HTMLElement {
     else this.removeAttribute('disabled');
   }
 }
+class HTMLFormElement extends HTMLElement {
+  /** The controls of the form in the order of the page, with the ones outside that point to it by `form="id"`. */
+  get elements() {
+    return this.ownerDocument.querySelectorAll('input, button, select, textarea').filter((el) =>
+      el.hasAttribute('form') ? el.getAttribute('form') === this.id : el.closest('form') === this);
+  }
+}
 class HTMLDetailsElement extends HTMLElement {}
-const TAGS = { input: HTMLInputElement, dialog: HTMLDialogElement, button: HTMLButtonElement, details: HTMLDetailsElement };
+const TAGS = { input: HTMLInputElement, dialog: HTMLDialogElement, button: HTMLButtonElement, form: HTMLFormElement, details: HTMLDetailsElement };
 
 /**
  * Builds a page and runs `script` in it. `build(h)` returns the children of the body; `h(tag, attrs, ...children)`
- * creates an element.
+ * creates an element. `before(document)` runs with the page ready and the script not loaded yet.
  */
-export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_64', direction = 'ltr' } = {}) {
+export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_64', direction = 'ltr', before: setup = () => {} } = {}) {
   const document = new Target();
   document.createElement = (tag) => new (TAGS[tag] ?? HTMLElement)(document, tag);
   const h = (tag, attrs = {}, ...children) => {
@@ -336,6 +351,7 @@ export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_6
     requestAnimationFrame: (fn) => fn(),
     window,
   });
+  setup(document);
   vm.createContext(window);
   const before = new Set(Object.keys(window));
   vm.runInContext(script, window);

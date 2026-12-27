@@ -120,7 +120,7 @@
     if (!panel) return;
     const items = menuItemsOf(panel);
     if (!items.length) return;
-    const i = ((index % items.length) + items.length) % items.length;
+    const i = (index + items.length) % items.length;
     items.forEach((item, idx) => {
       item.tabIndex = idx === i ? 0 : -1;
     });
@@ -129,13 +129,13 @@
   // Normalização preguiçosa: menu/combobox inseridos depois do carregamento são
   // normalizados na primeira interação delegada (mesma lógica do carregamento),
   // uma única vez por contêiner.
-  /** @type {WeakSet<HTMLElement>} */
+  /** @type {WeakSet<Element>} */
   const normalizedMenus = new WeakSet();
-  /** @type {WeakSet<HTMLElement>} */
+  /** @type {WeakSet<Element>} */
   const normalizedCombos = new WeakSet();
   /** @param {Element} container */
   const initMenu = (container) => {
-    if (!(container instanceof HTMLElement) || normalizedMenus.has(container)) return;
+    if (normalizedMenus.has(container)) return;
     normalizedMenus.add(container);
     const btn = menuButtonOf(container);
     const panel = menuPanelOf(container);
@@ -181,8 +181,8 @@
     input?.setAttribute('aria-expanded', String(open));
     const panel = comboPanelOf(container);
     if (panel) panel.hidden = !open;
-    if (!open) input?.removeAttribute('aria-activedescendant');
     if (open) closeCombos(doc, container);
+    else input?.removeAttribute('aria-activedescendant');
   };
   /** Fecha os combobox abertos dentro de `scope`, menos `except`. */
   /** @param {ParentNode} scope @param {Element | null} [except] */
@@ -191,7 +191,7 @@
       if (box instanceof HTMLElement && box !== except && comboInputOf(box)?.getAttribute('aria-expanded') === 'true') setComboOpen(box, false);
     }
   };
-  /** @param {HTMLElement} container @returns {number} */
+  /** @param {Element} container @returns {number} */
   const comboActiveIndex = (container) => {
     const panel = comboPanelOf(container);
     if (!panel) return -1;
@@ -204,7 +204,7 @@
     if (!panel || !input) return;
     const options = comboOptionsOf(panel);
     if (!options.length) return;
-    const i = ((index % options.length) + options.length) % options.length;
+    const i = (index + options.length) % options.length;
     const active = options[i];
     markOption(options, active);
     if (!active) return;
@@ -228,15 +228,14 @@
   };
   /** @param {Element} container */
   const initCombo = (container) => {
-    if (!(container instanceof HTMLElement) || normalizedCombos.has(container)) return;
+    if (normalizedCombos.has(container)) return;
     normalizedCombos.add(container);
     const input = comboInputOf(container);
     const panel = comboPanelOf(container);
     const authoredOpen = input?.getAttribute('aria-expanded') === 'true' && panel !== null;
     if (panel) panel.hidden = !authoredOpen;
     input?.setAttribute('aria-expanded', String(authoredOpen));
-    const options = panel ? comboOptionsOf(panel) : [];
-    markOption(options, options.find((option) => option.getAttribute('aria-selected') === 'true'));
+    if (panel) markOption(comboOptionsOf(panel), comboOptionsOf(panel)[comboActiveIndex(container)]);
   };
   for (const container of doc.querySelectorAll('[data-combobox]')) initCombo(container);
   /** @param {Element} t */
@@ -364,9 +363,9 @@
         const na = sortNumber(cellA);
         const nb = sortNumber(cellB);
         // Célula sem número vai sempre para o fim, nos dois sentidos.
-        if (Number.isFinite(na) !== Number.isFinite(nb)) return Number.isFinite(na) ? -1 : 1;
-        if (Number.isFinite(na) && na !== nb) return dir * (na - nb);
-        if (na === nb) return 0;
+        const known = Number.isFinite(na);
+        if (known !== Number.isFinite(nb)) return known ? -1 : 1;
+        if (known) return dir * (na - nb);
       }
       return dir * cellA.localeCompare(cellB, sortLocale());
     });
@@ -383,15 +382,13 @@
   let statusRegion = null;
   /** @param {string} message */
   const announce = (message) => {
-    const host = doc.body ?? root;
-    let fresh = false;
+    const fresh = !statusRegion;
     if (!statusRegion) {
       statusRegion = doc.createElement('div');
       statusRegion.classList.add('sr-only');
       statusRegion.setAttribute('role', 'status');
       statusRegion.setAttribute('data-status-region', '');
-      host.appendChild(statusRegion);
-      fresh = true;
+      (doc.body ?? root).appendChild(statusRegion);
     }
     const region = statusRegion;
     region.textContent = '';
@@ -459,8 +456,7 @@
       const max = Number(out.getAttribute('data-max') ?? field.getAttribute('maxlength') ?? 0);
       const limited = Number.isFinite(max) && max > 0;
       out.textContent = limited ? `${length}/${max}` : String(length);
-      if (limited && length > max) out.setAttribute('data-state', 'over');
-      else if (limited && length >= max * 0.9) out.setAttribute('data-state', 'near');
+      if (limited && length >= max * 0.9) out.setAttribute('data-state', length > max ? 'over' : 'near');
       else out.removeAttribute('data-state');
     }
   };
@@ -513,7 +509,8 @@
    * @type {WeakMap<EventTarget, Focusable[]>}
    */
   const openers = new WeakMap();
-  /** @param {HTMLElement} dialog @param {Focusable} opener */
+  /** Sem `opener` (undefined) o modal já estava aberto: só anota e liga o nome, sem mexer no foco. */
+  /** @param {HTMLElement} dialog @param {Focusable} [opener] */
   const enterModal = (dialog, opener) => {
     const menuButton = /** @type {Focusable} */ (opener?.closest('[data-menu], details')?.querySelector('[data-menu-button], summary'));
     openers.set(dialog, [opener, menuButton, ...(openers.get(opener?.closest('dialog') ?? doc) ?? [])]);
@@ -522,26 +519,35 @@
     if (title && !dialog.hasAttribute('aria-label') && !dialog.hasAttribute('aria-labelledby')) dialog.setAttribute('aria-labelledby', idOf(title));
     const description = dialog.querySelector('.modal-description');
     if (description && !dialog.hasAttribute('aria-describedby')) dialog.setAttribute('aria-describedby', idOf(description));
+    if (opener === undefined) return;
     /** @param {string} selector */
     const all = (selector) => /** @type {HTMLElement[]} */ ([...dialog.querySelectorAll(selector)]);
     /** @param {Element} el */
     const isX = (el) => el.matches('.close') || /^(close|fechar)\b/i.test(el.getAttribute('aria-label') ?? '');
-    const closers = all('[data-close]').filter((el) => !el.matches('.btn-danger, [data-confirm], [data-danger]'));
-    // Confirmação destrutiva: o foco começa em Cancelar (ou no fechar), nunca no botão que apaga.
+    const closers = all('[data-close]').filter((el) => !el.matches('.btn-primary, .btn-danger, [data-confirm], [data-danger]'));
+    // Confirmação destrutiva: o foco começa em Cancelar (ou no fechar), nunca no botão principal, no de perigo ou no marcado.
     const rest = dialog.matches('[data-confirm]') || dialog.querySelector('[data-confirm], [data-danger]')
       ? [...closers.filter((el) => !isX(el)), ...closers]
       : all('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]').filter(
-          (el) => !el.matches('[data-close], [tabindex="-1"]') && !isX(el),
+          (el) =>
+            !el.matches('[data-close], [tabindex="-1"]') &&
+            !isX(el) &&
+            // Num grupo de rádios, a vez é do marcado, se ele puder receber o foco.
+            !(el.matches('[type="radio"]:not(:checked)') && all(':checked:not(:disabled)').some((on) => /** @type {HTMLInputElement} */ (on).name === /** @type {HTMLInputElement} */ (el).name)),
         );
-    if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
     focusFirst([...all('[data-autofocus], [autofocus]'), ...rest, dialog]);
   };
   // showModal() chamado pelo app: o navegador põe o foco dentro do modal na hora, e este ouvinte o corrige antes
   // de a chamada voltar. Um focus() do app logo depois continua valendo.
   doc.addEventListener('focusin', (e) => {
-    const dialog = e.target instanceof Element ? e.target.closest('dialog.modal:modal') : null;
-    if (dialog instanceof HTMLElement && !openers.has(dialog)) enterModal(dialog, /** @type {Focusable} */ (e.relatedTarget));
+    const dialog = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('dialog.modal:modal') : null);
+    const from = /** @type {HTMLElement | null} */ (e.relatedTarget);
+    // Com o modal aberto o resto da página é inerte: foco que chega de fora de um dialog é uma reabertura, mesmo que o
+    // evento close da vez anterior ainda não tenha chegado.
+    if (dialog && (!openers.has(dialog) || (from && !from.closest('dialog')))) enterModal(dialog, from);
   });
+  // Modal aberto antes deste script: a pessoa já pode estar nele, então o foco fica onde está.
+  for (const dialog of /** @type {NodeListOf<HTMLElement>} */ (doc.querySelectorAll('dialog.modal:modal'))) enterModal(dialog);
   // Todo fechamento (Esc, fundo, data-close, close()) passa por aqui. O evento não sobe: só chega na captura.
   doc.addEventListener('close', (e) => {
     const dialog = e.target;
@@ -558,16 +564,18 @@
   // Erros de formulário: o app chama depois de validar ou de receber um 400/422. Nada aqui roda sozinho.
   /** @type {WeakMap<HTMLFormElement, (() => void)[]>} */
   const marks = new WeakMap();
-  /** Tira as marcas de setErrors: cada atributo e texto volta ao que era antes. */
+  /** Tira as marcas de setErrors, da última para a primeira: cada atributo e conteúdo volta ao que era antes. */
   /** @param {HTMLFormElement} form */
   const clearErrors = (form) => {
-    for (const undo of marks.get(form) ?? []) undo();
+    for (const undo of marks.get(form)?.reverse() ?? []) undo();
     marks.delete(form);
   };
   /**
-   * Marca os campos de `errors` (nome do campo e mensagem), liga cada mensagem ao campo e leva o foco ao resumo
+   * Marca os campos de `errors` (nome do campo e mensagem, ou lista de mensagens), liga cada mensagem ao campo e leva o foco ao resumo
    * ([data-error-summary]) ou, sem ele, ao primeiro campo inválido. Troca os erros da chamada anterior.
-   * @param {HTMLFormElement} form @param {Record<string, string>} errors
+   * Aceita um objeto, um Map ou pares [nome, mensagem]; null e undefined valem por nenhum erro.
+   * @typedef {string | string[] | null | undefined} Message
+   * @param {HTMLFormElement} form @param {Record<string, Message> | Iterable<[string, Message]> | null} [errors]
    */
   const setErrors = (form, errors) => {
     clearErrors(form);
@@ -585,19 +593,24 @@
     /** @type {HTMLElement[]} */
     const fields = [];
     const list = doc.createElement('ul');
-    for (const [name, message] of Object.entries(errors)) {
+    const pairs = /** @type {Iterable<[string, Message]>} */ (errors && Symbol.iterator in errors ? errors : Object.entries(errors ?? {}));
+    for (const [name, value] of pairs) {
+      const message = [value ?? []].flat().join(' ');
       if (!message) continue;
       // Só textContent: a mensagem pode repetir o que a pessoa digitou.
       const item = doc.createElement('li');
       item.textContent = message;
       list.append(item);
-      const quoted = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(name) : name.replace(/["\\]/g, '\\$&');
-      const field = /** @type {HTMLElement | null} */ (form.querySelector(`[name="${quoted}"]`));
-      const own = form.querySelector(`[data-error-for="${quoted}"]`);
+      /** @param {Iterable<Element>} els @param {string} attr */
+      const named = (els, attr) => /** @type {HTMLElement | undefined} */ ([...els].find((el) => el.getAttribute(attr) === name && !el.matches('[type="hidden"]')));
+      // form.elements inclui os campos de fora ligados por form="id".
+      const field = named(form.elements, 'name');
+      const own = named(form.querySelectorAll('[data-error-for]'), 'data-error-for');
       const slot = own ?? doc.createElement('span');
-      const before = slot.textContent;
+      const before = [...slot.childNodes];
       slot.textContent = message;
-      undo.push(() => (own ? (own.textContent = before) : slot.remove()));
+      undo.push(() => (own ? own.replaceChildren(...before) : slot.remove()));
+      if (!slot.id) undo.push(() => slot.removeAttribute('id'));
       if (!field) continue;
       if (!own) {
         slot.setAttribute('data-field-error', '');
@@ -661,7 +674,7 @@
     }
 
     const closer = t.closest('[data-close]');
-    if (closer instanceof HTMLElement) closer.closest('dialog')?.close(closer.dataset.close || '');
+    closer?.closest('dialog')?.close(closer.getAttribute('data-close') || '');
 
     // Clique no fundo escuro fecha o modal.
     if (pressedBackdrop && onBackdrop(t, e)) t.close();
@@ -669,9 +682,8 @@
     const dismiss = t.closest('[data-dismiss]');
     if (dismiss) dismiss.closest('.alert, .toast, .banner, [data-dismissible]')?.remove();
 
-    const menuBtn = t.closest('[data-menu-button]');
-    const menuBox = menuBtn?.closest('[data-menu]');
-    if (menuBtn && menuBox instanceof HTMLElement) {
+    const menuBox = t.closest('[data-menu-button]')?.closest('[data-menu]');
+    if (menuBox instanceof HTMLElement) {
       setMenuOpen(menuBox, menuButtonOf(menuBox)?.getAttribute('aria-expanded') !== 'true');
     }
     const menuItem = t.closest('[role="menuitem"]');
@@ -681,7 +693,7 @@
       e.preventDefault();
       return;
     }
-    if (menuItem && itemBox instanceof HTMLElement) {
+    if (itemBox instanceof HTMLElement) {
       setMenuOpen(itemBox, false);
       menuButtonOf(itemBox)?.focus();
     }
@@ -700,9 +712,8 @@
     }
     if (!t.closest('[data-combobox]')) closeCombos(doc);
 
-    const sortBtn = t.closest('[data-sort]');
-    const sortTh = sortBtn?.closest('th[data-sortable]');
-    if (sortBtn && sortTh instanceof HTMLElement) sortByColumn(sortTh);
+    const sortTh = t.closest('[data-sort]')?.closest('th[data-sortable]');
+    if (sortTh instanceof HTMLElement) sortByColumn(sortTh);
 
     const toggle = t.closest('[data-theme-toggle]');
     if (toggle) {
@@ -715,7 +726,7 @@
     // Menus <details>: fecha os outros e os que ficaram para trás.
     for (const d of doc.querySelectorAll('details.dropdown[open], details.navbar-mobile[open]')) {
       if (!(d instanceof HTMLDetailsElement)) continue;
-      if (!d.contains(t) || (t.closest('.menu-item, .nav-link') && d.contains(t))) d.open = false;
+      if (!d.contains(t) || t.closest('.menu-item, .nav-link')) d.open = false;
     }
   });
 
@@ -724,9 +735,7 @@
     if (e.key === 'Escape') {
       // Esc dispensa a dica visível (WCAG 1.4.13) sem mover o ponteiro nem o foco.
       const focused = doc.activeElement instanceof Element ? doc.activeElement.closest('[data-tooltip]') : null;
-      for (const tip of [...doc.querySelectorAll('[data-tooltip]:hover'), ...(focused ? [focused] : [])]) {
-        tip.setAttribute('data-tooltip-hidden', '');
-      }
+      for (const tip of [...doc.querySelectorAll('[data-tooltip]:hover'), focused]) tip?.setAttribute('data-tooltip-hidden', '');
     }
     // Campo de escrita: Enter envia e Shift+Enter quebra a linha. Em tela de toque o Enter segue quebrando a linha,
     // e enquanto a resposta chega (aria-busy="true" no [data-composer]) nada é enviado.

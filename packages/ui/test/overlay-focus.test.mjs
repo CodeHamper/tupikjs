@@ -38,7 +38,8 @@ describe('modal: first focus', () => {
     const page = modalPage((h) => [h('p', {}, 'Saved')]);
     page.$('[id="opener"]').click();
     expect(focused(page)).toBe('dlg');
-    expect(page.$('[id="dlg"]').getAttribute('tabindex')).toBe('-1');
+    // tabindex is not allowed on <dialog>, and the browser focuses it without one.
+    expect(page.$('[id="dlg"]').hasAttribute('tabindex')).toBe(false);
   });
 
   it('is the same when the app calls showModal(), and a later focus() of the app stays', () => {
@@ -71,6 +72,110 @@ describe('modal: first focus', () => {
     const form = modalPage((h) => [h('form', { 'data-danger': '' }, h('button', { id: 'delete' }))]);
     form.$('[id="opener"]').click();
     expect(focused(form)).toBe('x');
+  });
+
+  it.each([
+    ['btn-primary', { class: 'btn btn-primary' }],
+    ['its own data-confirm', { class: 'btn', 'data-confirm': '' }],
+  ])('skips a destructive data-close button marked by %s', (_name, danger) => {
+    const page = confirmPage({ 'data-confirm': '' }, danger);
+    page.$('[id="opener"]').click();
+    expect(focused(page)).toBe('cancel');
+  });
+
+  it('starts on the checked radio of a group, and on the first one when none is checked', () => {
+    const radios = (checked) => {
+      const page = modalPage((h) => ['a', 'b', 'c'].map((id) => h('input', { id, type: 'radio', name: 'plan' })));
+      if (checked) page.$(`[id="${checked}"]`).checked = true;
+      page.$('[id="opener"]').click();
+      return focused(page);
+    };
+    expect(radios('b')).toBe('b');
+    expect(radios(null)).toBe('a');
+    // A checked one that is disabled cannot take the focus: the group is entered by the first one that can.
+    const off = modalPage((h) => [h('input', { id: 'a', type: 'radio', name: 'plan' }), h('input', { id: 'b', type: 'radio', name: 'plan', disabled: '' })]);
+    off.$('[id="b"]').checked = true;
+    off.$('[id="opener"]').click();
+    expect(focused(off)).toBe('a');
+    // A checked control of another group does not count.
+    const other = modalPage((h) => [h('input', { id: 'a', type: 'radio', name: 'plan' }), h('input', { id: 'z', type: 'checkbox', name: 'terms' })]);
+    other.$('[id="z"]').checked = true;
+    other.$('[id="opener"]').click();
+    expect(focused(other)).toBe('a');
+  });
+
+  /** A modal the app opened, with the focus already on its second field, before the script loaded. */
+  const openBefore = (focus, attrs = {}) =>
+    runPage(script, (h) => [
+      h('button', { id: 'other' }),
+      h('dialog', { class: 'modal', id: 'dlg', ...attrs }, h('h2', { class: 'modal-title' }, 'Invite'), h('input', { id: 'name' }), h('input', { id: 'email' }), h('button', { id: 'cancel', 'data-close': '' })),
+    ], {
+      before: (document) => {
+        document.getElementById('dlg').showModal();
+        if (focus) document.getElementById(focus).focus();
+        else document.activeElement = document.body;
+      },
+    });
+
+  it.each([['with the focus in a field', 'name'], ['with the focus nowhere', null]])('a modal open before the script loads keeps the focus where the person puts it, %s', (_name, start) => {
+    for (const attrs of [{}, { 'data-confirm': '' }]) {
+      const page = openBefore(start, attrs);
+      expect(focused(page)).toBe(start ?? 'BODY');
+      page.$('[id="email"]').focus();
+      expect(focused(page)).toBe('email');
+      expect(page.$('[id="dlg"]').getAttribute('aria-labelledby')).toBe(page.$('.modal-title').id);
+    }
+  });
+
+  it('a modal open before the script loads gets the first focus the next time it opens', () => {
+    const page = openBefore('email', { 'data-confirm': '' });
+    page.$('[id="dlg"]').close();
+    page.$('[id="dlg"]').showModal();
+    expect(focused(page)).toBe('cancel');
+  });
+
+  it('every showModal() places the focus again, also with nothing focused before', () => {
+    const page = modalPage((h) => [h('input', { id: 'name' })]);
+    for (let i = 0; i < 2; i++) {
+      expect(focused(page)).toBe('BODY');
+      page.$('[id="dlg"]').showModal();
+      expect(focused(page)).toBe('name');
+      page.$('[id="dlg"]').close();
+    }
+  });
+
+  it('close() and showModal() in the same task: the focus is placed again before the late close event', () => {
+    const page = modalPage((h) => [h('input', { id: 'name' }), h('input', { id: 'email' })]);
+    const dialog = page.$('[id="dlg"]');
+    // In the browser the close event comes in a later task, and close() gives the focus back by itself.
+    const late = [];
+    const { dispatchEvent } = dialog;
+    dialog.dispatchEvent = (event) => (event.type === 'close' ? late.push(event) : dispatchEvent.call(dialog, event));
+    page.$('[id="other"]').focus();
+    dialog.showModal();
+    page.$('[id="email"]').focus();
+    dialog.close();
+    page.$('[id="other"]').focus();
+    dialog.showModal();
+    expect(focused(page)).toBe('name');
+    dispatchEvent.call(dialog, late[0]);
+    expect(focused(page)).toBe('name');
+    dialog.close();
+    dispatchEvent.call(dialog, late[1]);
+    expect(focused(page)).toBe('other');
+  });
+
+  it('coming back from a modal on top does not place the focus again', () => {
+    const page = runPage(script, (h) => [
+      h('dialog', { class: 'modal', id: 'one' }, h('input', { id: 'name' }), h('button', { id: 'next', 'data-open': 'two' })),
+      h('dialog', { class: 'modal', id: 'two' }, h('input', { id: 'field' })),
+    ]);
+    page.$('[id="one"]').showModal();
+    page.$('[id="next"]').click();
+    expect(focused(page)).toBe('field');
+    // The browser gives the focus back while the closed one still has it.
+    page.$('[id="next"]').focus();
+    expect(focused(page)).toBe('next');
   });
 
   it('lets a confirmation start on a field marked with [data-autofocus]', () => {
@@ -237,6 +342,79 @@ describe('TupikUI.setErrors and clearErrors', () => {
     expect(() => p.ui.clearErrors(p.form)).not.toThrow();
   });
 
+  it('clearErrors puts back the elements that were in the message, not only their text', () => {
+    const page = runPage(script, (h) => h('form', {}, h('input', { name: 'email' }), h('p', { 'data-error-for': 'email' }, h('b', {}, '!'), ' ', h('a', { href: '/h' }, 'help'))));
+    const slot = page.$('p');
+    const before = [...slot.childNodes];
+    page.window.TupikUI.setErrors(page.$('form'), { email: 'A' });
+    page.window.TupikUI.setErrors(page.$('form'), { email: 'B' });
+    expect(slot.childNodes).toEqual(['B']);
+    page.window.TupikUI.clearErrors(page.$('form'));
+    expect(slot.childNodes.length).toBe(3);
+    slot.childNodes.forEach((node, i) => expect(node).toBe(before[i]));
+    expect(slot.children.every((el) => el.parentElement === slot)).toBe(true);
+    // The id made for the link leaves too; one written by the author stays (see the hint above).
+    expect(slot.hasAttribute('id')).toBe(false);
+  });
+
+  it('does not repeat an id already in aria-describedby', () => {
+    const page = runPage(script, (h) => h('form', {}, h('input', { name: 'email', 'aria-describedby': 'hint email-error' }), h('p', { id: 'email-error', 'data-error-for': 'email' })));
+    page.window.TupikUI.setErrors(page.$('form'), { email: 'A' });
+    expect(page.$('input').getAttribute('aria-describedby')).toBe('hint email-error');
+    page.window.TupikUI.clearErrors(page.$('form'));
+    expect(page.$('input').getAttribute('aria-describedby')).toBe('hint email-error');
+    expect(page.$('p').id).toBe('email-error');
+  });
+
+  it('skips a hidden input with the same name and finds a control outside linked by form="id"', () => {
+    const page = runPage(script, (h) => [
+      h('form', { id: 'f' }, h('input', { type: 'hidden', name: 'terms', id: 'h' }), h('input', { type: 'checkbox', name: 'terms', id: 'terms' })),
+      h('input', { name: 'coupon', id: 'coupon', form: 'f' }),
+      h('input', { name: 'coupon', id: 'stranger' }),
+    ]);
+    page.window.TupikUI.setErrors(page.$('form'), { terms: 'Accept the terms', coupon: 'Expired' });
+    expect(page.$$('[aria-invalid]').map((el) => el.id)).toEqual(['terms', 'coupon']);
+    expect(focused(page)).toBe('terms');
+    page.window.TupikUI.clearErrors(page.$('form'));
+    expect(page.$$('[aria-invalid], [data-field-error]')).toEqual([]);
+  });
+
+  it('a name with no field still fills its [data-error-for]', () => {
+    const page = runPage(script, (h) => h('form', {}, h('p', { 'data-error-for': 'plan' })));
+    page.window.TupikUI.setErrors(page.$('form'), { plan: 'The plan has ended' });
+    expect(page.$('p').textContent).toBe('The plan has ended');
+    page.window.TupikUI.clearErrors(page.$('form'));
+    expect(page.$('p').textContent).toBe('');
+  });
+
+  it.each([
+    ['an object', { name: ['Too short', 'Only letters'], email: 'A' }],
+    ['a Map', new Map([['name', ['Too short', 'Only letters']], ['email', 'A']])],
+    ['pairs', [['name', ['Too short', 'Only letters']], ['email', 'A']]],
+  ])('takes %s, with one message or a list per field', (_name, errors) => {
+    const p = formPage();
+    p.ui.setErrors(p.form, errors);
+    expect(p.$('[data-field-error]').textContent).toBe('Too short Only letters');
+    expect(p.$('[data-error-for="email"]').textContent).toBe('A');
+  });
+
+  it('two pairs of the same name leave nothing behind', () => {
+    const p = formPage();
+    p.ui.setErrors(p.form, [['email', 'A'], ['email', 'B']]);
+    p.ui.clearErrors(p.form);
+    expect(p.$('[data-error-for="email"]').textContent).toBe('');
+    expect(p.$('[id="email"]').getAttribute('aria-describedby')).toBe('hint');
+    expect(p.$('[id="email"]').hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it.each([['undefined', undefined], ['null', null], ['no message in it', { name: undefined, email: null }], ['empty lists', { name: [], email: '' }]])('with %s, clears the errors and does not throw', (_name, errors) => {
+    const p = formPage(true);
+    p.ui.setErrors(p.form, { name: 'A' });
+    p.ui.setErrors(p.form, errors);
+    expect(p.$$('[aria-invalid], [data-field-error]')).toEqual([]);
+    expect(p.$('[data-error-summary]').hidden).toBe(true);
+  });
+
   it('a new call replaces the errors, and an empty one clears them', () => {
     const p = formPage();
     p.ui.setErrors(p.form, { email: 'A', name: 'B' });
@@ -258,10 +436,9 @@ describe('TupikUI.setErrors and clearErrors', () => {
     expect(p.$('img')).toBeNull();
   });
 
-  it.each([['with CSS.escape', true], ['without it', false]])('finds a field whose name needs escaping, %s', (_name, native) => {
+  it('finds a field whose name has quotes, brackets and backslashes', () => {
     const name = '<script>"a\\b"</script>';
     const page = runPage(script, (h) => h('form', {}, h('input', { id: 'odd', name })));
-    if (native) page.window.CSS = { escape: (text) => text.replace(/[^\w-]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `) };
     page.window.TupikUI.setErrors(page.$('form'), { [name]: name });
     expect(focused(page)).toBe('odd');
     expect(page.$('[data-field-error]').textContent).toBe(name);
