@@ -1,5 +1,12 @@
 # create-tupik
 
+## 1.22.2
+
+### Patch Changes
+
+- 2746220: The README of `--template mobile` explains what happens when the answer of a session refresh is lost, and what to weigh before accepting
+  the replaced token for longer.
+
 ## 1.22.1
 
 ### Patch Changes

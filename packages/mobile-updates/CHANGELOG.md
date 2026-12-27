@@ -1,5 +1,30 @@
 # @tupik/mobile-updates
 
+## 0.1.1
+
+### Patch Changes
+
+- 2746220: `tupik-updates` refuses an option that belongs to another command, with the exit code 2 and without changing anything. Before,
+  `publish --percentage 10` published to every device: the option of `publish` is `--rollout`.
+  
+  `rollout` takes `--release` and `--from`, and refuses when that one is not the current update. `setRollout` of `createPublisher` takes
+  the same two as options.
+- 2746220: - `maxAssets` over 2000 is refused when the server is created: the apps refuse an update with more assets, so such a release reached
+    nobody.
+  - The publisher and the S3 store no longer wait forever for an answer: `timeoutMs` in `createPublisher` (2 minutes, and 10 for the
+    upload of a file) and in `createS3AssetStore` (1 minute).
+  - A failure to get the token, such as a 5xx of the issuer of `--oidc`, is tried again like a failed request.
+- 2746220: A GitHub Actions run gets the grant of every `trust` rule that matches it, not only of the first. A repository with two apps can now
+  have a rule for each. With several authenticators in `auth`, a caller has the grants of all of them. One grant still has to cover the
+  app, the channel and the scope by itself.
+  
+  An `Authenticator` may answer a list of grants, and the one of `createGitHubOidcAuth` always does: code of yours that calls it
+  directly has to read a list.
+- Updated dependencies [2746220]
+  - @tupik/mobile@0.2.1
+  - @tupik/core@1.22.2
+  - @tupik/schema@1.22.2
+
 ## 0.1.0
 
 ### Minor Changes
