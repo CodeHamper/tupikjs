@@ -478,8 +478,10 @@ export async function buildScript() {
  * The licence comment is kept.
  */
 export async function minifyScript(source) {
-  const { code } = await transform(source, { minify: true, legalComments: 'inline' });
-  return code;
+  // Each function on its own: the most used names of each one get the shortest letters, which compresses better.
+  const parts = source.split(/^(?=\(\(\) => \{$)/m);
+  const minified = await Promise.all(parts.map((part) => transform(part, { minify: true, legalComments: 'inline' })));
+  return minified.map(({ code }) => code).join('');
 }
 
 async function build() {

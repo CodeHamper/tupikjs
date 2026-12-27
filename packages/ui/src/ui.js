@@ -1,5 +1,7 @@
 // @ts-check
-/*! Tupik UI: comportamentos opcionais (abas, modal, menus, tema, dispensar, copiar, campo de escrita). Entradas e movimento vivem no @tupik/ui-motion (data-motion). Sem dependências. */
+/*! Tupik UI: comportamentos opcionais | MIT */
+// Abas, modal, menus, tema, dispensar, copiar e campo de escrita. Entradas e movimento vivem no
+// @tupik/ui-motion (data-motion). Sem dependências.
 (() => {
   const doc = document;
   const root = doc.documentElement;
@@ -23,6 +25,11 @@
     }
   };
 
+  let idSeq = 0;
+  /** O id do elemento; sem um, cria. */
+  /** @param {Element} el */
+  const idOf = (el) => (el.id ||= `tk-ui-${++idSeq}`);
+
   // Tema: <button data-theme-toggle> alterna claro/escuro e lembra a escolha.
   const KEY = 'tupik-theme';
   const saved = load(KEY);
@@ -41,8 +48,7 @@
   const selectTab = (tab, focus) => {
     const list = tab.closest('[role="tablist"]');
     if (!list) return;
-    for (const t of list.querySelectorAll('[role="tab"]')) {
-      if (!(t instanceof HTMLElement)) continue;
+    for (const t of /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[role="tab"]'))) {
       const on = t === tab;
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
@@ -94,17 +100,19 @@
     menuButtonOf(container)?.setAttribute('aria-expanded', String(open));
     const panel = menuPanelOf(container);
     if (panel) panel.hidden = !open;
-    if (open) {
-      for (const other of doc.querySelectorAll('[data-menu]')) {
-        if (
-          other instanceof HTMLElement &&
-          other !== container &&
-          menuButtonOf(other)?.getAttribute('aria-expanded') === 'true'
-        ) {
-          setMenuOpen(other, false);
-        }
+    if (open) closeMenus(doc, container);
+  };
+  /** Fecha os menus abertos dentro de `scope`, menos `except`; diz se fechou algum. */
+  /** @param {ParentNode} scope @param {Element | null} [except] */
+  const closeMenus = (scope, except) => {
+    let closed = false;
+    for (const box of scope.querySelectorAll('[data-menu]')) {
+      if (box instanceof HTMLElement && box !== except && menuButtonOf(box)?.getAttribute('aria-expanded') === 'true') {
+        setMenuOpen(box, false);
+        closed = true;
       }
     }
+    return closed;
   };
   /** @param {HTMLElement} container @param {number} index */
   const focusMenuItem = (container, index) => {
@@ -138,16 +146,8 @@
     if (panel) {
       // Desabilitados também entram no roving: <button>/<a> são focáveis por
       // padrão, então só o filtro de navegação os deixaria tabbable com tabindex 0.
-      /** @type {boolean} */
-      let firstEnabledPending = true;
-      for (const item of /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="menuitem"]')])) {
-        if (!(item instanceof HTMLElement)) continue;
-        const disabled = item.getAttribute('aria-disabled') === 'true';
-        /** @type {boolean} */
-        const on = !disabled && firstEnabledPending;
-        firstEnabledPending = firstEnabledPending && disabled;
-        item.tabIndex = on ? 0 : -1;
-      }
+      const first = menuItemsOf(panel)[0];
+      for (const item of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll('[role="menuitem"]'))) item.tabIndex = item === first ? 0 : -1;
     }
   };
   for (const container of doc.querySelectorAll('[data-menu]')) initMenu(container);
@@ -155,7 +155,6 @@
   // Combobox: [data-combobox] com input[role="combobox"] e [role="listbox"].
   // O foco fica no input; a opção ativa vai para aria-activedescendant.
   // Sem JS a lista fica visível; ao carregar, o ui.js a fecha.
-  let comboboxOptionSeq = 0;
   /** @param {Element} container @returns {HTMLElement | null} */
   const comboInputOf = (container) => {
     const input = container.querySelector('input[role="combobox"]');
@@ -172,6 +171,10 @@
       (option) =>
         option instanceof HTMLElement && !option.hidden && option.getAttribute('aria-disabled') !== 'true',
     );
+  /** @param {HTMLElement[]} options @param {HTMLElement | undefined} active */
+  const markOption = (options, active) => {
+    for (const option of options) option.setAttribute('aria-selected', String(option === active));
+  };
   /** @param {HTMLElement} container @param {boolean} open */
   const setComboOpen = (container, open) => {
     const input = comboInputOf(container);
@@ -179,16 +182,13 @@
     const panel = comboPanelOf(container);
     if (panel) panel.hidden = !open;
     if (!open) input?.removeAttribute('aria-activedescendant');
-    if (open) {
-      for (const other of doc.querySelectorAll('[data-combobox]')) {
-        if (
-          other instanceof HTMLElement &&
-          other !== container &&
-          comboInputOf(other)?.getAttribute('aria-expanded') === 'true'
-        ) {
-          setComboOpen(other, false);
-        }
-      }
+    if (open) closeCombos(doc, container);
+  };
+  /** Fecha os combobox abertos dentro de `scope`, menos `except`. */
+  /** @param {ParentNode} scope @param {Element | null} [except] */
+  const closeCombos = (scope, except) => {
+    for (const box of scope.querySelectorAll('[data-combobox]')) {
+      if (box instanceof HTMLElement && box !== except && comboInputOf(box)?.getAttribute('aria-expanded') === 'true') setComboOpen(box, false);
     }
   };
   /** @param {HTMLElement} container @returns {number} */
@@ -205,18 +205,10 @@
     const options = comboOptionsOf(panel);
     if (!options.length) return;
     const i = ((index % options.length) + options.length) % options.length;
-    options.forEach((option, idx) => {
-      option.setAttribute('aria-selected', String(idx === i));
-    });
     const active = options[i];
+    markOption(options, active);
     if (!active) return;
-    let id = active.getAttribute('id');
-    if (!id) {
-      comboboxOptionSeq += 1;
-      id = `tk-combobox-option-${comboboxOptionSeq}`;
-      active.setAttribute('id', id);
-    }
-    input.setAttribute('aria-activedescendant', id);
+    input.setAttribute('aria-activedescendant', idOf(active));
     // O foco não sai do input, então o navegador não rola a lista sozinho.
     active.scrollIntoView?.({ block: 'nearest' });
   };
@@ -228,16 +220,10 @@
     if (input && input.value !== value) {
       input.value = value;
       // Avisa formulários e frameworks, como faria a digitação.
-      if (typeof Event === 'function') {
-        for (const type of ['input', 'change']) input.dispatchEvent?.(new Event(type, { bubbles: true }));
-      }
+      for (const type of ['input', 'change']) input.dispatchEvent?.(new Event(type, { bubbles: true }));
     }
     const panel = comboPanelOf(container);
-    if (panel) {
-      for (const o of comboOptionsOf(panel)) {
-        o.setAttribute('aria-selected', String(o === option));
-      }
-    }
+    if (panel) markOption(comboOptionsOf(panel), option);
     setComboOpen(container, false);
   };
   /** @param {Element} container */
@@ -249,18 +235,17 @@
     const authoredOpen = input?.getAttribute('aria-expanded') === 'true' && panel !== null;
     if (panel) panel.hidden = !authoredOpen;
     input?.setAttribute('aria-expanded', String(authoredOpen));
-    if (panel) {
-      /** @type {boolean} */
-      let sawSelected = false;
-      for (const option of comboOptionsOf(panel)) {
-        /** @type {boolean} */
-        const selected = option.getAttribute('aria-selected') === 'true' && !sawSelected;
-        sawSelected = sawSelected || selected;
-        option.setAttribute('aria-selected', String(selected));
-      }
-    }
+    const options = panel ? comboOptionsOf(panel) : [];
+    markOption(options, options.find((option) => option.getAttribute('aria-selected') === 'true'));
   };
   for (const container of doc.querySelectorAll('[data-combobox]')) initCombo(container);
+  /** @param {Element} t */
+  const lazyInit = (t) => {
+    const menu = t.closest('[data-menu]');
+    if (menu) initMenu(menu);
+    const combo = t.closest('[data-combobox]');
+    if (combo) initCombo(combo);
+  };
   // Tab para outro campo: o foco saiu do combobox, a lista fecha.
   doc.addEventListener('focusout', (e) => {
     const box = e.target instanceof Element ? e.target.closest('[data-combobox]') : null;
@@ -303,25 +288,17 @@
     const detail = event.detail;
     if (!detail || typeof detail.message !== 'string' || !detail.message.trim()) return;
     const host = doc.body ?? root;
-    if (typeof doc.createElement !== 'function' || typeof host.appendChild !== 'function') return;
     const tones = /** @type {readonly string[]} */ (['success', 'danger', 'warning', 'info', 'neutral']);
     const tone =
       typeof detail.tone === 'string' && tones.includes(detail.tone) ? detail.tone : 'neutral';
-    const found = doc.querySelector('[data-toast-region]') ?? doc.querySelector('.toast-region');
+    const found = doc.querySelector('[data-toast-region], .toast-region');
     let region = found instanceof HTMLElement ? found : null;
-    let fresh = false;
-    if (region) {
-      if (region.getAttribute('aria-live') === null) region.setAttribute('aria-live', 'polite');
-      region.setAttribute('data-toast-region', '');
-      region.classList.add('toast-region');
-    } else {
-      region = doc.createElement('div');
-      region.classList.add('toast-region');
-      region.setAttribute('data-toast-region', '');
-      region.setAttribute('aria-live', 'polite');
-      host.appendChild(region);
-      fresh = true;
-    }
+    const fresh = !region;
+    region ??= doc.createElement('div');
+    region.classList.add('toast-region');
+    region.setAttribute('data-toast-region', '');
+    if (region.getAttribute('aria-live') === null) region.setAttribute('aria-live', 'polite');
+    if (fresh) host.appendChild(region);
     const toast = doc.createElement('div');
     // Sem role="status": a região já é aria-live e os dois juntos repetem o anúncio.
     toast.classList.add('toast', `toast-${tone}`);
@@ -333,8 +310,7 @@
     close.classList.add('close');
     close.setAttribute('type', 'button');
     close.setAttribute('data-dismiss', '');
-    const lang = (root.getAttribute?.('lang') ?? '').toLowerCase();
-    close.setAttribute('aria-label', lang.startsWith('en') ? 'Close notification' : 'Fechar notificação');
+    close.setAttribute('aria-label', english() ? 'Close notification' : 'Fechar notificação');
     close.textContent = '×';
     toast.appendChild(body);
     toast.appendChild(close);
@@ -357,7 +333,7 @@
   const sortNumber = (text) => {
     const cleaned = text.trim().replace(/\s+/g, '');
     // Em inglês a vírgula separa milhar e o ponto, decimal.
-    if (sortLocale().toLowerCase().startsWith('en')) return Number(cleaned.replace(/,/g, ''));
+    if (english()) return Number(cleaned.replace(/,/g, ''));
     if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
       return Number(cleaned.replace(/\./g, '').replace(',', '.'));
     }
@@ -400,7 +376,7 @@
     }
   };
 
-  const english = () => (root.getAttribute?.('lang') ?? '').toLowerCase().startsWith('en');
+  const english = () => sortLocale().toLowerCase().startsWith('en');
 
   // Aviso para leitores de tela: uma região role="status" escondida, criada no primeiro uso.
   /** @type {HTMLElement | null} */
@@ -408,7 +384,6 @@
   /** @param {string} message */
   const announce = (message) => {
     const host = doc.body ?? root;
-    if (typeof doc.createElement !== 'function' || typeof host.appendChild !== 'function') return;
     let fresh = false;
     if (!statusRegion) {
       statusRegion = doc.createElement('div');
@@ -496,7 +471,7 @@
 
   // Campo de escrita: o textarea de [data-composer] cresce com o texto. Onde o CSS já faz isso
   // (field-sizing: content), o script não mexe na altura.
-  const fieldSizing = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+  const fieldSizing = typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content');
   /** @param {Element} t @returns {HTMLElement | null} */
   const composerOf = (t) => {
     const box = t.tagName === 'TEXTAREA' ? t.closest('[data-composer]') : null;
@@ -522,6 +497,64 @@
   doc.addEventListener('pointerout', restoreTooltip);
   doc.addEventListener('focusout', restoreTooltip);
 
+  // Foco nos modais: ao abrir, vai para um ponto útil de dentro; ao fechar, volta a quem abriu. Prender o Tab é do <dialog>.
+  /** @typedef {HTMLElement | null | undefined} Focusable */
+  /** Foca o primeiro elemento que aceitar: escondido, desabilitado ou inerte não recebe foco e passa a vez. */
+  /** @param {Iterable<Focusable>} els */
+  const focusFirst = (els) => {
+    for (const el of els) {
+      el?.focus();
+      if (el && doc.activeElement === el) return;
+    }
+  };
+  /**
+   * Para onde o foco volta em cada modal aberto, por ordem: quem abriu; o botão do menu, se quem abriu era um item dele
+   * (o menu já fechou); e, se quem abriu estava em outro modal que fechou, a volta daquele.
+   * @type {WeakMap<EventTarget, Focusable[]>}
+   */
+  const openers = new WeakMap();
+  /** @param {HTMLElement} dialog @param {Focusable} opener */
+  const enterModal = (dialog, opener) => {
+    const menuButton = /** @type {Focusable} */ (opener?.closest('[data-menu], details')?.querySelector('[data-menu-button], summary'));
+    openers.set(dialog, [opener, menuButton, ...(openers.get(opener?.closest('dialog') ?? doc) ?? [])]);
+    // O nome vem do título e a descrição do texto de apoio, sem trocar o que o autor escreveu.
+    const title = dialog.querySelector('.modal-title');
+    if (title && !dialog.hasAttribute('aria-label') && !dialog.hasAttribute('aria-labelledby')) dialog.setAttribute('aria-labelledby', idOf(title));
+    const description = dialog.querySelector('.modal-description');
+    if (description && !dialog.hasAttribute('aria-describedby')) dialog.setAttribute('aria-describedby', idOf(description));
+    /** @param {string} selector */
+    const all = (selector) => /** @type {HTMLElement[]} */ ([...dialog.querySelectorAll(selector)]);
+    /** @param {Element} el */
+    const isX = (el) => el.matches('.close') || /^(close|fechar)\b/i.test(el.getAttribute('aria-label') ?? '');
+    const closers = all('[data-close]').filter((el) => !el.matches('.btn-danger, [data-confirm], [data-danger]'));
+    // Confirmação destrutiva: o foco começa em Cancelar (ou no fechar), nunca no botão que apaga.
+    const rest = dialog.matches('[data-confirm]') || dialog.querySelector('[data-confirm], [data-danger]')
+      ? [...closers.filter((el) => !isX(el)), ...closers]
+      : all('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]').filter(
+          (el) => !el.matches('[data-close], [tabindex="-1"]') && !isX(el),
+        );
+    if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
+    focusFirst([...all('[data-autofocus], [autofocus]'), ...rest, dialog]);
+  };
+  // showModal() chamado pelo app: o navegador põe o foco dentro do modal na hora, e este ouvinte o corrige antes
+  // de a chamada voltar. Um focus() do app logo depois continua valendo.
+  doc.addEventListener('focusin', (e) => {
+    const dialog = e.target instanceof Element ? e.target.closest('dialog.modal:modal') : null;
+    if (dialog instanceof HTMLElement && !openers.has(dialog)) enterModal(dialog, /** @type {Focusable} */ (e.relatedTarget));
+  });
+  // Todo fechamento (Esc, fundo, data-close, close()) passa por aqui. O evento não sobe: só chega na captura.
+  doc.addEventListener('close', (e) => {
+    const dialog = e.target;
+    if (!(dialog instanceof HTMLDialogElement) || dialog.open) return;
+    const back = openers.get(dialog);
+    openers.delete(dialog);
+    closeMenus(dialog);
+    closeCombos(dialog);
+    // O foco já está em outro lugar (outro modal, um campo que o app focou): fica lá.
+    const active = doc.activeElement;
+    if (!active || active === doc.body || dialog.contains(active)) focusFirst(back ?? []);
+  }, true);
+
   /** O ponto caiu no fundo escuro de um modal, e não na caixa dele. */
   /** @param {EventTarget | null} target @param {MouseEvent} e @returns {target is HTMLDialogElement} */
   const onBackdrop = (target, e) => {
@@ -543,10 +576,7 @@
     if (copier instanceof HTMLElement) copyFrom(copier);
 
     // Primeira interação com contêiner inserido depois do carregamento: normaliza antes de agir.
-    const lazyMenu = t.closest('[data-menu]');
-    if (lazyMenu) initMenu(lazyMenu);
-    const lazyCombo = t.closest('[data-combobox]');
-    if (lazyCombo) initCombo(lazyCombo);
+    lazyInit(t);
 
     const tab = t.closest('[role="tab"]');
     if (tab instanceof HTMLElement) selectTab(tab, false);
@@ -557,7 +587,11 @@
     if (target instanceof HTMLDialogElement) {
       // Num link, o href é o caminho de quem não tem JavaScript.
       if (opener?.closest('a')) e.preventDefault();
-      if (!target.open) target.showModal();
+      if (!target.open) {
+        target.showModal();
+        // O clique não foca o botão em todo navegador: quem abriu é o próprio [data-open].
+        if (target.classList?.contains('modal')) enterModal(target, /** @type {Focusable} */ (opener));
+      }
     }
 
     const closer = t.closest('[data-close]');
@@ -585,17 +619,11 @@
       setMenuOpen(itemBox, false);
       menuButtonOf(itemBox)?.focus();
     }
-    if (!t.closest('[data-menu]')) {
-      for (const box of doc.querySelectorAll('[data-menu]')) {
-        if (box instanceof HTMLElement && menuButtonOf(box)?.getAttribute('aria-expanded') === 'true') {
-          setMenuOpen(box, false);
-        }
-      }
-    }
+    if (!t.closest('[data-menu]')) closeMenus(doc);
 
     const comboOption = t.closest('[role="option"]');
     const comboInput = t.closest('input[role="combobox"]');
-    const comboBox = comboOption?.closest('[data-combobox]') ?? comboInput?.closest('[data-combobox]');
+    const comboBox = (comboOption ?? comboInput)?.closest('[data-combobox]');
     if (comboBox instanceof HTMLElement) {
       if (comboOption instanceof HTMLElement && comboPanelOf(comboBox)?.contains(comboOption)) {
         selectComboOption(comboBox, comboOption);
@@ -604,13 +632,7 @@
         setComboOpen(comboBox, true);
       }
     }
-    if (!t.closest('[data-combobox]')) {
-      for (const box of doc.querySelectorAll('[data-combobox]')) {
-        if (box instanceof HTMLElement && comboInputOf(box)?.getAttribute('aria-expanded') === 'true') {
-          setComboOpen(box, false);
-        }
-      }
-    }
+    if (!t.closest('[data-combobox]')) closeCombos(doc);
 
     const sortBtn = t.closest('[data-sort]');
     const sortTh = sortBtn?.closest('th[data-sortable]');
@@ -657,52 +679,30 @@
     if (t) {
       const tab = t.closest('[role="tab"]');
       if (tab) moveTab(e, tab);
-      const lazyMenu = t.closest('[data-menu]');
-      if (lazyMenu) initMenu(lazyMenu);
-      const lazyCombo = t.closest('[data-combobox]');
-      if (lazyCombo) initCombo(lazyCombo);
+      lazyInit(t);
       const menuBtn = t.closest('[data-menu-button]');
       const menuItem = t.closest('[role="menuitem"]');
-      const menuBox = menuItem?.closest('[data-menu]') ?? menuBtn?.closest('[data-menu]');
-      if (menuBox instanceof HTMLElement && (menuBtn || menuItem)) {
+      const menuBox = (menuItem ?? menuBtn)?.closest('[data-menu]');
+      if (menuBox instanceof HTMLElement) {
         const panel = menuPanelOf(menuBox);
         const isOpen = menuButtonOf(menuBox)?.getAttribute('aria-expanded') === 'true';
-        if (menuBtn && !menuItem) {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setMenuOpen(menuBox, true);
-            focusMenuItem(menuBox, 0);
-            return;
-          }
-          if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setMenuOpen(menuBox, true);
-            const items = panel ? menuItemsOf(panel) : [];
-            focusMenuItem(menuBox, items.length - 1);
-            return;
-          }
-          if (e.key === 'Enter' && !isOpen) {
-            e.preventDefault();
-            setMenuOpen(menuBox, true);
-            focusMenuItem(menuBox, 0);
-            return;
-          }
-          if (e.key === 'Escape' && isOpen) {
-            e.preventDefault();
-            setMenuOpen(menuBox, false);
-            return;
-          }
+        if (!menuItem && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Enter' && !isOpen))) {
+          e.preventDefault();
+          setMenuOpen(menuBox, true);
+          // -1 é o último item: a contagem dá a volta.
+          focusMenuItem(menuBox, e.key === 'ArrowUp' ? -1 : 0);
+          return;
+        }
+        // Escape/Tab valem a partir de qualquer item do menu aberto — inclusive
+        // um desabilitado que tenha recebido foco programático (índice -1 na
+        // lista filtrável), senão o Escape escaparia para o handler de <details>.
+        if (e.key === 'Escape' && isOpen) {
+          e.preventDefault();
+          setMenuOpen(menuBox, false);
+          menuButtonOf(menuBox)?.focus();
+          return;
         }
         if (menuItem instanceof HTMLElement && panel && isOpen) {
-          // Escape/Tab valem a partir de qualquer item do menu aberto — inclusive
-          // um desabilitado que tenha recebido foco programático (índice -1 na
-          // lista filtrável), senão o Escape escaparia para o handler de <details>.
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            setMenuOpen(menuBox, false);
-            menuButtonOf(menuBox)?.focus();
-            return;
-          }
           if (e.key === 'Tab') {
             setMenuOpen(menuBox, false);
             return;
@@ -735,20 +735,15 @@
 
       const comboInput = t.closest('input[role="combobox"]');
       const comboOption = t.closest('[role="option"]');
-      const comboBox = comboOption?.closest('[data-combobox]') ?? comboInput?.closest('[data-combobox]');
-      if (comboBox instanceof HTMLElement && (comboInput || comboOption)) {
+      const comboBox = (comboOption ?? comboInput)?.closest('[data-combobox]');
+      if (comboBox instanceof HTMLElement) {
         const panel = comboPanelOf(comboBox);
         const isOpen = comboInputOf(comboBox)?.getAttribute('aria-expanded') === 'true';
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           setComboOpen(comboBox, true);
           const current = comboActiveIndex(comboBox);
-          if (e.key === 'ArrowDown') {
-            activateComboOption(comboBox, current < 0 ? 0 : current + 1);
-          } else {
-            const panelOptions = panel ? comboOptionsOf(panel) : [];
-            activateComboOption(comboBox, current < 0 ? panelOptions.length - 1 : current - 1);
-          }
+          activateComboOption(comboBox, e.key === 'ArrowDown' ? current + 1 : Math.max(current, 0) - 1);
           return;
         }
         if (e.key === 'Enter' && isOpen) {
@@ -774,8 +769,11 @@
       }
     }
     if (e.key !== 'Escape') return;
+    // Dentro de um modal, o Esc só mexe no que está nele: primeiro o menu aberto, depois (nativo) o próprio modal.
+    const modal = t?.closest('dialog');
+    if (modal && closeMenus(modal)) e.preventDefault();
     for (const d of doc.querySelectorAll('details.dropdown[open], details.navbar-mobile[open]')) {
-      if (!(d instanceof HTMLDetailsElement)) continue;
+      if (!(d instanceof HTMLDetailsElement) || (modal && !modal.contains(d))) continue;
       d.open = false;
       // Este Esc já fechou algo: não fecha também o modal em volta.
       e.preventDefault();
