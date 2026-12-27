@@ -1,3 +1,4 @@
+import { createHmac, hkdfSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { hashPassword, passwordFingerprint, shortHash } from '../index.js';
 
@@ -37,19 +38,29 @@ describe('shortHash', () => {
   });
 
   it('cuts HMAC-SHA-256 with a secret', async () => {
-    await expect(shortHash(IP, { secret: SECRET })).resolves.toBe('WmKnlB0T3xA_FVyl');
-    await expect(shortHash(IP, { secret: SECRET + '2' })).resolves.not.toBe('WmKnlB0T3xA_FVyl');
+    await expect(shortHash(IP, { secret: SECRET })).resolves.toBe('WRlNlZtoxcmNzQHq');
+    await expect(shortHash(IP, { secret: SECRET + '2' })).resolves.not.toBe('WRlNlZtoxcmNzQHq');
   });
 
   it.each([
     [8, 11],
     [32, 43],
   ])('%i bytes give the first %i characters of the whole digest', async (bytes, length) => {
-    const whole = 'WmKnlB0T3xA_FVylUTopQPR_ffPOzyyr9VlZ6zQ5Hz8';
+    const whole = 'WRlNlZtoxcmNzQHqUowr6urRlqKzSc_0PjgZr7J82Jw';
     const hash = await shortHash(IP, { secret: SECRET, bytes });
     expect(hash).toHaveLength(length);
     // The last character of a cut hash holds fewer bits, so it may differ.
     expect(whole.startsWith(hash.slice(0, -1))).toBe(true);
+  });
+
+  it.each([
+    ['the raw secret, as jwt without keyContext uses it', undefined],
+    ['the key of the same label in keyContext', 'tupik:hmac-key:v1:tupik:password:short-hash:v1'],
+  ])('is not the HMAC of the value with %s', async (_name, info) => {
+    const input = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9';
+    const key = info === undefined ? SECRET : new Uint8Array(hkdfSync('sha256', SECRET, '', info, 32));
+    const signature = createHmac('sha256', key).update(input).digest('base64url');
+    await expect(shortHash(input, { secret: SECRET, bytes: 32 })).resolves.not.toBe(signature);
   });
 
   it('is deterministic, hashes the value as given and takes any text', async () => {

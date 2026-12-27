@@ -2,8 +2,9 @@ import { parsePhc } from './phc.js';
 
 export interface ShortHashOptions {
   /**
-   * HMAC-SHA-256 key, a string of at least 32 bytes (UTF-8). Without it, anyone who reads the hash can find a value from a
-   * small set (an IPv4 address, an e-mail from a list) by hashing the candidates.
+   * Secret the HMAC-SHA-256 key is derived from, a string of at least 32 bytes (UTF-8). Without it,
+   * anyone who reads the hash can find a value from a small set (an IPv4 address, an e-mail from a list) by hashing the
+   * candidates.
    */
   secret?: string;
   /** Bytes kept from the digest, 8 to 32. Default 12 (16 characters). */
@@ -14,6 +15,8 @@ const DEFAULT_SHORT_HASH_BYTES = 12;
 const MIN_SHORT_HASH_BYTES = 8;
 const MAX_SHORT_HASH_BYTES = 32;
 const MIN_SECRET_BYTES = 32;
+/** Versioned HKDF `info`, outside the `tupik:hmac-key:v1:` prefix of `@tupik/middleware`: no `keyContext` gives this key. */
+const SHORT_HASH_INFO = 'tupik:password:short-hash:v1';
 const encoder = new TextEncoder();
 
 function base64Url(bytes: Uint8Array): string {
@@ -35,10 +38,24 @@ export async function passwordFingerprint(phc: string): Promise<string> {
 }
 
 /**
+ * HKDF-SHA-256 (RFC 5869) with an empty salt. With the raw secret as the key, `shortHash(value, { bytes: 32 })` of a value
+ * the client chose would be a valid HS256 signature for a JWT signed with the same secret.
+ */
+async function shortHashKey(secret: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+  const info = encoder.encode(SHORT_HASH_INFO);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info }, base, 256);
+  return crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+}
+
+/**
  * Short base64url hash of a value (IP, e-mail, slug), to key a rate limit or a log line without writing the value
  * itself: HMAC-SHA-256 with `secret`, plain SHA-256 without it, cut to `bytes`. Only `secret` gives privacy: a value from
  * a small set is found by dictionary in a plain hash. The value is hashed as given: trim and lowercase an e-mail first.
  * Not for passwords: use `hashPassword`.
+ *
+ * The HMAC key is derived from `secret` for this function alone, so a hash is never a valid signature of a JWT or CSRF
+ * token made with the same secret.
  *
  * Throws `TypeError` when `value` is not a string or `secret` is under 32 bytes, `RangeError` when `bytes` is not an
  * integer from 8 to 32.
@@ -58,8 +75,7 @@ export async function shortHash(value: string, options: ShortHashOptions = {}): 
     if (keyBytes.length < MIN_SECRET_BYTES) {
       throw new TypeError(`@tupik/password: shortHash secret must be a string of at least ${MIN_SECRET_BYTES} bytes (UTF-8)`);
     }
-    const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    digest = await crypto.subtle.sign('HMAC', key, data);
+    digest = await crypto.subtle.sign('HMAC', await shortHashKey(keyBytes), data);
   }
   return base64Url(new Uint8Array(digest, 0, bytes));
 }

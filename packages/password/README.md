@@ -51,7 +51,7 @@ Workers forbid compiling WebAssembly from bytes at runtime, so there the module 
 | `argon2idRaw(input)` | Raw RFC 9106 Argon2id tag (password, salt, secret, associated data) for test vectors or KDF use |
 | `parsePhc(phc)` | Decodes an Argon2id v1.3 PHC string, `undefined` if malformed |
 | `passwordFingerprint(phc)` | SHA-256 of the stored PHC string, base64url (43 characters); throws `TypeError` for a malformed PHC string |
-| `shortHash(value, { secret?, bytes? })` | Short base64url hash of a value (12 bytes, 16 characters by default; `bytes` from 8 to 32); HMAC-SHA-256 with `secret` (32 bytes or more), SHA-256 without it |
+| `shortHash(value, { secret?, bytes? })` | Short base64url hash of a value (12 bytes, 16 characters by default; `bytes` from 8 to 32); HMAC-SHA-256 with a key derived from `secret` (32 bytes or more), SHA-256 without it |
 
 Options: `profile`, `memoryCost` (KiB), `timeCost`, `parallelism`, `hashLength` (32), `saltLength` (16),
 `secret` (pepper, Argon2 `K` input; keep it outside the database), `maxPasswordBytes` (1024; longer passwords
@@ -96,8 +96,10 @@ const key = `login:${await shortHash(email.trim().toLowerCase(), { secret: env.R
 ```
 
 **The secret is what gives privacy.** Without it, whoever reads the store hashes every IPv4 address, or a list of e-mails,
-and finds the value. Use a secret of its own, 32 bytes or more; a shorter one throws. The value is hashed as given, so
-normalize it first. `shortHash` is not for passwords.
+and finds the value. It takes 32 bytes or more; a shorter one throws. Prefer a secret of its own, so you can change it
+alone. If it has to be the one of your JWTs or CSRF tokens, the uses stay apart: the HMAC key is derived from the secret
+(HKDF-SHA-256, a label of this function), so a hash is never a valid signature of a token. The value is hashed as given,
+so normalize it first. `shortHash` is not for passwords.
 
 ## Cost and the Workers CPU limit
 
