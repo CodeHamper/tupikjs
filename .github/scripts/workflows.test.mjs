@@ -95,10 +95,19 @@ with:
   sarif_file: \${{ runner.temp }}/codeql
   category: /language:javascript-typescript`;
 
+/** Oldest Node.js major for the step that runs the gate: the one in `engines` of the root package.json. */
+const MIN_GATE_NODE = 22;
+
+/** The major of the `node-version` of a setup-node step. NaN without a number: an alias or an expression can give any version. */
+function nodeMajor(setupNode) {
+  const version = /^ {2}node-version: (['"]?)(\d+)(?:\.(?:\d+|x)){0,2}\1$/m.exec(setupNode);
+  return Number(version?.[2] ?? Number.NaN);
+}
+
 /**
  * Compares the parts of codeql.yml that decide what is analyzed, whether the gate runs and what it reads with the text above.
  * The keys of the workflow and of the job are complete lists, so an `if:`, `defaults:` or `continue-on-error:` is refused at any
- * level. Free to change: comments, the `name:` of an action, action versions, the Node version, the timeout.
+ * level. Free to change: comments, the `name:` of an action, action versions, a Node.js major from MIN_GATE_NODE on, the timeout.
  */
 function assertCodeqlGate(text) {
   const lines = settings(text);
@@ -118,6 +127,7 @@ function assertCodeqlGate(text) {
   const [checkout, setupNode, init, analyze, gate, upload] = steps.map(({ inputs }) => inputs);
   assert.equal(checkout, CODEQL_CHECKOUT.trim(), 'the checkout, of the commit that started the run');
   assert.deepEqual(keysOf(setupNode.split('\n')), ['with']);
+  assert.ok(nodeMajor(setupNode) >= MIN_GATE_NODE, `Node.js ${MIN_GATE_NODE} or later for the gate`);
   assert.equal(init, CODEQL_INIT.trim(), 'the language and the config');
   assert.equal(analyze, CODEQL_ANALYZE.trim(), 'the analysis');
   assert.equal(gate, CODEQL_GATE.trim());
@@ -153,6 +163,10 @@ const CODEQL_DEFECTS = [
   ['another language', 'languages: javascript-typescript', 'languages: actions'],
   ['only one folder analyzed', '          build-mode: none\n', '          build-mode: none\n          source-root: docs\n'],
   ['a conditional Node.js setup', '          node-version: 22\n', "          node-version: 22\n        if: github.event_name == 'push'\n"],
+  ['Node.js 18', 'node-version: 22', 'node-version: 18'],
+  ['Node.js 20.10, without `import.meta.filename`', 'node-version: 22', "node-version: '20.10.0'"],
+  ['a Node.js alias', 'node-version: 22', 'node-version: lts/*'],
+  ['no Node.js version', '          node-version: 22\n', '          check-latest: true\n'],
   ['`continue-on-error` on the analysis', '        id: analyze\n', '        id: analyze\n        continue-on-error: true\n'],
   ['another branch in a multi-line list', '  pull_request:\n    branches: [main]\n', '  pull_request:\n    branches:\n      - main\n      - dev\n'],
   ['a condition on a named checkout', '      - uses: actions/checkout@', '      - name: Checkout\n        if: false\n        uses: actions/checkout@'],
@@ -186,6 +200,19 @@ describe('workflows', () => {
     const listed = codeql.replaceAll('    branches: [main]\n', '    branches:\n      - main\n');
     assert.notEqual(listed, codeql);
     assertCodeqlGate(listed);
+  });
+
+  it('codeql.yml may move to a newer Node.js', () => {
+    for (const version of ['24', "'22.12'", '"24.x"', '22.12.0']) {
+      const newer = codeql.replace('node-version: 22', () => `node-version: ${version}`);
+      assert.notEqual(newer, codeql);
+      assertCodeqlGate(newer);
+    }
+  });
+
+  it('the oldest Node.js of the gate is the one the repository supports', () => {
+    const { engines } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+    assert.equal(/^>=(\d+)\./.exec(engines.node)?.[1], String(MIN_GATE_NODE));
   });
 
   for (const [defect, from, to] of CODEQL_DEFECTS) {

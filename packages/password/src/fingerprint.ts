@@ -58,8 +58,8 @@ async function shortHashKey(secret: Uint8Array<ArrayBuffer>): Promise<CryptoKey>
  * The HMAC key is derived from `secret` for this function alone, so a hash is never a valid signature of a JWT or CSRF
  * token made with the same secret.
  *
- * Throws `TypeError` when `value` is not a string or `secret` is present and not a string of at least 32 bytes, `RangeError` when `bytes` is not an
- * integer from 8 to 32.
+ * Throws `TypeError` when `value` is not a string or `secret` is present and not a string of at least 32 bytes,
+ * `RangeError` when `bytes` is not an integer from 8 to 32.
  */
 export async function shortHash(value: string, options: ShortHashOptions = {}): Promise<string> {
   const { secret, bytes = DEFAULT_SHORT_HASH_BYTES } = options;
