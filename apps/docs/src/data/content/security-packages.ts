@@ -202,8 +202,8 @@ const passwordGuide: ContentGuide = {
     section(
       l('Rate-limit keys without the value', 'Chave de limite sem gravar o dado'),
       p(
-        '<code>shortHash(value, { secret, bytes })</code> turns an IP, an e-mail or a slug into a short base64url key: 12 bytes by default, 8 to 32. With <code>secret</code> (32 bytes or more) it is HMAC-SHA-256; without it, plain SHA-256. The HMAC key is derived from the secret for this function alone, so a hash is never a valid signature of a JWT or CSRF token made with the same secret.',
-        'O <code>shortHash(valor, { secret, bytes })</code> transforma um IP, um e-mail ou um slug numa chave curta em base64url: 12 bytes por padrão, de 8 a 32. Com <code>secret</code> (32 bytes ou mais) é HMAC-SHA-256; sem ele, SHA-256 puro. A chave HMAC é derivada do segredo só para esta função, então um hash nunca é assinatura válida de um JWT ou token CSRF feito com o mesmo segredo.',
+        '<code>shortHash(value, { secret, bytes })</code> turns an IP, an e-mail or a slug into a short base64url key: 12 bytes by default, 8 to 32. With <code>secret</code> (32 bytes or more) it is HMAC-SHA-256; without it, plain SHA-256. <code>secret: undefined</code>, as from a missing environment variable, throws. The HMAC key is derived from the secret for this function alone, so a hash is never a valid signature of a JWT or CSRF token made with the same secret.',
+        'O <code>shortHash(valor, { secret, bytes })</code> transforma um IP, um e-mail ou um slug numa chave curta em base64url: 12 bytes por padrão, de 8 a 32. Com <code>secret</code> (32 bytes ou mais) é HMAC-SHA-256; sem ele, SHA-256 puro. <code>secret: undefined</code>, como numa variável de ambiente ausente, lança erro. A chave HMAC é derivada do segredo só para esta função, então um hash nunca é assinatura válida de um JWT ou token CSRF feito com o mesmo segredo.',
       ),
       code(shortHashCode, 'login-limit.ts'),
       note(
