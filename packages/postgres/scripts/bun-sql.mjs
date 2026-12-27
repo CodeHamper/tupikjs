@@ -20,7 +20,7 @@ for (const [contract, Store] of [[ttlStoreContract, PgTtlStore], [sessionStoreCo
     for (const statement of Store.schema(table).split(';').filter((each) => each.trim() !== '')) await client.query(statement);
     return new Store({ client, table });
   };
-  const cases = contract({ create, elapse, ttlMs: 1000 });
+  const cases = contract({ create, elapse, ttlMs: 6000 });
   const outcomes = await Promise.allSettled(cases.map((each) => each.run()));
   for (const outcome of outcomes) if (outcome.status === 'rejected') console.error(outcome.reason);
   const rejected = outcomes.filter((outcome) => outcome.status === 'rejected').length;

@@ -136,10 +136,18 @@ describe.each(databases)('onceInTransaction on %s', (_name, open) => {
   });
 
   it('counts the TTL from the end of the work', async () => {
-    const { options } = await setup();
-    const slow = { ...options, ttlMs: 1_000 };
-    await db.transaction((tx) => onceInTransaction(tx, slow, () => new Promise((resolve) => setTimeout(resolve, 1_100))));
-    expect((await db.transaction((tx) => onceInTransaction(tx, slow, async () => undefined))).replayed).toBe(true);
+    const { options, table } = await setup();
+    const clock = async (tx: PgQueryable): Promise<string> => ((await tx.query('SELECT clock_timestamp()::text AS at')).rows[0] as { at: string }).at;
+    // Compared on the clock of the database, in the database: how long the test itself takes does not matter.
+    const { result: ended } = await db.transaction((tx) => onceInTransaction(tx, options, async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return clock(tx);
+    }));
+    const { rows } = await db.client.query(
+      `SELECT expires_at >= $1::timestamptz + interval '60 seconds' AS from_the_end, expires_at <= clock_timestamp() + interval '60 seconds' AS not_later FROM ${table}`,
+      [ended],
+    );
+    expect(rows).toEqual([{ from_the_end: true, not_later: true }]);
   });
 
   it('shares the table with PgTtlStore without sharing its keys', async () => {
