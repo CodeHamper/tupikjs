@@ -1,5 +1,13 @@
 # create-tupik
 
+## 1.23.1
+
+### Patch Changes
+
+- 04a5238: The four Pages starters handle the color theme the same way. They save the choice under `tupik-theme`, the key `@tupik/ui` uses, accept
+  `light`, `dark` and `auto`, and follow the system when nothing is saved. The dashboard used its own `theme` key and always started light.
+  The code is in `src/theme.ts` of the new project, with its tests in `test/theme.test.ts`.
+
 ## 1.23.0
 
 No changes in this release.
