@@ -624,6 +624,136 @@ const page: UiDocPage = {
     },
     fieldFeedbackSection,
     {
+      id: 'script-errors',
+      title: l('Errors from your script', 'Erros a partir do seu script'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            When the server answers 400 or 422, or your own check fails, call \`TupikUI.setErrors(form, errors)\` from \`ui.js\`. \`errors\` has the \`name\` of each field and its message, in one of these formats:
+
+            - an object: \`{ email: 'Use a work email' }\`;
+            - a \`Map\`, or an array of pairs: \`[['email', 'Use a work email']]\`.
+
+            A message is a text or an array of texts, joined with a space. An empty one, \`null\` or \`undefined\` is skipped, and \`errors\` itself may be \`null\` or \`undefined\`, which means no errors. Anything else, such as a list of objects, has to be converted first.
+
+            What it does:
+
+            - Each field gets \`aria-invalid="true"\`, and its message joins the \`aria-describedby\` it already had. The message goes into \`[data-error-for="<name>"]\`; without one, a \`<span data-field-error>\` is created after the control.
+            - With a \`[data-error-summary]\` in the form, every message is listed there too. It is shown if it was \`hidden\`, gets \`role="alert"\` and takes the focus. Without it, the focus goes to the first invalid field, in the order of \`errors\`.
+            - The field is the first control of the form with that \`name\` that is not \`type="hidden"\`. A control outside the form, linked by \`form="id"\`, counts too.
+            - A name with no field goes to the summary, and to its \`[data-error-for]\` if there is one. **With neither, the message is not shown anywhere**: keep a \`[data-error-summary]\` in every form whose server can refuse something that is not a field.
+            - Messages are written as text, never as HTML.
+
+            \`TupikUI.clearErrors(form)\` puts every attribute back as it was, and the elements and text that were inside each message. Each \`setErrors\` clears the errors before it, so an empty object clears them all.
+
+            **Nothing here runs on its own.** The script does not validate, send the form or read the answer: your code calls it. In a site made with \`@tupik/pages\`, \`enhanceForms()\` already marks the fields; do not use both on the same form.
+            `,
+            `
+            Quando o servidor responde 400 ou 422, ou a sua própria conferência falha, chame \`TupikUI.setErrors(form, errors)\`, do \`ui.js\`. \`errors\` traz o \`name\` de cada campo e a mensagem dele, num destes formatos:
+
+            - um objeto: \`{ email: 'Use um e-mail de trabalho' }\`;
+            - um \`Map\`, ou um array de pares: \`[['email', 'Use um e-mail de trabalho']]\`.
+
+            A mensagem é um texto ou um array de textos, unidos com um espaço. Vazia, \`null\` ou \`undefined\`, ela é pulada, e o próprio \`errors\` pode ser \`null\` ou \`undefined\`, que valem por nenhum erro. Qualquer outro formato, como uma lista de objetos, precisa ser convertido antes.
+
+            O que ele faz:
+
+            - Cada campo ganha \`aria-invalid="true"\`, e a mensagem se junta ao \`aria-describedby\` que ele já tinha. A mensagem vai para \`[data-error-for="<name>"]\`; sem um, um \`<span data-field-error>\` é criado depois do controle.
+            - Com um \`[data-error-summary]\` no formulário, todas as mensagens também são listadas nele. Ele aparece se estava \`hidden\`, ganha \`role="alert"\` e recebe o foco. Sem ele, o foco vai para o primeiro campo inválido, na ordem de \`errors\`.
+            - O campo é o primeiro controle do formulário com aquele \`name\` que não seja \`type="hidden"\`. Um controle fora do formulário, ligado por \`form="id"\`, também conta.
+            - Um nome sem campo vai para o resumo e para o \`[data-error-for]\` dele, se houver. **Sem nenhum dos dois, a mensagem não aparece em lugar nenhum**: mantenha um \`[data-error-summary]\` em todo formulário cujo servidor possa recusar algo que não é um campo.
+            - As mensagens são escritas como texto, nunca como HTML.
+
+            \`TupikUI.clearErrors(form)\` devolve cada atributo ao que era, e também os elementos e o texto que estavam dentro de cada mensagem. Cada \`setErrors\` limpa os erros anteriores, então um objeto vazio limpa todos.
+
+            **Nada aqui roda sozinho.** O script não valida, não envia o formulário nem lê a resposta: quem chama é o seu código. Num site feito com \`@tupik/pages\`, o \`enhanceForms()\` já marca os campos; não use os dois no mesmo formulário.
+            `,
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 420,
+          html: l(
+            `
+<form class="stack max-w-md" action="/signup" method="post" novalidate>
+  <div class="alert alert-danger block" data-error-summary hidden>
+    <p class="alert-title">Check these fields</p>
+  </div>
+  <div class="field">
+    <label class="label" for="signup-name">Company name</label>
+    <input class="input" id="signup-name" name="name" type="text" autocomplete="organization" />
+    <p data-error-for="name"></p>
+  </div>
+  <div class="field">
+    <label class="label" for="signup-email">Work email</label>
+    <input class="input" id="signup-email" name="email" type="email" autocomplete="email" aria-describedby="signup-email-hint" />
+    <p class="hint" id="signup-email-hint">We send the receipts here.</p>
+    <p data-error-for="email"></p>
+  </div>
+  <button class="btn btn-primary" type="submit">Create account</button>
+</form>
+<script type="module">
+  const form = document.querySelector('form[action="/signup"]');
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const errors = {};
+    if (!data.get('name')) errors.name = 'Write the name of the company.';
+    if (!String(data.get('email')).includes('@')) errors.email = 'Use an email like name@company.com.';
+    window.TupikUI.setErrors(form, errors);
+  });
+</script>`,
+            `
+<form class="stack max-w-md" action="/cadastro" method="post" novalidate>
+  <div class="alert alert-danger block" data-error-summary hidden>
+    <p class="alert-title">Confira estes campos</p>
+  </div>
+  <div class="field">
+    <label class="label" for="cadastro-nome-pt">Nome da empresa</label>
+    <input class="input" id="cadastro-nome-pt" name="name" type="text" autocomplete="organization" />
+    <p data-error-for="name"></p>
+  </div>
+  <div class="field">
+    <label class="label" for="cadastro-email-pt">E-mail de trabalho</label>
+    <input class="input" id="cadastro-email-pt" name="email" type="email" autocomplete="email" aria-describedby="cadastro-email-dica-pt" />
+    <p class="hint" id="cadastro-email-dica-pt">Os recibos chegam aqui.</p>
+    <p data-error-for="email"></p>
+  </div>
+  <button class="btn btn-primary" type="submit">Criar conta</button>
+</form>
+<script type="module">
+  const form = document.querySelector('form[action="/cadastro"]');
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const errors = {};
+    if (!data.get('name')) errors.name = 'Escreva o nome da empresa.';
+    if (!String(data.get('email')).includes('@')) errors.email = 'Use um e-mail como nome@empresa.com.br.';
+    window.TupikUI.setErrors(form, errors);
+  });
+</script>`,
+          ),
+        },
+        {
+          kind: 'code',
+          lang: 'js',
+          title: l('With the answer of the server', 'Com a resposta do servidor'),
+          code: `const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+
+if (response.status === 400 || response.status === 422) {
+  // Turn the body of your API into { field: message }. Without errors in it, nothing is marked: show your own message.
+  const { errors } = await response.json();
+  window.TupikUI.setErrors(form, errors);
+} else {
+  window.TupikUI.clearErrors(form);
+}`,
+        },
+      ],
+    },
+    {
       id: 'rules',
       title: l('Rules', 'Regras'),
       blocks: [

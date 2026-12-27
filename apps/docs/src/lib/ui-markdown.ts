@@ -121,7 +121,8 @@ export function suffixIds(html: string): string {
   // Só links para ids do próprio exemplo ganham o sufixo; um link para uma seção da página continua apontando para ela.
   const local = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]));
   return html
-    .replace(/\b(id|for|aria-controls|aria-labelledby|aria-describedby|aria-owns|aria-activedescendant|aria-details|aria-errormessage|popovertarget|commandfor|headers|form|data-open|list)="([^"]+)"/g, (_m, attr: string, value: string) =>
+    // data-error-for leva o nome do campo, não um id: fica como está.
+    .replace(/(?<!data-error-)\b(id|for|aria-controls|aria-labelledby|aria-describedby|aria-owns|aria-activedescendant|aria-details|aria-errormessage|popovertarget|commandfor|headers|form|data-open|list)="([^"]+)"/g, (_m, attr: string, value: string) =>
       `${attr}="${value.split(/\s+/).map((v) => `${v}-pt`).join(' ')}"`)
     // href cobre também xlink:href (SVG <use>); url(#id) cobre fill, clip-path, mask, filter e marker na própria marcação.
     .replace(/href="#([^"]+)"/g, (match, id: string) => (local.has(id) ? `href="#${id}-pt"` : match))

@@ -50,6 +50,8 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - `label` com `for`/`id` em todo campo; placeholder não é rótulo; erro com `aria-describedby`.
 - Botão só de ícone com `aria-label`; ícone decorativo com `aria-hidden="true"`.
 - Abas com `role="tablist|tab|tabpanel"`, `aria-controls`, `aria-selected`; modal com `<dialog class="modal">`.
+- **Foco no modal**: o `ui.js` põe o foco dentro ao abrir (`data-open` ou `showModal()`) e o devolve a quem abriu ao fechar; não escreva isso à mão. Marque o campo principal com `data-autofocus`; sem ele vale o primeiro controle que não fecha (num grupo de rádios, o marcado). Confirmação que apaga algo leva `data-confirm` no `<dialog>`: o foco começa em Cancelar, o primeiro `data-close` que não seja `btn-primary`, `btn-danger` nem marcado com `data-confirm`; o botão que apaga leva sempre uma dessas marcas. Feche o diálogo antes de tirá-lo da página.
+- **Erro de formulário**: o app chama `window.TupikUI.setErrors(form, { campo: 'mensagem' })` depois de um 400/422 ou da própria validação, e `window.TupikUI.clearErrors(form)` quando dá certo; nada roda sozinho. O script marca `aria-invalid`, liga a mensagem (`<p data-error-for="campo"></p>` depois do campo) e move o foco. Para listar tudo no topo: `<div class="alert alert-danger block" data-error-summary hidden>`; sem ele, a mensagem de um nome sem campo não aparece. `errors` pode ser objeto, `Map` ou pares `[nome, mensagem]`, com um texto ou um array de textos por campo; uma lista de objetos precisa ser convertida. Com `enhanceForms` do `@tupik/pages`, não use os dois no mesmo formulário.
 
 ## 5. Campos especiais (copiar assim)
 

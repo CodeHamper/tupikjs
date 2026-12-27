@@ -474,12 +474,14 @@ export async function buildScript() {
 
 /**
  * The script minified, for dist/ui.min.js. Local names are shortened: the bundle is two functions that call themselves,
- * so it declares nothing on the page and no name in it is reachable from outside (test/components.test.mjs checks that).
+ * so TupikUI is the only name it declares on the page and no other one is reachable from outside (test/components.test.mjs checks that).
  * The licence comment is kept.
  */
 export async function minifyScript(source) {
-  const { code } = await transform(source, { minify: true, legalComments: 'inline' });
-  return code;
+  // Each function on its own: the most used names of each one get the shortest letters, which compresses better.
+  const parts = source.split(/^(?=\(\(\) => \{$)/m);
+  const minified = await Promise.all(parts.map((part) => transform(part, { minify: true, legalComments: 'inline' })));
+  return minified.map(({ code }) => code).join('');
 }
 
 async function build() {

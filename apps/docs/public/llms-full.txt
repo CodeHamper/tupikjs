@@ -7293,7 +7293,7 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 
 A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 12.0 KiB gzip (the readable `ui.js` is 22.5 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The script declares nothing on the page, so no name you could reach changes.
+The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 

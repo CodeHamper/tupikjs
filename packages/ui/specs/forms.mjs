@@ -13,6 +13,7 @@ export default [
     attributes: [
       attr('data-field-error', '[data-field-error]', 'Styled like `.field-error`; an empty one is hidden. It is the marker form helpers write the message into.', 'Recebe o estilo de `.field-error`; vazio fica escondido. É o marcador em que os helpers de formulário escrevem a mensagem.'),
       attr('data-error-for="<name>"', '[data-error-for]', 'Same style, for an error message placed away from its field.', 'Mesmo estilo, para uma mensagem de erro colocada longe do campo.'),
+      attr('data-error-summary', 'form *', 'Where `TupikUI.setErrors(form, errors)` of `ui.js` lists every message, as text. It is shown, announced and focused.', 'Onde o `TupikUI.setErrors(form, errors)` do `ui.js` lista todas as mensagens, como texto. Ele aparece, é anunciado e recebe o foco.'),
       attr('data-count-for="<id>"', '.field-count', 'With `ui.js`, shows the number of characters of the control with that `id`, as `12/280` when there is a limit.', 'Com o `ui.js`, mostra o número de caracteres do controle com esse `id`, como `12/280` quando há limite.'),
       attr('data-max="<n>"', '.field-count', 'A limit that warns without blocking typing. Without it the limit is the `maxlength` of the control.', 'Um limite que avisa sem impedir a digitação. Sem ele o limite é o `maxlength` do controle.'),
       attr('data-state="near"', '.field-count', 'Set by `ui.js`: `near` from 90% of the limit and `over` above it.', 'Colocado pelo `ui.js`: `near` a partir de 90% do limite e `over` acima dele.'),
@@ -21,7 +22,7 @@ export default [
     a11y: [
       l('Link `.field-success` and `.field-count` to the control with `aria-describedby` too; the counter is read when the field receives focus, not at every key.', 'Ligue também `.field-success` e `.field-count` ao controle com `aria-describedby`; o contador é lido quando o campo recebe o foco, não a cada tecla.'),
       l('Every control has a visible `<label>` linked by `for` and `id`.', 'Todo controle tem um `<label>` visível ligado por `for` e `id`.'),
-      l('Link the hint and the error text to the control with `aria-describedby`.', 'Ligue a dica e o texto de erro ao controle com `aria-describedby`.'),
+      l('Link the hint and the error text to the control with `aria-describedby`. For errors that arrive later, `TupikUI.setErrors(form, errors)` marks and links them, and `TupikUI.clearErrors(form)` undoes it; your code calls both.', 'Ligue a dica e o texto de erro ao controle com `aria-describedby`. Para erros que chegam depois, `TupikUI.setErrors(form, errors)` marca e liga, e `TupikUI.clearErrors(form)` desfaz; quem chama os dois é o seu código.'),
       l('An empty error element takes no space, so it can stay in the page as the place messages are written to.', 'Um elemento de erro vazio não ocupa espaço, então pode ficar na página como o lugar onde as mensagens são escritas.'),
     ],
     do: [l('Mark what is optional with `.label-optional`.', 'Marque o que é opcional com `.label-optional`.')],

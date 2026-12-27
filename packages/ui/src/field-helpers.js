@@ -1,5 +1,5 @@
 // @ts-check
-/*! Tupik UI: campos especiais (código de uso único, número com botões, faixa dupla, senha, data, envio de arquivos, tags) e componentes de aplicação (paleta de comandos, árvore, painéis, carrossel). Sem dependências. */
+// Campos especiais (código de uso único, número com botões, faixa dupla, senha, data, envio de arquivos, tags) e componentes de aplicação (paleta de comandos, árvore, painéis, carrossel). Sem dependências.
 // Os outros arquivos desta pasta (menos o ui.js) são scripts sem módulo: o build os junta, nesta ordem, dentro de uma só função,
 // então estas constantes valem para todos e nada vaza para a página.
 

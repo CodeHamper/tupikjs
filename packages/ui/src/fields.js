@@ -1,7 +1,7 @@
 // @ts-check
 // Campos: código de uso único, número com botões, faixa dupla e senha. Usa field-helpers.js.
 
-import { doc, en, t, emit, changed, setups, cleanCode, steppedValue } from './field-helpers.js';
+import { doc, en, t, make, emit, changed, setups, cleanCode, steppedValue } from './field-helpers.js';
 
 // Código de uso único: um input real, invisível, sobre as casas desenhadas aqui.
 // O cursor fica sempre no fim: digitar acrescenta, Backspace apaga o último.
@@ -11,19 +11,12 @@ setups.push(['[data-otp]', (box) => {
   const length = input.maxLength > 0 ? input.maxLength : 6;
   const group = Number(box.getAttribute('data-otp-group')) || 0;
   const numeric = input.inputMode === 'numeric';
-  const slots = doc.createElement('div');
-  slots.className = 'otp-slots';
-  slots.setAttribute('aria-hidden', 'true');
+  const slots = make('div', { class: 'otp-slots', 'aria-hidden': 'true' });
   /** @type {HTMLElement[]} */
   const cells = [];
   for (let i = 0; i < length; i++) {
-    if (group && i > 0 && i % group === 0) {
-      const sep = doc.createElement('span');
-      sep.className = 'otp-separator';
-      slots.append(sep);
-    }
-    const cell = doc.createElement('span');
-    cell.className = 'otp-slot';
+    if (group && i > 0 && i % group === 0) slots.append(make('span', { class: 'otp-separator' }));
+    const cell = make('span', { class: 'otp-slot' });
     cells.push(cell);
     slots.append(cell);
   }
