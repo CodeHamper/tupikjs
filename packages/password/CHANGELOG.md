@@ -1,5 +1,15 @@
 # @tupik/password
 
+## 1.23.1
+
+### Patch Changes
+
+- 9b23543: `hashPassword` and `verifyPassword` throw `TypeError` when `secret` is present but `undefined`, `null`, empty or not a string or
+  `Uint8Array`. A missing environment variable used to remove the pepper without any warning. Leave `secret` out for no pepper, also
+  to verify hashes that were made while the variable was missing.
+- 9486dde: `shortHash(value, { secret: undefined })` throws `TypeError` instead of giving a plain SHA-256. A missing environment variable used to
+  remove the secret without any warning. Leave `secret` out for a hash without one.
+
 ## 1.23.0
 
 ### Minor Changes
