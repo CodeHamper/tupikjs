@@ -10,6 +10,7 @@ import { recipesGuides } from './recipes';
 import { securityGuides } from './security';
 import { supportGuide } from './support';
 import { uiNativeGuides } from './ui-native';
+import { uiReactGuides } from './ui-react';
 
 /** Todos os guias escritos como dados, servidos pelas rotas de /docs. */
-export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides, ...uiNativeGuides, ...mobileGuides, ...mobileUpdatesGuides, supportGuide];
+export const contentGuides: readonly ContentGuide[] = [...examplesGuides, ...securityGuides, ...packagesGuides, ...pagesGuides, ...markdownGuides, ...recipesGuides, ...migrationGuides, ...uiReactGuides, ...uiNativeGuides, ...mobileGuides, ...mobileUpdatesGuides, supportGuide];

@@ -140,6 +140,7 @@ export const packages: readonly CatalogItem[] = [
   { name: '@tupik/ui-charts', href: '/ui/docs/charts/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-charts', text: l('SVG charts as one web component.', 'Gráficos SVG num web component.') },
   { name: '@tupik/ui-icons', href: '/ui/docs/icons/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-icons', text: l('Stroke icons as a sprite or single files.', 'Ícones de traço em sprite ou arquivos soltos.') },
   { name: '@tupik/ui-blocks', href: '/ui/docs/blocks/', badge: l('optional', 'opcional'), code: 'npm i @tupik/ui-blocks', text: l('Sections and full page templates in HTML.', 'Seções e páginas completas em HTML.') },
+  { name: '@tupik/ui-react', href: '/packages/ui-react/', badge: isUnreleased('@tupik/ui-react') ? versionLabel('@tupik/ui-react') : l('optional', 'opcional'), code: 'npm i @tupik/ui @tupik/ui-react', text: l('Typed components and hooks for React and Next.js.', 'Componentes e hooks tipados para React e Next.js.') },
   { name: '@tupik/ui-native', href: '/packages/ui-native/', badge: isUnreleased('@tupik/ui-native') ? versionLabel('@tupik/ui-native') : l('optional', 'opcional'), code: 'npx expo install @tupik/ui-native', text: l('The same design in React Native and Expo apps.', 'O mesmo design em apps React Native e Expo.') },
 ];
 

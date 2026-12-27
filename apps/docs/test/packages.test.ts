@@ -8,6 +8,7 @@ import { ogCards } from '../src/data/og.js';
 import { catalogGroups } from '../src/data/package-pages/catalog.js';
 import { isUnreleased, publicPackages, versionLabel, versionOf } from '../src/data/packages.js';
 import { AGENTS_PATH, REFERENCE_PATH, componentHref } from '../src/data/content/ui-native/shared.js';
+import { apiCorePackages } from '../src/data/api-reference-core.js';
 import { docs } from '../src/data/docs.js';
 import { menuTexts } from '../src/data/package-pages/menu-text.js';
 import { REPO_URL } from '../src/data/site.js';
@@ -122,6 +123,17 @@ describe('package landings', () => {
     expect(html).toContain('href="/examples/#deploy-');
     expect(html).not.toContain('href="#deploy-');
     expect(html).toContain('landing, blog, docs, dashboard');
+  });
+});
+
+describe('@tupik/ui-react', () => {
+  it('has every value the package exports in the API reference, and nothing else', () => {
+    const source = readFileSync(resolve(import.meta.dirname, '../../..', 'packages/ui-react/src/index.ts'), 'utf8');
+    const exported = [...source.matchAll(/export \{([^}]*)\}/g)].flatMap((match) => match[1]!.split(',').map((name) => name.trim())).filter((name) => name !== '' && !name.startsWith('type '));
+    const reference = apiCorePackages.find((pkg) => pkg.name === '@tupik/ui-react')!;
+    const listed = reference.exports.filter((item) => item.kind !== 'type').flatMap((item) => item.name.split(' / '));
+    expect(exported.length).toBeGreaterThan(10);
+    expect([...listed].sort()).toEqual([...exported].sort());
   });
 });
 
