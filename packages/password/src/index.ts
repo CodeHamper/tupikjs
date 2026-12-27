@@ -61,8 +61,16 @@ function passwordBytes(password: PasswordInput, options: PasswordInputOptions): 
   return bytes.length > (options.maxPasswordBytes ?? DEFAULT_MAX_PASSWORD_BYTES) ? undefined : bytes;
 }
 
+/**
+ * Pepper bytes, or `undefined` when the option is left out. Anything present that would hash without a pepper throws: a
+ * missing environment variable is `undefined` or `''`, and Argon2 gives the same hash for an empty secret and for none.
+ */
 function secretBytes(options: PasswordInputOptions): Uint8Array | undefined {
-  return options.secret === undefined ? undefined : encodeInput(options.secret, false);
+  if (!('secret' in options)) return undefined;
+  const secret: unknown = options.secret;
+  const bytes = typeof secret === 'string' || secret instanceof Uint8Array ? encodeInput(secret, false) : undefined;
+  if (!bytes?.length) throw new TypeError('@tupik/password: secret must be a non-empty string or Uint8Array; leave it out for no pepper');
+  return bytes;
 }
 
 function targetParams(options: RehashOptions): Argon2Params & { readonly hashLength: number } {
@@ -87,16 +95,17 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
  * Hashes a password with Argon2id and a fresh random salt
  * (`crypto.getRandomValues`). Returns the PHC string
  * `$argon2id$v=19$m=…,t=…,p=…$<salt>$<hash>` to store as is.
- * Throws `RangeError` for a password over `maxPasswordBytes` or invalid costs.
+ * Throws `RangeError` for a password over `maxPasswordBytes` or invalid costs,
+ * and `TypeError` when `secret` is present but `undefined`, empty or another type.
  */
 export async function hashPassword(password: PasswordInput, options: HashOptions = {}): Promise<string> {
+  const secret = secretBytes(options);
   const bytes = passwordBytes(password, options);
   if (!bytes) {
     throw new RangeError(`@tupik/password: password longer than ${options.maxPasswordBytes ?? DEFAULT_MAX_PASSWORD_BYTES} bytes`);
   }
   const params = targetParams(options);
   const salt = crypto.getRandomValues(new Uint8Array(options.saltLength ?? DEFAULT_SALT_LENGTH));
-  const secret = secretBytes(options);
   const hash = await argon2idRaw({ ...params, password: bytes, salt, ...(secret ? { secret } : {}) });
   return formatPhc(params, salt, hash);
 }
@@ -106,15 +115,16 @@ export async function hashPassword(password: PasswordInput, options: HashOptions
  * `false` for a wrong password (or one over `maxPasswordBytes`); throws
  * `TypeError` when `phc` is not an Argon2id v1.3 PHC string, since that is a
  * storage bug rather than a failed login, and `RangeError` when its stored
- * costs exceed `maxMemoryCost`/`maxTimeCost`/`maxParallelism`.
+ * costs exceed `maxMemoryCost`/`maxTimeCost`/`maxParallelism`. Refuses the same
+ * `secret` values as `hashPassword`.
  */
 export async function verifyPassword(phc: string, password: PasswordInput, options: VerifyOptions = {}): Promise<boolean> {
   const parsed = parsePhc(phc);
   if (!parsed) throw new TypeError('@tupik/password: not an Argon2id v1.3 PHC string');
   checkStoredCosts(parsed, options);
+  const secret = secretBytes(options);
   const bytes = passwordBytes(password, options);
   if (!bytes) return false;
-  const secret = secretBytes(options);
   const computed = await argon2idRaw({
     memoryCost: parsed.memoryCost,
     timeCost: parsed.timeCost,

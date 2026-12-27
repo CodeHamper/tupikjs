@@ -19,6 +19,8 @@ export interface PasswordInputOptions {
   /**
    * Server-side pepper (Argon2 "secret" input, RFC 9106 `K`). Keep it out of
    * the database; a hash made with a pepper only verifies with the same pepper.
+   * Leave the property out for no pepper: `undefined` or an empty value throws
+   * `TypeError`, because it is what a missing environment variable looks like.
    */
   readonly secret?: PasswordInput;
   /** Longest password accepted, in UTF-8 bytes. Default 1024. */

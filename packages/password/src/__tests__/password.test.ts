@@ -88,6 +88,43 @@ describe('hashPassword / verifyPassword', () => {
     await expect(verifyPassword(phc, 'pw', { secret: 'other' })).resolves.toBe(false);
   });
 
+  it('takes the pepper as text or as the same bytes', async () => {
+    const bytes = new TextEncoder().encode('pepper');
+    const phc = await hashPassword('pw', { ...FAST, secret: bytes });
+    await expect(verifyPassword(phc, 'pw', { secret: 'pepper' })).resolves.toBe(true);
+    await expect(verifyPassword(phc, 'pw', { secret: Buffer.from('pepper') })).resolves.toBe(true);
+    await expect(verifyPassword(phc, 'pw')).resolves.toBe(false);
+  });
+
+  it.each([
+    ['undefined, as from a missing environment variable', undefined],
+    ['null', null],
+    ['an empty string', ''],
+    ['no bytes', new Uint8Array(0)],
+    ['a number', 12345],
+    ['an array', [1, 2, 3]],
+    ['an ArrayBuffer', new ArrayBuffer(8)],
+  ])('refuses a secret that is %s instead of dropping the pepper', async (_, secret) => {
+    const options = { secret } as { secret: string };
+    const message = /secret must be a non-empty string or Uint8Array/;
+    const hash = hashPassword('pw', { ...FAST, ...options });
+    await expect(hash).rejects.toThrow(TypeError);
+    await expect(hash).rejects.toThrow(message);
+    // Verification too: a hash made without a pepper would match, and one made with it would look like a wrong password.
+    const phc = await hashPassword('pw', FAST);
+    const verified = verifyPassword(phc, 'pw', options);
+    await expect(verified).rejects.toThrow(TypeError);
+    await expect(verified).rejects.toThrow(message);
+    await expect(verifyPassword(phc, 'x'.repeat(1025), options)).rejects.toThrow(message);
+  });
+
+  it('hashes without a pepper when the option is left out', async () => {
+    const phc = await hashPassword('pw', FAST);
+    await expect(verifyPassword(phc, 'pw')).resolves.toBe(true);
+    await expect(verifyPassword(phc, 'pw', {})).resolves.toBe(true);
+    await expect(verifyPassword(phc, 'pw', { secret: 'pepper' })).resolves.toBe(false);
+  });
+
   it('normalizes to NFC only when asked', async () => {
     const composed = 'café';
     const decomposed = 'café';
