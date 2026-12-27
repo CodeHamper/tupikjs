@@ -16,7 +16,116 @@ function defaultPermissions(text) {
   return /^permissions:\n((?: {2}.+\n)+)/m.exec(text)?.[1]?.trim();
 }
 
+/** The lines that configure something: no blank lines, no comments. */
+function settings(text) {
+  return text.split('\n').map((line) => line.replace(/(?:^|\s+)#.*$/, '').trimEnd()).filter((line) => line !== '');
+}
+
+/** The lines nested under the line `header`, without the indentation they share. */
+function block(lines, header) {
+  const start = lines.indexOf(header);
+  assert.notEqual(start, -1, `no line "${header}"`);
+  const indentOf = (line) => /^ */.exec(line)[0].length;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => indentOf(line) <= indentOf(header));
+  const nested = end === -1 ? rest : rest.slice(0, end);
+  return nested.map((line) => line.slice(indentOf(nested[0])));
+}
+
+/** The keys of a block, at its first level only. */
+const keysOf = (lines) => lines.filter((line) => !line.startsWith(' ')).map((line) => line.split(':')[0]);
+
+/** Every step of a job as its own text, without the `- ` and the indentation. */
+function stepsOf(job) {
+  const steps = [];
+  for (const line of block(job, 'steps:')) {
+    if (line.startsWith('- ')) steps.push([line.slice(2)]);
+    else steps.at(-1).push(line.slice(2));
+  }
+  return steps.map((step) => step.join('\n'));
+}
+
+const CODEQL_TRIGGERS = `
+push:
+  branches: [main]
+pull_request:
+  branches: [main]
+schedule:
+  - cron: '20 5 * * 1'
+workflow_dispatch:`;
+
+const CODEQL_GATE = `
+name: No finding at the level error
+run: node scripts/check-sarif.mjs "$RUNNER_TEMP"/codeql/*.sarif`;
+
+const CODEQL_UPLOAD = `
+if: >-
+  !cancelled() && steps.analyze.outcome == 'success' &&
+  (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+with:
+  sarif_file: \${{ runner.temp }}/codeql
+  category: /language:javascript-typescript`;
+
+/**
+ * Compares the parts of codeql.yml that decide whether the gate runs and what it reads with the text above. The keys of the
+ * workflow and of the job are complete lists, so an `if:`, `defaults:` or `continue-on-error:` is refused at any level.
+ */
+function assertCodeqlGate(text) {
+  const lines = settings(text);
+  assert.deepEqual(keysOf(lines), ['name', 'on', 'permissions', 'concurrency', 'jobs']);
+  assert.equal(block(lines, 'on:').join('\n'), CODEQL_TRIGGERS.trim(), 'the triggers, without path filters');
+
+  const jobs = block(lines, 'jobs:');
+  assert.deepEqual(keysOf(jobs), ['codeql']);
+  const job = block(jobs, 'codeql:');
+  assert.deepEqual(keysOf(job), ['name', 'runs-on', 'timeout-minutes', 'permissions', 'env', 'steps']);
+  assert.ok(job.includes('name: codeql'), 'the name branch protection refers to');
+  assert.deepEqual(block(job, 'env:'), ["CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'"]);
+
+  const steps = stepsOf(job);
+  const actions = steps.map((step) => /^uses: ([\w./-]+)@/.exec(step)?.[1] ?? 'run');
+  const order = ['actions/checkout', 'actions/setup-node', 'github/codeql-action/init', 'github/codeql-action/analyze', 'run', 'github/codeql-action/upload-sarif'];
+  assert.deepEqual(actions, order);
+  const [, , init, analyze, gate, upload] = steps;
+  assert.match(init, /^ +config-file: \.\/\.github\/codeql\/codeql-config\.yml$/m);
+  assert.match(analyze, /^id: analyze$/m);
+  assert.match(analyze, /^ +output: \$\{\{ runner\.temp \}\}\/codeql$/m);
+  assert.match(analyze, /^ +upload: never$/m);
+  assert.equal(gate, CODEQL_GATE.trim());
+  assert.equal(upload.split('\n').slice(1).join('\n'), CODEQL_UPLOAD.trim());
+  for (const step of steps.slice(0, 4)) assert.doesNotMatch(step, /^['"]?if['"]?\s*:/m);
+  assert.doesNotMatch(text, /continue-on-error/);
+  assert.equal(new Set(text.match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
+}
+
+const GATE_NAME = '      - name: No finding at the level error';
+const GATE_RUN = 'run: node scripts/check-sarif.mjs "$RUNNER_TEMP"/codeql/*.sarif';
+const FORK_CONDITION = "(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)";
+
+/** Edits that would turn the gate off, or narrow it, without a red check: [what, text to replace, replacement]. */
+const CODEQL_DEFECTS = [
+  ['`if: false` on the gate', GATE_NAME, `${GATE_NAME}\n        if: false`],
+  ['a gate that skips pull requests', GATE_NAME, `${GATE_NAME}\n        if: github.event_name != 'pull_request'`],
+  ['`continue-on-error` on the gate', GATE_NAME, `${GATE_NAME}\n        continue-on-error: true`],
+  ['`; true` after the gate', GATE_RUN, `${GATE_RUN}; true`],
+  ['`|| true` after the gate', GATE_RUN, `${GATE_RUN} || true`],
+  ['another level for the gate', GATE_RUN, `${GATE_RUN} --min-level error`],
+  ['`if: false` on the job', '    name: codeql\n', '    name: codeql\n    if: false\n'],
+  ['a default shell that ignores failures', 'jobs:\n', 'defaults:\n  run:\n    shell: bash {0} || true\n\njobs:\n'],
+  ['no `pull_request` trigger', '  pull_request:\n    branches: [main]\n', ''],
+  ['no diff-informed setting', "      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'\n", ''],
+  ['diff-informed queries on', "DIFF_INFORMED_QUERIES: 'false'", "DIFF_INFORMED_QUERIES: 'true'"],
+  ['`paths-ignore` on a trigger', '  pull_request:\n', "  pull_request:\n    paths-ignore: ['docs/**']\n"],
+  ['a quoted `paths-ignore` on a trigger', '  pull_request:\n', "  pull_request:\n    'paths-ignore': ['docs/**']\n"],
+  ['an upload that a failed gate skips', '!cancelled() && ', ''],
+  ['an upload attempted from a fork', ` &&\n          ${FORK_CONDITION}`, ''],
+  ['an upload before the gate', 'upload: never', 'upload: always'],
+  ['a conditional analysis', '        id: analyze\n', "        id: analyze\n        if: github.event_name == 'push'\n"],
+];
+
 describe('workflows', () => {
+  const codeql = workflows.find(([name]) => name === 'codeql.yml')[1];
+
   for (const [name, text] of workflows) {
     it(`${name} pins every action by commit, with its version`, () => assert.deepEqual(unpinned(text), []));
     it(`${name} gives the token read access by default`, () => assert.equal(defaultPermissions(text), 'contents: read'));
@@ -27,22 +136,24 @@ describe('workflows', () => {
     assert.deepEqual(writers.sort(), ['codeql.yml', 'scorecard.yml']);
   });
 
-  it('codeql.yml gates the SARIF file before uploading it, and nothing lets a failed gate pass', () => {
-    const text = workflows.find(([name]) => name === 'codeql.yml')[1];
-    const order = ['codeql-action/init@', 'codeql-action/analyze@', 'run: node scripts/check-sarif.mjs', 'codeql-action/upload-sarif@'].map((step) => text.indexOf(step));
-    assert.ok(order.every((position, i) => position > (order[i - 1] ?? 0)), `steps missing or out of order: ${order}`);
-    assert.match(text, /^ +upload: never$/m);
-    assert.doesNotMatch(text, /continue-on-error|check-sarif\.mjs.*(?:\|\||--min-level)/);
-    assert.equal(new Set(text.match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
+  it('codeql.yml gates the SARIF file before uploading it, and nothing lets a failed gate pass', () => assertCodeqlGate(codeql));
+
+  it('codeql.yml may gain and lose comments', () => {
+    assertCodeqlGate(codeql.replace(/^ *#.*\n/gm, ''));
+    assertCodeqlGate(codeql.replace(GATE_NAME, `      # Why.\n${GATE_NAME} # and how`));
   });
 
-  it('codeql.yml runs on every path, and its config leaves out only the benchmark fixtures', () => {
-    const text = workflows.find(([name]) => name === 'codeql.yml')[1];
-    assert.doesNotMatch(text, /^\s*paths(?:-ignore)?:/m);
-    assert.match(text, /^ +config-file: \.\/\.github\/codeql\/codeql-config\.yml$/m);
+  for (const [defect, from, to] of CODEQL_DEFECTS) {
+    it(`codeql.yml is refused with ${defect}`, () => {
+      const planted = codeql.replace(from, () => to);
+      assert.notEqual(planted, codeql, 'the defect was not planted: update its row');
+      assert.throws(() => assertCodeqlGate(planted), assert.AssertionError);
+    });
+  }
+
+  it('the CodeQL config leaves out only the benchmark fixtures', () => {
     const config = readFileSync(new URL('../codeql/codeql-config.yml', import.meta.url), 'utf8');
-    const settings = config.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'));
-    assert.deepEqual(settings, ['name: tupik', 'paths-ignore:', "  - 'benchmarks/**/fixtures/**'"]);
+    assert.deepEqual(settings(config), ['name: tupik', 'paths-ignore:', "  - 'benchmarks/**/fixtures/**'"]);
   });
 
   it('refuses a tag, a branch, a short commit and a missing version', () => {
