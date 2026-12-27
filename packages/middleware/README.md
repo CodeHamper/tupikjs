@@ -111,6 +111,13 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 | `basicAuth(options: BasicAuthOptions): MiddlewareHandler` | HTTP Basic, constant-time comparison, realm |
 | `ipAllow(options: IpAllowOptions): MiddlewareHandler` | IPv4/IPv6 CIDR allowlist over `clientIp()` |
 
+### Helpers
+
+| Export | Purpose |
+| --- | --- |
+| `assertPublicHttpsUrl(input: string \| URL, options?): URL`, `isPublicHttpsUrl(input, options?): boolean`, `isBlockedIpAddress(ip: string): boolean` | Checks a URL the client chose before the server calls it; see [Calling a URL the client chose](#calling-a-url-the-client-chose) |
+| `deriveHmacKey(secret: string, context: string, hash?): Promise<CryptoKey>` | One HMAC key per use of a secret; see [One secret, several uses](#one-secret-several-uses) |
+
 ### Which store to use
 
 The session, webhook, idempotency and rate limit middlewares keep their records in a store you pass in. With more than
@@ -392,6 +399,58 @@ const auth = createModule('/auth').use(loginLimit).post('/login', { access: 'pub
 Behind Cloudflare alone, use `trust: 'cloudflare'` instead. A `MemoryStore` counts per process: with several instances
 or on Workers use a shared store (`RedisRateLimitStore` of `@tupik/redis`, `PgRateLimitStore` of `@tupik/postgres`, `DurableObjectRateLimitStore`,
 `CloudflareRateLimitStore`).
+
+### Calling a URL the client chose
+
+A webhook, an import or a proxy makes the server call an address that came in the request (SSRF). `assertPublicHttpsUrl`
+checks it at run time, next to the `tupik/no-ssrf` rule of `@tupik/lint`, which finds the calls that were left unchecked:
+
+```ts
+import { assertPublicHttpsUrl } from '@tupik/middleware';
+
+const target = assertPublicHttpsUrl(ctx.body.webhook); // TypeError when refused
+const response = await fetch(target, { method: 'POST', body, redirect: 'manual' });
+```
+
+It accepts `https:` only, without a user name or password, and refuses `localhost`, `*.localhost` and IP literals that
+`isBlockedIpAddress` blocks:
+
+- IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/8`,
+  `198.18.0.0/15`, `224.0.0.0` and above. `192.0.0.0/8` is refused whole, which includes public addresses: reach those
+  by name.
+- IPv6 `::`, `::1`, `fc00::/7`, `fe80::/10`, `ff00::/8`. An address that carries an IPv4 (`::ffff:127.0.0.1`,
+  `::ffff:7f00:1`, `::/96`, `64:ff9b::/96`) is judged by that IPv4.
+- Other spellings of an IPv4 (`https://2130706433/`, `https://0x7f000001/`, `https://127.1/`), which the URL parser
+  turns into `127.0.0.1`.
+
+`isPublicHttpsUrl` gives the same answer as a boolean. With `{ allowedHosts: ['hooks.example.com'] }` the host must also be
+in the list (exact names); a local or private host in the list is still refused. Prefer it when you know the hosts.
+
+**What it does not cover.** The check reads the text of the URL and does no DNS lookup:
+
+- A public name can resolve to a private address, always or only at the second lookup (DNS rebinding), and an internal
+  name such as `metadata.google.internal` is not an IP literal. Use `allowedHosts`, or resolve the name, check every address
+  with `isBlockedIpAddress` and connect to the address you checked. Blocking private ranges at the network egress covers both.
+- A public host can answer `302` to an internal one. Keep `redirect: 'manual'` and check each hop before following it:
+  `assertPublicHttpsUrl(new URL(location, target))`.
+
+### One secret, several uses
+
+`jwt` and `csrf` use the secret as the HMAC key, so the same string in both gives the same key. Prefer one secret per use.
+When they have to share one, give each a `keyContext`: the key is then derived from the secret and that label
+(HKDF-SHA-256), and what one signs never verifies in the other.
+
+```ts
+const token = await signJwt({ sub: 'u1' }, env.APP_SECRET, { expiresInSec: 900, keyContext: 'access-token' });
+
+app.use(csrf({ secret: env.APP_SECRET, keyContext: 'csrf' }));
+api.use(jwt({ secret: env.APP_SECRET, keyContext: 'access-token' })); // the same value signJwt used
+```
+
+`keyContext` is off by default and tokens already issued keep working. Turning it on, or changing it, has the effect of a
+new secret: JWTs signed before are refused (their users sign in again) and CSRF cookies are replaced on the next safe
+request. The label is not a secret; an empty one throws. For your own signatures (download links, unsubscribe tokens),
+`deriveHmacKey(secret, 'download-link')` returns the `CryptoKey`.
 
 ### Numeric options
 

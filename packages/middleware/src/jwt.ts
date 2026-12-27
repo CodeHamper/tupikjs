@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from '@tupik/core';
 import { jsonError } from './headers.js';
+import { checkKeyContext, hmacKey, type HmacHash } from './hmac-key.js';
 import { checkNumber } from './numeric-options.js';
 
 export type JwtAlgorithm = 'HS256' | 'HS384' | 'HS512';
@@ -19,6 +20,11 @@ export interface SignJwtOptions {
   expiresInSec?: number;
   /** Extra JOSE header fields (e.g. `kid`). `alg`/`typ` are always set by the signer. */
   header?: Record<string, unknown>;
+  /**
+   * Derives the HMAC key from the secret and this label (see `deriveHmacKey`), so the same secret used elsewhere (`csrf`,
+   * another service) gives another key. `verifyJwt` and `jwt` need the same value. Default: none, the secret is the key.
+   */
+  keyContext?: string;
 }
 
 /**
@@ -27,7 +33,7 @@ export interface SignJwtOptions {
  */
 export type JwtSecret = string | Readonly<Record<string, string>>;
 
-/** Claim checks shared by `verifyJwt` and the `jwt` middleware. */
+/** Key and claim options shared by `verifyJwt` and the `jwt` middleware. */
 export interface JwtClaimOptions {
   /** Rejects tokens without `exp`. Default `true`; set `false` only for tokens revoked by other means. */
   requireExp?: boolean;
@@ -37,6 +43,12 @@ export interface JwtClaimOptions {
   issuer?: string | readonly string[];
   /** Leeway, in seconds, applied to `exp`/`nbf`/`iat`. Default 0. */
   clockToleranceSec?: number;
+  /**
+   * Derives the HMAC key from the secret and this label (see `deriveHmacKey`), so the same secret used elsewhere (`csrf`,
+   * another service) gives another key. It must be the value `signJwt` used: with any other, or
+   * none, the token is rejected. Default: none, the secret is the key.
+   */
+  keyContext?: string;
 }
 
 export interface VerifyJwtOptions extends JwtClaimOptions {
@@ -61,7 +73,7 @@ export interface JwtOptions extends JwtClaimOptions {
   required?: boolean;
 }
 
-const HASHES: Record<JwtAlgorithm, string> = { HS256: 'SHA-256', HS384: 'SHA-384', HS512: 'SHA-512' };
+const HASHES: Record<JwtAlgorithm, HmacHash> = { HS256: 'SHA-256', HS384: 'SHA-384', HS512: 'SHA-512' };
 const BASE64URL = /^[A-Za-z0-9_-]*$/;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -132,13 +144,10 @@ function secretFor(secret: JwtSecret, kid: unknown): string | undefined {
   return typeof kid === 'string' && Object.hasOwn(secret, kid) ? secret[kid] : undefined;
 }
 
-function importKey(secret: string, algorithm: JwtAlgorithm, usage: 'sign' | 'verify'): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: HASHES[algorithm] }, false, [usage]);
-}
-
 /** Signs `payload` as a compact JWS (HMAC) with WebCrypto. */
 export async function signJwt(payload: JwtPayload, secret: string, options: SignJwtOptions = {}): Promise<string> {
   assertSecret(secret, 'signJwt');
+  checkKeyContext(options.keyContext, 'signJwt');
   const algorithm = options.algorithm ?? 'HS256';
   const claims: JwtPayload = { ...payload };
   if (options.expiresInSec !== undefined) {
@@ -150,7 +159,7 @@ export async function signJwt(payload: JwtPayload, secret: string, options: Sign
   const header = { ...options.header, alg: algorithm, typ: 'JWT' };
   const input = base64UrlEncode(encoder.encode(JSON.stringify(header))) + '.' +
     base64UrlEncode(encoder.encode(JSON.stringify(claims)));
-  const key = await importKey(secret, algorithm, 'sign');
+  const key = await hmacKey(secret, HASHES[algorithm], options.keyContext);
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(input));
   return input + '.' + base64UrlEncode(new Uint8Array(signature));
 }
@@ -164,6 +173,7 @@ type KeyLoader = (algorithm: JwtAlgorithm, kid: unknown) => Promise<CryptoKey> |
  */
 function checkClaimOptions(options: VerifyJwtOptions, label: string): void {
   const { clockToleranceSec, now } = options;
+  checkKeyContext(options.keyContext, label);
   if (clockToleranceSec !== undefined && (!Number.isFinite(clockToleranceSec) || clockToleranceSec < 0)) {
     throw new RangeError(`${label}: clockToleranceSec must be a finite number of seconds, 0 or more`);
   }
@@ -250,7 +260,7 @@ export async function verifyJwt(token: string, secret: JwtSecret, options: Verif
   checkClaimOptions(options, 'verifyJwt');
   return verifyWith(token, (algorithm, kid) => {
     const selected = secretFor(secret, kid);
-    return selected === undefined ? undefined : importKey(selected, algorithm, 'verify');
+    return selected === undefined ? undefined : hmacKey(selected, HASHES[algorithm], options.keyContext);
   }, options);
 }
 
@@ -278,7 +288,7 @@ export function jwt<TDeps extends Record<string, unknown> = Record<string, unkno
     const cacheKey = (typeof secret === 'string' ? '' : String(kid)) + ':' + algorithm;
     let key = keys.get(cacheKey);
     if (key === undefined) {
-      key = importKey(selected, algorithm, 'verify');
+      key = hmacKey(selected, HASHES[algorithm], verifyOptions.keyContext);
       keys.set(cacheKey, key);
     }
     return key;
