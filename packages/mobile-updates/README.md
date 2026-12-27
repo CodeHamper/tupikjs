@@ -102,11 +102,13 @@ The routes that phones call have no credential. Put a limit on them, for example
 
 | | |
 | --- | --- |
-| `createGitHubOidcAuth({ audience, trust })` | The identity of a GitHub Actions run: the repository stores no token. A rule needs a `ref` or an `environment`, so other branches cannot publish. `repositoryId` also refuses a new repository with the same name |
+| `createGitHubOidcAuth({ audience, trust })` | The identity of a GitHub Actions run: the repository stores no token. A rule needs a `ref` or an `environment`, so other branches cannot publish. `repositoryId` also refuses a new repository with the same name. A run gets the grant of **every** rule that matches it |
 | `createTokenAuth([{ name, appId, scopes, sha256 }])` | A token of `tupik-updates token`, for any other CI. The server keeps only its SHA-256. `expiresAt`, in epoch ms, is optional; a value that is not a finite number is refused |
 
-Each credential is for one app, with only the scopes it needs (`publish`, `rollout`, `rollback`, `read`) and, with `channels`, only
-some channels. Give a list to `auth` to accept both kinds.
+Each rule or token is for one app, with only the scopes it needs (`publish`, `rollout`, `rollback`, `read`) and, with `channels`, only
+some channels. A repository with two apps has a rule for each, with the same `repository` and `ref`. Give a list to `auth` to accept
+both kinds: the caller has the grants of all of them. One grant has to cover the operation by itself, so the app of one never goes with
+the scopes of another.
 
 ## 3. Publish from your GitHub Actions
 
@@ -238,7 +240,8 @@ await transport.report({ endpoint, channel: 'production', platform: 'android', r
 ```
 
 `checkForUpdate`, `applyUpdate` and `report` take an `AbortSignal` and have no time limit of their own: pass the signal of an
-`AbortController` that a timer aborts. A download stops at the signed size, but the manifest itself has no limit of size.
+`AbortController` that a timer aborts. A download stops at the signed size, and the
+manifest at 4 MiB.
 
 `verifier` checks an Ed25519 signature (base64) with the public key inside the app, and gives a SHA-256 in hexadecimal. `installer`
 is the native side. For example, with `@noble/curves` and `expo-crypto`:
@@ -264,6 +267,10 @@ tupik-updates rollout  --percentage 50 ...the same target
 tupik-updates rollback ...the same target
 tupik-updates adoption --app acme --channel production --days 7
 ```
+
+Each command takes only its own options: with one of another command, such as `publish --percentage`, it ends with the code 2 and
+changes nothing. The percentage a release starts with is `publish --rollout`. `rollout --release <id>` (or `--from`, with the id that
+`status` shows) changes the percentage only while that one is the current update.
 
 - Each app, channel, platform and runtime version is a line of its own.
 - The place of a device comes from a hash of the app, the release and its installation id. It never changes for a release, so raising the
@@ -343,6 +350,9 @@ address until they get a build or an update with the new one, so keep the old se
 - Bundles and assets are public to whoever has their address, like the ones inside an app. Do not put secrets in them.
 - A release has at most 50 MiB, bundle and assets together: the limit of `createUpdates` in the app. To raise it, change `maxReleaseBytes` on
   the server and `maxBytes` in the app. Each file goes through the memory of the server once, when it is published.
+- A release has at most 1000 assets. `maxAssets` raises it up to 2000, which is the most the app takes.
+- The publisher waits 2 minutes for an answer, and 10 for the upload of a file, and tries 4 times (`timeoutMs` of `createPublisher`). The S3
+  store waits 1 minute for the storage (`timeoutMs` of `createS3AssetStore`).
 - Publishing makes one storage call per distinct file, twice. On Cloudflare Workers that counts as subrequests, which each plan limits.
 - The adoption numbers come from requests without a credential: they are good for following a rollout, not for billing. A device on a
   release that `prune` removed is no longer counted, and the total covers the 500 largest combinations of platform, runtime version and

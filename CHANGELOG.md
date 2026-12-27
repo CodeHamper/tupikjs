@@ -15,9 +15,9 @@ Each line moves together inside itself, not across lines:
 | Pages, 0.x | `@tupik/pages` | 0.11.0 | `packages/pages/CHANGELOG.md` |
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.0 | `packages/ui-native/CHANGELOG.md` |
 | Postgres, 0.x | `@tupik/postgres` | 0.1.0 | `packages/postgres/CHANGELOG.md` |
-| Redis, 0.x | `@tupik/redis` | not released yet | `packages/redis/CHANGELOG.md` |
-| Mobile, 0.x | `@tupik/mobile` | 0.1.0 | `packages/mobile/CHANGELOG.md` |
-| Mobile Updates, 0.x | `@tupik/mobile-updates` | not released yet | `packages/mobile-updates/CHANGELOG.md` |
+| Redis, 0.x | `@tupik/redis` | 0.2.0 | `packages/redis/CHANGELOG.md` |
+| Mobile, 0.x | `@tupik/mobile` | 0.2.0 | `packages/mobile/CHANGELOG.md` |
+| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.0 | `packages/mobile-updates/CHANGELOG.md` |
 
 The sections below list the release trains of the core line. A train is the set of versions bumped by one
 "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
