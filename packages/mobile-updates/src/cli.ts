@@ -207,6 +207,9 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
   const foreign = (Object.keys(values) as Option[]).filter((name) => !accepted.includes(name));
   if (foreign.length > 0) throw new UsageError(`${command} does not take ${foreign.map((name) => `--${name}`).join(', ')}, so nothing was done`);
 
+  // An empty variable of a workflow: it must not count as an option that was not given, nor as the name of an update.
+  for (const name of ['release', 'from', 'to'] as const) if (values[name] === '') throw new UsageError(`--${name} is empty: give it an id`);
+
   if (command === 'keygen') {
     const { publicKey, privateKey } = await generateSigningKeys();
     return print(

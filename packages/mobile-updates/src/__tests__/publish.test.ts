@@ -1,4 +1,6 @@
-import { manifestPayload, MAX_MANIFEST_ASSETS } from '@tupik/mobile';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { manifestPayload, MAX_MANIFEST_ASSETS, MAX_MANIFEST_BYTES } from '@tupik/mobile';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryReleaseStore, createPublisher, createSigner, createUpdatesServer, createVerifier } from '../index.js';
 import type { Authenticator, Grant, ReleaseStore, Scope } from '../index.js';
@@ -208,10 +210,17 @@ describe('access', () => {
       expect([await read('t', 'app-one'), await read('t', 'app-two'), await read('u', 'app-two')]).toEqual([200, 403, 200]);
     });
 
-    it('goes on without an authenticator that fails, and is an error only when nobody else knows the token', async () => {
-      const down: Authenticator = async () => { throw new Error('down'); };
+    it('goes on without an authenticator that fails, and logs an error when the grants of the others are not enough', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const failure = new Error('down');
+      const down: Authenticator = async () => { throw failure; };
       const { read } = await open([down, knows('t', grant('app-one', ['read'], 'x'))]);
-      expect([await read('t', 'app-one'), await read('t', 'app-two'), await read('u', 'app-one')]).toEqual([200, 403, 500]);
+      expect(await read('t', 'app-one')).toBe(200);
+      expect(log).not.toHaveBeenCalled();
+      // The grant that is missing may be the one of the authenticator that failed: not a 403, which the publisher does not repeat.
+      expect([await read('t', 'app-two'), await read('u', 'app-one')]).toEqual([500, 500]);
+      expect(log.mock.calls.map((call) => call.at(-1))).toEqual([failure, failure]);
+      log.mockRestore();
     });
   });
 
@@ -237,6 +246,19 @@ describe('configuration', () => {
       server.send('PUT', releasePath, { token: server.ci, json: { ...declared, assets: Array.from({ length: count }, (_, index) => ({ path: `f${index}`, ...bundle })) } });
     expect((await declare(MAX_MANIFEST_ASSETS + 1)).status).toBe(400);
     expect((await declare(MAX_MANIFEST_ASSETS)).status).toBe(200);
+  });
+
+  it('takes the list of the most assets with the longest paths, and none over the limit of a manifest', async () => {
+    const server = await setup({ maxAssets: MAX_MANIFEST_ASSETS });
+    const assets = Array.from({ length: MAX_MANIFEST_ASSETS }, (_, index) => ({ path: String(index).padEnd(512, 'x'), ...bundle }));
+    const json = { ...declared, assets };
+    expect(JSON.stringify(json).length).toBeGreaterThan(1024 * 1024);
+    expect((await server.send('PUT', releasePath, { token: server.ci, json })).status).toBe(200);
+    const padded = (size: number) => server.fetch(`${URL_BASE}/v1${releasePath}`, {
+      method: 'PUT', headers: { authorization: `Bearer ${server.ci}`, 'content-type': 'application/json' }, body: JSON.stringify(json).padEnd(size),
+    });
+    expect((await padded(MAX_MANIFEST_BYTES)).status).toBe(200);
+    expect(await status(padded(MAX_MANIFEST_BYTES + 1))).toEqual([413, 'PAYLOAD_TOO_LARGE']);
   });
 
   it('refuses addresses and apps that could not work', async () => {
@@ -300,6 +322,92 @@ describe('publisher', () => {
     expect(await server.publisher({ fetch: stuck, timeoutMs: 20 }).status(target)).toMatchObject({ current: null });
     expect(calls).toBe(2);
     for (const timeoutMs of [0, Number.NaN, 1.5, 2 ** 31]) expect(() => server.publisher({ timeoutMs })).toThrow(/createPublisher: timeoutMs/);
+  });
+
+  describe('with an answer that stops in the middle', () => {
+    /** A real server that sends the headers and half of the body of the first answer to `cut`, and then nothing. */
+    async function listen(server: Awaited<ReturnType<typeof setup>>, cut: string, always = false) {
+      const seen: string[] = [];
+      const http = createServer((req, res) => {
+        void (async () => {
+          const chunks: Buffer[] = [];
+          for await (const chunk of req) chunks.push(chunk as Buffer);
+          const { method = 'GET', url = '' } = req;
+          const headers = { authorization: String(req.headers.authorization), ...(req.headers['content-type'] === undefined ? {} : { 'content-type': req.headers['content-type'] }) };
+          const answer = await server.fetch(`${URL_BASE}${url}`, { method, headers, ...(chunks.length === 0 ? {} : { body: Buffer.concat(chunks) }) });
+          const body = Buffer.from(await answer.arrayBuffer());
+          const name = `${method} ${new URL(url, URL_BASE).pathname.split('/').at(-1) ?? ''}`;
+          const stops = name === cut && (always || !seen.includes(name));
+          seen.push(name);
+          res.writeHead(answer.status, { 'content-type': 'application/json', ...(answer.status === 204 ? {} : { 'content-length': body.byteLength }) });
+          if (stops) res.write(body.subarray(0, body.byteLength / 2));
+          else res.end(body);
+        })();
+      });
+      await new Promise<void>((resolve) => { http.listen(0, '127.0.0.1', resolve); });
+      const close = () => { http.closeAllConnections(); http.close(); };
+      const publisher = server.publisher({ url: `http://127.0.0.1:${(http.address() as AddressInfo).port}`, fetch: globalThis.fetch, timeoutMs: 500 });
+      return { seen, publisher, close };
+    }
+    const times = (seen: readonly string[], name: string) => seen.filter((each) => each === name).length;
+
+    it.each(['PUT r1', 'GET status', 'POST activate'])('publishes once when it is the one of %s', async (cut) => {
+      const server = await setup();
+      const { seen, publisher, close } = await listen(server, cut);
+      try {
+        expect(await publisher.publish({ ...target, releaseId: 'r1', bundle: bytes('b') })).toEqual({ published: true, uploaded: 1 });
+        expect(times(seen, cut)).toBe(2);
+        expect((await server.service.status(fullTarget)).history).toHaveLength(1);
+      } finally {
+        close();
+      }
+    });
+
+    it('goes back only one release, without being told from which', async () => {
+      const server = await setup();
+      for (const id of ['r1', 'r2', 'r3']) await server.publish(id);
+      const { seen, publisher, close } = await listen(server, 'POST rollback');
+      try {
+        expect(await publisher.rollback(target)).toMatchObject({ replayed: true, deployment: { releaseId: 'r2', replacedId: 'r3' } });
+        expect(times(seen, 'POST rollback')).toBe(2);
+        expect((await server.service.status(fullTarget)).history).toHaveLength(4);
+      } finally {
+        close();
+      }
+    });
+
+    it('says which request took too long, and the limit, when it never ends', async () => {
+      const server = await setup();
+      const { seen, publisher, close } = await listen(server, 'PUT r1', true);
+      try {
+        await expect(publisher.publish({ ...target, releaseId: 'r1', bundle: bytes('b') })).rejects.toThrow('PUT /v1/apps/acme/channels/production/releases/r1 timed out after 500 ms');
+        expect(times(seen, 'PUT r1')).toBe(4);
+      } finally {
+        close();
+      }
+    });
+  });
+
+  it('does not ask again for an answer that is whole and is not JSON', async () => {
+    const server = await setup();
+    const fetch = vi.fn(async () => new Response('<html>'));
+    await expect(server.publisher({ fetch }).status(target)).rejects.toThrow(SyntaxError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that a release was already published when another run made it current meanwhile', async () => {
+    const server = await setup();
+    const publication = { ...target, releaseId: 'r1', bundle: bytes('b') };
+    let raced = false;
+    const late: typeof fetch = async (input, init) => {
+      if (String(input).endsWith('/activate') && !raced) {
+        raced = true;
+        server.clock.now += 1000;
+        await server.publisher().publish(publication);
+      }
+      return server.fetch(input, init);
+    };
+    expect(await server.publisher({ fetch: late }).publish(publication)).toMatchObject({ published: false });
   });
 
   it('gives an upload more time than the other requests', async () => {

@@ -156,6 +156,15 @@ describe('createTokenAuth', () => {
     expect(await createTokenAuth(lookup)('tup_other')).toBeUndefined();
   });
 
+  it('gives the grant of every entry with the token that has not ended', async () => {
+    const { token: secret, sha256 } = await generateToken();
+    const entry = (appId: string, changes: object = {}) => ({ name: appId, appId, scopes: ['read' as const], sha256, ...changes });
+    const list = [entry('ended', { expiresAt: START }), entry('app-one'), entry('other', { sha256: '0'.repeat(64) }), entry('app-two', { channels: ['preview'] })];
+    const authenticate = createTokenAuth(list, { now: () => START });
+    expect(await authenticate(secret)).toEqual([{ appId: 'app-one', scopes: ['read'], by: 'app-one' }, { appId: 'app-two', scopes: ['read'], by: 'app-two', channels: ['preview'] }]);
+    expect(await authenticate('tup_other')).toBeUndefined();
+  });
+
   it('ends a token at its date, and never takes a date that is not one for no date', async () => {
     const { token: secret, sha256 } = await generateToken();
     const entry = (expiresAt: number) => ({ name: 'ci', appId: 'acme', scopes: ['read' as const], sha256, expiresAt });

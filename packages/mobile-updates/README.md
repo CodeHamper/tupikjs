@@ -108,7 +108,8 @@ The routes that phones call have no credential. Put a limit on them, for example
 Each rule or token is for one app, with only the scopes it needs (`publish`, `rollout`, `rollback`, `read`) and, with `channels`, only
 some channels. A repository with two apps has a rule for each, with the same `repository` and `ref`. Give a list to `auth` to accept
 both kinds: the caller has the grants of all of them. One grant has to cover the operation by itself, so the app of one never goes with
-the scopes of another.
+the scopes of another. A token that is in the list of `createTokenAuth` twice has both grants. When one of the authenticators fails and
+the grants of the others are not enough, the answer is a 500, which is logged and which the publisher tries again, and not a 403.
 
 ## 3. Publish from your GitHub Actions
 
@@ -241,7 +242,7 @@ await transport.report({ endpoint, channel: 'production', platform: 'android', r
 
 `checkForUpdate`, `applyUpdate` and `report` take an `AbortSignal` and have no time limit of their own: pass the signal of an
 `AbortController` that a timer aborts. A download stops at the signed size, and the
-manifest at 4 MiB.
+manifest at 4 MiB. Without a `TextDecoder` in the JavaScript engine, the size of the manifest is checked after its download.
 
 `verifier` checks an Ed25519 signature (base64) with the public key inside the app, and gives a SHA-256 in hexadecimal. `installer`
 is the native side. For example, with `@noble/curves` and `expo-crypto`:
@@ -351,7 +352,11 @@ address until they get a build or an update with the new one, so keep the old se
 - A release has at most 50 MiB, bundle and assets together: the limit of `createUpdates` in the app. To raise it, change `maxReleaseBytes` on
   the server and `maxBytes` in the app. Each file goes through the memory of the server once, when it is published.
 - A release has at most 1000 assets. `maxAssets` raises it up to 2000, which is the most the app takes.
-- The publisher waits 2 minutes for an answer, and 10 for the upload of a file, and tries 4 times (`timeoutMs` of `createPublisher`). The S3
+- The list of files that declares a release has at most 4 MiB, like the manifest in the app (`MAX_MANIFEST_BYTES`). A server or a proxy in
+  front with a lower limit, such as the 1 MiB of `serve`, applies first.
+- The publisher waits 2 minutes for the whole answer, and 10 for the upload of a file, and tries 4 times (`timeoutMs` of `createPublisher`).
+  An answer that stops in the middle counts as lost. A repeated rollback never goes back twice: the update to take out is read once, before
+  the first attempt, and the server answers the others as done. That is about one run; to run the command again, use `--from`. The S3
   store waits 1 minute for the storage (`timeoutMs` of `createS3AssetStore`).
 - Publishing makes one storage call per distinct file, twice. On Cloudflare Workers that counts as subrequests, which each plan limits.
 - The adoption numbers come from requests without a credential: they are good for following a rollout, not for billing. A device on a
