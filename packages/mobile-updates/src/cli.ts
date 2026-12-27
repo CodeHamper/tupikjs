@@ -209,6 +209,8 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
 
   // An empty variable of a workflow: it must not count as an option that was not given, nor as the name of an update.
   for (const name of ['release', 'from', 'to'] as const) if (values[name] === '') throw new UsageError(`--${name} is empty: give it an id`);
+  // An empty path resolves to the working directory, and everything in it would be published.
+  for (const name of ['export', 'bundle', 'assets'] as const) if (values[name]?.trim() === '') throw new UsageError(`--${name} is empty: give it a path`);
 
   if (command === 'keygen') {
     const { publicKey, privateKey } = await generateSigningKeys();

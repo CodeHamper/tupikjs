@@ -76,7 +76,10 @@ export interface RolloutOptions {
 
 export interface Publisher {
   publish(publication: Publication): Promise<PublishResult>;
-  /** Changes the percentage of the current deployment. */
+  /**
+   * Changes the percentage of the current deployment. Repeating it with the same percentage keeps it. The last call to arrive
+   * wins, also when it is a new attempt of an earlier one: a percentage above 0 after a stop starts the rollout again.
+   */
   setRollout(target: PublisherTarget, percentage: number, options?: RolloutOptions): Promise<Deployment>;
   /** Takes the current deployment out. */
   rollback(target: PublisherTarget, options?: RollbackOptions): Promise<DeploymentResult>;
@@ -126,8 +129,10 @@ export function createPublisher(options: PublisherOptions): Publisher {
 
   /**
    * Answers the body, read inside the attempt: the time limit covers it, and an answer that is cut is a lost answer.
-   * Every operation can be sent twice without harm, so a lost answer or a 5xx is tried again. That includes a rollback without
-   * `from`: the deployment to take out is read once, before the request, and the server answers a repeated one as done.
+   * A lost answer or a 5xx is tried again, so every operation can be sent twice. That includes a rollback without `from`: the
+   * deployment to take out is read once, before the request, and the server answers a repeated one as done. A repeated rollout
+   * sets the same percentage again, which changes nothing unless another call changed it between the two attempts: the last to
+   * arrive wins, so it can start again a rollout that was just stopped.
    */
   async function call(path: string, { method = 'GET', query = {}, json, bytes }: Call = {}): Promise<string> {
     const search = new URLSearchParams(query).toString();
