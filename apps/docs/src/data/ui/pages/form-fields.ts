@@ -380,7 +380,7 @@ document.addEventListener('tk:files-rejected', (event) => {
             - The progress ring is a \`progressbar\` with \`aria-valuenow\`. Put the number in the text too, as the example does.
             - The drop area is a label around a real file input: it takes focus with Tab, and it shows a focus ring when focused.
             - The password button says what it does: "Show password" when hidden, "Hide password" when shown. The script keeps \`aria-pressed\` up to date.
-            - Errors have text: "Use up to 5 topics", not only a red border. Link the message with \`aria-describedby\`.
+            - Errors have text: "Use up to 5 topics", not only a red border. Link the message with \`aria-describedby\`, or let [\`TupikUI.setErrors\`](/ui/docs/forms/#script-errors) do it.
             `,
             `
             - Dê a cada controle um rótulo visível. O código de uso único, o número com botões e o campo de tags mantêm o \`label\` com \`for\` e \`id\`; a faixa e o input de arquivo recebem \`aria-label\` quando o texto visível não basta.
@@ -388,7 +388,7 @@ document.addEventListener('tk:files-rejected', (event) => {
             - O anel de progresso é um \`progressbar\` com \`aria-valuenow\`. Coloque o número no texto também, como no exemplo.
             - A área de soltar é um label em volta de um input de arquivo real: ela recebe foco com Tab e mostra o anel de foco quando recebe foco.
             - O botão de senha diz o que faz: "Mostrar senha" quando oculta, "Ocultar senha" quando visível. O script mantém o \`aria-pressed\` atualizado.
-            - Erros têm texto: "Use até 5 assuntos", não só uma borda vermelha. Ligue a mensagem com \`aria-describedby\`.
+            - Erros têm texto: "Use até 5 assuntos", não só uma borda vermelha. Ligue a mensagem com \`aria-describedby\`, ou deixe com o [\`TupikUI.setErrors\`](/ui/docs/forms/#script-errors).
             `,
           ),
         },

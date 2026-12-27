@@ -233,12 +233,16 @@ const page: UiDocPage = {
             `
             The modal uses the native \`<dialog class="modal">\`: the browser keeps focus inside it, blocks the rest of the page and closes with Esc. Any element with \`data-open="dialog-id"\` opens it; any element with \`data-close\` inside the dialog closes it. A click on the dark backdrop also closes it (\`ui.js\` handles this).
 
-            The structure is \`.modal-header\` (with \`.modal-title\` and \`.modal-description\`), \`.modal-body\` and \`.modal-footer\`. Link the title to the dialog with \`aria-labelledby\`. Footer buttons go in the order Cancel, then the main action.
+            The structure is \`.modal-header\` (with \`.modal-title\` and \`.modal-description\`), \`.modal-body\` and \`.modal-footer\`. Link the title to the dialog with \`aria-labelledby\`; when it is missing, \`ui.js\` links the \`.modal-title\` and the \`.modal-description\` as the dialog opens. Footer buttons go in the order Cancel, then the main action.
+
+            This one deletes something, so the dialog has \`data-confirm\`: it opens with the focus on Cancel. See [Focus in the modal](#modal-focus).
             `,
             `
             O modal usa o \`<dialog class="modal">\` nativo: o navegador prende o foco dentro dele, bloqueia o resto da página e fecha com Esc. Quem abre é qualquer elemento com \`data-open="id-do-dialog"\`; quem fecha é qualquer elemento com \`data-close\` dentro do diálogo. Clicar no fundo escuro também fecha (o \`ui.js\` cuida disso).
 
-            A estrutura é \`.modal-header\` (com \`.modal-title\` e \`.modal-description\`), \`.modal-body\` e \`.modal-footer\`. Ligue o título ao diálogo com \`aria-labelledby\`. Os botões do rodapé ficam na ordem Cancelar e depois a ação principal.
+            A estrutura é \`.modal-header\` (com \`.modal-title\` e \`.modal-description\`), \`.modal-body\` e \`.modal-footer\`. Ligue o título ao diálogo com \`aria-labelledby\`; quando falta, o \`ui.js\` liga o \`.modal-title\` e a \`.modal-description\` ao abrir. Os botões do rodapé ficam na ordem Cancelar e depois a ação principal.
+
+            Este apaga dados, então o diálogo tem \`data-confirm\`: ele abre com o foco em Cancelar. Veja [Foco no modal](#modal-focus).
             `,
           ),
         },
@@ -250,7 +254,7 @@ const page: UiDocPage = {
             `
 <button class="btn btn-danger" type="button" data-open="modal-delete">Delete customer</button>
 
-<dialog class="modal modal-sm" id="modal-delete" aria-labelledby="modal-delete-title">
+<dialog class="modal modal-sm" id="modal-delete" data-confirm aria-labelledby="modal-delete-title">
   <div class="modal-header">
     <div>
       <h2 class="modal-title" id="modal-delete-title">Delete Boa Massa Bakery?</h2>
@@ -271,7 +275,7 @@ const page: UiDocPage = {
             `
 <button class="btn btn-danger" type="button" data-open="modal-excluir-pt">Excluir cliente</button>
 
-<dialog class="modal modal-sm" id="modal-excluir-pt" aria-labelledby="modal-excluir-titulo-pt">
+<dialog class="modal modal-sm" id="modal-excluir-pt" data-confirm aria-labelledby="modal-excluir-titulo-pt">
   <div class="modal-header">
     <div>
       <h2 class="modal-title" id="modal-excluir-titulo-pt">Excluir Padaria Boa Massa?</h2>
@@ -288,6 +292,92 @@ const page: UiDocPage = {
     <button class="btn" type="button" data-close="cancelar">Cancelar</button>
     <button class="btn btn-danger" type="button" data-close="confirmar">Excluir cliente</button>
   </div>
+</dialog>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'modal-focus',
+      title: l('Focus in the modal', 'Foco no modal'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            `
+            The browser keeps Tab inside an open modal. \`ui.js\` decides where the focus starts and where it goes back to, for \`data-open\` and for a \`showModal()\` of your own.
+
+            | When | Where the focus goes |
+            | --- | --- |
+            | It opens | The element with \`data-autofocus\`. Without one, the first control that does not close the modal. With no such control, the dialog itself. |
+            | It opens and has \`data-confirm\` | The Cancel button (\`data-close\`), never the destructive one. \`data-confirm\` goes on the dialog or on the destructive button; \`data-danger\` on the form does the same. |
+            | It closes, in any way | The element that opened it. If that was an item of a menu, the button of the menu. If your code already moved the focus, it stays where you put it. |
+
+            Escape closes one layer at a time: a menu open inside the modal first, then the modal.
+
+            Close the dialog before you take it out of the page: a dialog removed while open fires no \`close\` event, so the focus has no way back.
+            `,
+            `
+            O navegador mantém o Tab dentro do modal aberto. O \`ui.js\` decide onde o foco começa e para onde ele volta, com \`data-open\` e também com um \`showModal()\` seu.
+
+            | Quando | Para onde vai o foco |
+            | --- | --- |
+            | Ao abrir | O elemento com \`data-autofocus\`. Sem ele, o primeiro controle que não fecha o modal. Sem nenhum, o próprio diálogo. |
+            | Ao abrir, com \`data-confirm\` | O botão Cancelar (\`data-close\`), nunca o destrutivo. O \`data-confirm\` vai no diálogo ou no botão destrutivo; \`data-danger\` no formulário tem o mesmo efeito. |
+            | Ao fechar, de qualquer jeito | O elemento que abriu. Se era o item de um menu, o botão do menu. Se o seu código já moveu o foco, ele fica onde você o colocou. |
+
+            O Esc fecha uma camada por vez: primeiro um menu aberto dentro do modal, depois o modal.
+
+            Feche o diálogo antes de tirá-lo da página: um diálogo removido enquanto está aberto não dispara o evento \`close\`, e o foco não tem como voltar.
+            `,
+          ),
+        },
+        {
+          kind: 'example',
+          frame: 'iframe',
+          height: 320,
+          html: l(
+            `
+<button class="btn" type="button" data-open="modal-rename">Rename project</button>
+
+<dialog class="modal modal-sm" id="modal-rename" aria-labelledby="modal-rename-title">
+  <div class="modal-header">
+    <h2 class="modal-title" id="modal-rename-title">Rename project</h2>
+    <button class="close" type="button" data-close aria-label="Close">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <form method="dialog">
+    <div class="modal-body field">
+      <label class="label" for="rename-name">Project name</label>
+      <input class="input" id="rename-name" name="name" type="text" value="Winter campaign" data-autofocus />
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close="cancel">Cancel</button>
+      <button class="btn btn-primary" value="save">Save name</button>
+    </div>
+  </form>
+</dialog>`,
+            `
+<button class="btn" type="button" data-open="modal-renomear-pt">Renomear projeto</button>
+
+<dialog class="modal modal-sm" id="modal-renomear-pt" aria-labelledby="modal-renomear-titulo-pt">
+  <div class="modal-header">
+    <h2 class="modal-title" id="modal-renomear-titulo-pt">Renomear projeto</h2>
+    <button class="close" type="button" data-close aria-label="Fechar">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <form method="dialog">
+    <div class="modal-body field">
+      <label class="label" for="renomear-nome-pt">Nome do projeto</label>
+      <input class="input" id="renomear-nome-pt" name="nome" type="text" value="Campanha de inverno" data-autofocus />
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close="cancelar">Cancelar</button>
+      <button class="btn btn-primary" value="salvar">Salvar nome</button>
+    </div>
+  </form>
 </dialog>`,
           ),
         },
@@ -587,7 +677,7 @@ const page: UiDocPage = {
           text: l(
             `
             - Every \`dialog.modal\` has an \`id\`, an \`aria-labelledby\` pointing to the \`.modal-title\`, and a close button with an \`aria-label\`. The button that opens it uses \`data-open\` with the same \`id\`.
-            - A modal has one primary action, in the \`.modal-footer\`. For a destructive confirmation, use \`btn-danger\` and write the verb on the button ("Delete customer", not "Yes").
+            - A modal has one primary action, in the \`.modal-footer\`. For a destructive confirmation, use \`btn-danger\` and write the verb on the button ("Delete customer", not "Yes") and put \`data-confirm\` on the dialog, so it opens on Cancel.
             - Do not open a modal inside another one. If the flow needs more steps, make it a page.
             - Do not use a modal for a message that asks for no decision: use an alert or a toast.
             - Do not put long scrolling content in a small modal; use \`modal-lg\`, a side drawer or a page.
@@ -598,7 +688,7 @@ const page: UiDocPage = {
             `,
             `
             - Todo \`dialog.modal\` tem \`id\`, \`aria-labelledby\` apontando para o \`.modal-title\` e um botão de fechar com \`aria-label\`. O botão que abre usa \`data-open\` com o mesmo \`id\`.
-            - Modal tem uma só ação primária, no \`.modal-footer\`. Em confirmação destrutiva, use \`btn-danger\` e escreva o verbo no botão ("Excluir cliente", não "Sim").
+            - Modal tem uma só ação primária, no \`.modal-footer\`. Em confirmação destrutiva, use \`btn-danger\` e escreva o verbo no botão ("Excluir cliente", não "Sim") e ponha \`data-confirm\` no diálogo, para ele abrir em Cancelar.
             - Não abra um modal dentro de outro. Se o fluxo precisa de mais passos, faça uma página.
             - Não use modal para mensagem que não pede decisão: use alerta ou toast.
             - Não coloque conteúdo longo com rolagem dentro de modal pequeno; use \`modal-lg\`, painel lateral ou página.
