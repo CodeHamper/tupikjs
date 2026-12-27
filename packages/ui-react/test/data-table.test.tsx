@@ -1,0 +1,273 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode, useState } from 'react';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { DataTable, loadTupikUiData, type DataTableColumn, type LocalTableProps, type RemoteTableProps } from '../src/index.js';
+
+// The real script of @tupik/ui, not a copy of its rules.
+beforeAll(() => loadTupikUiData());
+
+interface Invoice { id: number; customer: string; amount: number; due: string }
+const A = { id: 1, customer: 'Oficina', amount: 245, due: '2026-03-02' };
+const B = { id: 2, customer: 'Casa', amount: 1200, due: '2026-03-10' };
+const C = { id: 3, customer: 'Studio', amount: 68, due: '2026-01-12' };
+const D = { id: 4, customer: 'Nexo', amount: 890, due: '2026-02-15' };
+const rows: readonly Invoice[] = [A, B, C, D];
+const columns: readonly DataTableColumn<Invoice>[] = [
+  { key: 'customer', header: 'Customer', sortable: true },
+  { key: 'amount', header: 'Amount', sortable: true, align: 'end', className: 'num', cell: (row) => `$${row.amount}`, label: 'Total' },
+  { key: 'dueText', header: <b>Due</b>, sortable: true, cell: (row) => row.due.split('-').reverse().join('/'), sortValue: (row) => row.due },
+];
+const base = { id: 'invoices', caption: 'Invoices', columns, rows, rowKey: 'id' } as const;
+const Local = (props: Partial<LocalTableProps<Invoice>>) => <DataTable<Invoice> {...base} {...props} />;
+const Remote = (props: Partial<RemoteTableProps<Invoice>>) => <DataTable<Invoice> {...base} {...props} remote />;
+
+const table = () => screen.getByRole('table');
+const order = () => [...table().querySelectorAll<HTMLElement>('tr[data-key]')].filter((row) => !row.hidden).map((row) => row.dataset['key']).join('');
+const sortBy = (name: string) => fireEvent.click(within(table()).getByRole('button', { name }));
+const ariaSort = (name: string) => within(table()).getByRole('columnheader', { name }).getAttribute('aria-sort');
+const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+const bar = () => document.querySelector<HTMLElement>('.table-bulk-bar')!;
+const link = (name: string) => screen.getByText(name, { selector: '.page-link' });
+/** The script watches the page and answers in a microtask. */
+const settled = () => act(async () => undefined);
+
+describe('markup', () => {
+  it('writes what the CSS and the script read', async () => {
+    render(<Local density="compact" stickyHeader stickyColumn="customer" responsive busy className="table-hover" wrapClassName="max-h-96" labels={{ sortedAscending: 'Por {column}' }} selectable footer="4 rows" />);
+    expect(table().className).toBe('table table-hover');
+    expect(table().parentElement?.className).toBe('table-wrap max-h-96');
+    expect({ ...table().dataset }).toEqual({ tkTable: '', density: 'compact', stickyHeader: '', responsive: '', liveAscending: 'Por {column}' });
+    expect(table().getAttribute('aria-busy')).toBe('true');
+    expect(table().querySelector('caption')?.textContent).toBe('Invoices');
+    const cells = [...table().querySelectorAll<HTMLElement>('tr[data-key="1"] td')].slice(1);
+    expect(cells.map((cell) => [cell.textContent, { ...cell.dataset }])).toEqual([
+      ['Oficina', { label: 'Customer', stickyCol: '' }],
+      ['$245', { label: 'Total', align: 'end' }],
+      ['02/03/2026', { sortValue: '2026-03-02' }],
+    ]);
+    expect(document.querySelector('.card-footer')?.textContent).toBe('4 rows');
+    sortBy('Customer');
+    expect(document.querySelector('.table-live')?.textContent).toBe('Por Customer');
+  });
+
+  it('shows the empty state across the table, and values without a cell', () => {
+    const empty = <p>No invoices</p>;
+    const view = render(<Local rows={[]} selectable empty={empty} />);
+    expect(screen.getByText('No invoices').closest('td')?.colSpan).toBe(4);
+    view.unmount();
+    render(<DataTable rows={[{ k: 'a', yes: true, none: null, node: <i>x</i> }]} rowKey={(row) => row.k} columns={[{ key: 'yes', header: '1' }, { key: 'none', header: '2' }, { key: 'node', header: '3' }]} />);
+    expect([...table().querySelectorAll('td')].map((cell) => cell.innerHTML)).toEqual(['true', '', '<i>x</i>']);
+  });
+});
+
+describe('local table', () => {
+  it('sorts with the script and tells the application', () => {
+    const onSort = vi.fn();
+    render(<StrictMode><Local onSort={onSort} /></StrictMode>);
+    sortBy('Amount');
+    expect(order()).toBe('3142');
+    expect(ariaSort('Amount')).toBe('ascending');
+    sortBy('Amount');
+    expect(order()).toBe('2413');
+    sortBy('Amount');
+    expect(order()).toBe('1234');
+    sortBy('Due');
+    expect(order()).toBe('3412');
+    expect(onSort.mock.calls.map(([detail]) => `${detail.column} ${detail.direction}`)).toEqual(['amount ascending', 'amount descending', 'amount none', 'dueText ascending']);
+  });
+
+  it('keeps the sort when the rows change, with no event and no announcement', () => {
+    const onSort = vi.fn();
+    const heard = vi.fn();
+    document.addEventListener('tupik:sort', heard);
+    const view = render(<Local onSort={onSort} />);
+    sortBy('Customer');
+    sortBy('Customer');
+    expect(order()).toBe('3142');
+    view.rerender(<Local onSort={onSort} rows={[A, C]} />);
+    expect(order()).toBe('31');
+    view.rerender(<Local onSort={onSort} rows={[{ id: 5, customer: 'Zeta', amount: 1, due: '2026-01-01' }, ...rows.map((row) => (row === B ? { ...B, customer: 'Pires' } : row))]} />);
+    expect(order()).toBe('53214');
+    expect(ariaSort('Customer')).toBe('descending');
+    expect(document.querySelector('.table-live')?.textContent).toBe('');
+    expect(table().hasAttribute('data-live-descending')).toBe(false);
+    expect(onSort).toHaveBeenCalledTimes(2);
+    expect(heard).toHaveBeenCalledTimes(2);
+    // Back to the order of the new rows, which the script has not seen as a whole.
+    sortBy('Customer');
+    expect(order()).toBe('51234');
+    view.rerender(<Local rows={[D, C, B, A]} />);
+    expect(order()).toBe('4321');
+    document.removeEventListener('tupik:sort', heard);
+  });
+
+  it('goes back to the order of the rows when the sorted column leaves', () => {
+    const view = render(<Local />);
+    sortBy('Amount');
+    view.rerender(<Local columns={columns.slice(0, 1)} />);
+    expect(order()).toBe('1234');
+  });
+
+  it('pages the sorted rows and goes back to the first page on a new sort', () => {
+    const onPage = vi.fn();
+    render(<Local pageSize={3} onPage={onPage} />);
+    expect(order()).toBe('123');
+    expect(fireEvent.click(link('Next'))).toBe(false); // no navigation
+    expect(order()).toBe('4');
+    expect(link('2').getAttribute('aria-current')).toBe('page');
+    expect(link('Next').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(link('Next'));
+    sortBy('Amount');
+    expect(order()).toBe('314');
+    fireEvent.click(link('2'));
+    expect(order()).toBe('2');
+    expect(onPage.mock.calls).toEqual([[{ page: 2 }], [{ page: 1 }], [{ page: 2 }]]);
+    // Ctrl+click is for the browser. Heard after everyone else; jsdom cannot open the tab.
+    let stopped = true;
+    window.addEventListener('click', (event) => { stopped = event.defaultPrevented; event.preventDefault(); }, { once: true });
+    fireEvent.click(link('1'), { ctrlKey: true });
+    expect(stopped).toBe(false);
+    expect(order()).toBe('2');
+  });
+
+  it('keeps the selection itself: rows, header box, bar and count', async () => {
+    const onSelectionChange = vi.fn();
+    const view = render(
+      <StrictMode>
+        <Local selectable defaultSelectedKeys={['2']} onSelectionChange={onSelectionChange} bulkActions={(keys) => <i>{keys.join()}</i>} labels={{ selectAll: 'All', selectRow: (key) => `Row ${key}`, selected: 'chosen' }} />
+      </StrictMode>,
+    );
+    await settled();
+    expect(bar().hidden).toBe(false);
+    expect(bar().textContent).toBe('1 chosen2');
+    expect(box('All').indeterminate).toBe(true);
+    fireEvent.click(box('Row 3'));
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ keys: ['2', '3'] });
+    expect(bar().textContent).toBe('2 chosen2,3');
+    expect(box('Row 3').closest('tr')?.getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(box('All'));
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ keys: ['1', '2', '3', '4'] });
+    expect(box('All')).toMatchObject({ checked: true, indeterminate: false });
+    fireEvent.click(box('All'));
+    expect(bar().hidden).toBe(true);
+    expect(onSelectionChange).toHaveBeenCalledTimes(3);
+    view.unmount();
+  });
+
+  it('selects only the current page from the header', () => {
+    const onSelectionChange = vi.fn();
+    render(<Local selectable pageSize={3} onSelectionChange={onSelectionChange} />);
+    fireEvent.click(box('Select all'));
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ keys: ['1', '2', '3'] });
+    fireEvent.click(link('2'));
+    // The header box follows the page: nothing on this one is selected.
+    expect(box('Select all')).toMatchObject({ checked: false, indeterminate: true });
+  });
+
+  it('obeys selectedKeys, also when the application refuses a change', () => {
+    const onSelectionChange = vi.fn();
+    const view = render(<Local selectable selectedKeys={['1']} onSelectionChange={onSelectionChange} />);
+    fireEvent.click(box('Select 2'));
+    expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith({ keys: ['1', '2'] });
+    expect(box('Select 2').checked).toBe(false);
+    expect(box('Select 2').closest('tr')?.getAttribute('aria-selected')).toBe('false');
+    expect(bar().textContent).toContain('1 selected');
+    view.rerender(<Local selectable selectedKeys={['3', '4']} onSelectionChange={onSelectionChange} />);
+    expect(['1', '3', '4'].map((key) => box(`Select ${key}`).checked)).toEqual([false, true, true]);
+    expect(bar().textContent).toContain('2 selected');
+    view.rerender(<Local selectable selectedKeys={[]} onSelectionChange={onSelectionChange} />);
+    expect(bar().hidden).toBe(true);
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('remote table', () => {
+  it('reports the sort and never moves a row', () => {
+    const onSort = vi.fn();
+    const view = render(<Remote onSort={onSort} />);
+    expect(table().dataset['tkTable']).toBe('remote');
+    sortBy('Amount');
+    sortBy('Amount');
+    expect(order()).toBe('1234');
+    expect(onSort.mock.calls).toEqual([[{ column: 'amount', direction: 'ascending' }], [{ column: 'amount', direction: 'descending' }]]);
+    expect(ariaSort('Amount')).toBe('descending');
+    view.rerender(<Remote onSort={onSort} rows={[B, D, A, C]} />);
+    expect(order()).toBe('2413');
+    expect(ariaSort('Amount')).toBe('descending');
+  });
+
+  it('shows the sort it is given', () => {
+    const view = render(<Remote sort={{ column: 'amount', direction: 'descending' }} />);
+    expect(ariaSort('Amount')).toBe('descending');
+    sortBy('Customer');
+    expect([ariaSort('Customer'), ariaSort('Amount')]).toEqual(['none', 'descending']);
+    view.rerender(<Remote sort={null} />);
+    expect(ariaSort('Amount')).toBe('none');
+  });
+
+  it('turns pages through the application', () => {
+    const onPage = vi.fn();
+    const Pages = () => {
+      const [page, setPage] = useState(1);
+      return <Remote page={page} pageCount={9} pageHref={(n) => `/invoices/${n}`} onPage={(detail) => { onPage(detail); setPage(detail.page); }} labels={{ previous: 'Back', next: 'On', pages: 'Invoice pages' }} />;
+    };
+    render(<Pages />);
+    const nav = screen.getByRole('navigation', { name: 'Invoice pages' });
+    expect(nav.dataset['tkFor']).toBe('invoices');
+    expect(nav.textContent).toBe('Back12…9On');
+    expect(link('9').getAttribute('href')).toBe('/invoices/9');
+    expect(link('Back').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(link('Back'));
+    fireEvent.click(link('On'));
+    fireEvent.click(link('On'));
+    fireEvent.click(link('On'));
+    expect(nav.textContent).toBe('Back12345…9On');
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(link('4').getAttribute('aria-current')).toBe('page');
+    fireEvent.click(link('9'));
+    expect(link('On').getAttribute('aria-disabled')).toBe('true');
+    expect(nav.textContent).toBe('Back1…89On');
+    expect(onPage.mock.calls.map(([detail]) => detail.page)).toEqual([2, 3, 4, 9]);
+    expect(order()).toBe('1234');
+  });
+
+  it('stays on the page of the application when it refuses the new one', () => {
+    render(<Remote page={2} pageCount={3} />);
+    fireEvent.click(link('3'));
+    expect(link('2').getAttribute('aria-current')).toBe('page');
+    expect(link('3').hasAttribute('aria-current')).toBe(false);
+    expect(link('Next').getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('counts only the rows on the screen after a new page', async () => {
+    const onSelectionChange = vi.fn();
+    const view = render(<Remote selectable rows={[A, B]} onSelectionChange={onSelectionChange} />);
+    fireEvent.click(box('Select all'));
+    view.rerender(<Remote selectable rows={[C, D]} onSelectionChange={onSelectionChange} />);
+    await settled();
+    expect(bar().hidden).toBe(true);
+    expect(box('Select all').checked).toBe(false);
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the events of a table inside a cell', () => {
+    const onSort = vi.fn();
+    render(<Remote onSort={onSort} columns={[{ key: 'x', header: 'x', cell: () => <u>in</u> }]} rows={[A]} />);
+    act(() => void screen.getByText('in').dispatchEvent(new CustomEvent('tupik:sort', { bubbles: true, detail: { column: 'x', direction: 'none' } })));
+    expect(onSort).not.toHaveBeenCalled();
+  });
+});
+
+it('checks the props of each mode and of each column', () => {
+  // Never rendered: the types are the test.
+  const typed = () => [
+    <DataTable {...base} remote sort={undefined} page={undefined} onSort={undefined} caption={undefined} />,
+    // @ts-expect-error pageCount belongs to a remote table
+    <DataTable {...base} pageCount={3} />,
+    // @ts-expect-error pageSize belongs to a local table
+    <DataTable {...base} remote pageSize={3} />,
+    // @ts-expect-error a key that is not a field needs a cell
+    <DataTable<Invoice> {...base} columns={[{ key: 'nope', header: 'Nope' }]} />,
+  ];
+  expect(typed).toBeTypeOf('function');
+});
