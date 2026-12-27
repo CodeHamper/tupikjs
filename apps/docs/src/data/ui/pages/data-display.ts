@@ -131,7 +131,6 @@ const fullTable = (lang: Lang): string =>
   </div>
 </section>`;
 
-/** Itens da lista de atividade. */
 /** As linhas da tabela de dados: a mesma cobrança, com o valor e a data em formato de máquina para ordenar. */
 const dataRows: readonly { key: string; customer: string; due: string; dueText: Localized; status: 'success' | 'warning' | 'danger' | 'info'; label: Localized; amount: string; amountText: Localized }[] = [
   { key: '1041', customer: 'Oficina 22', due: '2026-03-02', dueText: l('Mar 2, 2026', '02/03/2026'), status: 'danger', label: l('Overdue', 'Atrasado'), amount: '2450', amountText: l('$2,450.00', 'R$ 2.450,00') },
@@ -199,15 +198,20 @@ const dataTable = (lang: Lang): string => {
 
 const REMOTE_CODE = `const table = document.getElementById('invoices'); // <table id="invoices" data-tk-table="remote">
 const query = new URLSearchParams();
+let running; // the request in progress
 
 async function load() {
+  running?.abort(); // a new click makes the previous answer old
+  const request = (running = new AbortController());
   table.setAttribute('aria-busy', 'true');
   try {
-    const response = await fetch(\`/invoices/rows?\${query}\`);
+    const response = await fetch(\`/invoices/rows?\${query}\`, { signal: request.signal });
     if (!response.ok) throw new Error(String(response.status));
     table.tBodies[0].innerHTML = await response.text(); // HTML rendered and escaped by your server
+  } catch (error) {
+    if (!request.signal.aborted) throw error; // show your error state here
   } finally {
-    table.removeAttribute('aria-busy');
+    if (request === running) table.removeAttribute('aria-busy');
   }
 }
 
@@ -223,6 +227,7 @@ table.addEventListener('tupik:page', (event) => {
   load();
 });`;
 
+/** Itens da lista de atividade. */
 const activities: readonly { icon: string; text: Localized; meta: Localized }[] = [
   { icon: icons.check, text: l('Studio Lume paid $1,200.00', 'Studio Lume pagou R$ 1.200,00'), meta: l('Pix · 12 min ago', 'Pix · há 12 min') },
   { icon: icons.mail, text: l('Reminder sent to Casa Verde', 'Lembrete enviado para Casa Verde'), meta: l('WhatsApp · 1 h ago', 'WhatsApp · há 1 h') },
@@ -483,7 +488,7 @@ const page: UiDocPage = {
             | \`<button class="th-sort" data-sort="amount">\` in a \`th\` | Goes through ascending, descending and the original order. Keeps \`aria-sort\` on the \`th\`, sorts the rows and announces it. |
             | \`data-value\` on a \`td\` | Sorts by this value instead of the text: a number with a dot (\`1200.50\`) or an ISO date (\`2026-03-10\`). \`data-sort-value\` wins over it. |
             | \`data-key\` on a \`tr\` and a checkbox with \`data-tk-select\` in it | Keeps \`aria-selected\` on the row. |
-            | A checkbox with \`data-tk-select\` in a \`th\` | Selects all the rows, except disabled boxes and hidden rows. Shows the mixed state when only some are selected. |
+            | A checkbox with \`data-tk-select\` in the \`thead\` | Selects all the rows, except disabled boxes and hidden rows. Shows the mixed state when only some are selected. |
             | \`.table-bulk-bar\` with \`data-tk-for="<table id>"\` and \`hidden\` | Shows up while there is a selection. \`[data-selected-count]\` in it receives the number. |
             | \`.pagination\` with \`data-tk-for="<table id>"\` | See the remote mode below. In a local table, the links are plain links. |
 
@@ -511,7 +516,7 @@ const page: UiDocPage = {
             | \`<button class="th-sort" data-sort="amount">\` num \`th\` | Passa por crescente, decrescente e ordem original. Mantém o \`aria-sort\` no \`th\`, ordena as linhas e anuncia. |
             | \`data-value\` num \`td\` | Ordena por este valor em vez do texto: número com ponto (\`1200.50\`) ou data ISO (\`2026-03-10\`). \`data-sort-value\` ganha dele. |
             | \`data-key\` num \`tr\` e, dentro dele, uma caixa com \`data-tk-select\` | Mantém o \`aria-selected\` na linha. |
-            | Uma caixa com \`data-tk-select\` num \`th\` | Seleciona todas as linhas, menos caixas desabilitadas e linhas escondidas. Mostra o estado misto quando só parte está selecionada. |
+            | Uma caixa com \`data-tk-select\` no \`thead\` | Seleciona todas as linhas, menos caixas desabilitadas e linhas escondidas. Mostra o estado misto quando só parte está selecionada. |
             | \`.table-bulk-bar\` com \`data-tk-for="<id da tabela>"\` e \`hidden\` | Aparece enquanto há seleção. O \`[data-selected-count]\` dentro dela recebe o número. |
             | \`.pagination\` com \`data-tk-for="<id da tabela>"\` | Veja o modo remoto abaixo. Numa tabela local, os links são links comuns. |
 
@@ -543,6 +548,10 @@ const page: UiDocPage = {
             | \`tupik:page\` | \`{ page }\`: a number | A page link in a remote table |
 
             With \`data-tk-table="remote"\` your code owns the data: a sort does not move the rows, and a page link does not navigate. The page of a link is its \`data-page\` or, without it, the number in its text; \`data-page="prev"\` and \`data-page="next"\` count from the link with \`aria-current="page"\`, so mark the first one in your HTML. The script then moves \`aria-current\` and turns \`prev\` and \`next\` off (\`aria-disabled="true"\`) when no link has a page further that way: in a long list, keep the first and the last page in it. Keep a real \`href\`: it serves people without JavaScript and Ctrl+click.
+
+            You do not have to draw the pagination again: the script keeps the current page in \`data-page\` on the \`.pagination\`, so previous and next go on through the pages a shortened list (\`1 2 3 … 9\`) has no link for. On such a page no link is marked. To show its number, draw the links again when \`tupik:page\` arrives and mark the current one with \`aria-current="page"\`: a marked link always wins over the stored page. Do the same when your code goes back to page 1, after a new filter for instance.
+
+            Two quick clicks start two requests, and the first answer may arrive last. Cancel the previous one with an \`AbortController\`, as in this example:
             `,
             `
             Os eventos são disparados na tabela e sobem pela página:
@@ -554,6 +563,10 @@ const page: UiDocPage = {
             | \`tupik:page\` | \`{ page }\`: um número | Um link de página numa tabela remota |
 
             Com \`data-tk-table="remote"\` os dados são do seu código: ordenar não move as linhas, e um link de página não navega. A página de um link é o seu \`data-page\` ou, sem ele, o número do texto; \`data-page="prev"\` e \`data-page="next"\` contam a partir do link com \`aria-current="page"\`, então marque o primeiro no seu HTML. Daí em diante o script move o \`aria-current\` e desliga \`prev\` e \`next\` (\`aria-disabled="true"\`) quando nenhum link tem página adiante naquele lado: numa lista longa, mantenha nela a primeira e a última página. Mantenha um \`href\` real: ele serve a quem está sem JavaScript e ao Ctrl+clique.
+
+            Redesenhar a paginação não é obrigatório: o script guarda a página atual em \`data-page\` na \`.pagination\`, e assim anterior e próxima seguem pelas páginas sem link de uma lista encurtada (\`1 2 3 … 9\`). Numa página dessas, nenhum link fica marcado. Para mostrar o número dela, redesenhe os links quando o \`tupik:page\` chegar e marque o atual com \`aria-current="page"\`: um link marcado sempre ganha da página guardada. Faça o mesmo quando o seu código voltar à página 1, por exemplo depois de um filtro novo.
+
+            Dois cliques rápidos abrem duas requisições, e a primeira resposta pode chegar por último. Cancele a anterior com um \`AbortController\`, como neste exemplo:
             `,
           ),
         },
@@ -565,6 +578,8 @@ const page: UiDocPage = {
             - **Selection is what is on screen.** When you replace the rows, the count, the bar and the header box follow, with no event. To keep a selection across pages, store the keys yourself and send the rows back with those boxes \`checked\`.
             - **Changing a box from code** fires nothing in the browser: dispatch \`new Event('change', { bubbles: true })\` on it.
             - **States.** While loading, set \`aria-busy="true"\` and use a \`.loading-region\` ([Loading](/ui/docs/loading/)); with no rows, show an \`.empty\`; on failure, an \`alert-danger\` with a way to try again.
+            - **Hiding rows with \`hidden\`** does not wake the script: the header box is updated at the next change of a box or of the rows. To filter, take the rows out or dispatch \`change\` on a box.
+            - **Browsers.** Chrome 85, Safari 14 and Firefox 119, or later.
             - **One row per record.** A detail row between two records is sorted as a record. For many rows, use the remote mode.
             - **Next to the sort of \`ui.js\`.** \`th[data-sortable]\` belongs to \`ui.js\` and \`.th-sort\` to this script; each one ignores the other, so both kinds of table can be on a page. Do not mix them in one table.
             `,
@@ -572,6 +587,8 @@ const page: UiDocPage = {
             - **A seleção é o que está na tela.** Quando você troca as linhas, a contagem, a barra e a caixa do cabeçalho acompanham, sem evento. Para manter a seleção entre páginas, guarde as chaves e devolva as linhas com essas caixas \`checked\`.
             - **Mudar uma caixa por código** não dispara nada no navegador: dispare \`new Event('change', { bubbles: true })\` nela.
             - **Estados.** Carregando, ponha \`aria-busy="true"\` e use uma \`.loading-region\` ([Carregamento](/ui/docs/loading/)); sem linhas, mostre um \`.empty\`; na falha, um \`alert-danger\` com como tentar de novo.
+            - **Esconder linhas com \`hidden\`** não acorda o script: a caixa do cabeçalho é atualizada na próxima mudança de uma caixa ou das linhas. Para filtrar, tire as linhas ou dispare \`change\` numa caixa.
+            - **Navegadores.** Chrome 85, Safari 14 e Firefox 119, ou mais novos.
             - **Uma linha por registro.** Uma linha de detalhe entre dois registros é ordenada como um registro. Com muitas linhas, use o modo remoto.
             - **Ao lado da ordenação do \`ui.js\`.** \`th[data-sortable]\` é do \`ui.js\` e \`.th-sort\` é deste script; um ignora o outro, então os dois tipos de tabela cabem na mesma página. Não misture os dois numa tabela só.
             `,

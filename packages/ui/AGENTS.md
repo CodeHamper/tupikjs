@@ -179,7 +179,8 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
 ```html
 <!-- Tabela de dados: precisa de @tupik/ui/js/data (data.min.js com defer). Clique em .th-sort: crescente, decrescente, ordem original.
      Eventos na tabela: tupik:sort {column, direction}, tupik:selection {keys} e tupik:page {page}. Com data-tk-table="remote" o script
-     não move linhas nem navega: a aplicação responde aos eventos. Não use th[data-sortable] (é do ui.js) na mesma tabela.
+     não move linhas nem navega: a aplicação responde aos eventos. A página atual fica em data-page na .pagination; se a aplicação
+     redesenhar os links, marque a atual com aria-current="page". Não use th[data-sortable] (é do ui.js) na mesma tabela.
      Data escrita para pessoas leva data-value em ISO. data-label é o nome da coluna no celular (data-responsive). -->
 <div class="table-bulk-bar" data-tk-for="cobrancas" hidden><strong data-selected-count>0</strong> selecionadas <button class="btn btn-sm" type="button">Enviar lembrete</button></div>
 <div class="table-wrap">
