@@ -6415,6 +6415,10 @@ Options: `profile`, `memoryCost` (KiB), `timeCost`, `parallelism`, `hashLength` 
 make `hashPassword` throw and `verifyPassword` answer `false`, so a 1 MB "password" cannot burn CPU) and
 `normalize: 'NFC'` (off by default to stay compatible with other Argon2 libraries; use the same value on both sides).
 
+Leave `secret` out for no pepper. When it is present, `hashPassword` and `verifyPassword` throw `TypeError` unless it is a
+non-empty string or `Uint8Array`: `secret: undefined` or `''` is what a missing environment variable gives, and hashing
+without the pepper would hide it.
+
 `verifyPassword` also takes `maxMemoryCost` (262144 KiB, 256 MiB), `maxTimeCost` (10) and `maxParallelism` (16):
 ceilings for the costs read from the stored PHC string. A hash above them throws `RangeError` without hashing, so a
 hostile or corrupted hash (say `t=4000000000` or `m=1048576`) cannot pin the CPU or grow the wasm memory. The defaults
