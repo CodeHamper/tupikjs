@@ -1,7 +1,7 @@
 // @ts-check
 // Envio de arquivos (soltar e listar) e campo de tags. Usa field-helpers.js.
 
-import { doc, en, t, emit, changed, setups, acceptsFile, splitTags } from './field-helpers.js';
+import { doc, en, t, make, emit, changed, setups, acceptsFile, splitTags } from './field-helpers.js';
 
 // Envio de arquivos: soltar na área troca a seleção do input (como escolher de novo no seletor);
 // arquivos fora do `accept` saem no evento tk:files-rejected. A lista mostra e remove arquivos.
@@ -20,22 +20,15 @@ const setFiles = (input, files) => {
 };
 /** @param {File} file @param {string} removeLabel @param {() => void} onRemove */
 const fileItem = (file, removeLabel, onRemove) => {
-  const item = doc.createElement('li');
-  item.className = 'file-item';
-  const main = doc.createElement('div');
-  main.className = 'file-item-main';
-  const name = doc.createElement('span');
-  name.className = 'file-item-name';
+  const item = make('li', { class: 'file-item' });
+  const main = make('div', { class: 'file-item-main' });
+  const name = make('span', { class: 'file-item-name' });
   name.textContent = file.name;
-  const meta = doc.createElement('span');
-  meta.className = 'file-item-meta';
+  const meta = make('span', { class: 'file-item-meta' });
   meta.textContent = fileSize(file.size);
   main.append(name, meta);
-  const remove = doc.createElement('button');
-  remove.type = 'button';
-  remove.className = 'close';
+  const remove = make('button', { type: 'button', class: 'close', 'aria-label': `${removeLabel} ${file.name}` });
   remove.textContent = '×';
-  remove.setAttribute('aria-label', `${removeLabel} ${file.name}`);
   remove.addEventListener('click', onRemove);
   item.append(main, remove);
   return item;
@@ -85,19 +78,12 @@ setups.push(['[data-tag-input]', (box) => {
   const values = () => [...box.querySelectorAll('input[type="hidden"]')].map((h) => (h instanceof HTMLInputElement ? h.value : ''));
   /** @param {string} text */
   const chip = (text) => {
-    const el = doc.createElement('span');
-    el.className = 'chip';
-    el.setAttribute('data-dismissible', '');
-    const remove = doc.createElement('button');
-    remove.type = 'button';
-    remove.className = 'chip-remove';
-    remove.setAttribute('data-dismiss', '');
-    remove.setAttribute('aria-label', `${removeLabel} ${text}`);
-    const hidden = doc.createElement('input');
-    hidden.type = 'hidden';
-    hidden.name = name;
-    hidden.value = text;
-    el.append(text, remove, hidden);
+    const el = make('span', { class: 'chip', 'data-dismissible': '' });
+    el.append(
+      text,
+      make('button', { type: 'button', class: 'chip-remove', 'data-dismiss': '', 'aria-label': `${removeLabel} ${text}` }),
+      make('input', { type: 'hidden', name, value: text }),
+    );
     return el;
   };
   /** @param {string} raw */
