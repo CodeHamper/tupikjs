@@ -6,8 +6,11 @@ import lintExample from '../snippets/lint-example.fragment.ts?raw';
 import lintConfig from '../snippets/lint-config.txt?raw';
 import lintApi from '../snippets/lint-api.fragment.ts?raw';
 import lintFix from '../snippets/lint-fix.fragment.ts?raw';
+import lintSsrf from '../snippets/lint-ssrf.fragment.ts?raw';
 import lintSuppress from '../snippets/lint-suppress.fragment.ts?raw';
 import passwordCode from '../snippets/password-code.fragment.ts?raw';
+import fingerprintCode from '../snippets/password-fingerprint.fragment.ts?raw';
+import shortHashCode from '../snippets/password-short-hash.fragment.ts?raw';
 import workersCode from '../snippets/workers-code.fragment.ts?raw';
 
 /** Guias de @tupik/lint e @tupik/password. Conferidos contra packages/lint/src, packages/password (src, workers.mjs, package.json) e os READMEs. */
@@ -99,6 +102,18 @@ const lintGuide: ContentGuide = {
       code(lintFix, 'routes.ts'),
     ),
     section(
+      l('The run-time half of no-ssrf', 'A outra metade do no-ssrf, em execução'),
+      p(
+        '<code>tupik/no-ssrf</code> finds the call; <code>assertPublicHttpsUrl</code> from <a href="/docs/middleware/"><code>@tupik/middleware</code></a> checks the value on each request. It accepts <code>https:</code> only, without a user name or password, and throws <code>TypeError</code> for <code>localhost</code> and for IP literals in private, link-local (cloud metadata), CGNAT, multicast and reserved ranges, also when written as <code>2130706433</code>, <code>127.1</code> or <code>::ffff:7f00:1</code>. The rule accepts a URL that went through it. <code>isPublicHttpsUrl</code> answers with a boolean, and <code>allowedHosts</code> restricts the call to the hosts you list.',
+        'O <code>tupik/no-ssrf</code> encontra a chamada; o <code>assertPublicHttpsUrl</code> do <a href="/docs/middleware/"><code>@tupik/middleware</code></a> confere o valor a cada requisição. Aceita só <code>https:</code>, sem usuário nem senha, e lança <code>TypeError</code> para <code>localhost</code> e para IP literal em faixa privada, link-local (metadados da nuvem), CGNAT, multicast ou reservada, também quando escrito como <code>2130706433</code>, <code>127.1</code> ou <code>::ffff:7f00:1</code>. A regra aceita a URL que passou por ele. O <code>isPublicHttpsUrl</code> responde com um booleano, e <code>allowedHosts</code> restringe a chamada aos hosts que você listar.',
+      ),
+      code(lintSsrf, 'webhooks.ts'),
+      note(
+        'The check reads the text of the URL and does no DNS lookup. A public name can resolve to a private address (DNS rebinding included): use <code>allowedHosts</code>, or resolve the name, check each address with <code>isBlockedIpAddress</code> and connect to the one you checked. A public host can also redirect to an internal one: keep <code>redirect: \'manual\'</code> and check each <code>location</code> before following it.',
+        'A checagem lê o texto da URL e não consulta DNS. Um nome público pode resolver para um endereço privado (inclusive por DNS rebinding): use <code>allowedHosts</code>, ou resolva o nome, confira cada endereço com <code>isBlockedIpAddress</code> e conecte no que foi conferido. Um host público também pode redirecionar para um interno: mantenha <code>redirect: \'manual\'</code> e confira cada <code>location</code> antes de seguir.',
+      ),
+    ),
+    section(
       l('Presets and suppression', 'Presets e supressão'),
       table(
         l('Lint presets', 'Presets do lint'),
@@ -170,6 +185,30 @@ const passwordGuide: ContentGuide = {
       p(
         '<code>profile</code> (<code>owasp</code> by default, or <code>light</code>), <code>memoryCost</code> (KiB), <code>timeCost</code>, <code>parallelism</code>, <code>hashLength</code> (32), <code>saltLength</code> (16), <code>secret</code> (a pepper kept outside the database), <code>maxPasswordBytes</code> (1024: a longer password throws on hash and returns <code>false</code> on verify, so a huge "password" cannot burn CPU) and <code>normalize: \'NFC\'</code> (off by default for compatibility; use the same value on both sides).',
         '<code>profile</code> (<code>owasp</code> por padrão, ou <code>light</code>), <code>memoryCost</code> (KiB), <code>timeCost</code>, <code>parallelism</code>, <code>hashLength</code> (32), <code>saltLength</code> (16), <code>secret</code> (pepper guardado fora do banco), <code>maxPasswordBytes</code> (1024: senha maior lança erro no hash e devolve <code>false</code> na verificação, então uma "senha" enorme não consome CPU) e <code>normalize: \'NFC\'</code> (desligado por padrão para manter compatibilidade; use o mesmo valor nos dois lados).',
+      ),
+    ),
+    section(
+      l('End the old sessions when the password changes', 'Encerrar as sessões antigas quando a senha muda'),
+      p(
+        '<code>passwordFingerprint(phc)</code> is the SHA-256 of the stored PHC string, in base64url. Put it in the session or in a long-lived token and compare it with the hash stored now. A new password has a new salt, so everything issued before the change stops matching.',
+        'O <code>passwordFingerprint(phc)</code> é o SHA-256 da string PHC guardada, em base64url. Ponha-o na sessão ou num token de longa duração e compare com o hash guardado agora. Uma senha nova tem um salt novo, então tudo o que foi emitido antes da troca deixa de conferir.',
+      ),
+      code(fingerprintCode, 'session.ts'),
+      p(
+        'The check costs one read of the user. A rehash (<code>needsRehash</code>) also changes the fingerprint, even with the same password: compute it after the rehash. A malformed PHC string throws <code>TypeError</code>. The PHC string carries a random salt, so the fingerprint does not help to guess the password.',
+        'A checagem custa uma leitura do usuário. Um rehash (<code>needsRehash</code>) também muda o fingerprint, mesmo com a mesma senha: calcule-o depois do rehash. Uma string PHC malformada lança <code>TypeError</code>. A string PHC leva um salt aleatório, então o fingerprint não ajuda a adivinhar a senha.',
+      ),
+    ),
+    section(
+      l('Rate-limit keys without the value', 'Chave de limite sem gravar o dado'),
+      p(
+        '<code>shortHash(value, { secret, bytes })</code> turns an IP, an e-mail or a slug into a short base64url key: 12 bytes by default, 8 to 32. With <code>secret</code> (32 bytes or more) it is HMAC-SHA-256; without it, plain SHA-256.',
+        'O <code>shortHash(valor, { secret, bytes })</code> transforma um IP, um e-mail ou um slug numa chave curta em base64url: 12 bytes por padrão, de 8 a 32. Com <code>secret</code> (32 bytes ou mais) é HMAC-SHA-256; sem ele, SHA-256 puro.',
+      ),
+      code(shortHashCode, 'login-limit.ts'),
+      note(
+        'The secret is what gives privacy. Without it, whoever reads the store hashes every IPv4 address, or a list of e-mails, and finds the value. The value is hashed as given: normalize it first. Do not use <code>shortHash</code> for passwords.',
+        'O segredo é o que dá privacidade. Sem ele, quem lê o armazenamento calcula o hash de todos os endereços IPv4, ou de uma lista de e-mails, e descobre o valor. O valor entra no hash como veio: normalize antes. Não use o <code>shortHash</code> para senhas.',
       ),
     ),
     section(

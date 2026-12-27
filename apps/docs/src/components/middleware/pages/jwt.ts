@@ -52,13 +52,14 @@ export const jwt: MiddlewareDoc = {
         l('jwt exports', 'exports do jwt'),
         [l('Export', 'Export'), l('Signature', 'Assinatura')],
         [
-          [c('JwtOptions'), c("{ secret: JwtSecret; algorithms?: JwtAlgorithm[]; header?: string; required?: boolean; requireExp?: boolean; audience?: string | string[]; issuer?: string | string[]; clockToleranceSec?: number }")],
+          [c('JwtOptions'), c("{ secret: JwtSecret; algorithms?: JwtAlgorithm[]; header?: string; required?: boolean; requireExp?: boolean; audience?: string | string[]; issuer?: string | string[]; clockToleranceSec?: number; keyContext?: string }")],
           [c('signJwt'), c('(payload: JwtPayload, secret: string, options?: SignJwtOptions) => Promise<string>')],
           [c('verifyJwt'), c('(token: string, secret: JwtSecret, options?: VerifyJwtOptions) => Promise<JwtVerifyResult>')],
           [
             c('JwtSecret'),
             l(`${c('string | Readonly<Record<string, string>>')} (kid → secret map for rotation)`, `${c('string | Readonly<Record<string, string>>')} (mapa kid → segredo para rotação)`),
           ],
+          [c('deriveHmacKey'), c("(secret: string, context: string, hash?: 'SHA-256' | 'SHA-384' | 'SHA-512') => Promise<CryptoKey>")],
           [c('base64UrlEncode'), c('(bytes: Uint8Array) => string')],
           [
             c('base64UrlDecode'),
@@ -67,8 +68,8 @@ export const jwt: MiddlewareDoc = {
           [c('JwtAlgorithm'), c("'HS256' | 'HS384' | 'HS512'")],
           [c('JwtPayload'), c('Record<string, unknown>')],
           [c('JwtHeader'), c('{ alg: string; typ?: string; [key: string]: unknown }')],
-          [c('SignJwtOptions'), c('{ algorithm?: JwtAlgorithm; expiresInSec?: number; header?: Record<string, unknown> }')],
-          [c('VerifyJwtOptions'), c('{ algorithms?: readonly JwtAlgorithm[]; requireExp?: boolean; audience?: string | string[]; issuer?: string | string[]; clockToleranceSec?: number; now?: number }')],
+          [c('SignJwtOptions'), c('{ algorithm?: JwtAlgorithm; expiresInSec?: number; header?: Record<string, unknown>; keyContext?: string }')],
+          [c('VerifyJwtOptions'), c('{ algorithms?: readonly JwtAlgorithm[]; requireExp?: boolean; audience?: string | string[]; issuer?: string | string[]; clockToleranceSec?: number; keyContext?: string; now?: number }')],
           [c('JwtVerifyResult'), c('{ valid: true; header: JwtHeader; payload: JwtPayload } | { valid: false; reason: string }')],
         ],
       ),
@@ -78,6 +79,7 @@ export const jwt: MiddlewareDoc = {
       list(
         l('jwt is not a session store: there is no revocation, refresh, logout or central user record. A stolen token is valid until it expires.', 'jwt não é um session store: não há revogação, refresh, logout ou registro central de usuários. Um token roubado vale até expirar.'),
         l('Only HMAC HS256/HS384/HS512 are supported; asymmetric keys are not. Pass <code>audience</code> and <code>issuer</code> so a token minted for another service is rejected.', 'Só HMAC HS256/HS384/HS512 são suportados; chaves assimétricas não. Passe <code>audience</code> e <code>issuer</code> para rejeitar token emitido para outro serviço.'),
+        l('The secret is the HMAC key, so the same string in <code>jwt</code> and <code>csrf</code> is one key for both. Use one secret per use, or set a different <code>keyContext</code> on each side: the key is then derived from the secret and that label (HKDF-SHA-256). <code>signJwt</code>, <code>verifyJwt</code> and <code>jwt</code> need the same value. It is off by default; turning it on refuses the tokens signed before.', 'O segredo é a chave HMAC, então a mesma string no <code>jwt</code> e no <code>csrf</code> é uma chave só para os dois. Use um segredo por uso, ou defina um <code>keyContext</code> diferente em cada lado: a chave passa a ser derivada do segredo e desse rótulo (HKDF-SHA-256). <code>signJwt</code>, <code>verifyJwt</code> e <code>jwt</code> precisam do mesmo valor. Vem desligado; ao ligar, os tokens assinados antes são recusados.'),
         l('An invalid token is always 401, even with <code>required: false</code>; only a missing token may pass through.', 'Um token inválido é sempre 401, mesmo com <code>required: false</code>; só a ausência de token pode passar.'),
       ),
     ),
