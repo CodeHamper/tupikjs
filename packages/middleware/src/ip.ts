@@ -9,12 +9,13 @@ function parseIpv4(text: string): Uint8Array | undefined {
   return out;
 }
 
-function parseIpv6Groups(text: string): number[] | undefined {
+/** The groups on one side of `::`. Only the end of the whole address (`last`) may be an IPv4: `::1.2.3.4`, not `1.2.3.4::`. */
+function parseIpv6Groups(text: string, last: boolean): number[] | undefined {
   if (text === '') return [];
   const groups: number[] = [];
   const parts = text.split(':');
   for (const [index, part] of parts.entries()) {
-    if (index === parts.length - 1 && part.includes('.')) {
+    if (last && index === parts.length - 1 && part.includes('.')) {
       const v4 = parseIpv4(part);
       if (v4 === undefined) return undefined;
       groups.push(((v4[0] ?? 0) << 8) | (v4[1] ?? 0), ((v4[2] ?? 0) << 8) | (v4[3] ?? 0));
@@ -30,8 +31,8 @@ function parseIpv6Groups(text: string): number[] | undefined {
 function parseIpv6(text: string): Uint8Array | undefined {
   const halves = text.split('::');
   if (halves.length > 2) return undefined;
-  const left = parseIpv6Groups(halves[0] ?? '');
-  const right = halves.length === 2 ? parseIpv6Groups(halves[1] ?? '') : [];
+  const left = parseIpv6Groups(halves[0] ?? '', halves.length === 1);
+  const right = halves.length === 2 ? parseIpv6Groups(halves[1] ?? '', true) : [];
   if (left === undefined || right === undefined) return undefined;
   const missing = 8 - left.length - right.length;
   if (halves.length === 2 ? missing < 1 : missing !== 0) return undefined;

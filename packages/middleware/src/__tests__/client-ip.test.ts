@@ -173,6 +173,8 @@ describe('ipAllow', () => {
   it('validates the list at creation and needs clientIp registered first', async () => {
     expect(() => ipAllow({ allow: ['10.0.0.0/33'] })).toThrow(TypeError);
     expect(() => ipAllow({ allow: ['nope'] })).toThrow(TypeError);
+    expect(() => ipAllow({ allow: ['10.0.0.0/8', '38.6.71.0::/32'] })).toThrow(/^ipAllow: invalid address or CIDR range "38\.6\.71\.0::\/32"$/);
+    expect(() => ipAllow({ allow: ['nope'] })).toThrow(/^ipAllow: invalid address/);
     expect(() => ipAllow({ allow: [] })).toThrow(TypeError);
     const { app } = harness(ipAllow({ allow: ['10.0.0.0/8'] }));
     expect((await app.fetch(request('/'))).status).toBe(500);
