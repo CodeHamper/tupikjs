@@ -4,8 +4,9 @@
 //   node scripts/check-sarif.mjs <file.sarif>... [--min-level error|warning|note]
 //
 // Exit code: 0 nothing at --min-level (default: error) or above, 1 findings (listed), 2 bad usage or a file that proves
-// nothing: unreadable, not SARIF 2.1.0, no runs, a run without `results`, or one whose invocation says it failed. An
-// empty report is not a clean one, so exit code 2 prints no summary.
+// nothing: unreadable, not SARIF 2.1.0, no runs, a run without `results`, one with an invocation that does not say
+// `executionSuccessful: true` (the standard requires the property), or a result whose level depends on a tool component that
+// is not in the run. An empty report is not a clean one, so exit code 2 prints no summary.
 //
 // Not counted: a result whose `kind` is not `fail` (absent means `fail`) and a suppressed result. The level of the others
 // is the first of (SARIF 2.1.0, 3.27.10):
@@ -13,7 +14,7 @@
 //   2. `ruleConfigurationOverrides` of the invocation that `result.provenance` points at;
 //   3. `defaultConfiguration.level` of the rule, found by index or id in the driver or in an extension;
 //   4. `result.rule.defaultConfiguration.level`: not in the standard, read for tools that write the rule inline;
-//   5. `warning`.
+//   5. `warning`, unless the result names a tool component that is not in the run: the rule may say `error`.
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
@@ -28,17 +29,21 @@ const MAX_LISTED = 50;
 /** `CA1000/1` is a sub-id of the rule `CA1000` (SARIF 3.27.5). */
 const matchesId = (rule, id) => id === rule?.id || (typeof rule?.id === 'string' && id.startsWith(`${rule.id}/`));
 
-const namesComponent = (reference) => reference?.index >= 0 || Boolean(reference?.guid ?? reference?.name);
+const namesComponent = (reference) => reference?.index >= 0 || Boolean(reference?.guid || reference?.name);
 
-/** The tool component a rule reference names, or undefined when it names none, or one that is not in the run. */
+/**
+ * The tool component a rule reference names, or undefined when it names none, or one that is not in the run. The index, the
+ * guid and the name are tried in this order: one that finds nothing does not hide the next.
+ */
 function componentOf(tool, reference) {
   const extensions = tool.extensions ?? [];
   if (reference?.index >= 0 && extensions[reference.index]) return extensions[reference.index];
-  for (const key of ['guid', 'name']) {
-    if (reference?.[key]) return [tool.driver, ...extensions].find((component) => component?.[key] === reference[key]);
-  }
-  return undefined;
+  const components = [tool.driver, ...extensions];
+  const by = (key) => (reference?.[key] ? components.find((component) => component?.[key] === reference[key]) : undefined);
+  return by('guid') ?? by('name');
 }
+
+const isMissing = (tool, reference) => namesComponent(reference) && componentOf(tool, reference) === undefined;
 
 /**
  * The descriptor of a rule reference. An index that disagrees with the id is ignored: the id says which rule it is. So is
@@ -65,15 +70,20 @@ function overriddenLevel(run, result, rule) {
   return rule && overrides.find((override) => findRule(run.tool, override.descriptor) === rule)?.configuration?.level;
 }
 
-/** Severity of a result; throws on a value that is not a SARIF level, which would otherwise pass the gate. */
+/**
+ * Severity of a result. Throws on what would otherwise pass the gate unseen: a value that is not a SARIF level, and a level
+ * that only a tool component missing from the run could give.
+ */
 export function resolveLevel(run, result) {
-  const rule = findRule(run.tool, ruleReference(result));
+  const reference = ruleReference(result);
+  const rule = findRule(run.tool, reference);
   const level =
     result.level ??
     overriddenLevel(run, result, rule) ??
     rule?.defaultConfiguration?.level ??
     result.rule?.defaultConfiguration?.level ??
-    'warning';
+    (rule || !isMissing(run.tool, reference.toolComponent) ? 'warning' : undefined);
+  if (level === undefined) throw new Error(`the tool component of the rule ${reference.id ?? '(no id)'} is not in the run: its level is unknown`);
   if (!LEVELS.includes(level)) throw new Error(`unknown level ${JSON.stringify(level)}`);
   return level;
 }
@@ -107,8 +117,8 @@ export function readFindings(log) {
   return log.runs.flatMap((run, index) => {
     if (!run?.tool?.driver) throw new Error(`run ${index} has no tool.driver`);
     if (!Array.isArray(run.results)) throw new Error(`run ${index} has no results: the analysis did not finish`);
-    if (run.invocations?.some((invocation) => invocation?.executionSuccessful === false)) {
-      throw new Error(`run ${index} has executionSuccessful: false: the analysis failed`);
+    if (run.invocations?.some((invocation) => invocation?.executionSuccessful !== true)) {
+      throw new Error(`run ${index} has an invocation without executionSuccessful: true: the analysis failed, or does not say`);
     }
     return run.results
       .filter((result) => isFailure(result) && !isSuppressed(result))
