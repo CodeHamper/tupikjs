@@ -87,7 +87,7 @@ export interface AdapterContractOptions<TAdapter> {
   /**
    * TTL of the expiry cases in ms, an even integer >= 2 (a case waits half of it). Default 1000. When `elapse` really
    * waits, half of it is the slack for a slow machine: a longer delay before an entry is read finds it expired, so use
-   * a few seconds and run the cases concurrently. One wait is `1.5 * ttlMs` at most, the waits of a case `2.75 * ttlMs`.
+   * a few seconds and run the cases concurrently. One wait is `1.5 * ttlMs` at most, the waits of a case `3 * ttlMs`.
    */
   ttlMs?: number;
 }
@@ -248,10 +248,10 @@ export function storageContract(options: AdapterContractOptions<StorageAdapter>)
       await elapse(half);
       await storage.set('renewed', OTHER, { ttlMs: 2 * ttlMs });
       await storage.set('kept', OTHER);
-      await elapse(half + half / 2);
-      // 1.25 TTL after the first write, 0.75 TTL after the second, which has twice the TTL.
-      expectValue('get of a key written again with ttlMs', await storage.get('renewed'), OTHER);
       await elapse(ttlMs + half);
+      // 2 TTL after the first write, 1.5 TTL after the second, which has twice the TTL.
+      expectValue('get of a key written again with ttlMs', await storage.get('renewed'), OTHER);
+      await elapse(ttlMs);
       expectValue('get of a key written again without ttlMs', await storage.get('kept'), OTHER);
       expectValue('get once the new TTL passed', await storage.get('renewed'), undefined);
     }),
@@ -352,10 +352,10 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
       await elapse(half);
       await store.set('k', OTHER, 2 * ttlMs);
       expectValue('get after a second set', await store.get('k'), OTHER);
-      await elapse(half + half / 2);
-      // 1.25 TTL after the first write, 0.75 TTL after the second, which has twice the TTL.
-      expectValue('get within the new TTL', await store.get('k'), OTHER);
       await elapse(ttlMs + half);
+      // 2 TTL after the first write, 1.5 TTL after the second, which has twice the TTL.
+      expectValue('get within the new TTL', await store.get('k'), OTHER);
+      await elapse(ttlMs);
       expectValue('get once the new TTL passed', await store.get('k'), undefined);
     }),
     test('delete removes the value, and a missing key is not an error', async (store) => {
@@ -374,10 +374,10 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
       expectValue('get after a refused setIf', await store.get('k'), VALUE);
       await elapse(half);
       expectValue('setIf with the stored value', await store.setIf('k', VALUE, OTHER, 2 * ttlMs), true);
-      await elapse(half + half / 2);
-      // 1.25 TTL after add, 0.75 TTL after setIf, which has twice the TTL.
-      expectValue('get within the TTL of setIf', await store.get('k'), OTHER);
       await elapse(ttlMs + half);
+      // 2 TTL after add, 1.5 TTL after setIf, which has twice the TTL.
+      expectValue('get within the TTL of setIf', await store.get('k'), OTHER);
+      await elapse(ttlMs);
       expectValue('setIf on an expired key', await store.setIf('k', OTHER, VALUE, ttlMs), false);
       expectValue('get after a setIf on an expired key', await store.get('k'), undefined);
     }),
