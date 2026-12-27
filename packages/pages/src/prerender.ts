@@ -327,7 +327,7 @@ interface LinkTarget {
 const ENTITIES: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
 
 /** The text of an attribute value: named entities an HTML serializer writes, and numeric ones. */
-function decodeEntities(value: string): string {
+export function decodeEntities(value: string): string {
   return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
     if (name !== undefined) return ENTITIES[name.toLowerCase()] ?? whole;
     const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
@@ -346,7 +346,7 @@ function decodePercent(value: string): string {
 
 /** A comment, a whole `script` or `style` element (their text is not markup), or an opening tag with its attributes. */
 const MARKUP = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<([a-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
-const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+export const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
 /** The `id` and `href` attributes of the tags of a document, read without building a tree. */
 function idsAndLinks(html: string): { readonly ids: Set<string>; readonly hrefs: string[] } {
@@ -380,6 +380,14 @@ function routeMatcher(pattern: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
+/** A link of a rendered page that has no target. */
+export interface BrokenLink {
+  /** Path of the page that holds the link. */
+  readonly from: string;
+  readonly href: string;
+  readonly reason: string;
+}
+
 /**
  * Checks the internal links of the rendered files: every `href` that starts with `/` or `#` must name a file of the
  * build and, when it carries a fragment, an `id` of that page. Throws one error that lists each `page -> href` once,
@@ -393,6 +401,14 @@ function routeMatcher(pattern: string): RegExp {
  * are read for links and ids; comments and the text of `script` and `style` are skipped.
  */
 export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): void {
+  const broken = brokenLinks(pages, options);
+  if (broken.length === 0) return;
+  const lines = broken.map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
+  throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+}
+
+/** The links `checkLinks` refuses, each pair once, sorted by page and then by link. */
+export function brokenLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): BrokenLink[] {
   const base = options.base !== undefined && options.base.startsWith('/') ? options.base.replace(/\/+$/, '') : '';
   const routes = (options.routes ?? []).map(routeMatcher);
   const targets = new Map<string, LinkTarget>();
@@ -425,7 +441,7 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
     return `no id "${fragment}" on ${target.path}`;
   };
 
-  const broken: { readonly from: string; readonly href: string; readonly reason: string }[] = [];
+  const broken: BrokenLink[] = [];
   for (const { path, ids, hrefs } of documents) {
     const own: LinkTarget = { path, ids };
     for (const href of new Set(hrefs)) {
@@ -433,10 +449,8 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
       if (reason !== undefined) broken.push({ from: path, href, reason });
     }
   }
-  if (broken.length === 0) return;
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-  const lines = broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href)).map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
-  throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+  return broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href));
 }
 
 /** The part of a chunk of the Vite client manifest (`.vite/manifest.json`) that `islandPreloads` reads. */

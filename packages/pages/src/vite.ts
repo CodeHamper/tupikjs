@@ -24,12 +24,15 @@ import {
   recordAuditRender,
   setAuditMode,
 } from './prerender-registry.js';
-import type { BuildFilePage, ClientManifest, StaticFile } from './prerender.js';
+import type { BuildFilePage, CheckLinksOptions, ClientManifest, StaticFile } from './prerender.js';
 import { clearRenderMemo, enableRenderMemo } from './render-memo.js';
 import { routeTypes } from './route-types.js';
+import { auditSeo, formatSeoFindings, validateSeoOptions } from './seo-audit.js';
+import type { SeoAuditOptions, SeoSeverity } from './seo-audit.js';
 import { PhaseTimer, formatTimings } from './timings.js';
 
 export type { PageBudgets } from './build-report.js';
+export type { SeoFinding, SeoRule, SeoSeverity } from './seo-audit.js';
 export type { AuditForm, AuditIsland, AuditManifest, ClassifiedProp, ManifestRoute, RouteBytes, RouteCache } from './audit.js';
 
 export interface TupikPagesOptions {
@@ -105,6 +108,13 @@ export interface TupikPagesOptions {
    */
   readonly checkLinks?: boolean;
   /**
+   * Audit the prerendered pages with `auditSeo` and print what it finds: title, description, language, headings, `alt`,
+   * canonical and Open Graph tags, JSON-LD, internal links and placeholder text. `true` only reports; `{ failOn }`
+   * also fails the build, and then no page is written. Default false. Cost: every prerendered file is kept in memory
+   * until the audit ends, as with `checkLinks`.
+   */
+  readonly seo?: boolean | SeoBuildOptions;
+  /**
    * After the prerender, write the llms files of the collections declared with `llms` (`defineCollection({ llms })`)
    * to `<outDir>/client`: `llms.txt` (one line per entry), `llms-full.txt` (every body) and one
    * `llms/<base>/<slug>.md` per entry. Nothing is written when no collection recorded an entry. A page or a
@@ -148,6 +158,12 @@ export interface TupikPagesOptions {
    * false: nothing is measured or printed.
    */
   readonly timings?: boolean;
+}
+
+/** The `seo` option: which rules run, on which pages, and what fails the build. */
+export interface SeoBuildOptions extends Pick<SeoAuditOptions, 'rules' | 'exclude'> {
+  /** `error` fails on a finding of severity `error`; `warning`, on any finding. Default: findings are only printed. */
+  readonly failOn?: SeoSeverity;
 }
 
 export interface AuditOptions {
@@ -231,6 +247,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   const routeTypesSettings = resolveRouteTypes(options.routeTypes);
   const failOnClassifiedIslandProps = options.audit?.failOnClassifiedIslandProps === true;
   const budgets = checkedBudgets(options.budgets);
+  const seo = resolveSeo(options.seo);
 
   let command: 'build' | 'serve' | undefined;
   let root = process.cwd();
@@ -315,6 +332,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
                 failOnClassifiedIslandProps,
                 budgets,
                 checkLinks: options.checkLinks === true,
+                ...(seo === undefined ? {} : { seo }),
                 llms: options.llms === true,
                 preloadIslands: options.preloadIslands === true,
                 base,
@@ -416,6 +434,18 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
   return [plugin];
 }
 
+/** The `seo` option, checked when the config loads: a wrong rule name fails before the build. */
+function resolveSeo(option: boolean | SeoBuildOptions | undefined): SeoBuildOptions | undefined {
+  if (option === undefined || option === false) return undefined;
+  if (option === true) return {};
+  if (typeof option !== 'object' || option === null) throw new Error('tupik-pages: `seo` must be true, false or an object');
+  validateSeoOptions(option, 'tupik-pages: `seo`');
+  if (option.failOn !== undefined && option.failOn !== 'error' && option.failOn !== 'warning') {
+    throw new Error('tupik-pages: `seo.failOn` must be "error" or "warning"');
+  }
+  return option;
+}
+
 interface RouteTypesSettings {
   readonly pages: string;
   readonly file: string;
@@ -465,6 +495,8 @@ interface PrerenderSettings {
   readonly budgets: PageBudgets;
   /** Keep every file in memory, check the internal links, and only then write. */
   readonly checkLinks: boolean;
+  /** Keep every file in memory, audit the pages, and only then write. */
+  readonly seo?: SeoBuildOptions;
   /** Write the llms files of the collections that recorded entries. */
   readonly llms: boolean;
   /** Write the modulepreload links of the island chunks into each page. */
@@ -609,9 +641,10 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
     await writeFile(target, file.body);
     if (typeof file.body === 'string' && file.contentType.includes('text/html')) documents.push(pageLinks(file.path, file.body));
   };
-  // With `checkLinks` nothing is written until the links were checked: the files wait here, in the order they arrived.
+  // With `checkLinks` or `seo` nothing is written until the pages were checked: the files wait here, in the order they arrived.
   const held: StaticFile[] = [];
-  const keep = settings.checkLinks ? (file: StaticFile): void => void held.push(file) : store;
+  const hold = settings.checkLinks || settings.seo !== undefined;
+  const keep = hold ? (file: StaticFile): void => void held.push(file) : store;
   let write = keep;
   if (settings.preloadIslands) {
     const manifest = await readClientManifest(client);
@@ -663,8 +696,10 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
     for (const file of llms) await write(file);
     llmsCount = llms.length;
   }
-  if (settings.checkLinks) {
-    checkLinks(held, { base: settings.base, routes: routes.filter((route) => !route.prerender).map((route) => route.path) });
+  if (hold) {
+    const site = { base: settings.base, routes: routes.filter((route) => !route.prerender).map((route) => route.path) };
+    if (settings.checkLinks) checkLinks(held, site);
+    if (settings.seo !== undefined) reportSeo(held, site, settings.seo, log);
     for (const file of held) await store(file);
   }
   if (llmsCount > 0) log(`tupik-pages: wrote ${llmsCount} llms file${llmsCount === 1 ? '' : 's'}`);
@@ -705,6 +740,15 @@ async function prerenderAndAudit(out: string, settings: PrerenderSettings, concu
     await rm(resolve(out, 'server'), { recursive: true, force: true });
     log(`tupik-pages: static site in ${client}; the server bundle was removed`);
   }
+}
+
+/** Prints the findings of the SEO audit; throws them instead when `failOn` covers one of them. */
+function reportSeo(files: readonly StaticFile[], site: CheckLinksOptions, seo: SeoBuildOptions, log: (message: string) => void): void {
+  const { failOn, ...options } = seo;
+  const findings = auditSeo(files, { ...options, ...site });
+  const report = `tupik-pages: ${formatSeoFindings(findings)}`;
+  if (failOn !== undefined && findings.some((finding) => failOn === 'warning' || finding.severity === 'error')) throw new Error(report);
+  log(report);
 }
 
 /** The client manifest of the build, for `preloadIslands`: without it no island chunk can be named. */
