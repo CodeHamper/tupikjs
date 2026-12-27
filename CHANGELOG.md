@@ -4,8 +4,8 @@ This file is a summary across the packages. The complete history of each package
 (written by Changesets from the changesets of every release), and each release train has a GitHub release at
 [github.com/CodeHamper/tupikjs/releases](https://github.com/CodeHamper/tupikjs/releases).
 
-Tupik has eight version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native`,
-`@tupik/postgres`, `@tupik/redis`, `@tupik/mobile` and `@tupik/mobile-updates` on their own).
+Tupik has nine version lines (`.changeset/config.json#fixed`, plus `@tupik/pages`, `@tupik/ui-native`,
+`@tupik/ui-react`, `@tupik/postgres`, `@tupik/redis`, `@tupik/mobile` and `@tupik/mobile-updates` on their own).
 Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
@@ -14,6 +14,7 @@ Each line moves together inside itself, not across lines:
 | UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.7.2 | `packages/ui*/CHANGELOG.md` |
 | Pages, 0.x | `@tupik/pages` | 0.12.1 | `packages/pages/CHANGELOG.md` |
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.2 | `packages/ui-native/CHANGELOG.md` |
+| UI React, 0.x | `@tupik/ui-react` | not released yet | `packages/ui-react/CHANGELOG.md` |
 | Postgres, 0.x | `@tupik/postgres` | 0.3.0 | `packages/postgres/CHANGELOG.md` |
 | Redis, 0.x | `@tupik/redis` | 0.2.0 | `packages/redis/CHANGELOG.md` |
 | Mobile, 0.x | `@tupik/mobile` | 0.2.1 | `packages/mobile/CHANGELOG.md` |

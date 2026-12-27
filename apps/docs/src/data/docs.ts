@@ -305,6 +305,10 @@ export const docs: readonly DocPage[] = [
     'Run your own update server for a React Native app: publish from GitHub Actions, roll out by percentage and roll back in one request.',
     'Rode o seu servidor de atualizações para um app React Native: publique pelo GitHub Actions, libere por porcentagem e desfaça com uma requisição.',
   ), false),
+  page('packages', 11, 'ui-react', l('Tupik UI in React and Next.js', 'Tupik UI em React e Next.js'), l(
+    'Use the Tupik UI in React and the Next.js App Router: CSS layers next to Tailwind, scripts loaded once, modals, form errors and data tables.',
+    'Use o Tupik UI em React e no App Router do Next.js: camadas CSS ao lado do Tailwind, scripts carregados uma vez, modais, erros e tabelas de dados.',
+  ), false),
   page('ui-native', 1, 'ui-native', l('Tupik UI for React Native', 'Tupik UI para React Native'), l(
     'Install @tupik/ui-native in an Expo or React Native app, set up the theme at the root and write the first screen.',
     'Instale o @tupik/ui-native num app Expo ou React Native, prepare o tema na raiz e escreva a primeira tela.',

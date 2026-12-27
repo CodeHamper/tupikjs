@@ -9,7 +9,7 @@
 
 Tupik is a TypeScript web framework that is secure by construction: every route declares who may call it, validates its input and classifies the sensitive data it handles, so an API does not leak data by omission, even when the code is written by an AI assistant.
 
-Tupik is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The core packages are stable (`1.x`, semver); `@tupik/pages`, the `@tupik/ui` packages and `@tupik/ui-native` are in `0.x`, where a minor release may change the API. See the [changelog](CHANGELOG.md) for the current versions and the [support policy](https://tupik.org/docs/support/) for the rules.
+Tupik is on [npm](https://www.npmjs.com/org/tupik) ([`@tupik/core`](https://www.npmjs.com/package/@tupik/core), [`create-tupik`](https://www.npmjs.com/package/create-tupik) and the other `@tupik/*` packages). The core packages are stable (`1.x`, semver); `@tupik/pages`, the `@tupik/ui` packages, `@tupik/ui-native` and `@tupik/ui-react` are in `0.x`, where a minor release may change the API. See the [changelog](CHANGELOG.md) for the current versions and the [support policy](https://tupik.org/docs/support/) for the rules.
 
 ## Install
 
@@ -108,6 +108,7 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 | [`@tupik/pages`](packages/pages) | Preact SSR and islands on Tupik routes; loaders cut to their declared props, secret fields never reach the HTML (`0.x`) |
 | [`@tupik/ui`](packages/ui), [`@tupik/ui-motion`](packages/ui-motion), [`@tupik/ui-charts`](packages/ui-charts), [`@tupik/ui-icons`](packages/ui-icons), [`@tupik/ui-blocks`](packages/ui-blocks) | Zero-dependency CSS components with design tokens, light and dark themes; motion, charts, icons and blocks as add-ons (`0.x`) |
 | [`@tupik/ui-native`](packages/ui-native) | The same tokens and themes for React Native and Expo, with accessible components and no runtime dependencies (`0.x`) |
+| [`@tupik/ui-react`](packages/ui-react) | Tupik UI in React and Next.js: script loading, modals, toasts, form errors and a typed data table over the same CSS (`0.x`) |
 | [`@tupik/mobile`](packages/mobile) | Session in secure storage, reconnecting SSE and WebSocket, deep links as an allow-list and an update hook for React Native apps (`0.x`) |
 | [`@tupik/mobile-updates`](packages/mobile-updates) | Over-the-air update server you run yourself: signed manifests, gradual rollout, rollback, adoption, and a CLI that publishes from your own CI (`0.x`) |
 | [`create-tupik`](packages/create-tupik) | Project scaffold with `AGENTS.md`, `llms.txt` and the skill |
@@ -117,7 +118,8 @@ mount it inside Hono with `@tupik/hono`. Remove the `access` line from a route a
 [`@tupik/pages`](packages/pages) builds server-rendered pages on the same routes as the API: each page is a `GET` route
 with a required `access`, and its loader output is cut to the page's declared props. [`@tupik/ui`](packages/ui) is the
 stylesheet and component set the pages use; `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and
-`@tupik/ui-blocks` add motion, charts, icons and blocks, each loaded only when a page uses it. For React Native and Expo
+`@tupik/ui-blocks` add motion, charts, icons and blocks, each loaded only when a page uses it. For React and Next.js there is
+[`@tupik/ui-react`](packages/ui-react), over the same CSS and scripts. For React Native and Expo
 there is [`@tupik/ui-native`](packages/ui-native), with the same tokens and themes, and [`@tupik/mobile`](packages/mobile), with the session, streams and links of the app.
 `--template mobile` creates an Expo app with both.
 
@@ -135,6 +137,7 @@ The [templates](templates/README.md) show each theme and link to its demo when i
 - Pages: [`packages/pages`](packages/pages), docs at [tupik.org/docs/pages](https://tupik.org/docs/pages/)
 - UI: [`packages/ui`](packages/ui), docs at [tupik.org/ui](https://tupik.org/ui/)
 - UI for React Native: [`packages/ui-native`](packages/ui-native), docs at [tupik.org/docs/ui-native](https://tupik.org/docs/ui-native/)
+- UI for React and Next.js: [`packages/ui-react`](packages/ui-react), docs at [tupik.org/docs/ui-react](https://tupik.org/docs/ui-react/)
 - Mobile apps: [`packages/mobile`](packages/mobile), docs at [tupik.org/docs/mobile](https://tupik.org/docs/mobile/)
 - Over-the-air updates: [`packages/mobile-updates`](packages/mobile-updates), docs at [tupik.org/docs/mobile-updates](https://tupik.org/docs/mobile-updates/)
 

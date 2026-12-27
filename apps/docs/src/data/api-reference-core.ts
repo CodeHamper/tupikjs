@@ -172,4 +172,28 @@ export const apiCorePackages: readonly ApiPackage[] = [
       { name: 'tupik-updates', kind: 'cli', sig: 'tupik-updates keygen | token | schema | publish | rollout | rollback | status | adoption', note: l('Keys and tokens come only from the environment; --oidc uses the identity of the run.', 'Chaves e tokens vêm só do ambiente; --oidc usa a identidade da execução.') },
     ],
   },
+  {
+    name: '@tupik/ui-react',
+    id: 'ui-react',
+    purpose: l(
+      'Typed React components and hooks over the CSS and the scripts of @tupik/ui, for React 18.2 or later and the Next.js App Router.',
+      'Componentes e hooks React tipados sobre o CSS e os scripts do @tupik/ui, para React 18.2 ou mais novo e o App Router do Next.js.',
+    ),
+    exports: [
+      { name: 'TupikUiProvider', kind: 'function', sig: '({ data?, children }) => ReactElement', note: l('Loads @tupik/ui/js once, after hydration; with data, the script of the data table too.', 'Carrega o @tupik/ui/js uma vez, depois da hidratação; com data, também o script da tabela de dados.') },
+      { name: 'useTupikUiStatus', kind: 'function', sig: '() => { ready: boolean; error: Error | null }', note: l('The scripts of the nearest provider.', 'Os scripts do provider mais próximo.') },
+      { name: 'useTupikUI', kind: 'function', sig: '() => TupikUiApi | null', note: l('window.TupikUI, or null until it is ready.', 'window.TupikUI, ou null até ficar pronto.') },
+      { name: 'useTupikUiScripts', kind: 'function', sig: '({ base?, data? }?) => { ready, error }', note: l('Loads scripts without a provider.', 'Carrega scripts sem um provider.') },
+      { name: 'loadTupikUi / loadTupikUiData', kind: 'function', sig: '() => Promise<TupikUiApi> · () => Promise<void>', note: l('For code outside components, in the browser.', 'Para código fora de componentes, no navegador.') },
+      { name: 'toast', kind: 'function', sig: '(message: string, { tone?, timeoutMs? }?) => void', note: l('timeoutMs 0 keeps it until the person closes it.', 'timeoutMs 0 mantém o aviso até a pessoa fechar.') },
+      { name: 'useTupikEvent', kind: 'function', sig: '(name: TupikEventName, handler: (detail, event) => void, { target? }?) => void', note: l('The custom events of the scripts, with a typed detail.', 'Os eventos customizados dos scripts, com detail tipado.') },
+      { name: 'Modal', kind: 'function', sig: '(props: ModalProps) => ReactElement', note: l('open, onClose(returnValue), title, description, footer, autofocus, confirm, closeLabel and the props of a dialog.', 'open, onClose(returnValue), title, description, footer, autofocus, confirm, closeLabel e as props de um dialog.') },
+      { name: 'ConfirmDialog', kind: 'function', sig: '(props: ConfirmDialogProps) => ReactElement', note: l('onConfirm, confirmLabel, cancelLabel, tone and busy; the focus starts on Cancel. busy turns off only the main button.', 'onConfirm, confirmLabel, cancelLabel, tone e busy; o foco começa em Cancelar. busy desliga só o botão principal.') },
+      { name: 'useFormErrors', kind: 'function', sig: '(form: RefObject<HTMLFormElement>) => { setErrors, clearErrors }', note: l('Waits for the script when it is still loading.', 'Espera o script quando ele ainda está carregando.') },
+      { name: 'formErrorsFrom', kind: 'function', sig: '(body: unknown) => Record<string, string[]> | null', note: l('Reads errors from the body of a 400 or 422. Browser only.', 'Lê errors do corpo de um 400 ou 422. Só no navegador.') },
+      { name: 'DataTable', kind: 'function', sig: '<Row>(props: LocalTableProps<Row> | RemoteTableProps<Row>) => ReactElement', note: l('Sort, selection and pages over @tupik/ui/js/data.', 'Ordenação, seleção e páginas sobre o @tupik/ui/js/data.') },
+      { name: 'DataTableColumn / DataTableLabels', kind: 'type', sig: '{ key; header; cell?; sortable?; sortValue?; align?; label?; className? }', note: l('cell is required when key is not a field of the row, or is a date, a list or an object.', 'cell é obrigatório quando key não é um campo da linha, ou é uma data, uma lista ou um objeto.') },
+      { name: 'TupikEventMap', kind: 'type', note: l('The detail of each event.', 'O detail de cada evento.') },
+    ],
+  },
 ];

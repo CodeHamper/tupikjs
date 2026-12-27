@@ -28,6 +28,7 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/mobile` | session, streams, links and update hook for React Native; its own version line, outside both groups; depends on `@tupik/client`; first published by hand at 0.1.0 on 2026-12-26, released by CI since 0.2.0. The mobile template of `create-tupik` installs it |
 | `@tupik/mobile-updates` | update server and publishing CLI (`tupik-updates` bin); its own version line, outside both groups; depends on `@tupik/core`, `@tupik/schema` and `@tupik/mobile`. First published by hand at 0.1.0 on 2026-12-26. The next versions come from CI, which needs its trusted publisher (see "One-time setup"). It uses the manifest format of `@tupik/mobile` |
 | `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
+| `@tupik/ui-react` | React components and hooks over `@tupik/ui`; its own version line, outside both groups; depends on `@tupik/ui`; `react` is a peer dependency and `react-dom` an optional one. Not on npm yet: the first version is published by hand (see "A new package"), before the version pull request that releases it is merged |
 
 Never published: the examples, `@tupik/docs` (site) and `benchmarks` (the last two `private` and in `.changeset/config.json#ignore`).
 
@@ -42,7 +43,8 @@ at build time (its tests fail when they are out of date), so it only needs a rel
 `@tupik/postgres` and `@tupik/redis` are in neither group: they are on 0.x and have no dependency on the core packages,
 so a core release does not bump them. `@tupik/mobile` is in neither group either: it is on 0.x, and its caret range of
 `@tupik/client` follows the core line without a release of its own. The same is true of `@tupik/mobile-updates`, except that a minor of
-`@tupik/mobile` leaves its caret range, so it is released with it.
+`@tupik/mobile` leaves its caret range, so it is released with it. `@tupik/ui-react` is in neither group and has a caret range of `@tupik/ui`,
+which is on 0.x too: a patch of the UI group stays in the range, and a minor releases `@tupik/ui-react` with it.
 
 `create-tupik`'s `VERSION` (`src/cli.ts`) and `TUPIK_RANGE` (`src/templates.ts`) must equal the released
 version; both are asserted by the `create-tupik` test suite. The release pull request updates them
@@ -140,7 +142,7 @@ Flow: **Version Packages pull request** (changesets/action).
    `npm publish <tarball> --access public --provenance` (`@tupik/core` first). The git tags (`<name>@<version>`)
    are created by `changeset tag` and pushed only after a complete publish. Then `.github/scripts/github-releases.mjs`
    creates one GitHub Release for the train: one per line that got a new version and has no release covering it yet
-   (core fixed group, `@tupik/pages`, UI group, `@tupik/ui-native`, `@tupik/postgres`, `@tupik/redis`, `@tupik/mobile`, `@tupik/mobile-updates`, in that anchor priority). The notes come from each
+   (core fixed group, `@tupik/pages`, UI group, `@tupik/ui-native`, `@tupik/ui-react`, `@tupik/postgres`, `@tupik/redis`, `@tupik/mobile`, `@tupik/mobile-updates`, in that anchor priority). The notes come from each
    package's `CHANGELOG.md` for that version, skipping packages whose entry only lists dependency bumps. The release is
    anchored on the tag of the first uncovered line (for example `@tupik/core@1.7.0`) and carries a
    `<!-- tupik-release:... -->` marker in the body.
@@ -182,8 +184,8 @@ the variable it falls back to `GITHUB_TOKEN`.
 
 ## One-time setup on npmjs.com (maintainer)
 
-Each of the 28 publishable packages needs its own trusted publisher (the 17 core packages, `@tupik/pages`, the 5
-`@tupik/ui*` packages of the UI group, `@tupik/ui-native`, `@tupik/postgres`, `@tupik/redis`, `@tupik/mobile` and `@tupik/mobile-updates`). Values (case sensitive, exactly as written):
+Each of the 29 publishable packages needs its own trusted publisher (the 17 core packages, `@tupik/pages`, the 5
+`@tupik/ui*` packages of the UI group, `@tupik/ui-native`, `@tupik/ui-react`, `@tupik/postgres`, `@tupik/redis`, `@tupik/mobile` and `@tupik/mobile-updates`). Values (case sensitive, exactly as written):
 
 | Field | Value |
 | --- | --- |
@@ -197,7 +199,7 @@ Each of the 28 publishable packages needs its own trusted publisher (the 17 core
 Packages: `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/uws`, `@tupik/hono`,
 `@tupik/client`, `@tupik/openapi`, `@tupik/middleware`, `@tupik/infra`, `@tupik/testing`, `@tupik/env`,
 `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `create-tupik`, `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`,
-`@tupik/ui-icons`, `@tupik/ui-blocks`, `@tupik/pages`, `@tupik/ui-native`, `@tupik/postgres`,
+`@tupik/ui-icons`, `@tupik/ui-blocks`, `@tupik/pages`, `@tupik/ui-native`, `@tupik/ui-react`, `@tupik/postgres`,
 `@tupik/redis`, `@tupik/mobile`, `@tupik/mobile-updates`.
 
 ### On the website
@@ -216,7 +218,7 @@ npm login
 for pkg in @tupik/core @tupik/schema @tupik/node @tupik/edge @tupik/bun @tupik/uws @tupik/hono @tupik/client \
   @tupik/openapi @tupik/middleware @tupik/infra @tupik/testing @tupik/env @tupik/lint @tupik/mcp \
   @tupik/password create-tupik @tupik/ui @tupik/ui-motion @tupik/ui-charts @tupik/ui-icons @tupik/ui-blocks \
-  @tupik/pages @tupik/ui-native @tupik/postgres @tupik/redis @tupik/mobile @tupik/mobile-updates; do
+  @tupik/pages @tupik/ui-native @tupik/ui-react @tupik/postgres @tupik/redis @tupik/mobile @tupik/mobile-updates; do
   npm trust github "$pkg" --repo CodeHamper/tupikjs --file release.yml --allow-publish --yes
   sleep 2
 done

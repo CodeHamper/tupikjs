@@ -30,6 +30,7 @@ const packageFloors = {
   schema: { statements: 97, branches: 92, functions: 100, lines: 99 },
   testing: { statements: 94, branches: 86, functions: 95, lines: 97 },
   'ui-native': { statements: 99, branches: 94, functions: 99, lines: 99 },
+  'ui-react': { statements: 99, branches: 96, functions: 98, lines: 100 },
   uws: { statements: 82, branches: 71, functions: 84, lines: 88 },
 };
 
@@ -39,8 +40,8 @@ const packageDirs = readdirSync(new URL('./packages', import.meta.url), { withFi
   .map((entry) => entry.name)
   .sort();
 
-/** Packages whose tests need their own environment: ui-native renders components in jsdom. */
-const ownConfig = new Set(['ui-native']);
+/** Packages whose tests need their own environment: ui-native and ui-react render components in jsdom. */
+const ownConfig = new Set(['ui-native', 'ui-react']);
 
 export default defineConfig({
   test: {
@@ -60,7 +61,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json'],
-      include: ['packages/*/src/**/*.ts', 'packages/ui-native/src/**/*.tsx'],
+      include: ['packages/*/src/**/*.ts', 'packages/ui-native/src/**/*.tsx', 'packages/ui-react/src/**/*.tsx'],
       exclude: ['**/__tests__/**', '**/*.test.ts', '**/*.d.ts', 'packages/ui-native/src/generated/**'],
       // Aggregate floors, a little under the measured totals (statements 93.4, branches 88.4, functions 93.8,
       // lines 96.2 at the time of writing). Per-package floors below gate each package on its own.

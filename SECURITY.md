@@ -4,7 +4,7 @@ Tupik exists to make APIs harder to get wrong, so security reports get priority 
 
 ## Supported versions
 
-Tupik has eight version lines (see [CHANGELOG.md](CHANGELOG.md)). Security fixes are released as a patch on the latest
+Tupik has nine version lines (see [CHANGELOG.md](CHANGELOG.md)). Security fixes are released as a patch on the latest
 minor of a line; older minors are not patched separately, so upgrade to the latest minor to receive them.
 
 | Line | Packages | Supported |
@@ -13,6 +13,7 @@ minor of a line; older minors are not patched separately, so upgrade to the late
 | `0.x` (`@tupik/pages`) | `@tupik/pages`, its own line | latest `0.x` minor |
 | `0.x` (UI) | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons` and `@tupik/ui-blocks`; they share one version | latest `0.x` minor |
 | `0.x` (`@tupik/ui-native`) | `@tupik/ui-native`, its own line | latest `0.x` minor |
+| `0.x` (`@tupik/ui-react`) | `@tupik/ui-react`, its own line | latest `0.x` minor |
 | `0.x` (`@tupik/postgres`) | `@tupik/postgres`, its own line | latest `0.x` minor |
 | `0.x` (`@tupik/redis`) | `@tupik/redis`, its own line | latest `0.x` minor |
 | `0.x` (`@tupik/mobile`) | `@tupik/mobile`, its own line | latest `0.x` minor |
