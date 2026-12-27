@@ -1,3 +1,4 @@
+import { htmlTokens } from './html-scan.js';
 import { islandNameOf } from './island-name.js';
 import type { Prerender, PrerenderKey } from './page.js';
 
@@ -50,11 +51,17 @@ const NOT_FOUND_PROBE = '/__tupik_404__';
  */
 export type HtmlFiles = 'directory' | 'file';
 
+/** Whether the last segment has a dot with something after it. Read with `indexOf`: a regex is quadratic on a run of dots. */
+function hasExtension(path: string): boolean {
+  const dot = path.indexOf('.', path.lastIndexOf('/') + 1);
+  return dot !== -1 && dot < path.length - 1;
+}
+
 /** Canonicalizes a page path according to the trailing-slash policy. */
 export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 'never'): string {
   if (path === '/') return path;
   // A file keeps its name under both policies: /llms.txt and /og/home.png are not pages.
-  if (/\.[^/]+\/?$/.test(path)) return path;
+  if (hasExtension(path.endsWith('/') ? path.slice(0, -1) : path)) return path;
   if (trailingSlash === 'never') return path.endsWith('/') ? path.slice(0, -1) : path;
   return path.endsWith('/') ? path : path + '/';
 }
@@ -120,8 +127,21 @@ export function fill(pattern: string, params: Readonly<Record<string, string>>, 
  * A path without slashes at either end, refusing `.` and `..` segments, a backslash (a folder separator on Windows)
  * and a query or fragment (the output is a file name, not a URL).
  */
+/** Loops and not a regex, which is quadratic on a run of slashes in the middle of the path. */
+function withoutEndSlashes(path: string): string {
+  let end = path.length;
+  while (path.charAt(end - 1) === '/') end -= 1;
+  return path.slice(0, end);
+}
+
+function withoutOuterSlashes(path: string): string {
+  let start = 0;
+  while (path.charAt(start) === '/') start += 1;
+  return withoutEndSlashes(path.slice(start));
+}
+
 function cleanPath(path: string): string {
-  const clean = path.replace(/^\/+|\/+$/g, '');
+  const clean = withoutOuterSlashes(path);
   if (/[\\?#]/.test(clean) || clean.split('/').some((segment) => segment === '..' || segment === '.')) {
     throw new Error(`pages: refusing to prerender ${path}`);
   }
@@ -153,7 +173,7 @@ export function assertDistinctFiles(files: readonly BuildFilePage[]): void {
 
 /** A path with a file extension is written as a file at that path; anything else is an HTML page. */
 function isAssetPath(path: string): boolean {
-  return /\.[^/]+$/.test(path);
+  return hasExtension(path);
 }
 
 /**
@@ -324,17 +344,6 @@ interface LinkTarget {
   readonly ids: ReadonlySet<string> | undefined;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
-
-/** The text of an attribute value: named entities an HTML serializer writes, and numeric ones. */
-function decodeEntities(value: string): string {
-  return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
-    if (name !== undefined) return ENTITIES[name.toLowerCase()] ?? whole;
-    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
-    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-  });
-}
-
 /** Percent-decoded when the text is well formed, as written otherwise. */
 function decodePercent(value: string): string {
   try {
@@ -344,24 +353,17 @@ function decodePercent(value: string): string {
   }
 }
 
-/** A comment, a whole `script` or `style` element (their text is not markup), or an opening tag with its attributes. */
-const MARKUP = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<([a-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
-const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-
 /** The `id` and `href` attributes of the tags of a document, read without building a tree. */
 function idsAndLinks(html: string): { readonly ids: Set<string>; readonly hrefs: string[] } {
   const ids = new Set<string>();
   const hrefs: string[] = [];
-  for (const [, raw, tag, attributes] of html.matchAll(MARKUP)) {
-    if (raw !== undefined || tag === undefined || attributes === undefined) continue;
-    for (const [, name, double, single, bare] of attributes.matchAll(ATTRIBUTE)) {
-      const value = double ?? single ?? bare;
-      if (name === undefined || value === undefined) continue;
-      const attribute = name.toLowerCase();
-      if (attribute === 'id') ids.add(decodeEntities(value));
-      // `<base href>` is not a link, it is the address the relative ones resolve against.
-      else if (attribute === 'href' && tag.toLowerCase() !== 'base') hrefs.push(decodeEntities(value).trim());
-    }
+  for (const token of htmlTokens(html)) {
+    if ((token.kind !== 'open' && token.kind !== 'raw') || token.name === 'script' || token.name === 'style') continue;
+    const id = token.attributes.get('id');
+    if (id !== undefined) ids.add(id);
+    const href = token.attributes.get('href');
+    // `<base href>` is not a link, it is the address the relative ones resolve against.
+    if (href !== undefined && token.name !== 'base') hrefs.push(href.trim());
   }
   return { ids, hrefs };
 }
@@ -380,6 +382,14 @@ function routeMatcher(pattern: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
+/** A link of a rendered page that has no target. */
+export interface BrokenLink {
+  /** Path of the page that holds the link. */
+  readonly from: string;
+  readonly href: string;
+  readonly reason: string;
+}
+
 /**
  * Checks the internal links of the rendered files: every `href` that starts with `/` or `#` must name a file of the
  * build and, when it carries a fragment, an `id` of that page. Throws one error that lists each `page -> href` once,
@@ -393,7 +403,15 @@ function routeMatcher(pattern: string): RegExp {
  * are read for links and ids; comments and the text of `script` and `style` are skipped.
  */
 export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): void {
-  const base = options.base !== undefined && options.base.startsWith('/') ? options.base.replace(/\/+$/, '') : '';
+  const broken = brokenLinks(pages, options);
+  if (broken.length === 0) return;
+  const lines = broken.map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
+  throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+}
+
+/** The links `checkLinks` refuses, each pair once, sorted by page and then by link. */
+export function brokenLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): BrokenLink[] {
+  const base = options.base !== undefined && options.base.startsWith('/') ? withoutEndSlashes(options.base) : '';
   const routes = (options.routes ?? []).map(routeMatcher);
   const targets = new Map<string, LinkTarget>();
   const documents: { readonly path: string; readonly ids: ReadonlySet<string>; readonly hrefs: readonly string[] }[] = [];
@@ -425,7 +443,7 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
     return `no id "${fragment}" on ${target.path}`;
   };
 
-  const broken: { readonly from: string; readonly href: string; readonly reason: string }[] = [];
+  const broken: BrokenLink[] = [];
   for (const { path, ids, hrefs } of documents) {
     const own: LinkTarget = { path, ids };
     for (const href of new Set(hrefs)) {
@@ -433,10 +451,8 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
       if (reason !== undefined) broken.push({ from: path, href, reason });
     }
   }
-  if (broken.length === 0) return;
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-  const lines = broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href)).map(({ from, href, reason }) => `${from} -> ${href} (${reason})`);
-  throw new Error(`tupik-pages: broken internal links (\`checkLinks\`):\n  ${lines.join('\n  ')}`);
+  return broken.sort((a, b) => order(a.from, b.from) || order(a.href, b.href));
 }
 
 /** The part of a chunk of the Vite client manifest (`.vite/manifest.json`) that `islandPreloads` reads. */

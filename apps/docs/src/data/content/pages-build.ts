@@ -76,6 +76,52 @@ export const pagesBuildSections: readonly GuideSection[] = [
     ),
   ),
   section(
+    l('robots.txt and JSON-LD', 'robots.txt e JSON-LD'),
+    code(
+      `import { AI_CRAWLERS, createPages, jsonLdGraph } from '@tupik/pages';
+
+createPages({
+  pages,
+  sitemap: { origin: 'https://tupik.org' },
+  robots: {
+    rules: [
+      { userAgent: '*', allow: '/', disallow: '/admin/' },
+      { userAgent: AI_CRAWLERS.training, disallow: '/' }, // «optional|opcional»
+    ],
+  },
+  head: {
+    jsonLd: jsonLdGraph([
+      { '@id': 'https://tupik.org/#site', '@type': 'WebSite', name: 'Tupik', publisher: { '@id': 'https://tupik.org/#org' } },
+      { '@id': 'https://tupik.org/#org', '@type': 'Organization', name: 'Tupik' },
+    ]),
+  },
+});`,
+      'src/app.ts',
+    ),
+    list(
+      l(
+        '<code>robots</code> (0.13.0) writes <code>robots.txt</code> in the static build: one group per rule, then the <code>Sitemap</code> line of <code>robots.origin</code>, or of <code>sitemap.origin</code>. <code>robots: {}</code> allows every crawler; without the option there is no file.',
+        '<code>robots</code> (0.13.0) grava <code>robots.txt</code> no build estático: um grupo por regra e depois a linha <code>Sitemap</code> de <code>robots.origin</code>, ou de <code>sitemap.origin</code>. <code>robots: {}</code> libera todos os crawlers; sem a opção não há arquivo.',
+      ),
+      l(
+        'A crawler obeys only the group that names it, so repeat there the paths of the <code>*</code> rule it must also stay out of. An invalid token, path or origin, or a crawler listed twice, throws at startup.',
+        'Um crawler obedece só ao grupo que o nomeia, então repita nele os caminhos da regra <code>*</code> que ele também deve evitar. Token, caminho ou origem inválidos, ou um crawler listado duas vezes, lançam um erro na inicialização.',
+      ),
+      l(
+        '<code>AI_CRAWLERS.training</code> and <code>AI_CRAWLERS.search</code> list known tokens: crawlers that collect pages to train models, and those that index them for answers with links. No rule uses them unless you write it.',
+        '<code>AI_CRAWLERS.training</code> e <code>AI_CRAWLERS.search</code> listam tokens conhecidos: crawlers que coletam páginas para treinar modelos e os que indexam para respostas com links. Nenhuma regra os usa se você não escrever.',
+      ),
+      l(
+        '<code>robotsFile(origin, options)</code> returns the same file, for an app that answers <code>/robots.txt</code> from a route. The file is a request to crawlers, not an access rule.',
+        '<code>robotsFile(origin, options)</code> devolve o mesmo arquivo, para o app que responde <code>/robots.txt</code> por uma rota. O arquivo é um pedido aos crawlers, não uma regra de acesso.',
+      ),
+      l(
+        '<code>jsonLdGraph(nodes)</code> (0.13.0) puts several schema.org nodes in one <code>@graph</code>. Each needs an <code>@id</code>, and a repeated one throws.',
+        '<code>jsonLdGraph(nodes)</code> (0.13.0) reúne vários nós do schema.org num só <code>@graph</code>. Cada um precisa de <code>@id</code>, e um repetido lança um erro.',
+      ),
+    ),
+  ),
+  section(
     l('Security headers', 'Cabeçalhos de segurança'),
     code(snippet.headersSnippet, 'src/app.ts'),
     list(
@@ -111,6 +157,7 @@ export const pagesBuildSections: readonly GuideSection[] = [
         ['<code>audit</code>', '0.6.0', '—', l('Every build that prerenders writes the audit manifest <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> fails when a <code>pii</code> or <code>health</code> field reaches an island.', 'Todo build que pré-renderiza grava o manifesto de auditoria <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> falha quando um campo <code>pii</code> ou <code>health</code> chega a uma ilha.')],
         ['<code>budgets</code>', '0.6.0', l('no limit', 'sem limite'), l('<code>{ html, css, js }</code> in bytes: fail the build when a prerendered page is over a budget. The bytes of every route are printed either way.', '<code>{ html, css, js }</code> em bytes: falha o build quando uma página pré-renderizada passa de um limite. Os bytes de cada rota são sempre impressos.')],
         ['<code>checkLinks</code>', '0.7.0', '<code>false</code>', l('Fail the build, before any page is written, when an internal link or anchor of a prerendered page has no target.', 'Falha o build, antes de gravar qualquer página, quando um link interno ou âncora de uma página pré-renderizada não tem destino.')],
+        ['<code>seo</code>', '0.13.0', '<code>false</code>', l('Audit the prerendered pages and print the findings; <code>{ failOn: \'error\' }</code> or <code>\'warning\'</code> fails the build before any page is written.', 'Audita as páginas pré-renderizadas e imprime os achados; <code>{ failOn: \'error\' }</code> ou <code>\'warning\'</code> falha o build antes de gravar qualquer página.')],
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
         ['<code>incremental</code>', '0.10.0', '<code>false</code>', l('Reuse the prerendered pages of the last build whose <code>prerenderKey</code> did not change; <code>true</code> or the path of the cache folder.', 'Reaproveita as páginas pré-renderizadas do último build cujo <code>prerenderKey</code> não mudou; <code>true</code> ou o caminho da pasta de cache.')],
@@ -124,6 +171,54 @@ export const pagesBuildSections: readonly GuideSection[] = [
     p(
       'In dev, <code>vite</code> answers every page through the server entry. <code>vite build</code> builds the client first, then the server, which reads the asset URLs from the client manifest through <code>virtual:tupik-pages/assets</code>.',
       'No dev, o <code>vite</code> responde cada página pela entrada do servidor. O <code>vite build</code> gera primeiro o cliente e depois o servidor, que lê as URLs dos assets do manifesto do cliente por <code>virtual:tupik-pages/assets</code>.',
+    ),
+  ),
+  section(
+    l('SEO audit', 'Auditoria de SEO'),
+    p(
+      'Off by default. <code>tupikPages({ seo: true })</code> (0.13.0) reads the prerendered HTML and prints what it finds; only <code>failOn</code> makes a finding fail the build:',
+      'Desligada por padrão. <code>tupikPages({ seo: true })</code> (0.13.0) lê o HTML pré-renderizado e imprime o que encontra; só <code>failOn</code> faz um achado falhar o build:',
+    ),
+    code(
+      `tupikPages({
+  seo: {
+    failOn: 'error', // «or 'warning', for any finding|ou 'warning', para qualquer achado»
+    rules: { placeholder: 'off', 'heading-order': 'error' },
+    exclude: (path) => path.startsWith('/embed/'),
+  },
+});`,
+      'vite.config.ts',
+    ),
+    table(
+      l('SEO audit rules', 'regras da auditoria de SEO'),
+      [l('Rule', 'Regra'), l('Severity', 'Severidade'), l('A page passes when', 'A página passa quando')],
+      [
+        ['<code>title</code>', l('error', 'erro'), l('It has one <code>&lt;title&gt;</code>, not empty.', 'Tem um <code>&lt;title&gt;</code>, não vazio.')],
+        ['<code>description</code>', l('error', 'erro'), l('It has one meta description, not empty.', 'Tem uma meta description, não vazia.')],
+        ['<code>lang</code>', l('error', 'erro'), l('<code>&lt;html lang&gt;</code> is a language tag such as <code>pt-BR</code>.', '<code>&lt;html lang&gt;</code> é uma tag de idioma, como <code>pt-BR</code>.')],
+        ['<code>h1</code>', l('error', 'erro'), l('It has exactly one <code>&lt;h1&gt;</code>.', 'Tem exatamente um <code>&lt;h1&gt;</code>.')],
+        ['<code>heading-order</code>', l('warning', 'aviso'), l('No heading skips a level below the one before it.', 'Nenhum título pula um nível abaixo do anterior.')],
+        ['<code>img-alt</code>', l('error', 'erro'), l('Every image has <code>alt</code>; empty is right for a decorative one.', 'Toda imagem tem <code>alt</code>; vazio é o certo para uma decorativa.')],
+        ['<code>canonical</code>', l('error', 'erro'), l('If declared: one valid address, the same as <code>og:url</code>.', 'Se declarado: um endereço válido, igual ao <code>og:url</code>.')],
+        ['<code>open-graph</code>', l('warning', 'aviso'), l('With any <code>og:</code> tag, it has title, description and image, the image as an absolute URL.', 'Com qualquer tag <code>og:</code>, tem título, descrição e imagem, a imagem como URL absoluta.')],
+        ['<code>json-ld</code>', l('error', 'erro'), l('Each block parses and has <code>@context</code>, and no <code>@id</code> repeats inside a <code>@graph</code>.', 'Cada bloco é JSON válido e tem <code>@context</code>, e nenhum <code>@id</code> se repete dentro de um <code>@graph</code>.')],
+        ['<code>links</code>', l('error', 'erro'), l('Every internal link has a target, by the rules of <code>checkLinks</code>.', 'Todo link interno tem destino, pelas regras do <code>checkLinks</code>.')],
+        ['<code>placeholder</code>', l('warning', 'aviso'), l('No draft text such as "lorem ipsum", <code>[object Object]</code> or a title that is only <code>TODO</code>; code samples do not count.', 'Sem texto de rascunho, como "lorem ipsum", <code>[object Object]</code> ou um título que é só <code>TODO</code>; amostras de código não contam.')],
+      ],
+    ),
+    list(
+      l(
+        'A page with <code>noindex</code>, and <code>404.html</code>, skip <code>description</code>, <code>canonical</code> and <code>open-graph</code>.',
+        'Uma página com <code>noindex</code>, e a <code>404.html</code>, não passam por <code>description</code>, <code>canonical</code> e <code>open-graph</code>.',
+      ),
+      l(
+        'The audit reads markup only: no network and no score. It does not judge the text, compare pages with each other, or see a page rendered per request.',
+        'A auditoria lê só a marcação: sem rede e sem nota. Ela não julga o texto, não compara páginas entre si e não vê uma página renderizada por requisição.',
+      ),
+      l(
+        '<code>auditSeo(files, options)</code> from <code>@tupik/pages</code> runs the same rules over the files of <code>renderStatic</code> and returns <code>{ path, rule, severity, message }</code> for each finding.',
+        '<code>auditSeo(files, options)</code>, do <code>@tupik/pages</code>, roda as mesmas regras sobre os arquivos do <code>renderStatic</code> e devolve <code>{ path, rule, severity, message }</code> para cada achado.',
+      ),
     ),
   ),
   section(

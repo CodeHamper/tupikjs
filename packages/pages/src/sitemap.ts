@@ -12,10 +12,11 @@ function escapeXml(value: string): string {
 /**
  * Validates the `sitemap.origin` option: an absolute https origin such as `https://tupik.org`, without a trailing
  * slash, path, query or fragment. Returns it normalized (`new URL(origin).origin`: lowercase host, default port
- * dropped), so `https://EXAMPLE.com` and `https://example.com:443` become `https://example.com`.
+ * dropped), so `https://EXAMPLE.com` and `https://example.com:443` become `https://example.com`. `file` names the
+ * option in the error.
  */
-export function validateSitemapOrigin(origin: string): string {
-  const message = `pages: sitemap origin must be an https:// origin without a path, such as "https://example.com"`;
+export function validateSitemapOrigin(origin: string, file: 'sitemap' | 'robots' = 'sitemap'): string {
+  const message = `pages: ${file} origin must be an https:// origin without a path, such as "https://example.com"`;
   if (/\s/.test(origin)) throw new Error(message);
   let url: URL;
   try {

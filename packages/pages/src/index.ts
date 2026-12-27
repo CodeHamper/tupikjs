@@ -16,6 +16,8 @@ import type { Header } from './headers.js';
 import { redirectResponse, redirectsFile, validateRedirects } from './redirects.js';
 import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
 import type { DocumentParts, GlobalHead, PageAssets } from './render.js';
+import { robotsFile } from './robots.js';
+import type { RobotsOptions } from './robots.js';
 import {
   SPECULATION_RULES_HEADER,
   SPECULATION_RULES_PATH,
@@ -75,6 +77,12 @@ export type { HrefPattern, PatternParams, RegisteredRoutes } from './href.js';
 export { routeTypes } from './route-types.js';
 export type { PageRoute } from './routes.js';
 export { canonicalPath, checkLinks, fileOf, fillPattern, islandPreloads, prerenderPaths, renderNotFound, renderStatic, renderStaticEach, withModulePreloads } from './prerender.js';
+export { AI_CRAWLERS, robotsFile } from './robots.js';
+export type { RobotsOptions, RobotsRule } from './robots.js';
+export { auditSeo } from './seo-audit.js';
+export type { SeoAuditOptions, SeoFinding, SeoRule, SeoSeverity } from './seo-audit.js';
+export { jsonLdGraph } from './json-ld.js';
+export type { JsonLdNode } from './json-ld.js';
 export { collectPrerenderPaths } from './prerender-registry.js';
 export type { BuildFilePage, CheckLinksOptions, ClientManifest, ClientManifestChunk, HtmlFiles, PrerenderTarget, RenderStaticEachOptions, RenderStaticLimit, StaticFile, StaticPaths } from './prerender.js';
 
@@ -133,6 +141,11 @@ export interface PagesOptions {
   /** Write `sitemap.xml` with every prerendered page. */
   readonly sitemap?: PagesSitemapOptions;
   /**
+   * Write `robots.txt` in the static build. `{}` allows every crawler. The `Sitemap` line uses `robots.origin`, or
+   * `sitemap.origin` when it is left out. It replaces a `robots.txt` copied from `public/`. Default: no file.
+   */
+  readonly robots?: PagesRobotsOptions;
+  /**
    * Serve every page once per locale: the default locale at its own path (`/about`) and the others under their code
    * (`/pt/about`). The locale reaches loaders and actions as `ctx.params.locale`, page components as the `locale`
    * prop and layouts as `page.locale`; it is the document language, and a page without parameters links its other
@@ -153,6 +166,12 @@ export interface PagesSitemapOptions {
   readonly lastmod?: (path: string) => string | undefined;
   /** Return true to leave a prerendered path out of the sitemap. Default: every page is listed, except `404.html`. */
   readonly exclude?: (path: string) => boolean;
+}
+
+/** `robots.txt` generation for the static build: the options of `robotsFile` and the origin of its `Sitemap` line. */
+export interface PagesRobotsOptions extends RobotsOptions {
+  /** Absolute https origin of the site, under the same rules as `sitemap.origin`, which is the default. */
+  readonly origin?: string;
 }
 
 /** The pages module, with the handler that renders `_404` for unmatched browser requests. */
@@ -260,6 +279,12 @@ export function createPages(options: PagesOptions): PagesModule {
     validateSitemapCallbacks(options.sitemap);
     const { lastmod, exclude } = options.sitemap;
     registerBuildFiles((pages) => [sitemapFile(origin, pages, { lastmod, exclude })]);
+  }
+  if (options.robots !== undefined) {
+    const { origin, ...robots } = options.robots;
+    // Built now, so an invalid rule stops the app at startup and not at the end of a build.
+    const file = robotsFile(origin ?? sitemapOrigin, robots);
+    registerBuildFiles(() => [file]);
   }
 
   const entryOf = (route: PageRoute): RouteEntry => {

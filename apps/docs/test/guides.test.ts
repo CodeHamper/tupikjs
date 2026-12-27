@@ -177,10 +177,19 @@ describe('content guides', () => {
       ['checkLinks', '0.7.0'],
       ['llms', '0.7.0'],
       ['preloadIslands', '0.7.0'],
+      ['seo', '0.13.0'],
     ] as const) {
       expect(html).toContain(since(option, version));
     }
     expect(html).toContain('<code>static</code> (0.6.0)');
+  });
+
+  it('documents robots.txt and every rule of the SEO audit, in both languages', async () => {
+    const html = await (await get('/docs/pages/')).text();
+    for (const text of ['robots.txt and JSON-LD', 'robots.txt e JSON-LD', 'SEO audit', 'Auditoria de SEO']) expect(html).toContain(text);
+    for (const rule of ['title', 'description', 'lang', 'h1', 'heading-order', 'img-alt', 'canonical', 'open-graph', 'json-ld', 'links', 'placeholder']) {
+      expect(html).toContain(`<td><code>${rule}</code></td>`);
+    }
   });
 
   it('dates the migration notes by the release that shipped them', async () => {
