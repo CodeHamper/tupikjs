@@ -36,6 +36,12 @@ When the API lives in another project, delete `src/api` and import the type of t
 Before you ship the example API: put a database behind `src/api/store.ts`, serve it over https behind a proxy that sets
 `x-forwarded-for` (the sign-in limit counts by it), and confirm the e-mail of new accounts.
 
+Each renewal of the session replaces the refresh token, and the old one stops working at once. If the connection drops after the
+API replaced it and before the phone got the answer, the user has to sign in again. The example keeps it this way because the
+alternative, to accept the old token for some time, gives the same time to whoever stole one. If your users lose their session too
+often, decide it with your database: a few seconds at most, only for the last token replaced, and end the session when an older one
+shows up.
+
 ## Release
 
 [docs/release.md](docs/release.md) has the accounts, the keys and the secrets a signed build needs, step by step.
