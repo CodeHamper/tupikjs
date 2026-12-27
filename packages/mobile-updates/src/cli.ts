@@ -26,11 +26,14 @@ Commands
   token      Print a new token and the SHA-256 to configure on the server
   schema     Print the SQL of the tables, for D1 and PostgreSQL (--prefix)
   publish    Upload a bundle and its assets and make them current
-  rollout    Change the percentage of devices that get the current update (--percentage)
+  rollout    Change the percentage of devices that get the current update (--percentage). With --release <id> or
+             --from <id>, only while that one is the current update
   rollback   Bring the release under the current one back, or the one of --to. With --from <id>, the
              update to take out, it can be run again without going further back
   status     Show the current update and its history
   adoption   Show how many installations run each release (--days)
+
+Each command takes only its own options, and refuses the ones of another.
 
 Where
   --url               Address of the server               (TUPIK_UPDATES_URL)
@@ -69,6 +72,22 @@ const OPTIONS = {
   oidc: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 } as const;
+
+type Option = keyof typeof OPTIONS;
+
+const SERVER: readonly Option[] = ['url', 'app', 'channel', 'oidc'];
+const TARGET: readonly Option[] = [...SERVER, 'platform', 'runtime-version'];
+/** What each command takes, besides `--help`. An option it would ignore could be the one that limits what it does. */
+const COMMANDS: ReadonlyMap<string, readonly Option[]> = new Map([
+  ['keygen', []],
+  ['token', []],
+  ['schema', ['prefix']],
+  ['publish', [...TARGET, 'export', 'bundle', 'assets', 'release', 'rollout']],
+  ['rollout', [...TARGET, 'percentage', 'release', 'from']],
+  ['rollback', [...TARGET, 'to', 'from']],
+  ['status', TARGET],
+  ['adoption', [...SERVER, 'days']],
+]);
 
 class UsageError extends Error {}
 
@@ -110,6 +129,7 @@ function targetOf(values: Values, channel: string): PublisherTarget {
 
 /** Tokens of a run last a few minutes: ask for a new one before that, because an upload may take longer. */
 const OIDC_REUSE_MS = 2 * 60_000;
+const OIDC_TIMEOUT_MS = 30_000;
 
 function oidcToken(env: Env, audience: string, send: typeof globalThis.fetch, now: () => number): () => Promise<string> {
   const url = env['ACTIONS_ID_TOKEN_REQUEST_URL'];
@@ -118,7 +138,7 @@ function oidcToken(env: Env, audience: string, send: typeof globalThis.fetch, no
   let token: Promise<string> | undefined;
   let askedAt = 0;
   const ask = async (): Promise<string> => {
-    const response = await send(`${url}&audience=${encodeURIComponent(audience)}`, { headers: { authorization: `Bearer ${secret}` }, redirect: 'error' });
+    const response = await send(`${url}&audience=${encodeURIComponent(audience)}`, { headers: { authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.timeout(OIDC_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`GitHub answered ${response.status} to the request of an identity token`);
     return ((await response.json()) as { value: string }).value;
   };
@@ -182,6 +202,10 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
   if (values.help === true) return print(USAGE);
   if (command === undefined) throw new UsageError('Which command?');
   if (extra.length > 0) throw new UsageError(`Unexpected argument: ${extra.join(' ')}`);
+  const accepted = COMMANDS.get(command);
+  if (accepted === undefined) throw new UsageError(`Unknown command: ${command}`);
+  const foreign = (Object.keys(values) as Option[]).filter((name) => !accepted.includes(name));
+  if (foreign.length > 0) throw new UsageError(`${command} does not take ${foreign.map((name) => `--${name}`).join(', ')}, so nothing was done`);
 
   if (command === 'keygen') {
     const { publicKey, privateKey } = await generateSigningKeys();
@@ -195,7 +219,6 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
     return print(`Token, for the secret TUPIK_UPDATES_TOKEN. It is shown only now:\n${token}\n\nSHA-256, for the server:\n${sha256}`);
   }
   if (command === 'schema') return print(releaseStoreSchema(values.prefix === undefined ? {} : { prefix: values.prefix }));
-  if (!['publish', 'rollout', 'rollback', 'status', 'adoption'].includes(command)) throw new UsageError(`Unknown command: ${command}`);
 
   const env = deps.env ?? process.env;
   const cwd = deps.cwd ?? process.cwd();
@@ -234,7 +257,7 @@ async function runCommand(argv: readonly string[], deps: UpdatesCliDeps, print: 
     }
   } else if (command === 'rollout') {
     const percentage = numberOf(required(values.percentage, '--percentage'), '--percentage', 0, 100);
-    const { id } = await publisher.setRollout(target, percentage);
+    const { id } = await publisher.setRollout(target, percentage, { release: values.release, from: values.from });
     print(`${id} now goes to ${percentage}% of the devices`);
   } else if (command === 'rollback') {
     const { deployment } = await publisher.rollback(target, { to: values.to, from: values.from });

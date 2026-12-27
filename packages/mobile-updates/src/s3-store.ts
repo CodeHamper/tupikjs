@@ -1,5 +1,5 @@
 import { sha256Hex, toHex, utf8 } from './crypto.js';
-import { trimSlash } from './names.js';
+import { timeoutOf, trimSlash } from './names.js';
 import type { AssetStore } from './types.js';
 
 export interface S3Credentials {
@@ -19,6 +19,8 @@ export interface S3AssetStoreOptions {
   readonly credentials: S3Credentials | (() => S3Credentials | Promise<S3Credentials>);
   /** Goes before every key, for example `updates/`. */
   readonly folder?: string;
+  /** Time the storage has to answer each request, the upload of the file included. Default 60000 ms. */
+  readonly timeoutMs?: number;
   readonly fetch?: typeof globalThis.fetch;
   readonly now?: () => number;
 }
@@ -38,6 +40,7 @@ export function createS3AssetStore(options: S3AssetStoreOptions): AssetStore {
   const { region, bucket, folder = '' } = options;
   const endpoint = trimSlash(options.endpoint);
   const now = options.now ?? Date.now;
+  const timeoutMs = timeoutOf('createS3AssetStore', options.timeoutMs, 60_000);
   const send: typeof globalThis.fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   // The path is signed as it is written, so nothing in it may need an escape. The keys of the server never do.
   if (!/^[A-Za-z0-9.-]+$/.test(bucket) || !/^[A-Za-z0-9/_.-]*$/.test(folder)) throw new TypeError('createS3AssetStore: bucket and folder take letters, digits, ".", "-", and "_" and "/" in the folder');
@@ -64,7 +67,14 @@ export function createS3AssetStore(options: S3AssetStoreOptions): AssetStore {
     // `fetch` writes this one itself, from the address.
     delete headers['host'];
     headers['authorization'] = `AWS4-HMAC-SHA256 Credential=${credentials.accessKeyId}/${scope}, SignedHeaders=${names}, Signature=${signature}`;
-    return send(url, body === undefined ? { method, headers } : { method, headers, body });
+    // Until the answer starts, and not for its body: that one goes to a phone, at the pace of its connection.
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(new Error(`The storage did not answer ${method} in ${timeoutMs} ms`)), timeoutMs);
+    try {
+      return await send(url, { method, headers, signal: timeout.signal, ...(body === undefined ? {} : { body }) });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** The answer, or `undefined` for a file that is not there. */

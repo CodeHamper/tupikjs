@@ -1,7 +1,7 @@
-import { manifestPayload } from '@tupik/mobile';
+import { manifestPayload, MAX_MANIFEST_ASSETS } from '@tupik/mobile';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryReleaseStore, createPublisher, createSigner, createUpdatesServer, createVerifier } from '../index.js';
-import type { ReleaseStore } from '../index.js';
+import type { Authenticator, Grant, ReleaseStore, Scope } from '../index.js';
 import { sha256Hex } from '../crypto.js';
 import { bytes, fullTarget, keys, otherKeys, setup, target, URL_BASE } from './support.js';
 
@@ -176,6 +176,45 @@ describe('access', () => {
     expect(await call(await server.issue('right', 'acme', [scope as 'publish'], { channels: ['production'] }))).not.toBe(403);
   });
 
+  describe('with several grants', () => {
+    const verifier = createVerifier(keys.publicKey);
+    const apps = [{ id: 'app-one', verifier }, { id: 'app-two', verifier }];
+    const grant = (appId: string, scopes: Scope[], by: string, channels?: string[]): Grant => ({ appId, scopes, by, ...(channels === undefined ? {} : { channels }) });
+    const knows = (known: string, grants: Grant | readonly Grant[]): Authenticator => async (token) => (token === known ? grants : undefined);
+    const open = async (auth: Authenticator | readonly Authenticator[]) => {
+      const server = await setup({ apps, auth });
+      const read = async (token: string, appId: string, path = 'adoption', channel = 'production') => (await server.send('GET', `/apps/${appId}/channels/${channel}/${path}`, { token })).status;
+      return { server, read };
+    };
+
+    it('lets a caller into each app it has a grant for, and into no other', async () => {
+      const { read } = await open(async (token) => (token === 'both' ? [grant('app-one', ['read'], 'x'), grant('app-two', ['read'], 'x')] : token === 'one' ? [grant('app-one', ['read'], 'x')] : []));
+      expect([await read('both', 'app-one'), await read('both', 'app-two')]).toEqual([200, 200]);
+      expect([await read('one', 'app-one'), await read('one', 'app-two')]).toEqual([200, 403]);
+      expect(await read('none', 'app-one')).toBe(401);
+    });
+
+    it('never joins the app of one grant to the scopes or the channels of another', async () => {
+      const { read } = await open(knows('t', [grant('app-one', ['read'], 'x', ['preview']), grant('app-one', ['publish'], 'x', ['production']), grant('app-two', ['publish'], 'x')]));
+      expect(await read('t', 'app-one', 'adoption', 'preview')).toBe(200);
+      expect(await read('t', 'app-one')).toBe(403);
+      expect(await read('t', 'app-two')).toBe(403);
+    });
+
+    it('asks every authenticator, and writes down the name of the grant that was used', async () => {
+      const { server, read } = await open([knows('t', grant('app-one', ['read'], 'reader')), knows('t', grant('app-one', ['publish'], 'publisher')), knows('u', grant('app-two', ['read'], 'x'))]);
+      expect(await server.publisher({ appId: 'app-one', token: 't' }).publish({ ...target, releaseId: 'r1', bundle: bytes('b') })).toMatchObject({ published: true });
+      expect((await server.service.status({ ...fullTarget, appId: 'app-one' })).current?.by).toBe('publisher');
+      expect([await read('t', 'app-one'), await read('t', 'app-two'), await read('u', 'app-two')]).toEqual([200, 403, 200]);
+    });
+
+    it('goes on without an authenticator that fails, and is an error only when nobody else knows the token', async () => {
+      const down: Authenticator = async () => { throw new Error('down'); };
+      const { read } = await open([down, knows('t', grant('app-one', ['read'], 'x'))]);
+      expect([await read('t', 'app-one'), await read('t', 'app-two'), await read('u', 'app-one')]).toEqual([200, 403, 500]);
+    });
+  });
+
   it('reads no body of a caller without a token', async () => {
     const server = await setup();
     const response = await server.fetch(`${URL_BASE}/v1${releasePath}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{' });
@@ -191,6 +230,15 @@ describe('access', () => {
 });
 
 describe('configuration', () => {
+  it('takes no limit of assets that the apps would refuse', async () => {
+    for (const maxAssets of [MAX_MANIFEST_ASSETS + 1, Infinity, Number.NaN, -1, 1.5]) await expect(setup({ maxAssets })).rejects.toThrow(/maxAssets.*2000/);
+    const server = await setup({ maxAssets: MAX_MANIFEST_ASSETS });
+    const declare = (count: number) =>
+      server.send('PUT', releasePath, { token: server.ci, json: { ...declared, assets: Array.from({ length: count }, (_, index) => ({ path: `f${index}`, ...bundle })) } });
+    expect((await declare(MAX_MANIFEST_ASSETS + 1)).status).toBe(400);
+    expect((await declare(MAX_MANIFEST_ASSETS)).status).toBe(200);
+  });
+
   it('refuses addresses and apps that could not work', async () => {
     await expect(setup({ publicUrl: 'http://updates.acme.test' })).rejects.toThrow(/https/);
     await expect(setup({ filesUrl: 'cdn.acme.test' })).rejects.toThrow(/filesUrl/);
@@ -227,6 +275,39 @@ describe('publisher', () => {
     expect((await server.service.status(fullTarget)).history).toHaveLength(1);
     const down = server.publisher({ fetch: async () => new Response('"down"', { status: 503 }), sleep });
     await expect(down.status(target)).rejects.toMatchObject({ status: 503, code: 'HTTP_ERROR' });
+  });
+
+  it('tries again when the token cannot be given, and asks for one for each attempt', async () => {
+    const server = await setup();
+    const token = vi.fn(async () => server.ci).mockRejectedValueOnce(new Error('503')).mockRejectedValueOnce(new Error('503'));
+    const sleep = vi.fn(async () => undefined);
+    expect(await server.publisher({ token, sleep }).status(target)).toMatchObject({ current: null });
+    expect(sleep.mock.calls).toEqual([[500], [1000]]);
+    const never = vi.fn(async () => { throw new Error('issuer down'); });
+    await expect(server.publisher({ token: never, sleep }).status(target)).rejects.toThrow('issuer down');
+    expect(never).toHaveBeenCalledTimes(4);
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it('gives up on an attempt without an answer, and tries again', async () => {
+    const server = await setup();
+    let calls = 0;
+    const stuck: typeof fetch = (input, init) => {
+      calls += 1;
+      if (calls > 1) return server.fetch(input, init);
+      return new Promise((_resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error)); });
+    };
+    expect(await server.publisher({ fetch: stuck, timeoutMs: 20 }).status(target)).toMatchObject({ current: null });
+    expect(calls).toBe(2);
+    for (const timeoutMs of [0, Number.NaN, 1.5, 2 ** 31]) expect(() => server.publisher({ timeoutMs })).toThrow(/createPublisher: timeoutMs/);
+  });
+
+  it('gives an upload more time than the other requests', async () => {
+    const server = await setup();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await server.publish('r1', { assets: [] });
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([120_000, 600_000, 120_000, 120_000]);
+    timeout.mockRestore();
   });
 
   it('needs a signer to publish, and something published to change', async () => {

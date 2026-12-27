@@ -27,3 +27,10 @@ export function targetKey({ appId, channel, platform, runtimeVersion }: UpdateTa
 export function trimSlash(url: string): string {
   return url.replace(/\/+$/, '');
 }
+
+/** A time limit in ms. `setTimeout` and `AbortSignal.timeout` fire at once for a delay past 2^31-1 ms. */
+export function timeoutOf(label: string, value: number | undefined, fallback: number): number {
+  if (value === undefined) return fallback;
+  if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) throw new RangeError(`${label}: timeoutMs must be an integer from 1 to 2147483647`);
+  return value;
+}
