@@ -273,10 +273,11 @@ To know before using it:
   pages, join them with yours and pass `selectedKeys`.
 - The script has no pagination for a local table, so `DataTable` does that part: every row is in the page, and the ones of other pages
   are `hidden`. For thousands of rows, use `remote`. A new local sort goes back to page 1.
-- When `rows` changes in a sorted local table, the script sorts again, with no `tupik:sort` event and no new announcement. A field with the
-  focus in a cell keeps it. The sort goes through a click on the header button, and that click bubbles: an `onClick` on an element around
-  the table hears it (`event.nativeEvent.isTrusted` is `false`), and a menu open elsewhere on the page closes. Keep the same row objects between
-  renders (`useMemo`) to avoid needless sorts.
+- When `rows` changes in a sorted local table, the script sorts again, with no `tupik:sort` event and no new announcement. A field with
+  the focus in a cell keeps it, with the caret. If its row goes to another page, the field loses the focus and its `onBlur` runs. The
+  sort goes through a click on the header button, and that click bubbles: an `onClick` on an element around the table hears it
+  (`event.nativeEvent.isTrusted` is `false`), and a menu open elsewhere on the page closes. Keep the same row objects between renders
+  (`useMemo`) to avoid needless sorts.
 - One `tr` per row: detail rows are not supported.
 
 ## Limits

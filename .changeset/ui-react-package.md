@@ -11,5 +11,6 @@ New package: the React layer of `@tupik/ui`, for React 18.2 or later and the Nex
 - `toast(message, { tone, timeoutMs })`, and `useTupikEvent` for the custom events, with a typed `detail`.
 - `useFormErrors` shows validation errors in a form, and `formErrorsFrom` reads them from the body of a 400 or 422.
 - `DataTable` is a typed `table[data-tk-table]` with sort, selection and pages, for rows in the browser or on the server (`remote`).
-  New rows keep the sort of the person and the focus of a field in a cell, and a column of dates, lists or objects has to say how to show them.
+  New rows keep the sort of the person and the focus of a field in a cell, also with `pageSize`; a field whose row goes to another page
+  gets its `blur`. A column of dates, lists or objects has to say how to show them.
 - The module starts with `'use client'`, and the server renders the complete markup.
