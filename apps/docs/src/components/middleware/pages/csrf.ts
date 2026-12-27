@@ -74,6 +74,11 @@ export const csrf: MiddlewareDoc = {
         [
           [c('secret'), c('string'), l('Required. HMAC key used to sign and verify; an empty value throws TypeError.', 'Obrigatório. Chave HMAC usada para assinar e verificar; um valor vazio lança TypeError.')],
           [
+            c('keyContext'),
+            c('string'),
+            l('Absent. Derives the key from the secret and this label, so a secret shared with jwt gives another key. Setting it replaces the tokens already issued.', 'Ausente. Deriva a chave do segredo e deste rótulo, então um segredo dividido com o jwt gera outra chave. Definir a opção substitui os tokens já emitidos.'),
+          ],
+          [
             c('cookieName'),
             c('string'),
             l('__Host-tupik_csrf. Must be a valid HTTP token; the cookie is always emitted on Path=/ without Domain.', '__Host-tupik_csrf. Precisa ser um token HTTP válido; o cookie é sempre emitido em Path=/ sem Domain.'),
@@ -106,14 +111,15 @@ export const csrf: MiddlewareDoc = {
         ],
       ),
       p(
-        "<code>interface CsrfOptions { secret: string; session?: (ctx) => string | undefined | Promise<string | undefined>; cookieName?: string; headerName?: string; origins?: readonly string[]; secure?: boolean; sameSite?: 'Strict' | 'Lax' | 'None' }</code>",
-        "<code>interface CsrfOptions { secret: string; session?: (ctx) => string | undefined | Promise<string | undefined>; cookieName?: string; headerName?: string; origins?: readonly string[]; secure?: boolean; sameSite?: 'Strict' | 'Lax' | 'None' }</code>",
+        "<code>interface CsrfOptions { secret: string; keyContext?: string; session?: (ctx) => string | undefined | Promise<string | undefined>; cookieName?: string; headerName?: string; origins?: readonly string[]; secure?: boolean; sameSite?: 'Strict' | 'Lax' | 'None' }</code>",
+        "<code>interface CsrfOptions { secret: string; keyContext?: string; session?: (ctx) => string | undefined | Promise<string | undefined>; cookieName?: string; headerName?: string; origins?: readonly string[]; secure?: boolean; sameSite?: 'Strict' | 'Lax' | 'None' }</code>",
       ),
     ),
     section(
       TITLES.errors,
       list(
         l('This is not authentication, session storage or a replacement for HTTPS. It proves only that the caller could read the token cookie; pair it with an authenticated session when you need identity.', 'Isto não é autenticação, armazenamento de sessão nem substituto para HTTPS. Ele prova apenas que o chamador conseguia ler o cookie do token; combine com uma sessão autenticada quando precisar de identidade.'),
+        l('Use a secret of its own. If it has to be the one of <code>jwt</code>, set a different <code>keyContext</code> on each side: without it the same string is the same HMAC key.', 'Use um segredo só para o csrf. Se ele precisar ser o mesmo do <code>jwt</code>, defina um <code>keyContext</code> diferente em cada lado: sem ele, a mesma string é a mesma chave HMAC.'),
         l('The signed token has no expiry. Without <code>session</code> it is not bound to a user: a valid cookie/header pair can be replayed until the cookie is replaced, cleared or the secret changes. Pass <code>session</code> to bind it.', 'O token assinado não expira. Sem <code>session</code> ele não é ligado a um usuário: um par cookie/header válido pode ser reenviado até o cookie ser substituído, apagado ou o segredo mudar. Passe <code>session</code> para ligá-lo.'),
         l('The cookie is intentionally not <code>HttpOnly</code>, so any script running on the page, including injected XSS, can read it. Keep output escaping and a Content Security Policy.', 'O cookie de propósito não é <code>HttpOnly</code>, então qualquer script na página, inclusive XSS injetado, consegue lê-lo. Mantenha escape de saída e uma Content Security Policy.'),
         l('<code>Origin</code> is supplied by the client; non-browser clients can forge it. The exact-match check is a defense in depth, not proof of origin.', '<code>Origin</code> é fornecido pelo cliente; clientes que não são navegadores podem forjá-lo. A checagem exata é defesa em profundidade, não prova de origem.'),

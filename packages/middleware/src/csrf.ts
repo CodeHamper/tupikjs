@@ -1,11 +1,18 @@
 import { parseCookies, serializeCookie } from '@tupik/core';
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
 import { jsonError, writeSetCookies } from './headers.js';
+import { checkKeyContext, hmacKey } from './hmac-key.js';
 import { base64UrlDecode, base64UrlEncode } from './jwt.js';
 
 export interface CsrfOptions<TDeps extends Record<string, unknown> = Record<string, unknown>> {
   /** HMAC secret (UTF-8), at least 32 bytes. */
   secret: string;
+  /**
+   * Derives the HMAC key from the secret and this label (see `deriveHmacKey`), so the same secret used elsewhere (`jwt`,
+   * another service) gives another key. Setting or changing it is like changing the secret: tokens already issued stop
+   * validating, and the next safe request gets a new one. Default: none, the secret is the key.
+   */
+  keyContext?: string;
   /**
    * Session id of the request. It enters the HMAC, so a token only validates
    * for the session that received it; a stale token is rejected on unsafe
@@ -71,13 +78,6 @@ function readName(value: string | undefined, fallback: string, option: string): 
     throw new TypeError(`csrf: ${option} must be a non-empty HTTP token`);
   }
   return resolved;
-}
-
-function importKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-    'verify',
-  ]);
 }
 
 /** Splits `nonce.signature` and rejects any token whose parts are not the expected sizes. */
@@ -155,6 +155,7 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
       `csrf: secret must be a string of at least ${CSRF_MIN_SECRET_BYTES} bytes (UTF-8), e.g. 32 random bytes in base64`,
     );
   }
+  checkKeyContext(options.keyContext, 'csrf');
   const cookieName = readName(options.cookieName, DEFAULT_COOKIE, 'cookieName');
   const headerName = readName(options.headerName, DEFAULT_HEADER, 'headerName').toLowerCase();
   const secure = options.secure !== false;
@@ -179,7 +180,7 @@ export function csrf<TDeps extends Record<string, unknown> = Record<string, unkn
   }
 
   // One imported key per middleware instance, reused by every request.
-  const keyPromise = importKey(options.secret);
+  const keyPromise = hmacKey(options.secret, 'SHA-256', options.keyContext);
   const reject = (ctx: object): Response => jsonError(ctx, 403, 'CSRF_INVALID', 'Invalid CSRF token', []);
 
   return async (ctx, next) => {

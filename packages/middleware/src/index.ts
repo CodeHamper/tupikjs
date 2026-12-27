@@ -11,6 +11,8 @@ export type {
 } from './rate-limit.js';
 export { clientIp, getClientIp, resolveClientIp } from './client-ip.js';
 export type { ClientIpOptions, RateLimitTrust } from './client-ip.js';
+export { assertPublicHttpsUrl, isBlockedIpAddress, isPublicHttpsUrl } from './outbound-url.js';
+export type { PublicHttpsUrlOptions } from './outbound-url.js';
 export { ipAllow } from './ip-allow.js';
 export type { IpAllowOptions } from './ip-allow.js';
 export { CloudflareRateLimitStore, DurableObjectRateLimitStore, RateLimitDurableObject } from './rate-limit-stores.js';
@@ -34,6 +36,8 @@ export type {
   SignJwtOptions,
   VerifyJwtOptions,
 } from './jwt.js';
+export { deriveHmacKey } from './hmac-key.js';
+export type { HmacHash } from './hmac-key.js';
 export { logger } from './logger.js';
 export type { ErrorDetail, LogEntry, LoggerOptions } from './logger.js';
 export { compress } from './compress.js';

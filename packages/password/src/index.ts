@@ -24,6 +24,8 @@ export type {
   VerifyOptions,
   WasmSource,
 } from './types.js';
+export { passwordFingerprint, shortHash } from './fingerprint.js';
+export type { ShortHashOptions } from './fingerprint.js';
 export { parsePhc } from './phc.js';
 export { argon2idRaw, initPassword, MAX_MEMORY_COST } from './wasm.js';
 
