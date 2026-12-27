@@ -73,6 +73,27 @@ class Element extends Target {
   get id() {
     return this.attrs.get('id') ?? '';
   }
+  get className() {
+    return this.attrs.get('class') ?? '';
+  }
+  set className(v) {
+    this.setAttribute('class', v);
+  }
+  get lang() {
+    return this.attrs.get('lang') ?? '';
+  }
+  get href() {
+    return this.attrs.get('href') ?? '';
+  }
+  get cellIndex() {
+    return this.parentElement?.children.indexOf(this) ?? -1;
+  }
+  get tBodies() {
+    return this.querySelectorAll(':scope > tbody');
+  }
+  get rows() {
+    return this.querySelectorAll(':scope > tr');
+  }
   set id(v) {
     this.setAttribute('id', v);
   }
@@ -101,6 +122,7 @@ class Element extends Target {
     return this.attrs.has(name);
   }
   append(...nodes) {
+    this.ownerDocument.mutated?.();
     for (const node of nodes) {
       if (node instanceof Element) {
         node.remove();
@@ -114,6 +136,7 @@ class Element extends Target {
     return node;
   }
   replaceChildren(...nodes) {
+    this.ownerDocument.mutated?.();
     for (const node of this.children) node.parentElement = null;
     this.childNodes = [];
     this.append(...nodes);
@@ -125,6 +148,7 @@ class Element extends Target {
   }
   remove() {
     if (!this.parentElement) return;
+    this.ownerDocument.mutated?.();
     this.parentElement.childNodes = this.parentElement.childNodes.filter((node) => node !== this);
     this.parentElement = null;
   }
@@ -169,6 +193,19 @@ class Element extends Target {
     if (event.bubbles) this.ownerDocument.emitLocal(event);
     return !event.defaultPrevented;
   }
+}
+
+// ARIA attributes as properties, like the browser: null removes the attribute.
+for (const [property, attribute] of Object.entries({ role: 'role', ariaSort: 'aria-sort', ariaSelected: 'aria-selected', ariaCurrent: 'aria-current', ariaDisabled: 'aria-disabled' })) {
+  Object.defineProperty(Element.prototype, property, {
+    get() {
+      return this.getAttribute(attribute);
+    },
+    set(value) {
+      if (value === null) this.removeAttribute(attribute);
+      else this.setAttribute(attribute, value);
+    },
+  });
 }
 
 /** One compound selector: tag, classes, attributes, :scope, :not() of one compound, and the states of a control. */
@@ -338,8 +375,31 @@ export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_6
   document.getElementById = (id) => (id ? document.querySelector(`[id="${id}"]`) : null);
   document.body.append(...[build(h)].flat());
 
+  // Every change of children anywhere wakes the observers once, in a microtask. Past `limit` it stops: a script that
+  // answers its own changes would never end. `observed.runs` is how many times it woke.
+  const observed = { runs: 0, limit: 100 };
+  const observers = [];
+  let queued = false;
+  document.mutated = () => {
+    if (queued || observers.length === 0) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      if (++observed.runs <= observed.limit) for (const run of observers) run();
+    });
+  };
+  class MutationObserver {
+    constructor(run) {
+      this.run = run;
+    }
+    observe() {
+      observers.push(this.run);
+    }
+  }
+
   const window = new Target();
   Object.assign(window, {
+    MutationObserver,
     document, Element, HTMLElement, HTMLInputElement, HTMLDialogElement, HTMLButtonElement, HTMLDetailsElement,
     Event: Ev, CustomEvent: Ev, KeyboardEvent: Ev, Intl, setTimeout, clearTimeout,
     navigator: { platform },
@@ -371,7 +431,7 @@ export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_6
   const events = [];
   for (const name of ['tk:command', 'tk:tree-select', 'tk:tree-toggle', 'tk:resize', 'change']) document.addEventListener(name, (e) => events.push([name, e.detail]));
   return {
-    document, window, h, key, type, events,
+    document, window, h, key, type, events, observed,
     $: (selector) => document.querySelector(selector),
     $$: (selector) => document.querySelectorAll(selector),
     fire: (el, name, init = {}) => el.dispatchEvent(new Ev(name, init)),

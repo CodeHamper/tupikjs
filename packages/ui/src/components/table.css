@@ -16,6 +16,8 @@
   border-collapse: separate;
   border-spacing: 0;
 }
+/* A cor da linha vem de --row para a coluna fixa poder repeti-la por cima da superfície. */
+.table tr { background: var(--row); }
 .table th {
   padding: 0.625rem 1rem;
   font-size: var(--tk-fs-xs);
@@ -33,21 +35,43 @@
 .table tbody tr:last-child td { border-bottom: 0; }
 .table :is(th, td):first-child { padding-left: 1.25rem; }
 .table :is(th, td):last-child { padding-right: 1.25rem; }
+.table [data-align="center"] { text-align: center; }
+.table [data-align="end"] { text-align: end; }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table .actions { width: 1%; text-align: right; white-space: nowrap; }
 .table .muted { color: var(--tk-fg-muted); }
 
 .table-hover tbody tr { transition: background-color 120ms; }
-.table-hover tbody tr:hover { background: color-mix(in oklch, var(--tk-surface-2) 50%, transparent); }
-.table-striped tbody tr:nth-child(even) { background: color-mix(in oklch, var(--tk-surface-2) 45%, transparent); }
-.table-compact :is(th, td) { padding-block: 0.5rem; }
-.table tr[aria-selected="true"] { background: color-mix(in oklch, var(--tk-primary-soft) 70%, transparent); }
+.table-hover tbody tr:hover { --row: color-mix(in oklch, var(--tk-surface-2) 50%, transparent); }
+.table-striped tbody tr:nth-child(even) { --row: color-mix(in oklch, var(--tk-surface-2) 45%, transparent); }
+.table-compact :is(th, td), .table[data-density="compact"] :is(th, td) { padding-block: 0.5rem; }
+.table tbody tr[aria-selected="true"] { --row: color-mix(in oklch, var(--tk-primary-soft) 70%, transparent); }
 
 /* Cabeçalho fixo ao rolar dentro de .table-wrap com altura limitada. */
-.table-sticky th { position: sticky; top: 0; z-index: 1; }
+.table-sticky th, .table[data-sticky-header] thead th { position: sticky; top: 0; z-index: 2; }
+
+/* Coluna fixa: data-sticky-col em cada célula da coluna. Só a partir de 40rem; no celular ela tomaria a tela. */
+@media (min-width: 40rem) {
+  .table [data-sticky-col] { position: sticky; inset-inline-start: 0; z-index: 1; border-inline-end: 1px solid var(--tk-border); }
+  .table td[data-sticky-col] { background: linear-gradient(var(--row, transparent) 0 0) var(--tk-surface); }
+  .table thead th[data-sticky-col] { z-index: 3; }
+}
+
+/* No celular, com data-responsive na tabela, cada linha vira um bloco e data-label escreve o nome da coluna. O cabeçalho
+   fica só com o que se usa: os botões de ordenar e a caixa mestre. */
+@media (max-width: 39.99rem) {
+  .table[data-responsive] :is(thead, tbody, tr, td) { display: block; }
+  .table[data-responsive] thead tr { display: flex; flex-wrap: wrap; }
+  .table[data-responsive] th { flex: auto; }
+  .table[data-responsive] th:not(:has(button, input)) { display: none; }
+  .table[data-responsive] tbody tr { padding-block: 0.5rem; border-bottom: 1px solid var(--tk-border); }
+  .table[data-responsive] td { width: auto; padding: 0.375rem 1.25rem; text-align: start; border: 0; }
+  .table[data-responsive] td[data-label] { display: flex; justify-content: space-between; gap: 1rem; text-align: end; }
+  .table td[data-label]::before { content: attr(data-label); color: var(--tk-fg-muted); }
+}
 
 /* Barra acima da tabela: busca, filtros, ações. */
-.toolbar {
+.toolbar, .table-bulk-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -55,4 +79,8 @@
   padding: 0.875rem 1.25rem;
   border-bottom: 1px solid var(--tk-border);
 }
+/* Ações sobre as linhas escolhidas: escreva com hidden; o data.js mostra quando há seleção. */
+.table-bulk-bar { font-size: var(--tk-fs-sm); background: var(--tk-primary-soft); }
+/* Anúncio da ordenação, só para leitor de tela (o data.js cria). */
+.table-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .toolbar > .grow, .toolbar > .input-icon { flex: 1 1 14rem; }
