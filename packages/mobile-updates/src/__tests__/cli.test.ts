@@ -67,6 +67,15 @@ describe('tupik-updates publish', () => {
     expect((await cli(server, ['publish', '--bundle', 'out/main.js', '--release', 'v2', ...TARGET])).code).toBe(0);
   });
 
+  it.each(['', '  '])('refuses --assets %j before any request, instead of sending the working directory', async (assets) => {
+    const server = await setup();
+    await write({ 'main.js': 'bundle', 'secret.env': 'KEY=1', 'src/a.ts': 'code' });
+    const fetch = vi.fn(server.fetch);
+    const result = await cli(server, ['publish', '--bundle', 'main.js', '--assets', assets, '--release', 'v1', ...TARGET], {}, { fetch });
+    expect(result).toMatchObject({ code: 2, out: '', err: expect.stringMatching(/^--assets is empty[^]*Usage: tupik-updates/) as string });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('uses the identity of the run with --oidc, asked again when it gets old or was not given', async () => {
     const server = await setup();
     await write(EXPORT);
@@ -113,6 +122,9 @@ describe('tupik-updates publish', () => {
     ['a rollout of an empty name', ['rollout', '--percentage', '5', '--release=', ...TARGET], {}, /^--release is empty/],
     ['a rollback from an empty name', ['rollback', '--from=', ...TARGET], {}, /^--from is empty/],
     ['a rollback to an empty name', ['rollback', '--to', '', ...TARGET], {}, /^--to is empty/],
+    ['an empty export', ['publish', '--export', '', '--release', 'r', ...TARGET], {}, /^--export is empty/],
+    ['an empty bundle', ['publish', '--bundle=', '--release', 'r', ...TARGET], {}, /^--bundle is empty/],
+    ['a blank bundle', ['publish', '--bundle', ' ', '--release', 'r', ...TARGET], {}, /^--bundle is empty/],
     ['no files', ['publish', '--release', 'r', ...TARGET], {}, /either --export or --bundle/],
     ['both kinds of files', ['publish', '--release', 'r', '--export', 'dist', '--bundle', 'x', ...TARGET], {}, /either --export or --bundle/],
     ['assets next to an export', ['publish', '--release', 'r', '--export', 'dist', '--assets', 'x', ...TARGET], {}, /--assets goes with --bundle/],
