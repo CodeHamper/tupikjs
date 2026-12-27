@@ -1,7 +1,7 @@
 import { manifestPayload } from '@tupik/mobile';
 import { sha256Hex } from './crypto.js';
 import { buildManifest, isAsPublished } from './manifest.js';
-import { rollbackId, trimSlash } from './names.js';
+import { rollbackId, timeoutOf, trimSlash } from './names.js';
 import type { Adoption, DeploymentResult, ManifestSignature, PrepareResult, PublishedRelease, TargetStatus } from './service.js';
 import type { AssetRef, Deployment, FileRef, Release, Signer, UpdateTarget, Verifier } from './types.js';
 
@@ -11,7 +11,7 @@ export interface PublisherOptions {
   /** Address of the server, without a path of the API. */
   readonly url: string;
   readonly appId: string;
-  /** A token, or a function that gives one for each request. */
+  /** A token, or a function that gives one for each attempt. When it fails, it is called again as a request is. */
   readonly token: string | (() => Promise<string>);
   /** Needed to publish, and to roll back when the server has no signer of the app. */
   readonly signer?: Signer;
@@ -20,6 +20,8 @@ export interface PublisherOptions {
    * works while the key is the same and the signer is deterministic, as `createSigner` is. Give it after changing the key.
    */
   readonly verifier?: Verifier;
+  /** Time each attempt of a request may take. Default 2 minutes, and 10 minutes for one that uploads a file. */
+  readonly timeoutMs?: number;
   readonly fetch?: typeof globalThis.fetch;
   /** Wait between two attempts, for tests. */
   readonly sleep?: (ms: number) => Promise<void>;
@@ -65,10 +67,17 @@ export interface RollbackOptions {
   readonly from?: string | undefined;
 }
 
+export interface RolloutOptions {
+  /** The release that has to be the current one, or its deployment. With another one current, nothing changes. */
+  readonly release?: string | undefined;
+  /** The same, by the id of the deployment only. */
+  readonly from?: string | undefined;
+}
+
 export interface Publisher {
   publish(publication: Publication): Promise<PublishResult>;
   /** Changes the percentage of the current deployment. */
-  setRollout(target: PublisherTarget, percentage: number): Promise<Deployment>;
+  setRollout(target: PublisherTarget, percentage: number, options?: RolloutOptions): Promise<Deployment>;
   /** Takes the current deployment out. */
   rollback(target: PublisherTarget, options?: RollbackOptions): Promise<DeploymentResult>;
   status(target: PublisherTarget): Promise<TargetStatus>;
@@ -77,6 +86,8 @@ export interface Publisher {
 
 const ATTEMPTS = 4;
 const PARALLEL_UPLOADS = 4;
+const TIMEOUT_MS = 2 * 60_000;
+const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 /** A date far ahead, signed, would make the apps refuse every later update. The server says what the current date is. */
 const MAX_AHEAD_MS = 86_400_000;
 
@@ -108,6 +119,8 @@ export function createPublisher(options: PublisherOptions): Publisher {
   const send: typeof globalThis.fetch = options.fetch ?? ((input, init) => globalThis.fetch(input, init));
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }));
   const now = options.now ?? Date.now;
+  const timeoutFor = (upload: boolean): number => timeoutOf('createPublisher', options.timeoutMs, upload ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS);
+  timeoutFor(false); // a wrong value fails here, not in the first request
   const verifierOf = (key: Signer): Verifier =>
     options.verifier ?? { verify: async (payload, signature) => (await key.sign(payload)) === signature };
 
@@ -116,13 +129,14 @@ export function createPublisher(options: PublisherOptions): Publisher {
     const search = new URLSearchParams(query).toString();
     for (let attempt = 1; ; attempt += 1) {
       let failure: unknown;
-      const headers: Record<string, string> = { authorization: `Bearer ${typeof options.token === 'function' ? await options.token() : options.token}` };
-      if (json !== undefined) headers['content-type'] = 'application/json';
-      if (bytes !== undefined) headers['content-type'] = 'application/octet-stream';
       const body = bytes ?? (json === undefined ? undefined : JSON.stringify(json));
       try {
+        const headers: Record<string, string> = { authorization: `Bearer ${typeof options.token === 'function' ? await options.token() : options.token}` };
+        if (json !== undefined) headers['content-type'] = 'application/json';
+        if (bytes !== undefined) headers['content-type'] = 'application/octet-stream';
+        const signal = AbortSignal.timeout(timeoutFor(bytes !== undefined));
         // A redirect would send the token to another address.
-        const init: RequestInit = { method, headers, redirect: 'error', ...(body === undefined ? {} : { body }) };
+        const init: RequestInit = { method, headers, redirect: 'error', signal, ...(body === undefined ? {} : { body }) };
         const response = await send(`${base}/${path}${search === '' ? '' : `?${search}`}`, init);
         if (response.ok) return response;
         failure = await readError(response);
@@ -199,8 +213,12 @@ export function createPublisher(options: PublisherOptions): Publisher {
       }
     },
 
-    async setRollout(target, percentage) {
+    async setRollout(target, percentage, { release, from } = {}) {
       const { current } = await currentOf(target);
+      const other = release !== undefined && release !== current.id && release !== current.releaseId ? release : from !== current.id ? from : undefined;
+      if (other !== undefined) {
+        throw new Error(`${other} is not the current update, ${current.id} is: only the current one has a rollout to change, so nothing changed`);
+      }
       const { channel, platform, runtimeVersion } = target;
       return read(`${channel}/rollout`, { method: 'PATCH', json: { platform, runtimeVersion, deploymentId: current.id, percentage } });
     },

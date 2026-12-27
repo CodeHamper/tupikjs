@@ -120,7 +120,8 @@ export function manifestPayload(manifest: Omit<UpdateManifest, 'signature'>): Ui
   return new TextEncoder().encode([assets.length === 0 ? 'tupik-update-v1' : 'tupik-update-v2', ...lines, ...files].join('\n'));
 }
 
-const MAX_ASSETS = 2000;
+/** Most assets in a manifest: the app refuses one with more. The update server takes no higher limit. */
+export const MAX_MANIFEST_ASSETS = 2000;
 const PARALLEL_DOWNLOADS = 4;
 
 const isCount = (field: unknown): field is number => Number.isSafeInteger(field) && (field as number) > 0;
@@ -135,7 +136,7 @@ export function isAssetPath(path: unknown): path is string {
 
 function readAssets(value: unknown): readonly UpdateAsset[] | undefined {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > MAX_ASSETS) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_MANIFEST_ASSETS) return undefined;
   const assets: UpdateAsset[] = [];
   const paths = new Set<string>();
   for (const entry of value as unknown[]) {

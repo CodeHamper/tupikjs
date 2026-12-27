@@ -1,5 +1,5 @@
 import { HttpError } from '@tupik/core';
-import { isAssetPath, manifestPayload } from '@tupik/mobile';
+import { isAssetPath, manifestPayload, MAX_MANIFEST_ASSETS } from '@tupik/mobile';
 import type { UpdateManifest } from '@tupik/mobile';
 import { sha256Hex } from './crypto.js';
 import { buildManifest, isAsPublished } from './manifest.js';
@@ -44,7 +44,7 @@ export interface UpdatesServiceOptions {
    * refuses a larger one.
    */
   readonly maxReleaseBytes?: number;
-  /** Most assets in a release. Default 1000. */
+  /** Most assets in a release. Default 1000. At most 2000 (`MAX_MANIFEST_ASSETS` of `@tupik/mobile`): an app refuses more. */
   readonly maxAssets?: number;
   /** Clock, for tests. */
   readonly now?: () => number;
@@ -178,6 +178,9 @@ export function createUpdatesService(options: UpdatesServiceOptions): UpdatesSer
   const maxReleaseBytes = options.maxReleaseBytes ?? 50 * 1024 * 1024;
   const maxAssets = options.maxAssets ?? 1000;
   const now = options.now ?? Date.now;
+  if (!Number.isSafeInteger(maxAssets) || maxAssets < 0 || maxAssets > MAX_MANIFEST_ASSETS) {
+    throw new RangeError(`maxAssets must be an integer from 0 to ${MAX_MANIFEST_ASSETS}: the apps refuse an update with more assets`);
+  }
 
   if (typeof apps !== 'function') {
     for (const { id } of apps) if (!APP_ID.test(id)) throw new TypeError(`apps: "${id}" must have lower-case letters, digits, "-" and "_"`);

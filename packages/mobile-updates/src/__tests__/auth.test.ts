@@ -33,7 +33,7 @@ describe('createGitHubOidcAuth', () => {
   it('turns the identity of a trusted run into a grant, without the name of who started it', async () => {
     const { authenticate, fetch } = await oidc();
     const grant = { appId: 'acme', scopes: ['publish'], channels: ['production'], by: 'acme/app#777' };
-    expect(await Promise.all([authenticate(await token()), authenticate(await token())])).toEqual([grant, grant]);
+    expect(await Promise.all([authenticate(await token()), authenticate(await token())])).toEqual([[grant], [grant]]);
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${ISSUER}/.well-known/jwks`]);
   });
 
@@ -68,11 +68,20 @@ describe('createGitHubOidcAuth', () => {
   it('matches the environment and the numeric id of the repository when they are asked for', async () => {
     const { ref: _none, ...rest } = trust;
     const { authenticate } = await oidc({ trust: [{ ...rest, environment: 'production', repositoryId: '42' }] });
-    expect(await authenticate(await token({ environment: 'production', ref: 'refs/tags/v1' }))).toMatchObject({ appId: 'acme' });
+    expect(await authenticate(await token({ environment: 'production', ref: 'refs/tags/v1' }))).toMatchObject([{ appId: 'acme' }]);
     expect(await authenticate(await token())).toBeUndefined();
     expect(await authenticate(await token({ environment: 'production', repository_id: '43' }))).toBeUndefined();
     const open = await oidc({ trust: [{ appId: 'acme', repository: 'acme/app', ref: 'refs/heads/main', scopes: ['read'] }] });
-    expect(await open.authenticate(await token())).toEqual({ appId: 'acme', scopes: ['read'], by: 'acme/app#777' });
+    expect(await open.authenticate(await token())).toEqual([{ appId: 'acme', scopes: ['read'], by: 'acme/app#777' }]);
+  });
+
+  it('gives the grant of every rule that matches, and of no other', async () => {
+    const rule = (appId: string, changes: Partial<GitHubTrust> = {}): GitHubTrust => ({ ...trust, appId, ...changes });
+    const rules = [rule('app-one'), rule('app-two', { scopes: ['read'] }), rule('preview', { ref: 'refs/heads/next' }), rule('other', { repository: 'acme/other' })];
+    const { authenticate } = await oidc({ trust: rules });
+    expect(await authenticate(await token())).toMatchObject([{ appId: 'app-one', scopes: ['publish'] }, { appId: 'app-two', scopes: ['read'] }]);
+    expect(await authenticate(await token({ ref: 'refs/heads/next' }))).toMatchObject([{ appId: 'preview' }]);
+    expect(await authenticate(await token({ ref: 'refs/heads/none' }))).toBeUndefined();
   });
 
   it('reads the keys again after an hour, or for a new key, at most once a minute', async () => {

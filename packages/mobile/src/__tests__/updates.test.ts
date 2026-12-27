@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { createUpdates, manifestPayload } from '../index.js';
+import { createUpdates, MAX_MANIFEST_ASSETS, manifestPayload } from '../index.js';
 import type { UpdateAsset, UpdateManifest, UpdatesOptions, UpdateVerifier } from '../index.js';
 import { deferred } from './support.js';
 
@@ -206,7 +206,7 @@ describe('assets', () => {
     ['an address over http', [asset('x', { url: 'http://cdn.acme.test/x' })]],
     ['a digest that is not SHA-256', [asset('x', { sha256: 'abc' })]],
     ['a negative size', [asset('x', { size: -1 })]],
-    ['too many files', Array.from({ length: 2001 }, (_, index) => asset(`f${index}`))],
+    ['too many files', Array.from({ length: MAX_MANIFEST_ASSETS + 1 }, (_, index) => asset(`f${index}`))],
     ['a list that is not one', 'a.png'],
     ['an entry that is not a file', [null]],
     ['more bytes than the limit, bundle included', [asset('x', { size: 50 * 1024 * 1024 })]],

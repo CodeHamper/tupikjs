@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUpdateTransport } from '../index.js';
+import { createUpdateTransport, MAX_MANIFEST_ASSETS } from '../index.js';
 import type { UpdateManifest } from '../index.js';
 
 const endpoint = 'https://updates.acme.test/v1/apps/acme/manifest';
@@ -26,6 +26,32 @@ describe('check', () => {
   it('is up to date with a 204, and fails with any other answer', async () => {
     expect(await setup(() => new Response(null, { status: 204 })).transport.check(request)).toBeNull();
     await expect(setup(() => new Response('', { status: 503 })).transport.check(request)).rejects.toThrow('503');
+  });
+
+  it('stops reading a manifest that is too large, before anything checks it', async () => {
+    const MiB = 1024 * 1024;
+    let pulled = 0;
+    let cancelled = false;
+    const endless = () => new Response(new ReadableStream({
+      pull(controller) { pulled += 1; controller.enqueue(new Uint8Array(MiB)); },
+      cancel() { cancelled = true; },
+    }));
+    await expect(setup(endless).transport.check(request)).rejects.toThrow(/manifest is larger/);
+    expect(pulled).toBeLessThan(8);
+    expect(cancelled).toBe(true);
+    await expect(setup(() => new Response('{}', { headers: { 'content-length': String(4 * MiB + 1) } })).transport.check(request)).rejects.toThrow(/manifest is larger/);
+    // The fetch of React Native has no stream.
+    const plain = (size: number) => () => ({ ok: true, headers: new Headers(), arrayBuffer: async () => new TextEncoder().encode('1'.padEnd(size)).buffer }) as unknown as Response;
+    await expect(setup(plain(4 * MiB + 1)).transport.check(request)).rejects.toThrow(/manifest is larger/);
+    expect(await setup(plain(4 * MiB)).transport.check(request)).toBe(1);
+  });
+
+  it('takes the largest manifest the app accepts, and fails with one that is not JSON', async () => {
+    const files = Array.from({ length: MAX_MANIFEST_ASSETS }, (_, index) => ({
+      path: String(index).padEnd(512, 'x'), url: `https://updates.acme.test/v1/files/${'x'.repeat(400)}`, size: 1_000_000, sha256: 'a'.repeat(64),
+    }));
+    expect(await setup(() => Response.json({ id: 'ação', assets: files })).transport.check(request)).toEqual({ id: 'ação', assets: files });
+    await expect(setup(() => new Response('<html>')).transport.check(request)).rejects.toThrow(SyntaxError);
   });
 
   it.each(['', 'short', 'ana@acme.test-0001', 'x'.repeat(65)])('sends nothing with the installation id %j', async (id) => {

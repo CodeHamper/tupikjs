@@ -29,9 +29,12 @@ export interface UpdateServerTransport extends Required<UpdateTransport> {
 
 const INSTALLATION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** Reads at most `size` bytes: an answer longer than what was signed is dropped before it fills the memory. */
-async function readBytes(response: Response, size: number): Promise<Uint8Array> {
-  const tooLarge = () => new Error('The download is larger than the size in the manifest');
+/** The manifest is read before its signature is checked. With the most assets, each with the longest path, it has about 2 MiB. */
+const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+
+/** Reads at most `size` bytes: an answer longer than that is dropped before it fills the memory. */
+async function readBytes(response: Response, size: number, refusal: string): Promise<Uint8Array> {
+  const tooLarge = () => new Error(refusal);
   if (Number(response.headers.get('content-length') ?? 0) > size) throw tooLarge();
   // The fetch of React Native has no stream: the size is then checked after the download.
   if (response.body === null || response.body === undefined) {
@@ -68,7 +71,7 @@ export function createUpdateTransport(options: UpdateServerTransportOptions): Up
   const download = async (url: string, size: number, signal: AbortSignal | undefined): Promise<Uint8Array> => {
     const response = await send(url, withSignal({}, signal));
     if (!response.ok) throw new Error(`The update server answered ${response.status} to a download`);
-    return readBytes(response, size);
+    return readBytes(response, size, 'The download is larger than the size in the manifest');
   };
 
   return {
@@ -79,7 +82,8 @@ export function createUpdateTransport(options: UpdateServerTransportOptions): Up
       const response = await send(`${endpoint}?${query}`, withSignal({ headers: await installationHeader() }, signal));
       if (response.status === 204) return null;
       if (!response.ok) throw new Error(`The update server answered ${response.status}`);
-      return (await response.json()) as unknown;
+      const bytes = await readBytes(response, MAX_MANIFEST_BYTES, `The manifest is larger than ${MAX_MANIFEST_BYTES} bytes`);
+      return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
     },
     download: (manifest: UpdateManifest, signal) => download(manifest.bundleUrl, manifest.size, signal),
     downloadAsset: (asset, signal) => download(asset.url, asset.size, signal),

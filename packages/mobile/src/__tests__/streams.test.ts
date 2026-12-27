@@ -29,6 +29,16 @@ describe('backoff', () => {
     expect(backoff.delay(0)).toBe(100);
     expect(backoff.delay(0, 7000)).toBe(7000);
     expect(backoff.delay(0, Infinity)).toBe(2_147_483_647);
+    // After days without a network: `2 ** attempt` is Infinity from 1024 on.
+    for (const options of [{ baseDelayMs: 0 }, { maxDelayMs: Infinity }, { baseDelayMs: Infinity, maxDelayMs: Infinity }, {}]) {
+      for (const attempt of [0, 30, 1023, 1024, Infinity]) {
+        for (const random of [0, 1]) {
+          const delay = createBackoff({ ...options, random: () => random }).delay(attempt);
+          expect(delay).toBeGreaterThanOrEqual(100);
+          expect(delay).toBeLessThanOrEqual(2_147_483_647);
+        }
+      }
+    }
   });
 
   it('uses Math.random by default and refuses values that are not a delay', () => {

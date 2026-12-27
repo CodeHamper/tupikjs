@@ -67,7 +67,7 @@ describe('tupik-updates publish', () => {
     expect((await cli(server, ['publish', '--bundle', 'out/main.js', '--release', 'v2', ...TARGET])).code).toBe(0);
   });
 
-  it('uses the identity of the run with --oidc, asked again when it gets old', async () => {
+  it('uses the identity of the run with --oidc, asked again when it gets old or was not given', async () => {
     const server = await setup();
     await write(EXPORT);
     const asked: [string, string | null, string | undefined][] = [];
@@ -84,10 +84,11 @@ describe('tupik-updates publish', () => {
     };
     // The slash at the end is not part of the audience.
     const argv = ['publish', '--oidc', '--url', `${URL_BASE}/`, '--export', 'dist', ...TARGET];
-    expect(await cli(server, argv, { ...run, ...oidc, TUPIK_UPDATES_TOKEN: undefined }, { fetch })).toMatchObject({ code: 1, err: expect.stringContaining('500') as string });
     expect(await cli(server, argv, { ...run, ...oidc, TUPIK_UPDATES_TOKEN: undefined }, { fetch })).toMatchObject({ code: 0 });
     expect(asked[0]).toEqual([`https://actions.test/token?api=1&audience=${encodeURIComponent(URL_BASE)}`, 'Bearer request-secret', 'error']);
     expect(asked.length).toBeGreaterThan(2);
+    const down: typeof globalThis.fetch = async () => new Response(null, { status: 500 });
+    expect(await cli(server, argv, { ...run, ...oidc, TUPIK_UPDATES_TOKEN: undefined }, { fetch: down })).toMatchObject({ code: 1, err: expect.stringContaining('500') as string });
     expect(await cli(server, argv, { ...run })).toMatchObject({ code: 2, err: expect.stringContaining('id-token: write') as string });
   });
 
@@ -119,7 +120,60 @@ describe('tupik-updates publish', () => {
   });
 });
 
+describe('options of another command', () => {
+  const publish = ['publish', '--export', 'dist', '--release', 'r3', ...TARGET];
+  it.each<[string, readonly string[], RegExp]>([
+    ['publish --percentage', [...publish, '--percentage', '10'], /publish does not take --percentage/],
+    ['publish --to and --days', [...publish, '--to', 'r1', '--days', '3'], /publish does not take --to, --days/],
+    ['rollout --rollout', ['rollout', '--percentage', '100', '--rollout', '5', ...TARGET], /rollout does not take --rollout/],
+    ['rollout --to', ['rollout', '--percentage', '100', '--to', 'r1', ...TARGET], /rollout does not take --to/],
+    ['rollback --release', ['rollback', '--release', 'r1', ...TARGET], /rollback does not take --release/],
+    ['rollback --percentage', ['rollback', '--percentage', '5', ...TARGET], /rollback does not take --percentage/],
+    ['status --release', ['status', '--release', 'r1', ...TARGET], /status does not take --release/],
+    ['adoption --platform', ['adoption', '--platform', 'ios'], /adoption does not take --platform/],
+    ['schema --app', ['schema', '--app', 'acme'], /schema does not take --app/],
+    ['keygen --prefix', ['keygen', '--prefix', 'x'], /keygen does not take --prefix/],
+    ['token --oidc', ['token', '--oidc'], /token does not take --oidc/],
+  ])('%s is refused, and nothing changes', async (_name, argv, message) => {
+    const server = await setup();
+    await write(EXPORT);
+    await server.publish('r1');
+    await server.publish('r2', { rollout: 5 });
+    const stored = async () => [await server.releases.getTimeline(fullTarget), await server.releases.listReleases('acme'), server.assets.keys()];
+    const before = structuredClone(await stored());
+    const requests = server.requests.length;
+    const { code, out, err } = await cli(server, argv);
+    expect([code, out]).toEqual([2, '']);
+    expect(err).toMatch(message);
+    expect(await stored()).toEqual(before);
+    expect(server.requests).toHaveLength(requests);
+  });
+
+  it('--help goes with any command', async () => {
+    expect(await cli(undefined, ['rollout', '--help', '--to', 'x'])).toMatchObject({ code: 0, out: expect.stringMatching(/^Usage/) as string });
+  });
+});
+
 describe('the other commands', () => {
+  it('changes the rollout of the release that is named only while it is the current one', async () => {
+    const server = await setup();
+    await server.publish('r1');
+    await server.publish('r2', { rollout: 5 });
+    const rollout = (...argv: string[]) => cli(server, ['rollout', '--percentage', '100', ...argv, ...TARGET]);
+    const before = structuredClone(await server.releases.getTimeline(fullTarget));
+    for (const argv of [['--release', 'r1'], ['--from', 'r1'], ['--release', 'r2', '--from', 'r1']]) {
+      expect(await rollout(...argv)).toMatchObject({ code: 1, out: '', err: expect.stringMatching(/^r1 is not the current update, r2 is/) as string });
+    }
+    expect(await server.releases.getTimeline(fullTarget)).toEqual(before);
+    expect(server.requests.some((request) => request.startsWith('PATCH'))).toBe(false);
+    expect(await rollout('--release', 'r2', '--from', 'r2')).toMatchObject({ code: 0, out: 'r2 now goes to 100% of the devices' });
+    server.clock.now += 1000;
+    await cli(server, ['rollback', ...TARGET]);
+    // Brought back, r1 is current again under another id.
+    expect((await rollout('--release', 'r1')).code).toBe(0);
+    expect((await rollout('--from', 'r1')).code).toBe(1);
+  });
+
   it('changes the rollout, rolls back and shows both', async () => {
     const server = await setup();
     expect((await cli(server, ['status', ...TARGET])).out).toBe('Nothing was published here yet');

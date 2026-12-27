@@ -155,5 +155,8 @@ export interface Grant {
   readonly by: string;
 }
 
-/** Turns the bearer token of a request into a grant, or `undefined` when it does not know it. */
-export type Authenticator = (token: string) => Promise<Grant | undefined>;
+/**
+ * Turns the bearer token of a request into what it may do, or `undefined` when it does not know it. With several grants, one of
+ * them has to cover the operation by itself: the app of one is never joined to the scopes or channels of another.
+ */
+export type Authenticator = (token: string) => Promise<Grant | readonly Grant[] | undefined>;

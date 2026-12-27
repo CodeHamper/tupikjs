@@ -59,6 +59,10 @@ export function createStore() {
       return account;
     },
     startSession: (accountId: string) => issue(randomUUID(), accountId),
+    /**
+     * A refresh token works once. When the answer is lost on the way, the phone still has the old one and the user signs in
+     * again. Accepting the old one for longer would also accept a stolen one: see "Your own backend" in the README.
+     */
     refreshSession(refreshToken: string) {
       const refreshHash = hash(refreshToken);
       const found = findSession((record) => record.refreshHash === refreshHash && record.refreshExpiresAt > Date.now());

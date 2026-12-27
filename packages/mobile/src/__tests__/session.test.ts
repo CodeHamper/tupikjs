@@ -506,6 +506,103 @@ describe('refresh', () => {
   });
 });
 
+describe('a sign-in that cannot be stored', () => {
+  const old = { accessToken: 'a1', refreshToken: 'r1', expiresAt: 1_000_001 };
+  const rotated = { accessToken: 'a2', refreshToken: 'r2', expiresAt: 2_000_000 };
+  const next = { accessToken: 'b1', refreshToken: 'rb' };
+
+  /** A session with a refresh and a sign-in under way. The test ends each one. */
+  async function both() {
+    const refreshed = deferred<SessionTokens | null>();
+    const writing = deferred<void>();
+    const refresh = vi.fn<NonNullable<SessionOptions['refresh']>>().mockReturnValueOnce(refreshed.promise).mockResolvedValue(null);
+    const { store, session } = setup({ refresh });
+    await session.signIn(old);
+    const token = session.accessToken();
+    await flush();
+    vi.mocked(store.set).mockImplementationOnce(async (key, value) => {
+      await writing.promise;
+      store.values.set(key, value);
+    });
+    const signingIn = session.signIn(next);
+    signingIn.catch(() => undefined);
+    await flush();
+    const onDevice = () => JSON.parse(store.values.get(KEY) ?? 'null') as unknown;
+    return { store, session, refresh, refreshed, writing, token, signingIn, onDevice };
+  }
+
+  it.each(['before', 'after'])('keeps the tokens of a refresh that ends %s the failure', async (order) => {
+    const { session, refresh, refreshed, writing, token, signingIn, onDevice } = await both();
+    if (order === 'before') refreshed.resolve(rotated);
+    await flush();
+    writing.reject(new Error('full'));
+    await expect(signingIn).rejects.toThrow('full');
+    refreshed.resolve(rotated);
+    expect(await token).toBe('a2');
+    await flush();
+    expect(session.getStatus()).toBe('signed-in');
+    expect(onDevice()).toEqual(rotated);
+    // The server took r1 out of use: sending it again would end the session.
+    expect(await session.accessToken()).toBe('a2');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the session when that refresh was refused', async () => {
+    const { session, refreshed, writing, signingIn, onDevice } = await both();
+    refreshed.resolve(null);
+    await flush();
+    writing.reject(new Error('full'));
+    await expect(signingIn).rejects.toThrow('full');
+    await flush();
+    expect(session.getStatus()).toBe('signed-out');
+    expect(onDevice()).toBeNull();
+  });
+
+  it('a refused refresh of the session before does not undo a sign-in that is stored', async () => {
+    const { session, refreshed, writing, signingIn, onDevice } = await both();
+    refreshed.resolve(null);
+    await flush();
+    writing.resolve();
+    await signingIn;
+    await flush();
+    expect(await session.accessToken()).toBe('b1');
+    expect(onDevice()).toEqual(next);
+  });
+
+  it('the last of two sign-ins stays, and the first when the last one fails', async () => {
+    const { store, session } = setup();
+    await Promise.all([session.signIn(old), session.signIn(next)]);
+    expect(await session.accessToken()).toBe('b1');
+    vi.mocked(store.set).mockImplementationOnce(async (key, value) => void store.values.set(key, value)).mockRejectedValueOnce(new Error('full'));
+    const results = await Promise.allSettled([session.signIn(rotated), session.signIn(next)]);
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(await session.accessToken()).toBe('a2');
+    expect(JSON.parse(store.values.get(KEY) ?? '')).toEqual(rotated);
+  });
+
+  it('a first read that finds a broken value does not delete the sign-in stored meanwhile', async () => {
+    const store = fakeStore();
+    const reading = deferred<string | null>();
+    const writing = deferred<void>();
+    vi.mocked(store.get).mockReturnValueOnce(reading.promise);
+    vi.mocked(store.set).mockImplementationOnce(async (key, value) => {
+      await writing.promise;
+      store.values.set(key, value);
+    });
+    const { session } = setup({ store });
+    const restoring = session.restore();
+    await flush();
+    const signingIn = session.signIn(next);
+    await flush();
+    reading.resolve('broken');
+    await flush();
+    writing.resolve();
+    await Promise.all([restoring, signingIn]);
+    expect(session.getStatus()).toBe('signed-in');
+    expect(JSON.parse(store.values.get(KEY) ?? 'null')).toEqual(next);
+  });
+});
+
 describe('typed client', () => {
   const app = createApp({
     authenticate: (ctx) => (ctx.req.headers.get('authorization') === 'Bearer a2' ? { id: 'ana' } : null),

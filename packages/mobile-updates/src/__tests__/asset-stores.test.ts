@@ -92,6 +92,22 @@ describe('createS3AssetStore', () => {
     await expect(s3(async () => new Response(null)).head('a')).rejects.toThrow('content-length');
   });
 
+  it('gives up on a storage that does not answer, but not on a file that is being read', async () => {
+    const signals: AbortSignal[] = [];
+    const stuck: typeof fetch = (_input, init) => new Promise((_resolve, reject) => {
+      const signal = init?.signal as AbortSignal;
+      signals.push(signal);
+      signal.addEventListener('abort', () => reject(signal.reason as Error));
+    });
+    await expect(s3(stuck, { timeoutMs: 20 }).head('a')).rejects.toThrow('did not answer HEAD in 20 ms');
+    await expect(s3(stuck, { timeoutMs: 20 }).put('a', bytes('x'), file)).rejects.toThrow('did not answer PUT');
+    const slow: typeof fetch = async (_input, init) => { signals.push(init?.signal as AbortSignal); return new Response('x', { headers: { 'content-length': '1' } }); };
+    await s3(slow, { timeoutMs: 20 }).get('a');
+    await new Promise((resolve) => { setTimeout(resolve, 60); });
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, true, false]);
+    expect(() => s3(stuck, { timeoutMs: 0 })).toThrow(/createS3AssetStore: timeoutMs/);
+  });
+
   it('uses the global fetch and clock by default, and refuses a name that would need an escape', async () => {
     const global = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { headers: { 'content-length': '0' } }));
     const store = createS3AssetStore({ endpoint: 'https://s3.test', region: 'auto', bucket: 'updates', credentials });
