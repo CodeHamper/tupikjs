@@ -78,6 +78,8 @@ jobs:
       # The release job runs the same script after publishing: a lockfile it cannot read has to fail here first.
       - name: SBOM generator self-test
         run: pnpm test:sbom
+      - name: SARIF gate self-test
+        run: pnpm test:sarif
       # The generator builds create-tupik, so this check compares against the CLI source in this commit.
       - name: Templates are up to date
         run: pnpm templates:check

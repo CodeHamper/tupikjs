@@ -32,6 +32,8 @@ Run before opening a pull request; CI runs the same commands.
 | `pnpm bench:ci` | the router did not regress |
 | `pnpm llms:check` | `llms.txt` and `llms-full.txt` match their sources |
 | `pnpm test:llms` | the generator of `llms.txt` and `llms-full.txt` |
+| `pnpm test:workflows` | every GitHub Action is pinned by commit, tokens are read-only by default, and the CodeQL gate is in place |
+| `pnpm test:sarif` | the severity gate of the CodeQL workflow |
 | `node scripts/typecheck-native.mjs <tsc>` | the packages compile the same with TypeScript 7 (the header of the script says how to install it) |
 
 Not run by CI:
@@ -48,6 +50,32 @@ Runtime smoke tests (outside CI, run them when you touch a driver):
 | --- | --- |
 | `bun run packages/bun/scripts/smoke.ts` | `serveBun` on a real `Bun.serve` |
 | `pnpm --filter @tupik/edge smoke:deno` | `Deno.serve(toEdgeHandler(app))` on Deno 2.9.6 from the official `deno` npm package (build `@tupik/core` and `@tupik/edge` first) |
+
+## Code scanning
+
+`.github/workflows/codeql.yml` runs CodeQL (`javascript-typescript`, default queries, no build) on pull requests to `main`,
+on pushes to `main` and every Monday. It always analyzes the whole repository, not only the lines of the pull request.
+
+The one exception is `benchmarks/**/fixtures/**`, excluded in `.github/codeql/codeql-config.yml`: small benchmark sites,
+never published or deployed, that render the Markdown stored beside them as raw HTML. Do not add a path there to silence a
+finding in code that ships or runs elsewhere.
+
+`scripts/check-sarif.mjs` then fails the job on any finding of level `error`. `warning` and `note` do not fail it. All
+of them are uploaded to the Security tab, also when the gate fails. A pull request from a fork has a read-only token, so
+its findings are not uploaded: the gate still runs, and lists the errors in the job log.
+
+The level is the SARIF one, not the "High" or "Critical" security severity GitHub shows next to an alert. Dismissing an
+alert in the Security tab does not change the SARIF file, so it does not turn the gate green: fix the code.
+
+To check a SARIF file by hand (CodeQL itself runs only in CI):
+
+```bash
+node scripts/check-sarif.mjs results.sarif                      # fails on error
+node scripts/check-sarif.mjs results.sarif --min-level warning  # fails on warning and error
+```
+
+It takes one or more files; folders are not searched. Exit code 0 is no finding at that level, 1 is findings, 2 is bad
+usage or a file that is not a finished SARIF 2.1.0 analysis.
 
 ## Test first
 

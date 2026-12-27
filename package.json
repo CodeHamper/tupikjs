@@ -25,6 +25,7 @@
     "test:releases": "node --test .github/scripts/github-releases.test.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
     "test:sbom": "node --test scripts/generate-sbom.test.mjs",
+    "test:sarif": "node --test scripts/check-sarif.test.mjs",
     "test:workflows": "node --test .github/scripts/workflows.test.mjs",
     "test:typecheck-native": "node --test scripts/typecheck-native.test.mjs",
     "test:skill": "vitest run --config skills/vitest.config.ts",
