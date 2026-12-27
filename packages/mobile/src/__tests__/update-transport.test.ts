@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUpdateTransport, MAX_MANIFEST_ASSETS } from '../index.js';
+import { createUpdateTransport, MAX_MANIFEST_ASSETS, MAX_MANIFEST_BYTES } from '../index.js';
 import type { UpdateManifest } from '../index.js';
 
 const endpoint = 'https://updates.acme.test/v1/apps/acme/manifest';
@@ -13,7 +13,10 @@ function setup(answer: () => Response, id: Parameters<typeof createUpdateTranspo
   return { fetch, transport: createUpdateTransport({ installationId: id, fetch }) };
 }
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('check', () => {
   it('asks for the target with the installation id in a header, never in the address', async () => {
@@ -52,6 +55,48 @@ describe('check', () => {
     }));
     expect(await setup(() => Response.json({ id: 'ação', assets: files })).transport.check(request)).toEqual({ id: 'ação', assets: files });
     await expect(setup(() => new Response('<html>')).transport.check(request)).rejects.toThrow(SyntaxError);
+  });
+
+  it('takes memory for what arrives, and not for the largest manifest', async () => {
+    const allocated: number[] = [];
+    vi.stubGlobal('Uint8Array', new Proxy(Uint8Array, {
+      construct(type, args: [number], target) {
+        if (typeof args[0] === 'number') allocated.push(args[0]);
+        return Reflect.construct(type, args, target) as object;
+      },
+    }));
+    const arrives = (text: string, step: number) => () => {
+      const bytes = new TextEncoder().encode(text);
+      let sent = 0;
+      return new Response(new ReadableStream({
+        pull(controller) {
+          if (sent >= bytes.length) return controller.close();
+          controller.enqueue(bytes.slice(sent, sent + step));
+          sent += step;
+        },
+      }));
+    };
+    expect(await setup(arrives('{"id":"r2"}', 4)).transport.check(request)).toEqual({ id: 'r2' });
+    expect(Math.max(...allocated)).toBeLessThan(64 * 1024);
+    allocated.length = 0;
+    const id = 'x'.repeat(300_000);
+    expect(await setup(arrives(JSON.stringify({ id }), 1000)).transport.check(request)).toEqual({ id });
+    expect(Math.max(...allocated)).toBeLessThan(700_000);
+    expect(allocated.length).toBeLessThan(10);
+  });
+
+  it('works where there is no TextDecoder, with the same limit', async () => {
+    vi.stubGlobal('TextDecoder', undefined);
+    const native = (text: string, headers: Record<string, string> = {}) => {
+      const read = vi.fn(async () => text);
+      return { read, transport: setup(() => ({ ok: true, headers: new Headers(headers), text: read }) as unknown as Response).transport };
+    };
+    expect(await native('{"id":"ação"}').transport.check(request)).toEqual({ id: 'ação' });
+    expect(await native('1'.padEnd(MAX_MANIFEST_BYTES)).transport.check(request)).toBe(1);
+    await expect(native('1'.padEnd(MAX_MANIFEST_BYTES + 1)).transport.check(request)).rejects.toThrow(/manifest is larger/);
+    const announced = native('1', { 'content-length': String(MAX_MANIFEST_BYTES + 1) });
+    await expect(announced.transport.check(request)).rejects.toThrow(/manifest is larger/);
+    expect(announced.read).not.toHaveBeenCalled();
   });
 
   it.each(['', 'short', 'ana@acme.test-0001', 'x'.repeat(65)])('sends nothing with the installation id %j', async (id) => {
