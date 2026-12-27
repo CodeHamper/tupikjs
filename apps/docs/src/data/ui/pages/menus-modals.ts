@@ -309,9 +309,12 @@ const page: UiDocPage = {
 
             | When | Where the focus goes |
             | --- | --- |
-            | It opens | The element with \`data-autofocus\`. Without one, the first control that does not close the modal. With no such control, the dialog itself. |
-            | It opens and has \`data-confirm\` | The Cancel button (\`data-close\`), never the destructive one. \`data-confirm\` goes on the dialog or on the destructive button; \`data-danger\` on the form does the same. |
+            | It opens | The element with \`data-autofocus\`. Without one, the first control that does not close the modal; in a group of radios, the checked one. With no such control, the dialog itself. |
+            | It opens and has \`data-confirm\` | The first \`data-close\` button that is not \`btn-primary\`, \`btn-danger\` or marked with \`data-confirm\` or \`data-danger\`: Cancel. Without one, the close button, or the dialog itself. \`data-confirm\` goes on the dialog or on the destructive button; \`data-danger\` on the form does the same. |
+            | It was already open when \`ui.js\` loaded | Nowhere: the focus stays where it is, since the person may already be typing. |
             | It closes, in any way | The element that opened it. If that was an item of a menu, the button of the menu. If your code already moved the focus, it stays where you put it. |
+
+            The script knows the destructive button only by those marks. If yours is a plain \`btn\` with \`data-close\` placed before Cancel, put \`data-confirm\` on it, or \`data-autofocus\` on Cancel.
 
             Escape closes one layer at a time: a menu open inside the modal first, then the modal.
 
@@ -322,9 +325,12 @@ const page: UiDocPage = {
 
             | Quando | Para onde vai o foco |
             | --- | --- |
-            | Ao abrir | O elemento com \`data-autofocus\`. Sem ele, o primeiro controle que não fecha o modal. Sem nenhum, o próprio diálogo. |
-            | Ao abrir, com \`data-confirm\` | O botão Cancelar (\`data-close\`), nunca o destrutivo. O \`data-confirm\` vai no diálogo ou no botão destrutivo; \`data-danger\` no formulário tem o mesmo efeito. |
+            | Ao abrir | O elemento com \`data-autofocus\`. Sem ele, o primeiro controle que não fecha o modal; num grupo de rádios, o marcado. Sem nenhum, o próprio diálogo. |
+            | Ao abrir, com \`data-confirm\` | O primeiro botão com \`data-close\` que não seja \`btn-primary\`, \`btn-danger\` nem marcado com \`data-confirm\` ou \`data-danger\`: o Cancelar. Sem ele, o botão de fechar, ou o próprio diálogo. O \`data-confirm\` vai no diálogo ou no botão destrutivo; \`data-danger\` no formulário tem o mesmo efeito. |
+            | Já estava aberto quando o \`ui.js\` carregou | Nenhum lugar: o foco fica onde está, porque a pessoa já pode estar digitando. |
             | Ao fechar, de qualquer jeito | O elemento que abriu. Se era o item de um menu, o botão do menu. Se o seu código já moveu o foco, ele fica onde você o colocou. |
+
+            O script só reconhece o botão destrutivo por essas marcas. Se o seu é um \`btn\` comum com \`data-close\` antes do Cancelar, ponha \`data-confirm\` nele, ou \`data-autofocus\` no Cancelar.
 
             O Esc fecha uma camada por vez: primeiro um menu aberto dentro do modal, depois o modal.
 

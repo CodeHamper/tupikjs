@@ -6582,8 +6582,8 @@
           "on": "dialog.modal *",
           "styled": false,
           "description": {
-            "en": "Where the focus starts when the modal opens. Without it: the first control that does not close the modal, or the dialog itself.",
-            "pt": "Onde o foco começa quando o modal abre. Sem ele: o primeiro controle que não fecha o modal, ou o próprio diálogo."
+            "en": "Where the focus starts when the modal opens. Without it: the first control that does not close the modal (in a group of radios, the checked one), or the dialog itself.",
+            "pt": "Onde o foco começa quando o modal abre. Sem ele: o primeiro controle que não fecha o modal (num grupo de rádios, o marcado), ou o próprio diálogo."
           }
         },
         {
@@ -6591,8 +6591,8 @@
           "on": "dialog.modal, dialog.modal button",
           "styled": false,
           "description": {
-            "en": "A destructive confirmation, on the dialog or on the destructive button: the focus starts on Cancel (`data-close`).",
-            "pt": "Uma confirmação destrutiva, no diálogo ou no botão destrutivo: o foco começa em Cancelar (`data-close`)."
+            "en": "A destructive confirmation, on the dialog or on the destructive button: the focus starts on Cancel, the first `data-close` button that is not `btn-primary`, `btn-danger` or marked.",
+            "pt": "Uma confirmação destrutiva, no diálogo ou no botão destrutivo: o foco começa em Cancelar, o primeiro botão com `data-close` que não seja `btn-primary`, `btn-danger` nem marcado."
           }
         },
         {
