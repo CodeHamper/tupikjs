@@ -18,6 +18,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 const LEVELS = ['none', 'note', 'warning', 'error'];
 const KINDS = ['fail', 'pass', 'open', 'review', 'notApplicable', 'informational'];
@@ -174,6 +175,21 @@ function main(args) {
   return failing.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.filename === realpathSync(resolve(process.argv[1]))) {
+/**
+ * Whether the module at `moduleUrl` is the script Node.js was started with (`argv[1]`), also through a symbolic link. Does
+ * not use `import.meta.filename`: before Node.js 20.11 it is undefined, and a gate that never runs exits 0.
+ */
+export function isEntrypoint(moduleUrl, script) {
+  if (!script) return false;
+  try {
+    return realpathSync(fileURLToPath(moduleUrl)) === realpathSync(resolve(script));
+  } catch (error) {
+    // `node -e` puts its first argument in argv[1]: not a file, so not this script.
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false;
+    throw error;
+  }
+}
+
+if (isEntrypoint(import.meta.url, process.argv[1])) {
   process.exitCode = main(process.argv.slice(2));
 }

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { readFindings, resolveLevel } from './check-sarif.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isEntrypoint, readFindings, resolveLevel } from './check-sarif.mjs';
 
-const SCRIPT = join(import.meta.dirname, 'check-sarif.mjs');
+const SCRIPT = fileURLToPath(new URL('check-sarif.mjs', import.meta.url));
 const work = mkdtempSync(join(tmpdir(), 'tupik-sarif-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
@@ -200,5 +201,44 @@ describe('command', () => {
     assert.equal(status, 2);
     assert.match(stderr, /^error {2}\(no location\) {2}r {2}m$/m);
     assert.equal(stdout, '');
+  });
+});
+
+describe('entrypoint', () => {
+  const failing = () => write(log(run({ results: [{ level: 'error' }] })));
+  const node = (args, options) => spawnSync(process.execPath, args, { encoding: 'utf8', ...options });
+
+  it('runs the gate from a relative path and through a symbolic link', () => {
+    const link = join(work, 'link.mjs');
+    symlinkSync(SCRIPT, link);
+    assert.equal(node(['check-sarif.mjs', failing()], { cwd: dirname(SCRIPT) }).status, 1);
+    assert.equal(node([link, failing()]).status, 1);
+    assert.equal(node(['--preserve-symlinks-main', link, failing()]).status, 1);
+  });
+
+  it('runs the gate on a Node.js without import.meta.filename and import.meta.dirname (before 20.11)', () => {
+    const old = join(work, 'old-node.mjs');
+    writeFileSync(old, `delete import.meta.filename;\ndelete import.meta.dirname;\n${readFileSync(SCRIPT, 'utf8').replace(/^#!.*\n/, '')}`);
+    const { status, stderr } = node([old, failing()]);
+    assert.equal(status, 1);
+    assert.match(stderr, /^error /m);
+  });
+
+  it('does not run the gate when it is imported', () => {
+    const importer = join(work, 'importer.mjs');
+    writeFileSync(importer, `await import(${JSON.stringify(pathToFileURL(SCRIPT).href)});\n`);
+    for (const args of [[importer, failing()], ['--input-type=module', '-e', readFileSync(importer, 'utf8'), 'not-a-file']]) {
+      const { status, stdout, stderr } = node(args);
+      assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: '', stderr: '' });
+    }
+  });
+
+  it('compares the module with argv[1]', () => {
+    const url = pathToFileURL(SCRIPT).href;
+    assert.equal(isEntrypoint(url, SCRIPT), true);
+    assert.equal(isEntrypoint(url, relative(process.cwd(), SCRIPT)), true);
+    assert.equal(isEntrypoint(url, fileURLToPath(import.meta.url)), false);
+    assert.equal(isEntrypoint(url, join(work, 'missing.mjs')), false);
+    assert.equal(isEntrypoint(url, undefined), false);
   });
 });
