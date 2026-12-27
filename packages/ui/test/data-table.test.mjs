@@ -66,6 +66,20 @@ describe('data table: sort', () => {
     expect(sorted(['Item 10', 'Item 9']).up).toEqual(['Item 9', 'Item 10']);
   });
 
+  it('reads amounts in the language nearest to the table, not in the one of the page', () => {
+    // As English these would be 1.2 and 680.
+    expect(sorted(['R$ 1.200,00', 'R$ 680,00'], { attrs: { lang: 'pt-BR' } }).up).toEqual(['R$ 680,00', 'R$ 1.200,00']);
+  });
+
+  it('a lang that Intl refuses does not stop the sort', () => {
+    const page = columnPage(['b', '10', 'a', '9'], { attrs: { lang: 'pt_BR' } });
+    page.el('sort-x').click();
+    expect(cells(page)).toEqual(['9', '10', 'a', 'b']);
+    expect(page.el('th-x').getAttribute('aria-sort')).toBe('ascending');
+    expect(page.fired()).toEqual([['sort', { column: 'x', direction: 'ascending' }, 't']]);
+    expect(page.$('.table-live').textContent).toBe('Sort by Amount: ascending');
+  });
+
   it('does not read a date as a number', () => {
     // Without the dots these would be 1032026 and 2112026, in the other order.
     expect(sorted(['10.3.2026', '2.11.2026'], { lang: 'pt-BR' }).up).toEqual(['2.11.2026', '10.3.2026']);
@@ -131,6 +145,12 @@ describe('data table: sort', () => {
     page.el('sort-x').click();
     page.el('sort-x').click();
     expect(page.$('.table-live').textContent).toBe('Ordem original');
+  });
+
+  it('announces the name of the column as it is written, even with a $ pattern', () => {
+    const page = run((h) => [h('table', { 'data-tk-table': '' }, h('thead', {}, h('tr', {}, sortButton(h, 'x', "US$& $'"))), h('tbody', {}))]);
+    page.el('sort-x').click();
+    expect(page.$('.table-live').textContent).toBe("Sort by US$& $': ascending");
   });
 
   it('fires tupik:sort from the table, with the column and the direction', () => {
@@ -212,6 +232,33 @@ describe('data table: selection', () => {
     expect(page.fired()).toEqual([]);
   });
 
+  it('a box in a row header (th scope="row") is the box of its row, not the master', () => {
+    const page = run((h) => {
+      const box = (id) => h('input', { type: 'checkbox', 'data-tk-select': '', id });
+      return [
+        h('table', { id: 't', 'data-tk-table': '' },
+          h('thead', {}, h('tr', {}, h('th', {}, box('master')))),
+          h('tbody', {}, ...['a', 'b'].map((key) => h('tr', { 'data-key': key }, h('th', { scope: 'row' }, box(key)))))),
+      ];
+    });
+    toggle(page, 'a');
+    expect(['a', 'b', 'master'].map((id) => page.el(id).checked)).toEqual([true, false, false]);
+    expect([page.el('a').indeterminate, page.el('master').indeterminate]).toEqual([false, true]);
+    toggle(page, 'master');
+    expect(['a', 'b'].map((id) => page.el(id).checked)).toEqual([true, true]);
+    expect(page.fired().map(([, detail]) => detail.keys)).toEqual([['a'], ['a', 'b']]);
+  });
+
+  it('finds the bar of a table whose id has quotes', () => {
+    const id = 'a"] b';
+    const page = run((h) => [
+      h('div', { class: 'table-bulk-bar', 'data-tk-for': id, id: 'bar', hidden: '' }),
+      h('table', { id, 'data-tk-table': '' }, h('tbody', {}, h('tr', { 'data-key': 'k' }, h('td', {}, h('input', { type: 'checkbox', 'data-tk-select': '', id: 'k' }))))),
+    ]);
+    toggle(page, 'k');
+    expect(page.el('bar').hidden).toBe(false);
+  });
+
   it('leaves the other boxes of the row alone', () => {
     const page = selectionPage();
     toggle(page, 'flag-k1');
@@ -289,6 +336,51 @@ describe('data table: paging', () => {
     expect(paging(page)).toEqual({ current: ['p1'], off: ['prev'] });
   });
 
+  /** `1 2 [3] … 9`: the pages 4 to 8 have no link. Each click says whether the browser would follow the `href`. */
+  const shortPage = () => {
+    const page = run((h) => {
+      const link = (id, attrs, text) => h('a', { class: 'page-link', id, href: `?page=${id}`, ...attrs }, text);
+      return [
+        h('table', { id: 't', 'data-tk-table': 'remote' }, h('tbody', {})),
+        h('nav', { class: 'pagination', id: 'nav', 'data-tk-for': 't' },
+          link('prev', { 'data-page': 'prev' }, 'Previous'), link('p1', {}, '1'), link('p2', {}, '2'), link('p3', { 'aria-current': 'page' }, '3'),
+          h('span', {}, '…'), link('p9', {}, '9'), link('next', { 'data-page': 'next' }, 'Next')),
+      ];
+    });
+    return { ...page, follows: (id) => !page.el(id).click().defaultPrevented, pages: () => page.fired().map(([, detail]) => detail.page) };
+  };
+
+  it('remote: in a shortened list, next goes on through the pages that have no link', () => {
+    const page = shortPage();
+    expect(page.follows('next')).toBe(false);
+    expect(page.fired()).toEqual([['page', { page: 4 }, 't']]);
+    expect(page.el('nav').getAttribute('data-page')).toBe('4');
+    expect(paging(page)).toEqual({ current: [], off: [] });
+    expect(page.follows('next')).toBe(false);
+    expect(page.pages()).toEqual([4, 5]);
+    expect(page.el('nav').getAttribute('data-page')).toBe('5');
+  });
+
+  it('remote: in a shortened list, previous and the numbers work from a page that has no link', () => {
+    const page = shortPage();
+    for (const id of ['next', 'next', 'prev', 'prev']) expect(page.follows(id), id).toBe(false);
+    expect(page.pages()).toEqual([4, 5, 4, 3]);
+    expect(paging(page).current).toEqual(['p3']);
+    for (const id of ['next', 'p9', 'prev']) expect(page.follows(id), id).toBe(false);
+    expect(page.pages().slice(4)).toEqual([4, 9, 8]);
+    expect(paging(page)).toEqual({ current: [], off: [] });
+  });
+
+  it('remote: when the app draws the links again, the page it marks is the current one', () => {
+    const page = shortPage();
+    page.follows('next');
+    // A new filter: the app is back on page 1.
+    const link = (id, attrs, text) => page.h('a', { class: 'page-link', id, href: '#', ...attrs }, text);
+    page.el('nav').replaceChildren(link('p1', { 'aria-current': 'page' }, '1'), link('p2', {}, '2'), link('next', { 'data-page': 'next' }, 'Next'));
+    page.follows('next');
+    expect(page.pages()).toEqual([4, 2]);
+  });
+
   it('a disabled link does nothing, in both modes', () => {
     for (const mode of ['remote', '']) {
       const page = pagingPage({ mode });
@@ -336,51 +428,6 @@ const bothPage = (script) =>
       h('table', { id: 'new', 'data-tk-table': '' }, h('thead', {}, h('tr', {}, h('th', { id: 'new-th' }, h('button', { id: 'new-sort', class: 'th-sort', 'data-sort': 'name' }, 'Name')))), rows('new')),
     ];
   }, { script });
-  /** `1 2 [3] … 9`: the pages 4 to 8 have no link. Each click says whether the browser would follow the `href`. */
-  const shortPage = () => {
-    const page = run((h) => {
-      const link = (id, attrs, text) => h('a', { class: 'page-link', id, href: `?page=${id}`, ...attrs }, text);
-      return [
-        h('table', { id: 't', 'data-tk-table': 'remote' }, h('tbody', {})),
-        h('nav', { class: 'pagination', id: 'nav', 'data-tk-for': 't' },
-          link('prev', { 'data-page': 'prev' }, 'Previous'), link('p1', {}, '1'), link('p2', {}, '2'), link('p3', { 'aria-current': 'page' }, '3'),
-          h('span', {}, '…'), link('p9', {}, '9'), link('next', { 'data-page': 'next' }, 'Next')),
-      ];
-    });
-    return { ...page, follows: (id) => !page.el(id).click().defaultPrevented, pages: () => page.fired().map(([, detail]) => detail.page) };
-  };
-
-  it('remote: in a shortened list, next goes on through the pages that have no link', () => {
-    const page = shortPage();
-    expect(page.follows('next')).toBe(false);
-    expect(page.fired()).toEqual([['page', { page: 4 }, 't']]);
-    expect(page.el('nav').getAttribute('data-page')).toBe('4');
-    expect(paging(page)).toEqual({ current: [], off: [] });
-    expect(page.follows('next')).toBe(false);
-    expect(page.pages()).toEqual([4, 5]);
-    expect(page.el('nav').getAttribute('data-page')).toBe('5');
-  });
-
-  it('remote: in a shortened list, previous and the numbers work from a page that has no link', () => {
-    const page = shortPage();
-    for (const id of ['next', 'next', 'prev', 'prev']) expect(page.follows(id), id).toBe(false);
-    expect(page.pages()).toEqual([4, 5, 4, 3]);
-    expect(paging(page).current).toEqual(['p3']);
-    for (const id of ['next', 'p9', 'prev']) expect(page.follows(id), id).toBe(false);
-    expect(page.pages().slice(4)).toEqual([4, 9, 8]);
-    expect(paging(page)).toEqual({ current: [], off: [] });
-  });
-
-  it('remote: when the app draws the links again, the page it marks is the current one', () => {
-    const page = shortPage();
-    page.follows('next');
-    // A new filter: the app is back on page 1.
-    const link = (id, attrs, text) => page.h('a', { class: 'page-link', id, href: '#', ...attrs }, text);
-    page.el('nav').replaceChildren(link('p1', { 'aria-current': 'page' }, '1'), link('p2', {}, '2'), link('next', { 'data-page': 'next' }, 'Next'));
-    page.follows('next');
-    expect(page.pages()).toEqual([4, 2]);
-  });
-
 
 describe('data table: next to ui.js', () => {
   const click = (page, which, times) => {
@@ -414,6 +461,13 @@ describe('data table: next to ui.js', () => {
     page.el('b').click();
     expect(page.fired()).toEqual([]);
     expect(page.el('th').hasAttribute('aria-sort')).toBe(false);
+  });
+
+  it('loaded twice, runs once', () => {
+    const page = bothPage(`${data}\n${data}`);
+    expect(page.$$('.table-live')).toHaveLength(1);
+    expect(click(page, 'new', 1)).toEqual(['ascending', 'abc']);
+    expect(page.fired()).toHaveLength(1);
   });
 
   it('alone, marks the page with tk-js and declares nothing on it', () => {

@@ -22,5 +22,5 @@ A data table with a script of its own, `@tupik/ui/js/data` (`dist/data.min.js`, 
 
 The gzip budget of the `data` CSS group goes from 3500 to 3700 bytes (3696 measured). The group had 152 bytes left, and the rules
 above need about 340 after sharing what they could with `.toolbar`, `table-compact`, `table-sticky` and the sort arrows. No other
-budget changes. The new script has its own, 1540 bytes (1524 measured): it first had 1500, and keeping the page of a shortened list,
+budget changes. The new script has its own, 1540 bytes (1525 measured): it first had 1500, and keeping the page of a shortened list,
 accepting a `lang` that `Intl` refuses, telling a row header from the header row and running once when loaded twice did not fit.

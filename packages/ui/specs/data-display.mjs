@@ -45,7 +45,7 @@ export default [
       attr('aria-sort="ascending"', 'th', 'Kept by the script on every sortable column: `ascending`, `descending` or `none`. The arrow reads it.', 'Mantido pelo script em cada coluna ordenável: `ascending`, `descending` ou `none`. A seta lê esse atributo.'),
       attr('data-value="1200.50"', 'td', 'The value to sort by when the text is not enough (a number with a dot, or an ISO date). `data-sort-value` wins over it.', 'O valor para ordenar quando o texto não basta (número com ponto ou data ISO). `data-sort-value` ganha dele.'),
       attr('data-key="1042"', 'tbody tr', 'The key of the row in the `tupik:selection` event.', 'A chave da linha no evento `tupik:selection`.'),
-      attr('data-tk-select', 'input[type="checkbox"]', 'The checkbox of a row, or, inside a `th`, the one that selects all.', 'A caixa de uma linha ou, dentro de um `th`, a que seleciona todas.'),
+      attr('data-tk-select', 'input[type="checkbox"]', 'The checkbox of a row, or, inside the `thead`, the one that selects all.', 'A caixa de uma linha ou, dentro do `thead`, a que seleciona todas.'),
       attr('data-tk-for="invoices"', '.table-bulk-bar, .pagination', 'The `id` of the table this piece belongs to.', 'O `id` da tabela a que a peça pertence.'),
       attr('data-selected-count', '.table-bulk-bar *', 'Receives the number of selected rows.', 'Recebe a quantidade de linhas selecionadas.'),
       attr('data-page="2"', '.pagination .page-link', 'The page of the link, or `prev` and `next`. Without it, the number in the text counts.', 'A página do link, ou `prev` e `next`. Sem ele, vale o número do texto.'),

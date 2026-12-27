@@ -4,12 +4,14 @@
 // com ou sem o ui.js e nada daqui entra nele. A tabela antiga do ui.js é th[data-sortable]; esta ignora esses th, então
 // cada clique tem um dono só. Paginação e barra de ações apontam para a tabela com data-tk-for="<id>". Sem dependências.
 (() => {
-  const doc = document;
+  // A marca fica no documento, não no HTML: carregado duas vezes, cada clique valeria por dois.
+  const doc = /** @type {Document & { tkData?: boolean }} */ (document);
+  if (doc.tkData) return;
+  doc.tkData = true;
   doc.documentElement.classList.add('tk-js');
 
   const TABLE = 'table[data-tk-table]';
   const SORT = TABLE + ' th:not([data-sortable]) .th-sort';
-  const BOX = TABLE + ' [data-tk-select]';
 
   /** @param {ParentNode} from @param {string} selector @returns {HTMLElement[]} */
   const all = (from, selector) => [.../** @type {NodeListOf<HTMLElement>} */ (from.querySelectorAll(selector))];
@@ -35,11 +37,12 @@
       .filter((box) => (up(box, 'tr').ariaSelected = '' + box.checked) === 'true')
       .map((box) => up(box, 'tr').dataset.key);
     const count = keys.length;
-    for (const box of boxes(table, 'th')) {
+    for (const box of boxes(table, 'thead')) {
       box.checked = !!reach(table)[0] && reach(table).every((other) => other.checked);
       box.indeterminate = !box.checked && !!count;
     }
-    for (const bar of all(doc, `.table-bulk-bar[data-tk-for="${table.id}"]`)) {
+    // Comparar o id dispensa escapar um seletor.
+    for (const bar of all(doc, '.table-bulk-bar')) if (bar.dataset.tkFor === table.id) {
       bar.hidden = !count;
       // Escrever o mesmo texto de novo acordaria o observador para sempre.
       for (const el of all(bar, '[data-selected-count]')) if (el.textContent !== '' + count) el.textContent = '' + count;
@@ -61,7 +64,14 @@
     th.ariaSort = direction;
 
     if (table.dataset.tkTable !== 'remote') {
-      const lang = up(table, '[lang]')?.lang || [];
+      /** @type {string | string[]} */
+      let lang = up(table, '[lang]')?.lang || [];
+      // Um lang que o Intl recusa (pt_BR) não pode parar a ordenação: vale o idioma do navegador.
+      try {
+        (1.5).toLocaleString(lang);
+      } catch {
+        lang = [];
+      }
       const decimal = (1.5).toLocaleString(lang)[1];
       const { compare } = new Intl.Collator(lang, { numeric: true });
       for (const body of table.tBodies) {
@@ -126,7 +136,7 @@
   // página antes do primeiro anúncio.
   const live = doc.createElement('p');
   live.className = 'table-live';
-  live.role = 'status';
+  live.setAttribute('role', 'status'); // a propriedade role é mais nova que as aria*
   doc.body.append(live);
 
   const start = () => all(doc, TABLE).map(refresh);
@@ -143,10 +153,10 @@
   });
 
   doc.addEventListener('change', (e) => {
-    const box = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest(BOX));
+    const box = /** @type {HTMLInputElement | null} */ (/** @type {Element} */ (e.target).closest(TABLE + ' [data-tk-select]'));
     if (!box) return;
     const table = up(box, 'table');
-    if (up(box, 'th')) for (const other of reach(table)) other.checked = box.checked;
+    if (up(box, 'thead')) for (const other of reach(table)) other.checked = box.checked;
     table.dispatchEvent(new CustomEvent('tupik:selection', { bubbles: true, detail: { keys: refresh(table) } }));
   });
 })();
