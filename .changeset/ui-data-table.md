@@ -12,7 +12,7 @@ A data table with a script of its own, `@tupik/ui/js/data` (`dist/data.min.js`, 
 - Checkboxes with `data-tk-select`, one per `tr[data-key]` and one in the header, keep `aria-selected` and the mixed state, and
   show a `.table-bulk-bar` with the count.
 - A `.pagination` with `data-tk-for="<table id>"` moves `aria-current` and respects `aria-disabled` in the remote mode. Elsewhere its
-  links are plain links.
+  links are plain links. The current page stays in `data-page` on the `.pagination`, so previous and next work in a shortened list.
 - Events on the table: `tupik:sort` (`{ column, direction }`), `tupik:selection` (`{ keys }`) and `tupik:page` (`{ page }`). With
   `data-tk-table="remote"` the script does not move the rows and page links do not navigate: your code answers the events.
 - `th[data-sortable]` still belongs to `ui.js`. Each script ignores the headers of the other.
@@ -22,4 +22,5 @@ A data table with a script of its own, `@tupik/ui/js/data` (`dist/data.min.js`, 
 
 The gzip budget of the `data` CSS group goes from 3500 to 3700 bytes (3696 measured). The group had 152 bytes left, and the rules
 above need about 340 after sharing what they could with `.toolbar`, `table-compact`, `table-sticky` and the sort arrows. No other
-budget changes; the new script has its own, 1500 bytes.
+budget changes. The new script has its own, 1540 bytes (1524 measured): it first had 1500, and keeping the page of a shortened list,
+accepting a `lang` that `Intl` refuses, telling a row header from the header row and running once when loaded twice did not fit.

@@ -99,16 +99,18 @@
     const nav = up(link, '.pagination');
     const table = doc.getElementById(/** @type {string} */ (nav.dataset.tkFor));
     const links = all(nav, '.page-link');
-    // Sem página marcada, o texto da paginação inteira não é um número: anterior e próxima ficam como links.
-    const current = pageOf(all(nav, '[aria-current="page"]')[0] ?? nav);
+    // A página atual é a marcada. Numa lista encurtada ela pode não ter link: vale a guardada em data-page, na nav. Sem as
+    // duas, o texto da paginação inteira não é um número, e anterior e próxima ficam como links.
+    const current = pageOf(links.find((some) => some.ariaCurrent === 'page') ?? nav);
     const step = stepOf(link);
     const page = step ? current + step : pageOf(link);
     // Uma paginação que não aponta para uma tabela é só links.
     if (!table) return;
-    if (link.ariaDisabled === 'true') e.preventDefault();
+    if (link.ariaDisabled === 'true') return e.preventDefault();
     // Sem remote o link navega, e quem marca a página é o servidor. Com Ctrl, Cmd ou Shift o navegador abre onde a pessoa pediu.
-    else if (page && table.dataset.tkTable === 'remote' && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
+    if (page && table.dataset.tkTable === 'remote' && !(e.ctrlKey || e.metaKey || e.shiftKey)) {
       e.preventDefault();
+      nav.dataset.page = '' + page;
       for (const other of links) {
         const way = stepOf(other);
         if (way) other.ariaDisabled = '' + !links.some((some) => way * pageOf(some) > way * page);
