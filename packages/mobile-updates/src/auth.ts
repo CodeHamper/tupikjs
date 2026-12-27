@@ -56,7 +56,10 @@ export function createTokenAuth(
   };
 }
 
-/** Which workflow runs may act on an app. Every field that is given must match the token of the run. */
+/**
+ * Which workflow runs may act on an app. Every field that is given must match the token of the run. A run gets the grant of every
+ * rule that matches it, so a repository with two apps has a rule for each.
+ */
 export interface GitHubTrust extends Omit<Grant, 'by'> {
   /** `owner/name`. */
   readonly repository: string;
@@ -167,15 +170,16 @@ export function createGitHubOidcAuth(options: GitHubOidcOptions): Authenticator 
     const key = await keyOf(header['kid']);
     if (key === undefined || !(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, bytes, utf8(`${head}.${body}`)))) return undefined;
 
-    const rule = trust.find(
+    const rules = trust.filter(
       ({ repository, repositoryId, ref, environment }) =>
         claims['repository'] === repository &&
         (repositoryId === undefined || claims['repository_id'] === repositoryId) &&
         (ref === undefined || claims['ref'] === ref) &&
         (environment === undefined || claims['environment'] === environment),
     );
-    if (rule === undefined) return undefined;
-    const { appId, scopes, channels, repository } = rule;
-    return { appId, scopes, by: `${repository}#${String(claims['run_id'])}`, ...(channels === undefined ? {} : { channels }) };
+    if (rules.length === 0) return undefined;
+    return rules.map(({ appId, scopes, channels, repository }) => ({
+      appId, scopes, by: `${repository}#${String(claims['run_id'])}`, ...(channels === undefined ? {} : { channels }),
+    }));
   };
 }

@@ -1,4 +1,5 @@
 import { createApp, createModule, HttpError, readLimitedBytes } from '@tupik/core';
+import { MAX_MANIFEST_ASSETS } from '@tupik/mobile';
 import * as s from '@tupik/schema/builders';
 import { allows } from './auth.js';
 import { APP_ID, CHANNEL, INSTALLATION_ID, RELEASE_ID, RUNTIME_VERSION, SHA256 } from './names.js';
@@ -7,7 +8,7 @@ import type { UpdatesServiceOptions } from './service.js';
 import type { Authenticator, Grant, Scope } from './types.js';
 
 export interface UpdatesServerOptions extends UpdatesServiceOptions {
-  /** How the callers that publish, roll back or read the numbers are known. Several are tried in order. */
+  /** How the callers that publish, roll back or read the numbers are known. With several, a caller has the grants of all of them. */
   readonly auth: Authenticator | readonly Authenticator[];
 }
 
@@ -29,7 +30,7 @@ const FileParams = s.object({ appId, channel, releaseId, sha256 });
 const ReleaseBody = s.object({
   ...target,
   bundle: s.object({ sha256, size: s.number({ int: true, min: 1, max: Number.MAX_SAFE_INTEGER }) }),
-  assets: s.array(s.object({ path: s.string({ min: 1, max: 512 }), sha256, size }), { max: 5000 }).default([]),
+  assets: s.array(s.object({ path: s.string({ min: 1, max: 512 }), sha256, size }), { max: MAX_MANIFEST_ASSETS }).default([]),
 });
 const ActivateBody = s.object({ ...signed, rollout: percentage.default(100) });
 const RolloutBody = s.object({ ...target, deploymentId, percentage });
@@ -47,27 +48,47 @@ function installationId(req: RequestLike): string | undefined {
   return id;
 }
 
-/** The access rule of the routes that change something: this app, this channel, this scope. */
-const scoped = (scope?: Scope) => (ctx: { readonly principal: Grant; readonly params: { readonly appId: string; readonly channel: string } }): boolean =>
-  allows(ctx.principal, ctx.params.appId, ctx.params.channel, scope);
+/** What a caller may do. Never empty. */
+type Grants = readonly Grant[];
+interface ChannelContext {
+  readonly principal: Grants;
+  readonly params: { readonly appId: string; readonly channel: string };
+}
+
+const grantOf = ({ principal, params }: ChannelContext, scope?: Scope): Grant | undefined =>
+  principal.find((grant) => allows(grant, params.appId, params.channel, scope));
+
+/** The access rule of the routes of a channel: one grant with this app, this channel and this scope. */
+const scoped = (scope?: Scope) => (ctx: ChannelContext): boolean => grantOf(ctx, scope) !== undefined;
+
+/** The name for the history, of the grant that let the caller in. */
+const nameOf = (ctx: ChannelContext, scope: Scope): string => (grantOf(ctx, scope) as Grant).by; // `scoped(scope)` found it
 
 /** The API of the update server, as a Tupik app for any runtime, and the rules under it for scheduled work. */
 export function createUpdatesServer(options: UpdatesServerOptions) {
   const service = createUpdatesService(options);
   const authenticators = typeof options.auth === 'function' ? [options.auth] : options.auth;
 
-  const authenticate = async (ctx: { readonly req: RequestLike }): Promise<Grant | null> => {
+  const authenticate = async (ctx: { readonly req: RequestLike }): Promise<Grants | null> => {
     const token = /^Bearer ([^\s]+)$/i.exec(ctx.req.headers.get('authorization') ?? '')?.[1];
     if (token === undefined) return null;
+    const grants: Grant[] = [];
+    const failures: unknown[] = [];
     for (const authenticator of authenticators) {
-      const grant = await authenticator(token);
-      if (grant !== undefined) return grant;
+      try {
+        grants.push(...[(await authenticator(token)) ?? []].flat());
+      } catch (error) {
+        failures.push(error);
+      }
     }
+    if (grants.length > 0) return grants;
+    // Nobody knows the token, but one could not tell: that is an error of the server, not a 401.
+    if (failures.length > 0) throw failures[0];
     return null;
   };
 
   /** What phones call. Nothing here needs a credential: the signature is what the app trusts. */
-  const devices = createModule<Record<string, unknown>, '/v1', Grant>('/v1')
+  const devices = createModule<Record<string, unknown>, '/v1', Grants>('/v1')
     .get('/apps/:appId/manifest', {
       access: 'public',
       schema: { params: AppParams, query: ManifestQuery },
@@ -111,7 +132,7 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
     });
 
   /** What the CI of the app calls. */
-  const channels = createModule<Record<string, unknown>, '/v1/apps/:appId/channels/:channel', Grant>('/v1/apps/:appId/channels/:channel')
+  const channels = createModule<Record<string, unknown>, '/v1/apps/:appId/channels/:channel', Grants>('/v1/apps/:appId/channels/:channel')
     .get('/status', {
       access: scoped(),
       schema: { params: ChannelParams, query: s.object(target) },
@@ -135,7 +156,7 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
       schema: { params: ChannelParams, body: RollbackBody },
       handler: (ctx) => {
         const { from, to, manifest, ...body } = ctx.body;
-        return service.rollback({ ...ctx.params, ...body }, { from, to, manifest }, ctx.principal.by);
+        return service.rollback({ ...ctx.params, ...body }, { from, to, manifest }, nameOf(ctx, 'rollback'));
       },
     })
     .get('/releases/:releaseId', {
@@ -168,7 +189,7 @@ export function createUpdatesServer(options: UpdatesServerOptions) {
       schema: { params: ReleaseParams, body: ActivateBody },
       handler: (ctx) => {
         const { rollout, ...manifest } = ctx.body;
-        return service.activate(ctx.params, manifest, rollout, ctx.principal.by);
+        return service.activate(ctx.params, manifest, rollout, nameOf(ctx, 'publish'));
       },
     });
 
