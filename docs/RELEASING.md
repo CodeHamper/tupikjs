@@ -271,7 +271,8 @@ Required status checks (job names of `.github/workflows/ci.yml`, as GitHub shows
 
 Not required yet: `postgres (15)` and `postgres (19)`, which run `@tupik/postgres` on real servers,
 `redis (6.2)` and `redis (8)`, which do the same for `@tupik/redis`, `mobile-template`, which
-installs and bundles the output of `create-tupik --template mobile`, and
+installs and bundles the output of `create-tupik --template mobile`,
+`codeql` (`.github/workflows/codeql.yml`, see "Code scanning" in [CONTRIBUTING.md](../CONTRIBUTING.md#code-scanning)), and
 `runtime-smoke (node)`, `runtime-smoke (bun)` and `runtime-smoke (workers)`, added on 2026-12-15. The
 comment on the job in `ci.yml` has the date to make them required if they stay green.
 
