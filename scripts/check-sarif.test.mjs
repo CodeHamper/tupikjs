@@ -45,6 +45,11 @@ describe('level of a result', () => {
     ['rule reference by component name', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { name: extension.name } } }, 'error'],
     ['rule reference by id', { rules }, { rule: { id: 'b' } }, 'error'],
     ['the rule written inline, outside the standard', {}, { rule: { id: 'x', defaultConfiguration: { level: 'error' } } }, 'error'],
+    ['the configuration of the rule wins over the one written inline', { rules }, { rule: { id: 'a', defaultConfiguration: { level: 'error' } } }, 'note'],
+    ['a component index out of range does not fall back to the driver', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { index: 7 } } }, 'warning'],
+    ['a component name that is not in the run does not either', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { name: 'x' } } }, 'warning'],
+    ['a component index out of range next to a valid name', { rules, extensions: [extension] }, { rule: { index: 0, toolComponent: { index: 7, name: extension.name } } }, 'error'],
+    ['a component index out of range next to a rule id', { rules }, { rule: { id: 'b', index: 0, toolComponent: { index: 7 } } }, 'error'],
     ['a rule without configuration', { rules: [rule('c')] }, { ruleId: 'c' }, 'warning'],
     ['an unknown rule', { rules }, { ruleId: 'zzz' }, 'warning'],
     ['no rule at all', {}, {}, 'warning'],
@@ -61,6 +66,13 @@ describe('level of a result', () => {
     assert.equal(resolveLevel(overridden, { ruleId: 'a' }), 'note');
   });
 
+  it('prefers the explicit level to the override of the invocation', () => {
+    const invocations = [{ ruleConfigurationOverrides: [{ descriptor: { id: 'a' }, configuration: { level: 'error' } }] }];
+    const result = { ruleId: 'a', provenance: { invocationIndex: 0 } };
+    assert.equal(resolveLevel(run({ rules, invocations }), result), 'error');
+    assert.equal(resolveLevel(run({ rules, invocations }), { ...result, level: 'note' }), 'note');
+  });
+
   it('refuses a level that is not in the standard', () => {
     assert.throws(() => resolveLevel(run(), { level: 'critical' }), /unknown level "critical"/);
   });
@@ -73,6 +85,10 @@ describe('results that do not count', () => {
     assert.equal(errors({}), 1);
     assert.equal(errors({ kind: 'fail' }), 1);
     for (const kind of ['pass', 'notApplicable', 'open', 'review', 'informational']) assert.equal(errors({ kind }), 0, kind);
+  });
+
+  it('refuses a kind that is not in the standard', () => {
+    assert.throws(() => errors({ kind: 'Fail' }), /unknown kind "Fail"/);
   });
 
   it('skips a suppressed result, unless a suppression is rejected or under review', () => {
@@ -143,9 +159,26 @@ describe('command', () => {
       'a run without results': log({ tool: { driver: { name: 'x' } } }),
       'a run without a tool': log({ results: [] }),
       'an unknown level': finding('critical'),
+      'an unknown kind': log(run({ results: [{ kind: 'Fail', level: 'error' }] })),
+      'a failed invocation': log(run({ invocations: [{ executionSuccessful: true }, { executionSuccessful: false }] })),
     };
-    for (const [name, content] of Object.entries(invalid)) assert.equal(statusOf(content), 2, name);
+    for (const [name, content] of Object.entries(invalid)) {
+      const { status, stdout } = check(write(content));
+      assert.equal(status, 2, name);
+      assert.equal(stdout, '', `${name}: no summary that reads as a clean result`);
+    }
     assert.equal(check(join(work, 'missing.sarif')).status, 2);
     assert.equal(check(write(finding('error')), write('{')).status, 2, 'an invalid file is not hidden by the findings of another');
+  });
+
+  it('accepts a run whose invocations succeeded', () => {
+    assert.equal(statusOf(log(run({ invocations: [{ executionSuccessful: true }] }))), 0);
+  });
+
+  it('still lists the findings of the readable files when another is not', () => {
+    const { status, stderr, stdout } = check(write('{'), write(finding('error')));
+    assert.equal(status, 2);
+    assert.match(stderr, /^error {2}\(no location\) {2}r {2}m$/m);
+    assert.equal(stdout, '');
   });
 });
