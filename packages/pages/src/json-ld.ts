@@ -21,10 +21,11 @@ export function repeatedIds(nodes: readonly unknown[]): string[] {
 
 /**
  * One schema.org `@graph` for `PageHead.jsonLd`, so the entities of a page (site, organization, article) are declared
- * once and refer to each other with `{ '@id': ... }`. Throws when a node has no `@id` or two nodes have the same one.
+ * once and refer to each other with `{ '@id': ... }`. Throws when a node is not an object or has no `@id`, or two nodes have the same one.
  */
 export function jsonLdGraph(nodes: readonly JsonLdNode[]): { readonly '@context': 'https://schema.org'; readonly '@graph': readonly JsonLdNode[] } {
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
+    if (typeof node !== 'object' || node === null) throw new Error(`pages: node ${index + 1} of jsonLdGraph is not an object`);
     if (typeof node['@id'] !== 'string' || node['@id'] === '') throw new Error('pages: every node of jsonLdGraph needs an `@id`');
   }
   const [repeated] = repeatedIds(nodes);

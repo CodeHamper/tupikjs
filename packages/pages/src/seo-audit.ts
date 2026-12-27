@@ -80,6 +80,16 @@ const clean = (text: string): string => text.replace(/\s+/g, ' ').trim();
 /** Elements whose text is a sample or is not shown, so a placeholder in it is not a mistake. */
 const QUOTED: ReadonlySet<string> = new Set(['code', 'pre', 'kbd', 'samp']);
 
+/** A block starts and ends a line of the text; an inline tag does not split a sentence. */
+const BLOCK = /^(?:p|div|li|h[1-6]|br|td|th|section|article)$/;
+
+/** Adds to the list of `key` in place: a copy per item is quadratic. */
+function append(lists: Map<string, string[]>, key: string, value: string): void {
+  const list = lists.get(key);
+  if (list === undefined) lists.set(key, [value]);
+  else list.push(value);
+}
+
 function readPage(html: string): PageFacts {
   const facts: PageFacts = { lang: undefined, titles: [], meta: new Map(), canonicals: [], headings: [], imagesWithoutAlt: [], jsonLd: [], text: '' };
   let quoted = 0;
@@ -92,6 +102,7 @@ function readPage(html: string): PageFacts {
       else if (token.name === 'svg') svg = Math.max(0, svg - 1);
       else if (QUOTED.has(token.name)) quoted = Math.max(0, quoted - 1);
       else if (/^h[1-6]$/.test(token.name)) heading = undefined;
+      if (BLOCK.test(token.name)) facts.text += '\n';
       continue;
     }
     if (token.kind === 'open' && token.name === 'template') template += 1;
@@ -113,8 +124,9 @@ function readPage(html: string): PageFacts {
     else if (name === 'svg') svg += token.selfClosing ? 0 : 1;
     else if (QUOTED.has(name)) quoted += 1;
     else if (name === 'meta') {
-      const key = (attributes.get('name') ?? attributes.get('property'))?.toLowerCase();
-      if (key !== undefined) facts.meta.set(key, [...(facts.meta.get(key) ?? []), clean(attributes.get('content') ?? '')]);
+      // One tag may serve two readers: `name="twitter:title" property="og:title"`.
+      const keys = [attributes.get('name'), attributes.get('property')].filter((key) => key !== undefined);
+      for (const key of new Set(keys.map((key) => key.toLowerCase()))) append(facts.meta, key, clean(attributes.get('content') ?? ''));
     } else if (name === 'link') {
       if ((attributes.get('rel') ?? '').toLowerCase().split(/\s+/).includes('canonical')) facts.canonicals.push((attributes.get('href') ?? '').trim());
     } else if (name === 'img') {
@@ -123,8 +135,7 @@ function readPage(html: string): PageFacts {
       heading = { level: Number(name.charAt(1)), text: '' };
       facts.headings.push(heading);
     }
-    // A block starts another line, so `DUMMY` does not match across two of them; an inline tag does not split a sentence.
-    if (/^(?:p|div|li|h[1-6]|br|td|th|section|article)$/.test(name)) facts.text += '\n';
+    if (BLOCK.test(name)) facts.text += '\n';
   }
   return facts;
 }
@@ -133,6 +144,14 @@ function readPage(html: string): PageFacts {
 function absoluteUrl(value: string): URL | undefined {
   if (!/^https?:\/\//i.test(value) || !URL.canParse(value)) return undefined;
   return new URL(value);
+}
+
+/** Stands for the origin of the site, which the audit does not know. */
+const SITE = 'https://site.invalid';
+
+/** A path that stays on the site: `//host` does not, nor does `/<tab>/host`, which a URL parser reads as the same. */
+function isSitePath(value: string): boolean {
+  return value.startsWith('/') && URL.canParse(value, SITE) && new URL(value, SITE).origin === SITE;
 }
 
 const quote = (text: string): string => JSON.stringify(text.length > 60 ? text.slice(0, 59) + '…' : text);
@@ -148,8 +167,7 @@ function canonicalProblems({ canonicals, meta }: PageFacts): string[] {
   if (canonicals.length === 0) return [];
   if (canonicals.length > 1) return [`the page has ${canonicals.length} canonical links; keep one`];
   const [canonical = ''] = canonicals;
-  const path = /^\/(?![/\\])/.test(canonical);
-  if (!path && absoluteUrl(canonical) === undefined) return [`canonical ${quote(canonical)} is not an http(s) URL or a path on the site`];
+  if (!isSitePath(canonical) && absoluteUrl(canonical) === undefined) return [`canonical ${quote(canonical)} is not an http(s) URL or a path on the site`];
   const ogUrl = meta.get('og:url')?.[0];
   const og = ogUrl === undefined ? undefined : absoluteUrl(ogUrl);
   // A canonical written as a path has no origin of its own to compare.
@@ -182,16 +200,16 @@ function jsonLdProblems(blocks: readonly string[]): string[] {
       if (typeof item !== 'object' || item === null || Array.isArray(item)) return [`${block} is not an object`];
       const problems = '@context' in item ? [] : [`${block} has no @context`];
       const graph = (item as { readonly '@graph'?: unknown })['@graph'];
-      if (Array.isArray(graph)) problems.push(...repeatedIds(graph).map((id) => `${block} has more than one node with the @id ${quote(id)}`));
-      return problems;
+      if (!Array.isArray(graph)) return problems;
+      return [...problems, ...repeatedIds(graph).map((id) => `${block} has more than one node with the @id ${quote(id)}`)];
     });
   });
 }
 
 /** A whole title or description that is a note or a value that was not there. */
 const NOTE = /^(?:todo|tbd|fixme|untitled|undefined|null|nan)$/i;
-/** Text that is a placeholder wherever it appears. */
-const DUMMY = /lorem ipsum|\[object Object\]/i;
+/** Dummy text: "lorem ipsum" as a whole line or with the words that follow it in the filler, so a text about it passes. */
+const DUMMY = /lorem ipsum(?=,? dolor)|(?<=^ ?)lorem ipsum(?=[ .…]*$)|\[object Object\]/im;
 
 function placeholderProblems({ titles, meta, text }: PageFacts): string[] {
   const fields: readonly (readonly [string, string | undefined])[] = [
@@ -220,7 +238,8 @@ const LANGUAGE = /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i;
 function pageProblems(path: string, facts: PageFacts): Readonly<Record<Exclude<SeoRule, 'links'>, readonly string[]>> {
   const { lang, titles, meta, headings, imagesWithoutAlt } = facts;
   const h1 = headings.filter((heading) => heading.level === 1).length;
-  const robots = [...(meta.get('robots') ?? []), ...(meta.get('googlebot') ?? [])].join(',');
+  // The `none` of `max-image-preview: none` is a value, so it is joined to its name.
+  const robots = [...(meta.get('robots') ?? []), ...(meta.get('googlebot') ?? [])].join(',').replace(/ ?: ?/g, ':');
   // A page out of the index needs none of what a search result or a shared link shows.
   const indexed = path !== '/404.html' && !/(?:^|[\s,])(?:noindex|none)(?=[\s,]|$)/i.test(robots);
   return {
@@ -248,7 +267,7 @@ export function auditSeo(files: readonly StaticFile[], options: SeoAuditOptions 
   const severityOf = (rule: SeoRule): SeoSeverity | 'off' => options.rules?.[rule] ?? SEVERITY[rule];
   const links = new Map<string, string[]>();
   if (severityOf('links') !== 'off') {
-    for (const { from, href, reason } of brokenLinks(files, options)) links.set(from, [...(links.get(from) ?? []), `${href} has no target (${reason})`]);
+    for (const { from, href, reason } of brokenLinks(files, options)) append(links, from, `${href} has no target (${reason})`);
   }
   const findings: SeoFinding[] = [];
   const documents = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

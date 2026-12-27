@@ -120,13 +120,68 @@ describe('checkLinks', () => {
     expect(message([html('/', body)])).toBe('tupik-pages: broken internal links (`checkLinks`):\n  / -> /real (no such page)');
   });
 
+  const GONE = '<a href="/gone">x</a>';
+  const gone = 'tupik-pages: broken internal links (`checkLinks`):\n  / -> /gone (no such page)';
+
+  it.each([
+    '<svg><defs><style/></defs></svg>',
+    '<svg><title/></svg>',
+    '<svg><script/></svg>',
+    '<math><style/></math>',
+    '<svg><style/>',
+    '<svg><title/><g>',
+    '<svg><style></svg>',
+    '<svg><desc><p>a</p></desc><style/></svg>',
+    "<svg><![CDATA[it's]]></svg>",
+    "<p title=it's>",
+    '<p a"b>',
+    '<p a "b>',
+    '<!x a="b>',
+    '<?x a="b>',
+    '<p><![CDATA[a>',
+    '</p ">',
+    "<?xml it's ?>",
+    "<!x it's>",
+    '<!-->',
+    '<!-- a --!>',
+    '<script>"</scripts>"</script>',
+  ])('reads the links and ids after %s', (before) => {
+    expect(message([html('/', before + GONE)])).toBe(gone);
+    expect(message([html('/', `${before}<h2 id="sec">S</h2>`), html('/b', '<a href="/#sec">x</a>')])).toBe('');
+  });
+
+  it.each([
+    ['a script closed by its whole name only', `<script></scripts>${GONE}</script>`],
+    ['a style closed by its whole name only', `<style></style-x>${GONE}</style>`],
+    ['a style in HTML, where "/>" closes nothing', `<style/>${GONE}</style>`],
+    ['a style in the HTML of a foreignObject', `<svg><foreignObject><style/>${GONE}</style></foreignObject></svg>`],
+    ['a textarea', `<textarea>${GONE}</textarea>`],
+    ['a title', `<title>${GONE}</title>`],
+    ['CDATA in a drawing', `<svg><![CDATA[a > b ${GONE}]]></svg>`],
+    ['a comment without an end', `<!--${GONE}`],
+    ['a script without an end', `<script>${GONE}`],
+    ['a quoted value without an end', `<a title='${GONE}`],
+    ['a base', '<base href="/gone">'],
+  ])('reads no link in %s', (_, body) => {
+    expect(message([{ ...html('/', ''), body }])).toBe('');
+  });
+
+  it('takes the first of a repeated attribute, and a bare value up to the space or ">"', () => {
+    expect(message([html('/', '<i id=a id=b></i><a href="#a">x</a><a href="#b">y</a><a href="/" href="/gone">z</a>')])).toBe(
+      'tupik-pages: broken internal links (`checkLinks`):\n  / -> #b (no id "b" on /)',
+    );
+    expect(message([html('/', '<a href=/about/>x</a>'), html('/about', '')])).toBe('');
+    expect(message([html('/', '<a href = /gone/>x</a>')])).toContain('/ -> /gone/ (no such page)');
+  });
+
   it('keeps linear time on markup that is cut short, a long base and a long run of dots', () => {
     const many = 200_000;
     const started = process.cpuUsage();
-    for (const body of ['<!--'.repeat(many), '<a' + '!'.repeat(many), '<a' + '""'.repeat(many), '<a "'.repeat(many)]) {
+    for (const body of ['<!--'.repeat(many), '<a' + '!'.repeat(many), '<a' + '""'.repeat(many), '<a "'.repeat(many), '<svg><style/>'.repeat(many), '<svg><style></svg>'.repeat(many), '<a b= '.repeat(many)]) {
       expect(() => checkLinks([{ ...html('/', ''), body }], { base: '/' + '/'.repeat(many) + 'x' })).not.toThrow();
     }
     expect(canonicalPath('/' + '.'.repeat(many) + '/x/')).toBe('/' + '.'.repeat(many) + '/x');
+    expect(fileOf('/a' + '/'.repeat(many) + 'b//')).toBe('a' + '/'.repeat(many) + 'b/index.html');
     const { user, system } = process.cpuUsage(started);
     expect((user + system) / 1000).toBeLessThan(5_000);
   });

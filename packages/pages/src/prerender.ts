@@ -127,8 +127,21 @@ export function fill(pattern: string, params: Readonly<Record<string, string>>, 
  * A path without slashes at either end, refusing `.` and `..` segments, a backslash (a folder separator on Windows)
  * and a query or fragment (the output is a file name, not a URL).
  */
+/** Loops and not a regex, which is quadratic on a run of slashes in the middle of the path. */
+function withoutEndSlashes(path: string): string {
+  let end = path.length;
+  while (path.charAt(end - 1) === '/') end -= 1;
+  return path.slice(0, end);
+}
+
+function withoutOuterSlashes(path: string): string {
+  let start = 0;
+  while (path.charAt(start) === '/') start += 1;
+  return withoutEndSlashes(path.slice(start));
+}
+
 function cleanPath(path: string): string {
-  const clean = path.replace(/^\/+|\/+$/g, '');
+  const clean = withoutOuterSlashes(path);
   if (/[\\?#]/.test(clean) || clean.split('/').some((segment) => segment === '..' || segment === '.')) {
     throw new Error(`pages: refusing to prerender ${path}`);
   }
@@ -367,12 +380,6 @@ function routeMatcher(pattern: string): RegExp {
     .map((part, index) => (index % 2 === 0 ? part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : part.startsWith('*') ? '.+' : '[^/]+'))
     .join('');
   return new RegExp(`^${source}$`);
-}
-
-function withoutEndSlashes(path: string): string {
-  let end = path.length;
-  while (path.charAt(end - 1) === '/') end -= 1;
-  return path.slice(0, end);
 }
 
 /** A link of a rendered page that has no target. */

@@ -1,7 +1,7 @@
 import type { StaticFile } from './prerender.js';
 import { validateSitemapOrigin } from './sitemap.js';
 
-/** One group of `robots.txt`: the crawlers it names and the paths they may or may not fetch. */
+/** One group of `robots.txt`: the crawlers it names and the paths they may or may not fetch. Other fields are not read. */
 export interface RobotsRule {
   /** Product token of one crawler, or of several that share the rule; `*` is every crawler without a group of its own. */
   readonly userAgent: string | readonly string[];
@@ -29,8 +29,8 @@ export const AI_CRAWLERS: { readonly training: readonly string[]; readonly searc
 };
 
 const USER_AGENT = /^(?:\*|[\w.-]+)$/;
-/** A `#` starts a comment and a line break starts another line, so neither may be in a path. */
-const PATH = /^\/[^\s#]*$/;
+/** A `#` starts a comment and a line break starts another line, so neither may be in a path, nor any control character. */
+const PATH = /^\/[^\s#\p{Cc}]*$/u;
 
 const listOf = (value: string | readonly string[] | undefined): readonly string[] =>
   value === undefined ? [] : typeof value === 'string' ? [value] : value;
@@ -50,7 +50,7 @@ function group(rule: RobotsRule, seen: Set<string>): string {
   const paths = (['allow', 'disallow'] as const).flatMap((field) =>
     listOf(rule[field]).map((path) => {
       if (typeof path !== 'string' || !PATH.test(path)) {
-        throw new Error(`pages: robots ${field} ${JSON.stringify(path)} must be a path that starts with "/", without spaces or "#"`);
+        throw new Error(`pages: robots ${field} ${JSON.stringify(path)} must be a path that starts with "/", without spaces, control characters or "#"`);
       }
       return `${field === 'allow' ? 'Allow' : 'Disallow'}: ${path}`;
     }),

@@ -13,6 +13,11 @@ describe('jsonLdGraph', () => {
     expect(() => jsonLdGraph([site, org, { ...org, name: 'Y' }])).toThrow('pages: jsonLdGraph has two nodes with the @id "https://x.dev/#org"');
   });
 
+  it('refuses a node that is not an object, and says which', () => {
+    expect(() => jsonLdGraph([site, null as never])).toThrow('pages: node 2 of jsonLdGraph is not an object');
+    expect(() => jsonLdGraph(['x' as never])).toThrow('pages: node 1 of jsonLdGraph is not an object');
+  });
+
   it('refuses a node without an @id', () => {
     expect(() => jsonLdGraph([{ '@type': 'Thing' } as never])).toThrow('needs an `@id`');
     expect(() => jsonLdGraph([{ '@type': 'Thing', '@id': '' }])).toThrow('needs an `@id`');

@@ -89,7 +89,10 @@ describe('auditSeo rules', () => {
   it('canonical: one valid address, the same as og:url', () => {
     const canonical = (href: string): string => `<link rel="canonical" href="${href}">`;
     expect(found('canonical', { head: canonical('https://x.dev/a') + canonical('https://x.dev/b') })).toEqual(['the page has 2 canonical links; keep one']);
-    for (const href of ['', 'about', '//x.dev/a', 'ftp://x.dev/']) expect(found('canonical', { head: canonical(href) })[0]).toContain('is not an http(s) URL');
+    for (const href of ['', 'about', '//x.dev/a', 'ftp://x.dev/', '/&#9;/[', '/&#9;/y.dev/a', '/\\y.dev']) {
+      expect(found('canonical', { head: canonical(href) })[0]).toContain('is not an http(s) URL');
+      expect(found('canonical', { head: canonical(href) + og('url', 'https://x.dev/a') })[0]).toContain('is not an http(s) URL');
+    }
     expect(found('canonical', { head: canonical('https://x.dev/a') + og('url', 'https://x.dev/b') })).toEqual([
       'canonical "https://x.dev/a" and og:url "https://x.dev/b" are different addresses',
     ]);
@@ -105,6 +108,11 @@ describe('auditSeo rules', () => {
     ]);
     expect(found('open-graph', { head: og('title', '') + og('description', 'B') + og('image', 'https://x.dev/a.png') })).toEqual(['the page has Open Graph tags but no og:title']);
     expect(found('open-graph', { head: og('title', 'A') + og('description', 'B') + og('image', '/og.png') })).toEqual(['og:image "/og.png" is not an absolute http(s) URL']);
+    expect(found('open-graph', { head: '<meta name="twitter:title" property="og:title" content="A">' })).toEqual([
+      'the page has Open Graph tags but no og:description',
+      'the page has Open Graph tags but no og:image',
+    ]);
+    expect(found('description', { description: '<meta name="description" property="description" content="A">' })).toEqual([]);
     expect(found('open-graph', { head: OG })).toEqual([]);
     expect(found('open-graph', {})).toEqual([]);
   });
@@ -134,6 +142,9 @@ describe('auditSeo rules', () => {
     ]);
     expect(found('placeholder', { body: '<h1>A</h1><p>Lorem</p><p> ipsum</p>' })).toEqual([]);
     expect(found('placeholder', { body: '<h1>A</h1><p><b>Lorem</b>\n ipsum dolor</p>' })).toEqual(['the text of the page has a placeholder: "Lorem ipsum"']);
+    expect(found('placeholder', { body: '<h1>A</h1><p>Text</p> <p>Lorem ipsum...</p>and more' })).toHaveLength(1);
+    expect(found('placeholder', { body: '<h1>A</h1><p>Text, then lorem ipsum, dolor</p>' })).toHaveLength(1);
+    expect(found('placeholder', { title: '<title>The history of Lorem Ipsum</title>', body: '<h1>A</h1><p>Lorem Ipsum is the dummy text of printers.</p>' })).toEqual([]);
     expect(found('placeholder', { body: '<h1>[object Object]</h1>' })).toHaveLength(1);
     expect(found('placeholder', { title: '<title>TODO lists</title>', body: '<h1>A</h1><pre>lorem ipsum</pre><p><code>[object Object]</code></p>' })).toEqual([]);
   });
@@ -171,7 +182,10 @@ describe('auditSeo', () => {
     const rules = (files: StaticFile[]): string[] => auditSeo(files).map((finding) => finding.rule);
     expect(rules([doc(bare)])).toEqual(['description', 'canonical', 'open-graph', 'open-graph']);
     expect(rules([doc({ ...bare, head: bare.head + '<meta name="robots" content="follow, NOINDEX">' })])).toEqual([]);
-    expect(rules([doc({ ...bare, head: bare.head + '<meta name="robots" content="max-image-preview:none">' })])).toHaveLength(4);
+    for (const value of ['max-image-preview:none', 'max-image-preview: none', 'index, max-image-preview : none, follow']) {
+      expect(rules([doc({ ...bare, head: bare.head + `<meta name="robots" content="${value}">` })])).toHaveLength(4);
+    }
+    expect(rules([doc({ ...bare, head: bare.head + '<meta name="robots" content="max-image-preview: none, none">' })])).toEqual([]);
     expect(rules([{ ...doc(bare), path: '/404.html', file: '404.html' }])).toEqual([]);
   });
 
@@ -191,6 +205,26 @@ describe('auditSeo', () => {
     expect(() => auditSeo([], { rules: { titel: 'off' } as never })).toThrow('pages: auditSeo: there is no rule "titel"; the rules are title, description');
     expect(() => auditSeo([], { rules: { title: 'fatal' } as never })).toThrow('rule "title" must be "error", "warning" or "off"');
     expect(() => auditSeo([], { exclude: ['/a'] as never })).toThrow('`exclude` must be a function');
+  });
+
+  it.each(['<svg><defs><style/></defs></svg>', '<svg><title/></svg>', '<svg><script/></svg>', '<svg><style/><g>', "<svg><![CDATA[it's]]></svg>", "<p title=it's>", '</p ">', "<?xml it's ?>"])(
+    'sees the rest of the page after %s',
+    (before) => {
+      expect(auditSeo([doc({ body: `${before}<h1>Page</h1>` })])).toEqual([]);
+      expect(found('links', { body: `${before}<h1>Page</h1><a href="/gone">x</a>` })).toEqual(['/gone has no target (no such page)']);
+    },
+  );
+
+  it('keeps linear time on many equal tags, broken links and repeated ids', () => {
+    const many = 100_000;
+    const links = Array.from({ length: many }, (_, index) => `<a href="/gone${index}">x</a>`).join('');
+    const nodes = Array.from({ length: 4 * many }, (_, index) => ({ '@id': `#${index % (2 * many)}` }));
+    const started = process.cpuUsage();
+    const findings = auditSeo([doc({ head: OG.repeat(many / 2) + ld(JSON.stringify({ '@context': 'https://schema.org', '@graph': nodes })), body: `<h1>A</h1>${links}` })]);
+    const { user, system } = process.cpuUsage(started);
+    expect(findings.filter((finding) => finding.rule === 'links')).toHaveLength(many);
+    expect(findings.filter((finding) => finding.rule === 'json-ld')).toHaveLength(2 * many);
+    expect((user + system) / 1000).toBeLessThan(10_000);
   });
 
   it('reads only HTML files', () => {

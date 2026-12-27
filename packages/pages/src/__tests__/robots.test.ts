@@ -59,7 +59,7 @@ describe('robotsFile', () => {
   });
 
   it('refuses a path that is not one', () => {
-    for (const path of ['', 'admin', 'https://x.dev/a', '/a b', '/a#b', '/a\nAllow: /']) {
+    for (const path of ['', 'admin', 'https://x.dev/a', '/a b', '/a#b', '/a\nAllow: /', '/a\0b', '/a\x7f', '/a\x85']) {
       expect(() => robotsFile(ORIGIN, rules({ userAgent: '*', disallow: path }))).toThrow('pages: robots disallow');
       expect(() => robotsFile(ORIGIN, rules({ userAgent: '*', allow: [path] }))).toThrow('pages: robots allow');
     }
@@ -67,7 +67,9 @@ describe('robotsFile', () => {
 
   it('refuses a rule without paths and a crawler listed twice, in any case', () => {
     expect(() => robotsFile(ORIGIN, rules({ userAgent: 'BotA' }))).toThrow('pages: the robots rule of "BotA" needs `allow` or `disallow`');
-    expect(() => robotsFile(ORIGIN, rules({ userAgent: 'BotA', allow: '/' }, { userAgent: 'bota', disallow: '/' }))).toThrow('pages: robots userAgent "bota" is listed twice');
+    for (const [first, second] of [['BotA', 'bota'], ['bota', 'BotA'], ['BotA', 'BotA']] as const) {
+      expect(() => robotsFile(ORIGIN, rules({ userAgent: first, allow: '/' }, { userAgent: second, disallow: '/' }))).toThrow(`pages: robots userAgent "${second}" is listed twice`);
+    }
   });
 
   it('takes the lists of AI crawlers in a rule, and names none of them on its own', () => {
