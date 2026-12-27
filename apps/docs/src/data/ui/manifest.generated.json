@@ -5024,6 +5024,15 @@
           }
         },
         {
+          "name": "data-error-summary",
+          "on": "form *",
+          "styled": false,
+          "description": {
+            "en": "Where `TupikUI.setErrors(form, errors)` of `ui.js` lists every message, as text. It is shown, announced and focused.",
+            "pt": "Onde o `TupikUI.setErrors(form, errors)` do `ui.js` lista todas as mensagens, como texto. Ele aparece, é anunciado e recebe o foco."
+          }
+        },
+        {
           "name": "data-count-for=\"<id>\"",
           "on": ".field-count",
           "styled": false,
@@ -5064,8 +5073,8 @@
             "pt": "Todo controle tem um `<label>` visível ligado por `for` e `id`."
           },
           {
-            "en": "Link the hint and the error text to the control with `aria-describedby`.",
-            "pt": "Ligue a dica e o texto de erro ao controle com `aria-describedby`."
+            "en": "Link the hint and the error text to the control with `aria-describedby`. For errors that arrive later, `TupikUI.setErrors(form, errors)` marks and links them, and `TupikUI.clearErrors(form)` undoes it; your code calls both.",
+            "pt": "Ligue a dica e o texto de erro ao controle com `aria-describedby`. Para erros que chegam depois, `TupikUI.setErrors(form, errors)` marca e liga, e `TupikUI.clearErrors(form)` desfaz; quem chama os dois é o seu código."
           },
           {
             "en": "An empty error element takes no space, so it can stay in the page as the place messages are written to.",
@@ -6567,6 +6576,33 @@
             "en": "Closes the dialog; its value becomes the dialog `returnValue`.",
             "pt": "Fecha o diálogo; o valor vira o `returnValue` do diálogo."
           }
+        },
+        {
+          "name": "data-autofocus",
+          "on": "dialog.modal *",
+          "styled": false,
+          "description": {
+            "en": "Where the focus starts when the modal opens. Without it: the first control that does not close the modal, or the dialog itself.",
+            "pt": "Onde o foco começa quando o modal abre. Sem ele: o primeiro controle que não fecha o modal, ou o próprio diálogo."
+          }
+        },
+        {
+          "name": "data-confirm",
+          "on": "dialog.modal, dialog.modal button",
+          "styled": false,
+          "description": {
+            "en": "A destructive confirmation, on the dialog or on the destructive button: the focus starts on Cancel (`data-close`).",
+            "pt": "Uma confirmação destrutiva, no diálogo ou no botão destrutivo: o foco começa em Cancelar (`data-close`)."
+          }
+        },
+        {
+          "name": "data-danger",
+          "on": "dialog.modal form",
+          "styled": false,
+          "description": {
+            "en": "The same as `data-confirm`, on a form that destroys something.",
+            "pt": "O mesmo que `data-confirm`, num formulário que apaga algo."
+          }
         }
       ],
       "customProperties": [
@@ -6589,8 +6625,12 @@
             "pt": "Um clique que começa e termina no fundo escuro fecha; arrastar para fora de um campo, não."
           },
           {
-            "en": "Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`.",
-            "pt": "Nomeie o diálogo com `aria-labelledby` apontando para o `.modal-title`, e dê `aria-label` ao botão de fechar."
+            "en": "With `ui.js`, closing it in any way returns the focus to the element that opened it, unless the app already moved the focus.",
+            "pt": "Com o `ui.js`, fechar de qualquer jeito devolve o foco ao elemento que abriu, a não ser que o app já tenha movido o foco."
+          },
+          {
+            "en": "Name the dialog with `aria-labelledby` pointing to the `.modal-title`, and give the close button an `aria-label`. Without `aria-labelledby` or `aria-label`, `ui.js` links the title when the dialog opens, and the `.modal-description` in `aria-describedby`.",
+            "pt": "Nomeie o diálogo com `aria-labelledby` apontando para o `.modal-title`, e dê `aria-label` ao botão de fechar. Sem `aria-labelledby` nem `aria-label`, o `ui.js` liga o título ao abrir, e a `.modal-description` em `aria-describedby`."
           },
           {
             "en": "The open and close transitions are turned off under `prefers-reduced-motion`.",
