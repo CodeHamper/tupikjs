@@ -5,7 +5,7 @@ import type { PageAssets } from '@tupik/pages';
 import { SITE } from './config.js';
 import { llmsTxt } from './data/llms.js';
 import { DEMO_SESSION, SESSION_COOKIE } from './session.js';
-import { THEME_SCRIPT } from './theme-script.js';
+import { THEME_ATTRS, THEME_SCRIPT } from './theme.js';
 
 /** The signed-in person produced by the demo `authenticate`. */
 export interface Visitor {
@@ -31,7 +31,7 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     pages,
     assets,
     title: SITE.name,
-    htmlAttrs: { 'data-theme': 'light' },
+    htmlAttrs: THEME_ATTRS,
     head: { description: SITE.tagline, scripts: [{ inline: THEME_SCRIPT }], links: [{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }] },
     viewTransitions: true,
     prefetch: 'hover',

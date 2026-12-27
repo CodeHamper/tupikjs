@@ -9,6 +9,7 @@ import index from '../src/pages/index.js';
 import invoices from '../src/pages/invoices.js';
 import newInvoice from '../src/pages/new-invoice.js';
 import signIn from '../src/pages/sign-in.js';
+import { THEME_SCRIPT, THEME_TOGGLE_SCRIPT } from '../src/theme.js';
 
 // The page modules are imported directly (no Vite); the keys match import.meta.glob('./pages/**/*.tsx').
 const makeApp = () =>
@@ -46,6 +47,16 @@ describe('dashboard', () => {
     expect(html).toContain('Good morning, Carla');
     expect(html).toContain('data-island="ThemeToggle"');
     expect(html).toContain('<tk-chart');
+  });
+
+  it('follows the system theme unless one is saved, applied before anything is painted', async () => {
+    const html = await (await get('/')).text();
+    expect(html).toMatch(/<html[^>]* data-theme="auto"/);
+    const script = html.indexOf(THEME_SCRIPT);
+    expect(script).toBeGreaterThan(-1);
+    expect(script).toBeLessThan(html.indexOf('</head>'));
+    expect(html.includes(THEME_TOGGLE_SCRIPT)).toBe(false);
+    expect(html).toContain('data-island="ThemeToggle"');
   });
 
   it('keeps the hooks the theme stylesheets style', async () => {

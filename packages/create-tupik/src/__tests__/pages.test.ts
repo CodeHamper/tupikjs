@@ -235,7 +235,38 @@ describe('pages starter sources', () => {
     const files = renderPages('dashboard', 'demo');
     expect(files['src/components/Topbar.tsx']).toContain('data-hotkey="mod+k"');
     expect(files['src/components/CommandMenu.tsx']).toContain('data-command=""');
+    // The value the ThemeToggle island listens for (theme-islands.test.ts).
+    expect(files['src/components/CommandMenu.tsx']).toContain('data-value="theme"');
     expect(Object.values(files).join('\n')).not.toContain('<kbd>/</kbd>');
+  });
+
+  it.each(PAGES_THEMES)('%s: one theme key, the system preference by default and a single toggle handler', (theme) => {
+    const files = renderPages(theme, 'demo');
+    const source = files['src/theme.ts'] ?? '';
+    expect(source).toContain("THEME_KEY = 'tupik-theme'");
+    expect(source).toContain("'data-theme': 'auto'");
+    expect(files['test/theme.test.ts']).toContain('THEME_SCRIPT');
+    const site = files['src/site.ts'] ?? '';
+    expect(site).toContain('htmlAttrs: THEME_ATTRS');
+    expect(site).toContain('{ inline: THEME_SCRIPT }');
+    // `@tupik/ui/js` switches the theme on `[data-theme-toggle]` too: with both, one click would switch it twice.
+    const loadsUi = files['src/client.ts']?.includes("'@tupik/ui/js'") ?? false;
+    expect(site.includes('{ inline: THEME_TOGGLE_SCRIPT }')).toBe(!loadsUi);
+    // The same goes for the island: a starter that loads `@tupik/ui/js` has the island and no button with the attribute.
+    expect('src/islands/ThemeToggle.tsx' in files).toBe(loadsUi);
+    const toggles = Object.keys(files).filter((path) => path.startsWith('src/') && path !== 'src/theme.ts' && files[path]?.includes('data-theme-toggle'));
+    expect(toggles).toEqual(loadsUi ? [] : ['src/components/Navbar.tsx']);
+    // Only src/theme.ts touches the choice (docs also saves its page feedback, under a key per page).
+    for (const [path, text] of Object.entries(files)) {
+      if (path.startsWith('src/') && path !== 'src/theme.ts') expect(text, path).not.toMatch(/localStorage\.\w+\((?!storageKey\()|dataset\.theme|setAttribute\('data-theme'/);
+    }
+  });
+
+  it('uses the theme key of @tupik/ui', async () => {
+    const ui = await readFile(new URL('../../../ui/src/ui.js', import.meta.url), 'utf8');
+    const key = /const KEY = '([^']+)'/.exec(ui)?.[1];
+    expect(key).toBeDefined();
+    expect(renderPages('landing', 'demo')['src/theme.ts']).toContain(`THEME_KEY = '${key}'`);
   });
 
   it('puts the project name in the brand', () => {

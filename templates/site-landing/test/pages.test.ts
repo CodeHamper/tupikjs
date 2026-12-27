@@ -4,6 +4,7 @@ import account from '../src/pages/account.js';
 import index from '../src/pages/index.js';
 import signIn from '../src/pages/sign-in.js';
 import signOut from '../src/pages/sign-out.js';
+import { THEME_SCRIPT, THEME_TOGGLE_SCRIPT } from '../src/theme.js';
 
 // The page modules are imported directly (no Vite); the keys match import.meta.glob('./pages/**/*.tsx').
 const makeApp = () =>
@@ -23,6 +24,16 @@ describe('landing', () => {
     const html = await response.text();
     expect(html).toContain('data-island="PricingToggle"');
     expect(html).toContain('Questions before you start');
+  });
+
+  it('follows the system theme unless one is saved, applied before anything is painted', async () => {
+    const html = await (await makeApp().fetch(new Request('http://localhost/'))).text();
+    expect(html).toMatch(/<html[^>]* data-theme="auto"/);
+    const script = html.indexOf(THEME_SCRIPT);
+    expect(script).toBeGreaterThan(-1);
+    expect(script).toBeLessThan(html.indexOf('</head>'));
+    expect(html.includes(THEME_TOGGLE_SCRIPT)).toBe(false);
+    expect(html).toContain('data-island="ThemeToggle"');
   });
 
   it('keeps the hooks the theme stylesheets style', async () => {

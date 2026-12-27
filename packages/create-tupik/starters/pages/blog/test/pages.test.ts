@@ -5,6 +5,7 @@ import index from '../src/pages/index.js';
 import notFoundPage from '../src/pages/_404.js';
 import post from '../src/pages/posts/[slug].js';
 import tag from '../src/pages/tags/[tag].js';
+import { THEME_SCRIPT, THEME_TOGGLE_SCRIPT } from '../src/theme.js';
 
 // The page modules are imported directly (no Vite); the keys match import.meta.glob('./pages/**/*.tsx').
 const makeApp = () =>
@@ -50,6 +51,16 @@ describe('blog', () => {
       expect(html, path).not.toContain('DEMO_NOTE_NOT_PUBLIC');
     }
     expect(await (await get('/about')).text()).not.toContain('bruno@example.com');
+  });
+
+  it('follows the system theme unless one is saved, applied before anything is painted', async () => {
+    const html = await (await get('/')).text();
+    expect(html).toMatch(/<html[^>]* data-theme="auto"/);
+    const script = html.indexOf(THEME_SCRIPT);
+    expect(script).toBeGreaterThan(-1);
+    expect(script).toBeLessThan(html.indexOf('</head>'));
+    expect(html.includes(THEME_TOGGLE_SCRIPT)).toBe(true);
+    expect(html).toContain('data-theme-toggle');
   });
 
   it('keeps the hooks the theme stylesheets style', async () => {

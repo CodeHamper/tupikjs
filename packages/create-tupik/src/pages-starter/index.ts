@@ -133,6 +133,7 @@ npm test
   also declares \`props\` and a \`load\`, and fields marked \`secret\` in \`props\` never reach the HTML.
 - \`src/islands\`: interactive components wrapped in \`island(...)\`; their props are public JSON.
 - \`src/components\`, \`src/data\`, \`src/config.ts\`: the layout, the content in typed arrays and the site settings.
+- \`src/theme.ts\`: light, dark or the system theme, saved under \`tupik-theme\` (the key \`@tupik/ui\` uses).
 - \`src/app.ts\` (the app), \`src/server.ts\` (Vite and Workers entry), \`src/client.ts\` (hydration), \`src/node.ts\` (Node entry).
 
 \`authenticate\` in \`src/site.ts\` is a demo: a \`session=demo\` cookie is "Ana". Replace it with a real session lookup.

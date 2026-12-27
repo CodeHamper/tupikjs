@@ -4,7 +4,7 @@ import type { PageAssets } from '@tupik/pages';
 import { SITE } from './config.js';
 import { feedXml, llmsTxt } from './lib/feed.js';
 import { listPosts } from './lib/posts.js';
-import { THEME_SCRIPT } from './theme.js';
+import { THEME_ATTRS, THEME_SCRIPT, THEME_TOGGLE_SCRIPT } from './theme.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -14,7 +14,7 @@ const SECURITY_HEADERS = {
 
 /**
  * App wiring shared by `src/app.ts` (Vite and Workers) and the tests: the file-routed pages, the feed and llms.txt.
- * No CSP: the theme script is an inline head script, which a strict `script-src` would block.
+ * No CSP: the theme scripts are inline head scripts, which a strict `script-src` would block.
  */
 export function createSite(pages: Readonly<Record<string, unknown>>, assets: PageAssets) {
   const app = createApp();
@@ -23,13 +23,14 @@ export function createSite(pages: Readonly<Record<string, unknown>>, assets: Pag
     assets,
     lang: 'en',
     title: SITE.name,
+    htmlAttrs: THEME_ATTRS,
     head: {
       description: SITE.description,
       links: [
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         { rel: 'alternate', type: 'application/rss+xml', href: '/rss.xml' },
       ],
-      scripts: [{ inline: THEME_SCRIPT }],
+      scripts: [{ inline: THEME_SCRIPT }, { inline: THEME_TOGGLE_SCRIPT }],
     },
     headers: SECURITY_HEADERS,
     viewTransitions: true,
