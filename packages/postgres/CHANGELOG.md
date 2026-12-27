@@ -1,5 +1,11 @@
 # @tupik/postgres
 
+## 0.3.1
+
+### Patch Changes
+
+- 42e8699: Tests only: the expiry cases no longer depend on one-second windows. The published code does not change.
+
 ## 0.3.0
 
 ### Minor Changes
