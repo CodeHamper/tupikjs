@@ -20,11 +20,11 @@
     "@tupik/node": "^1.22.2",
     "@tupik/pages": "^0.12.1",
     "@tupik/schema": "^1.22.2",
-    "@tupik/ui": "^0.7.2",
-    "@tupik/ui-blocks": "^0.7.2",
-    "@tupik/ui-charts": "^0.7.2",
-    "@tupik/ui-icons": "^0.7.2",
-    "@tupik/ui-motion": "^0.7.2",
+    "@tupik/ui": "^0.8.0",
+    "@tupik/ui-blocks": "^0.8.0",
+    "@tupik/ui-charts": "^0.8.0",
+    "@tupik/ui-icons": "^0.8.0",
+    "@tupik/ui-motion": "^0.8.0",
     "preact": "^10.27.0"
   },
   "devDependencies": {
