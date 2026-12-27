@@ -45,6 +45,18 @@ function stepsOf(job) {
   return steps.map((step) => step.join('\n'));
 }
 
+/** A step as the action it uses (`run` without one) and the rest of its text. `name:` only labels an action, so it is left out. */
+function actionOf(step) {
+  const lines = step.split('\n');
+  const uses = lines.find((line) => /^uses: [\w./-]+@/.test(line));
+  if (uses === undefined) return { action: 'run', inputs: step };
+  const name = lines.find((line) => /^name: ./.test(line));
+  return { action: uses.slice('uses: '.length).split('@')[0], inputs: lines.filter((line) => line !== uses && line !== name).join('\n') };
+}
+
+/** `branches:` with one item per line, written as `branches: [a, b]`. */
+const inlineBranches = (text) => text.replace(/branches:((?:\n +- .+)+)/g, (_, items) => `branches: [${items.trim().slice(2).split(/\n +- /).join(', ')}]`);
+
 const CODEQL_TRIGGERS = `
 push:
   branches: [main]
@@ -53,6 +65,23 @@ pull_request:
 schedule:
   - cron: '20 5 * * 1'
 workflow_dispatch:`;
+
+const CODEQL_CHECKOUT = `
+with:
+  persist-credentials: false`;
+
+const CODEQL_INIT = `
+with:
+  languages: javascript-typescript
+  build-mode: none
+  config-file: ./.github/codeql/codeql-config.yml`;
+
+const CODEQL_ANALYZE = `
+id: analyze
+with:
+  category: /language:javascript-typescript
+  output: \${{ runner.temp }}/codeql
+  upload: never`;
 
 const CODEQL_GATE = `
 name: No finding at the level error
@@ -67,13 +96,14 @@ with:
   category: /language:javascript-typescript`;
 
 /**
- * Compares the parts of codeql.yml that decide whether the gate runs and what it reads with the text above. The keys of the
- * workflow and of the job are complete lists, so an `if:`, `defaults:` or `continue-on-error:` is refused at any level.
+ * Compares the parts of codeql.yml that decide what is analyzed, whether the gate runs and what it reads with the text above.
+ * The keys of the workflow and of the job are complete lists, so an `if:`, `defaults:` or `continue-on-error:` is refused at any
+ * level. Free to change: comments, the `name:` of an action, action versions, the Node version, the timeout.
  */
 function assertCodeqlGate(text) {
   const lines = settings(text);
   assert.deepEqual(keysOf(lines), ['name', 'on', 'permissions', 'concurrency', 'jobs']);
-  assert.equal(block(lines, 'on:').join('\n'), CODEQL_TRIGGERS.trim(), 'the triggers, without path filters');
+  assert.equal(inlineBranches(block(lines, 'on:').join('\n')), CODEQL_TRIGGERS.trim(), 'the triggers, without path filters');
 
   const jobs = block(lines, 'jobs:');
   assert.deepEqual(keysOf(jobs), ['codeql']);
@@ -82,20 +112,17 @@ function assertCodeqlGate(text) {
   assert.ok(job.includes('name: codeql'), 'the name branch protection refers to');
   assert.deepEqual(block(job, 'env:'), ["CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'"]);
 
-  const steps = stepsOf(job);
-  const actions = steps.map((step) => /^uses: ([\w./-]+)@/.exec(step)?.[1] ?? 'run');
+  const steps = stepsOf(job).map(actionOf);
   const order = ['actions/checkout', 'actions/setup-node', 'github/codeql-action/init', 'github/codeql-action/analyze', 'run', 'github/codeql-action/upload-sarif'];
-  assert.deepEqual(actions, order);
-  const [, , init, analyze, gate, upload] = steps;
-  assert.match(init, /^ +config-file: \.\/\.github\/codeql\/codeql-config\.yml$/m);
-  assert.match(analyze, /^id: analyze$/m);
-  assert.match(analyze, /^ +output: \$\{\{ runner\.temp \}\}\/codeql$/m);
-  assert.match(analyze, /^ +upload: never$/m);
+  assert.deepEqual(steps.map(({ action }) => action), order);
+  const [checkout, setupNode, init, analyze, gate, upload] = steps.map(({ inputs }) => inputs);
+  assert.equal(checkout, CODEQL_CHECKOUT.trim(), 'the checkout, of the commit that started the run');
+  assert.deepEqual(keysOf(setupNode.split('\n')), ['with']);
+  assert.equal(init, CODEQL_INIT.trim(), 'the language and the config');
+  assert.equal(analyze, CODEQL_ANALYZE.trim(), 'the analysis');
   assert.equal(gate, CODEQL_GATE.trim());
-  assert.equal(upload.split('\n').slice(1).join('\n'), CODEQL_UPLOAD.trim());
-  for (const step of steps.slice(0, 4)) assert.doesNotMatch(step, /^['"]?if['"]?\s*:/m);
-  assert.doesNotMatch(text, /continue-on-error/);
-  assert.equal(new Set(text.match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
+  assert.equal(upload, CODEQL_UPLOAD.trim());
+  assert.equal(new Set(lines.join('\n').match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
 }
 
 const GATE_NAME = '      - name: No finding at the level error';
@@ -121,6 +148,14 @@ const CODEQL_DEFECTS = [
   ['an upload attempted from a fork', ` &&\n          ${FORK_CONDITION}`, ''],
   ['an upload before the gate', 'upload: never', 'upload: always'],
   ['a conditional analysis', '        id: analyze\n', "        id: analyze\n        if: github.event_name == 'push'\n"],
+  ['diff-informed queries on in the analysis step', '        id: analyze\n', "        id: analyze\n        env:\n          CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'true'\n"],
+  ['a checkout of `main`', '          persist-credentials: false\n', '          persist-credentials: false\n          ref: main\n'],
+  ['another language', 'languages: javascript-typescript', 'languages: actions'],
+  ['only one folder analyzed', '          build-mode: none\n', '          build-mode: none\n          source-root: docs\n'],
+  ['a conditional Node.js setup', '          node-version: 22\n', "          node-version: 22\n        if: github.event_name == 'push'\n"],
+  ['`continue-on-error` on the analysis', '        id: analyze\n', '        id: analyze\n        continue-on-error: true\n'],
+  ['another branch in a multi-line list', '  pull_request:\n    branches: [main]\n', '  pull_request:\n    branches:\n      - main\n      - dev\n'],
+  ['a condition on a named checkout', '      - uses: actions/checkout@', '      - name: Checkout\n        if: false\n        uses: actions/checkout@'],
 ];
 
 describe('workflows', () => {
@@ -141,6 +176,16 @@ describe('workflows', () => {
   it('codeql.yml may gain and lose comments', () => {
     assertCodeqlGate(codeql.replace(/^ *#.*\n/gm, ''));
     assertCodeqlGate(codeql.replace(GATE_NAME, `      # Why.\n${GATE_NAME} # and how`));
+    assertCodeqlGate(codeql.replace(GATE_NAME, `      # No continue-on-error here.\n${GATE_NAME}`));
+  });
+
+  it('codeql.yml may name its actions and write `branches` one per line', () => {
+    const named = codeql.replace(/^ {6}- uses: /gm, '      - name: A label\n        uses: ');
+    assert.notEqual(named, codeql);
+    assertCodeqlGate(named);
+    const listed = codeql.replaceAll('    branches: [main]\n', '    branches:\n      - main\n');
+    assert.notEqual(listed, codeql);
+    assertCodeqlGate(listed);
   });
 
   for (const [defect, from, to] of CODEQL_DEFECTS) {
