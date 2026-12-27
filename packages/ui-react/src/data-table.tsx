@@ -16,9 +16,17 @@ interface ColumnBase<Row> {
   readonly className?: string | undefined;
 }
 
-/** A column. `cell` may be left out when `key` is a field of the row: the cell shows its value. */
+/** What a cell shows as it is. A date, a list or an object needs a `cell`. */
+type Shown = string | number | bigint | boolean | null | undefined | ReactElement;
+/** The fields of the row a cell shows as they are. */
+type ShownKey<Row> = { [Key in keyof Row & string]-?: Row[Key] extends Shown ? Key : never }[keyof Row & string];
+
+/**
+ * A column. `cell` may be left out when `key` is a field of the row with a text, a number, a boolean or an element: the cell
+ * shows its value. Any other field, such as a `Date`, needs a `cell`.
+ */
 export type DataTableColumn<Row> =
-  | (ColumnBase<Row> & { readonly key: keyof Row & string; readonly cell?: ((row: Row) => ReactNode) | undefined })
+  | (ColumnBase<Row> & { readonly key: ShownKey<Row>; readonly cell?: ((row: Row) => ReactNode) | undefined })
   | (ColumnBase<Row> & { readonly key: string; readonly cell: (row: Row) => ReactNode });
 
 /** Every text the table writes. The defaults are in English. */
@@ -137,6 +145,25 @@ function onlyRemoved<Row>(rows: readonly Row[], before: readonly Row[]): boolean
   return at === rows.length;
 }
 
+const FOCUS_EVENTS = ['focus', 'focusin', 'blur', 'focusout'] as const;
+
+/** A row that moves loses the focus it has inside. Gives it back, and the application does not hear that it left. */
+function keepFocus(body: HTMLElement, move: () => void): void {
+  const focused = document.activeElement as HTMLElement | null;
+  if (!body.contains(focused)) return move();
+  const hush = (event: Event): void => event.stopImmediatePropagation();
+  for (const name of FOCUS_EVENTS) window.addEventListener(name, hush, true);
+  try {
+    move();
+    focused?.focus({ preventScroll: true });
+  } finally {
+    for (const name of FOCUS_EVENTS) window.removeEventListener(name, hush, true);
+  }
+}
+
+/** How long, in ms, new rows keep what was announced: enough for the ones the sort itself brings. */
+const ANNOUNCED = 1000;
+
 const setAttribute = (element: Element, name: string, value: string | null): void => {
   if (element.getAttribute(name) === value) return;
   if (value === null) element.removeAttribute(name);
@@ -147,6 +174,9 @@ const setAttribute = (element: Element, name: string, value: string | null): voi
  * A typed `table[data-tk-table]`. It writes the markup and `@tupik/ui/js/data` does the rest: sorts the rows of a local table,
  * keeps the selection, the header box, the bar and the announcements. The state goes up through `onSort`, `onSelectionChange` and
  * `onPage`. With `remote` nothing is sorted or cut here: the application answers the events with new `rows`.
+ *
+ * New `rows` in a sorted local table are sorted again through a click of the component on the header button. That click bubbles
+ * like any other: an `onClick` on an element around the table hears it.
  */
 export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
   const { columns, rows, rowKey, caption, className, density, stickyHeader, stickyColumn, responsive, wrapClassName, empty, busy, bulkActions, footer, labels = {} } = props;
@@ -188,6 +218,7 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     }
   };
 
+  const sortedAt = useRef(-Infinity);
   const latest = useLatest({ props, goTo, remote });
   useBrowserLayoutEffect(() => {
     const element = table.current;
@@ -204,6 +235,7 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     };
     const off = [
       on<SortDetail>('tupik:sort', (detail) => {
+        sortedAt.current = Date.now();
         latest.current.props.onSort?.(detail);
         // The first rows of the new order are in the first page.
         if (!latest.current.remote) latest.current.goTo(1);
@@ -227,14 +259,16 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     if (!th) {
       const byKey = new Map([...body.rows].map((row) => [row.dataset['key'], row]));
       const wanted = keys.flatMap((key) => byKey.get(key) ?? []);
-      if (wanted.some((row, index) => body.rows[index] !== row)) body.append(...wanted);
+      if (wanted.some((row, index) => body.rows[index] !== row)) keepFocus(body, () => body.append(...wanted));
     } else if (!onlyRemoved(rows, known)) {
-      // New rows in a sorted table: the script sorts again, with no announcement and no event.
+      // New rows in a sorted table: the script sorts again, with no event and nothing new to announce. The rows may be the answer
+      // to a sort of now: what it announced stays, since the script writes the region again.
+      const heard = Date.now() - sortedAt.current < ANNOUNCED ? document.querySelector('.table-live')?.textContent : '';
       const direction = th.getAttribute('aria-sort') as 'ascending' | 'descending';
       const said = element.getAttribute(`data-live-${direction}`);
-      element.setAttribute(`data-live-${direction}`, '');
+      element.setAttribute(`data-live-${direction}`, heard ?? '');
       th.setAttribute('aria-sort', direction === 'descending' ? 'ascending' : 'none');
-      quietly(() => th.querySelector<HTMLElement>('.th-sort')?.click());
+      keepFocus(body, () => quietly(() => th.querySelector<HTMLElement>('.th-sort')?.click()));
       setAttribute(element, `data-live-${direction}`, said);
     }
   };
@@ -246,7 +280,9 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     const element = table.current;
     const body = element?.tBodies[0];
     if (!element || !body) return;
+    // With no rows there is nothing to arrange, but the next ones are all new.
     if (!remote && rows.length) arrange(element, body);
+    else before.current = rows;
 
     // On a new page React has already changed `hidden`, which does not wake the script.
     let changed = lastView.current !== view;

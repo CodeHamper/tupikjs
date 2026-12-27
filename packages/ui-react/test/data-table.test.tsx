@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, type ReactElement } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { DataTable, loadTupikUiData, type DataTableColumn, type LocalTableProps, type RemoteTableProps } from '../src/index.js';
 
@@ -84,6 +84,7 @@ describe('local table', () => {
     sortBy('Customer');
     sortBy('Customer');
     expect(order()).toBe('3142');
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000); // long after the sort was announced
     view.rerender(<Local onSort={onSort} rows={[A, C]} />);
     expect(order()).toBe('31');
     view.rerender(<Local onSort={onSort} rows={[{ id: 5, customer: 'Zeta', amount: 1, due: '2026-01-01' }, ...rows.map((row) => (row === B ? { ...B, customer: 'Pires' } : row))]} />);
@@ -99,6 +100,63 @@ describe('local table', () => {
     view.rerender(<Local rows={[D, C, B, A]} />);
     expect(order()).toBe('4321');
     document.removeEventListener('tupik:sort', heard);
+  });
+
+  it('keeps the sort through a moment with no rows', () => {
+    const view = render(<Local />);
+    sortBy('Amount');
+    expect(order()).toBe('3142');
+    view.rerender(<Local rows={[]} empty="None" />);
+    expect(order()).toBe('');
+    view.rerender(<Local />);
+    expect(ariaSort('Amount')).toBe('ascending');
+    expect(order()).toBe('3142');
+  });
+
+  it('leaves the announcement of a sort when the application answers it with new rows', () => {
+    const Fresh = () => {
+      const [own, setOwn] = useState(rows);
+      return <Local rows={own} onSort={() => setOwn(rows.map((row) => ({ ...row })))} />;
+    };
+    render(<Fresh />);
+    sortBy('Customer');
+    expect(order()).toBe('2413');
+    expect(document.querySelector('.table-live')?.textContent).toBe('Sort by Customer: ascending');
+    expect(table().hasAttribute('data-live-ascending')).toBe(false);
+  });
+
+  it.each([['a sorted table', true], ['a table with no sort', false]])('keeps the focus in a field of a cell while its row changes, in %s', (_, sorted) => {
+    const heard = vi.fn();
+    const Editable = () => {
+      const [own, setOwn] = useState(rows);
+      const edit = (id: number, customer: string) => setOwn(own.map((row) => (row.id === id ? { ...row, customer } : row)));
+      const cell = (row: Invoice) => <input aria-label={`name ${row.id}`} value={row.customer} onChange={(event) => edit(row.id, event.target.value)} onFocus={heard} onBlur={heard} />;
+      return <Local rows={own} columns={[{ key: 'customer', header: 'Customer', cell }, { key: 'amount', header: 'Amount', sortable: true }]} />;
+    };
+    render(<Editable />);
+    if (sorted) sortBy('Amount');
+    const field = screen.getByLabelText<HTMLInputElement>('name 1');
+    act(() => field.focus());
+    for (const text of ['O', 'Of', 'Ofi']) {
+      fireEvent.change(field, { target: { value: text } });
+      expect(document.activeElement).toBe(field);
+    }
+    expect(field.value).toBe('Ofi');
+    expect(order()).toBe(sorted ? '3142' : '1234');
+    expect(heard).toHaveBeenCalledTimes(1); // the focus() above, and nothing from the rows that moved
+    act(() => field.blur());
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the focus when the rows go back to their own order', () => {
+    const cell = (row: Invoice) => <input aria-label={`name ${row.id}`} defaultValue={row.customer} />;
+    const name = { key: 'customer', header: 'Customer', cell } as const;
+    const view = render(<Local columns={[name, { key: 'amount', header: 'Amount', sortable: true }]} />);
+    sortBy('Amount');
+    act(() => screen.getByLabelText('name 1').focus());
+    view.rerender(<Local columns={[name]} />);
+    expect(order()).toBe('1234');
+    expect(document.activeElement).toBe(screen.getByLabelText('name 1'));
   });
 
   it('goes back to the order of the rows when the sorted column leaves', () => {
@@ -259,6 +317,8 @@ describe('remote table', () => {
 });
 
 it('checks the props of each mode and of each column', () => {
+  interface Rich { id: number; note?: string; paid: boolean | null; badge: ReactElement; at: Date; tags: string[]; owner: { name: string }; due: string | Date }
+  const rich = { rows: [] as Rich[], rowKey: 'id' } as const;
   // Never rendered: the types are the test.
   const typed = () => [
     <DataTable {...base} remote sort={undefined} page={undefined} onSort={undefined} caption={undefined} />,
@@ -268,6 +328,16 @@ it('checks the props of each mode and of each column', () => {
     <DataTable {...base} remote pageSize={3} />,
     // @ts-expect-error a key that is not a field needs a cell
     <DataTable<Invoice> {...base} columns={[{ key: 'nope', header: 'Nope' }]} />,
+    <DataTable<Rich> {...rich} columns={[{ key: 'id', header: '1' }, { key: 'note', header: '2' }, { key: 'paid', header: '3' }, { key: 'badge', header: '4' }]} />,
+    <DataTable<Rich> {...rich} columns={[{ key: 'at', header: 'At', cell: (row) => row.at.toISOString() }, { key: 'tags', header: 'Tags', cell: (row) => row.tags.join() }]} />,
+    // @ts-expect-error a date needs a cell
+    <DataTable<Rich> {...rich} columns={[{ key: 'at', header: 'At' }]} />,
+    // @ts-expect-error a list needs a cell
+    <DataTable<Rich> {...rich} columns={[{ key: 'tags', header: 'Tags' }]} />,
+    // @ts-expect-error an object needs a cell
+    <DataTable<Rich> {...rich} columns={[{ key: 'owner', header: 'Owner' }]} />,
+    // @ts-expect-error a field that may be a date needs a cell
+    <DataTable<Rich> {...rich} columns={[{ key: 'due', header: 'Due' }]} />,
   ];
   expect(typed).toBeTypeOf('function');
 });

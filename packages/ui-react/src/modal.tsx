@@ -1,4 +1,4 @@
-import { useId, useReducer, useRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
+import { useId, useReducer, useRef, type ComponentPropsWithoutRef, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode, type SyntheticEvent } from 'react';
 import { classes, useBrowserLayoutEffect, type ElementRef } from './internal.js';
 import { useTupikUiScripts } from './scripts.js';
 
@@ -7,7 +7,7 @@ export interface ModalProps extends Omit<ComponentPropsWithoutRef<'dialog'>, 'op
   readonly open: boolean;
   /**
    * The person closed the dialog: Esc, the backdrop, a `data-close` button or `<form method="dialog">`. Set `open` to `false`
-   * here. `returnValue` is the value of that button. Closing through the prop does not call it.
+   * here. `returnValue` is the value of that button, and empty for the other ways. Closing through the prop does not call it.
    */
   readonly onClose: (returnValue: string) => void;
   /** Without a title there is no header: give the dialog an `aria-label`. */
@@ -25,24 +25,28 @@ export interface ModalProps extends Omit<ComponentPropsWithoutRef<'dialog'>, 'op
 
 /**
  * `<dialog class="modal">` controlled by `open`. The browser holds the focus inside and `@tupik/ui/js` places it, gives it
- * back and closes on the backdrop. Drawers and sheets are classes: `className="drawer"`. The server renders it closed.
+ * back and closes on the backdrop. The `data-close` buttons and Esc work without the script too. Drawers and sheets are classes:
+ * `className="drawer"`. The server renders it closed.
  */
-export function Modal({ open, onClose, title, description, footer, autofocus, confirm = false, closeLabel = 'Close', className, children, ...rest }: ModalProps): ReactElement {
+export function Modal({ open, onClose, title, description, footer, autofocus, confirm = false, closeLabel = 'Close', className, children, onClick, ...rest }: ModalProps): ReactElement {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const [refused, reopen] = useReducer((count: number) => count + 1, 0);
-  // The × and the backdrop belong to the script.
+  // The backdrop and the place of the focus belong to the script.
   useTupikUiScripts();
 
   useBrowserLayoutEffect(() => {
     const dialog = ref.current;
-    if (!dialog || dialog.open === open) return;
-    if (!open) return dialog.close();
-    if (autofocus) {
-      const field = typeof autofocus === 'string' ? dialog.querySelector(autofocus) : autofocus.current;
-      field?.setAttribute('data-autofocus', '');
-    }
+    if (!dialog || !open) return dialog?.close();
+    // It stays on the element, and a close without a value (the backdrop) would bring back the one of the last time.
+    dialog.returnValue = '';
+    if (dialog.open) return;
+    const field = typeof autofocus === 'string' ? dialog.querySelector(autofocus) : autofocus?.current;
+    // A mark the application wrote is not ours to take out.
+    const marked = field && !field.hasAttribute('data-autofocus') ? field : null;
+    marked?.setAttribute('data-autofocus', '');
     dialog.showModal();
+    return () => marked?.removeAttribute('data-autofocus');
     // `autofocus` counts only at the moment of opening.
   }, [open, refused]);
 
@@ -62,6 +66,14 @@ export function Modal({ open, onClose, title, description, footer, autofocus, co
     reopen();
   };
 
+  // Also what the script does, for when it has not arrived or failed. Whoever comes second finds the dialog closed, and does nothing.
+  const clicked = (event: ReactMouseEvent<HTMLDialogElement>): void => {
+    onClick?.(event);
+    const closer = (event.target as Element).closest('[data-close]');
+    // A dialog inside this one closes itself.
+    if (closer?.closest('dialog') === event.currentTarget) event.currentTarget.close(closer.getAttribute('data-close') ?? '');
+  };
+
   const titled = title !== undefined && title !== null;
   const described = description !== undefined && description !== null;
   return (
@@ -72,6 +84,7 @@ export function Modal({ open, onClose, title, description, footer, autofocus, co
       ref={ref}
       className={classes('modal', className)}
       data-confirm={confirm ? '' : undefined}
+      onClick={clicked}
       onClose={closed}
     >
       {(titled || described) && (
@@ -101,7 +114,10 @@ export interface ConfirmDialogProps extends Omit<ModalProps, 'confirm' | 'footer
   readonly cancelLabel?: ReactNode;
   /** `danger` (the default) or `primary`, for an action that destroys nothing. */
   readonly tone?: 'danger' | 'primary' | undefined;
-  /** The action is running: the button is off and says so to screen readers. */
+  /**
+   * The action is running: the main button is off and says so to screen readers. Only that one: Cancel, Esc and the backdrop still
+   * call `onClose`, so decide there whether to cancel the request or to keep `open`.
+   */
   readonly busy?: boolean | undefined;
 }
 

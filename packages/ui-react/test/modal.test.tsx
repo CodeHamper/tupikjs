@@ -21,6 +21,11 @@ function Page({ refuse = false, onClose, ...props }: Partial<ModalProps> & { ref
     </>
   );
 }
+/** A press and a release outside the box: ui.js closes the dialog, with no value. */
+const clickBackdrop = () => {
+  fireEvent.pointerDown(dialog(), { clientX: -5, clientY: -5 });
+  fireEvent.click(dialog(), { clientX: -5, clientY: -5 });
+};
 const press = (name: string) => fireEvent.click(screen.getByText(name));
 
 describe('Modal', () => {
@@ -67,6 +72,62 @@ describe('Modal', () => {
     expect(dialog().open).toBe(true);
   });
 
+  it('does not repeat the value of the last time on a close that has none', async () => {
+    const onClose = vi.fn();
+    render(<Page onClose={onClose} footer={<button data-close="delete">Delete</button>} />);
+    press('open');
+    press('Delete');
+    await later();
+    press('open');
+    clickBackdrop();
+    expect(dialog().open).toBe(false);
+    await later();
+    expect(onClose.mock.calls).toEqual([['delete'], ['']]);
+  });
+
+  it('does not repeat it either after the application refused the first close', async () => {
+    const onClose = vi.fn();
+    render(<Page refuse onClose={onClose} footer={<button data-close="later">Later</button>} />);
+    press('open');
+    press('Later');
+    await later();
+    clickBackdrop();
+    await later();
+    expect(onClose.mock.calls).toEqual([['later'], ['']]);
+  });
+
+  it('takes over a dialog that a data-open button opened first', async () => {
+    const onClose = vi.fn();
+    const at = (open: boolean) => <><button data-open="edit">outside</button><Modal id="edit" title="Edit" open={open} onClose={onClose}><button data-close="old">Old</button></Modal></>;
+    const view = render(at(false));
+    press('outside');
+    press('Old');
+    await later();
+    expect(onClose).not.toHaveBeenCalled(); // the prop never opened it
+    press('outside');
+    view.rerender(at(true));
+    expect(dialog().open).toBe(true);
+    clickBackdrop();
+    await later();
+    expect(onClose).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  it('closes only the dialog the button is in, and still calls the onClick of the application', async () => {
+    const outer = vi.fn();
+    const inner = vi.fn();
+    const onClick = vi.fn();
+    render(
+      <Modal open onClose={outer} onClick={onClick} aria-label="outer">
+        <Modal open onClose={inner} aria-label="inner"><button data-close="in">Done</button></Modal>
+      </Modal>,
+    );
+    press('Done');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await later();
+    expect(inner).toHaveBeenCalledExactlyOnceWith('in');
+    expect(outer).not.toHaveBeenCalled();
+  });
+
   it('is not fooled by the late close event of a dialog that opened again', async () => {
     const onClose = vi.fn();
     render(<Page onClose={onClose} />);
@@ -96,6 +157,22 @@ describe('Modal', () => {
     view.unmount();
     render(<Modal open onClose={() => undefined} aria-label="b" autofocus="[name=last]"><input name="last" aria-label="last" /></Modal>);
     expect(screen.getByLabelText('last').hasAttribute('data-autofocus')).toBe(true);
+  });
+
+  it('takes its mark out on closing, and leaves the one of the application', () => {
+    const fields = <><input id="a" /><input id="b" /><input id="own" data-autofocus="" /></>;
+    const at = (open: boolean, autofocus: string) => <Modal open={open} onClose={() => undefined} aria-label="x" autofocus={autofocus}>{fields}</Modal>;
+    const marked = () => [...document.querySelectorAll('[data-autofocus]')].map((field) => field.id);
+    const view = render(at(true, '#a'));
+    expect(marked()).toEqual(['a', 'own']);
+    view.rerender(at(false, '#a'));
+    expect(marked()).toEqual(['own']);
+    view.rerender(at(true, '#b'));
+    expect(marked()).toEqual(['b', 'own']);
+    view.rerender(at(false, '#b'));
+    view.rerender(at(true, '#own'));
+    view.rerender(at(false, '#own'));
+    expect(marked()).toEqual(['own']);
   });
 
   it('closes before it leaves the page, and the focus goes back', () => {

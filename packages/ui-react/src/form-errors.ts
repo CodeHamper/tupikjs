@@ -63,6 +63,9 @@ function fieldOf(issue: Readonly<Record<string, unknown>>): string {
  * Reads the errors of a refused request (400 or 422) from its JSON body, ready for `setErrors`. `errors` may be an object of
  * messages by field or a list of issues, `{ pointer | path | field | name, message }`. Answers `null` when the body has none,
  * so a failure of another kind is not taken for a valid form.
+ *
+ * Browser only: the module is `'use client'`, so a Server Action cannot call it. Return the body from the action and read it in
+ * the component.
  */
 export function formErrorsFrom(body: unknown): Record<string, string[]> | null {
   const errors = isRecord(body) ? body['errors'] : undefined;

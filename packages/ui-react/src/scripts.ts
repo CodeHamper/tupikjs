@@ -21,7 +21,7 @@ export interface TupikUiScripts {
 export interface TupikUiStatus {
   /** Every script that was asked for has run. Always `false` on the server and in the first render. */
   readonly ready: boolean;
-  /** Why a script did not load. The next component that asks for it tries again. */
+  /** Why a script that was asked for did not load; the base one first. The next component that asks for it tries again. */
   readonly error: Error | null;
 }
 
@@ -30,14 +30,15 @@ type Loads = Partial<Record<ScriptName, Promise<void>>>;
 interface Snapshot {
   readonly base: boolean;
   readonly data: boolean;
-  readonly error: Error | null;
+  /** One for each script: the success of one says nothing about the other. */
+  readonly errors: Readonly<Record<ScriptName, Error | null>>;
 }
 
 // On the global object, so two copies of this module (two bundles, a hot reload) still load each script once.
 const LOADS: unique symbol = Symbol.for('@tupik/ui-react.loads');
 const scope = globalThis as typeof globalThis & { [LOADS]?: Loads };
 
-const SERVER: Snapshot = { base: false, data: false, error: null };
+const SERVER: Snapshot = { base: false, data: false, errors: { base: null, data: null } };
 let snapshot = SERVER;
 const listeners = new Set<() => void>();
 
@@ -71,12 +72,12 @@ function ask(name: ScriptName): Promise<void> {
   const running = (loads[name] ??= present[name]() ? Promise.resolve() : load[name]().then(() => undefined));
   return running.then(
     () => {
-      if (!snapshot[name]) publish({ [name]: true, error: null });
+      if (!snapshot[name]) publish({ [name]: true, errors: { ...snapshot.errors, [name]: null } });
     },
     (reason: unknown) => {
       if (loads[name] === running) delete loads[name];
       const error = reason instanceof Error ? reason : new Error(String(reason));
-      publish({ error });
+      publish({ errors: { ...snapshot.errors, [name]: error } });
       throw error;
     },
   );
@@ -107,7 +108,10 @@ export function useTupikUiScripts({ base = true, data = false }: TupikUiScripts 
     if (base) ask('base').catch(ignore);
     if (data) ask('data').catch(ignore);
   }, [base, data]);
-  return { ready: (!base || state.base) && (!data || state.data), error: state.error };
+  return {
+    ready: (!base || state.base) && (!data || state.data),
+    error: (base ? state.errors.base : null) ?? (data ? state.errors.data : null),
+  };
 }
 
 /** `window.TupikUI`, or `null` until `@tupik/ui/js` is ready; the component renders again then. Loads the script if nobody did. */

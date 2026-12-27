@@ -1,8 +1,8 @@
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const runs = vi.hoisted(() => ({ base: 0, data: 0, fail: false }));
+const runs = vi.hoisted(() => ({ base: 0, data: 0, fail: false, failData: false }));
 const api = { setErrors: vi.fn(), clearErrors: vi.fn() };
 
 /** A page where nothing was loaded: new copies of the package and of the scripts, which count how often they run. */
@@ -11,7 +11,7 @@ async function freshPage() {
   Reflect.deleteProperty(window, 'TupikUI');
   Reflect.deleteProperty(document, 'tkData');
   Reflect.deleteProperty(globalThis, Symbol.for('@tupik/ui-react.loads'));
-  Object.assign(runs, { base: 0, data: 0, fail: false });
+  Object.assign(runs, { base: 0, data: 0, fail: false, failData: false });
   vi.doMock('@tupik/ui/js', () => {
     runs.base += 1;
     if (runs.fail) throw new Error('offline');
@@ -20,6 +20,7 @@ async function freshPage() {
   });
   vi.doMock('@tupik/ui/js/data', () => {
     runs.data += 1;
+    if (runs.failData) throw new Error('no table');
     Object.assign(document, { tkData: true });
     return {};
   });
@@ -93,6 +94,43 @@ describe('loading the scripts', () => {
     Object.assign(window, { TupikUI: api });
     const second = renderHook(() => ui.useTupikUiScripts());
     await waitFor(() => expect(second.result.current).toEqual({ ready: true, error: null }));
+  });
+
+  it('keeps the failure of the base script when the one of the table loads later', async () => {
+    runs.fail = true;
+    const { result } = renderHook(() => ui.useTupikUiScripts({ data: true }));
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));
+    await act(() => ui.loadTupikUiData());
+    const { error } = result.current;
+    expect(error).toBeInstanceOf(Error);
+    // The table has its script: this failure is not about it.
+    const onlyData = renderHook(() => ui.useTupikUiScripts({ base: false, data: true }));
+    expect(onlyData.result.current).toEqual({ ready: true, error: null });
+    // Whoever asks for the base script tries again, and only its success takes the error out.
+    Object.assign(window, { TupikUI: api });
+    await act(() => ui.loadTupikUi());
+    expect(result.current).toEqual({ ready: true, error: null });
+  });
+
+  it('tells about the failure of the table only to whoever asked for it', async () => {
+    runs.failData = true;
+    const base = renderHook(() => ui.useTupikUiScripts());
+    const both = renderHook(() => ui.useTupikUiScripts({ data: true }));
+    await waitFor(() => expect(both.result.current.error).toBeInstanceOf(Error));
+    await waitFor(() => expect(base.result.current).toEqual({ ready: true, error: null }));
+    expect(both.result.current.ready).toBe(false);
+  });
+
+  it('a modal closes with its buttons when the script failed', async () => {
+    runs.fail = true;
+    const onClose = vi.fn();
+    render(<ui.ConfirmDialog open title="Delete?" confirmLabel="Delete" onClose={onClose} onConfirm={() => undefined} />);
+    await act(() => ui.loadTupikUi().catch(() => undefined));
+    fireEvent.click(screen.getByText('Cancel'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(''));
+    await waitFor(() => expect(document.querySelector('dialog')?.open).toBe(true)); // `open` is still true
+    fireEvent.click(screen.getByLabelText('Close'));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
   });
 
   it('refuses a script that leaves no API behind', async () => {
