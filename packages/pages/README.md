@@ -888,7 +888,8 @@ The static build writes `robots.txt` in `dist/client`: one group per rule, in or
 `Sitemap: https://tupik.org/sitemap.xml`. Off by default; `robots: {}` allows every crawler.
 
 - `userAgent` is one crawler token, a list of them, or `*`. `allow` and `disallow` take a path or a list, each
-  starting with `/`; `*` and a final `$` are the wildcards of the format. A rule needs at least one path.
+  starting with `/`; `*` and a final `$` are the wildcards of the format. A rule needs at least one path. Other fields,
+  such as a `crawlDelay` in plain JavaScript, are ignored: they write no line and give no error.
 - A crawler obeys only the group that names it. A rule for one crawler does not add to the `*` rule: repeat in it the
   paths that crawler must also stay out of. The same crawler in two rules is refused.
 - The `Sitemap` line uses `robots.origin`, checked as `sitemap.origin` is and defaulting to it. Without an origin, or with
@@ -1650,6 +1651,9 @@ tupik-pages: broken internal links (`checkLinks`):
   string is dropped; `#` and `#top` always pass.
 - A link to a page rendered per request (no `prerender`) passes when it matches the route, and its fragment is not
   checked. A link to an app route that is not a page (an API route) is reported as missing.
+- The markup is read as a browser reads it: the text of `script`, `style`, `title` and `textarea`, comments and CDATA in a
+  drawing hold no links, a comment or quoted value that never ends takes the rest of the page, and the first of a
+  repeated attribute counts. Markup inside the `style`, `title` or `script` of an SVG is read as text too.
 - Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
   writes no page. Without the option each file is written as soon as it is rendered.
 
@@ -1686,7 +1690,7 @@ tupik-pages: seo: 1 error, 1 warning
 | `open-graph` | warning | If it has any `og:` tag: `og:title`, `og:description` and `og:image` are there, the image as an absolute URL. |
 | `json-ld` | error | Every JSON-LD block parses, is an object with `@context` (or a list of them), and no `@id` repeats inside a `@graph`. |
 | `links` | error | Every internal link has a target, by the rules of [`checkLinks`](#internal-links-checklinks). |
-| `placeholder` | warning | No "lorem ipsum" or `[object Object]` in the text (code samples aside) or in the title and descriptions, and none of these is just `TODO`, `TBD`, `FIXME`, `Untitled`, `undefined`, `null` or `NaN`. |
+| `placeholder` | warning | No `[object Object]` or dummy text ("lorem ipsum" as a whole line, or followed by "dolor") in the text (code samples aside) or in the title and descriptions, and none of these is just `TODO`, `TBD`, `FIXME`, `Untitled`, `undefined`, `null` or `NaN`. |
 
 - A page with `noindex` in its robots meta tag, and `404.html`, skip `description`, `canonical` and `open-graph`.
 - `rules` sets a rule to `'error'`, `'warning'` or `'off'`; `exclude` leaves a page out, and links to it still count.
