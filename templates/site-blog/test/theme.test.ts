@@ -8,12 +8,22 @@ interface Visit {
   readonly storageBlocked?: boolean;
 }
 
-/** The few browser globals the theme code touches, with `<html>` as the server sends it. */
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+const TOGGLE_SELECTOR = '[data-theme-toggle]';
+
+/**
+ * The few browser globals the theme code touches, with `<html>` as the server sends it. Each call replaces them, so run
+ * the code under test before the next visit. The fakes answer only the media query, selector and key a browser would.
+ */
 function visit({ saved, systemDark = false, storageBlocked = false }: Visit = {}) {
   const root = { dataset: { theme: THEME_ATTRS['data-theme'] } };
   const stored = new Map<string, string>(saved === undefined ? [] : [['tupik-theme', saved]]);
   const pressed = new Map<string, string>();
-  const button = { setAttribute: (name: string, value: string) => pressed.set(name, value) };
+  const button = {
+    setAttribute: (name: string, value: string) => pressed.set(name, value),
+    closest: (selector: string): unknown => (selector === TOGGLE_SELECTOR ? button : null),
+  };
+  const outside = { closest: (selector: string): unknown => (selector === TOGGLE_SELECTOR ? null : outside) };
   const page = new EventTarget();
   const system = Object.assign(new EventTarget(), { matches: systemDark });
   const blocked = () => {
@@ -22,9 +32,9 @@ function visit({ saved, systemDark = false, storageBlocked = false }: Visit = {}
   vi.stubGlobal('document', {
     documentElement: root,
     addEventListener: page.addEventListener.bind(page),
-    querySelectorAll: (selector: string) => (selector === '[data-theme-toggle]' ? [button] : []),
+    querySelectorAll: (selector: string) => (selector === TOGGLE_SELECTOR ? [button] : []),
   });
-  vi.stubGlobal('matchMedia', () => system);
+  vi.stubGlobal('matchMedia', (query: string) => (query === DARK_QUERY ? system : Object.assign(new EventTarget(), { matches: false })));
   vi.stubGlobal('localStorage', {
     getItem: storageBlocked ? blocked : (key: string) => stored.get(key) ?? null,
     setItem: storageBlocked ? blocked : (key: string, value: string) => stored.set(key, value),
@@ -40,7 +50,7 @@ function visit({ saved, systemDark = false, storageBlocked = false }: Visit = {}
     /** A click on the toggle button, or on something outside it. */
     click: (onToggle = true) => {
       const event = new Event('click');
-      Object.defineProperty(event, 'target', { value: { closest: () => (onToggle ? button : null) } });
+      Object.defineProperty(event, 'target', { value: onToggle ? button : outside });
       page.dispatchEvent(event);
     },
     setSystemDark: (matches: boolean) => {
@@ -73,7 +83,8 @@ describe('theme before the first paint', () => {
   });
 
   it('ignores an unknown value and blocked storage', () => {
-    for (const page of [visit({ saved: 'purple' }), visit({ storageBlocked: true })]) {
+    for (const options of [{ saved: 'purple' }, { storageBlocked: true }]) {
+      const page = visit(options);
       page.run(THEME_SCRIPT);
       expect(page.root.dataset.theme).toBe('auto');
     }
