@@ -122,6 +122,19 @@ describe('@tupik/ui CSS groups', () => {
   });
 });
 
+describe('@tupik/ui table on a phone', () => {
+  it('changes only the tables with data-responsive', () => {
+    // The blocks and the names from data-label: another .table may use data-label for something else.
+    const phone = rulesOf(ui.groups.data.css).map(([, rule]) => rule).filter((rule) => rule.startsWith('@media') && rule.includes('td[data-label]'));
+    expect(phone).toHaveLength(1);
+    const selectors = [...phone[0].slice(phone[0].indexOf('{') + 1).matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim());
+    expect(selectors).toContain('.table[data-responsive] td[data-label]::before');
+    expect(selectors.filter((selector) => !selector.startsWith('.table[data-responsive] '))).toEqual([]);
+    // And no rule outside the phone block writes the label of a cell.
+    expect(rulesOf(ui.css).filter(([, rule]) => rule !== phone[0] && /td\[data-label\]/.test(rule))).toEqual([]);
+  });
+});
+
 describe('@tupik/ui gzip budgets', () => {
   it('has a budget for every CSS entry and for every script, and no others', async () => {
     expect(Object.keys(budgets.css).sort()).toEqual([...Object.keys(CSS_GROUPS), 'full'].sort());
