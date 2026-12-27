@@ -1,3 +1,4 @@
+import { htmlTokens } from './html-scan.js';
 import { islandNameOf } from './island-name.js';
 import type { Prerender, PrerenderKey } from './page.js';
 
@@ -50,11 +51,17 @@ const NOT_FOUND_PROBE = '/__tupik_404__';
  */
 export type HtmlFiles = 'directory' | 'file';
 
+/** Whether the last segment has a dot with something after it. Read with `indexOf`: a regex is quadratic on a run of dots. */
+function hasExtension(path: string): boolean {
+  const dot = path.indexOf('.', path.lastIndexOf('/') + 1);
+  return dot !== -1 && dot < path.length - 1;
+}
+
 /** Canonicalizes a page path according to the trailing-slash policy. */
 export function canonicalPath(path: string, trailingSlash: 'always' | 'never' = 'never'): string {
   if (path === '/') return path;
   // A file keeps its name under both policies: /llms.txt and /og/home.png are not pages.
-  if (/\.[^/]+\/?$/.test(path)) return path;
+  if (hasExtension(path.endsWith('/') ? path.slice(0, -1) : path)) return path;
   if (trailingSlash === 'never') return path.endsWith('/') ? path.slice(0, -1) : path;
   return path.endsWith('/') ? path : path + '/';
 }
@@ -153,7 +160,7 @@ export function assertDistinctFiles(files: readonly BuildFilePage[]): void {
 
 /** A path with a file extension is written as a file at that path; anything else is an HTML page. */
 function isAssetPath(path: string): boolean {
-  return /\.[^/]+$/.test(path);
+  return hasExtension(path);
 }
 
 /**
@@ -324,17 +331,6 @@ interface LinkTarget {
   readonly ids: ReadonlySet<string> | undefined;
 }
 
-const ENTITIES: Readonly<Record<string, string>> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>' };
-
-/** The text of an attribute value: named entities an HTML serializer writes, and numeric ones. */
-export function decodeEntities(value: string): string {
-  return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (whole, decimal?: string, hex?: string, name?: string) => {
-    if (name !== undefined) return ENTITIES[name.toLowerCase()] ?? whole;
-    const code = decimal !== undefined ? Number.parseInt(decimal, 10) : Number.parseInt(hex ?? '', 16);
-    return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-  });
-}
-
 /** Percent-decoded when the text is well formed, as written otherwise. */
 function decodePercent(value: string): string {
   try {
@@ -344,24 +340,17 @@ function decodePercent(value: string): string {
   }
 }
 
-/** A comment, a whole `script` or `style` element (their text is not markup), or an opening tag with its attributes. */
-const MARKUP = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<([a-z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
-export const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-
 /** The `id` and `href` attributes of the tags of a document, read without building a tree. */
 function idsAndLinks(html: string): { readonly ids: Set<string>; readonly hrefs: string[] } {
   const ids = new Set<string>();
   const hrefs: string[] = [];
-  for (const [, raw, tag, attributes] of html.matchAll(MARKUP)) {
-    if (raw !== undefined || tag === undefined || attributes === undefined) continue;
-    for (const [, name, double, single, bare] of attributes.matchAll(ATTRIBUTE)) {
-      const value = double ?? single ?? bare;
-      if (name === undefined || value === undefined) continue;
-      const attribute = name.toLowerCase();
-      if (attribute === 'id') ids.add(decodeEntities(value));
-      // `<base href>` is not a link, it is the address the relative ones resolve against.
-      else if (attribute === 'href' && tag.toLowerCase() !== 'base') hrefs.push(decodeEntities(value).trim());
-    }
+  for (const token of htmlTokens(html)) {
+    if ((token.kind !== 'open' && token.kind !== 'raw') || token.name === 'script' || token.name === 'style') continue;
+    const id = token.attributes.get('id');
+    if (id !== undefined) ids.add(id);
+    const href = token.attributes.get('href');
+    // `<base href>` is not a link, it is the address the relative ones resolve against.
+    if (href !== undefined && token.name !== 'base') hrefs.push(href.trim());
   }
   return { ids, hrefs };
 }
@@ -378,6 +367,12 @@ function routeMatcher(pattern: string): RegExp {
     .map((part, index) => (index % 2 === 0 ? part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : part.startsWith('*') ? '.+' : '[^/]+'))
     .join('');
   return new RegExp(`^${source}$`);
+}
+
+function withoutEndSlashes(path: string): string {
+  let end = path.length;
+  while (path.charAt(end - 1) === '/') end -= 1;
+  return path.slice(0, end);
 }
 
 /** A link of a rendered page that has no target. */
@@ -409,7 +404,7 @@ export function checkLinks(pages: readonly StaticFile[], options: CheckLinksOpti
 
 /** The links `checkLinks` refuses, each pair once, sorted by page and then by link. */
 export function brokenLinks(pages: readonly StaticFile[], options: CheckLinksOptions = {}): BrokenLink[] {
-  const base = options.base !== undefined && options.base.startsWith('/') ? options.base.replace(/\/+$/, '') : '';
+  const base = options.base !== undefined && options.base.startsWith('/') ? withoutEndSlashes(options.base) : '';
   const routes = (options.routes ?? []).map(routeMatcher);
   const targets = new Map<string, LinkTarget>();
   const documents: { readonly path: string; readonly ids: ReadonlySet<string>; readonly hrefs: readonly string[] }[] = [];

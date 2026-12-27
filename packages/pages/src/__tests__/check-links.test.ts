@@ -5,7 +5,7 @@ import { h } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createPages, definePage } from '../index.js';
 import type { Page } from '../index.js';
-import { checkLinks, fileOf } from '../prerender.js';
+import { canonicalPath, checkLinks, fileOf } from '../prerender.js';
 import type { HtmlFiles, StaticFile } from '../prerender.js';
 import { clearPrerender } from '../prerender-registry.js';
 import { buildSite, failedOut } from './build-fixture.js';
@@ -118,6 +118,22 @@ describe('checkLinks', () => {
       '<a data-href="/data" title=">" href="/real">x</a>',
     ].join('');
     expect(message([html('/', body)])).toBe('tupik-pages: broken internal links (`checkLinks`):\n  / -> /real (no such page)');
+  });
+
+  it('keeps linear time on markup that is cut short, a long base and a long run of dots', () => {
+    const many = 200_000;
+    const started = process.cpuUsage();
+    for (const body of ['<!--'.repeat(many), '<a' + '!'.repeat(many), '<a' + '""'.repeat(many), '<a "'.repeat(many)]) {
+      expect(() => checkLinks([{ ...html('/', ''), body }], { base: '/' + '/'.repeat(many) + 'x' })).not.toThrow();
+    }
+    expect(canonicalPath('/' + '.'.repeat(many) + '/x/')).toBe('/' + '.'.repeat(many) + '/x');
+    const { user, system } = process.cpuUsage(started);
+    expect((user + system) / 1000).toBeLessThan(5_000);
+  });
+
+  it('tells a file from a page by the dot of its last segment', () => {
+    for (const path of ['/a.txt', '/a.txt/', '/.well', '/v1.2/a.b']) expect(canonicalPath(path, 'always')).toBe(path);
+    expect(['/v1.2/a', '/a.', '/a.b//'].map((path) => canonicalPath(path, 'always'))).toEqual(['/v1.2/a/', '/a./', '/a.b//']);
   });
 
   it('lists each pair once, sorted by page and then by link', () => {

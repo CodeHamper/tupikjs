@@ -11,3 +11,4 @@
   canonical, Open Graph, JSON-LD, internal links and placeholder text. `seo: { failOn: 'error' | 'warning' }` also fails the
   build, before any page is written; `rules` and `exclude` adjust it. `auditSeo(files, options)` runs it over any `StaticFile` list.
 - `jsonLdGraph(nodes)` builds one schema.org `@graph` for `PageHead.jsonLd` and refuses a missing or repeated `@id`.
+- `checkLinks` and `canonicalPath` take linear time on any input; what they accept is the same.
