@@ -4244,8 +4244,8 @@
           "on": "input[type=\"checkbox\"]",
           "styled": false,
           "description": {
-            "en": "The checkbox of a row, or, inside a `th`, the one that selects all.",
-            "pt": "A caixa de uma linha ou, dentro de um `th`, a que seleciona todas."
+            "en": "The checkbox of a row, or, inside the `thead`, the one that selects all.",
+            "pt": "A caixa de uma linha ou, dentro do `thead`, a que seleciona todas."
           }
         },
         {
