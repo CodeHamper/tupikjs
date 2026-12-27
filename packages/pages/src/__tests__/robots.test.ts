@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { AI_CRAWLERS, createPages, robotsFile } from '../index.js';
+import type { RobotsOptions, RobotsRule } from '../index.js';
+import { clearPrerender, collectBuildFiles } from '../prerender-registry.js';
+
+const ORIGIN = 'https://x.dev';
+const rules = (...list: RobotsRule[]): RobotsOptions => ({ rules: list });
+
+describe('robotsFile', () => {
+  it('allows every crawler and points at the sitemap by default', () => {
+    expect(robotsFile(ORIGIN)).toEqual({
+      path: '/robots.txt',
+      file: 'robots.txt',
+      body: 'User-agent: *\nAllow: /\n\nSitemap: https://x.dev/sitemap.xml\n',
+      contentType: 'text/plain; charset=utf-8',
+    });
+  });
+
+  it('writes no Sitemap line without an origin or with `sitemap: false`', () => {
+    expect(robotsFile().body).toBe('User-agent: *\nAllow: /\n');
+    expect(robotsFile(ORIGIN, { sitemap: false }).body).toBe('User-agent: *\nAllow: /\n');
+  });
+
+  it('writes one group per rule, in order, with every crawler and path of each', () => {
+    const file = robotsFile(ORIGIN, rules({ userAgent: '*', allow: '/admin/help', disallow: ['/admin/', '/*.pdf$'] }, { userAgent: ['BotA', 'BotB'], disallow: '/' }));
+    expect(file.body).toBe(
+      [
+        'User-agent: *',
+        'Allow: /admin/help',
+        'Disallow: /admin/',
+        'Disallow: /*.pdf$',
+        '',
+        'User-agent: BotA',
+        'User-agent: BotB',
+        'Disallow: /',
+        '',
+        'Sitemap: https://x.dev/sitemap.xml',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('checks the origin as the sitemap does, and normalizes it', () => {
+    expect(robotsFile('https://X.dev:443').body).toContain('Sitemap: https://x.dev/sitemap.xml');
+    for (const origin of ['http://x.dev', 'https://x.dev/', 'https://x.dev/docs', 'x.dev', 'https://x.dev\nDisallow: /']) {
+      expect(() => robotsFile(origin)).toThrow('pages: robots origin must be an https:// origin without a path');
+    }
+  });
+
+  it('refuses a Sitemap line without an origin', () => {
+    expect(() => robotsFile(undefined, { sitemap: true })).toThrow('pages: robots `sitemap` needs an origin');
+  });
+
+  it('refuses a crawler token that could write another line, or none at all', () => {
+    for (const userAgent of ['', 'Bot A', 'Bot\nDisallow: /', 'Bot#', 'Bo*']) {
+      expect(() => robotsFile(ORIGIN, rules({ userAgent, allow: '/' }))).toThrow('pages: robots userAgent');
+    }
+    expect(() => robotsFile(ORIGIN, rules({ userAgent: [], allow: '/' }))).toThrow('pages: every robots rule needs a `userAgent`');
+  });
+
+  it('refuses a path that is not one', () => {
+    for (const path of ['', 'admin', 'https://x.dev/a', '/a b', '/a#b', '/a\nAllow: /']) {
+      expect(() => robotsFile(ORIGIN, rules({ userAgent: '*', disallow: path }))).toThrow('pages: robots disallow');
+      expect(() => robotsFile(ORIGIN, rules({ userAgent: '*', allow: [path] }))).toThrow('pages: robots allow');
+    }
+  });
+
+  it('refuses a rule without paths and a crawler listed twice, in any case', () => {
+    expect(() => robotsFile(ORIGIN, rules({ userAgent: 'BotA' }))).toThrow('pages: the robots rule of "BotA" needs `allow` or `disallow`');
+    expect(() => robotsFile(ORIGIN, rules({ userAgent: 'BotA', allow: '/' }, { userAgent: 'bota', disallow: '/' }))).toThrow('pages: robots userAgent "bota" is listed twice');
+  });
+
+  it('takes the lists of AI crawlers in a rule, and names none of them on its own', () => {
+    const all = [...AI_CRAWLERS.training, ...AI_CRAWLERS.search];
+    expect(new Set(all).size).toBe(all.length);
+    const body = String(robotsFile(ORIGIN, rules({ userAgent: AI_CRAWLERS.training, disallow: '/' }, { userAgent: AI_CRAWLERS.search, allow: '/' })).body);
+    for (const agent of all) {
+      expect(body).toContain(`User-agent: ${agent}\n`);
+      expect(robotsFile(ORIGIN).body).not.toContain(agent);
+    }
+  });
+});
+
+describe('createPages({ robots })', () => {
+  afterEach(() => clearPrerender());
+  const built = () => collectBuildFiles([]).find((file) => file.file === 'robots.txt')?.body;
+
+  it('writes no file without the option', () => {
+    createPages({ pages: {}, sitemap: { origin: ORIGIN } });
+    expect(built()).toBeUndefined();
+  });
+
+  it('takes the origin of the sitemap, or its own', () => {
+    createPages({ pages: {}, sitemap: { origin: ORIGIN }, robots: {} });
+    expect(built()).toBe('User-agent: *\nAllow: /\n\nSitemap: https://x.dev/sitemap.xml\n');
+    clearPrerender();
+    createPages({ pages: {}, sitemap: { origin: ORIGIN }, robots: { origin: 'https://y.dev' } });
+    expect(built()).toContain('Sitemap: https://y.dev/sitemap.xml');
+  });
+
+  it('works without any origin, and then has no Sitemap line', () => {
+    createPages({ pages: {}, robots: { rules: [{ userAgent: '*', disallow: '/' }] } });
+    expect(built()).toBe('User-agent: *\nDisallow: /\n');
+  });
+
+  it('refuses an invalid rule at startup', () => {
+    expect(() => createPages({ pages: {}, robots: { rules: [{ userAgent: '*', disallow: 'admin' }] } })).toThrow('pages: robots disallow "admin"');
+  });
+});
