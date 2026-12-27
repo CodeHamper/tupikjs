@@ -267,7 +267,9 @@ Required status checks (job names of `.github/workflows/ci.yml`, as GitHub shows
 - `contract`
 - `examples (Node 22)`
 - `examples (Node 24)`
-- `changeset` (runs on pull requests only, which is where branch protection evaluates it)
+
+Not required: `changeset`, which fails on a pull request that changes `packages/**` without a changeset. A red one does not
+block the merge, so look at it before merging. It runs on pull requests only, which is where branch protection evaluates it.
 
 Not required yet: `postgres (15)` and `postgres (19)`, which run `@tupik/postgres` on real servers,
 `redis (6.2)` and `redis (8)`, which do the same for `@tupik/redis`, `mobile-template`, which
