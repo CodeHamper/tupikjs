@@ -1,5 +1,9 @@
 # create-tupik
 
+## 1.22.3
+
+No changes in this release.
+
 ## 1.22.2
 
 ### Patch Changes

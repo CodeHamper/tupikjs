@@ -1,5 +1,11 @@
 # @tupik/schema
 
+## 1.22.3
+
+### Patch Changes
+
+- @tupik/core@1.22.3
+
 ## 1.22.2
 
 ### Patch Changes
