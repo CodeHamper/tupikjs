@@ -22,6 +22,20 @@ describe('workflows', () => {
     it(`${name} gives the token read access by default`, () => assert.equal(defaultPermissions(text), 'contents: read'));
   }
 
+  it('gives write access to security events only to the workflows that upload SARIF', () => {
+    const writers = workflows.filter(([, text]) => /security-events: write/.test(text)).map(([name]) => name);
+    assert.deepEqual(writers.sort(), ['codeql.yml', 'scorecard.yml']);
+  });
+
+  it('codeql.yml gates the SARIF file before uploading it, and nothing lets a failed gate pass', () => {
+    const text = workflows.find(([name]) => name === 'codeql.yml')[1];
+    const order = ['codeql-action/init@', 'codeql-action/analyze@', 'run: node scripts/check-sarif.mjs', 'codeql-action/upload-sarif@'].map((step) => text.indexOf(step));
+    assert.ok(order.every((position, i) => position > (order[i - 1] ?? 0)), `steps missing or out of order: ${order}`);
+    assert.match(text, /^ +upload: never$/m);
+    assert.doesNotMatch(text, /continue-on-error|check-sarif\.mjs.*(?:\|\||--min-level)/);
+    assert.equal(new Set(text.match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
+  });
+
   it('refuses a tag, a branch, a short commit and a missing version', () => {
     const lines = ['- uses: a/b@v7', '- uses: a/b@main', '- uses: a/b@3d3c42e # v7.0.1', `- uses: a/b@${'a'.repeat(40)}`, `  uses: a/b/c@${'a'.repeat(40)} # v1.2.3`];
     assert.deepEqual(unpinned(lines.join('\n')), lines.slice(0, 4));
