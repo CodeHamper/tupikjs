@@ -85,8 +85,9 @@ export interface AdapterContractOptions<TAdapter> {
    */
   elapse?(ms: number): Awaitable<void>;
   /**
-   * TTL of the expiry cases in ms, an even integer >= 2 (a case waits half of it). Default 1000; lower it when
-   * `elapse` really waits. A case waits `1.5 * ttlMs` at most.
+   * TTL of the expiry cases in ms, an even integer >= 2 (a case waits half of it). Default 1000. When `elapse` really
+   * waits, half of it is the slack for a slow machine: a longer delay before an entry is read finds it expired, so use
+   * a few seconds and run the cases concurrently. One wait is `1.5 * ttlMs` at most, the waits of a case `2.75 * ttlMs`.
    */
   ttlMs?: number;
 }
@@ -112,6 +113,11 @@ export interface RateLimitStoreContractOptions extends AdapterContractOptions<Ra
   atomic?: boolean;
 }
 
+/**
+ * Times `ttlMs`: the TTL of the entries whose expiry a case does not look at, so that a slow run cannot expire them.
+ * Where a case does look, an entry that must be live is read at least `ttlMs / 2` before its expiry.
+ */
+const LONG_TTLS = 50;
 const CONCURRENT_CALLS = 8;
 /** How many times a case repeats a race between two different writes. */
 const RACE_ROUNDS = 8;
@@ -240,12 +246,12 @@ export function storageContract(options: AdapterContractOptions<StorageAdapter>)
       await storage.set('renewed', VALUE, { ttlMs });
       await storage.set('kept', VALUE, { ttlMs });
       await elapse(half);
-      await storage.set('renewed', OTHER, { ttlMs });
+      await storage.set('renewed', OTHER, { ttlMs: 2 * ttlMs });
       await storage.set('kept', OTHER);
       await elapse(half + half / 2);
-      // 1.25 TTL after the first write, 0.75 TTL after the second.
+      // 1.25 TTL after the first write, 0.75 TTL after the second, which has twice the TTL.
       expectValue('get of a key written again with ttlMs', await storage.get('renewed'), OTHER);
-      await elapse(ttlMs);
+      await elapse(ttlMs + half);
       expectValue('get of a key written again without ttlMs', await storage.get('kept'), OTHER);
       expectValue('get once the new TTL passed', await storage.get('renewed'), undefined);
     }),
@@ -290,35 +296,36 @@ async function expectOneWinner(method: string, answers: readonly unknown[], stor
 export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContractCase[] {
   const { test, ttlMs } = harness('ttlStoreContract', options);
   const half = ttlMs / 2;
+  const LONG = LONG_TTLS * ttlMs;
   const cases = [
     test('a missing key reads as undefined', async (store) => {
       expectValue('get of a key never written', await store.get('missing'), undefined);
     }),
     test('set then get returns the value', async (store) => {
-      await store.set('k', VALUE, ttlMs);
+      await store.set('k', VALUE, LONG);
       expectValue('get after set', await store.get('k'), VALUE);
     }),
     test('keys do not affect each other', async (store) => {
-      await store.set('a', 1, ttlMs);
-      await store.set('b', 2, ttlMs);
-      expectValue("add('a:b') next to 'a' and 'b'", await store.add('a:b', 3, ttlMs), true);
+      await store.set('a', 1, LONG);
+      await store.set('b', 2, LONG);
+      expectValue("add('a:b') next to 'a' and 'b'", await store.add('a:b', 3, LONG), true);
       await store.delete('a');
       expectValue("get('b') after delete('a')", await store.get('b'), 2);
       expectValue("get('a:b') after delete('a')", await store.get('a:b'), 3);
     }),
     test('add on an absent key stores the value and answers true', async (store) => {
-      expectValue('add of a new key', await store.add('k', VALUE, ttlMs), true);
+      expectValue('add of a new key', await store.add('k', VALUE, LONG), true);
       expectValue('get after add', await store.get('k'), VALUE);
     }),
     test('add on a live key answers false and keeps the stored value', async (store, elapse) => {
       await store.add('k', VALUE, ttlMs);
       expectValue('a second add', await store.add('k', OTHER, ttlMs), false);
       expectValue('get after the refused add', await store.get('k'), VALUE);
-      await store.set('s', VALUE, ttlMs);
-      expectValue('add over a key written by set', await store.add('s', OTHER, ttlMs), false);
-      // A refused add must not extend the life of the stored value either.
+      await store.set('s', VALUE, LONG);
+      expectValue('add over a key written by set', await store.add('s', OTHER, LONG), false);
+      // A refused add must not extend the life of the stored value either, by its own TTL or by the first one.
       await elapse(half);
-      await store.add('k', OTHER, ttlMs);
+      expectValue('add at half the TTL', await store.add('k', OTHER, LONG), false);
       await elapse(half + half / 2);
       expectValue('get after the first TTL, with a refused add in between', await store.get('k'), undefined);
     }),
@@ -337,26 +344,26 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
     test('add on an expired key stores the new value and answers true', async (store, elapse) => {
       await store.add('k', VALUE, ttlMs);
       await elapse(ttlMs + half);
-      expectValue('add after the TTL', await store.add('k', OTHER, ttlMs), true);
+      expectValue('add after the TTL', await store.add('k', OTHER, LONG), true);
       expectValue('get after that add', await store.get('k'), OTHER);
     }),
     test('set replaces the value and starts a new TTL', async (store, elapse) => {
       await store.set('k', VALUE, ttlMs);
       await elapse(half);
-      await store.set('k', OTHER, ttlMs);
+      await store.set('k', OTHER, 2 * ttlMs);
       expectValue('get after a second set', await store.get('k'), OTHER);
       await elapse(half + half / 2);
-      // 1.25 TTL after the first write, 0.75 TTL after the second.
+      // 1.25 TTL after the first write, 0.75 TTL after the second, which has twice the TTL.
       expectValue('get within the new TTL', await store.get('k'), OTHER);
-      await elapse(ttlMs);
+      await elapse(ttlMs + half);
       expectValue('get once the new TTL passed', await store.get('k'), undefined);
     }),
     test('delete removes the value, and a missing key is not an error', async (store) => {
       await store.delete('missing');
-      await store.set('k', VALUE, ttlMs);
+      await store.set('k', VALUE, LONG);
       await store.delete('k');
       expectValue('get after delete', await store.get('k'), undefined);
-      expectValue('add after delete', await store.add('k', OTHER, ttlMs), true);
+      expectValue('add after delete', await store.add('k', OTHER, LONG), true);
     }),
     test('setIf, when the store has it, writes only over a live value equal to the expected one', async (store, elapse) => {
       if (store.setIf === undefined) return;
@@ -366,43 +373,43 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
       expectValue('setIf with another expected value', await store.setIf('k', OTHER, 1, ttlMs), false);
       expectValue('get after a refused setIf', await store.get('k'), VALUE);
       await elapse(half);
-      expectValue('setIf with the stored value', await store.setIf('k', VALUE, OTHER, ttlMs), true);
+      expectValue('setIf with the stored value', await store.setIf('k', VALUE, OTHER, 2 * ttlMs), true);
       await elapse(half + half / 2);
-      // 1.25 TTL after add, 0.75 TTL after setIf.
+      // 1.25 TTL after add, 0.75 TTL after setIf, which has twice the TTL.
       expectValue('get within the TTL of setIf', await store.get('k'), OTHER);
-      await elapse(ttlMs);
+      await elapse(ttlMs + half);
       expectValue('setIf on an expired key', await store.setIf('k', OTHER, VALUE, ttlMs), false);
       expectValue('get after a setIf on an expired key', await store.get('k'), undefined);
     }),
     test('deleteIf, when the store has it, deletes only a live value equal to the expected one', async (store) => {
       if (store.deleteIf === undefined) return;
       expectValue('deleteIf on an absent key', await store.deleteIf('k', VALUE), false);
-      await store.add('k', VALUE, ttlMs);
+      await store.add('k', VALUE, LONG);
       expectValue('deleteIf with another expected value', await store.deleteIf('k', OTHER), false);
       expectValue('get after a refused deleteIf', await store.get('k'), VALUE);
       expectValue('deleteIf with the stored value', await store.deleteIf('k', VALUE), true);
       expectValue('get after deleteIf', await store.get('k'), undefined);
     }),
     test('text comes back unchanged, NUL and quotes included', async (store) => {
-      await store.add('k', TEXT, ttlMs);
+      await store.add('k', TEXT, LONG);
       expectValue('get of the text', await store.get('k'), TEXT);
-      if (store.setIf !== undefined) expectValue('setIf over the text', await store.setIf('k', TEXT, VALUE, ttlMs), true);
+      if (store.setIf !== undefined) expectValue('setIf over the text', await store.setIf('k', TEXT, VALUE, LONG), true);
     }),
     test('keys are compared exactly', async (store) => {
-      for (const [index, key] of KEYS.entries()) expectValue(`add(${show(key)})`, await store.add(key, index, ttlMs), true);
+      for (const [index, key] of KEYS.entries()) expectValue(`add(${show(key)})`, await store.add(key, index, LONG), true);
       for (const [index, key] of KEYS.entries()) expectValue(`get(${show(key)})`, await store.get(key), index);
     }),
     test('setIf, when the store has it, is atomic: of several concurrent calls, exactly one answers true', async (store) => {
       if (store.setIf === undefined) return;
-      await store.add('k', VALUE, ttlMs);
-      const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.setIf?.('k', VALUE, index, ttlMs)));
+      await store.add('k', VALUE, LONG);
+      const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.setIf?.('k', VALUE, index, LONG)));
       await expectOneWinner('setIf', answers, store);
     }),
     test('setIf and deleteIf, when the store has them, never both succeed over one value', async (store) => {
       if (store.setIf === undefined || store.deleteIf === undefined) return;
       for (let round = 0; round < RACE_ROUNDS; round += 1) {
-        await store.set('k', VALUE, ttlMs);
-        const [wrote, deleted] = await Promise.all([store.setIf('k', VALUE, OTHER, ttlMs), store.deleteIf('k', VALUE)]);
+        await store.set('k', VALUE, LONG);
+        const [wrote, deleted] = await Promise.all([store.setIf('k', VALUE, OTHER, LONG), store.deleteIf('k', VALUE)]);
         expectValue('whether exactly one of setIf and deleteIf answered true', wrote !== deleted, true);
         expectValue('get after the race', await store.get('k'), wrote ? OTHER : undefined);
       }
@@ -411,13 +418,13 @@ export function ttlStoreContract(options: TtlStoreContractOptions): AdapterContr
   if (options.atomicAdd !== false) {
     cases.push(
       test('add is atomic: of several concurrent calls for one key, exactly one answers true', async (store) => {
-        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, ttlMs)));
+        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, LONG)));
         await expectOneWinner('add', answers, store);
       }),
       test('add is atomic on an expired key: exactly one concurrent call takes it over', async (store, elapse) => {
         await store.add('k', VALUE, ttlMs);
         await elapse(ttlMs + half);
-        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, ttlMs)));
+        const answers = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async (_, index) => store.add('k', index, LONG)));
         await expectOneWinner('add', answers, store);
       }),
     );
@@ -443,7 +450,7 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
     absoluteExpiresAt: at + 100 * ttlMs,
   });
   /** Long enough for the cases that do not look at the expiry. */
-  const LONG = 50 * ttlMs;
+  const LONG = LONG_TTLS * ttlMs;
   const cases = [
     test('a missing key reads as undefined, and deleting it is not an error', async (store) => {
       expectValue('get of a key never written', await store.get('missing'), undefined);
@@ -652,7 +659,7 @@ export function sessionStoreContract(options: SessionStoreContractOptions): Adap
 export function rateLimitStoreContract(options: RateLimitStoreContractOptions): AdapterContractCase[] {
   const { test, ttlMs: windowMs } = harness('rateLimitStoreContract', options);
   const half = windowMs / 2;
-  const LONG = 50 * windowMs;
+  const LONG = LONG_TTLS * windowMs;
   /** Concurrent hits must be told apart: together they count every number from 1 to their total. */
   const expectEveryCount = async (store: RateLimitStoreAdapter): Promise<void> => {
     const entries = await Promise.all(Array.from({ length: CONCURRENT_CALLS }, async () => store.increment('k', LONG)));

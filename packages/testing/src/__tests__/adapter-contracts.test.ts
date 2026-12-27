@@ -64,6 +64,15 @@ async function failing(cases: readonly AdapterContractCase[]): Promise<string[]>
   return failed;
 }
 
+/**
+ * The options for an adapter on a clock of its own, on a slow machine: each wait takes almost half a TTL longer than
+ * asked, the most the cases allow.
+ */
+function slowMachine<T>(create: (now: () => number) => T): { create: () => T; elapse: (ms: number) => void; ttlMs: number } {
+  let clock = 5_000;
+  return { create: () => create(() => clock), elapse: (ms) => void (clock += ms + 499), ttlMs: 1000 };
+}
+
 describe('storageContract', () => {
   it('passes for a correct storage, with unique case names', async () => {
     const cases = storageContract({ create: memoryStorage });
@@ -146,6 +155,11 @@ describe('storageContract', () => {
 
   it.each(faults)('catches a storage that %s', async (_label, create, expected) => {
     expect(await failing(storageContract({ create }))).toContain(expected);
+    expect(await failing(storageContract(slowMachine(create)))).toContain(expected);
+  });
+
+  it('passes for a correct storage when every wait takes almost half a TTL longer', async () => {
+    expect(await failing(storageContract(slowMachine(memoryStorage)))).toEqual([]);
   });
 
   it('uses elapse and ttlMs for an adapter on its own clock', async () => {
@@ -238,6 +252,22 @@ describe('ttlStoreContract', () => {
       'set replaces the value and starts a new TTL',
     ],
     [
+      'expires entries early',
+      (now) => {
+        const base = memoryTtlStore(now);
+        return { ...base, add: (key, value, ttlMs) => base.add(key, value, 0.4 * ttlMs), set: (key, value, ttlMs) => base.set(key, value, 0.4 * ttlMs) };
+      },
+      'a value is live before its TTL has passed',
+    ],
+    [
+      'lets a refused add extend the life of the stored value',
+      (now) => {
+        const base = memoryTtlStore(now);
+        return { ...base, add: async (key, value, ttlMs) => (await base.add(key, value, ttlMs)) || (await base.set(key, await base.get(key), ttlMs), false) };
+      },
+      'add on a live key answers false and keeps the stored value',
+    ],
+    [
       'does not delete',
       (now) => ({ ...memoryTtlStore(now), delete: () => undefined }),
       'delete removes the value, and a missing key is not an error',
@@ -263,6 +293,11 @@ describe('ttlStoreContract', () => {
 
   it.each(faults)('catches a store that %s', async (_label, create, expected) => {
     expect(await failing(ttlStoreContract({ create }))).toContain(expected);
+    expect(await failing(ttlStoreContract(slowMachine(create)))).toContain(expected);
+  });
+
+  it('passes for a correct store when every wait takes almost half a TTL longer', async () => {
+    expect(await failing(ttlStoreContract(slowMachine((now) => new MemoryTtlStore({ now }))))).toEqual([]);
   });
 
   const VALUE_IGNORING: ReadonlyArray<[string, Partial<TtlStoreAdapter>, string]> = [
