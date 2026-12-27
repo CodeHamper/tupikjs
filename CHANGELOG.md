@@ -10,14 +10,14 @@ Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
 | --- | --- | --- | --- |
-| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.22.1 | `packages/<name>/CHANGELOG.md` |
+| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.22.2 | `packages/<name>/CHANGELOG.md` |
 | UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.7.2 | `packages/ui*/CHANGELOG.md` |
 | Pages, 0.x | `@tupik/pages` | 0.12.1 | `packages/pages/CHANGELOG.md` |
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.2 | `packages/ui-native/CHANGELOG.md` |
 | Postgres, 0.x | `@tupik/postgres` | 0.3.0 | `packages/postgres/CHANGELOG.md` |
 | Redis, 0.x | `@tupik/redis` | 0.2.0 | `packages/redis/CHANGELOG.md` |
-| Mobile, 0.x | `@tupik/mobile` | 0.2.0 | `packages/mobile/CHANGELOG.md` |
-| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.0 | `packages/mobile-updates/CHANGELOG.md` |
+| Mobile, 0.x | `@tupik/mobile` | 0.2.1 | `packages/mobile/CHANGELOG.md` |
+| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.1 | `packages/mobile-updates/CHANGELOG.md` |
 
 The sections below list the release trains of the core line. A train is the set of versions bumped by one
 "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
