@@ -238,6 +238,30 @@ describe('pages starter sources', () => {
     expect(Object.values(files).join('\n')).not.toContain('<kbd>/</kbd>');
   });
 
+  it.each(PAGES_THEMES)('%s: one theme key, the system preference by default and a single toggle handler', (theme) => {
+    const files = renderPages(theme, 'demo');
+    const source = files['src/theme.ts'] ?? '';
+    expect(source).toContain("THEME_KEY = 'tupik-theme'");
+    expect(source).toContain("'data-theme': 'auto'");
+    expect(files['test/theme.test.ts']).toContain('THEME_SCRIPT');
+    const site = files['src/site.ts'] ?? '';
+    expect(site).toContain('htmlAttrs: THEME_ATTRS');
+    expect(site).toContain('{ inline: THEME_SCRIPT }');
+    // `@tupik/ui/js` switches the theme on `[data-theme-toggle]` too: with both, one click would switch it twice.
+    expect(site.includes('{ inline: THEME_TOGGLE_SCRIPT }')).toBe(!files['src/client.ts']?.includes("'@tupik/ui/js'"));
+    // Only src/theme.ts touches the choice (docs also saves its page feedback, under a key per page).
+    for (const [path, text] of Object.entries(files)) {
+      if (path.startsWith('src/') && path !== 'src/theme.ts') expect(text, path).not.toMatch(/localStorage\.\w+\((?!storageKey\()|dataset\.theme|setAttribute\('data-theme'/);
+    }
+  });
+
+  it('uses the theme key of @tupik/ui', async () => {
+    const ui = await readFile(new URL('../../../ui/src/ui.js', import.meta.url), 'utf8');
+    const key = /const KEY = '([^']+)'/.exec(ui)?.[1];
+    expect(key).toBeDefined();
+    expect(renderPages('landing', 'demo')['src/theme.ts']).toContain(`THEME_KEY = '${key}'`);
+  });
+
   it('puts the project name in the brand', () => {
     expect(renderPages('landing', 'my-cool-site')['src/config.ts']).toContain('name: "My Cool Site"');
   });
