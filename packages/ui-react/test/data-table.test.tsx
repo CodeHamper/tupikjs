@@ -159,6 +159,85 @@ describe('local table', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('name 1'));
   });
 
+  describe('with the focus in a field of a paged and sorted table', () => {
+    const N = (id: number, amount: number): Invoice => ({ id, customer: `c${id}`, amount, due: '2026-01-01' });
+    const paged = [N(1, 30), N(2, 10), N(3, 20), N(4, 40)];
+    const heard = vi.fn();
+    const cell = (row: Invoice) => <input aria-label={`name ${row.id}`} defaultValue={row.customer} onFocus={() => heard('focus')} onBlur={() => heard('blur')} />;
+    const Paged = (props: { rows: readonly Invoice[] }) => <Local pageSize={2} columns={[{ key: 'customer', header: 'Customer', cell }, { key: 'amount', header: 'Amount', sortable: true }]} {...props} />;
+    /** Sorted by amount, with the focus in the field of row 2. A browser refuses the focus in a hidden row, and jsdom does not. */
+    const start = () => {
+      heard.mockClear();
+      const native = HTMLElement.prototype.focus;
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
+        if (!this.closest('[hidden]')) native.call(this, options);
+      });
+      const view = render(<Paged rows={paged} />);
+      sortBy('Amount');
+      expect(order()).toBe('23');
+      const field = screen.getByLabelText('name 2');
+      act(() => field.focus());
+      expect(heard.mock.calls).toEqual([['focus']]);
+      focus.mockClear();
+      return { view, field, focus };
+    };
+
+    it.each([
+      ['new rows come first', [N(5, 99), ...paged]],
+      ['React moves the row', [...paged].reverse()],
+    ])('keeps it when only the place in `rows` crosses the end of the page: %s', (_, next) => {
+      const { view, field, focus } = start();
+      view.rerender(<Paged rows={next} />);
+      expect(order()).toBe('23');
+      expect(document.activeElement).toBe(field);
+      expect(heard.mock.calls).toEqual([['focus']]);
+      expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }]); // the page does not jump to the field
+      act(() => field.blur());
+      expect(heard.mock.calls).toEqual([['focus'], ['blur']]);
+    });
+
+    it.each([
+      ['so does its place in `rows`', [N(5, 1), N(6, 2), ...paged]],
+      ['its place in `rows` is still in the page', [...paged, N(5, 1), N(6, 2)]],
+    ])('tells the application once that the field lost it when the row leaves the page: %s', (_, next) => {
+      const { view, field } = start();
+      const native = vi.fn();
+      field.addEventListener('blur', native);
+      view.rerender(<Paged rows={next} />);
+      expect(order()).toBe('56');
+      expect(field.closest('tr')?.hidden).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+      expect(heard.mock.calls).toEqual([['focus'], ['blur']]);
+      expect(native).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('keeps the caret of a contenteditable cell', () => {
+    const cell = (row: Invoice) => <div contentEditable suppressContentEditableWarning tabIndex={0} aria-label={`note ${row.id}`}>hello</div>;
+    const own: LocalTableProps<Invoice>['columns'] = [{ key: 'note', header: 'Note', cell }, { key: 'amount', header: 'Amount', sortable: true }];
+    const view = render(<Local columns={own} />);
+    sortBy('Amount');
+    const note = screen.getByLabelText('note 1');
+    act(() => note.focus());
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(note.firstChild!, 4, note.firstChild!, 2);
+    view.rerender(<Local columns={own} rows={[{ ...A, id: 5 }, ...rows]} />);
+    expect(document.activeElement).toBe(note);
+    expect([selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset]).toEqual([note.firstChild, 4, note.firstChild, 2]);
+  });
+
+  it('leaves the announcement of another table when its own rows change', () => {
+    const Two = (props: { second: readonly Invoice[] }) => <><Local /><Local id="second" caption="Second" rows={props.second} /></>;
+    const view = render(<Two second={rows} />);
+    const sortIn = (name: string, column: string) => fireEvent.click(within(screen.getByRole('table', { name })).getByRole('button', { name: column }));
+    sortIn('Second', 'Amount');
+    const later = Date.now() + 120_000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    sortIn('Invoices', 'Customer');
+    view.rerender(<Two second={[...rows].reverse()} />);
+    expect(document.querySelector('.table-live')?.textContent).toBe('Sort by Customer: ascending');
+  });
+
   it('goes back to the order of the rows when the sorted column leaves', () => {
     const view = render(<Local />);
     sortBy('Amount');

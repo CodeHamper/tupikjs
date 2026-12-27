@@ -1,4 +1,4 @@
-import { useId, useReducer, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
+import { useId, useReducer, useRef, useState, type ComponentProps, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from 'react';
 import type { PageDetail, SelectionDetail, SortDetail } from './events.js';
 import { classes, useBrowserLayoutEffect, useLatest } from './internal.js';
 import { useTupikUiScripts } from './scripts.js';
@@ -147,22 +147,35 @@ function onlyRemoved<Row>(rows: readonly Row[], before: readonly Row[]): boolean
 
 const FOCUS_EVENTS = ['focus', 'focusin', 'blur', 'focusout'] as const;
 
-/** A row that moves loses the focus it has inside. Gives it back, and the application does not hear that it left. */
+/**
+ * A row that moves loses the focus it has inside. Gives it back, with the caret, and the application does not hear that it left.
+ * `move` also has to leave each row shown or hidden as it will stay: a hidden row refuses the focus. When the focus cannot go back,
+ * the field did lose it, and the application hears so.
+ */
 function keepFocus(body: HTMLElement, move: () => void): void {
   const focused = document.activeElement as HTMLElement | null;
   if (!body.contains(focused)) return move();
+  const caret = document.getSelection();
+  const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = caret ?? {};
   const hush = (event: Event): void => event.stopImmediatePropagation();
   for (const name of FOCUS_EVENTS) window.addEventListener(name, hush, true);
   try {
     move();
     focused?.focus({ preventScroll: true });
+    // An input keeps its own caret. In a `contenteditable` it is the selection of the page, which the move took away.
+    if (anchorNode && focusNode && focused?.contains(anchorNode) && focused.contains(focusNode)) caret?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
   } finally {
     for (const name of FOCUS_EVENTS) window.removeEventListener(name, hush, true);
   }
+  if (document.activeElement === focused) return;
+  focused?.dispatchEvent(new FocusEvent('blur'));
+  focused?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
 }
 
 /** How long, in ms, new rows keep what was announced: enough for the ones the sort itself brings. */
 const ANNOUNCED = 1000;
+/** When the person last sorted a table. One for the page, like the region of the announcements: the tables share it. */
+let sortedAt = -Infinity;
 
 const setAttribute = (element: Element, name: string, value: string | null): void => {
   if (element.getAttribute(name) === value) return;
@@ -171,12 +184,22 @@ const setAttribute = (element: Element, name: string, value: string | null): voi
 };
 
 /**
+ * A row that React shows or hides only when it creates it; from then on `cut` does. React would go by the order of `rows`, and hide for
+ * a moment a row that stays on the screen of a sorted table: enough to lose the focus.
+ */
+function Line(props: ComponentProps<'tr'>): ReactElement {
+  const [first] = useState(props.hidden);
+  return <tr {...props} hidden={first} />;
+}
+
+/**
  * A typed `table[data-tk-table]`. It writes the markup and `@tupik/ui/js/data` does the rest: sorts the rows of a local table,
  * keeps the selection, the header box, the bar and the announcements. The state goes up through `onSort`, `onSelectionChange` and
  * `onPage`. With `remote` nothing is sorted or cut here: the application answers the events with new `rows`.
  *
  * New `rows` in a sorted local table are sorted again through a click of the component on the header button. That click bubbles
- * like any other: an `onClick` on an element around the table hears it.
+ * like any other: an `onClick` on an element around the table hears it. A field with the focus in a cell keeps it, and gets a `blur`
+ * if its row goes to another page.
  */
 export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
   const { columns, rows, rowKey, caption, className, density, stickyHeader, stickyColumn, responsive, wrapClassName, empty, busy, bulkActions, footer, labels = {} } = props;
@@ -218,7 +241,6 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     }
   };
 
-  const sortedAt = useRef(-Infinity);
   const latest = useLatest({ props, goTo, remote });
   useBrowserLayoutEffect(() => {
     const element = table.current;
@@ -235,7 +257,7 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     };
     const off = [
       on<SortDetail>('tupik:sort', (detail) => {
-        sortedAt.current = Date.now();
+        sortedAt = Date.now();
         latest.current.props.onSort?.(detail);
         // The first rows of the new order are in the first page.
         if (!latest.current.remote) latest.current.goTo(1);
@@ -250,58 +272,64 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
     return () => off.forEach((stop) => stop());
   }, [latest]);
 
-  /** The script moved the rows and React does not know: keeps both in agreement when the rows change. */
+  /** Hides the rows of other pages, by the order on the screen: React only knows the order of `rows`. Says if a row changed. */
+  const cut = (body: HTMLTableSectionElement): boolean => {
+    const wrong = [...body.rows].filter((row, index) => row.dataset['key'] !== undefined && row.hidden !== outside(index));
+    for (const row of wrong) row.hidden = !row.hidden;
+    return wrong.length > 0;
+  };
+
+  /** The script moved the rows and React does not know: keeps both in agreement when the rows change. Says if `cut` changed a row. */
   const before = useRef(rows);
-  const arrange = (element: HTMLTableElement, body: HTMLTableSectionElement): void => {
+  const arrange = (element: HTMLTableElement, body: HTMLTableSectionElement): boolean => {
+    let changed = false;
+    const reorder = (move: () => void): void =>
+      keepFocus(body, () => {
+        move();
+        changed = cut(body);
+      });
     const known = before.current;
     before.current = rows;
     const th = element.tHead?.querySelector(SORTED);
     if (!th) {
       const byKey = new Map([...body.rows].map((row) => [row.dataset['key'], row]));
       const wanted = keys.flatMap((key) => byKey.get(key) ?? []);
-      if (wanted.some((row, index) => body.rows[index] !== row)) keepFocus(body, () => body.append(...wanted));
+      if (wanted.some((row, index) => body.rows[index] !== row)) reorder(() => body.append(...wanted));
     } else if (!onlyRemoved(rows, known)) {
       // New rows in a sorted table: the script sorts again, with no event and nothing new to announce. The rows may be the answer
-      // to a sort of now: what it announced stays, since the script writes the region again.
-      const heard = Date.now() - sortedAt.current < ANNOUNCED ? document.querySelector('.table-live')?.textContent : '';
+      // to a sort of now, in this table or in another: what it announced stays, since the script writes the region again.
+      const heard = Date.now() - sortedAt < ANNOUNCED ? document.querySelector('.table-live')?.textContent : '';
       const direction = th.getAttribute('aria-sort') as 'ascending' | 'descending';
       const said = element.getAttribute(`data-live-${direction}`);
       element.setAttribute(`data-live-${direction}`, heard ?? '');
       th.setAttribute('aria-sort', direction === 'descending' ? 'ascending' : 'none');
-      keepFocus(body, () => quietly(() => th.querySelector<HTMLElement>('.th-sort')?.click()));
+      reorder(() => quietly(() => th.querySelector<HTMLElement>('.th-sort')?.click()));
       setAttribute(element, `data-live-${direction}`, said);
     }
+    return changed;
   };
 
-  const view = `${pageSize} ${page}`;
-  const lastView = useRef(view);
   // After every commit, not only when a prop changes: what differs may be only the DOM.
   useBrowserLayoutEffect(() => {
     const element = table.current;
     const body = element?.tBodies[0];
     if (!element || !body) return;
+    let changed = false;
     // With no rows there is nothing to arrange, but the next ones are all new.
-    if (!remote && rows.length) arrange(element, body);
+    if (!remote && rows.length) changed = arrange(element, body);
     else before.current = rows;
+    changed = cut(body) || changed;
 
-    // On a new page React has already changed `hidden`, which does not wake the script.
-    let changed = lastView.current !== view;
-    lastView.current = view;
     let box: HTMLInputElement | null = null;
-    [...body.rows].forEach((row, index) => {
-      if (row.dataset['key'] === undefined) return;
-      if (row.hidden !== outside(index)) {
-        row.hidden = outside(index);
-        changed = true;
-      }
-      if (!selectable) return;
+    for (const row of selectable ? body.rows : []) {
+      if (row.dataset['key'] === undefined) continue;
       box = row.querySelector<HTMLInputElement>('[data-tk-select]');
       const checked = selected.has(row.dataset['key']);
       if (box && box.checked !== checked) {
         box.checked = checked;
         changed = true;
       }
-    });
+    }
     // The way to tell the script that boxes or hidden rows changed: the count, the bar and the header box follow.
     if (changed) quietly(() => box?.dispatchEvent(new Event('change', { bubbles: true })));
 
@@ -393,7 +421,7 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
             {rows.map((row, index) => {
               const key = keys[index] ?? '';
               return (
-                <tr key={key} data-key={key} hidden={outside(index)} aria-selected={selectable ? selected.has(key) : undefined}>
+                <Line key={key} data-key={key} hidden={outside(index)} aria-selected={selectable ? selected.has(key) : undefined}>
                   {selectable && (
                     <td><input className="checkbox" type="checkbox" data-tk-select="" defaultChecked={selected.has(key)} aria-label={labels.selectRow?.(key) ?? `Select ${key}`} /></td>
                   )}
@@ -407,7 +435,7 @@ export function DataTable<Row>(props: DataTableProps<Row>): ReactElement {
                       {column.cell ? column.cell(row) : plain(row[column.key as keyof Row])}
                     </td>
                   ))}
-                </tr>
+                </Line>
               );
             })}
             {!rows.length && empty !== undefined && (
