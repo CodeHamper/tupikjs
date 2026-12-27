@@ -276,6 +276,12 @@ installs and bundles the output of `create-tupik --template mobile`,
 `runtime-smoke (node)`, `runtime-smoke (bun)` and `runtime-smoke (workers)`, added on 2026-12-15. The
 comment on the job in `ci.yml` has the date to make them required if they stay green.
 
+For code scanning, require `codeql` and not `CodeQL`. `codeql` is the job, and fails only on SARIF `error` findings or when
+the analysis fails. `CodeQL` is the check GitHub creates after the upload: by default it also fails on a new alert of security
+severity `high` or `critical`, whatever its SARIF level. On 2026-12-27 the analysis had 55 warnings and no error, and 54 of
+the warnings were `high` (the other was `medium`), so `CodeQL` can go red on a warning that the gate accepts. It also depends
+on the upload, which does not happen on a pull request from a fork.
+
 Renaming a job removes it from the protection silently; the comment at the top of `ci.yml` says so.
 
 ## Dependencies

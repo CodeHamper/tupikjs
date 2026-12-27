@@ -4,7 +4,8 @@
 //   node scripts/check-sarif.mjs <file.sarif>... [--min-level error|warning|note]
 //
 // Exit code: 0 nothing at --min-level (default: error) or above, 1 findings (listed), 2 bad usage or a file that proves
-// nothing: unreadable, not SARIF 2.1.0, no runs, or a run without `results`. An empty report is not a clean one.
+// nothing: unreadable, not SARIF 2.1.0, no runs, a run without `results`, or one whose invocation says it failed. An
+// empty report is not a clean one, so exit code 2 prints no summary.
 //
 // Not counted: a result whose `kind` is not `fail` (absent means `fail`) and a suppressed result. The level of the others
 // is the first of (SARIF 2.1.0, 3.27.10):
@@ -18,6 +19,7 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 
 const LEVELS = ['none', 'note', 'warning', 'error'];
+const KINDS = ['fail', 'pass', 'open', 'review', 'notApplicable', 'informational'];
 const MIN_LEVELS = ['error', 'warning', 'note'];
 const USAGE = 'usage: node scripts/check-sarif.mjs <file.sarif>... [--min-level error|warning|note]';
 /** Findings printed per run of the script; the summary always has the full count. */
@@ -26,23 +28,29 @@ const MAX_LISTED = 50;
 /** `CA1000/1` is a sub-id of the rule `CA1000` (SARIF 3.27.5). */
 const matchesId = (rule, id) => id === rule?.id || (typeof rule?.id === 'string' && id.startsWith(`${rule.id}/`));
 
-/** The tool component a rule reference names, or undefined when it names none. */
+const namesComponent = (reference) => reference?.index >= 0 || Boolean(reference?.guid ?? reference?.name);
+
+/** The tool component a rule reference names, or undefined when it names none, or one that is not in the run. */
 function componentOf(tool, reference) {
   const extensions = tool.extensions ?? [];
-  if (reference?.index >= 0) return extensions[reference.index];
+  if (reference?.index >= 0 && extensions[reference.index]) return extensions[reference.index];
   for (const key of ['guid', 'name']) {
     if (reference?.[key]) return [tool.driver, ...extensions].find((component) => component?.[key] === reference[key]);
   }
   return undefined;
 }
 
-/** The descriptor of a rule reference. An index that disagrees with the id is ignored: the id says which rule it is. */
+/**
+ * The descriptor of a rule reference. An index that disagrees with the id is ignored: the id says which rule it is. So is
+ * the index into a component that is not in the run: the same position in the driver is an unrelated rule.
+ */
 function findRule(tool, { id, index, toolComponent }) {
   const named = componentOf(tool, toolComponent);
-  const indexed = index >= 0 ? (named ?? tool.driver)?.rules?.[index] : undefined;
+  const component = namesComponent(toolComponent) ? named : tool.driver;
+  const indexed = index >= 0 ? component?.rules?.[index] : undefined;
   if (indexed && (id === undefined || matchesId(indexed, id))) return indexed;
   if (id === undefined) return undefined;
-  const rules = (named ? [named] : [tool.driver, ...(tool.extensions ?? [])]).flatMap((component) => component?.rules ?? []);
+  const rules = (named ? [named] : [tool.driver, ...(tool.extensions ?? [])]).flatMap((searched) => searched?.rules ?? []);
   return rules.find((rule) => rule.id === id) ?? rules.find((rule) => matchesId(rule, id));
 }
 
@@ -70,6 +78,13 @@ export function resolveLevel(run, result) {
   return level;
 }
 
+/** Whether the result reports a problem; throws on a value that is not a SARIF kind, for the same reason as the level. */
+function isFailure(result) {
+  const kind = result.kind ?? 'fail';
+  if (!KINDS.includes(kind)) throw new Error(`unknown kind ${JSON.stringify(kind)}`);
+  return kind === 'fail';
+}
+
 /** Suppressed only when every suppression is accepted (no status means accepted): SARIF 3.27.23. */
 function isSuppressed(result) {
   const suppressions = result.suppressions ?? [];
@@ -92,8 +107,11 @@ export function readFindings(log) {
   return log.runs.flatMap((run, index) => {
     if (!run?.tool?.driver) throw new Error(`run ${index} has no tool.driver`);
     if (!Array.isArray(run.results)) throw new Error(`run ${index} has no results: the analysis did not finish`);
+    if (run.invocations?.some((invocation) => invocation?.executionSuccessful === false)) {
+      throw new Error(`run ${index} has executionSuccessful: false: the analysis failed`);
+    }
     return run.results
-      .filter((result) => (result.kind ?? 'fail') === 'fail' && !isSuppressed(result))
+      .filter((result) => isFailure(result) && !isSuppressed(result))
       .map((result) => ({
         level: resolveLevel(run, result),
         rule: oneLine(ruleReference(result).id ?? findRule(run.tool, ruleReference(result))?.id ?? '(no rule)'),
@@ -140,9 +158,9 @@ function main(args) {
     console.error(`${level}  ${location}  ${rule}  ${message}`.trimEnd());
   }
   if (failing.length > MAX_LISTED) console.error(`... and ${failing.length - MAX_LISTED} more`);
+  if (unreadable) return 2;
   const counts = [...LEVELS].reverse().map((level) => `${findings.filter((finding) => finding.level === level).length} ${level}`);
   console.log(`check-sarif: ${counts.join(', ')}; ${failing.length} at ${options.minLevel} or above`);
-  if (unreadable) return 2;
   return failing.length > 0 ? 1 : 0;
 }
 

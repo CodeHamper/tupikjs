@@ -67,6 +67,17 @@ its findings are not uploaded: the gate still runs, and lists the errors in the 
 The level is the SARIF one, not the "High" or "Critical" security severity GitHub shows next to an alert. Dismissing an
 alert in the Security tab does not change the SARIF file, so it does not turn the gate green: fix the code.
 
+A pull request shows two checks with almost the same name:
+
+- `codeql` is the job of the workflow. It fails when `scripts/check-sarif.mjs` finds a SARIF `error` in the repository, or
+  when the analysis itself fails.
+- `CodeQL` is created by GitHub code scanning after the upload. It looks at the new alerts in the code the pull request
+  changes and, by default, fails on severity `error` and on security severity `high` or `critical`.
+
+They can disagree. Most of the warnings CodeQL reports here have security severity `high`, so a new one can leave `codeql`
+green and `CodeQL` red. Read the alert and fix it, or explain in the pull request why it does not apply. `codeql` is the one
+meant to become a required check ([docs/RELEASING.md](docs/RELEASING.md#branch-protection-on-main-maintainer)).
+
 To check a SARIF file by hand (CodeQL itself runs only in CI):
 
 ```bash
@@ -75,7 +86,7 @@ node scripts/check-sarif.mjs results.sarif --min-level warning  # fails on warni
 ```
 
 It takes one or more files; folders are not searched. Exit code 0 is no finding at that level, 1 is findings, 2 is bad
-usage or a file that is not a finished SARIF 2.1.0 analysis.
+usage or a file that is not a finished, successful SARIF 2.1.0 analysis; it then prints no summary.
 
 ## Test first
 
