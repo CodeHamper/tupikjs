@@ -56,6 +56,10 @@ Runtime smoke tests (outside CI, run them when you touch a driver):
 `.github/workflows/codeql.yml` runs CodeQL (`javascript-typescript`, default queries, no build) on pull requests to `main`,
 on pushes to `main` and every Monday. It always analyzes the whole repository, not only the lines of the pull request.
 
+The one exception is `benchmarks/**/fixtures/**`, excluded in `.github/codeql/codeql-config.yml`: small benchmark sites,
+never published or deployed, that render the Markdown stored beside them as raw HTML. Do not add a path there to silence a
+finding in code that ships or runs elsewhere.
+
 `scripts/check-sarif.mjs` then fails the job on any finding of level `error`. `warning` and `note` do not fail it. All
 of them are uploaded to the Security tab, also when the gate fails. A pull request from a fork has a read-only token, so
 its findings are not uploaded: the gate still runs, and lists the errors in the job log.

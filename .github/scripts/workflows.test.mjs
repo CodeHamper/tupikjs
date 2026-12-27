@@ -36,6 +36,15 @@ describe('workflows', () => {
     assert.equal(new Set(text.match(/codeql-action\/[\w-]+@\w+/g).map((use) => use.split('@')[1])).size, 1, 'one version of codeql-action');
   });
 
+  it('codeql.yml runs on every path, and its config leaves out only the benchmark fixtures', () => {
+    const text = workflows.find(([name]) => name === 'codeql.yml')[1];
+    assert.doesNotMatch(text, /^\s*paths(?:-ignore)?:/m);
+    assert.match(text, /^ +config-file: \.\/\.github\/codeql\/codeql-config\.yml$/m);
+    const config = readFileSync(new URL('../codeql/codeql-config.yml', import.meta.url), 'utf8');
+    const settings = config.split('\n').filter((line) => line.trim() !== '' && !line.startsWith('#'));
+    assert.deepEqual(settings, ['name: tupik', 'paths-ignore:', "  - 'benchmarks/**/fixtures/**'"]);
+  });
+
   it('refuses a tag, a branch, a short commit and a missing version', () => {
     const lines = ['- uses: a/b@v7', '- uses: a/b@main', '- uses: a/b@3d3c42e # v7.0.1', `- uses: a/b@${'a'.repeat(40)}`, `  uses: a/b/c@${'a'.repeat(40)} # v1.2.3`];
     assert.deepEqual(unpinned(lines.join('\n')), lines.slice(0, 4));

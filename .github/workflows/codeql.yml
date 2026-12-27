@@ -3,8 +3,9 @@ name: CodeQL
 # Static security analysis of the JavaScript and TypeScript of the repository. The job fails when a finding resolves to the
 # SARIF level `error` (scripts/check-sarif.mjs); warnings and notes go only to the Security tab. CONTRIBUTING.md, "Code
 # scanning", has the details.
-# No `paths-ignore`: a workflow skipped by path reports no status, which would block every docs pull request if this job
-# becomes a required check.
+# No `paths-ignore` on the triggers: a workflow skipped by path reports no status, which would block every docs pull request
+# if this job becomes a required check. The one in .github/codeql/codeql-config.yml is another thing: the job always runs,
+# and only leaves the benchmark fixtures out of the analysis.
 on:
   push:
     branches: [main]
@@ -46,6 +47,7 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
       # Writes <language>.sarif to the folder. The upload is the last step, so the gate reads the file first.
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         id: analyze

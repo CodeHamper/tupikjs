@@ -1,0 +1,7 @@
+name: tupik
+
+# Files CodeQL does not analyze. This does not filter when the workflow runs: it runs on every pull request.
+# Benchmark fixtures are small sites, never published or deployed, that render the Markdown stored beside them as raw
+# HTML. The rest of `benchmarks/` is analyzed.
+paths-ignore:
+  - 'benchmarks/**/fixtures/**'
