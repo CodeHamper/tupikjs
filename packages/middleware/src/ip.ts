@@ -54,6 +54,34 @@ export function parseIp(text: string): Uint8Array | undefined {
   return MAPPED_PREFIX.every((value, index) => bytes[index] === value) ? bytes.slice(12) : bytes;
 }
 
+export interface IpRange {
+  readonly bytes: Uint8Array;
+  readonly prefix: number;
+}
+
+/** An address or a CIDR range (`10.0.0.0/8`, `2001:db8::/32`, `::1`). Throws `TypeError`, starting with `label`, for anything else. */
+export function parseRange(entry: string, label: string): IpRange {
+  const [address = '', prefixText, extra] = entry.trim().split('/');
+  const bytes = parseIp(address);
+  const max = bytes === undefined ? 0 : bytes.length * 8;
+  const prefix = prefixText === undefined ? max : /^\d{1,3}$/.test(prefixText) ? Number(prefixText) : -1;
+  if (bytes === undefined || extra !== undefined || prefix < 0 || prefix > max) {
+    throw new TypeError(`${label}: invalid address or CIDR range ${JSON.stringify(entry)}`);
+  }
+  return { bytes, prefix };
+}
+
+/** Whether an address from `parseIp` is in the range. An IPv4 is never in an IPv6 range, nor the reverse. */
+export function inRange(ip: Uint8Array, range: IpRange): boolean {
+  if (ip.length !== range.bytes.length) return false;
+  const full = range.prefix >> 3;
+  for (let index = 0; index < full; index += 1) if (ip[index] !== range.bytes[index]) return false;
+  const rest = range.prefix & 7;
+  if (rest === 0) return true;
+  const mask = (0xff << (8 - rest)) & 0xff;
+  return ((ip[full] ?? 0) & mask) === ((range.bytes[full] ?? 0) & mask);
+}
+
 /** `address:port`, as some proxies write it: an IPv4 with a port, or an IPv6 in brackets with an optional one. */
 const WITH_PORT = /^(?:([\d.]+):\d{1,5}|\[([^\]]+)\](?::\d{1,5})?)$/;
 

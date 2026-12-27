@@ -415,16 +415,18 @@ const response = await fetch(target, { method: 'POST', body, redirect: 'manual' 
 It accepts `https:` only, without a user name or password, and refuses `localhost`, `*.localhost` and IP literals that
 `isBlockedIpAddress` blocks:
 
-- IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/8`,
-  `198.18.0.0/15`, `224.0.0.0` and above. `192.0.0.0/8` is refused whole, which includes public addresses: reach those
-  by name.
-- IPv6 `::`, `::1`, `fc00::/7`, `fe80::/10`, `ff00::/8`. An address that carries an IPv4 (`::ffff:127.0.0.1`,
-  `::ffff:7f00:1`, `::/96`, `64:ff9b::/96`) is judged by that IPv4.
+- IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`,
+  `192.0.2.0/24`, `192.88.99.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0`
+  and above.
+- IPv6 outside `2000::/3`, the global unicast block: `::1`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`,
+  `64:ff9b:1::/48` and the rest. Inside it, `2001::/23` (Teredo included), `2001:db8::/32`, `2002::/16` (6to4) and
+  `3fff::/20`. Two forms are judged by the IPv4 they carry: IPv4-mapped (`::ffff:127.0.0.1`, `::ffff:7f00:1`) and NAT64
+  (`64:ff9b::/96`).
 - Other spellings of an IPv4 (`https://2130706433/`, `https://0x7f000001/`, `https://127.1/`), which the URL parser
   turns into `127.0.0.1`.
 
 `isPublicHttpsUrl` gives the same answer as a boolean. With `{ allowedHosts: ['hooks.example.com'] }` the host must also be
-in the list (exact names); a local or private host in the list is still refused. Prefer it when you know the hosts.
+in the list (exact names, an IPv6 address in brackets); a local or private host in the list is still refused. Prefer it when you know the hosts.
 
 **What it does not cover.** The check reads the text of the URL and does no DNS lookup:
 

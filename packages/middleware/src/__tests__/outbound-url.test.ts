@@ -10,13 +10,20 @@ describe('isBlockedIpAddress', () => {
     ['127.0.0.0/8', '127.0.0.0', '127.255.255.255', '126.255.255.255', '128.0.0.0'],
     ['169.254.0.0/16', '169.254.0.0', '169.254.255.255', '169.253.255.255', '169.255.0.0'],
     ['172.16.0.0/12', '172.16.0.0', '172.31.255.255', '172.15.255.255', '172.32.0.0'],
-    ['192.0.0.0/8', '192.0.0.0', '192.255.255.255', '191.255.255.255', '193.0.0.0'],
-    ['192.168.0.0/16', '192.168.0.0', '192.168.255.255', undefined, undefined],
+    ['192.0.0.0/24', '192.0.0.0', '192.0.0.255', '191.255.255.255', '192.0.1.0'],
+    ['192.0.2.0/24', '192.0.2.0', '192.0.2.255', '192.0.1.255', '192.0.3.0'],
+    ['192.88.99.0/24', '192.88.99.0', '192.88.99.255', '192.88.98.255', '192.88.100.0'],
+    ['192.168.0.0/16', '192.168.0.0', '192.168.255.255', '192.167.255.255', '192.169.0.0'],
     ['198.18.0.0/15', '198.18.0.0', '198.19.255.255', '198.17.255.255', '198.20.0.0'],
+    ['198.51.100.0/24', '198.51.100.0', '198.51.100.255', '198.51.99.255', '198.51.101.0'],
+    ['203.0.113.0/24', '203.0.113.0', '203.0.113.255', '203.0.112.255', '203.0.114.0'],
     ['224.0.0.0 and above', '224.0.0.0', '255.255.255.255', '223.255.255.255', undefined],
-    ['fc00::/7', 'fc00::', 'fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 'fbff:ffff::', 'fe00::'],
-    ['fe80::/10', 'fe80::', 'febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 'fe7f:ffff::', 'fec0::'],
-    ['ff00::/8', 'ff00::', 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', 'feff:ffff::', undefined],
+    ['IPv6 below 2000::/3', '::', '1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', undefined, '2000::'],
+    ['2001::/23', '2001::', '2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff', '2000:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '2001:200::'],
+    ['2001:db8::/32', '2001:db8::', '2001:db8:ffff:ffff:ffff:ffff:ffff:ffff', '2001:db7:ffff:ffff:ffff:ffff:ffff:ffff', '2001:db9::'],
+    ['2002::/16', '2002::', '2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '2001:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '2003::'],
+    ['3fff::/20', '3fff::', '3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff', '3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '3fff:1000::'],
+    ['IPv6 above 2000::/3', '4000::', 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', '3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', undefined],
   ])('blocks %s from its first to its last address, and nothing around it', (_range, first, last, before, after) => {
     expect(isBlockedIpAddress(first)).toBe(true);
     expect(isBlockedIpAddress(last)).toBe(true);
@@ -28,7 +35,28 @@ describe('isBlockedIpAddress', () => {
     expect(isBlockedIpAddress(ip)).toBe(true);
   });
 
-  it.each(['1.1.1.1', '8.8.8.8', '2606:4700:4700::1111', '[2606:4700:4700::1111]', '2606:4700:4700::0012'])('lets %s through', (ip) => {
+  it.each([
+    ['local NAT64, 64:ff9b:1::/48', '64:ff9b:1::a9fe:a9fe'],
+    ['local NAT64 with a public IPv4', '64:ff9b:1::808:808'],
+    ['next to the NAT64 prefix', '64:ff9b::1:808:808'],
+    ['IPv4-translated, ::ffff:0:0:0/96', '::ffff:0:127.0.0.1'],
+    ['IPv4-translated with a public IPv4', '::ffff:0:8.8.8.8'],
+    ['IPv4-compatible with a public IPv4', '::8.8.8.8'],
+    ['6to4 of 127.0.0.1', '2002:7f00:1::'],
+    ['6to4 of 169.254.169.254', '2002:a9fe:a9fe::1'],
+    ['Teredo', '2001:0:7f00:1::'],
+    ['discard-only, 100::/64', '100::1'],
+    ['segment routing, 5f00::/16', '5f00::1'],
+    ['unique local, fc00::/7', 'fc00::1'],
+    ['unique local, fd00::/8', 'fd00::1'],
+    ['link-local, fe80::/10', 'febf::1'],
+    ['site-local, fec0::/10', 'fec0::1'],
+    ['multicast, ff00::/8', 'ff02::1'],
+  ])('blocks IPv6 outside public global unicast: %s', (_name, ip) => {
+    expect(isBlockedIpAddress(ip)).toBe(true);
+  });
+
+  it.each(['1.1.1.1', '8.8.8.8', '192.30.252.153', '2001:4860:4860::8888', '2a00:1450:4001::1', '2606:4700:4700::1111', '[2606:4700:4700::1111]', '2606:4700:4700::0012'])('lets %s through', (ip) => {
     expect(isBlockedIpAddress(ip)).toBe(false);
   });
 
@@ -42,8 +70,12 @@ describe('isBlockedIpAddress', () => {
     ['::ffff:10.1.2.3', true],
     ['::ffff:8.8.8.8', false],
     ['::ffff:808:808', false],
-    ['::127.0.0.1', true],
+    ['::ffff:192.0.2.1', true],
+    ['::ffff:192.30.252.153', false],
     ['64:ff9b::a9fe:a9fe', true],
+    ['64:ff9b::7f00:1', true],
+    ['64:ff9b::198.51.100.1', true],
+    ['64:ff9b::192.30.252.153', false],
     ['64:ff9b::808:808', false],
   ])('judges %s by the IPv4 inside (blocked: %s)', (ip, blocked) => {
     expect(isBlockedIpAddress(ip)).toBe(blocked);
@@ -73,7 +105,11 @@ describe('assertPublicHttpsUrl / isPublicHttpsUrl', () => {
     'https://example.com/path',
     'https://example.com:8443/hook?x=1#y',
     'https://1.1.1.1/',
+    'https://192.30.252.153/',
     'https://[2606:4700:4700::1111]/',
+    'https://[2001:4860:4860::8888]/',
+    'https://[::ffff:808:808]/',
+    'https://[64:ff9b::808:808]/',
     'https://localhost.example.com/',
     'https://notlocalhost/',
     'https://10.example.com/',
@@ -134,6 +170,20 @@ describe('assertPublicHttpsUrl / isPublicHttpsUrl', () => {
     (input) => refused(input, /private, local or reserved/),
   );
 
+  it.each([
+    'https://192.0.0.1/',
+    'https://203.0.113.1/',
+    'https://[64:ff9b:1::a9fe:a9fe]/',
+    'https://[64:ff9b::7f00:1]/',
+    'https://[::ffff:0:127.0.0.1]/',
+    'https://[2002:7f00:1::]/',
+    'https://[2002:a9fe:a9fe::1]:8443/',
+    'https://[2001:0:7f00:1::]/',
+    'https://[fec0::1]/',
+  ])('refuses the reserved or IPv4-carrying %s', (input) => refused(input, /private, local or reserved/));
+
+  it.each(['https://./', 'https://../', 'https://%2e/', 'https://.:8443/'])('refuses %s, which has no host', (input) => refused(input, /no host/));
+
   it('does not repeat the URL in the message: it may carry credentials', () => {
     expect(() => assertPublicHttpsUrl('https://user:hunter2@example.com/')).toThrow(/^(?!.*hunter2).*$/);
   });
@@ -153,7 +203,17 @@ describe('assertPublicHttpsUrl / isPublicHttpsUrl', () => {
     expect(isPublicHttpsUrl('https://[::1]/', { allowedHosts: ['[::1]'] })).toBe(false);
   });
 
-  it.each(['', '*.example.com', 'https://example.com', 'example.com:443', 'example.com/path', 'user@example.com', 'a b'])(
+  it('allowedHosts takes an IPv6 address in brackets, in any spelling', () => {
+    const options = { allowedHosts: ['[2606:4700:0::1]'] };
+    expect(isPublicHttpsUrl('https://[2606:4700::1]/', options)).toBe(true);
+    expect(isPublicHttpsUrl('https://[2606:4700::2]/', options)).toBe(false);
+  });
+
+  it.each(['2606:4700::1', '::1', '1:2:3:4:5:6:7:8'])('asks for brackets around the allowedHosts entry %j', (entry) => {
+    expect(() => isPublicHttpsUrl('https://example.com/', { allowedHosts: [entry] })).toThrow(/IPv6 address in brackets/);
+  });
+
+  it.each(['', '.', '*.example.com', 'https://example.com', 'example.com:443', 'example.com/path', 'user@example.com', 'a b'])(
     'throws on the allowedHosts entry %j instead of ignoring it',
     (entry) => {
       expect(() => isPublicHttpsUrl('https://example.com/', { allowedHosts: [entry] })).toThrow(/host names only/);
