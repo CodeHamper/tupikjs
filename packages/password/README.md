@@ -50,6 +50,8 @@ Workers forbid compiling WebAssembly from bytes at runtime, so there the module 
 | `initPassword(source?)` | Loads the wasm module (see above) |
 | `argon2idRaw(input)` | Raw RFC 9106 Argon2id tag (password, salt, secret, associated data) for test vectors or KDF use |
 | `parsePhc(phc)` | Decodes an Argon2id v1.3 PHC string, `undefined` if malformed |
+| `passwordFingerprint(phc)` | SHA-256 of the stored PHC string, base64url (43 characters); throws `TypeError` for a malformed PHC string |
+| `shortHash(value, { secret?, bytes? })` | Short base64url hash of a value (12 bytes, 16 characters by default; `bytes` from 8 to 32); HMAC-SHA-256 with `secret` (32 bytes or more), SHA-256 without it |
 
 Options: `profile`, `memoryCost` (KiB), `timeCost`, `parallelism`, `hashLength` (32), `saltLength` (16),
 `secret` (pepper, Argon2 `K` input; keep it outside the database), `maxPasswordBytes` (1024; longer passwords
@@ -63,6 +65,39 @@ cover the usual Argon2 library defaults (64 MiB, t=3 or 4, p=4); raise them only
 Salt and tag are read up to 1024 bytes each; longer ones make the string malformed.
 
 Only Argon2id v1.3 is read and written. Hashes from `argon2`, `@node-rs/argon2`, `argon2-cffi` or PHP verify as is.
+
+## End the old sessions when the password changes
+
+Put the fingerprint of the stored hash in the session or token, and compare it with the hash stored now. A new password
+has a new salt, so everything issued before the change stops matching, with no list of sessions to delete:
+
+```ts
+import { passwordFingerprint } from '@tupik/password';
+
+// Sign in
+const token = await signJwt({ sub: user.id, pwf: await passwordFingerprint(user.passwordHash) }, env.JWT_SECRET, { expiresInSec: 2_592_000 });
+
+// Each request: load the user and compare
+if (claims.pwf !== (await passwordFingerprint(user.passwordHash))) return ctx.fail('SESSION_EXPIRED');
+```
+
+The check needs the stored hash, so it costs one read of the user. A rehash (`needsRehash`) also changes the fingerprint,
+even with the same password: compute it after the rehash. The PHC string carries a random salt, so the fingerprint does
+not help to guess the password.
+
+## Rate-limit keys without the value
+
+`shortHash` turns an IP, an e-mail or a slug into a key that does not show the value in the store:
+
+```ts
+import { shortHash } from '@tupik/password';
+
+const key = `login:${await shortHash(email.trim().toLowerCase(), { secret: env.RATE_LIMIT_SECRET })}`;
+```
+
+**The secret is what gives privacy.** Without it, whoever reads the store hashes every IPv4 address, or a list of e-mails,
+and finds the value. Use a secret of its own, 32 bytes or more; a shorter one throws. The value is hashed as given, so
+normalize it first. `shortHash` is not for passwords.
 
 ## Cost and the Workers CPU limit
 
