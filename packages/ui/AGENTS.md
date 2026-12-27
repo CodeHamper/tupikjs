@@ -37,6 +37,7 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - **Carregamento**: forma conhecida (lista, tabela, cartão) usa `skeleton`; quantidade conhecida usa `progress`; o resto usa `loading` com `role="status"` e texto visível (`loading-inline` na linha; `loading-overlay` dentro de `loading-region` para atualizar o que já está na tela, com `inert` no conteúdo e `aria-busy="true"` na região). Troca de página ou de tela: uma `loading-bar` só, com `role="progressbar"`, `aria-label`, sem `aria-valuenow`, e `hidden` quando parada. `spinner` sozinho só dentro de outro componente. Nunca cubra a página inteira.
 - **Copiar**: `<button type="button" data-copy="#id">` (ou `data-copy-text`); não escreva script próprio para isso.
 - **Responsivo**: escreva para 375px e acrescente `sm:`, `md:`, `lg:`, `xl:`. Tabelas dentro de `table-wrap`. Nada pode rolar na horizontal.
+- **Scripts**: `@tupik/ui/js` (`ui.js`) traz os comportamentos gerais; `@tupik/ui/js/data` (`data.min.js`) traz só a tabela de dados e funciona com ou sem o outro. Carregue o segundo apenas em páginas com `table[data-tk-table]`. As fontes legíveis são `@tupik/ui/js/readable` e `@tupik/ui/js/data/readable`.
 - **Tema**: tudo precisa funcionar com `data-theme="dark"`; isso acontece sozinho se as regras de cor forem seguidas.
 - **Efeitos** (`effects.css`, página Efeitos da doc): vidro (`surface-glass`), borda com gradiente (`border-gradient`), feixe na borda (`border-beam`), fundos (`bg-grid`, `bg-dots`, `bg-mesh`, `bg-noise`, `glow`), escolha em pílula (`segmented`), texto com linha (`divider-label`), texto com brilho (`text-shimmer`) e brilho no botão (`btn-shine`). No máximo um efeito chamativo por área; `border-beam` só em um item em destaque; nunca em cada item de uma lista de cartões.
 - **Movimento**: entradas ao rolar são do `@tupik/ui-motion` (`data-motion`); o `@tupik/ui` não observa elementos nem persegue o ponteiro. Toda animação e toda transição de entrada tem bloco `prefers-reduced-motion`. Estado (selecionado, aberto, erro) aparece também sem a animação. Entradas de janelas (`dialog`, `drawer`, `popover`, `dropdown-menu`, `toast`) usam `@starting-style`; sem suporte, o elemento só aparece.
@@ -173,6 +174,37 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
   <div class="loading loading-overlay" role="status">Atualizando…</div>
 </div>
 <div class="loading-bar" role="progressbar" aria-label="Carregando a página" hidden></div>
+```
+
+```html
+<!-- Tabela de dados: precisa de @tupik/ui/js/data (data.min.js com defer). Clique em .th-sort: crescente, decrescente, ordem original.
+     Eventos na tabela: tupik:sort {column, direction}, tupik:selection {keys} e tupik:page {page}. Com data-tk-table="remote" o script
+     não move linhas nem navega: a aplicação responde aos eventos. Não use th[data-sortable] (é do ui.js) na mesma tabela.
+     Data escrita para pessoas leva data-value em ISO. data-label é o nome da coluna no celular (data-responsive). -->
+<div class="table-bulk-bar" data-tk-for="cobrancas" hidden><strong data-selected-count>0</strong> selecionadas <button class="btn btn-sm" type="button">Enviar lembrete</button></div>
+<div class="table-wrap">
+  <table class="table" id="cobrancas" data-tk-table data-responsive data-live-ascending="Ordenado por {column}, crescente" data-live-descending="Ordenado por {column}, decrescente" data-live-none="Ordem original">
+    <caption class="sr-only">Cobranças de março</caption>
+    <thead><tr>
+      <th scope="col"><input class="checkbox" type="checkbox" data-tk-select aria-label="Selecionar todas"></th>
+      <th scope="col"><button class="th-sort" type="button" data-sort="cliente">Cliente</button></th>
+      <th scope="col"><button class="th-sort" type="button" data-sort="vencimento">Vencimento</button></th>
+    </tr></thead>
+    <tbody>
+      <tr data-key="1042">
+        <td><input class="checkbox" type="checkbox" data-tk-select aria-label="Selecionar Studio Lume"></td>
+        <td data-label="Cliente">Studio Lume</td>
+        <td data-label="Vencimento" data-value="2026-03-10">10/03/2026</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<nav class="pagination" data-tk-for="cobrancas" aria-label="Páginas">
+  <a class="page-link" data-page="prev" aria-disabled="true" href="?page=1">Anterior</a>
+  <a class="page-link" aria-current="page" href="?page=1">1</a>
+  <a class="page-link" href="?page=2">2</a>
+  <a class="page-link" data-page="next" href="?page=2">Próxima</a>
+</nav>
 ```
 
 ## 7. Esqueleto de página

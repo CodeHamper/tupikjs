@@ -22,6 +22,9 @@ export const CONTRACT_HEADINGS: readonly Localized[] = [
   l('Tokens', 'Tokens'),
 ];
 
+/** O script de cada componente que não usa o `ui.js`. */
+const SCRIPTS: Readonly<Record<string, string>> = { 'data-table': '@tupik/ui/js/data' };
+
 const ROLES: Readonly<Record<string, Localized>> = {
   base: l('base', 'base'),
   variant: l('variant', 'variante'),
@@ -48,11 +51,12 @@ function componentMarkdown(component: UiManifestComponent, k: Key): string {
   const heading = (index: number): string => `#### ${CONTRACT_HEADINGS[index]?.[k] ?? ''}`;
   const none = t('None.', 'Nenhum.');
   const lines: string[] = [`### ${component.name[k]}`, ''];
+  const script = code(SCRIPTS[component.id] ?? 'ui.js');
 
   const where = [
     code(component.selector),
     codeList(component.files.map((file) => `src/${file}`)),
-    component.script ? t('behavior needs `ui.js`', 'o comportamento precisa do `ui.js`') : t('CSS only', 'só CSS'),
+    component.script ? t(`behavior needs ${script}`, `o comportamento precisa do ${script}`) : t('CSS only', 'só CSS'),
   ];
   lines.push(where.join(' · '), '', component.description[k], '');
 
@@ -76,7 +80,7 @@ function componentMarkdown(component: UiManifestComponent, k: Key): string {
       '| --- | --- | --- | --- |',
       ...component.attributes.map(
         (attribute) =>
-          `| ${cell(code(attribute.name))} | ${cell(code(attribute.on))} | ${attribute.styled ? 'CSS' : code('ui.js')} | ${cell(attribute.description[k])} |`,
+          `| ${cell(code(attribute.name))} | ${cell(code(attribute.on))} | ${attribute.styled ? 'CSS' : script} | ${cell(attribute.description[k])} |`,
       ),
       '',
     );

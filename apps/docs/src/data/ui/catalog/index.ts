@@ -112,6 +112,9 @@ export function catalogNeedsScript(entry: UiCatalogEntry): boolean {
   return entry.covers.some((id) => components.get(id)?.script === true);
 }
 
+/** O script de que o exemplo precisa: a tabela de dados tem o seu, à parte do `ui.js`. */
+export const catalogScript = (entry: UiCatalogEntry): string => (entry.covers.includes('data-table') ? '@tupik/ui/js/data' : 'ui.js');
+
 /** Âncora de um item na página do catálogo. */
 export const catalogAnchor = (entry: UiCatalogEntry): string => `c-${entry.id}`;
 

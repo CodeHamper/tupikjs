@@ -27,6 +27,7 @@ export interface UiCdnSource {
 export const UI_CDN_FILES = {
   'ui.min.css': { pkg: '@tupik/ui', path: 'dist/ui.min.css' },
   'ui.js': { pkg: '@tupik/ui', path: 'dist/ui.js' },
+  'data.min.js': { pkg: '@tupik/ui', path: 'dist/data.min.js' },
   'motion.min.css': { pkg: '@tupik/ui-motion', path: 'dist/motion.min.css' },
   'motion.js': { pkg: '@tupik/ui-motion', path: 'dist/motion.js' },
   'view-transitions.min.css': { pkg: '@tupik/ui-motion', path: 'dist/view-transitions.min.css' },

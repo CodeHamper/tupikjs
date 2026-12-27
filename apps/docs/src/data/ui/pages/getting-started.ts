@@ -95,13 +95,13 @@ const page: UiDocPage = {
             | \`forms\` | 4.7 kB |
             | \`navigation\` | 3.5 kB |
             | \`overlays\` (modal, drawer, sheet, command palette, popover, toast, skeleton, loading) | 2.8 kB |
-            | \`data\` (tables, stats, lists, prose, carousel) | 3.3 kB |
+            | \`data\` (tables, stats, lists, prose, carousel) | 3.6 kB |
             | \`chat\` | 2.4 kB |
             | \`effects\` | 1.5 kB |
             | \`utilities\` (every utility class) | 16.8 kB |
-            | all of it (\`ui.min.css\`) | 36.2 kB |
+            | all of it (\`ui.min.css\`) | 36.6 kB |
 
-            The script is 11.9 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
+            The script is 11.9 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. The [data table](/ui/docs/data-display/#data-table) has a script of its own, 1.5 kB (\`@tupik/ui/js/data\`). Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
             `,
             `
             Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; as animações de entrada ficam no \`@tupik/ui-motion\`).

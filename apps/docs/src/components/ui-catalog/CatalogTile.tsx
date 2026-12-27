@@ -1,4 +1,4 @@
-import { catalogAnchor, catalogDocHref, catalogNeedsScript, type UiCatalogEntry } from '@site-data/ui/catalog';
+import { catalogAnchor, catalogDocHref, catalogNeedsScript, catalogScript, type UiCatalogEntry } from '@site-data/ui/catalog';
 import { catalogSearchText } from '@site-lib/catalog-search';
 import { catalogVariants } from '@site-lib/ui-catalog';
 import { Icon } from '../shell/Icon.js';
@@ -12,6 +12,7 @@ export interface CatalogTileProps {
 export function CatalogTile({ entry }: CatalogTileProps) {
   const anchor = catalogAnchor(entry);
   const doc = catalogDocHref(entry);
+  const script = catalogScript(entry);
   const stage = `ui-cat-stage${entry.layout === 'block' ? ' ui-cat-stage-block' : ''}`;
   return (
     <article
@@ -35,15 +36,15 @@ export function CatalogTile({ entry }: CatalogTileProps) {
           {catalogNeedsScript(entry) && (
             <span
               class="badge badge-outline ui-cat-script"
-              title="Behavior needs ui.js"
-              data-title-en="Behavior needs ui.js"
-              data-title-pt="O comportamento precisa do ui.js"
-              data-aria-en="Behavior needs ui.js"
-              data-aria-pt="O comportamento precisa do ui.js"
-              aria-label="Behavior needs ui.js"
+              title={`Behavior needs ${script}`}
+              data-title-en={`Behavior needs ${script}`}
+              data-title-pt={`O comportamento precisa do ${script}`}
+              data-aria-en={`Behavior needs ${script}`}
+              data-aria-pt={`O comportamento precisa do ${script}`}
+              aria-label={`Behavior needs ${script}`}
               role="img"
             >
-              ui.js
+              {script === 'ui.js' ? script : 'data.js'}
             </span>
           )}
         </div>
