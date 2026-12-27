@@ -4157,6 +4157,180 @@
       }
     },
     {
+      "id": "data-table",
+      "name": {
+        "en": "Data table",
+        "pt": "Tabela de dados"
+      },
+      "description": {
+        "en": "Sorting, selection and paging for a `table[data-tk-table]`, from `@tupik/ui/js/data`, a script apart from `ui.js`. It ignores `th[data-sortable]`, which belongs to `ui.js`.",
+        "pt": "Ordenação, seleção e paginação para uma `table[data-tk-table]`, do `@tupik/ui/js/data`, um script à parte do `ui.js`. Ele ignora `th[data-sortable]`, que é do `ui.js`."
+      },
+      "selector": ".th-sort",
+      "files": [
+        "components/data.css"
+      ],
+      "script": true,
+      "classes": [
+        {
+          "name": "th-sort",
+          "role": "base",
+          "states": [
+            ":hover",
+            "[data-sort]",
+            "th[aria-sort=\"ascending\"]",
+            "th[aria-sort=\"descending\"]"
+          ]
+        },
+        {
+          "name": "table-bulk-bar",
+          "role": "part",
+          "states": []
+        },
+        {
+          "name": "table-live",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "data-tk-table",
+          "on": "table",
+          "styled": false,
+          "description": {
+            "en": "Turns the behaviors on. With `data-tk-table=\"remote\"` the script only fires the events: your code sorts and pages.",
+            "pt": "Liga os comportamentos. Com `data-tk-table=\"remote\"` o script só dispara os eventos: quem ordena e pagina é o seu código."
+          }
+        },
+        {
+          "name": "data-sort=\"amount\"",
+          "on": "button.th-sort",
+          "styled": true,
+          "description": {
+            "en": "The name of the column in the `tupik:sort` event.",
+            "pt": "O nome da coluna no evento `tupik:sort`."
+          }
+        },
+        {
+          "name": "aria-sort=\"ascending\"",
+          "on": "th",
+          "styled": true,
+          "description": {
+            "en": "Kept by the script on every sortable column: `ascending`, `descending` or `none`. The arrow reads it.",
+            "pt": "Mantido pelo script em cada coluna ordenável: `ascending`, `descending` ou `none`. A seta lê esse atributo."
+          }
+        },
+        {
+          "name": "data-value=\"1200.50\"",
+          "on": "td",
+          "styled": false,
+          "description": {
+            "en": "The value to sort by when the text is not enough (a number with a dot, or an ISO date). `data-sort-value` wins over it.",
+            "pt": "O valor para ordenar quando o texto não basta (número com ponto ou data ISO). `data-sort-value` ganha dele."
+          }
+        },
+        {
+          "name": "data-key=\"1042\"",
+          "on": "tbody tr",
+          "styled": false,
+          "description": {
+            "en": "The key of the row in the `tupik:selection` event.",
+            "pt": "A chave da linha no evento `tupik:selection`."
+          }
+        },
+        {
+          "name": "data-tk-select",
+          "on": "input[type=\"checkbox\"]",
+          "styled": false,
+          "description": {
+            "en": "The checkbox of a row, or, inside a `th`, the one that selects all.",
+            "pt": "A caixa de uma linha ou, dentro de um `th`, a que seleciona todas."
+          }
+        },
+        {
+          "name": "data-tk-for=\"invoices\"",
+          "on": ".table-bulk-bar, .pagination",
+          "styled": false,
+          "description": {
+            "en": "The `id` of the table this piece belongs to.",
+            "pt": "O `id` da tabela a que a peça pertence."
+          }
+        },
+        {
+          "name": "data-selected-count",
+          "on": ".table-bulk-bar *",
+          "styled": false,
+          "description": {
+            "en": "Receives the number of selected rows.",
+            "pt": "Recebe a quantidade de linhas selecionadas."
+          }
+        },
+        {
+          "name": "data-page=\"2\"",
+          "on": ".pagination .page-link",
+          "styled": false,
+          "description": {
+            "en": "The page of the link, or `prev` and `next`. Without it, the number in the text counts.",
+            "pt": "A página do link, ou `prev` e `next`. Sem ele, vale o número do texto."
+          }
+        },
+        {
+          "name": "data-live-ascending=\"Sorted by {column}, A to Z\"",
+          "on": "table[data-tk-table]",
+          "styled": false,
+          "description": {
+            "en": "The announcement of each direction (also `data-live-descending` and `data-live-none`), read by screen readers.",
+            "pt": "O anúncio de cada sentido (também `data-live-descending` e `data-live-none`), lido por leitores de tela."
+          }
+        }
+      ],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Each sort control is a real `<button>`; the direction is on `aria-sort` and every change is announced in a `role=\"status\"` region.",
+            "pt": "Cada controle de ordenação é um `<button>` real; o sentido fica no `aria-sort` e cada mudança é anunciada numa região `role=\"status\"`."
+          },
+          {
+            "en": "Every checkbox needs an `aria-label` with the name of the row. The one in the header is `indeterminate` while only some rows are selected.",
+            "pt": "Toda caixa precisa de `aria-label` com o nome da linha. A do cabeçalho fica `indeterminate` enquanto só parte das linhas está selecionada."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Write `hidden` on `.table-bulk-bar`: without the script it has nothing to act on.",
+            "pt": "Escreva `hidden` na `.table-bulk-bar`: sem o script ela não tem sobre o que agir."
+          },
+          {
+            "en": "Keep a real `href` on every page link, so paging works without the script.",
+            "pt": "Mantenha um `href` real em cada link de página, para a paginação funcionar sem o script."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not mix `.th-sort` and `th[data-sortable]` in one table.",
+            "pt": "Não misture `.th-sort` e `th[data-sortable]` na mesma tabela."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-fg",
+        "--tk-fs-sm",
+        "--tk-primary-soft"
+      ],
+      "doc": {
+        "slug": "data-display",
+        "url": "https://tupik.org/ui/docs/data-display/#contract",
+        "markdown": "https://tupik.org/ui/docs/data-display.md",
+        "markdownPt": "https://tupik.org/ui/docs/data-display.pt-BR.md"
+      }
+    },
+    {
       "id": "date-field",
       "name": {
         "en": "Date field",
@@ -9685,8 +9859,6 @@
         {
           "selector": "th[data-sortable]",
           "states": [
-            "[aria-sort=\"ascending\"]",
-            "[aria-sort=\"descending\"]",
             "[data-sort]",
             "[data-sort]:hover"
           ]
@@ -9701,6 +9873,15 @@
           "name": "table",
           "role": "base",
           "states": [
+            "[data-align=\"center\"]",
+            "[data-align=\"end\"]",
+            "[data-density=\"compact\"]",
+            "[data-responsive]",
+            "[data-sticky-col]",
+            "[data-sticky-header]",
+            "td[data-label]",
+            "td[data-sticky-col]",
+            "th[data-sticky-col]",
             "tr[aria-selected=\"true\"]"
           ]
         },
@@ -9758,6 +9939,60 @@
           }
         },
         {
+          "name": "data-density=\"compact\"",
+          "on": ".table",
+          "styled": true,
+          "description": {
+            "en": "Less vertical space, the same as `table-compact`.",
+            "pt": "Menos espaço vertical, igual a `table-compact`."
+          }
+        },
+        {
+          "name": "data-align=\"end\"",
+          "on": ".table th, .table td",
+          "styled": true,
+          "description": {
+            "en": "Aligns one cell (`center` or `end`). For amounts, prefer `.num`.",
+            "pt": "Alinha uma célula (`center` ou `end`). Para valores, prefira `.num`."
+          }
+        },
+        {
+          "name": "data-sticky-header",
+          "on": ".table",
+          "styled": true,
+          "description": {
+            "en": "Keeps the header in view while the rows scroll inside a `.table-wrap` with a limited height.",
+            "pt": "Mantém o cabeçalho à vista enquanto as linhas rolam dentro de um `.table-wrap` de altura limitada."
+          }
+        },
+        {
+          "name": "data-sticky-col",
+          "on": ".table th, .table td",
+          "styled": true,
+          "description": {
+            "en": "Keeps this column in view in a horizontal scroll, from 40rem up. Write it on every cell of the column.",
+            "pt": "Mantém a coluna à vista na rolagem horizontal, a partir de 40rem. Escreva em todas as células da coluna."
+          }
+        },
+        {
+          "name": "data-responsive",
+          "on": ".table",
+          "styled": true,
+          "description": {
+            "en": "Below 40rem each row becomes a block, from the same markup.",
+            "pt": "Abaixo de 40rem cada linha vira um bloco, a partir da mesma marcação."
+          }
+        },
+        {
+          "name": "data-label=\"Due date\"",
+          "on": ".table td",
+          "styled": true,
+          "description": {
+            "en": "The column name, written before the value in a `data-responsive` table on a phone.",
+            "pt": "O nome da coluna, escrito antes do valor numa tabela `data-responsive` no celular."
+          }
+        },
+        {
           "name": "data-sort",
           "on": "th[data-sortable] button",
           "styled": true,
@@ -9785,7 +10020,9 @@
           }
         }
       ],
-      "customProperties": [],
+      "customProperties": [
+        "--row"
+      ],
       "accessibility": {
         "applicable": true,
         "notes": [
