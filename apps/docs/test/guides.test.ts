@@ -213,6 +213,9 @@ describe('content guides', () => {
     for (const text of ['Client-side router', 'Roteador no cliente', '<code>@tupik/pages/router</code> (0.16.0)']) expect(html).toContain(text);
     expect(html).toContain('There is no server rendering, loader, lazy route');
     expect(html).toContain('Não há renderização no servidor, loader, rota sob demanda');
+    expect(html).toContain('The <code>layouts</code> of a route (0.17.0) go around its screen');
+    expect(html).toContain('Os <code>layouts</code> de uma rota (0.17.0) envolvem a tela');
+    expect(html).not.toMatch(/lazy routes? or nested layouts|sob demanda nem layouts aninhados/);
     for (const path of ['/docs/pages/', '/docs/migration/']) {
       const page = await (await get(path)).text();
       expect(page).not.toMatch(/there is no client(?:-side)? router|não há roteador no cliente/i);

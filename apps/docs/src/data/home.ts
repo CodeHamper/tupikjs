@@ -395,8 +395,8 @@ export const migrationPaths: readonly CatalogItem[] = [
     name: 'Next.js',
     badge: same('Tupik Pages'),
     text: l(
-      'Content sites and server-rendered pages move to `definePage`, one route family at a time. Apps built on React Server Components, or on a client-side router with loaders and nested layouts, are not a fit yet.',
-      'Sites de conteúdo e páginas renderizadas no servidor migram para o `definePage`, uma família de rotas por vez. Apps construídos com React Server Components, ou com um roteador no cliente com loaders e layouts aninhados, ainda não se encaixam.',
+      'Content sites and server-rendered pages move to `definePage`, one route family at a time. Apps built on React Server Components, or on a client-side router with loaders, are not a fit yet.',
+      'Sites de conteúdo e páginas renderizadas no servidor migram para o `definePage`, uma família de rotas por vez. Apps construídos com React Server Components, ou com um roteador no cliente com loaders, ainda não se encaixam.',
     ),
     href: '/docs/migration/',
     code: 'npx create-tupik my-site --from next',
