@@ -226,5 +226,26 @@
     "mountRoute",
     "routeUrl",
     "setTestRoute"
+  ],
+  "./router": [
+    "Link",
+    "LinkProps",
+    "Navigate",
+    "NavigateOptions",
+    "PathMatch",
+    "PatternParams",
+    "ReadonlySearchParams",
+    "RouteComponent",
+    "RouteDefinition",
+    "RouteLocation",
+    "RouteProps",
+    "Router",
+    "RouterProps",
+    "RouterState",
+    "RoutesMatch",
+    "matchPath",
+    "matchRoutes",
+    "parseRouteUrl",
+    "useRouter"
   ]
 }
