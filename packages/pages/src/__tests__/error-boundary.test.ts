@@ -181,15 +181,119 @@ describe('an error of a screen', () => {
     expect(() => mount('/a/1', routes)).toThrow('boom');
   });
 
-  it('of a layout goes to the boundary around the Router', async () => {
+  it('moves the focus to the title when reset makes a screen render again', async () => {
+    broken = true;
+    const Heading = () => {
+      if (broken) throw new Error('boom');
+      return h('h1', null, 'Healthy');
+    };
+    const list: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home') },
+      { pattern: '/a', component: Heading, layouts: [Shell] },
+    ];
+    mount('/', list, { error: RouteError });
+    await go('/a');
+    expect(text()).toBe('global undefined Error: boomRetry');
+    expect(document.activeElement).toBe(document.body);
+    broken = false;
+    find('button').click();
+    await settle();
+    const heading = find('h1');
+    expect(heading.textContent).toBe('Healthy');
+    expect(heading.tagName).toBe('H1');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('moves the focus to the title when reset works at mount too', async () => {
+    broken = true;
+    const Heading = () => {
+      if (broken) throw new Error('boom');
+      return h('h1', null, 'Healthy');
+    };
+    mount('/a', [{ pattern: '/a', component: Heading, layouts: [Shell] }], { error: RouteError });
+    await settle();
+    expect(text()).toBe('global undefined Error: boomRetry');
+    expect(document.activeElement).toBe(document.body);
+    broken = false;
+    find('button').click();
+    await settle();
+    const heading = find('h1');
+    expect(heading.textContent).toBe('Healthy');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('keeps the focus where it is on reset when focusTitle is false or the navigation says focus false', async () => {
+    broken = true;
+    const Heading = () => {
+      if (broken) throw new Error('boom');
+      return h('h1', null, 'Healthy');
+    };
+    const list: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home') },
+      { pattern: '/a', component: Heading, layouts: [Shell] },
+    ];
+    for (const [props, options] of [
+      [{ focusTitle: false }, undefined],
+      [{}, { focus: false }],
+    ] as const) {
+      app.page?.unmount();
+      mount('/', list, { error: RouteError, ...props });
+      await go('/a', options);
+      broken = false;
+      find('button').click();
+      await settle();
+      expect(text()).toBe('Healthy');
+      expect(document.activeElement).toBe(document.body);
+      broken = true;
+      app.page?.unmount();
+    }
+  });
+
+  it('tells onError once for a screen error even with a boundary outside the Router', async () => {
     broken = true;
     const onError = vi.fn();
+    const external = vi.fn();
+    const App = (props: RouterProps) =>
+      h(ErrorBoundary, { fallback: Fallback, onError: external }, h(Router, props));
+    const page = mountRoute<RouterProps>(App, { route: '/a/1', props: { routes, error: RouteError, onError } });
+    await settle();
+    expect(page.container.textContent).toBe('global 1 Error: boomRetry');
+    expect(onError.mock.calls).toEqual([[new Error('boom'), { pattern: '/a/:id', phase: 'render' }]]);
+    expect(external).not.toHaveBeenCalled();
+    page.unmount();
+  });
+
+  it('catches an error of a layout with the error of the Router, outside the failed layouts, and reset works', async () => {
+    broken = true;
+    const onError = vi.fn();
+    const BadLayout = ({ children }: { readonly children?: ComponentChildren }) => {
+      if (broken) throw new Error('boom');
+      return h(Shell, null, children);
+    };
+    const LayoutError = ({ error, reset }: RouteErrorProps) =>
+      h('div', { role: 'alert' }, `layout ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
+    mount('/x', [{ pattern: '/x', component: screen('X'), layouts: [BadLayout] }], { error: LayoutError, onError });
+    await settle();
+    expect(text()).toBe('layout Error: boomRetry');
+    expect(app.page?.container.querySelector('#shell')).toBeNull();
+    broken = false;
+    find('button').click();
+    await settle();
+    expect(text()).toBe('X');
+    expect(app.page?.container.querySelector('#shell')).not.toBeNull();
+    expect(onError.mock.calls).toEqual([[new Error('boom'), { pattern: '/x', phase: 'render' }]]);
+  });
+
+  it('of a layout goes to the boundary around the Router when the Router has no error or onError', async () => {
+    broken = true;
+    const external = vi.fn();
     const BadLayout = () => h(Fragile, null);
-    const App = (props: RouterProps) => h(ErrorBoundary, { fallback: Fallback }, h(Router, props));
-    const page = mountRoute<RouterProps>(App, { route: '/x', props: { routes: [{ pattern: '/x', component: screen('X'), layouts: [BadLayout] }], error: Own, onError } });
+    const App = (props: RouterProps) =>
+      h(ErrorBoundary, { fallback: Fallback, onError: external }, h(Router, props));
+    const page = mountRoute<RouterProps>(App, { route: '/x', props: { routes: [{ pattern: '/x', component: screen('X'), layouts: [BadLayout] }] } });
     await settle();
     expect(page.container.textContent).toBe('caught Error: boomRetry');
-    expect(onError).not.toHaveBeenCalled();
+    expect(external.mock.calls).toEqual([[new Error('boom'), { phase: 'render' }]]);
     page.unmount();
   });
 });

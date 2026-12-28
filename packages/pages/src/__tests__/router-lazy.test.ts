@@ -139,8 +139,71 @@ describe('lazy routes', () => {
     expect(document.activeElement).toBe(document.body);
     expect(scrollTo).not.toHaveBeenCalled();
     await post.resolve(screen('Post'));
-    expect(document.activeElement?.textContent).toBe('Post');
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Post');
+    expect(document.activeElement).toBe(heading);
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('focus the title of the screen when the path changes back from a lazy route still loading', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, layouts: [Shell], loading: () => h('h1', null, 'Loading') }]);
+    expect(document.activeElement).toBe(document.body);
+    await go('/post');
+    expect(text()).toBe('Loading');
+    expect(document.activeElement).toBe(document.body);
+    await go('/');
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Home');
+    expect(document.activeElement).toBe(heading);
+    // A load abandoned on the way ends later and leaves the focus where it is.
+    await post.resolve(screen('Post'));
+    expect(text()).toBe('Home');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('leave the focus alone with focusTitle false, also back from a loading lazy route', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, loading: () => h('h1', null, 'Loading') }], { focusTitle: false });
+    await go('/post');
+    await post.resolve(screen('Post'));
+    expect(document.activeElement).toBe(document.body);
+    await go('/');
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keep the loaded screen mounted between addresses of the same route', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/posts/:slug', lazy: post.lazy, title: 'Post' }], { loading: Loading });
+    await go('/posts/a');
+    await post.resolve(screen('Post'));
+    const heading = find('h1');
+    await go('/posts/b');
+    expect(find('h1')).toBe(heading);
+    expect(text()).toBe('Postb');
+    expect(post.lazy).toHaveBeenCalledTimes(1);
+  });
+
+  it('clear a failed loading fallback when the screen arrives, and keep the layouts', async () => {
+    const post = controlled();
+    const onError = vi.fn();
+    const BadLoading = (): never => {
+      throw new Error('loading boom');
+    };
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, layouts: [Shell] }], { loading: BadLoading, error: Broken, onError });
+    const shell = find('#shell');
+    await go('/post');
+    expect(text()).toBe('/post: Error: loading boomRetry');
+    expect(find('#shell')).toBe(shell);
+    expect(onError.mock.calls).toEqual([[new Error('loading boom'), { pattern: '/post', phase: 'render' }]]);
+    await post.resolve(screen('Post'));
+    expect(text()).toBe('Post');
+    expect(find('#shell')).toBe(shell);
+    const heading = find('h1');
+    expect(document.activeElement).toBe(heading);
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 
   it('keep their screen when the list of routes is written again on every render', async () => {
@@ -212,7 +275,10 @@ describe('a load that fails', () => {
     await settle();
     await post.resolve(screen('Post'));
     expect(text()).toBe('Post');
-    expect(document.activeElement?.textContent).toBe('Post');
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Post');
+    expect(document.activeElement).toBe(heading);
     expect(window.scrollTo).toHaveBeenCalledTimes(1);
     expect(post.lazy).toHaveBeenCalledTimes(3);
     expect(app.unhandled).toEqual([]);
