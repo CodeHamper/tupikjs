@@ -1,5 +1,12 @@
 # @tupik/password
 
+## 1.24.0
+
+### Patch Changes
+
+- 4edaeab: The README explains how to add a pepper to existing hashes: a hash made without one does not verify once `secret` is set, and
+  `needsRehash` does not detect it.
+
 ## 1.23.1
 
 ### Patch Changes
