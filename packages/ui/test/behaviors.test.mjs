@@ -41,6 +41,53 @@ describe('ui.js', () => {
     vm.runInContext(source, page.window);
     expect(page.root.dataset.theme).toBe('dark');
   });
+
+  /** Página com `data-theme="auto"`, sistema escuro ou claro, um botão de tema e um storage que guarda de verdade. */
+  const themePage = (saved, { systemDark = true, theme = 'auto' } = {}) => {
+    const store = new Map(saved === null ? [] : [['tupik-theme', saved]]);
+    const page = behaviorPage(
+      (document) => {
+        if (theme !== undefined) document.documentElement.dataset.theme = theme;
+        const toggle = el(document, 'button', { 'data-theme-toggle': '', type: 'button' }, 'Tema');
+        document.body.appendChild(toggle);
+        return { toggle };
+      },
+      {
+        localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+        matchMedia: () => ({ matches: systemDark }),
+      },
+    );
+    return { ...page, store, theme: () => page.document.documentElement.dataset.theme, pressed: () => page.toggle.getAttribute('aria-pressed') };
+  };
+
+  it.each([
+    ['light', 'false'],
+    ['dark', 'true'],
+    ['auto', 'true'],
+  ])('applies the saved theme %s', (saved, pressed) => {
+    const page = themePage(saved, { theme: 'light' });
+    expect(page.theme()).toBe(saved);
+    expect(page.pressed()).toBe(pressed);
+  });
+
+  it.each([null, '', 'purple', 'DARK', 'dark ', 'null', '{"theme":"dark"}'])('ignores the saved value %j and keeps the theme of the page', (saved) => {
+    for (const systemDark of [true, false]) {
+      const page = themePage(saved, { systemDark });
+      expect(page.theme()).toBe('auto');
+      expect(page.pressed()).toBe(String(systemDark));
+    }
+    expect(themePage(saved, { theme: 'dark' }).theme()).toBe('dark');
+  });
+
+  it('replaces an unknown saved value with a valid one on the first click', () => {
+    const page = themePage('purple');
+    for (const [next, pressed] of [['light', 'false'], ['dark', 'true']]) {
+      page.fireClick(page.toggle);
+      expect(page.store.get('tupik-theme')).toBe(next);
+      expect(page.theme()).toBe(next);
+      expect(page.pressed()).toBe(pressed);
+    }
+  });
 });
 
 describe('ui.js: motion é do @tupik/ui-motion (sem .reveal/spotlight)', () => {

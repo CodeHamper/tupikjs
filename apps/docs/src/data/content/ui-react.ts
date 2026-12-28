@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { TupikUiProvider } from '@tupik/ui-react';
 
 // «before the first paint, so a saved dark theme does not flash|antes da primeira pintura, para o tema escuro salvo não piscar»
-const theme = \`try{var t=localStorage.getItem('tupik-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}\`;
+const theme = \`try{var t=localStorage.getItem('tupik-theme');if(t==='light'||t==='dark'||t==='auto')document.documentElement.dataset.theme=t}catch(e){}\`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 /**
  * The color theme of the site. `<html data-theme>` holds `light`, `dark` or `auto`, and `auto` follows the system in CSS.
- * The visitor's choice is saved under the key `@tupik/ui` uses, so both read and write the same three values. They differ
- * on any other saved value: the head script ignores it, while `@tupik/ui/js` puts it on `<html>` as it is.
+ * The visitor's choice is saved under the key `@tupik/ui` uses, so both read and write the same three values, and
+ * both ignore any other saved value.
  */
 export const THEME_KEY = 'tupik-theme';
 

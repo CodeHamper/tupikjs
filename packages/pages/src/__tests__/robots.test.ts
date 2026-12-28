@@ -72,6 +72,26 @@ describe('robotsFile', () => {
     }
   });
 
+  it('names the rule that is not an object, and refuses rules that are not a list', () => {
+    const untyped = (value: unknown) => () => robotsFile(undefined, { rules: value as RobotsRule[] });
+    const valid = { userAgent: '*', allow: '/' };
+    for (const item of [null, undefined, 'Googlebot', 7, true, [valid]]) {
+      expect(untyped([item])).toThrow(new TypeError('pages: robots `rules[0]` must be an object with `userAgent` and `allow` or `disallow`'));
+      expect(untyped([valid, item])).toThrow('pages: robots `rules[1]` must be an object');
+    }
+    for (const value of [valid, 'Googlebot', 7, new Set([valid])]) expect(untyped(value)).toThrow(/^pages: robots `rules` must be an array/);
+  });
+
+  it('names a field of the wrong type', () => {
+    const untyped = (rule: unknown) => () => robotsFile(undefined, { rules: [rule as RobotsRule] });
+    expect(untyped({})).toThrow('pages: every robots rule needs a `userAgent`');
+    for (const value of [null, 7, {}]) {
+      expect(untyped({ userAgent: value, allow: '/' })).toThrow(`pages: robots userAgent ${JSON.stringify(value)} must be`);
+      expect(untyped({ userAgent: '*', allow: value })).toThrow(`pages: robots allow ${JSON.stringify(value)} must be`);
+      expect(untyped({ userAgent: '*', disallow: value })).toThrow(`pages: robots disallow ${JSON.stringify(value)} must be`);
+    }
+  });
+
   it('takes the lists of AI crawlers in a rule, and names none of them on its own', () => {
     const all = [...AI_CRAWLERS.training, ...AI_CRAWLERS.search];
     expect(new Set(all).size).toBe(all.length);

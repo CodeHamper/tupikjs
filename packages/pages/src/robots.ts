@@ -32,8 +32,19 @@ const USER_AGENT = /^(?:\*|[\w.-]+)$/;
 /** A `#` starts a comment and a line break starts another line, so neither may be in a path, nor any control character. */
 const PATH = /^\/[^\s#\p{Cc}]*$/u;
 
-const listOf = (value: string | readonly string[] | undefined): readonly string[] =>
-  value === undefined ? [] : typeof value === 'string' ? [value] : value;
+/** The items of a field. A value of the wrong type is kept as one item, so the check of the items names it. */
+const listOf = (value: unknown): readonly unknown[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
+
+/** The rules as a list of objects; what is in each one is checked by `group`. */
+function checkedRules(rules: unknown): readonly RobotsRule[] {
+  if (!Array.isArray(rules)) throw new TypeError("pages: robots `rules` must be an array, such as [{ userAgent: '*', allow: '/' }]");
+  for (const [index, rule] of rules.entries()) {
+    if (typeof rule !== 'object' || rule === null || Array.isArray(rule)) {
+      throw new TypeError(`pages: robots \`rules[${index}]\` must be an object with \`userAgent\` and \`allow\` or \`disallow\``);
+    }
+  }
+  return rules;
+}
 
 /** The lines of one group. `seen` holds the crawlers of the groups before it, in lowercase. */
 function group(rule: RobotsRule, seen: Set<string>): string {
@@ -62,14 +73,14 @@ function group(rule: RobotsRule, seen: Set<string>): string {
 /**
  * The `robots.txt` file: one group per rule, then the `Sitemap` line of `origin` (an absolute https origin, checked as
  * `sitemap.origin` is). Without rules every crawler is allowed. A crawler obeys only the group that names it, so a rule
- * for one crawler does not add to the `*` rule: repeat the paths it must also stay out of. An invalid token or path, a
- * crawler listed twice and a rule without paths throw. `createPages({ robots })` writes this file in the static build.
+ * for one crawler does not add to the `*` rule: repeat the paths it must also stay out of. A rule that is not
+ * an object, an invalid token or path, a crawler listed twice and a rule without paths throw. `createPages({ robots })` writes this file in the static build.
  */
 export function robotsFile(origin?: string, options: RobotsOptions = {}): StaticFile {
   const site = origin === undefined ? undefined : validateSitemapOrigin(origin, 'robots');
   const sitemap = options.sitemap ?? site !== undefined;
   if (sitemap && site === undefined) throw new Error('pages: robots `sitemap` needs an origin for the absolute URL of sitemap.xml');
-  const rules = options.rules ?? [{ userAgent: '*', allow: '/' }];
+  const rules = checkedRules(options.rules ?? [{ userAgent: '*', allow: '/' }]);
   const seen = new Set<string>();
   const blocks = rules.map((rule) => group(rule, seen));
   if (sitemap) blocks.push(`Sitemap: ${site}/sitemap.xml\n`);

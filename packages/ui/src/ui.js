@@ -30,10 +30,11 @@
   /** @param {Element} el */
   const idOf = (el) => (el.id ||= `tk-ui-${++idSeq}`);
 
-  // Tema: <button data-theme-toggle> alterna claro/escuro e lembra a escolha.
+  // Tema: <button data-theme-toggle> alterna claro/escuro e lembra a escolha. Um valor salvo que não é um tema é
+  // ignorado: a página fica com o data-theme que o HTML já tem.
   const KEY = 'tupik-theme';
   const saved = load(KEY);
-  if (saved) root.dataset.theme = saved;
+  if (saved === 'light' || saved === 'dark' || saved === 'auto') root.dataset.theme = saved;
   const isDark = () =>
     root.dataset.theme === 'dark' ||
     (root.dataset.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
