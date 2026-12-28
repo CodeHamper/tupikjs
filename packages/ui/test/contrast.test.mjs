@@ -45,6 +45,8 @@ export const PAIRS = [
   ['btn-inverse text (hover)', t('on-inverse'), `color-mix(in oklch, ${t('inverse')}, ${t('on-inverse')} 14%)`, TEXT],
   ['btn-link text on canvas', t('primary'), t('canvas'), TEXT],
   ['btn-link text on surface', t('primary'), t('surface'), TEXT],
+  ['btn-link danger text on canvas', t('danger'), t('canvas'), TEXT],
+  ['btn-link danger text on surface', t('danger'), t('surface'), TEXT],
   // Texto, rótulos e links
   ['fg on canvas', t('fg'), t('canvas'), TEXT],
   ['fg on surface-3', t('fg'), t('surface-3'), TEXT],

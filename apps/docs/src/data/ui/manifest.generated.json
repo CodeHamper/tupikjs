@@ -2871,8 +2871,8 @@
         "pt": "Chip"
       },
       "description": {
-        "en": "A filter that toggles (`<button class=\"chip\" aria-pressed=\"false\">`) or a removable value (`<span class=\"chip\" data-dismissible>` with a `.chip-remove` button).",
-        "pt": "Um filtro que liga e desliga (`<button class=\"chip\" aria-pressed=\"false\">`) ou um valor removível (`<span class=\"chip\" data-dismissible>` com um botão `.chip-remove`)."
+        "en": "A filter that toggles (`<button class=\"chip\" aria-pressed=\"false\">`), including disabled (`disabled` or `aria-disabled=\"true\"`), or a removable value (`<span class=\"chip\" data-dismissible>` with a `.chip-remove` button).",
+        "pt": "Um filtro que liga e desliga (`<button class=\"chip\" aria-pressed=\"false\">`), inclusive desligado (`disabled` ou `aria-disabled=\"true\"`), ou um valor removível (`<span class=\"chip\" data-dismissible>` com um botão `.chip-remove`)."
       },
       "selector": ".chip",
       "files": [
@@ -2884,7 +2884,9 @@
           "name": "chip",
           "role": "base",
           "states": [
+            ":disabled",
             ":hover",
+            "[aria-disabled=\"true\"]",
             "[aria-pressed=\"true\"]"
           ]
         },
@@ -2904,6 +2906,15 @@
           "description": {
             "en": "The filter is on.",
             "pt": "O filtro está ligado."
+          }
+        },
+        {
+          "name": "aria-disabled=\"true\"",
+          "on": ".chip",
+          "styled": true,
+          "description": {
+            "en": "A chip that cannot be toggled or removed: dimmed, with no hover and a not-allowed cursor.",
+            "pt": "Um chip que não pode alternar nem ser removido: apagado, sem hover e com cursor de bloqueado."
           }
         },
         {
@@ -2927,6 +2938,10 @@
           {
             "en": "The remove button needs an `aria-label` that names the value (\"Remove Design\").",
             "pt": "O botão de remover precisa de um `aria-label` que nomeie o valor (\"Remover Design\")."
+          },
+          {
+            "en": "A disabled chip keeps its label readable and gets no hover; on touch screens the chip and the remove button have a target of at least 44px.",
+            "pt": "Um chip desligado mantém o rótulo legível e não responde ao hover; em telas de toque o chip e o botão de remover têm alvo de pelo menos 44px."
           }
         ]
       },
@@ -7393,6 +7408,70 @@
         "url": "https://tupik.org/ui/docs/form-fields/#contract",
         "markdown": "https://tupik.org/ui/docs/form-fields.md",
         "markdownPt": "https://tupik.org/ui/docs/form-fields.pt-BR.md"
+      }
+    },
+    {
+      "id": "period-nav",
+      "name": {
+        "en": "Period navigation",
+        "pt": "Navegação por período"
+      },
+      "description": {
+        "en": "Previous and next buttons around the current period. The application wires the buttons and updates the label, which carries `aria-live=\"polite\"`.",
+        "pt": "Botões de anterior e próximo em volta do período atual. A aplicação liga os botões e atualiza o rótulo, que leva `aria-live=\"polite\"`."
+      },
+      "selector": ".period-nav",
+      "files": [
+        "components/navigation.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "period-nav",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "period-nav-label",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Wrap it in a `<nav>` with an `aria-label` (\"Report period\"). The label uses `aria-live=\"polite\"`, so the change is announced.",
+            "pt": "Envolva num `<nav>` com `aria-label` (\"Período do relatório\"). O rótulo usa `aria-live=\"polite\"`, então a mudança é anunciada."
+          },
+          {
+            "en": "Each arrow takes an `aria-label` (\"Previous period\", \"Next period\"). Disabled at the ends with `aria-disabled=\"true\"` or `disabled`; the focus ring comes from `.btn`.",
+            "pt": "Cada seta leva `aria-label` (\"Período anterior\", \"Próximo período\"). Desabilitada nas pontas com `aria-disabled=\"true\"` ou `disabled`; o anel de foco vem de `.btn`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Use `btn btn-ghost btn-sm btn-icon` on the two arrow buttons.",
+            "pt": "Use `btn btn-ghost btn-sm btn-icon` nos dois botões de seta."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not expect the component to change the period; the application does that and updates the label.",
+            "pt": "Não espere que o componente troque o período; a aplicação faz isso e atualiza o rótulo."
+          }
+        ]
+      },
+      "tokens": [],
+      "doc": {
+        "slug": "navigation",
+        "url": "https://tupik.org/ui/docs/navigation/#contract",
+        "markdown": "https://tupik.org/ui/docs/navigation.md",
+        "markdownPt": "https://tupik.org/ui/docs/navigation.pt-BR.md"
       }
     },
     {

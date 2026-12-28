@@ -24,7 +24,8 @@ const entries: readonly UiCatalogEntry[] = [
 <button class="btn btn-ghost" type="button">${t(lang, 'View history', 'Ver histórico')}</button>
 <button class="btn btn-danger" type="button">${t(lang, 'Delete', 'Excluir')}</button>
 <button class="btn btn-inverse" type="button">${t(lang, 'Talk to sales', 'Falar com vendas')}</button>
-<button class="btn btn-link" type="button">${t(lang, 'Learn more', 'Saiba mais')}</button>`,
+<button class="btn btn-link" type="button">${t(lang, 'Learn more', 'Saiba mais')}</button>
+<button class="btn btn-link btn-danger" type="button">${t(lang, 'Delete draft', 'Excluir rascunho')}</button>`,
   },
   {
     id: 'button-sizes',

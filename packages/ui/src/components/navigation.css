@@ -102,6 +102,11 @@
 .page-link[aria-current="page"] { color: var(--tk-fg); background: var(--tk-surface); box-shadow: inset 0 0 0 1px var(--tk-border-strong), var(--tk-shadow-xs); }
 .page-link[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
 
+/* Navegação por período: <nav class="period-nav"> com botões .btn e o rótulo .period-nav-label (aria-live="polite").
+   Só CSS: a aplicação liga os botões e atualiza o rótulo. */
+.period-nav { display: inline-flex; align-items: center; gap: 0.25rem; }
+.period-nav-label { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* Etapas de um fluxo: <ol class="steps"><li class="step" data-state="done|current">…</li></ol> */
 .steps { display: flex; gap: 0.5rem; counter-reset: step; }
 .step {

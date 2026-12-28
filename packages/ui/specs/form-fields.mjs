@@ -98,15 +98,17 @@ export default [
   {
     id: 'chip', doc, base: ['.chip'], parts: ['chip-remove'],
     name: l('Chip', 'Chip'),
-    description: l('A filter that toggles (`<button class="chip" aria-pressed="false">`) or a removable value (`<span class="chip" data-dismissible>` with a `.chip-remove` button).', 'Um filtro que liga e desliga (`<button class="chip" aria-pressed="false">`) ou um valor removível (`<span class="chip" data-dismissible>` com um botão `.chip-remove`).'),
+    description: l('A filter that toggles (`<button class="chip" aria-pressed="false">`), including disabled (`disabled` or `aria-disabled="true"`), or a removable value (`<span class="chip" data-dismissible>` with a `.chip-remove` button).', 'Um filtro que liga e desliga (`<button class="chip" aria-pressed="false">`), inclusive desligado (`disabled` ou `aria-disabled="true"`), ou um valor removível (`<span class="chip" data-dismissible>` com um botão `.chip-remove`).'),
     attributes: [
       attr('aria-pressed="true"', 'button.chip', 'The filter is on.', 'O filtro está ligado.'),
+      attr('aria-disabled="true"', '.chip', 'A chip that cannot be toggled or removed: dimmed, with no hover and a not-allowed cursor.', 'Um chip que não pode alternar nem ser removido: apagado, sem hover e com cursor de bloqueado.'),
       attr('data-dismissible', '.chip', 'Marks the chip as the element a `data-dismiss` button inside it removes (needs `ui.js`).', 'Marca o chip como o elemento que um botão `data-dismiss` dentro dele remove (precisa do `ui.js`).'),
     ],
     script: true,
     a11y: [
       l('A filter chip is a `<button>` with `aria-pressed`; update the attribute when it toggles.', 'Um chip de filtro é um `<button>` com `aria-pressed`; atualize o atributo quando alternar.'),
       l('The remove button needs an `aria-label` that names the value ("Remove Design").', 'O botão de remover precisa de um `aria-label` que nomeie o valor ("Remover Design").'),
+      l('A disabled chip keeps its label readable and gets no hover; on touch screens the chip and the remove button have a target of at least 44px.', 'Um chip desligado mantém o rótulo legível e não responde ao hover; em telas de toque o chip e o botão de remover têm alvo de pelo menos 44px.'),
     ],
     do: [l('Keep the text short.', 'Mantenha o texto curto.')],
     dont: [l('Do not use a chip for a status; that is a `.badge`.', 'Não use chip para status; isso é um `.badge`.')],

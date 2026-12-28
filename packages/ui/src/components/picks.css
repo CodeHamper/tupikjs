@@ -104,6 +104,16 @@ button.chip:hover { border-color: var(--tk-border-strong); background: var(--tk-
   background: var(--tk-primary-soft);
   border-color: color-mix(in oklch, var(--tk-primary) 45%, transparent);
 }
+button.chip:disabled, .chip[aria-disabled="true"] {
+  color: var(--tk-fg-subtle);
+  background: var(--tk-surface-2);
+  border-color: var(--tk-border);
+  cursor: not-allowed;
+}
+button.chip:disabled:hover, button.chip[aria-disabled="true"]:hover {
+  background: var(--tk-surface-2);
+  border-color: var(--tk-border);
+}
 .chip-remove {
   display: inline-grid;
   place-items: center;
@@ -122,6 +132,11 @@ button.chip:hover { border-color: var(--tk-border-strong); background: var(--tk-
   clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
 }
 .chip-remove:hover { color: var(--tk-fg); background: color-mix(in oklch, var(--tk-fg) 10%, transparent); }
+@media (pointer: coarse) {
+  button.chip, .chip:has(.chip-remove) { min-height: 2.75rem; }
+  .chip-remove { position: relative; }
+  .chip-remove::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2.75rem; height: 2.75rem; translate: -50% -50%; }
+}
 
 /* Campo de tags: <div class="tag-input" data-tag-input data-name="tags"><input aria-label="…"></div>
    Enter ou vírgula vira chip (com input hidden de mesmo name); Backspace no campo vazio tira o último. */

@@ -132,6 +132,21 @@ const entries: readonly UiCatalogEntry[] = [
 </nav>`,
   },
   {
+    id: 'period-nav',
+    name: l('Period navigation', 'Navegação por período'),
+    text: l('Previous and next buttons around the current period; the application wires the buttons and updates the live label.', 'Botões de anterior e próximo em volta do período atual; a aplicação liga os botões e atualiza o rótulo ao vivo.'),
+    covers: ['period-nav'],
+    section: 'period',
+    layout: 'block',
+    states: ['aria-disabled="true"'],
+    html: (lang) => `
+<nav class="period-nav" aria-label="${t(lang, 'Report period', 'Período do relatório')}">
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="${t(lang, 'Previous period', 'Período anterior')}" aria-disabled="true">${arrowLeft}</button>
+  <span class="period-nav-label" aria-live="polite">${t(lang, 'March 2026', 'Março de 2026')}</span>
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="${t(lang, 'Next period', 'Próximo período')}">${arrowRight}</button>
+</nav>`,
+  },
+  {
     id: 'steps',
     name: l('Steps', 'Etapas'),
     text: l('A fixed order with the finished, the current and the upcoming stages.', 'Uma ordem fixa, com as etapas concluídas, a atual e as próximas.'),

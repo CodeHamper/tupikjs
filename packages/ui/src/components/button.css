@@ -96,6 +96,14 @@
   height: auto;
 }
 .btn-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+/* Ação em texto de perigo: <button class="btn btn-link btn-danger">. */
+.btn-link.btn-danger {
+  --btn-bg: transparent;
+  --btn-bg-hover: transparent;
+  --btn-fg: var(--tk-danger);
+  --btn-border: transparent;
+  --btn-shadow: none;
+}
 
 .btn-xs { --btn-h: 1.75rem; --btn-px: 0.5rem; --btn-fs: var(--tk-fs-xs); border-radius: var(--tk-radius-md); }
 .btn-sm { --btn-h: 2rem; --btn-px: 0.75rem; --btn-fs: var(--tk-fs-xs); }

@@ -219,6 +219,44 @@ const page: UiDocPage = {
       ],
     },
     {
+      id: 'period',
+      title: l('Period navigation', 'Navegação por período'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'A `.period-nav` holds a previous button, a `.period-nav-label` with `aria-live="polite"` and a next button, for moving one month, week or quarter at a time. It is CSS only: the application wires the two buttons and updates the label, and marks an arrow at the end with `aria-disabled="true"` or `disabled`. Use `btn btn-ghost btn-sm btn-icon` on the arrows, each with an `aria-label` naming the direction.',
+            'Um `.period-nav` reúne botão anterior, rótulo `.period-nav-label` com `aria-live="polite"` e botão próximo, para andar um mês, semana ou trimestre de cada vez. É só CSS: a aplicação liga os dois botões e atualiza o rótulo, e marca com `aria-disabled="true"` ou `disabled` uma seta na ponta. Use `btn btn-ghost btn-sm btn-icon` nas setas, cada uma com `aria-label` nomeando a direção.',
+          ),
+        },
+        {
+          kind: 'example',
+          html: l(
+            `
+<nav class="period-nav" aria-label="Report period">
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Previous period" aria-disabled="true">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+  </button>
+  <span class="period-nav-label" aria-live="polite">March 2026</span>
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Next period">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </button>
+</nav>`,
+            `
+<nav class="period-nav" aria-label="Período do relatório">
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Período anterior" aria-disabled="true">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+  </button>
+  <span class="period-nav-label" aria-live="polite">Março de 2026</span>
+  <button class="btn btn-ghost btn-sm btn-icon" type="button" aria-label="Próximo período">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+  </button>
+</nav>`,
+          ),
+        },
+      ],
+    },
+    {
       id: 'steps',
       title: l('Steps in a flow', 'Etapas de um fluxo'),
       blocks: [
