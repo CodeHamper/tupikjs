@@ -271,7 +271,7 @@ const page: UiDocPage = {
           kind: 'md',
           text: l(
             `
-            Everything works without JavaScript, except what needs it. The file (about 3 kB, no dependencies) only adds:
+            Everything works without JavaScript, except what needs it. The file (about 12.3 kB gzip, no dependencies) only adds:
 
             - Tabs: click and arrow keys on \`[role="tablist"]\`.
             - Modal: \`data-open="id"\` opens it, \`data-close\` closes it, a click on the backdrop closes it.
@@ -280,7 +280,7 @@ const page: UiDocPage = {
             - Dismiss: \`data-dismiss\` removes the notice or toast.
             `,
             `
-            Tudo funciona sem JS, exceto o que depende dele. O arquivo (cerca de 3 kB, sem dependências) só adiciona:
+            Tudo funciona sem JS, exceto o que depende dele. O arquivo (cerca de 12,3 kB em gzip, sem dependências) só adiciona:
 
             - Abas: clique e setas do teclado em \`[role="tablist"]\`.
             - Modal: \`data-open="id"\` abre, \`data-close\` fecha, clicar no fundo também fecha.
