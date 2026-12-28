@@ -1,6 +1,6 @@
 {
   "name": "@tupik/ui-react",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The React layer of Tupik UI: typed components and hooks over the CSS and the scripts of @tupik/ui, ready for server rendering and the Next.js App Router.",
   "license": "MIT",
   "keywords": [

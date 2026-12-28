@@ -1,5 +1,19 @@
 # create-tupik
 
+## 1.24.0
+
+### Minor Changes
+
+- 9d3e056: `--from` takes three more sources: `hugo`, `jekyll` and `next`, next to `astro`.
+  
+  - Each one writes the Pages starter and its own `MIGRATION.md`: mapping tables and a `TODO(migration)` checkbox for each
+    piece of work, from content and routes to redirects, SEO, the feed and the final checks.
+  - As with `astro`, the CLI does not read the old project and converts no file. The scaffold of `--from astro` is unchanged.
+
+### Patch Changes
+
+- 70b7721: The comment in `src/theme.ts` of the Pages starters says that the head script and `@tupik/ui/js` both ignore an unknown saved theme.
+
 ## 1.23.1
 
 ### Patch Changes
