@@ -130,6 +130,9 @@ describe('content guides', () => {
       '@tupik/ui-native 0.x': '2026-12-22',
       '@tupik/postgres 0.x': '2026-12-23',
       '@tupik/redis 0.x': '2026-12-24',
+      '@tupik/mobile 0.x': '2026-12-26',
+      '@tupik/mobile-updates 0.x': '2026-12-26',
+      '@tupik/ui-react 0.x': '2026-12-27',
     });
   });
 
