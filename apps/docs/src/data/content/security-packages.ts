@@ -10,6 +10,7 @@ import lintSsrf from '../snippets/lint-ssrf.fragment.ts?raw';
 import lintSuppress from '../snippets/lint-suppress.fragment.ts?raw';
 import passwordCode from '../snippets/password-code.fragment.ts?raw';
 import fingerprintCode from '../snippets/password-fingerprint.fragment.ts?raw';
+import pepperCode from '../snippets/password-pepper.fragment.ts?raw';
 import shortHashCode from '../snippets/password-short-hash.fragment.ts?raw';
 import workersCode from '../snippets/workers-code.fragment.ts?raw';
 
@@ -185,6 +186,22 @@ const passwordGuide: ContentGuide = {
       p(
         '<code>profile</code> (<code>owasp</code> by default, or <code>light</code>), <code>memoryCost</code> (KiB), <code>timeCost</code>, <code>parallelism</code>, <code>hashLength</code> (32), <code>saltLength</code> (16), <code>secret</code> (a pepper kept outside the database; <code>undefined</code> or an empty value, as from a missing environment variable, throws, so leave it out for no pepper), <code>maxPasswordBytes</code> (1024: a longer password throws on hash and returns <code>false</code> on verify, so a huge "password" cannot burn CPU) and <code>normalize: \'NFC\'</code> (off by default for compatibility; use the same value on both sides).',
         '<code>profile</code> (<code>owasp</code> por padrão, ou <code>light</code>), <code>memoryCost</code> (KiB), <code>timeCost</code>, <code>parallelism</code>, <code>hashLength</code> (32), <code>saltLength</code> (16), <code>secret</code> (pepper guardado fora do banco; <code>undefined</code> ou valor vazio, como numa variável de ambiente ausente, lança erro, então omita a opção para não usar pepper), <code>maxPasswordBytes</code> (1024: senha maior lança erro no hash e devolve <code>false</code> na verificação, então uma "senha" enorme não consome CPU) e <code>normalize: \'NFC\'</code> (desligado por padrão para manter compatibilidade; use o mesmo valor nos dois lados).',
+      ),
+    ),
+    section(
+      l('Add a pepper to existing hashes', 'Adicionar um pepper a hashes existentes'),
+      p(
+        'A hash made without a pepper does not verify once <code>secret</code> is set: <code>verifyPassword</code> answers <code>false</code>, as for a wrong password. The PHC string does not record whether a pepper was used, so <code>needsRehash</code> does not detect it either. To check such a hash, leave <code>secret</code> out. The password is only known at sign-in, so migrate there:',
+        'Um hash criado sem pepper deixa de conferir quando o <code>secret</code> é configurado: o <code>verifyPassword</code> responde <code>false</code>, como numa senha errada. A string PHC não registra se houve pepper, então o <code>needsRehash</code> também não detecta esse caso. Para conferir um hash desses, omita o <code>secret</code>. A senha só é conhecida no login, então migre ali:',
+      ),
+      code(pepperCode, 'login.ts'),
+      p(
+        'During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash: check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign in until then need a password reset. To replace a pepper, pass the old one as <code>secret</code> in the second check.',
+        'Durante a migração, uma senha errada custa duas verificações, e o login que atualiza o hash custa duas e um hash novo: no Workers, confira o limite de CPU do seu plano. Para encerrar a migração, remova a segunda verificação; quem não entrou até lá precisa redefinir a senha. Para trocar de pepper, passe o antigo como <code>secret</code> na segunda verificação.',
+      ),
+      p(
+        'Before 1.23.1, <code>hashPassword</code> accepted <code>secret: undefined</code> or an empty value and hashed without a pepper. Now <code>hashPassword</code> and <code>verifyPassword</code> throw <code>TypeError</code>. Hashes made that way have no pepper: migrate them as above.',
+        'Antes da 1.23.1, o <code>hashPassword</code> aceitava <code>secret: undefined</code> ou um valor vazio e gerava o hash sem pepper. Agora o <code>hashPassword</code> e o <code>verifyPassword</code> lançam <code>TypeError</code>. Os hashes criados assim não têm pepper: migre-os como acima.',
       ),
     ),
     section(

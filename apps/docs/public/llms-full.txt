@@ -6513,7 +6513,8 @@ make `hashPassword` throw and `verifyPassword` answer `false`, so a 1 MB "passwo
 
 Leave `secret` out for no pepper. When it is present, `hashPassword` and `verifyPassword` throw `TypeError` unless it is a
 non-empty string or `Uint8Array`: `secret: undefined` or `''` is what a missing environment variable gives, and hashing
-without the pepper would hide it.
+without the pepper would hide it. Before 1.23.1 those values were accepted and the hash was made without a pepper: treat such
+hashes as in the next section.
 
 `verifyPassword` also takes `maxMemoryCost` (262144 KiB, 256 MiB), `maxTimeCost` (10) and `maxParallelism` (16):
 ceilings for the costs read from the stored PHC string. A hash above them throws `RangeError` without hashing, so a
@@ -6522,6 +6523,24 @@ cover the usual Argon2 library defaults (64 MiB, t=3 or 4, p=4); raise them only
 Salt and tag are read up to 1024 bytes each; longer ones make the string malformed.
 
 Only Argon2id v1.3 is read and written. Hashes from `argon2`, `@node-rs/argon2`, `argon2-cffi` or PHP verify as is.
+
+## Add a pepper to existing hashes
+
+A hash made without a pepper does not verify once `secret` is set: `verifyPassword` answers `false`, as for a wrong password.
+The PHC string does not record whether a pepper was used, so `needsRehash` does not detect it either. To check such a hash,
+leave `secret` out. The password is only known at sign-in, so migrate there:
+
+```ts
+const pepper = { secret: env.PASSWORD_PEPPER };
+
+const peppered = await verifyPassword(user.passwordHash, password, pepper);
+if (!peppered && !(await verifyPassword(user.passwordHash, password))) return ctx.fail('INVALID_CREDENTIALS');
+if (!peppered || needsRehash(user.passwordHash)) await db.updateHash(user.id, await hashPassword(password, pepper));
+```
+
+During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash:
+check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign
+in until then need a password reset. To replace a pepper, pass the old one as `secret` in the second check.
 
 ## End the old sessions when the password changes
 

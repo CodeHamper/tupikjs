@@ -125,6 +125,17 @@ describe('hashPassword / verifyPassword', () => {
     await expect(verifyPassword(phc, 'pw', { secret: 'pepper' })).resolves.toBe(false);
   });
 
+  it('moves a hash without a pepper to one with it at sign-in, as the README shows', async () => {
+    const pepper = { secret: 'pepper' };
+    const old = await hashPassword('pw');
+    await expect(verifyPassword(old, 'pw', pepper)).resolves.toBe(false);
+    expect(needsRehash(old)).toBe(false);
+    await expect(verifyPassword(old, 'pw')).resolves.toBe(true);
+    const migrated = await hashPassword('pw', pepper);
+    await expect(verifyPassword(migrated, 'pw', pepper)).resolves.toBe(true);
+    await expect(verifyPassword(migrated, 'pw')).resolves.toBe(false);
+  });
+
   it('normalizes to NFC only when asked', async () => {
     const composed = 'café';
     const decomposed = 'café';
