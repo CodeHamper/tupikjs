@@ -124,22 +124,26 @@ export function fill(pattern: string, params: Readonly<Record<string, string>>, 
 }
 
 /**
- * A path without slashes at either end, refusing `.` and `..` segments, a backslash (a folder separator on Windows)
- * and a query or fragment (the output is a file name, not a URL).
+ * A path without slashes at its end. Loops here and below, and not a regex, which is quadratic on a run of slashes in
+ * the middle of the path.
  */
-/** Loops and not a regex, which is quadratic on a run of slashes in the middle of the path. */
 function withoutEndSlashes(path: string): string {
   let end = path.length;
   while (path.charAt(end - 1) === '/') end -= 1;
   return path.slice(0, end);
 }
 
+/** A path without slashes at either end. */
 function withoutOuterSlashes(path: string): string {
   let start = 0;
   while (path.charAt(start) === '/') start += 1;
   return withoutEndSlashes(path.slice(start));
 }
 
+/**
+ * A path without slashes at either end, refusing `.` and `..` segments, a backslash (a folder separator on Windows)
+ * and a query or fragment (the output is a file name, not a URL).
+ */
 function cleanPath(path: string): string {
   const clean = withoutOuterSlashes(path);
   if (/[\\?#]/.test(clean) || clean.split('/').some((segment) => segment === '..' || segment === '.')) {

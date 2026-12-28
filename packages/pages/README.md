@@ -1654,6 +1654,7 @@ tupik-pages: broken internal links (`checkLinks`):
 - The markup is read as a browser reads it: the text of `script`, `style`, `title` and `textarea`, comments and CDATA in a
   drawing hold no links, a comment or quoted value that never ends takes the rest of the page, and the first of a
   repeated attribute counts. Markup inside the `style`, `title` or `script` of an SVG is read as text too.
+  `--!>` ends a comment as `-->` does, and an end tag may carry more than its name: `</script x>` closes a `<script>`.
 - Cost: every prerendered file stays in memory until the check passes and is only then written, so a failed check
   writes no page. Without the option each file is written as soon as it is rendered.
 
@@ -1694,6 +1695,8 @@ tupik-pages: seo: 1 error, 1 warning
 
 - A page with `noindex` in its robots meta tag, and `404.html`, skip `description`, `canonical` and `open-graph`.
 - `rules` sets a rule to `'error'`, `'warning'` or `'off'`; `exclude` leaves a page out, and links to it still count.
+- `placeholder` does not look at the element: a heading or list item that is only "Lorem Ipsum", as in an article about it, is
+  reported too. Leave that page out with `exclude`, or turn the rule off.
 - The audit reads the markup of the prerendered pages: no network, no score, and the same files give the same list. It
   does not judge the text, compare pages with each other, or see a page rendered per request or what a script adds.
 - Cost: as with `checkLinks`, every prerendered file stays in memory until the audit ends, so a build that fails writes
