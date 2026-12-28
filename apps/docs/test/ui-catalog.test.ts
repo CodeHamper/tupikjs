@@ -187,11 +187,14 @@ describe('catalog examples for danger text actions, chip states and period navig
       expect(html).toMatch(/<button[^>]*class="chip"[^>]*aria-disabled="true"/);
       expect(html).toContain('class="chip-remove"');
       expect(html).toContain('data-dismissible');
+      expect(html).toContain('data-dismissible aria-disabled="true"');
     }
     expect(chip?.html('en')).toContain('Archived');
     expect(chip?.html('en')).toContain('Remove Remote');
+    expect(chip?.html('en')).toContain('On site');
     expect(chip?.html('pt')).toContain('Arquivado');
     expect(chip?.html('pt')).toContain('Remover Remoto');
+    expect(chip?.html('pt')).toContain('Presencial');
   });
 
   it('shows the period navigation with live label and named arrows in both languages', () => {

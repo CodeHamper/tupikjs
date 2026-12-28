@@ -69,7 +69,7 @@
     if (!list) return;
     const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="tab"]')]);
     const i = tabs.findIndex((other) => other === tab);
-    const vertical = list.getAttribute('aria-orientation') === 'vertical';
+    const vertical = list.ariaOrientation === 'vertical';
     /** @type {Record<string, number>} */
     const moves = { [vertical ? 'ArrowDown' : 'ArrowRight']: i + 1, [vertical ? 'ArrowUp' : 'ArrowLeft']: i - 1, Home: 0, End: tabs.length - 1 };
     const next = moves[e.key];
@@ -94,7 +94,7 @@
   /** @param {HTMLElement} panel @returns {HTMLElement[]} */
   const menuItemsOf = (panel) =>
     /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="menuitem"]')]).filter(
-      (item) => item instanceof HTMLElement && item.getAttribute('aria-disabled') !== 'true',
+      (item) => item instanceof HTMLElement && item.ariaDisabled !== 'true',
     );
   /** @param {HTMLElement} container @param {boolean} open */
   const setMenuOpen = (container, open) => {
@@ -108,7 +108,7 @@
   const closeMenus = (scope, except) => {
     let closed = false;
     for (const box of scope.querySelectorAll('[data-menu]')) {
-      if (box instanceof HTMLElement && box !== except && menuButtonOf(box)?.getAttribute('aria-expanded') === 'true') {
+      if (box instanceof HTMLElement && box !== except && menuButtonOf(box)?.ariaExpanded === 'true') {
         setMenuOpen(box, false);
         closed = true;
       }
@@ -140,8 +140,8 @@
     normalizedMenus.add(container);
     const btn = menuButtonOf(container);
     const panel = menuPanelOf(container);
-    if (btn && btn.getAttribute('aria-haspopup') === null) btn.setAttribute('aria-haspopup', 'menu');
-    const authoredOpen = btn?.getAttribute('aria-expanded') === 'true' && panel !== null;
+    if (btn && btn.ariaHasPopup === null) btn.setAttribute('aria-haspopup', 'menu');
+    const authoredOpen = btn?.ariaExpanded === 'true' && panel !== null;
     if (panel) panel.hidden = !authoredOpen;
     btn?.setAttribute('aria-expanded', String(authoredOpen));
     if (panel) {
@@ -170,7 +170,7 @@
   const comboOptionsOf = (panel) =>
     /** @type {HTMLElement[]} */ ([...panel.querySelectorAll('[role="option"]')]).filter(
       (option) =>
-        option instanceof HTMLElement && !option.hidden && option.getAttribute('aria-disabled') !== 'true',
+        option instanceof HTMLElement && !option.hidden && option.ariaDisabled !== 'true',
     );
   /** @param {HTMLElement[]} options @param {HTMLElement | undefined} active */
   const markOption = (options, active) => {
@@ -189,14 +189,14 @@
   /** @param {ParentNode} scope @param {Element | null} [except] */
   const closeCombos = (scope, except) => {
     for (const box of scope.querySelectorAll('[data-combobox]')) {
-      if (box instanceof HTMLElement && box !== except && comboInputOf(box)?.getAttribute('aria-expanded') === 'true') setComboOpen(box, false);
+      if (box instanceof HTMLElement && box !== except && comboInputOf(box)?.ariaExpanded === 'true') setComboOpen(box, false);
     }
   };
   /** @param {Element} container @returns {number} */
   const comboActiveIndex = (container) => {
     const panel = comboPanelOf(container);
     if (!panel) return -1;
-    return comboOptionsOf(panel).findIndex((o) => o.getAttribute('aria-selected') === 'true');
+    return comboOptionsOf(panel).findIndex((o) => o.ariaSelected === 'true');
   };
   /** @param {HTMLElement} container @param {number} index */
   const activateComboOption = (container, index) => {
@@ -233,7 +233,7 @@
     normalizedCombos.add(container);
     const input = comboInputOf(container);
     const panel = comboPanelOf(container);
-    const authoredOpen = input?.getAttribute('aria-expanded') === 'true' && panel !== null;
+    const authoredOpen = input?.ariaExpanded === 'true' && panel !== null;
     if (panel) panel.hidden = !authoredOpen;
     input?.setAttribute('aria-expanded', String(authoredOpen));
     if (panel) markOption(comboOptionsOf(panel), comboOptionsOf(panel)[comboActiveIndex(container)]);
@@ -297,7 +297,7 @@
     region ??= doc.createElement('div');
     region.classList.add('toast-region');
     region.setAttribute('data-toast-region', '');
-    if (region.getAttribute('aria-live') === null) region.setAttribute('aria-live', 'polite');
+    if (region.ariaLive === null) region.setAttribute('aria-live', 'polite');
     if (fresh) host.appendChild(region);
     const toast = doc.createElement('div');
     // Sem role="status": a região já é aria-live e os dois juntos repetem o anúncio.
@@ -350,7 +350,7 @@
       ...(tbody ? tbody.rows : table.rows),
     ]).filter((row) => row instanceof HTMLElement && (tbody !== null || !row.querySelector('th')));
     if (!rows.length) return;
-    const descending = th.getAttribute('aria-sort') === 'ascending';
+    const descending = th.ariaSort === 'ascending';
     for (const other of table.querySelectorAll('th[data-sortable]')) {
       other.removeAttribute('aria-sort');
     }
@@ -524,7 +524,7 @@
     /** @param {string} selector */
     const all = (selector) => /** @type {HTMLElement[]} */ ([...dialog.querySelectorAll(selector)]);
     /** @param {Element} el */
-    const isX = (el) => el.matches('.close') || /^(close|fechar)\b/i.test(el.getAttribute('aria-label') ?? '');
+    const isX = (el) => el.matches('.close') || /^(close|fechar)\b/i.test(el.ariaLabel ?? '');
     const closers = all('[data-close]').filter((el) => !el.matches('.btn-primary, .btn-danger, [data-confirm], [data-danger]'));
     // Confirmação destrutiva: o foco começa em Cancelar (ou no fechar), nunca no botão principal, no de perigo ou no marcado.
     const rest = dialog.matches('[data-confirm]') || dialog.querySelector('[data-confirm], [data-danger]')
@@ -680,16 +680,17 @@
     // Clique no fundo escuro fecha o modal.
     if (pressedBackdrop && onBackdrop(t, e)) t.close();
 
-    const dismiss = t.closest('[data-dismiss]');
-    if (dismiss) dismiss.closest('.alert, .toast, .banner, [data-dismissible]')?.remove();
+    const dismiss = /** @type {HTMLButtonElement | null} */ (t.closest('[data-dismiss]'));
+    const box = dismiss?.closest('.alert, .toast, .banner, [data-dismissible]');
+    if (box && box.ariaDisabled !== 'true' && !dismiss?.disabled) box.remove();
 
     const menuBox = t.closest('[data-menu-button]')?.closest('[data-menu]');
     if (menuBox instanceof HTMLElement) {
-      setMenuOpen(menuBox, menuButtonOf(menuBox)?.getAttribute('aria-expanded') !== 'true');
+      setMenuOpen(menuBox, menuButtonOf(menuBox)?.ariaExpanded !== 'true');
     }
     const menuItem = t.closest('[role="menuitem"]');
     const itemBox = menuItem?.closest('[data-menu]');
-    if (menuItem?.getAttribute('aria-disabled') === 'true') {
+    if (menuItem?.ariaDisabled === 'true') {
       // Item desabilitado não navega nem fecha o menu.
       e.preventDefault();
       return;
@@ -749,7 +750,7 @@
       e.preventDefault();
       const form = /** @type {HTMLFormElement | null} */ (composer.closest('form'));
       const text = String(/** @type {{value?: unknown}} */ (t).value ?? '');
-      if (form && text.trim() !== '' && composer.getAttribute('aria-busy') !== 'true') form.requestSubmit?.();
+      if (form && text.trim() !== '' && composer.ariaBusy !== 'true') form.requestSubmit?.();
       return;
     }
     if (t) {
@@ -761,7 +762,7 @@
       const menuBox = (menuItem ?? menuBtn)?.closest('[data-menu]');
       if (menuBox instanceof HTMLElement) {
         const panel = menuPanelOf(menuBox);
-        const isOpen = menuButtonOf(menuBox)?.getAttribute('aria-expanded') === 'true';
+        const isOpen = menuButtonOf(menuBox)?.ariaExpanded === 'true';
         if (!menuItem && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || (e.key === 'Enter' && !isOpen))) {
           e.preventDefault();
           setMenuOpen(menuBox, true);
@@ -788,7 +789,7 @@
           if (
             (e.key === ' ' || e.key === 'Spacebar') &&
             menuItem.tagName !== 'BUTTON' &&
-            menuItem.getAttribute('aria-disabled') !== 'true'
+            menuItem.ariaDisabled !== 'true'
           ) {
             e.preventDefault();
             menuItem.click();
@@ -814,7 +815,7 @@
       const comboBox = (comboOption ?? comboInput)?.closest('[data-combobox]');
       if (comboBox instanceof HTMLElement) {
         const panel = comboPanelOf(comboBox);
-        const isOpen = comboInputOf(comboBox)?.getAttribute('aria-expanded') === 'true';
+        const isOpen = comboInputOf(comboBox)?.ariaExpanded === 'true';
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           setComboOpen(comboBox, true);

@@ -27,7 +27,7 @@ setups.push(['[data-date-field]', (box) => {
   /** @param {string} iso @param {Intl.DateTimeFormatOptions} options */
   const format = (iso, options) => new Intl.DateTimeFormat(lang, { timeZone: 'UTC', ...options }).format(new Date(`${iso}T00:00:00Z`));
 
-  const name = [say(box, 'Escolher data', 'Choose date'), input.labels?.[0]?.textContent?.trim() ?? input.getAttribute('aria-label')].filter(Boolean).join(': ');
+  const name = [say(box, 'Escolher data', 'Choose date'), input.labels?.[0]?.textContent?.trim() ?? input.ariaLabel].filter(Boolean).join(': ');
   const button = /** @type {HTMLButtonElement} */ (make('button', { type: 'button', class: 'date-field-button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-label': name }));
   const panel = make('div', { class: 'calendar', popover: 'auto', role: 'dialog', tabindex: '-1', 'aria-label': name });
   const header = make('div', { class: 'calendar-header' });
@@ -126,7 +126,7 @@ setups.push(['[data-date-field]', (box) => {
   grid.addEventListener('click', (e) => {
     const day = e.target instanceof Element ? e.target.closest('.calendar-day') : null;
     const iso = day?.getAttribute('data-date');
-    if (!iso || day?.getAttribute('aria-disabled') === 'true') return;
+    if (!iso || day?.ariaDisabled === 'true') return;
     if (input.value !== iso) {
       input.value = iso;
       changed(input);

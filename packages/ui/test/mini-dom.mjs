@@ -196,7 +196,11 @@ class Element extends Target {
 }
 
 // ARIA attributes as properties, like the browser: null removes the attribute.
-for (const [property, attribute] of Object.entries({ role: 'role', ariaSort: 'aria-sort', ariaSelected: 'aria-selected', ariaCurrent: 'aria-current', ariaDisabled: 'aria-disabled' })) {
+for (const [property, attribute] of Object.entries({
+  role: 'role', ariaSort: 'aria-sort', ariaSelected: 'aria-selected', ariaCurrent: 'aria-current', ariaDisabled: 'aria-disabled',
+  ariaExpanded: 'aria-expanded', ariaLabel: 'aria-label', ariaOrientation: 'aria-orientation', ariaLive: 'aria-live',
+  ariaHasPopup: 'aria-haspopup', ariaBusy: 'aria-busy',
+})) {
   Object.defineProperty(Element.prototype, property, {
     get() {
       return this.getAttribute(attribute);

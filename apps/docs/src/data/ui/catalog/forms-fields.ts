@@ -142,6 +142,7 @@ const entries: readonly UiCatalogEntry[] = [
   <div class="cluster">
     <span class="chip" data-dismissible>${t(lang, 'Remote', 'Remoto')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove Remote', 'Remover Remoto')}"></button></span>
     <span class="chip" data-dismissible>${t(lang, 'Full time', 'Tempo integral')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove Full time', 'Remover Tempo integral')}"></button></span>
+    <span class="chip" data-dismissible aria-disabled="true">${t(lang, 'On site', 'Presencial')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove On site', 'Remover Presencial')}"></button></span>
   </div>
 </div>`,
   },

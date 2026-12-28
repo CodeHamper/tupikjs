@@ -71,6 +71,22 @@ describe('ui docs', () => {
     expect(example).toContain('Buscar páginas e ações');
   });
 
+  it('renders the period navigation example with its live label in both languages', async () => {
+    const html = await (await get('/ui/docs/navigation/')).text();
+    expect(html).toContain('class="period-nav"');
+    expect(html.match(/class="period-nav-label" aria-live="polite"/g)).toHaveLength(2);
+    for (const piece of [
+      'aria-label="Report period"',
+      'Previous period',
+      'Next period',
+      'March 2026',
+      'aria-label="Período do relatório"',
+      'Período anterior',
+      'Próximo período',
+      'Março de 2026',
+    ]) expect(html, piece).toContain(piece);
+  });
+
   it('adds the Markdown alternate and the copy/view actions', async () => {
     const res = await get('/ui/docs/buttons/');
     expect(res.status).toBe(200);

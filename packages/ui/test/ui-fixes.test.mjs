@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildUi } from '../scripts/build.mjs';
+import { buildScript, buildUi } from '../scripts/build.mjs';
+import { runPage } from './mini-dom.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalog = path.join(root, '..', '..', 'apps', 'docs', 'src', 'data', 'ui', 'catalog');
 const ui = await buildUi();
+const script = await buildScript();
 
 /** CSS rules with their enclosing @media condition, in source order. */
 function parseRules(source) {
@@ -193,17 +195,89 @@ describe('U13: disabled chip and touch target', () => {
     expect(hovered.get('border-color')).toBe('var(--tk-border)');
   });
 
-  it('gives the clickable chip and the remove button at least 44px under pointer: coarse', () => {
+  it('dims and inerts the remove button inside a disabled chip', () => {
+    const guard = rules.filter(
+      (rule) =>
+        rule.media === null &&
+        rule.selectors.some((selector) => selector.includes('.chip[aria-disabled="true"]') && selector.includes('.chip-remove')),
+    );
+    const declarations = new Map(guard.flatMap((rule) => declarationsOf(rule.body)));
+    expect(declarations.get('color')).toBe('var(--tk-fg-subtle)');
+    expect(declarations.get('background')).toBe('transparent');
+    expect(declarations.get('cursor')).toBe('not-allowed');
+    expect(guard.some((rule) => rule.selectors.some((selector) => /\.chip\[aria-disabled="true"\]\s+\.chip-remove:hover$/.test(selector)))).toBe(true);
+    expect(rules.some((rule) => rule.media === null && rule.selectors.includes('.chip-remove:disabled:hover'))).toBe(true);
+  });
+
+  it('gives the clickable and removable chips at least 44px under pointer: coarse', () => {
     const coarse = rules.filter((rule) => rule.media?.includes('pointer: coarse') === true);
     const chip = cascade(coarse, state('button', ['chip']));
     expect(rem(chip.get('min-height') ?? chip.get('height'))).toBeGreaterThanOrEqual(2.75);
 
-    const remove = coarse.filter((rule) => rule.selectors.some((selector) => /(^|[^.\w-])\.chip-remove(?![\w-])/.test(selector)));
-    const sizes = remove.flatMap((rule) => declarationsOf(rule.body).map(([property, value]) => [property, value]));
-    const widths = sizes.filter(([property, value]) => (property === 'width' || property === 'min-width') && rem(value) >= 2.75);
-    const heights = sizes.filter(([property, value]) => (property === 'height' || property === 'min-height') && rem(value) >= 2.75);
-    expect(widths.length).toBeGreaterThan(0);
-    expect(heights.length).toBeGreaterThan(0);
+    const removable = coarse.filter((rule) => rule.selectors.some((selector) => selector.includes('.chip:has(.chip-remove)')));
+    const minHeights = removable
+      .flatMap((rule) => declarationsOf(rule.body))
+      .filter(([property, value]) => property === 'min-height' && rem(value) >= 2.75);
+    expect(minHeights.length).toBeGreaterThan(0);
+  });
+
+  it('positions the remove button hit area inside the chip with a real 44px box', () => {
+    const coarse = rules.filter((rule) => rule.media?.includes('pointer: coarse') === true);
+    const removeBox = cascade(coarse, state('button', ['chip-remove']));
+    expect(removeBox.get('position')).toBe('relative');
+
+    const afterRules = coarse.filter((rule) => rule.selectors.some((selector) => /\.chip-remove::after$/.test(selector.trim())));
+    const after = new Map(afterRules.flatMap((rule) => declarationsOf(rule.body)));
+    expect(after.get('content')).toBeDefined();
+    expect(['none', 'normal', '']).not.toContain(after.get('content'));
+    expect(after.get('position')).toBe('absolute');
+    expect(Math.max(rem(after.get('width')), rem(after.get('min-width')))).toBeGreaterThanOrEqual(2.75);
+    expect(Math.max(rem(after.get('height')), rem(after.get('min-height')))).toBeGreaterThanOrEqual(2.75);
+    expect(after.get('top')).toBe('50%');
+    const translate = (after.get('translate') ?? '').split(/\s+/).filter(Boolean);
+    expect(translate[1] ?? after.get('translate-y')).toBe('-50%');
+    // Ancorado na borda direita do próprio botão: o alvo não invade o chip vizinho no campo de tags.
+    expect(after.get('right') === '0' || after.get('inset-inline-end') === '0').toBe(true);
+  });
+
+  const tagPage = (chipAttrs = {}) => (h) => {
+    const chip = h(
+      'span',
+      { class: 'chip', 'data-dismissible': '', ...chipAttrs },
+      'Remote',
+      h('button', { type: 'button', class: 'chip-remove', 'data-dismiss': '', 'aria-label': 'Remove Remote' }),
+      h('input', { type: 'hidden', name: 'tags', value: 'Remote' }),
+    );
+    return h('div', { class: 'tag-input', 'data-tag-input': '', 'data-name': 'tags' }, chip, h('input', { 'aria-label': 'Tags, separated by comma' }));
+  };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('removes a normal chip from the tag input and announces the new values', async () => {
+    const page = runPage(script, tagPage());
+    const emitted = [];
+    page.document.addEventListener('tk:tags', (event) => emitted.push(event.detail));
+    page.$('.chip-remove').click();
+    expect(page.$$('.chip')).toHaveLength(0);
+    await tick();
+    expect(emitted).toEqual([{ values: [] }]);
+    expect(page.document.activeElement).toBe(page.$('.tag-input > input:not([type="hidden"])'));
+  });
+
+  it('ignores the remove button of an aria-disabled chip', async () => {
+    const page = runPage(script, tagPage({ 'aria-disabled': 'true' }));
+    const emitted = [];
+    page.document.addEventListener('tk:tags', (event) => emitted.push(event.detail));
+    page.$('.chip-remove').click();
+    await tick();
+    expect(page.$$('.chip')).toHaveLength(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('ignores Backspace when the last chip is disabled', () => {
+    const page = runPage(script, tagPage({ 'aria-disabled': 'true' }));
+    const field = page.$('.tag-input > input:not([type="hidden"])');
+    page.key('Backspace', {}, field);
+    expect(page.$$('.chip')).toHaveLength(1);
   });
 });
 
@@ -218,6 +292,7 @@ describe('U15: period navigation', () => {
     const label = cascade(rules, state('span', ['period-nav-label']), (rule) => rule.media === null);
     expect(label.get('text-align')).toBe('center');
     expect(Number(label.get('font-weight'))).toBeGreaterThanOrEqual(600);
+    expect(rem(label.get('min-width'))).toBeGreaterThanOrEqual(7.5);
   });
 
   it('ships both classes in classes.txt', () => {
@@ -241,9 +316,11 @@ describe('catalog examples in English and Portuguese', () => {
       'class="chip" aria-pressed="false" disabled',
       'aria-disabled="true"',
       'class="chip-remove"',
+      'data-dismissible aria-disabled="true"',
       "'Archived', 'Arquivado'",
       "'Budget', 'Orçamento'",
       "'Remove Remote', 'Remover Remoto'",
+      "'On site', 'Presencial'",
     ]) expect(source, piece).toContain(piece);
   });
 

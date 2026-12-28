@@ -105,7 +105,7 @@
 /* Navegação por período: <nav class="period-nav"> com botões .btn e o rótulo .period-nav-label (aria-live="polite").
    Só CSS: a aplicação liga os botões e atualiza o rótulo. */
 .period-nav { display: inline-flex; align-items: center; gap: 0.25rem; }
-.period-nav-label { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.period-nav-label { min-width: 8rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Etapas de um fluxo: <ol class="steps"><li class="step" data-state="done|current">…</li></ol> */
 .steps { display: flex; gap: 0.5rem; counter-reset: step; }

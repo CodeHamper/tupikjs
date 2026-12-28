@@ -14,7 +14,7 @@ setups.push(['[data-tree]', (tree) => {
   const parentOf = (item) => /** @type {HTMLElement | null | undefined} */ (item.parentElement?.closest('[role="treeitem"]'));
   /** Os itens à vista: nenhum acima deles está recolhido. */
   const visible = () => items().filter((item) => {
-    for (let up = parentOf(item); up; up = parentOf(up)) if (up.getAttribute('aria-expanded') === 'false') return false;
+    for (let up = parentOf(item); up; up = parentOf(up)) if (up.ariaExpanded === 'false') return false;
     return true;
   });
   /** @param {HTMLElement} item */
@@ -41,7 +41,7 @@ setups.push(['[data-tree]', (tree) => {
     }
     const shown = visible();
     if (!shown.some((item) => item.tabIndex === 0)) {
-      const start = shown.find((item) => item.getAttribute('aria-selected') === 'true' || item.querySelector(':scope > [aria-current]')) ?? shown[0];
+      const start = shown.find((item) => item.ariaSelected === 'true' || item.querySelector(':scope > [aria-current]')) ?? shown[0];
       if (start) setStop(start);
     }
   };
@@ -52,7 +52,7 @@ setups.push(['[data-tree]', (tree) => {
   };
   /** @param {HTMLElement} item @param {boolean} open */
   const toggle = (item, open) => {
-    if (!item.hasAttribute('aria-expanded') || item.getAttribute('aria-expanded') === String(open)) return;
+    if (!item.hasAttribute('aria-expanded') || item.ariaExpanded === String(open)) return;
     item.setAttribute('aria-expanded', String(open));
     // Recolher com o foco lá dentro: o foco sobe para a pasta.
     if (!open && item !== doc.activeElement && item.contains(doc.activeElement)) focus(item);
@@ -64,9 +64,9 @@ setups.push(['[data-tree]', (tree) => {
     const item = row?.parentElement;
     if (!row || !item || !tree.contains(item)) return;
     sync();
-    if (item.getAttribute('aria-disabled') === 'true') return e.preventDefault();
+    if (item.ariaDisabled === 'true') return e.preventDefault();
     focus(item);
-    toggle(item, item.getAttribute('aria-expanded') !== 'true');
+    toggle(item, item.ariaExpanded !== 'true');
     if (row.matches('a')) return;
     for (const other of items()) other.removeAttribute('aria-selected');
     item.setAttribute('aria-selected', 'true');
@@ -81,7 +81,7 @@ setups.push(['[data-tree]', (tree) => {
     sync();
     const shown = visible();
     const at = shown.indexOf(item);
-    const expanded = item.getAttribute('aria-expanded');
+    const expanded = item.ariaExpanded;
     const rtl = getComputedStyle(tree).direction === 'rtl';
     const key = rtl && e.key === 'ArrowLeft' ? 'ArrowRight' : rtl && e.key === 'ArrowRight' ? 'ArrowLeft' : e.key;
     /** @type {HTMLElement | null | undefined} */

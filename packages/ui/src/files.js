@@ -102,7 +102,7 @@ setups.push(['[data-tag-input]', (box) => {
     } else if (e.key === 'Backspace' && !field.value) {
       const chips = box.querySelectorAll('.chip');
       const last = chips[chips.length - 1];
-      if (!last) return;
+      if (!last || last.ariaDisabled === 'true') return;
       last.remove();
       emit(box, 'tk:tags', { values: values() });
     }
@@ -114,11 +114,13 @@ setups.push(['[data-tag-input]', (box) => {
   box.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target : null;
     if (target?.closest('.chip-remove')) {
-      // Depois do clique genérico remover o chip: avisa e devolve o foco ao campo.
-      setTimeout(() => {
-        emit(box, 'tk:tags', { values: values() });
-        field.focus();
-      });
+      if (target.closest('.chip')?.ariaDisabled !== 'true') {
+        // Depois do clique genérico remover o chip: avisa e devolve o foco ao campo.
+        setTimeout(() => {
+          emit(box, 'tk:tags', { values: values() });
+          field.focus();
+        });
+      }
     } else if (!target?.closest('.chip')) field.focus();
   });
 }]);

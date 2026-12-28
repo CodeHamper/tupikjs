@@ -142,7 +142,7 @@ doc.addEventListener('click', (e) => {
   if (button instanceof HTMLButtonElement && stepper) {
     e.preventDefault();
     const { input } = stepperParts(stepper);
-    if (input && !input.disabled && button.getAttribute('aria-disabled') !== 'true') step(input, Number(button.dataset.step) > 0 ? 1 : -1);
+    if (input && !input.disabled && button.ariaDisabled !== 'true') step(input, Number(button.dataset.step) > 0 ? 1 : -1);
   }
   const toggle = target?.closest('[data-password-toggle]');
   const password = toggle?.closest('.password')?.querySelector('input');
