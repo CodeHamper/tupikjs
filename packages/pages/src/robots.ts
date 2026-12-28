@@ -35,6 +35,12 @@ const PATH = /^\/[^\s#\p{Cc}]*$/u;
 /** The items of a field. A value of the wrong type is kept as one item, so the check of the items names it. */
 const listOf = (value: unknown): readonly unknown[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
+/** The error of one invalid value: a `TypeError` when it is not even a string. `JSON.stringify` refuses a BigInt. */
+function invalid(field: string, value: unknown, expected: string): Error {
+  const shown = typeof value === 'bigint' ? `${value}n` : JSON.stringify(value);
+  return new (typeof value === 'string' ? Error : TypeError)(`pages: robots ${field} ${shown} must be ${expected}`);
+}
+
 /** The rules as a list of objects; what is in each one is checked by `group`. */
 function checkedRules(rules: unknown): readonly RobotsRule[] {
   if (!Array.isArray(rules)) throw new TypeError("pages: robots `rules` must be an array, such as [{ userAgent: '*', allow: '/' }]");
@@ -52,7 +58,7 @@ function group(rule: RobotsRule, seen: Set<string>): string {
   if (agents.length === 0) throw new Error('pages: every robots rule needs a `userAgent`');
   for (const agent of agents) {
     if (typeof agent !== 'string' || !USER_AGENT.test(agent)) {
-      throw new Error(`pages: robots userAgent ${JSON.stringify(agent)} must be "*" or a crawler token such as "Googlebot"`);
+      throw invalid('userAgent', agent, '"*" or a crawler token such as "Googlebot"');
     }
     // A crawler reads the group that names it; two of them would leave the result to how it merges groups.
     if (seen.has(agent.toLowerCase())) throw new Error(`pages: robots userAgent "${agent}" is listed twice; put its paths in one rule`);
@@ -61,7 +67,7 @@ function group(rule: RobotsRule, seen: Set<string>): string {
   const paths = (['allow', 'disallow'] as const).flatMap((field) =>
     listOf(rule[field]).map((path) => {
       if (typeof path !== 'string' || !PATH.test(path)) {
-        throw new Error(`pages: robots ${field} ${JSON.stringify(path)} must be a path that starts with "/", without spaces, control characters or "#"`);
+        throw invalid(field, path, 'a path that starts with "/", without spaces, control characters or "#"');
       }
       return `${field === 'allow' ? 'Allow' : 'Disallow'}: ${path}`;
     }),
@@ -73,14 +79,16 @@ function group(rule: RobotsRule, seen: Set<string>): string {
 /**
  * The `robots.txt` file: one group per rule, then the `Sitemap` line of `origin` (an absolute https origin, checked as
  * `sitemap.origin` is). Without rules every crawler is allowed. A crawler obeys only the group that names it, so a rule
- * for one crawler does not add to the `*` rule: repeat the paths it must also stay out of. A rule that is not
- * an object, an invalid token or path, a crawler listed twice and a rule without paths throw. `createPages({ robots })` writes this file in the static build.
+ * for one crawler does not add to the `*` rule: repeat the paths it must also stay out of. `rules` that is not a list
+ * (`null` too), a rule that is not an object and a value that is not a string throw a `TypeError`; an invalid token or
+ * path, a crawler listed twice and a rule without a crawler or paths throw an `Error`. `createPages({ robots })` writes
+ * this file in the static build.
  */
 export function robotsFile(origin?: string, options: RobotsOptions = {}): StaticFile {
   const site = origin === undefined ? undefined : validateSitemapOrigin(origin, 'robots');
   const sitemap = options.sitemap ?? site !== undefined;
   if (sitemap && site === undefined) throw new Error('pages: robots `sitemap` needs an origin for the absolute URL of sitemap.xml');
-  const rules = checkedRules(options.rules ?? [{ userAgent: '*', allow: '/' }]);
+  const rules = checkedRules(options.rules === undefined ? [{ userAgent: '*', allow: '/' }] : options.rules);
   const seen = new Set<string>();
   const blocks = rules.map((rule) => group(rule, seen));
   if (sitemap) blocks.push(`Sitemap: ${site}/sitemap.xml\n`);
