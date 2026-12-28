@@ -419,6 +419,7 @@ describe('U2: bottom tab bar', () => {
   it('gives way to the sidebar inside the app shell, at the width where the sidebar shows', () => {
     const shown = (selector) => rules.find((rule) => rule.media !== null && rule.selectors.includes(selector));
     const bar = shown('.app-shell .tab-bar');
+    expect(bar).toBeDefined();
     expect(new Map(declarationsOf(bar.body)).get('display')).toBe('none');
     expect(bar.media).toBe(shown('.app-shell > .sidebar').media);
     expect(rules.filter((rule) => rule.selectors.includes('.tab-bar') && /display:\s*none/.test(rule.body))).toEqual([]);
