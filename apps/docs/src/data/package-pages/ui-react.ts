@@ -83,6 +83,12 @@ export const uiReact: PackageLanding = {
         text: l('`open` and `onClose` over a native `<dialog>`. Esc, the backdrop and the way back of the focus already work.', '`open` e `onClose` sobre um `<dialog>` nativo. Esc, o clique no fundo e a volta do foco já funcionam.'),
       },
       {
+        id: 'state',
+        icon: 'sliders',
+        title: l('Tabs, menus and fields in your tree', 'Abas, menus e campos na sua árvore'),
+        text: l('`Tabs`, `Menu`, `Combobox`, `DateField` and `MaskedInput` keep their state in the component, in React and in Preact.', '`Tabs`, `Menu`, `Combobox`, `DateField` e `MaskedInput` guardam o estado no componente, no React e no Preact.'),
+      },
+      {
         id: 'errors',
         icon: 'alert-circle',
         title: l('Errors next to the field', 'Erros ao lado do campo'),

@@ -8129,17 +8129,17 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 KiB |
 | `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 KiB |
 | `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 KiB |
-| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 KiB |
+| `css/navigation` | `navigation` (nav bars, bottom tab bar, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.8 KiB |
 | `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 KiB |
 | `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.6 KiB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 KiB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 KiB |
 | `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 KiB |
-| `./css` (all of it) | everything above | 36.6 KiB |
+| `./css` (all of it) | everything above | 36.8 KiB |
 
 A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
+The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 25.0 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
 
 The data table has its own script, `dist/data.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Data table](#data-table)). It declares no name on the page.
 
@@ -9649,11 +9649,12 @@ MIT
 # @tupik/ui-react
 
 The React layer of [`@tupik/ui`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui): typed components and hooks over
-the same CSS and the same scripts. It copies no style and rewrites no behaviour, and it works with server rendering,
+the same CSS and the same scripts. It copies no style, and it works with server rendering,
 `StrictMode` and the Next.js App Router.
 
 For everything that is only markup (buttons, cards, badges, fields) write the classes of `@tupik/ui` in your JSX. This package
-covers what React and the scripts have to agree on: loading, modals, toasts, form errors, events and the data table.
+covers what React and the scripts have to agree on (loading, modals, toasts, form errors, events and the data table), and the parts
+whose state belongs in your tree: tabs, menu, combobox, date field and masked input. It runs on Preact too.
 
 The package is in `0.x`: a minor release may change its API, and the changelog lists every change.
 
@@ -9667,6 +9668,27 @@ npm install @tupik/ui @tupik/ui-react
 
 `react` 18.2 or later is a peer dependency. `react-dom` is an optional one: the package never imports it, but your application
 needs it to render. The module starts with `'use client'`.
+
+### Preact
+
+Point `react` to `preact/compat` in the bundler; there is nothing else to change. In Vite, `@preact/preset-vite` already does it, and
+without it:
+
+```js
+// vite.config.js
+export default {
+  resolve: {
+    alias: {
+      'react/jsx-runtime': 'preact/jsx-runtime',
+      'react-dom': 'preact/compat',
+      react: 'preact/compat',
+    },
+    dedupe: ['preact'],
+  },
+};
+```
+
+The tests run on both.
 
 ## Next.js App Router
 
@@ -9839,6 +9861,84 @@ const [open, setOpen] = useState(false);
   `busy` turns off only the main button: Cancel, Esc and the backdrop still call `onClose` while the request runs, so cancel the request
   there or keep `open` as it is.
 
+## Tabs, Menu, Combobox and DateField
+
+`@tupik/ui/js` drives the same parts in plain HTML by writing on the elements. In a component tree that competes with the renderer,
+so here the state is of the component and the script leaves them alone. They need only the CSS, and work before the script loads.
+
+```tsx
+<Tabs
+  aria-label="Customer"
+  items={[
+    { value: 'data', label: 'Data', content: <CustomerData /> },
+    { value: 'invoices', label: 'Invoices', content: <Invoices /> },
+  ]}
+/>
+
+<Menu
+  label="Actions"
+  align="end"
+  items={[
+    { label: 'Edit', onSelect: () => setEditing(true) },
+    { label: 'Open the store', href: '/store' },
+    { type: 'separator' },
+    { label: 'Delete', danger: true, onSelect: () => setDeleting(true) },
+  ]}
+/>
+
+<label className="label" htmlFor="city">City</label>
+<Combobox id="city" name="city" options={cities} value={city} onValueChange={setCity} />
+
+<label className="label" htmlFor="due">Due date</label>
+<DateField id="due" name="due" value={due} onValueChange={setDue} min="2026-01-01" disabledDays={[0, 6]} />
+```
+
+`Tabs`, `Combobox` and `DateField` take `value` with `onValueChange`, or `defaultValue` to keep the state themselves.
+
+| Component | Props of its own | Keyboard |
+| --- | --- | --- |
+| `Tabs` | `items` (`value`, `label`, `content?`, `disabled?`), `pills`, `orientation`, `activation`, `keepMounted` | Arrows, Home, End. With `activation="manual"` they only move the focus |
+| `Menu` | `label`, `items` (actions, `separator`, `label`), `align`, `up`, `buttonClassName`, `disabled` | Arrows, Home, End, first letter, Esc |
+| `Combobox` | `options` (`value`, `label`, `keywords?`, `disabled?`), `onSearch`, `remote`, `busy`, `labels` | Arrows, Enter, Esc |
+| `DateField` | `min`, `max`, `disabledDays`, `disabledDates`, `weekStart`, `lang`, `labels` | Arrows, Home, End, Page Up and Down, with Shift for years |
+
+- **Tabs** mounts only the content of the open tab; `keepMounted` keeps the others, with their state. Without `content` in any item
+  it renders only the list. Name it with `aria-label` or `aria-labelledby`.
+- **Menu** closes and gives the focus back to its button before `onSelect` runs, so a `Modal` opened there gives it back to the same
+  place. For a client-side router, use `href` and call `event.preventDefault()` in `onSelect`. An icon-only `label` needs an `aria-label`.
+- **Combobox** has one value, and what is typed only filters, ignoring accents: leaving the field without choosing puts the last choice
+  back, and erasing the text chooses `null`. With `remote` nothing is filtered: `onSearch(text)` runs on every change, so wait a little
+  before you ask the server. `name` goes to a hidden field with the `value`; `setErrors` does not find a hidden field, so show the
+  message in a `data-error-for` slot or with `aria-invalid`.
+- **DateField** is `<input type="date">` with the calendar over it; the value is always `YYYY-MM-DD`. A blocked day typed by hand makes the
+  field invalid. Without the popover API, and on the server, it is the field of the browser.
+- `Combobox`, `DateField` and `MaskedInput` pass `ref` and the other props to the `<input>`. The label and the hint are markup of yours.
+
+## MaskedInput
+
+```tsx
+<label className="label" htmlFor="phone">Phone</label>
+<MaskedInput id="phone" name="phone" mask="phone" value={phone} onValueChange={setPhone} />
+// shows (11) 98765-4321, and phone is '11987654321'
+```
+
+| `mask` | Shows | `value` |
+| --- | --- | --- |
+| `phone` | `(11) 98765-4321`, `(11) 3333-4444` | `11987654321` |
+| `cpf` | `123.456.789-09` | `12345678909` |
+| `cnpj` | `12.ABC.345/01DE-35` | `12ABC34501DE35` |
+| `cep` | `01310-100` | `01310100` |
+| `currency` | `1.234,56` | `123456`, in cents |
+
+- `onValueChange(value, formatted)` gives both texts. A form sends the formatted one; `masks.cpf.clean(text)` takes the punctuation out.
+- The caret stays where the person is editing, and Backspace goes over the punctuation.
+- `phone` takes `+55` out of a pasted number. `cnpj` accepts the letters of the numbers issued since July 2026.
+- `currency` is typed from the cents up, without the symbol and with no negative amounts. Pass `value` in minor units (`String(cents)`), never
+  with a decimal point. A pasted `1234` is 12,34.
+- A mask only shapes the text. It does not check verification digits or whether the value is complete: validate that in your schema.
+- For others: `patternMask('AAA-0*00')` (`0` digit, `A` letter, `*` either), `currencyMask({ decimals, decimal, group })`, or an object with
+  `clean` and `format`. Create it outside the component.
+
 ## Form errors
 
 ```tsx
@@ -9930,12 +10030,11 @@ To know before using it:
 
 ## Limits
 
-- Tabs, menus, comboboxes and the special fields have no component: write the markup of the
-  [Tupik UI docs](https://tupik.org/ui/docs/) and the script takes care of it. The date field, tags and other fields that the script
-  draws add elements of their own: do not change the children of that element from React. A field that enters the page later is drawn
+- The other special fields (one-time code, tags, files, stepper) and the command palette have no component: write the markup of the
+  [Tupik UI docs](https://tupik.org/ui/docs/) and the script takes care of it. The ones that the script draws add elements of their own: do not change the children of that element from React. A field that enters the page later is drawn
   when the person first touches it; `document.dispatchEvent(new Event('tk:init'))` in an effect draws it at once.
 - The default texts are in English. Pass `labels`, `closeLabel` and `cancelLabel` in other languages.
-- The tests run in jsdom, with the real scripts of `@tupik/ui`.
+- The tests run in jsdom, with the real scripts of `@tupik/ui`, on React and on Preact.
 
 ## Development
 
