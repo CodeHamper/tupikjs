@@ -71,6 +71,10 @@
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.mjs"
     },
+    "./router": {
+      "types": "./dist/router.d.ts",
+      "import": "./dist/router.mjs"
+    },
     "./virtual": {
       "types": "./virtual.d.ts"
     }

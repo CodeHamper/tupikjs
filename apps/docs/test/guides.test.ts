@@ -201,11 +201,22 @@ describe('content guides', () => {
     expect(html).toContain('chama <code>document.write</code> não funciona com <code>consentScript</code>');
   });
 
-  it('documents the test helper of a route and that there is no client router, in both languages', async () => {
+  it('documents the test helper of a route and that it is not a router, in both languages', async () => {
     const html = await (await get('/docs/pages/')).text();
     for (const text of ['Testing a component at a route', 'Testar um componente em uma rota', '<code>@tupik/pages/testing</code> (0.15.0)']) expect(html).toContain(text);
-    expect(html).toContain('There is no client-side router. The helper prepares the address');
-    expect(html).toContain('Não há roteador no cliente. O helper prepara o endereço');
+    expect(html).toContain('The helper is not a router. It prepares the address');
+    expect(html).toContain('O helper não é um roteador. Ele prepara o endereço');
+  });
+
+  it('documents the client-side router and its limits, in both languages', async () => {
+    const html = await (await get('/docs/pages/')).text();
+    for (const text of ['Client-side router', 'Roteador no cliente', '<code>@tupik/pages/router</code> (0.16.0)']) expect(html).toContain(text);
+    expect(html).toContain('There is no server rendering, loader, lazy route');
+    expect(html).toContain('Não há renderização no servidor, loader, rota sob demanda');
+    for (const path of ['/docs/pages/', '/docs/migration/']) {
+      const page = await (await get(path)).text();
+      expect(page).not.toMatch(/there is no client(?:-side)? router|não há roteador no cliente/i);
+    }
   });
 
   it('reloads the consent example by what ran in the page, in the README too', () => {

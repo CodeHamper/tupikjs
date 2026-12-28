@@ -710,6 +710,168 @@ createPages({ pages: import.meta.glob('./pages/**/*.tsx', { eager: true }), pref
 - `createPages` refuses the inline default under a `headers` CSP without `'inline-speculation-rules'`, with a message
   that names `prefetchRules: 'header'`, so prefetch never stops working without a sign.
 
+## Client-side router (`@tupik/pages/router`)
+
+By default every navigation loads a page, and each island is a tree of its own. For a part of the site that works as an
+application (an editor, a documentation reader, an account area), `<Router>` renders all the screens as **one Preact
+tree** and moves between them without loading a page. The context providers around it are shared by every screen.
+
+```tsx
+// src/islands/Reader.tsx
+import { island } from '@tupik/pages';
+import { Link, Router, useRouter, type RouteDefinition, type RouteProps } from '@tupik/pages/router';
+import { createContext } from 'preact';
+import { useContext, useState } from 'preact/hooks';
+
+const Saved = createContext<{ slugs: readonly string[]; save: (slug: string) => void }>({ slugs: [], save: () => {} });
+
+function List({ query }: RouteProps) {
+  const { slugs } = useContext(Saved);
+  return (
+    <main>
+      <h1>Articles</h1>
+      <p>Page {query['page'] ?? '1'}, {slugs.length} saved</p>
+      <Link to="/reader/posts/olá">Olá</Link>
+    </main>
+  );
+}
+
+function Post({ params }: RouteProps<'/reader/posts/:slug'>) {
+  const { save } = useContext(Saved);
+  const { navigate } = useRouter();
+  const done = () => {
+    save(params.slug);
+    navigate('/reader?page=1', { replace: true });
+  };
+  return (
+    <main>
+      <h1>{params.slug}</h1>
+      <button onClick={done}>Save and go back</button>
+    </main>
+  );
+}
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/reader', component: List, title: 'Articles' },
+  { pattern: '/reader/posts/:slug', component: Post, title: ({ params }) => `Article: ${params['slug']}` },
+];
+
+export function Reader() {
+  const [slugs, setSlugs] = useState<readonly string[]>([]);
+  const save = (slug: string) => setSlugs((old) => [...old, slug]);
+  return (
+    <Saved.Provider value={{ slugs, save }}>
+      <Router routes={routes} notFound={() => <h1>Not found</h1>} />
+    </Saved.Provider>
+  );
+}
+
+export default island('Reader', Reader, { hydrate: 'only' });
+```
+
+One page file answers every address of the application, so a reload or a shared link opens the right screen:
+
+```tsx
+// src/pages/reader/[...path].tsx: /reader and everything under it
+import { definePage } from '@tupik/pages';
+import Reader from '../../islands/Reader.js';
+
+export default definePage({ access: 'public', title: 'Reader', component: () => <Reader /> });
+```
+
+The Router runs in the browser only, which is what `hydrate: 'only'` gives it. On the server it throws, naming that option.
+
+### Routes
+
+A route is `{ pattern, component, title? }`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
+(`/reader/posts/:slug`, not `posts/:slug`), and the order of the list does not matter: static text wins over a
+parameter, and a parameter over a wildcard, as in [File routing](#file-routing). An invalid pattern, or two that serve
+the same addresses, throws a `TypeError`.
+
+The component receives, and `useRouter()` returns to any component inside:
+
+| Name | Value |
+| --- | --- |
+| `params` | The decoded parameters. `RouteProps<'/posts/:slug'>` types them. |
+| `query` | The decoded query. A repeated key has its **first** value here. |
+| `searchParams` | The same query as a read-only `URLSearchParams`: `searchParams.getAll('tag')`. |
+| `pathname`, `hash`, `url` | As in `location`: percent-encoded, `hash` with its `#`; `url` is the three parts together. |
+| `pattern`, `navigate` | `useRouter()` only. `pattern` is `undefined` when no route matches. |
+
+- `/posts/a` to `/posts/b` keeps the component mounted, with new props; another route mounts a new one.
+- One slash at the end of the address is ignored. A wildcard also matches nothing, as `''`.
+- An address with a malformed `%` escape or a `..` segment matches no route, and neither does an encoded slash or
+  backslash inside a parameter. In a wildcard those stay encoded, as in `ctx.params`.
+- Without `notFound`, an address with no route renders nothing.
+
+### Navigating
+
+```tsx
+<Link to="/reader/posts/olá">Olá</Link>
+<Link to="/reader?page=2" replace>Next</Link>
+
+const { navigate } = useRouter();
+navigate('/reader?page=2', { replace: true, scroll: false });
+```
+
+- `Link` is an `<a>` and takes its attributes. It handles a plain left click; a click with Ctrl, Cmd, Shift or Alt,
+  another button, `target`, `download`, `rel="external"` and an `onClick` that calls `preventDefault` are left to the
+  browser. A `to` that is not a path of the site (`https://…`, `mailto:`, `#top`) renders an ordinary link.
+- `Link` treats every path of the site as a screen. For a page outside the Router, use a plain `<a href>`.
+- `navigate(to, options?)` takes a path that starts with a single `/`. A full URL, `//host`, another scheme or a
+  relative path throws a `TypeError` and changes nothing.
+- The back and forward buttons update the screen. A script that calls `history.pushState` itself does not notify the
+  Router: use `navigate`.
+- `useRouter` and `Link` throw outside a `<Router>`.
+
+### Title, focus and scroll
+
+- `title` sets `document.title` at mount and on every navigation. On a route without one, and when the Router is
+  unmounted, the title from before comes back.
+- When the path changes, the focus moves to the first `h1` or `[data-route-title]` inside the Router, so a screen reader
+  announces the new screen and the keyboard continues from there. It does not move on the first render, nor when
+  only the query or the fragment changes. `titleSelector` picks another element. `focusTitle={false}` turns it off, and
+  `navigate(to, { focus })` decides for one navigation. Without it, announce the new screen some other way.
+- The title gets `tabindex="-1"` when it has none. Browsers may outline it: style `h1:focus-visible` rather than removing
+  the outline of every element.
+- A push or replace scrolls to the element of the fragment, or to the top; `{ scroll: false }` keeps the position. On
+  back and forward the browser restores it.
+
+### In a test
+
+[`mountRoute`](#testing-a-component-at-a-route-tupikpagestesting) sets the address, and the Router reads it:
+
+```tsx
+// @vitest-environment jsdom
+import { expect, it, vi } from 'vitest';
+import { mountRoute } from '@tupik/pages/testing';
+import { Reader } from './islands/Reader.js';
+
+it('opens an article and goes back to the list', async () => {
+  const page = mountRoute(Reader, { route: '/reader/posts/:slug', params: { slug: 'olá' } });
+  expect(page.container.querySelector('h1')?.textContent).toBe('olá');
+
+  page.container.querySelector('button')?.click();
+  await vi.waitFor(() => expect(page.container.textContent).toContain('Page 1, 1 saved'));
+  expect(location.pathname).toBe('/reader');
+  page.unmount();
+});
+```
+
+`matchPath(pattern, pathname)`, `matchRoutes(routes, pathname)` and `parseRouteUrl(url)` are the pure parts. They work in
+Node without a DOM: `matchPath('/posts/:slug', '/posts/ol%C3%A1')?.params.slug` is `'olá'`.
+
+### What it does not do
+
+- **No server rendering and no loaders.** The HTML of the page has an empty island until the script runs, and the
+  Router never calls the `load` of a page. Screens fetch their own data. Every request still needs its own `access` on
+  the server: a screen that is not shown is not protected. For content that search engines read, use ordinary pages.
+- The routes are the list you write: page files are not read, and screens are not loaded on demand.
+- No nested layouts, no loading or error boundaries per route, and no metadata besides `title`.
+- One Router per page. A second one does not hear the navigations of the first.
+- On the first load the browser looks for the element of the fragment before the screen exists, so it does not scroll to it.
+- `viewTransitions` animates page loads, not the navigations of the Router.
+
 ## Static generation
 
 ```tsx
@@ -1926,8 +2088,9 @@ restore(); // the address from before
 
 A `query` or `hash` given as text keeps its `%` escapes; spaces, quotes, non-ASCII characters and an inner `#` are encoded.
 
-- **There is no client-side router**, here or in the package. The helper prepares the address and renders one component:
-  it does not check that the route exists, run a loader or a layout, or pass the parameters to the component.
+- **The helper is not a router.** It prepares the address and renders one component: it does not check that the route
+  exists, run a loader or a layout, or pass the parameters to the component. To test screens, mount a component that
+  renders the [`<Router>`](#client-side-router-tupikpagesrouter).
 - `unmount` removes the container the helper added to `document.body`. A `container` you pass is emptied and stays. The
   rest of the body is not touched, and a second call does nothing.
 - If a render throws, the container and the address are cleaned up before the error reaches the test.
@@ -2027,6 +2190,8 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
+| `Router`, `Link`, `useRouter()` (`@tupik/pages/router`) | Screens in one Preact tree, in the browser; `RouteDefinition`, `RouteProps`, `NavigateOptions`. |
+| `matchPath(pattern, pathname)` / `matchRoutes(routes, pathname)` / `parseRouteUrl(url)` (`@tupik/pages/router`) | Pure matching of an address, the inverse of `href`. |
 | `routeUrl(options)` / `setTestRoute(options)` / `mountRoute(Component, options)` (`@tupik/pages/testing`) | Tests in jsdom: the address of a route, and a component rendered at it; `RouteTestOptions`, `MountedRoute`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
@@ -2034,7 +2199,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 - Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
 - **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
-- **No client-side router**: view transitions run between full page loads.
+- **The client-side router is minimal** ([`@tupik/pages/router`](#client-side-router-tupikpagesrouter)): browser only, without loaders, lazy routes or nested layouts. Between pages, navigation is a full load, and view transitions run there.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.

@@ -408,6 +408,84 @@ if (dialog && readConsent() === null) dialog.showModal();`,
     ),
   ),
   section(
+    l('Client-side router', 'Roteador no cliente'),
+    p(
+      'By default every navigation loads a page and each island is a separate tree. For a part of the site that works as an application, <code>@tupik/pages/router</code> (0.16.0) renders all the screens as one Preact tree, with shared context, and moves between them without loading a page:',
+      'Por padrão, toda navegação carrega uma página e cada ilha é uma árvore separada. Para uma parte do site que funciona como aplicação, o <code>@tupik/pages/router</code> (0.16.0) renderiza todas as telas como uma única árvore Preact, com contexto compartilhado, e troca de tela sem carregar uma página:',
+    ),
+    code(
+      `import { island } from '@tupik/pages';
+import { Link, Router, useRouter, type RouteDefinition, type RouteProps } from '@tupik/pages/router';
+
+function List({ query }: RouteProps) {
+  return (
+    <main>
+      <h1>Articles</h1>
+      <p>Page {query['page'] ?? '1'}</p>
+      <Link to="/reader/posts/hello">Hello</Link>
+    </main>
+  );
+}
+
+function Post({ params }: RouteProps<'/reader/posts/:slug'>) {
+  const { navigate } = useRouter();
+  return (
+    <main>
+      <h1>{params.slug}</h1>
+      <button onClick={() => navigate('/reader?page=1', { replace: true })}>Back to the list</button>
+    </main>
+  );
+}
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/reader', component: List, title: 'Articles' },
+  { pattern: '/reader/posts/:slug', component: Post, title: ({ params }) => 'Article: ' + params['slug'] },
+];
+
+export const Reader = () => <Router routes={routes} notFound={() => <h1>Not found</h1>} />;
+export default island('Reader', Reader, { hydrate: 'only' }); // «browser only|só no navegador»`,
+      'src/islands/Reader.tsx',
+    ),
+    p('One page file answers every address of the application, so a reload opens the same screen:', 'Um arquivo de página responde por todos os endereços da aplicação, então recarregar abre a mesma tela:'),
+    code(
+      `import { definePage } from '@tupik/pages';
+import Reader from '../../islands/Reader.js';
+
+export default definePage({ access: 'public', title: 'Reader', component: () => <Reader /> });`,
+      'src/pages/reader/[...path].tsx',
+    ),
+    list(
+      l(
+        'Patterns are those of <code>href</code>, with the whole path, in any order: static text wins over a parameter, and a parameter over a wildcard. <code>params</code> and <code>query</code> are decoded; a repeated key has its first value in <code>query</code> and all of them in <code>searchParams.getAll(key)</code>.',
+        'Os padrões são os do <code>href</code>, com o caminho inteiro, em qualquer ordem: texto fixo vence parâmetro, e parâmetro vence wildcard. <code>params</code> e <code>query</code> vêm decodificados; uma chave repetida tem o primeiro valor em <code>query</code> e todos em <code>searchParams.getAll(chave)</code>.',
+      ),
+      l(
+        '<code>Link</code> handles a plain left click. Modifier keys, other buttons, <code>target</code>, <code>download</code>, <code>rel="external"</code> and other sites are left to the browser. For a page outside the Router, use a plain <code>&lt;a&gt;</code>.',
+        'O <code>Link</code> trata o clique esquerdo simples. Teclas modificadoras, outros botões, <code>target</code>, <code>download</code>, <code>rel="external"</code> e outros sites ficam com o navegador. Para uma página fora do Router, use um <code>&lt;a&gt;</code> comum.',
+      ),
+      l(
+        '<code>navigate(to, { replace, scroll, focus })</code> takes only a path that starts with a single <code>/</code>; anything else throws a <code>TypeError</code>. Back and forward update the screen; a direct <code>history.pushState</code> does not.',
+        '<code>navigate(to, { replace, scroll, focus })</code> aceita só um caminho que começa com uma única <code>/</code>; o resto lança <code>TypeError</code>. Voltar e avançar atualizam a tela; um <code>history.pushState</code> direto, não.',
+      ),
+      l(
+        'When the path changes, the focus moves to the first <code>h1</code> or <code>[data-route-title]</code>, so screen readers announce the new screen; turn it off with <code>focusTitle={false}</code>. A push or replace scrolls to the fragment or to the top, unless <code>scroll: false</code>.',
+        'Quando o caminho muda, o foco vai para o primeiro <code>h1</code> ou <code>[data-route-title]</code>, e leitores de tela anunciam a nova tela; desligue com <code>focusTitle={false}</code>. Um push ou replace rola até o fragmento ou o topo, a menos que receba <code>scroll: false</code>.',
+      ),
+      l(
+        'The <code>title</code> of a route sets <code>document.title</code>. A route without one, and the unmount, bring back the title from before.',
+        'O <code>title</code> de uma rota define <code>document.title</code>. Uma rota sem ele, e a desmontagem, trazem de volta o título anterior.',
+      ),
+      l(
+        'There is no server rendering, loader, lazy route, nested layout or error boundary per route, and page files are not read. Screens fetch their own data, and each request needs its own <code>access</code>. Use ordinary pages for content that search engines read.',
+        'Não há renderização no servidor, loader, rota sob demanda, layout aninhado nem tratamento de erro por rota, e os arquivos de página não são lidos. As telas buscam os próprios dados, e cada requisição precisa do próprio <code>access</code>. Use páginas comuns para conteúdo lido por buscadores.',
+      ),
+    ),
+    p(
+      'In a test, <code>mountRoute</code> sets the address and the Router reads it. <code>matchPath</code>, <code>matchRoutes</code> and <code>parseRouteUrl</code> are pure and work in Node without a DOM.',
+      'Em um teste, <code>mountRoute</code> define o endereço e o Router o lê. <code>matchPath</code>, <code>matchRoutes</code> e <code>parseRouteUrl</code> são puras e funcionam no Node sem DOM.',
+    ),
+  ),
+  section(
     l('Testing a component at a route', 'Testar um componente em uma rota'),
     p(
       '<code>@tupik/pages/testing</code> (0.15.0) sets the address a component reads from <code>location</code>, renders it in jsdom and puts everything back:',
@@ -450,8 +528,8 @@ restore();`,
     ),
     list(
       l(
-        'There is no client-side router. The helper prepares the address and renders one component: it does not check that the route exists, run a loader or a layout, or pass the parameters to the component.',
-        'Não há roteador no cliente. O helper prepara o endereço e renderiza um componente: ele não confere se a rota existe, não executa loader nem layout e não passa os parâmetros ao componente.',
+        'The helper is not a router. It prepares the address and renders one component: it does not check that the route exists, run a loader or a layout, or pass the parameters to the component.',
+        'O helper não é um roteador. Ele prepara o endereço e renderiza um componente: não confere se a rota existe, não executa loader nem layout e não passa os parâmetros ao componente.',
       ),
       l(
         '<code>params</code> are checked and encoded as in <code>href</code>. In a <code>query</code> object, an array repeats the key, <code>null</code>, <code>undefined</code> and <code>[]</code> are left out, and an empty string stays as <code>key=</code>.',
@@ -558,7 +636,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
     list(
       l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre-as como módulos Tupik ao lado.'),
       l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
-      l('View transitions work between full page loads; there is no client-side router.', 'As transições funcionam entre carregamentos de página inteiros; não há roteador no cliente.'),
+      l('View transitions work between full page loads. The client-side router runs in the browser only, without loaders, lazy routes or nested layouts.', 'As transições funcionam entre carregamentos de página inteiros. O roteador no cliente executa só no navegador, sem loaders, rotas sob demanda nem layouts aninhados.'),
       l(
         '<code>pii</code> and <code>health</code> fields are rendered and marked for audit; only <code>secret</code> is removed.',
         'Campos <code>pii</code> e <code>health</code> são renderizados e marcados para auditoria; só <code>secret</code> é removido.',
