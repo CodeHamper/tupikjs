@@ -44,6 +44,8 @@
 @media (prefers-reduced-motion: reduce) {
   .tab::after { transition: none; }
 }
+.tab:disabled { color: var(--tk-fg-subtle); cursor: not-allowed; }
+.tab:disabled::after { scale: 0 1; }
 .tab:focus-visible { outline-offset: -2px; border-radius: var(--tk-radius-sm); }
 .tab .badge { height: 1.25rem; }
 [role="tabpanel"] { padding-top: 1.5rem; }
@@ -67,3 +69,4 @@
 .tabs-pills .tab:hover { box-shadow: none; }
 .tabs-pills .tab[aria-selected="true"] { background: var(--tk-surface); box-shadow: var(--tk-shadow-sm), var(--tk-shadow-inset), 0 0 0 1px var(--tk-border); }
 .tabs-pills + [role="tabpanel"], .tabs-pills ~ [role="tabpanel"] { padding-top: 1.25rem; }
+@media (pointer: coarse) { .tab { min-height: 2.75rem; } }

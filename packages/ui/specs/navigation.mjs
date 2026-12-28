@@ -48,6 +48,19 @@ export default [
     dont: [l('Do not expect the component to change the period; the application does that and updates the label.', 'Não espere que o componente troque o período; a aplicação faz isso e atualiza o rótulo.')],
   },
   {
+    id: 'tab-bar', doc, base: ['.tab-bar'], parts: ['tab-bar-item', 'tab-bar-label'],
+    name: l('Tab bar', 'Barra de abas inferior'),
+    description: l('The main destinations of an application at the bottom of a phone screen: an icon over a short label. It stays at the bottom while the page scrolls, in the flow, so it covers no content, and it leaves room for the safe area of the device. Inside `.app-shell` it goes away from 64rem up, where the sidebar shows.', 'Os destinos principais de uma aplicação na base da tela do celular: um ícone sobre um rótulo curto. Fica na base enquanto a página rola, no fluxo, então não cobre conteúdo, e deixa espaço para a área segura do aparelho. Dentro do `.app-shell` ela some a partir de 64rem, quando a barra lateral aparece.'),
+    attributes: [attr('aria-current="page"', '.tab-bar-item', 'The current screen: color, weight and a line at the top.', 'A tela atual: cor, peso e uma linha no topo.')],
+    a11y: [
+      l('Use a `<nav>` with an `aria-label` and links, not `role="tablist"`: each item goes to another screen. Each one is at least 56px tall.', 'Use um `<nav>` com `aria-label` e links, não `role="tablist"`: cada item leva a outra tela. Cada um tem pelo menos 56px de altura.'),
+      l('An item that opens a menu is a `<button type="button">` with `aria-haspopup="dialog"` and `aria-expanded`.', 'Um item que abre um menu é um `<button type="button">` com `aria-haspopup="dialog"` e `aria-expanded`.'),
+      l('Every item has a visible label, and its icon takes `aria-hidden="true"`.', 'Todo item tem rótulo visível, e o ícone leva `aria-hidden="true"`.'),
+    ],
+    do: [l('Put it last in the `.app-main`, after the `.app-content`, with 3 to 5 items. For the safe area, the page needs `viewport-fit=cover` in the viewport `<meta>`.', 'Coloque por último no `.app-main`, depois do `.app-content`, com 3 a 5 itens. Para a área segura, a página precisa de `viewport-fit=cover` no `<meta>` de viewport.')],
+    dont: [l('Do not switch panels of one screen with it; that is `.tabs`.', 'Não troque painéis de uma mesma tela com ela; isso é `.tabs`.')],
+  },
+  {
     id: 'pagination', doc, base: ['.pagination'], parts: ['page-link'],
     name: l('Pagination', 'Paginação'),
     description: l('Page links with previous and next.', 'Links de página com anterior e próximo.'),
@@ -95,6 +108,8 @@ export default [
     ),
     attributes: [
       attr('role="tablist"', '.tabs', 'The element `ui.js` looks for to wire the tabs.', 'O elemento que o `ui.js` procura para ligar as abas.'),
+      attr('data-controlled', '[role="tablist"]', 'The application keeps the state of this list, as `Tabs` of `@tupik/ui-react` does: `ui.js` changes nothing in it.', 'A aplicação guarda o estado desta lista, como o `Tabs` do `@tupik/ui-react`: o `ui.js` não muda nada nela.'),
+      attr('disabled', 'button.tab', 'A tab that cannot be chosen now.', 'Uma aba que não pode ser escolhida agora.'),
       attr('role="tab"', '.tab', 'One tab; it needs `aria-controls` with the `id` of its panel.', 'Uma aba; precisa de `aria-controls` com o `id` do seu painel.'),
       attr('aria-selected="true"', '.tab', 'The selected tab. `ui.js` keeps it on exactly one tab.', 'A aba selecionada. O `ui.js` mantém em exatamente uma aba.'),
       attr('aria-orientation="vertical"', '.tabs', 'Written on a tab list in a column: the Up and Down arrows move instead of Left and Right.', 'Escrito numa lista de abas em coluna: as setas para cima e para baixo movem, no lugar das laterais.'),
@@ -134,11 +149,11 @@ export default [
     dont: [l('Do not put form fields in it; use a popover.', 'Não coloque campos de formulário nele; use um popover.')],
   },
   {
-    id: 'combobox', doc, base: ['[data-combobox]'],
+    id: 'combobox', doc, base: ['[data-combobox]', '.combobox'],
     name: l('Combobox', 'Combobox'),
     description: l(
-      'A text input with a list of suggestions: a `[data-combobox]` container with an `input[role="combobox"]` and a `role="listbox"` of `role="option"` items. Without JavaScript the list stays visible; `ui.js` closes it on load.',
-      'Um input de texto com uma lista de sugestões: um contêiner `[data-combobox]` com um `input[role="combobox"]` e um `role="listbox"` de itens `role="option"`. Sem JavaScript a lista fica visível; o `ui.js` a fecha ao carregar.',
+      'A text input with a list of suggestions: a `[data-combobox]` container with an `input[role="combobox"]` and a `role="listbox"` of `role="option"` items. Without JavaScript the list stays visible; `ui.js` closes it on load. `.combobox` in the place of `[data-combobox]` gives the same look to an application that keeps the state itself: `ui.js` leaves it alone.',
+      'Um input de texto com uma lista de sugestões: um contêiner `[data-combobox]` com um `input[role="combobox"]` e um `role="listbox"` de itens `role="option"`. Sem JavaScript a lista fica visível; o `ui.js` a fecha ao carregar. `.combobox` no lugar de `[data-combobox]` dá a mesma aparência a uma aplicação que guarda o estado: o `ui.js` não mexe nela.',
     ),
     attributes: [
       attr('role="combobox"', '[data-combobox] input', 'The text input. `ui.js` keeps `aria-expanded` and `aria-activedescendant` on it.', 'O input de texto. O `ui.js` mantém `aria-expanded` e `aria-activedescendant` nele.'),

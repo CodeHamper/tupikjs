@@ -257,6 +257,54 @@ const page: UiDocPage = {
       ],
     },
     {
+      id: 'tab-bar',
+      title: l('Bottom tab bar', 'Barra de abas inferior'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'A `.tab-bar` holds the 3 to 5 main destinations of an application on a phone. Each `.tab-bar-item` is a link with an icon and a `.tab-bar-label`; the current one takes `aria-current="page"`. The bar sticks to the bottom in the flow, so it covers no content, and adds the safe area of the device, which needs `viewport-fit=cover` in the viewport `<meta>`. Put it last in the `.app-main`: inside `.app-shell` it goes away from 64rem up, where the sidebar shows. Outside of it, add `lg:hidden`. An item that opens a menu is a `<button>` with `aria-haspopup="dialog"` and `aria-expanded`.',
+            'Uma `.tab-bar` reúne os 3 a 5 destinos principais de uma aplicação no celular. Cada `.tab-bar-item` é um link com um ícone e um `.tab-bar-label`; o atual leva `aria-current="page"`. A barra gruda na base, no fluxo, então não cobre conteúdo, e soma a área segura do aparelho, que precisa de `viewport-fit=cover` no `<meta>` de viewport. Coloque por último no `.app-main`: dentro do `.app-shell` ela some a partir de 64rem, quando a barra lateral aparece. Fora dele, acrescente `lg:hidden`. Um item que abre um menu é um `<button>` com `aria-haspopup="dialog"` e `aria-expanded`.',
+          ),
+        },
+        {
+          kind: 'example',
+          html: l(
+            `
+<nav class="tab-bar" aria-label="Main shortcuts">
+  <a class="tab-bar-item" href="#" aria-current="page">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+    <span class="tab-bar-label">Home</span>
+  </a>
+  <a class="tab-bar-item" href="#">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span class="tab-bar-label">Schedule</span>
+  </a>
+  <button class="tab-bar-item" type="button" aria-haspopup="dialog" aria-expanded="false">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <span class="tab-bar-label">Menu</span>
+  </button>
+</nav>`,
+            `
+<nav class="tab-bar" aria-label="Atalhos principais">
+  <a class="tab-bar-item" href="#" aria-current="page">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+    <span class="tab-bar-label">Início</span>
+  </a>
+  <a class="tab-bar-item" href="#">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span class="tab-bar-label">Agenda</span>
+  </a>
+  <button class="tab-bar-item" type="button" aria-haspopup="dialog" aria-expanded="false">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <span class="tab-bar-label">Menu</span>
+  </button>
+</nav>`,
+          ),
+        },
+      ],
+    },
+    {
       id: 'steps',
       title: l('Steps in a flow', 'Etapas de um fluxo'),
       blocks: [

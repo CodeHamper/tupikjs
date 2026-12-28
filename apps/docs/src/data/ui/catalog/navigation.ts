@@ -147,6 +147,30 @@ const entries: readonly UiCatalogEntry[] = [
 </nav>`,
   },
   {
+    id: 'tab-bar',
+    name: l('Tab bar', 'Barra de abas inferior'),
+    text: l('The main destinations of an app at the bottom of a phone screen; inside the app shell it gives way to the sidebar on wide screens.', 'Os destinos principais de um app na base da tela do celular; dentro da casca do app ela dá lugar à barra lateral em telas largas.'),
+    covers: ['tab-bar'],
+    section: 'tab-bar',
+    layout: 'block',
+    states: ['aria-current="page"'],
+    html: (lang) => `
+<nav class="tab-bar" aria-label="${t(lang, 'Main shortcuts', 'Atalhos principais')}">
+  <a class="tab-bar-item" href="#c-tab-bar" aria-current="page">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+    <span class="tab-bar-label">${t(lang, 'Home', 'Início')}</span>
+  </a>
+  <a class="tab-bar-item" href="#c-tab-bar">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+    <span class="tab-bar-label">${t(lang, 'Schedule', 'Agenda')}</span>
+  </a>
+  <button class="tab-bar-item" type="button" aria-haspopup="dialog" aria-expanded="false">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <span class="tab-bar-label">Menu</span>
+  </button>
+</nav>`,
+  },
+  {
     id: 'steps',
     name: l('Steps', 'Etapas'),
     text: l('A fixed order with the finished, the current and the upcoming stages.', 'Uma ordem fixa, com as etapas concluídas, a atual e as próximas.'),

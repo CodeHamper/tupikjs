@@ -215,6 +215,19 @@ describe('catalog examples for danger text actions, chip states and period navig
     expect(pt).toContain('Próximo período');
     expect(pt).toContain('Março de 2026');
   });
+
+  it('shows the bottom tab bar as navigation, with a current screen and a label in every item, in both languages', () => {
+    const bar = entry('tab-bar');
+    expect(bar?.covers).toContain('tab-bar');
+    for (const [lang, name, home] of [['en', 'Main shortcuts', 'Home'], ['pt', 'Atalhos principais', 'Início']] as const) {
+      const html = bar?.html(lang) ?? '';
+      expect(html).toContain(`<nav class="tab-bar" aria-label="${name}">`);
+      expect(html).toContain(`<span class="tab-bar-label">${home}</span>`);
+      expect(html.match(/aria-current="page"/g)?.length).toBe(1);
+      expect(html.match(/class="tab-bar-item"/g)?.length).toBe(html.match(/class="tab-bar-label"/g)?.length);
+      expect(html).not.toContain('role="tab');
+    }
+  });
 });
 
 describe('catalog examples', () => {
@@ -403,7 +416,7 @@ describe('/ui/components/', () => {
       forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
       data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
       feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
-      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="period-nav"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
+      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="period-nav"', 'class="tab-bar"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
       layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar', 'data-resizable', 'data-orientation="vertical"'],
       chat: ['class="chat', 'data-role="user"', 'data-role="assistant"', 'data-composer', 'class="tool-call"', 'class="typing"', 'class="citation"', 'class="sources"'],
       effects: ['border-beam', 'border-gradient', 'surface-glass', 'text-shimmer', 'divider-label'],
