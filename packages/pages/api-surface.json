@@ -228,6 +228,8 @@
     "setTestRoute"
   ],
   "./router": [
+    "LayoutComponent",
+    "LayoutProps",
     "Link",
     "LinkProps",
     "Navigate",

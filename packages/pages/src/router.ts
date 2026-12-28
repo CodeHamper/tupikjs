@@ -1,5 +1,5 @@
 import { createContext, h } from 'preact';
-import type { AnchorHTMLAttributes, Component, ComponentChildren, ComponentType, JSX, TargetedMouseEvent } from 'preact';
+import type { AnchorHTMLAttributes, Component, ComponentChild, ComponentChildren, ComponentType, JSX, TargetedMouseEvent } from 'preact';
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PatternParams } from './href.js';
 import { compileRoutes, locationOf, matchCompiled, parseRouteUrl, readRouteUrl } from './router-match.js';
@@ -23,11 +23,27 @@ export type RouteComponent =
   | (new (props: never, context?: never) => Component<RouteProps>)
   | { bivarianceHack(props: RouteProps): ComponentChildren }['bivarianceHack'];
 
+/** What a layout receives: the props of the current route, whichever it is, and what goes inside it as `children`. */
+export interface LayoutProps<Pattern extends string = string> extends RouteProps<Pattern> {
+  /** The next layout, or the screen. A layout that does not render it shows neither. */
+  readonly children?: ComponentChildren;
+}
+
+/** A function or class component that takes `LayoutProps`, compared as in `RouteComponent`. */
+export type LayoutComponent =
+  | (new (props: never, context?: never) => Component<LayoutProps>)
+  | { bivarianceHack(props: LayoutProps): ComponentChildren }['bivarianceHack'];
+
 /** One screen of the app. */
 export interface RouteDefinition {
   /** A pattern as `href` takes it: `/posts/:slug`, `/docs/*path`, `/docs/:slug.md`. */
   readonly pattern: string;
   readonly component: RouteComponent;
+  /**
+   * The components around the screen, outermost first: `[Shell, Docs]` renders `Shell > Docs > screen`. The ones two
+   * routes have in common, counted from the first, stay mounted when the app moves between them.
+   */
+  readonly layouts?: readonly LayoutComponent[];
   /** `document.title` while the route is shown. Without it, the title is the one from before the Router. */
   readonly title?: string | ((match: RouteProps) => string);
 }
@@ -35,7 +51,7 @@ export interface RouteDefinition {
 export interface RouterProps {
   /** The routes, in any order: the most specific pattern wins, as on the server. */
   readonly routes: readonly RouteDefinition[];
-  /** Shown when no route matches. Without it, nothing is rendered. */
+  /** Shown when no route matches, without layouts. Without it, nothing is rendered. */
   readonly notFound?: ComponentType<RouteProps>;
   /** Moves the focus to the title of the screen when the path changes. Default `true`. */
   readonly focusTitle?: boolean;
@@ -116,8 +132,9 @@ function useDocumentTitle(title: string | undefined, entry: Entry): void {
  * buttons without loading the page. Context providers around it are shared by every screen. It runs in the browser
  * only (on a page of the app, inside an island with `hydrate: 'only'`), and there is one per page.
  *
- * Moving between two addresses of the same route keeps its component mounted, with new props. The route is rendered
- * inside a `<div data-tupik-router>` with `display: contents`.
+ * Moving between two addresses of the same route keeps its component mounted, with new props, and moving to another
+ * route keeps the `layouts` that both start with. The route is rendered inside a `<div data-tupik-router>` with
+ * `display: contents`.
  */
 export function Router(props: RouterProps): JSX.Element {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -168,14 +185,21 @@ export function Router(props: RouterProps): JSX.Element {
   }, [entry]);
 
   // A route component takes RouteProps in either form (see RouteComponent).
-  const screen = (match?.route.component ?? notFound) as ComponentType<RouteProps> | undefined;
+  const component = (match?.route.component ?? notFound) as ComponentType<RouteProps> | undefined;
+  const screen = component === undefined ? null : h(component, { ...routeProps, key: match?.pattern ?? '' });
+  // Only the screen has a key. Preact keeps a layout while the same component is at the same depth, so a key here, or
+  // one that depends on the route, would mount the shell again on every navigation.
+  const tree = (match?.route.layouts ?? []).reduceRight<ComponentChild>(
+    (inner, layout) => h(layout as ComponentType<LayoutProps>, { ...routeProps }, inner),
+    screen,
+  );
   return h(
     RouterContext.Provider,
     { value: state },
     h(
       'div',
       { ref: container, 'data-tupik-router': '', style: { display: 'contents' } },
-      screen === undefined ? null : h(screen, { ...routeProps, key: match?.pattern ?? '' }),
+      tree,
     ),
   );
 }

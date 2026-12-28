@@ -5184,7 +5184,7 @@ The Router runs in the browser only, which is what `hydrate: 'only'` gives it. O
 
 ### Routes
 
-A route is `{ pattern, component, title? }`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
+A route is `{ pattern, component, layouts?, title? }`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
 (`/reader/posts/:slug`, not `posts/:slug`), and the order of the list does not matter: static text wins over a
 parameter, and a parameter over a wildcard, as in [File routing](#file-routing). An invalid pattern, or two that serve
 the same addresses, throws a `TypeError`.
@@ -5199,11 +5199,87 @@ The component receives, and `useRouter()` returns to any component inside:
 | `pathname`, `hash`, `url` | As in `location`: percent-encoded, `hash` with its `#`; `url` is the three parts together. |
 | `pattern`, `navigate` | `useRouter()` only. `pattern` is `undefined` when no route matches. |
 
-- `/posts/a` to `/posts/b` keeps the component mounted, with new props; another route mounts a new one.
+- `/posts/a` to `/posts/b` keeps the component mounted, with new props; another route mounts a new one, inside the
+  [layouts](#nested-layouts) the two have in common.
 - One slash at the end of the address is ignored. A wildcard also matches nothing, as `''`.
 - An address with a malformed `%` escape or a `..` segment matches no route, and neither does an encoded slash or
   backslash inside a parameter. In a wildcard those stay encoded, as in `ctx.params`.
 - Without `notFound`, an address with no route renders nothing.
+
+### Nested layouts
+
+`layouts` lists the components around the screen, from the outermost to the innermost. The ones that two routes have in
+common stay mounted when the app moves between them, so a sidebar keeps its open sections, its scroll position and the
+text typed in its fields:
+
+```tsx
+import { Link, Router, useRouter, type LayoutProps, type RouteDefinition } from '@tupik/pages/router';
+import { useState } from 'preact/hooks';
+
+const Home = () => <h1>Home</h1>;
+const DocsIndex = () => <h1>Documentation</h1>;
+const DocsPage = () => <h1>{useRouter().params['slug']}</h1>;
+const Lost = () => <h1>Not found</h1>;
+
+function AppShell({ pathname, children }: LayoutProps) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div class="shell">
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>Menu</button>
+      <nav hidden={!open}>
+        <Link to="/app" aria-current={pathname === '/app' ? 'page' : undefined}>Home</Link>
+        <Link to="/app/docs">Documentation</Link>
+      </nav>
+      <main>{children}</main>
+    </div>
+  );
+}
+
+function DocsLayout({ children }: LayoutProps) {
+  const [filter, setFilter] = useState('');
+  return (
+    <section>
+      <input aria-label="Filter" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
+      {children}
+    </section>
+  );
+}
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/app', component: Home, layouts: [AppShell] },
+  { pattern: '/app/docs', component: DocsIndex, layouts: [AppShell, DocsLayout] },
+  { pattern: '/app/docs/:slug', component: DocsPage, layouts: [AppShell, DocsLayout] },
+  { pattern: '/app/*path', component: Lost, layouts: [AppShell] }, // not found, inside the shell
+];
+
+export const App = () => <Router routes={routes} />;
+```
+
+`/app/docs` renders `AppShell > DocsLayout > DocsIndex`. A layout receives the same props as the screen (those of the
+current route) plus `children`, and is rendered again with new ones on every navigation. `useRouter()` and `Link` work
+in it; `pattern` comes from `useRouter()`.
+
+The two lists are compared from the first item, by component, on a push, a replace, back and forward alike:
+
+| From | To | Stay mounted | Unmounted |
+| --- | --- | --- | --- |
+| `[Shell, Docs]` | `[Shell, Docs]` | `Shell`, `Docs` | only the screen |
+| `[Shell, Docs]` | `[Shell, Admin]` | `Shell` | `Docs` |
+| `[Shell, Docs]` | `[Shell]` | `Shell` | `Docs` |
+| `[Shell, Docs]` | `[Docs]`, `[]` or no `layouts` | none | both |
+
+- Define each layout once, at the top level of a module. A component created inside another one, or by a call such as
+  `layouts: [withSidebar()]` made on every render, is a different component each time and starts again.
+- A layout keeps its state across addresses too: `/teams/1` and `/teams/2` share it. To start again, give a `key` to the
+  part that depends on the parameter: `<Members key={params['id']} />`.
+- Render `children` always in the same place. A layout that hides them, or moves them to another parent, unmounts what
+  is inside.
+- `notFound` has no layouts. For a not found screen inside the shell, use a wildcard route as above: it is the least
+  specific one, so it answers only what no other route does.
+- Keep the `h1` in the screen. If the shell has one of its own, the focus would go to it: pass
+  `titleSelector="[data-route-title]"` and mark the title of each screen.
+- These layouts are not the `_layout.tsx` files of [Layouts and error pages](#layouts-and-error-pages), which the server renders around a
+  page. The Router does not read them; the island of the application is inside those of its page file.
 
 ### Navigating
 
@@ -5236,7 +5312,8 @@ navigate('/reader?page=2', { replace: true, scroll: false });
 - The title gets `tabindex="-1"` when it has none. Browsers may outline it: style `h1:focus-visible` rather than removing
   the outline of every element.
 - A push or replace scrolls to the element of the fragment, or to the top; `{ scroll: false }` keeps the position. On
-  back and forward the browser restores it.
+  back and forward the browser restores it. This is the scroll of the window: a scrolling element inside a layout
+  that stays mounted keeps its position, unless the layout resets it (in an effect on `pathname`).
 
 ### In a test
 
@@ -5268,7 +5345,8 @@ Node without a DOM: `matchPath('/posts/:slug', '/posts/ol%C3%A1')?.params.slug` 
   Router never calls the `load` of a page. Screens fetch their own data. Every request still needs its own `access` on
   the server: a screen that is not shown is not protected. For content that search engines read, use ordinary pages.
 - The routes are the list you write: page files are not read, and screens are not loaded on demand.
-- No nested layouts, no loading or error boundaries per route, and no metadata besides `title`.
+- No loading or error boundaries per route or per layout, and no metadata besides `title`. An error thrown by a screen
+  also takes down the layouts around it, unless one of them catches it.
 - One Router per page. A second one does not hear the navigations of the first.
 - On the first load the browser looks for the element of the fragment before the screen exists, so it does not scroll to it.
 - `viewTransitions` animates page loads, not the navigations of the Router.
@@ -6591,7 +6669,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
-| `Router`, `Link`, `useRouter()` (`@tupik/pages/router`) | Screens in one Preact tree, in the browser; `RouteDefinition`, `RouteProps`, `NavigateOptions`. |
+| `Router`, `Link`, `useRouter()` (`@tupik/pages/router`) | Screens in one Preact tree, inside nested layouts, in the browser; `RouteDefinition`, `RouteProps`, `LayoutProps`, `NavigateOptions`. |
 | `matchPath(pattern, pathname)` / `matchRoutes(routes, pathname)` / `parseRouteUrl(url)` (`@tupik/pages/router`) | Pure matching of an address, the inverse of `href`. |
 | `routeUrl(options)` / `setTestRoute(options)` / `mountRoute(Component, options)` (`@tupik/pages/testing`) | Tests in jsdom: the address of a route, and a component rendered at it; `RouteTestOptions`, `MountedRoute`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
@@ -6600,7 +6678,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 - Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
 - **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
-- **The client-side router is minimal** ([`@tupik/pages/router`](#client-side-router-tupikpagesrouter)): browser only, without loaders, lazy routes or nested layouts. Between pages, navigation is a full load, and view transitions run there.
+- **The client-side router is minimal** ([`@tupik/pages/router`](#client-side-router-tupikpagesrouter)): browser only, without loaders or lazy routes, and its layouts are not the `_layout.tsx` files. Between pages, navigation is a full load, and view transitions run there.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.

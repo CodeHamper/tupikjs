@@ -476,8 +476,58 @@ export default definePage({ access: 'public', title: 'Reader', component: () => 
         'O <code>title</code> de uma rota define <code>document.title</code>. Uma rota sem ele, e a desmontagem, trazem de volta o título anterior.',
       ),
       l(
-        'There is no server rendering, loader, lazy route, nested layout or error boundary per route, and page files are not read. Screens fetch their own data, and each request needs its own <code>access</code>. Use ordinary pages for content that search engines read.',
-        'Não há renderização no servidor, loader, rota sob demanda, layout aninhado nem tratamento de erro por rota, e os arquivos de página não são lidos. As telas buscam os próprios dados, e cada requisição precisa do próprio <code>access</code>. Use páginas comuns para conteúdo lido por buscadores.',
+        'There is no server rendering, loader, lazy route or error boundary per route, and page files are not read. Screens fetch their own data, and each request needs its own <code>access</code>. Use ordinary pages for content that search engines read.',
+        'Não há renderização no servidor, loader, rota sob demanda nem tratamento de erro por rota, e os arquivos de página não são lidos. As telas buscam os próprios dados, e cada requisição precisa do próprio <code>access</code>. Use páginas comuns para conteúdo lido por buscadores.',
+      ),
+    ),
+    p(
+      'The <code>layouts</code> of a route (0.17.0) go around its screen, from the outermost to the innermost. The ones two routes have in common, counted from the first, stay mounted when the app moves between them, with their state, fields and effects:',
+      'Os <code>layouts</code> de uma rota (0.17.0) envolvem a tela, do mais externo ao mais interno. Os que duas rotas têm em comum, contados a partir do primeiro, continuam montados na troca de uma para a outra, com estado, campos e efeitos:',
+    ),
+    code(
+      `import { useState } from 'preact/hooks';
+import { Link, Router, type LayoutProps, type RouteDefinition } from '@tupik/pages/router';
+import { DocsIndex, DocsPage, Home, Lost } from './screens.js';
+
+function AppShell({ children }: LayoutProps) {
+  const [open, setOpen] = useState(true); // «survives every navigation below|sobrevive a toda navegação abaixo»
+  return (
+    <div>
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>Menu</button>
+      <nav hidden={!open}><Link to="/app/docs">Docs</Link></nav>
+      <main>{children}</main>
+    </div>
+  );
+}
+
+const DocsLayout = ({ children }: LayoutProps) => <section>{children}</section>;
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/app', component: Home, layouts: [AppShell] },
+  { pattern: '/app/docs', component: DocsIndex, layouts: [AppShell, DocsLayout] },
+  { pattern: '/app/docs/:slug', component: DocsPage, layouts: [AppShell, DocsLayout] },
+  { pattern: '/app/*path', component: Lost, layouts: [AppShell] }, // «not found, inside the shell|não encontrado, dentro da casca»
+];
+
+export const App = () => <Router routes={routes} />;`,
+      'src/islands/App.tsx',
+    ),
+    list(
+      l(
+        'A layout receives the props of the current route plus <code>children</code>, and <code>useRouter()</code> and <code>Link</code> work in it. From <code>[Shell, Docs]</code> to <code>[Shell, Admin]</code>, <code>Shell</code> stays and <code>Docs</code> is unmounted; a route without <code>layouts</code> unmounts both.',
+        'Um layout recebe as props da rota atual mais <code>children</code>, e <code>useRouter()</code> e <code>Link</code> funcionam nele. De <code>[Shell, Docs]</code> para <code>[Shell, Admin]</code>, <code>Shell</code> continua e <code>Docs</code> é desmontado; uma rota sem <code>layouts</code> desmonta os dois.',
+      ),
+      l(
+        'Define each layout once, at the top level of a module: a component created on every render starts again each time.',
+        'Defina cada layout uma vez, no nível do módulo: um componente criado a cada render recomeça toda vez.',
+      ),
+      l(
+        '<code>notFound</code> has no layouts; a wildcard route shows a not found screen inside the shell. Keep the <code>h1</code> in the screen, or point <code>titleSelector</code> to its title, because the focus goes to the first one found.',
+        '<code>notFound</code> não tem layouts; uma rota wildcard mostra a tela de não encontrado dentro da casca. Deixe o <code>h1</code> na tela, ou aponte <code>titleSelector</code> para o título dela, porque o foco vai para o primeiro encontrado.',
+      ),
+      l(
+        'They are separate from the <code>_layout.tsx</code> files, which the server renders around a page and the Router does not read.',
+        'Eles são separados dos arquivos <code>_layout.tsx</code>, que o servidor renderiza em volta de uma página e o Router não lê.',
       ),
     ),
     p(
@@ -636,7 +686,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
     list(
       l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre-as como módulos Tupik ao lado.'),
       l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
-      l('View transitions work between full page loads. The client-side router runs in the browser only, without loaders, lazy routes or nested layouts.', 'As transições funcionam entre carregamentos de página inteiros. O roteador no cliente executa só no navegador, sem loaders, rotas sob demanda nem layouts aninhados.'),
+      l('View transitions work between full page loads. The client-side router runs in the browser only, without loaders or lazy routes.', 'As transições funcionam entre carregamentos de página inteiros. O roteador no cliente executa só no navegador, sem loaders nem rotas sob demanda.'),
       l(
         '<code>pii</code> and <code>health</code> fields are rendered and marked for audit; only <code>secret</code> is removed.',
         'Campos <code>pii</code> e <code>health</code> são renderizados e marcados para auditoria; só <code>secret</code> é removido.',
