@@ -716,6 +716,9 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      jsdom:
+        specifier: ^31.3.0
+        version: 31.3.0
       micromark:
         specifier: ^4.0.3
         version: 4.0.3

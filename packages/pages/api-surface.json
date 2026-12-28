@@ -215,5 +215,16 @@
     "FetchHandler",
     "WithStaticOptions",
     "withStatic"
+  ],
+  "./testing": [
+    "MountRouteOptions",
+    "MountedRoute",
+    "QueryValue",
+    "QueryValues",
+    "RouteTestOptions",
+    "TestRoute",
+    "mountRoute",
+    "routeUrl",
+    "setTestRoute"
   ]
 }

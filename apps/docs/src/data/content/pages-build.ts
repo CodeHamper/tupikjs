@@ -408,6 +408,70 @@ if (dialog && readConsent() === null) dialog.showModal();`,
     ),
   ),
   section(
+    l('Testing a component at a route', 'Testar um componente em uma rota'),
+    p(
+      '<code>@tupik/pages/testing</code> (0.15.0) sets the address a component reads from <code>location</code>, renders it in jsdom and puts everything back:',
+      '<code>@tupik/pages/testing</code> (0.15.0) define o endereço que um componente lê de <code>location</code>, renderiza o componente no jsdom e desfaz tudo no fim:',
+    ),
+    code(
+      `// @vitest-environment jsdom
+import { expect, it } from 'vitest';
+import { mountRoute } from '@tupik/pages/testing';
+
+function Results({ limit }: { limit: number }) {
+  const query = new URLSearchParams(location.search);
+  return <p>{query.getAll('tag').join(', ') + ' (' + limit + ')'}</p>;
+}
+
+it('lists the tags of the address', () => {
+  const page = mountRoute(Results, {
+    route: '/shops/:shop',
+    params: { shop: 'tea house' },
+    query: { tag: ['green', 'black'] },
+    props: { limit: 10 },
+  });
+  expect(page.url).toBe('/shops/tea%20house?tag=green&tag=black');
+  expect(page.container.textContent).toBe('green, black (10)');
+  page.unmount(); // «removes the container and restores the address|remove o container e restaura o endereço»
+});`,
+      'src/results.test.tsx',
+    ),
+    p(
+      'Install <code>jsdom</code> as a development dependency. To render with something else, set only the address:',
+      'Instale o <code>jsdom</code> como dependência de desenvolvimento. Para renderizar de outra forma, defina só o endereço:',
+    ),
+    code(
+      `import { setTestRoute } from '@tupik/pages/testing';
+
+const { url, restore } = setTestRoute({ route: '/search', query: '?q=tea', hash: 'results' });
+// «render and check here|renderize e verifique aqui»
+restore();`,
+      'src/search.test.tsx',
+    ),
+    list(
+      l(
+        'There is no client-side router. The helper prepares the address and renders one component: it does not check that the route exists, run a loader or a layout, or pass the parameters to the component.',
+        'Não há roteador no cliente. O helper prepara o endereço e renderiza um componente: ele não confere se a rota existe, não executa loader nem layout e não passa os parâmetros ao componente.',
+      ),
+      l(
+        '<code>params</code> are checked and encoded as in <code>href</code>. In a <code>query</code> object, an array repeats the key, <code>null</code>, <code>undefined</code> and <code>[]</code> are left out, and an empty string stays as <code>key=</code>.',
+        'Os <code>params</code> são conferidos e codificados como no <code>href</code>. Em uma <code>query</code> em objeto, um array repete a chave, <code>null</code>, <code>undefined</code> e <code>[]</code> ficam de fora, e uma string vazia aparece como <code>key=</code>.',
+      ),
+      l(
+        '<code>routeUrl(options)</code> returns the same address as text. It is pure and works in Node without a DOM.',
+        '<code>routeUrl(options)</code> devolve o mesmo endereço como texto. É pura e funciona no Node sem DOM.',
+      ),
+      l(
+        '<code>rerender(props)</code> renders again at the same address. A <code>container</code> you pass is emptied by <code>unmount</code>, not removed. If a render throws, everything is cleaned up before the error reaches the test.',
+        '<code>rerender(props)</code> renderiza de novo no mesmo endereço. Um <code>container</code> seu é esvaziado pelo <code>unmount</code>, não removido. Se uma renderização lança um erro, tudo é limpo antes de o erro chegar ao teste.',
+      ),
+      l(
+        'Effects and state updates run later, as Preact schedules them: wait for them with <code>vi.waitFor</code>.',
+        'Efeitos e mudanças de estado executam depois, quando o Preact os agenda: espere por eles com <code>vi.waitFor</code>.',
+      ),
+    ),
+  ),
+  section(
     l('Deploy', 'Deploy'),
     p('On Node.js, <code>withStatic</code> serves the client files and falls back to the app:', 'No Node.js, o <code>withStatic</code> serve os arquivos do cliente e passa o resto ao app:'),
     code(snippet.node, 'server.mjs'),
