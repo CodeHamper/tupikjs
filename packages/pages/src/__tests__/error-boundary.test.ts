@@ -263,25 +263,49 @@ describe('an error of a screen', () => {
     page.unmount();
   });
 
-  it('catches an error of a layout with the error of the Router, outside the failed layouts, and reset works', async () => {
+  it('catches an error of a layout with the error of the Router, outside all the layouts, and reset works', async () => {
     broken = true;
     const onError = vi.fn();
     const BadLayout = ({ children }: { readonly children?: ComponentChildren }) => {
       if (broken) throw new Error('boom');
-      return h(Shell, null, children);
+      return h('div', { id: 'inner' }, children);
     };
     const LayoutError = ({ error, reset }: RouteErrorProps) =>
       h('div', { role: 'alert' }, `layout ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
-    mount('/x', [{ pattern: '/x', component: screen('X'), layouts: [BadLayout] }], { error: LayoutError, onError });
+    mount('/x', [{ pattern: '/x', component: screen('X'), layouts: [Shell, BadLayout] }], { error: LayoutError, onError });
     await settle();
     expect(text()).toBe('layout Error: boomRetry');
+    // Healthy outer layouts unmount too, since the whole layout tree failed.
     expect(app.page?.container.querySelector('#shell')).toBeNull();
+    expect(app.page?.container.querySelector('#inner')).toBeNull();
     broken = false;
     find('button').click();
     await settle();
     expect(text()).toBe('X');
     expect(app.page?.container.querySelector('#shell')).not.toBeNull();
+    expect(app.page?.container.querySelector('#inner')).not.toBeNull();
     expect(onError.mock.calls).toEqual([[new Error('boom'), { pattern: '/x', phase: 'render' }]]);
+  });
+
+  it('lets an ErrorBoundary inside a layout catch its own error without the Router taking it', async () => {
+    const local = vi.fn();
+    const routerError = vi.fn();
+    const Throws = () => {
+      throw new Error('local');
+    };
+    const Guarded = ({ children }: { readonly children?: ComponentChildren }) =>
+      h(
+        'div',
+        { id: 'guarded' },
+        h(ErrorBoundary, { fallback: ({ error }: ErrorFallbackProps) => h('p', null, `local ${String(error)}`), onError: local }, h(Throws, null)),
+        children,
+      );
+    mount('/home', [{ pattern: '/home', component: screen('Home'), layouts: [Guarded] }], { error: RouteError, onError: routerError });
+    await settle();
+    expect(text()).toBe('local Error: localHome');
+    expect(app.page?.container.querySelector('#guarded')).not.toBeNull();
+    expect(local.mock.calls).toEqual([[new Error('local'), { phase: 'render' }]]);
+    expect(routerError).not.toHaveBeenCalled();
   });
 
   it('of a layout goes to the boundary around the Router when the Router has no error or onError', async () => {

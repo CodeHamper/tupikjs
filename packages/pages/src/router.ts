@@ -294,6 +294,8 @@ export function Router(props: RouterProps): JSX.Element {
   const container = useRef<HTMLDivElement>(null);
   /** The entry whose path the focus rule compares with the next one; updated even while the screen loads. */
   const trackedEntry = useRef<Entry | undefined>(undefined);
+  /** Whether the tracked entry was still loading when its effect last ran. */
+  const trackedWaiting = useRef(false);
   /** Whether the current entry should take the focus when its screen is ready. */
   const focusFor = useRef<{ readonly entry: Entry; readonly focus: boolean } | undefined>(undefined);
   /** Set when a render of the ready screen failed, so a retry that works puts the focus on its title. */
@@ -423,15 +425,20 @@ export function Router(props: RouterProps): JSX.Element {
   const fallback = route?.error ?? props.error;
   const canCatch = fallback !== undefined || onError !== undefined;
 
+  /** Makes a successful retry put the focus on the title, unless the navigation or focusTitle turns it off. */
+  const armRecoveryFocus = (): void => {
+    focusedEntry.current = undefined;
+    recoveryFocus.current = { entry, focus: entry.options?.focus ?? focusTitle };
+  };
+
   /** Records an error of the current render, ends its navigation and hands it to the collector once. */
   const noteCaught = (error: unknown, layer: 'screen' | 'layout'): boolean => {
     finish('error', location);
     if (onError !== undefined) callCollector(() => onError(error, { pattern, phase: 'render' }));
-    if (layer === 'screen') screenCaught.current = { entry, waiting };
-    else layoutCaught.current = entry;
-    if (!waiting) {
-      focusedEntry.current = undefined;
-      recoveryFocus.current = { entry, focus: entry.options?.focus ?? focusTitle };
+    if (canCatch) {
+      if (layer === 'screen') screenCaught.current = { entry, waiting };
+      else layoutCaught.current = entry;
+      if (!waiting) armRecoveryFocus();
     }
     return canCatch;
   };
@@ -441,6 +448,7 @@ export function Router(props: RouterProps): JSX.Element {
   const retryBoundary = (reset: () => void): (() => void) => () => {
     screenCaught.current = undefined;
     layoutCaught.current = undefined;
+    armRecoveryFocus();
     reset();
     redraw();
   };
@@ -448,6 +456,7 @@ export function Router(props: RouterProps): JSX.Element {
   const resetFailure = (): void => {
     screenCaught.current = undefined;
     layoutCaught.current = undefined;
+    armRecoveryFocus();
     setFailed(undefined);
   };
 
@@ -469,17 +478,22 @@ export function Router(props: RouterProps): JSX.Element {
 
   useLayoutEffect(() => {
     if (trackedEntry.current !== entry) {
-      const previousPath = trackedEntry.current?.location.pathname;
+      const previous = trackedEntry.current;
+      const previousPath = previous?.location.pathname;
+      const inherited =
+        previous !== undefined && previousPath === location.pathname && trackedWaiting.current && focusFor.current?.entry === previous
+          ? focusFor.current.focus
+          : undefined;
       const explicit = entry.options?.focus;
       focusFor.current = {
         entry,
-        focus: entry.moved && (explicit ?? (focusTitle && previousPath !== undefined && previousPath !== location.pathname)),
+        focus: entry.moved && (explicit ?? inherited ?? (focusTitle && previousPath !== undefined && previousPath !== location.pathname)),
       };
       trackedEntry.current = entry;
       if (recoveryFocus.current?.entry !== entry) recoveryFocus.current = undefined;
     }
+    trackedWaiting.current = waiting;
     if (waiting) return;
-    if (screenCaught.current?.entry === entry && screenCaught.current.waiting !== waiting) screenCaught.current = undefined;
     const screenError = screenCaught.current?.entry === entry && screenCaught.current.waiting === waiting;
     const layoutError = layoutCaught.current === entry;
     const caught = screenError || layoutError;

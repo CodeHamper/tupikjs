@@ -164,6 +164,44 @@ describe('lazy routes', () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it('focus the title when the hash changes while the lazy screen loads', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, loading: Loading }]);
+    await go('/post');
+    await go('/post#part');
+    expect(text()).toBe('loading /post');
+    expect(document.activeElement).toBe(document.body);
+    await post.resolve(screen('Post'));
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Post');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('focus the title when the query changes while the lazy screen loads', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, loading: Loading }]);
+    await go('/post');
+    await go('/post?x=1');
+    expect(text()).toBe('loading /post');
+    expect(document.activeElement).toBe(document.body);
+    await post.resolve(screen('Post'));
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Post');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('respect an explicit focus false while the lazy screen loads its address changes', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/post', lazy: post.lazy, loading: Loading }]);
+    await go('/post');
+    await go('/post?x=1', { focus: false });
+    await post.resolve(screen('Post'));
+    expect(text()).toBe('Post');
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('leave the focus alone with focusTitle false, also back from a loading lazy route', async () => {
     const post = controlled();
     mount('/', [home, { pattern: '/post', lazy: post.lazy, loading: () => h('h1', null, 'Loading') }], { focusTitle: false });
@@ -254,6 +292,40 @@ describe('the definition of a route', () => {
 });
 
 describe('a load that fails', () => {
+  it('focus the title on a retry that loads the screen after a failure at mount', async () => {
+    const post = controlled();
+    mount('/post', [{ pattern: '/post', lazy: post.lazy, title: 'Post' }], { loading: Loading, error: Broken });
+    await settle();
+    await post.reject(new Error('offline'), 0);
+    expect(text()).toBe('/post: Error: offlineRetry');
+    find('button').click();
+    await settle();
+    expect(text()).toBe('loading /post');
+    await post.resolve(screen('Post'), 1);
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('Post');
+    expect(document.activeElement).toBe(heading);
+  });
+
+  it('focus the title on a retry after a loader failure on a query-only navigation', async () => {
+    const post = controlled();
+    mount('/', [home, { pattern: '/a', lazy: post.lazy, title: 'A' }], { loading: Loading, error: Broken });
+    await go('/a');
+    await post.reject(new Error('first'), 0);
+    expect(text()).toBe('/a: Error: firstRetry');
+    await go('/a?x=1');
+    await post.reject(new Error('again'), 1);
+    expect(text()).toBe('/a: Error: againRetry');
+    find('button').click();
+    await settle();
+    await post.resolve(screen('A'), 2);
+    const heading = find('h1');
+    expect(heading.tagName).toBe('H1');
+    expect(heading.textContent).toBe('A');
+    expect(document.activeElement).toBe(heading);
+  });
+
   it('shows the error inside the layouts, tells onError once, and reset loads again', async () => {
     const post = controlled();
     const onError = vi.fn();
