@@ -1,5 +1,11 @@
 # @tupik/client
 
+## 1.24.3
+
+### Patch Changes
+
+- @tupik/core@1.24.3
+
 ## 1.24.2
 
 ### Patch Changes
