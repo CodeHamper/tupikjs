@@ -35,18 +35,46 @@ const PATH = /^\/[^\s#\p{Cc}]*$/u;
 /** The items of a field. A value of the wrong type is kept as one item, so the check of the items names it. */
 const listOf = (value: unknown): readonly unknown[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
-/** The error of one invalid value: a `TypeError` when it is not even a string. `JSON.stringify` refuses a BigInt. */
-function invalid(field: string, value: unknown, expected: string): Error {
-  const shown = typeof value === 'bigint' ? `${value}n` : JSON.stringify(value);
-  return new (typeof value === 'string' ? Error : TypeError)(`pages: robots ${field} ${shown} must be ${expected}`);
+const EXPECTED = {
+  userAgent: '"*" or a crawler token such as "Googlebot"',
+  allow: 'a path that starts with "/", without spaces, control characters or "#"',
+  disallow: 'a path that starts with "/", without spaces, control characters or "#"',
+} as const;
+type Field = keyof typeof EXPECTED;
+const FIELDS = ['userAgent', 'allow', 'disallow'] as const satisfies readonly Field[];
+
+/** `JSON.stringify` refuses a BigInt and drops a Symbol; both are written as text. */
+const plain = (value: unknown): unknown => (typeof value === 'bigint' ? `${value}n` : typeof value === 'symbol' ? value.toString() : value);
+
+/** A value as an error shows it. It never throws, so the error of the field is the one that is seen. */
+function show(value: unknown): string {
+  if (typeof value === 'bigint' || typeof value === 'symbol') return String(plain(value));
+  try {
+    return JSON.stringify(value, (_key, item: unknown) => plain(item)) ?? typeof value;
+  } catch {
+    return Object.prototype.toString.call(value); // it holds itself, or its `toJSON` throws
+  }
 }
 
-/** The rules as a list of objects; what is in each one is checked by `group`. */
+/** The error of one invalid value: a `TypeError` when it is not even a string. `at` is where an object was found. */
+function invalid(field: Field, value: unknown, at?: string): Error {
+  const where = at === undefined ? '' : ` (in \`${at}\`)`;
+  return new (typeof value === 'string' ? Error : TypeError)(`pages: robots ${field} ${show(value)} must be ${EXPECTED[field]}${where}`);
+}
+
+/** The rules as a list of objects with no object in their fields; tokens and paths are checked by `group`. */
 function checkedRules(rules: unknown): readonly RobotsRule[] {
   if (!Array.isArray(rules)) throw new TypeError("pages: robots `rules` must be an array, such as [{ userAgent: '*', allow: '/' }]");
   for (const [index, rule] of rules.entries()) {
     if (typeof rule !== 'object' || rule === null || Array.isArray(rule)) {
       throw new TypeError(`pages: robots \`rules[${index}]\` must be an object with \`userAgent\` and \`allow\` or \`disallow\``);
+    }
+    for (const field of FIELDS) {
+      const value: unknown = (rule as Partial<Record<Field, unknown>>)[field];
+      for (const [position, item] of listOf(value).entries()) {
+        if (typeof item !== 'object' || item === null) continue;
+        throw invalid(field, item, `rules[${index}].${field}${Array.isArray(value) ? `[${position}]` : ''}`);
+      }
     }
   }
   return rules;
@@ -58,7 +86,7 @@ function group(rule: RobotsRule, seen: Set<string>): string {
   if (agents.length === 0) throw new Error('pages: every robots rule needs a `userAgent`');
   for (const agent of agents) {
     if (typeof agent !== 'string' || !USER_AGENT.test(agent)) {
-      throw invalid('userAgent', agent, '"*" or a crawler token such as "Googlebot"');
+      throw invalid('userAgent', agent);
     }
     // A crawler reads the group that names it; two of them would leave the result to how it merges groups.
     if (seen.has(agent.toLowerCase())) throw new Error(`pages: robots userAgent "${agent}" is listed twice; put its paths in one rule`);
@@ -67,7 +95,7 @@ function group(rule: RobotsRule, seen: Set<string>): string {
   const paths = (['allow', 'disallow'] as const).flatMap((field) =>
     listOf(rule[field]).map((path) => {
       if (typeof path !== 'string' || !PATH.test(path)) {
-        throw invalid(field, path, 'a path that starts with "/", without spaces, control characters or "#"');
+        throw invalid(field, path);
       }
       return `${field === 'allow' ? 'Allow' : 'Disallow'}: ${path}`;
     }),
