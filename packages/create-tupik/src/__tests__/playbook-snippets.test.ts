@@ -203,6 +203,9 @@ describe('addresses the playbooks promise', () => {
   const rows = (source: Source): string[][] =>
     playbook(source).split('\n').filter((line) => line.startsWith('| ')).map((line) => line.slice(2, -2).split(' | '));
   const files = (cell: string): string[] => [...cell.matchAll(/`(src\/pages\/[^`]+\.tsx)`/g)].map((match) => match[1] ?? '');
+  /** The entries of the first `redirects: { ... }` in a text. */
+  const redirectsOf = (text: string): Record<string, string> =>
+    Object.fromEntries([...(/`redirects: \{ ([^}]+) \}`/.exec(text)?.[1] ?? '').matchAll(/'(\S+)': '(\S+)'/g)].map(([, from = '', to = '']) => [from, to]));
   const policy = (cell: string): Record<string, unknown> => (cell.includes("`trailingSlash: 'always'`") ? { trailingSlash: 'always' } : {});
 
   it('serves each Jekyll permalink style from the file in its row', async () => {
@@ -233,6 +236,7 @@ describe('addresses the playbooks promise', () => {
   it('moves /page2/ in one redirect under each trailing slash policy', async () => {
     const row = rows('jekyll').find(([old]) => old?.startsWith('`/page2/`'))?.[1] ?? '';
     const [, moved = ''] = files(row);
+    expect(row).toContain("straight to the final address: `'/page2/': '/page/2/'` with `trailingSlash: 'always'`, `'/page2/': '/page/2'` without it.");
     const examples = [...row.matchAll(/`'(\S+)': '(\S+)'` (with|without)\b/g)].map(([, from = '', to = '', word]) => ({ from, to, always: word === 'with' }));
     expect(examples.map(({ always }) => always)).toEqual([true, false]);
     for (const { from, to, always } of examples) {
@@ -263,13 +267,15 @@ describe('addresses the playbooks promise', () => {
 
   it.each([['hugo', 'posts'], ['jekyll', 'blog']] as const)('moves the %s address with a dot, which cannot be prerendered', async (source, folder) => {
     const text = playbook(source);
-    const [, from = '', to = ''] = /`redirects: \{ '(\S+)': '(\S+)' \}`/.exec(text) ?? [];
-    expect([from, to]).toEqual([`/${folder}/release-1.2/`, `/${folder}/release-1-2/`]);
+    const redirects = redirectsOf(text);
+    const to = `/${folder}/release-1-2/`;
+    expect(redirects).toEqual({ [`/${folder}/release-1.2/`]: to, [`/${folder}/release-1.2`]: to });
     expect(text).toMatch(/TODO\(migration\).*dot in the name.*redirects: /);
-    const ask = serve([`src/pages/${folder}/[slug].tsx`], { trailingSlash: 'always', redirects: { [from]: to } });
+    const site = [`src/pages/${folder}/[slug].tsx`];
     // The path the build asks for: `canonicalPath` gives no final slash to an address with an extension.
-    expect((await ask(from.slice(0, -1))).status).toBe(404);
-    expect((await ask(from)).headers.get('location')).toBe(to);
+    expect((await serve(site, { trailingSlash: 'always' })(`/${folder}/release-1.2`)).status).toBe(404);
+    const ask = serve(site, { trailingSlash: 'always', redirects });
+    for (const from of Object.keys(redirects)) expect((await ask(from)).headers.get('location'), from).toBe(to);
     expect((await ask(to)).status).toBe(200);
   });
 
@@ -295,20 +301,48 @@ describe('addresses the playbooks promise', () => {
   it('moves the page of a Hugo section whose folder has a dot, and only that page', async () => {
     const item = playbook('hugo').split('\n').find((line) => line.includes('TODO(migration)') && line.includes('`posts/v1.2/_index.md`')) ?? '';
     const [file = ''] = files(item);
-    const [, from = '', to = ''] = /`redirects: \{ '(\S+)': '(\S+)' \}`/.exec(item) ?? [];
+    const redirects = redirectsOf(item);
+    const [from, to, bare] = ['/posts/v1.2/', '/posts/v1-2/', '/posts/v1.2'];
+    expect(redirects).toEqual({ [from]: to, [bare]: to });
     const [, inside = ''] = /stay at `(\S+)`/.exec(item) ?? [];
-    expect([file, from, to, inside]).toEqual(['src/pages/posts/v1-2/index.tsx', '/posts/v1.2/', '/posts/v1-2/', '/posts/v1.2/install/']);
+    expect([file, inside]).toEqual(['src/pages/posts/v1-2/index.tsx', '/posts/v1.2/install/']);
     const options = { trailingSlash: 'always' };
     // With the dot kept in the name of the page, the address Hugo gave the section does not answer.
     expect((await serve(['src/pages/posts/v1.2/index.tsx'], options)(from)).status).toBe(404);
-    const ask = serve([file, 'src/pages/posts/[...path].tsx'], { ...options, redirects: { [from]: to } });
-    const moved = await ask(from);
-    expect([moved.status, moved.headers.get('location')]).toEqual([308, to]);
+    const site = [file, 'src/pages/posts/[...path].tsx'];
+    // Neither form stands for the other. With one entry alone, the address without the final slash is not redirected: it
+    // goes to the catch-all route, which has no such entry, or to no route at all.
+    const single = { ...options, redirects: { [from]: to } };
+    expect((await serve(site, single)(bare)).headers.get('location')).toBeNull();
+    expect((await serve([file], single)(bare)).status).toBe(404);
+    const ask = serve(site, { ...options, redirects });
+    for (const old of [from, bare]) {
+      const moved = await ask(old);
+      expect([moved.status, moved.headers.get('location')], old).toEqual([308, to]);
+    }
     for (const address of [to, inside]) {
       const response = await ask(address);
       expect([response.status, response.headers.get('location')], address).toEqual([200, null]);
     }
     expect((await serve([file], options)(to)).status).toBe(200); // from its own file, not from the catch-all route
+  });
+
+  it('moves the address of a Hugo term with a dot', async () => {
+    const item = playbook('hugo').split('\n').find((line) => line.includes('TODO(migration)') && line.includes('dot of a term')) ?? '';
+    const redirects = redirectsOf(item);
+    const to = '/tags/node-js/';
+    expect(redirects).toEqual({ '/tags/node.js/': to, '/tags/node.js': to });
+    const options = { trailingSlash: 'always' };
+    const site = ['src/pages/tags/[tag].tsx'];
+    expect((await serve(site, options)('/tags/node.js')).status).toBe(404); // the path the build asks for
+    const ask = serve(site, { ...options, redirects });
+    for (const from of Object.keys(redirects)) expect((await ask(from)).headers.get('location'), from).toBe(to);
+    expect((await ask(to)).status).toBe(200);
+  });
+
+  it('gives the final slash to the new address in the table row of redirect_from', () => {
+    const row = rows('jekyll').find(([old]) => old?.startsWith('`redirect_from:`'))?.[1] ?? '';
+    expect(row).toContain("`createPages({ redirects: { '/old/': '/new' } })`, a 308. With `trailingSlash: 'always'` the new address is `'/new/'`");
   });
 
   it.each([['hugo', '`aliases`'], ['jekyll', '`redirect_from`']] as const)('warns that a %s redirect without the final slash takes two steps', async (source, field) => {

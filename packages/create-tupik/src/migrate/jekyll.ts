@@ -108,7 +108,7 @@ prerender: () => posts.all().map(({ slug, data }) => {
 \`\`\`
 
 ${todo('Create the post route for your permalink style, with `access: \'public\'` and `prerender`, and answer `notFound()` when the date in the address is not the date of the post.')}
-${todo('Check the posts with a dot in the name, such as `2024-03-01-release-1.2.md`, unless your addresses end in `.html`. Tupik Pages takes `/blog/release-1.2/` for a file with an extension, not for a page, and with `trailingSlash: \'always\'` its prerender stops with a 404. Add `.replaceAll(\'.\', \'-\')` to the end of the `slug` function and declare the old address: `redirects: { \'/blog/release-1.2/\': \'/blog/release-1-2/\' }`.')}
+${todo('Check the posts with a dot in the name, such as `2024-03-01-release-1.2.md`, unless your addresses end in `.html`. Tupik Pages takes `/blog/release-1.2/` for a file with an extension, not for a page, and with `trailingSlash: \'always\'` its prerender stops with a 404. Add `.replaceAll(\'.\', \'-\')` to the end of the `slug` function and declare the old address: `redirects: { \'/blog/release-1.2/\': \'/blog/release-1-2/\', \'/blog/release-1.2\': \'/blog/release-1-2/\' }`. The second key is the address without the final `/`, which no rule completes when the last segment has a dot.')}
 ${todo('Count the categories of each post: with two or more in any of them, use the `[...path].tsx` route.')}
 ${todo('Pages without a `permalink` answered at `/about.html`. Keep that with `about.html.tsx`, or move to `/about` and declare the redirect.')}
 ${todo('Collect every `redirect_from` into `redirects`. Each one is a plain path: `/old` and `/old/` are two entries. With `trailingSlash: \'always\'` end the new address in `/` too, or it redirects twice.')}

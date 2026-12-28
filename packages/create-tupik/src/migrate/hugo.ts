@@ -83,8 +83,8 @@ ${todo('Convert TOML and JSON front matter to YAML in a copy of the site, then c
 ${todo('Write one schema per section from the fields its files really use. `unknownFields: \'error\'` names every file with a field you forgot.')}
 ${todo('Decide what happens to posts with a future `date`, a `publishDate` or an `expiryDate`: Hugo hid them and the collection does not.')}
 ${todo('Hugo lowercases the addresses it takes from file names. Rename files with capitals, or lowercase them in the `slug` function.')}
-${todo('List the files and folders with a dot in the name (`find src/content -name \'*.*.md\' -o -type d -name \'*.*\'`). Except for translations, the dot of a file or of a leaf bundle (a folder with an `index.md`) becomes `-` in the slug: declare the old address, `redirects: { \'/posts/release-1.2/\': \'/posts/release-1-2/\' }`. The pages inside any other folder keep its dot and need no redirect.')}
-${todo('Look in that list for folders with an `_index.md`, or directly in `content/`: Hugo gave each one an address of its own, which ends in the dotted segment. Write the page of the section without the dot, `src/pages/posts/v1-2/index.tsx` for `posts/v1.2/_index.md`, and declare its old address too: `redirects: { \'/posts/v1.2/\': \'/posts/v1-2/\' }`. The pages inside stay at `/posts/v1.2/install/`.')}
+${todo('List the files and folders with a dot in the name (`find src/content -name \'*.*.md\' -o -type d -name \'*.*\'`). Except for translations, the dot of a file or of a leaf bundle (a folder with an `index.md`) becomes `-` in the slug: declare the old address, `redirects: { \'/posts/release-1.2/\': \'/posts/release-1-2/\', \'/posts/release-1.2\': \'/posts/release-1-2/\' }`. The second key is the address without the final `/`, which no rule completes when the last segment has a dot. The pages inside any other folder keep its dot and need no redirect.')}
+${todo('Look in that list for folders with an `_index.md`, or directly in `content/`: Hugo gave each one an address of its own, which ends in the dotted segment. Write the page of the section without the dot, `src/pages/posts/v1-2/index.tsx` for `posts/v1.2/_index.md`, and declare its old address too, with and without the final `/`: `redirects: { \'/posts/v1.2/\': \'/posts/v1-2/\', \'/posts/v1.2\': \'/posts/v1-2/\' }`. The pages inside stay at `/posts/v1.2/install/`.')}
 ${todo('On a site with translations, leave them out of the glob of the default language and check that no slug ends in a language code.')}
 ${todo('Compare the HTML of a few entries with the saved pages. Raw HTML is escaped, as Hugo omits it without `unsafe: true`; list the elements your content needs in `markdown.html`.')}
 
@@ -139,6 +139,7 @@ Hugo generates list pages for each section and each taxonomy. Here every list is
 
 ${todo('Write one list page per section and per taxonomy that has public addresses, and move the text of each `_index.md` into it.')}
 ${todo('Turn terms into addresses the way Hugo did (`Web Design` is `/tags/web-design/`): one function used by the links, by `prerender` and by `load`.')}
+${todo('Hugo keeps the dot of a term: `node.js` is at `/tags/node.js/`, a last segment with a dot as in section 1, and its prerender stops with a 404. Turn the dots into `-` in that function too, print the original term on the page, and declare the old address: `redirects: { \'/tags/node.js/\': \'/tags/node-js/\', \'/tags/node.js\': \'/tags/node-js/\' }`.')}
 ${todo('Keep `/page/N/` addresses if they are indexed, and redirect `/page/1/` to the first page as Hugo did.')}
 
 ## 4. Shortcodes and render hooks
