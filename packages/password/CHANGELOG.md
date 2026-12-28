@@ -1,5 +1,13 @@
 # @tupik/password
 
+## 1.24.1
+
+### Patch Changes
+
+- da075c4: Documentation: adding or replacing a pepper ends the sessions that carry a `passwordFingerprint`. The sign-in example now updates
+  `user.passwordHash` with the new hash, so a token issued right after it is valid, and the text says to pass the same `profile` to
+  `needsRehash` and `hashPassword`.
+
 ## 1.24.0
 
 ### Patch Changes
