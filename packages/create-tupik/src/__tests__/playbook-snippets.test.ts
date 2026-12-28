@@ -292,6 +292,33 @@ describe('addresses the playbooks promise', () => {
     expect((await ask('/posts/release-1.2/')).headers.get('location')).toBe('/posts/release-1-2/');
   });
 
+  it('moves the page of a Hugo section whose folder has a dot, and only that page', async () => {
+    const item = playbook('hugo').split('\n').find((line) => line.includes('TODO(migration)') && line.includes('`posts/v1.2/_index.md`')) ?? '';
+    const [file = ''] = files(item);
+    const [, from = '', to = ''] = /`redirects: \{ '(\S+)': '(\S+)' \}`/.exec(item) ?? [];
+    const [, inside = ''] = /stay at `(\S+)`/.exec(item) ?? [];
+    expect([file, from, to, inside]).toEqual(['src/pages/posts/v1-2/index.tsx', '/posts/v1.2/', '/posts/v1-2/', '/posts/v1.2/install/']);
+    const options = { trailingSlash: 'always' };
+    // With the dot kept in the name of the page, the address Hugo gave the section does not answer.
+    expect((await serve(['src/pages/posts/v1.2/index.tsx'], options)(from)).status).toBe(404);
+    const ask = serve([file, 'src/pages/posts/[...path].tsx'], { ...options, redirects: { [from]: to } });
+    const moved = await ask(from);
+    expect([moved.status, moved.headers.get('location')]).toEqual([308, to]);
+    for (const address of [to, inside]) {
+      const response = await ask(address);
+      expect([response.status, response.headers.get('location')], address).toEqual([200, null]);
+    }
+    expect((await serve([file], options)(to)).status).toBe(200); // from its own file, not from the catch-all route
+  });
+
+  it.each([['hugo', '`aliases`'], ['jekyll', '`redirect_from`']] as const)('warns that a %s redirect without the final slash takes two steps', async (source, field) => {
+    const item = playbook(source).split('\n').find((line) => line.includes('TODO(migration)') && line.includes(`Collect every ${field}`)) ?? '';
+    expect(item).toContain("With `trailingSlash: 'always'` end the new address in `/` too, or it redirects twice.");
+    const ask = serve(['src/pages/new.tsx'], { trailingSlash: 'always', redirects: { '/old/': '/new' } });
+    expect((await ask('/old/')).headers.get('location')).toBe('/new');
+    expect((await ask('/new')).headers.get('location')).toBe('/new/');
+  });
+
   it('lists the files and the folders whose name has a dot', async () => {
     const command = /`(find src\/content [^`]+)`/.exec(playbook('hugo'))?.[1] ?? '';
     const root = await mkdtemp(join(tmpdir(), 'tupik-dots-'));

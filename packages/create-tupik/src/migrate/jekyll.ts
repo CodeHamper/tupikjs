@@ -88,7 +88,7 @@ startup because its parameters have other names. If any post has more than one c
 | \`_pages/*.md\` with \`include: [_pages]\` | One \`.tsx\` per page, or a \`pages\` collection served by one route with \`prerender\` |
 | \`permalink:\` in the front matter of a page | The path of its file in \`src/pages\` |
 | \`404.html\` | \`src/pages/_404.tsx\`; the build writes \`404.html\` |
-| \`redirect_from:\` (jekyll-redirect-from) | \`createPages({ redirects: { '/old/': '/new' } })\`, a 308 |
+| \`redirect_from:\` (jekyll-redirect-from) | \`createPages({ redirects: { '/old/': '/new' } })\`, a 308. With \`trailingSlash: 'always'\` the new address is \`'/new/'\` |
 | \`redirect_to:\` | The same option, with an \`https://\` address when it leaves the site |
 
 \`\`\`ts
