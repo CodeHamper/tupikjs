@@ -211,8 +211,17 @@ describe('content guides', () => {
   it('documents the client-side router and its limits, in both languages', async () => {
     const html = await (await get('/docs/pages/')).text();
     for (const text of ['Client-side router', 'Roteador no cliente', '<code>@tupik/pages/router</code> (0.16.0)']) expect(html).toContain(text);
-    expect(html).toContain('There is no server rendering, loader, lazy route');
-    expect(html).toContain('Não há renderização no servidor, loader, rota sob demanda');
+    expect(html).toContain('There is no server rendering or data loader');
+    expect(html).toContain('Não há renderização no servidor nem loader de dados');
+    expect(html).toContain('A route with <code>lazy</code> instead of <code>component</code> (0.18.0)');
+    expect(html).toContain('Uma rota com <code>lazy</code> em vez de <code>component</code> (0.18.0)');
+    expect(html).toContain('Every start has exactly one end');
+    expect(html).toContain('Todo início tem exatamente um fim');
+    expect(html).toContain('is not caught by any boundary');
+    expect(html).toContain('não é capturado por nenhum limite');
+    expect(html).toContain('A map contains the source code');
+    expect(html).toContain('Um mapa contém o código-fonte');
+    expect(html).not.toMatch(/without loaders or lazy routes|sem loaders nem rotas sob demanda/);
     expect(html).toContain('The <code>layouts</code> of a route (0.17.0) go around its screen');
     expect(html).toContain('Os <code>layouts</code> de uma rota (0.17.0) envolvem a tela');
     expect(html).not.toMatch(/lazy routes? or nested layouts|sob demanda nem layouts aninhados/);

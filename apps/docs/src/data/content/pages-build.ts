@@ -225,12 +225,13 @@ if (dialog && readConsent() === null) dialog.showModal();`,
         ['<code>reactCompat</code>', '0.5.0', '<code>false</code>', l('Resolve <code>react</code>, <code>react-dom</code> and the React JSX runtimes to <code>preact/compat</code>.', 'Resolve <code>react</code>, <code>react-dom</code> e os runtimes JSX do React para <code>preact/compat</code>.')],
         ['<code>routeTypes</code>', '0.5.0', '<code>false</code>', l('Write <code>src/tupik-routes.d.ts</code> with the routes of the page files, so <code>href</code> only takes a route that exists.', 'Grava <code>src/tupik-routes.d.ts</code> com as rotas dos arquivos de página, para o <code>href</code> só aceitar uma rota que existe.')],
         ['<code>audit</code>', '0.6.0', '—', l('Every build that prerenders writes the audit manifest <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> fails when a <code>pii</code> or <code>health</code> field reaches an island.', 'Todo build que pré-renderiza grava o manifesto de auditoria <code>dist/tupik-pages.json</code>; <code>{ failOnClassifiedIslandProps: true }</code> falha quando um campo <code>pii</code> ou <code>health</code> chega a uma ilha.')],
-        ['<code>budgets</code>', '0.6.0', l('no limit', 'sem limite'), l('<code>{ html, css, js }</code> in bytes: fail the build when a prerendered page is over a budget. The bytes of every route are printed either way.', '<code>{ html, css, js }</code> em bytes: falha o build quando uma página pré-renderizada passa de um limite. Os bytes de cada rota são sempre impressos.')],
+        ['<code>budgets</code>', '0.6.0', l('no limit', 'sem limite'), l('<code>{ html, css, js }</code> in bytes: fail the build when a prerendered page is over a budget. The bytes of every route are printed either way; what islands load later with <code>import()</code> has its own column (0.18.0) and no budget.', '<code>{ html, css, js }</code> em bytes: falha o build quando uma página pré-renderizada passa de um limite. Os bytes de cada rota são sempre impressos; o que as ilhas carregam depois com <code>import()</code> tem coluna própria (0.18.0) e fica fora dos limites.')],
         ['<code>checkLinks</code>', '0.7.0', '<code>false</code>', l('Fail the build, before any page is written, when an internal link or anchor of a prerendered page has no target.', 'Falha o build, antes de gravar qualquer página, quando um link interno ou âncora de uma página pré-renderizada não tem destino.')],
         ['<code>seo</code>', '0.13.0', '<code>false</code>', l('Audit the prerendered pages and print the findings; <code>{ failOn: \'error\' }</code> or <code>\'warning\'</code> fails the build before any page is written.', 'Audita as páginas pré-renderizadas e imprime os achados; <code>{ failOn: \'error\' }</code> ou <code>\'warning\'</code> falha o build antes de gravar qualquer página.')],
         ['<code>llms</code>', '0.7.0', '<code>false</code>', l('With <code>llms: true</code> on a collection, write <code>llms.txt</code>, <code>llms-full.txt</code> and one Markdown file per entry after the prerender.', 'Com <code>llms: true</code> numa coleção, grava <code>llms.txt</code>, <code>llms-full.txt</code> e um arquivo Markdown por entrada depois do prerender.')],
         ['<code>preloadIslands</code>', '0.7.0', '<code>false</code>', l('Write a <code>&lt;link rel="modulepreload"&gt;</code> into each prerendered page for the chunks of its islands.', 'Grava um <code>&lt;link rel="modulepreload"&gt;</code> em cada página pré-renderizada para os chunks das ilhas dela.')],
         ['<code>incremental</code>', '0.10.0', '<code>false</code>', l('Reuse the prerendered pages of the last build whose <code>prerenderKey</code> did not change; <code>true</code> or the path of the cache folder.', 'Reaproveita as páginas pré-renderizadas do último build cujo <code>prerenderKey</code> não mudou; <code>true</code> ou o caminho da pasta de cache.')],
+        ['<code>sourcemap</code>', '0.18.0', l('not set', 'não definido'), l('Source maps of the client build: <code>true</code>, or <code>\'hidden\'</code> to write the <code>.map</code> files without the <code>sourceMappingURL</code> comment, for an error collector. A map contains the source code: delete the files from <code>dist/client</code> before the deploy unless it may be public.', 'Mapas de fontes do build do cliente: <code>true</code>, ou <code>\'hidden\'</code> para gravar os arquivos <code>.map</code> sem o comentário <code>sourceMappingURL</code>, para um coletor de erros. Um mapa contém o código-fonte: apague os arquivos de <code>dist/client</code> antes do deploy, a menos que ele possa ser público.')],
         ['<code>timings</code>', '0.12.0', '<code>false</code>', l('Print one line after the build with the time of each phase: <code>client</code>, <code>server</code> and the steps of <code>prerender</code>.', 'Imprime uma linha após o build com o tempo de cada fase: <code>client</code>, <code>server</code> e as etapas do <code>prerender</code>.')],
       ],
     ),
@@ -476,8 +477,8 @@ export default definePage({ access: 'public', title: 'Reader', component: () => 
         'O <code>title</code> de uma rota define <code>document.title</code>. Uma rota sem ele, e a desmontagem, trazem de volta o título anterior.',
       ),
       l(
-        'There is no server rendering, loader, lazy route or error boundary per route, and page files are not read. Screens fetch their own data, and each request needs its own <code>access</code>. Use ordinary pages for content that search engines read.',
-        'Não há renderização no servidor, loader, rota sob demanda nem tratamento de erro por rota, e os arquivos de página não são lidos. As telas buscam os próprios dados, e cada requisição precisa do próprio <code>access</code>. Use páginas comuns para conteúdo lido por buscadores.',
+        'There is no server rendering or data loader, and page files are not read. Screens fetch their own data, and each request needs its own <code>access</code>. Use ordinary pages for content that search engines read.',
+        'Não há renderização no servidor nem loader de dados, e os arquivos de página não são lidos. As telas buscam os próprios dados, e cada requisição precisa do próprio <code>access</code>. Use páginas comuns para conteúdo lido por buscadores.',
       ),
     ),
     p(
@@ -529,6 +530,90 @@ export const App = () => <Router routes={routes} />;`,
         'They are separate from the <code>_layout.tsx</code> files, which the server renders around a page and the Router does not read.',
         'Eles são separados dos arquivos <code>_layout.tsx</code>, que o servidor renderiza em volta de uma página e o Router não lê.',
       ),
+    ),
+    p(
+      'A route with <code>lazy</code> instead of <code>component</code> (0.18.0) loads its screen the first time it is needed, in a script of its own. <code>loading</code> and <code>error</code> are shown inside the layouts, for the whole Router or for one route:',
+      'Uma rota com <code>lazy</code> em vez de <code>component</code> (0.18.0) carrega a tela na primeira vez que ela é necessária, em um script próprio. <code>loading</code> e <code>error</code> aparecem dentro dos layouts, para o Router inteiro ou para uma rota:',
+    ),
+    code(
+      `import { ErrorBoundary, Router, type ErrorFallbackProps, type RouteDefinition, type RouteErrorProps } from '@tupik/pages/router';
+import { AppShell, Home } from './screens.js';
+import { collector } from '../collector.js';
+
+const Loading = () => <p role="status">Loading…</p>;
+
+const Failed = ({ reset }: RouteErrorProps) => (
+  <div role="alert">
+    <p>This screen did not load.</p>
+    <button onClick={reset}>Try again</button>
+  </div>
+);
+
+const Crashed = ({ reset }: ErrorFallbackProps) => <button onClick={reset}>Start again</button>;
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/app', component: Home, layouts: [AppShell] },
+  { pattern: '/app/reports', lazy: () => import('../screens/Reports.js'), layouts: [AppShell] },
+];
+
+export const App = () => (
+  <ErrorBoundary fallback={Crashed}> {/* «errors of a layout|erros de um layout» */}
+    <Router
+      routes={routes}
+      loading={Loading}
+      error={Failed}
+      onError={(error, { pattern, phase }) => collector.capture(error, { pattern, phase })}
+    />
+  </ErrorBoundary>
+);`,
+      'src/islands/App.tsx',
+    ),
+    list(
+      l(
+        'The loader runs once per route: a loaded screen renders at once. When the person moves on before a screen arrives, only the last navigation decides what is shown. The focus waits for the screen, so give <code>loading</code> a <code>role="status"</code>.',
+        'O loader executa uma vez por rota: uma tela já carregada aparece na hora. Se a pessoa sai antes de a tela chegar, só a última navegação decide o que aparece. O foco espera a tela, então dê <code>role="status"</code> ao <code>loading</code>.',
+      ),
+      l(
+        '<code>Link</code> loads the screen when the pointer or the focus reaches it; <code>prefetch={false}</code> turns it off, and <code>useRouter().prefetch(to)</code> does it from code. A prefetch that fails is silent, and the navigation tries again.',
+        'O <code>Link</code> carrega a tela quando o ponteiro ou o foco chega nele; <code>prefetch={false}</code> desliga, e <code>useRouter().prefetch(to)</code> faz o mesmo pelo código. Uma pré-carga que falha é silenciosa, e a navegação tenta de novo.',
+      ),
+      l(
+        '<code>onError</code> is called once per error, with <code>phase</code> <code>\'load\'</code> or <code>\'render\'</code>. <code>reset</code> renders the screen again or calls the loader again, and any navigation clears the error. With neither <code>error</code> nor <code>onError</code>, the error goes to the boundary above the Router.',
+        '<code>onError</code> é chamado uma vez por erro, com <code>phase</code> <code>\'load\'</code> ou <code>\'render\'</code>. <code>reset</code> renderiza a tela de novo ou chama o loader de novo, e qualquer navegação limpa o erro. Sem <code>error</code> nem <code>onError</code>, o erro sobe para o limite acima do Router.',
+      ),
+      l(
+        'An error in an event handler, a timer or a promise is not caught by any boundary: handle it in the screen, and let <code>reportErrors</code> send the rest.',
+        'Um erro em um handler de evento, um timer ou uma promise não é capturado por nenhum limite: trate na tela, e deixe o <code>reportErrors</code> enviar o resto.',
+      ),
+      l(
+        '<code>lazy</code> loads only the component: no data, no prerender and no streaming.',
+        '<code>lazy</code> carrega só o componente: sem dados, sem prerender e sem streaming.',
+      ),
+    ),
+    p(
+      'For a progress bar, the Router dispatches <code>tk:navigation-start</code> and <code>tk:navigation-end</code> on <code>window</code> when the path or the query changes. Every start has exactly one end, whose <code>status</code> is <code>loaded</code>, <code>error</code> or <code>cancelled</code>; the first render, a fragment and a prefetch fire none:',
+      'Para uma barra de progresso, o Router dispara <code>tk:navigation-start</code> e <code>tk:navigation-end</code> em <code>window</code> quando o caminho ou a query muda. Todo início tem exatamente um fim, com <code>status</code> <code>loaded</code>, <code>error</code> ou <code>cancelled</code>; a primeira renderização, um fragmento e uma pré-carga não disparam nenhum:',
+    ),
+    code(
+      `import { useEffect, useState } from 'preact/hooks';
+
+export function ProgressBar() {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => { timer = setTimeout(() => setBusy(true), 150); }; // «no flash when the screen is ready|sem piscar quando a tela está pronta»
+    const end = () => { clearTimeout(timer); setBusy(false); };
+    window.addEventListener('tk:navigation-start', start);
+    window.addEventListener('tk:navigation-end', end);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('tk:navigation-start', start);
+      window.removeEventListener('tk:navigation-end', end);
+    };
+  }, []);
+  return busy ? <progress aria-label="Loading the screen" /> : null;
+}`,
+      'src/islands/ProgressBar.tsx',
     ),
     p(
       'In a test, <code>mountRoute</code> sets the address and the Router reads it. <code>matchPath</code>, <code>matchRoutes</code> and <code>parseRouteUrl</code> are pure and work in Node without a DOM.',
@@ -686,7 +771,7 @@ serve(withStatic(createSite(definition.parse()), { dir: 'dist/client' }), { port
     list(
       l('No API routes inside <code>pages</code>: register them as Tupik modules next to it.', 'Sem rotas de API dentro de <code>pages</code>: registre-as como módulos Tupik ao lado.'),
       l('Preact, rendered whole with <code>renderToString</code>: no streaming or Suspense.', 'Preact, renderizado inteiro com <code>renderToString</code>: sem streaming nem Suspense.'),
-      l('View transitions work between full page loads. The client-side router runs in the browser only, without loaders or lazy routes.', 'As transições funcionam entre carregamentos de página inteiros. O roteador no cliente executa só no navegador, sem loaders nem rotas sob demanda.'),
+      l('View transitions work between full page loads. The client-side router runs in the browser only, without data loaders.', 'As transições funcionam entre carregamentos de página inteiros. O roteador no cliente executa só no navegador, sem loaders de dados.'),
       l(
         '<code>pii</code> and <code>health</code> fields are rendered and marked for audit; only <code>secret</code> is removed.',
         'Campos <code>pii</code> e <code>health</code> são renderizados e marcados para auditoria; só <code>secret</code> é removido.',

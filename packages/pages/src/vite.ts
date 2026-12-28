@@ -158,6 +158,14 @@ export interface TupikPagesOptions {
    * false: nothing is measured or printed.
    */
   readonly timings?: boolean;
+  /**
+   * Source maps of the client build. `true` writes a `.map` next to each script, with the `sourceMappingURL` comment
+   * the browser follows; `'hidden'` writes the same files without the comment, to send to an error collector. A map
+   * holds the source code (`sourcesContent`), and `<outDir>/client` is what gets published: with either value, delete
+   * the `.map` files before the deploy unless the source may be public. Left out, `build.sourcemap` of the Vite config
+   * decides, which is off by default. The server build is not changed.
+   */
+  readonly sourcemap?: boolean | 'hidden';
 }
 
 /** The `seo` option: which rules run, on which pages, and what fails the build. */
@@ -238,6 +246,10 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
     throw new Error('tupik-pages: `timings` must be true or false');
   }
 
+  if (options.sourcemap !== undefined && typeof options.sourcemap !== 'boolean' && options.sourcemap !== 'hidden') {
+    throw new Error("tupik-pages: `sourcemap` must be true, false or 'hidden'");
+  }
+
   if (options.incremental !== undefined && typeof options.incremental !== 'boolean' && (typeof options.incremental !== 'string' || options.incremental === '')) {
     throw new Error('tupik-pages: `incremental` must be true, false or the path of the cache folder');
   }
@@ -306,6 +318,7 @@ export function tupikPages(options: TupikPagesOptions = {}): Plugin[] {
             build: {
               outDir: `${outDir}/client`,
               manifest: true,
+              ...(options.sourcemap === undefined ? {} : { sourcemap: options.sourcemap }),
               rollupOptions: { input: clientEntry },
             },
           },

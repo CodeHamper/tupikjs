@@ -38,6 +38,11 @@ export interface RouteBytes {
   readonly html: number;
   readonly css: number;
   readonly js: number;
+  /**
+   * Scripts the islands of the page load later with `import()`, such as the lazy routes of a client-side router. They
+   * are not in `js`, and `budgets` does not count them. Absent when there are none.
+   */
+  readonly jsOnDemand?: number;
 }
 
 /** The bytes of one rendered page, by its path, as the build measured them. */
@@ -195,10 +200,12 @@ function largestBytes(paths: readonly string[], measured: ReadonlyMap<string, Ro
   for (const path of paths) {
     const page = measured.get(path);
     if (page === undefined) continue;
+    const jsOnDemand = Math.max(largest?.jsOnDemand ?? 0, page.jsOnDemand ?? 0);
     largest = {
       html: Math.max(largest?.html ?? 0, page.html),
       css: Math.max(largest?.css ?? 0, page.css),
       js: Math.max(largest?.js ?? 0, page.js),
+      ...(jsOnDemand === 0 ? {} : { jsOnDemand }),
     };
   }
   return largest;
