@@ -133,7 +133,9 @@ Light is the default. Switch the theme with the `data-theme` attribute on `<html
 
 Components only use semantic tokens such as `--tk-canvas`, `--tk-surface`, `--tk-fg`, `--tk-fg-muted`, `--tk-border`, `--tk-primary` and `--tk-danger`. Change a value in `ui.config.mjs` and run the build to change the whole system.
 
-With `ui.js` loaded, `<button data-theme-toggle>` switches the theme and remembers the choice.
+With `ui.js` loaded, `<button data-theme-toggle>` switches the theme and remembers the choice in `localStorage`, under
+`tupik-theme`. When the page loads, a saved `light`, `dark` or `auto` replaces the `data-theme` of the HTML; any other saved
+value is ignored.
 
 ## Form fields
 
