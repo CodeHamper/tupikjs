@@ -71,6 +71,7 @@ export function exampleDocument(block: ExampleBlock): string {
     .map((variant) => `<div${variant.lang ? ` lang="${variant.lang}"` : ''}>${variant.html}</div>`)
     .join('\n    ');
   const css = UI_STYLESHEETS;
+  const usesMask = variants.some((variant) => variant.html.includes('data-mask'));
   return `<!doctype html>
 <html lang="en" data-lang="en" data-theme="dark" data-brand="signal">
   <head>
@@ -91,7 +92,7 @@ export function exampleDocument(block: ExampleBlock): string {
     ${body}
     <script src="${ASSET_BASE}/ui.js" defer></script>
     <script src="${ASSET_BASE}/data.min.js" defer></script>
-    <script src="${ASSET_BASE}/motion.js" defer></script>
+    ${usesMask ? `<script src="${ASSET_BASE}/mask.min.js" defer></script>\n    ` : ''}<script src="${ASSET_BASE}/motion.js" defer></script>
     <script type="module" src="${ASSET_BASE}/charts.js"></script>
     ${scripts(block.scripts)}
     ${block.scroll ? '' : `<script>\n      ${HEIGHT_SCRIPT}\n    </script>`}

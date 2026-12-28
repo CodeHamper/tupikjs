@@ -175,6 +175,23 @@ describe('ui docs', () => {
     }
   });
 
+  it('serves the field mask script, minified and readable, and loads it on the masked-field docs', async () => {
+    const min = await get('/ui/assets/mask.min.js');
+    expect(min.headers.get('content-type')).toContain('text/javascript');
+    const script = await min.text();
+    const readable = await (await get('/ui/assets/mask.js')).text();
+    for (const source of [script, readable]) expect(source).toContain('data-mask');
+    expect(script.length).toBeLessThan(readable.length);
+    for (const file of ['mask.min.js', 'mask.js']) expect(uiAssetPaths()).toContain(`/ui/assets/${file}`);
+
+    const docs = await (await get('/ui/docs/form-fields/')).text();
+    expect(docs).toContain('data-mask="cpf"');
+    expect(docs).toContain('data-mask="phone"');
+    expect(docs).toContain('data-mask="money"');
+    expect(docs).toContain('class="input-addon"');
+    expect(docs).toContain('<script src="/ui/assets/mask.min.js" defer');
+  });
+
   it('answers 404 for an unknown asset', async () => {
     const res = await get('/ui/assets/missing.css');
     expect(res.status).toBe(404);

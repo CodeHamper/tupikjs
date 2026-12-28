@@ -295,6 +295,36 @@ const entries: readonly UiCatalogEntry[] = [
     states: ['aria-invalid', 'disabled'],
     html: (lang) => dateFieldStates(lang, 'cat-date-states'),
   },
+  {
+    id: 'field-mask',
+    name: l('Masked fields', 'Campos com máscara'),
+    text: l(
+      'CPF, phone and money formatted while typing or pasting, with the `@tupik/ui/js/mask` script. The form sends the formatted text; `money` adds no symbol, so the `R$` comes from `.input-addon`.',
+      'CPF, telefone e dinheiro formatados ao digitar ou colar, com o script `@tupik/ui/js/mask`. O formulário envia o texto formatado; `money` não põe símbolo, então o `R$` vem do `.input-addon`.',
+    ),
+    covers: ['input'],
+    script: '@tupik/ui/js/mask',
+    layout: 'block',
+    html: (lang) => `
+<div class="stack max-w-md">
+  <div class="field">
+    <label class="label" for="cat-field-mask-cpf">CPF</label>
+    <input class="input" id="cat-field-mask-cpf" type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-mask="cpf" value="12345678909">
+  </div>
+  <div class="field">
+    <label class="label" for="cat-field-mask-phone">${t(lang, 'Phone', 'Telefone')}</label>
+    <input class="input" id="cat-field-mask-phone" type="tel" inputmode="numeric" maxlength="15" autocomplete="tel" data-mask="phone" value="11987654321">
+  </div>
+  <div class="field">
+    <label class="label" for="cat-field-mask-total">${t(lang, 'Invoice total', 'Total da cobrança')}</label>
+    <div class="input-group">
+      <span class="input-addon">R$</span>
+      <input class="input" id="cat-field-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+    </div>
+    <p class="hint">${t(lang, 'Submits 1.234,56: the form sends the formatted text, without the symbol.', 'Envia 1.234,56: o formulário manda o texto formatado, sem o símbolo.')}</p>
+  </div>
+</div>`,
+  },
 ];
 
 export default entries;

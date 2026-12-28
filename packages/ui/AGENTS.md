@@ -37,7 +37,7 @@ Documentação completa: https://tupik.org/ui/ (índice para agentes: https://tu
 - **Carregamento**: forma conhecida (lista, tabela, cartão) usa `skeleton`; quantidade conhecida usa `progress`; o resto usa `loading` com `role="status"` e texto visível (`loading-inline` na linha; `loading-overlay` dentro de `loading-region` para atualizar o que já está na tela, com `inert` no conteúdo e `aria-busy="true"` na região). Troca de página ou de tela: uma `loading-bar` só, com `role="progressbar"`, `aria-label`, sem `aria-valuenow`, e `hidden` quando parada. `spinner` sozinho só dentro de outro componente. Nunca cubra a página inteira.
 - **Copiar**: `<button type="button" data-copy="#id">` (ou `data-copy-text`); não escreva script próprio para isso.
 - **Responsivo**: escreva para 375px e acrescente `sm:`, `md:`, `lg:`, `xl:`. Tabelas dentro de `table-wrap`. Nada pode rolar na horizontal.
-- **Scripts**: `@tupik/ui/js` (`ui.js`) traz os comportamentos gerais; `@tupik/ui/js/data` (`data.min.js`) traz só a tabela de dados e funciona com ou sem o outro. Carregue o segundo apenas em páginas com `table[data-tk-table]`. As fontes legíveis são `@tupik/ui/js/readable` e `@tupik/ui/js/data/readable`.
+- **Scripts**: `@tupik/ui/js` (`ui.js`) traz os comportamentos gerais; `@tupik/ui/js/data` (`data.min.js`) traz só a tabela de dados e `@tupik/ui/js/mask` (`mask.min.js`) traz só as máscaras de campo (`input[data-mask]`); os dois funcionam com ou sem o outro. Carregue o de dados apenas em páginas com `table[data-tk-table]` e o de máscaras apenas em páginas com campos mascarados. As fontes legíveis são `@tupik/ui/js/readable`, `@tupik/ui/js/data/readable` e `@tupik/ui/js/mask/readable`.
 - **Tema**: tudo precisa funcionar com `data-theme="dark"`; isso acontece sozinho se as regras de cor forem seguidas.
 - **Efeitos** (`effects.css`, página Efeitos da doc): vidro (`surface-glass`), borda com gradiente (`border-gradient`), feixe na borda (`border-beam`), fundos (`bg-grid`, `bg-dots`, `bg-mesh`, `bg-noise`, `glow`), escolha em pílula (`segmented`), texto com linha (`divider-label`), texto com brilho (`text-shimmer`) e brilho no botão (`btn-shine`). No máximo um efeito chamativo por área; `border-beam` só em um item em destaque; nunca em cada item de uma lista de cartões.
 - **Movimento**: entradas ao rolar são do `@tupik/ui-motion` (`data-motion`); o `@tupik/ui` não observa elementos nem persegue o ponteiro. Toda animação e toda transição de entrada tem bloco `prefers-reduced-motion`. Estado (selecionado, aberto, erro) aparece também sem a animação. Entradas de janelas (`dialog`, `drawer`, `popover`, `dropdown-menu`, `toast`) usam `@starting-style`; sem suporte, o elemento só aparece.
@@ -113,6 +113,21 @@ Cada um é um campo nativo que funciona sem JS; o `ui.js` desenha o resto. Sempr
 <div data-combobox data-combobox-filter>
   <input id="cidade" class="input" role="combobox" aria-expanded="false" aria-controls="cidades" aria-autocomplete="list" autocomplete="off">
   <div id="cidades" role="listbox" aria-label="Cidades" hidden><div role="option">Recife</div><div role="option">São Paulo</div></div>
+</div>
+
+<!-- Campo com máscara: precisa de @tupik/ui/js/mask (mask.min.js), com ou sem ui.js; carregue só em páginas com campos mascarados.
+     Use type text/tel/search, nunca number; inputmode e autocomplete são seus. Valores: cpf, cnpj, cep, phone, money
+     ou padrão com 0 (dígito), A (letra) e separadores (00000-000, AA-0000). Formata o valor existente ao carregar e
+     ignora caracteres inválidos; o formulário envia o texto formatado. money não põe R$: use .input-addon. Sem
+     validação de comprimento nem de dígito verificador. Campos inseridos depois: dispare tk:init para formatar o valor
+     que já veio no HTML. -->
+<label class="label" for="cpf">CPF</label>
+<input class="input" id="cpf" type="text" inputmode="numeric" maxlength="14" data-mask="cpf">
+
+<label class="label" for="total">Valor</label>
+<div class="input-group">
+  <span class="input-addon">R$</span>
+  <input class="input" id="total" type="text" inputmode="numeric" data-mask="money">
 </div>
 ```
 

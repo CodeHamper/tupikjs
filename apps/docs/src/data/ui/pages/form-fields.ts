@@ -1,4 +1,5 @@
 import { l, type Localized } from '../../i18n';
+import { uiCdn } from '../shared';
 import type { UiDocPage, UiSection } from '../types';
 
 /**
@@ -281,6 +282,100 @@ const fields: readonly SpecialField[] = [
 </div>`,
     ),
   },
+  {
+    id: 'mask',
+    title: l('Masked fields', 'Campos com máscara'),
+    text: l(
+      `
+      Use \`data-mask\` on a text-like \`<input>\` (\`type="text"\`, \`tel\` or \`search\`; never \`number\`) and load the script of its own, \`@tupik/ui/js/mask\` (1.6 kB gzip), only on pages with masked fields. It works with or without \`ui.js\`, declares no global and adds no class. Without JavaScript the field is an ordinary input: the mask is progressive enhancement, and the form sends the formatted text. The script never changes \`type\`, \`inputmode\`, \`autocomplete\` or \`aria-invalid\`; set those in the markup when they help.
+
+      \`\`\`js
+      import '@tupik/ui/js/mask'; // the masks
+      \`\`\`
+
+      \`\`\`html
+      <script src="${uiCdn('mask.min.js')}" defer></script>
+      \`\`\`
+
+      | \`data-mask\` | Format |
+      | --- | --- |
+      | \`cpf\` | up to 11 digits: \`000.000.000-00\` |
+      | \`cnpj\` | up to 14 digits: \`00.000.000/0000-00\` |
+      | \`cep\` | up to 8 digits: \`00000-000\` |
+      | \`phone\` | Brazilian phone, digits only, up to 11 digits: 10 digits \`(00) 0000-0000\`, 11 digits \`(00) 00000-0000\`. While typing: \`(DD\` up to 2 digits, \`(DD) NNNN\` from 3 to 6, \`(DD) NNNN-NNNN\` from 7 to 10, and the 11th digit switches to \`(DD) NNNNN-NNNN\` |
+      | \`money\` | digits from the right in Brazilian format: \`5\` becomes \`0,05\`, \`1234\` becomes \`12,34\`, \`123456\` becomes \`1.234,56\`; empty stays empty; up to 15 digits. It inserts no \`R$\`: use \`.input-group\` with \`.input-addon\` |
+      | any other pattern | \`0\` is a digit, \`A\` is a letter and other characters are literal separators: \`00000-000\`, \`AA-0000\` |
+
+      Unknown names and patterns that are neither a preset nor a valid \`0\`/\`A\` pattern are ignored safely, leaving the field untouched. Fixed-length presets and patterns clamp to their length, and invalid characters are not accepted into the value. Values already in the field are formatted when the script loads; later, editing keeps the caret after the same count of accepted characters, Backspace over a separator deletes the digit next to it instead of only the separator, and a pasted formatted value is normalized. IME composition is not formatted mid-composition, a form \`reset\` formats the reset values again on the next microtask, and disabled or readonly fields are skipped. Fields inserted later are handled by event delegation on their first input; dispatch \`document.dispatchEvent(new Event('tk:init'))\` to format their existing values immediately.
+
+      A mask does not validate: length and check digits (CPF, CNPJ) remain application or business validation. The submitted value is the formatted text, there is no date or time preset in this scope, and \`type="number"\` is not supported.
+      `,
+      `
+      Use \`data-mask\` num \`<input>\` de texto (\`type="text"\`, \`tel\` ou \`search\`; nunca \`number\`) e carregue o script próprio, \`@tupik/ui/js/mask\` (1,6 kB gzip), só em páginas com campos mascarados. Ele funciona com ou sem o \`ui.js\`, não declara nome global e não adiciona classe. Sem JavaScript o campo é um input comum: a máscara é melhoria progressiva, e o formulário envia o texto formatado. O script nunca muda \`type\`, \`inputmode\`, \`autocomplete\` nem \`aria-invalid\`; escreva esses atributos na marcação quando ajudarem.
+
+      \`\`\`js
+      import '@tupik/ui/js/mask'; // as máscaras
+      \`\`\`
+
+      \`\`\`html
+      <script src="${uiCdn('mask.min.js')}" defer></script>
+      \`\`\`
+
+      | \`data-mask\` | Formato |
+      | --- | --- |
+      | \`cpf\` | até 11 dígitos: \`000.000.000-00\` |
+      | \`cnpj\` | até 14 dígitos: \`00.000.000/0000-00\` |
+      | \`cep\` | até 8 dígitos: \`00000-000\` |
+      | \`phone\` | telefone brasileiro, só dígitos, até 11 dígitos: 10 dígitos \`(00) 0000-0000\`, 11 dígitos \`(00) 00000-0000\`. Ao digitar: \`(DD\` até 2 dígitos, \`(DD) NNNN\` de 3 a 6, \`(DD) NNNN-NNNN\` de 7 a 10, e o 11º dígito troca para \`(DD) NNNNN-NNNN\` |
+      | \`money\` | dígitos da direita no formato brasileiro: \`5\` vira \`0,05\`, \`1234\` vira \`12,34\`, \`123456\` vira \`1.234,56\`; vazio continua vazio; até 15 dígitos. Não insere \`R$\`: use \`.input-group\` com \`.input-addon\` |
+      | qualquer outro padrão | \`0\` é dígito, \`A\` é letra e os outros caracteres são separadores literais: \`00000-000\`, \`AA-0000\` |
+
+      Nomes desconhecidos e padrões que não são nem um preset nem um padrão válido de \`0\`/\`A\` são ignorados com segurança, deixando o campo intacto. Presets e padrões de tamanho fixo cortam no limite, e caracteres inválidos não entram no valor. Valores que já estão no campo são formatados quando o script carrega; depois, ao editar, o caret fica depois da mesma contagem de caracteres aceitos, Backspace sobre um separador apaga o dígito vizinho em vez de só o separador, e um valor colado já formatado é normalizado. A composição de IME não é formatada no meio, um \`reset\` do formulário formata de novo os valores repostos na microtarefa seguinte, e campos desabilitados ou somente leitura são pulados. Campos inseridos depois são atendidos por delegação no primeiro input; dispare \`document.dispatchEvent(new Event('tk:init'))\` para formatar os valores existentes na hora.
+
+      Uma máscara não valida: comprimento e dígitos verificadores (CPF, CNPJ) continuam sendo validação da aplicação ou do negócio. O valor enviado é o texto formatado, não há preset de data ou hora neste escopo, e \`type="number"\` não é suportado.
+      `,
+    ),
+    html: l(
+      `
+<div class="stack max-w-md">
+  <div class="field">
+    <label class="label" for="fx-mask-cpf">CPF</label>
+    <input class="input" id="fx-mask-cpf" type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-mask="cpf" value="12345678909">
+  </div>
+  <div class="field">
+    <label class="label" for="fx-mask-phone">Phone</label>
+    <input class="input" id="fx-mask-phone" type="tel" inputmode="numeric" maxlength="15" autocomplete="tel" data-mask="phone" value="11987654321">
+  </div>
+  <div class="field">
+    <label class="label" for="fx-mask-total">Invoice total</label>
+    <div class="input-group">
+      <span class="input-addon">R$</span>
+      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+    </div>
+    <p class="hint">Submits 1.234,56: the form sends the formatted text, without the symbol.</p>
+  </div>
+</div>`,
+      `
+<div class="stack max-w-md">
+  <div class="field">
+    <label class="label" for="fx-mask-cpf">CPF</label>
+    <input class="input" id="fx-mask-cpf" type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-mask="cpf" value="12345678909">
+  </div>
+  <div class="field">
+    <label class="label" for="fx-mask-phone">Telefone</label>
+    <input class="input" id="fx-mask-phone" type="tel" inputmode="numeric" maxlength="15" autocomplete="tel" data-mask="phone" value="11987654321">
+  </div>
+  <div class="field">
+    <label class="label" for="fx-mask-total">Total da cobrança</label>
+    <div class="input-group">
+      <span class="input-addon">R$</span>
+      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+    </div>
+    <p class="hint">Envia 1.234,56: o formulário manda o texto formatado, sem o símbolo.</p>
+  </div>
+</div>`,
+    ),
+  },
 ];
 
 const fieldSections: readonly UiSection[] = fields.map((field) => ({
@@ -298,8 +393,8 @@ const page: UiDocPage = {
   order: 9,
   title: l('Special form fields', 'Campos especiais de formulário'),
   description: l(
-    'One-time code, number stepper, dual range, password toggle, star rating, progress ring, chips, tag input and file upload.',
-    'Código de uso único, número com botões, faixa dupla, mostrar senha, estrelas, anel de progresso, chips, campo de tags e envio de arquivos.',
+    'One-time code, number stepper, dual range, password toggle, star rating, progress ring, chips, tag input, file upload and masked fields.',
+    'Código de uso único, número com botões, faixa dupla, mostrar senha, estrelas, anel de progresso, chips, campo de tags, envio de arquivos e campos com máscara.',
   ),
   sections: [
     {

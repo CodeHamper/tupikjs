@@ -33,6 +33,11 @@ class Target {
   removeEventListener(type, fn) {
     this.listeners.set(type, (this.listeners.get(type) ?? []).filter((entry) => entry.fn !== fn));
   }
+  dispatchEvent(event) {
+    event.target = this;
+    this.emitLocal(event);
+    return !event.defaultPrevented;
+  }
   emitLocal(event, captureOnly = false) {
     for (const entry of [...(this.listeners.get(event.type) ?? [])]) {
       if (captureOnly && !entry.capture) continue;
@@ -294,6 +299,12 @@ class HTMLInputElement extends HTMLElement {
     this.value = '';
     this.validity = '';
     this.checked = false;
+    this.selectionStart = 0;
+    this.selectionEnd = 0;
+  }
+  setSelectionRange(start, end) {
+    this.selectionStart = start;
+    this.selectionEnd = end;
   }
   get name() {
     return this.getAttribute('name') ?? '';
@@ -406,7 +417,7 @@ export function runPage(script, build, { lang = 'pt-BR', platform = 'Linux x86_6
   const window = new Target();
   Object.assign(window, {
     MutationObserver,
-    document, Element, HTMLElement, HTMLInputElement, HTMLDialogElement, HTMLButtonElement, HTMLDetailsElement,
+    document, Element, HTMLElement, HTMLInputElement, HTMLDialogElement, HTMLButtonElement, HTMLDetailsElement, HTMLFormElement,
     Event: Ev, CustomEvent: Ev, KeyboardEvent: Ev, Intl, setTimeout, clearTimeout,
     navigator: { platform },
     innerWidth: 1000,

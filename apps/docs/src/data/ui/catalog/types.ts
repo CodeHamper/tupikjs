@@ -11,6 +11,9 @@ import type { Lang } from '../snippets';
 /** Categorias do catálogo, na ordem em que aparecem na página. */
 export type UiCatalogCategoryId = 'actions' | 'forms' | 'data' | 'feedback' | 'navigation' | 'layout' | 'chat' | 'effects';
 
+/** Outro script que um exemplo precisa além do `ui.js`. */
+export type UiCatalogScript = '@tupik/ui/js/data' | '@tupik/ui/js/mask';
+
 export interface UiCatalogEntry {
   /** Identificador único em kebab-case; a âncora do item é `#c-<id>`. */
   id: string;
@@ -19,6 +22,8 @@ export interface UiCatalogEntry {
   text: Localized;
   /** Ids de componentes do manifesto (`/ui/manifest.json`) que o exemplo mostra. O primeiro define a página de docs. */
   covers: readonly string[];
+  /** Script de exemplo quando o componente coberto não implica `ui.js` (tabela de dados, máscaras). */
+  script?: UiCatalogScript;
   /** Âncora de uma seção da página de docs (sem `#`), quando há uma que trata do item. Sem ela, o link abre a página. */
   section?: string;
   /** O HTML do exemplo no idioma pedido. Texto visível e rótulos acessíveis passam pelo `t(lang, en, pt)`. */
