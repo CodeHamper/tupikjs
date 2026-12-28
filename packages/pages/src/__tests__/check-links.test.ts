@@ -144,6 +144,7 @@ describe('checkLinks', () => {
     "<!x it's>",
     '<!-->',
     '<!-- a --!>',
+    '<script>a</script x>',
     '<script>"</scripts>"</script>',
   ])('reads the links and ids after %s', (before) => {
     expect(message([html('/', before + GONE)])).toBe(gone);
@@ -155,6 +156,8 @@ describe('checkLinks', () => {
     ['a style closed by its whole name only', `<style></style-x>${GONE}</style>`],
     ['a style in HTML, where "/>" closes nothing', `<style/>${GONE}</style>`],
     ['a style in the HTML of a foreignObject', `<svg><foreignObject><style/>${GONE}</style></foreignObject></svg>`],
+    ['a style in the HTML of a desc', `<svg><desc><style/>${GONE}</style></desc></svg>`],
+    ['a style after a drawing closed by "/>"', `<svg/><style/>${GONE}</style>`],
     ['a textarea', `<textarea>${GONE}</textarea>`],
     ['a title', `<title>${GONE}</title>`],
     ['CDATA in a drawing', `<svg><![CDATA[a > b ${GONE}]]></svg>`],
