@@ -212,6 +212,8 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   });
 
   const publishedIds = new Map();
+  /** SPDXID of a published package -> its peer dependencies. */
+  const publishedPeers = new Map();
   for (const { dir, manifest } of published) {
     const license = declared(manifest.license, manifest.name);
     const key = `${manifest.name}@${manifest.version}`;
@@ -229,6 +231,7 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
       externalRefs: purlRef(npmPurl(manifest.name, manifest.version)),
     });
     publishedIds.set(dir, id);
+    publishedPeers.set(id, manifest.peerDependencies ?? {});
   }
 
   for (const key of Object.keys(lock.packages).sort(byCodePoint)) {
@@ -283,7 +286,7 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   }
   for (const [dir, importer] of Object.entries(lock.importers)) {
     const own = publishedIds.get(dir);
-    const peers = own ? (readManifest(dir).peerDependencies ?? {}) : {};
+    const peers = publishedPeers.get(own) ?? {};
     for (const [group, groupType] of Object.entries(GROUPS)) {
       for (const [name, { version: resolved }] of Object.entries(importer[group] ?? {})) {
         // Nothing that ships depends on the root, the site, the examples or the benchmarks: all of it is tooling.
@@ -302,8 +305,12 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   for (const [key, snapshot] of Object.entries(lock.snapshots)) {
     const from = packages.get(withoutPeers(key));
     if (!from) throw new Error(`pnpm-lock.yaml: the snapshot ${key} has no package`);
+    // The site may install the published version of a package, and its snapshot lists the resolved peers as if they were
+    // its own dependencies. The importer of the package already relates them as PROVIDED_DEPENDENCY_OF.
+    const peers = publishedPeers.get(from.SPDXID) ?? {};
     for (const group of ['dependencies', 'optionalDependencies']) {
       for (const [name, resolved] of Object.entries(snapshot[group] ?? {})) {
+        if (Object.hasOwn(peers, name)) continue;
         depend(from.SPDXID, GROUPS[group], packages.get(resolveKey(lock, name, resolved, key)).SPDXID);
       }
     }
