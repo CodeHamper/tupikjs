@@ -15,7 +15,7 @@ after(() => rmSync(work, { recursive: true, force: true }));
 const lockText = readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8');
 const lock = parseLockfile(lockText);
 const manifests = readdirSync(join(ROOT, 'packages'))
-  .map((dir) => JSON.parse(readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8')))
+  .map((dir) => ({ dir, ...JSON.parse(readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8')) }))
   .filter((manifest) => manifest.private !== true && manifest.version !== '0.0.0');
 const created = new Date('2026-01-02T03:04:05.678Z');
 const sbom = buildSbom({ created });
@@ -125,6 +125,24 @@ describe('the SBOM of this repository', () => {
     assert.ok(has(sbom, hono, 'PROVIDED_DEPENDENCY_OF', idOf(sbom, '@tupik/hono', version('@tupik/hono'))));
   });
 
+  it('relates an installed peer of a published package only as provided', () => {
+    let checked = 0;
+    for (const manifest of manifests) {
+      const own = idOf(sbom, manifest.name, manifest.version);
+      const importer = lock.importers[`packages/${manifest.dir}`];
+      for (const name of Object.keys(manifest.peerDependencies ?? {})) {
+        const installed = ['dependencies', 'optionalDependencies', 'devDependencies'].some((group) => importer[group]?.[name]);
+        const ids = new Set(sbom.packages.filter((pkg) => pkg.name === name).map((pkg) => pkg.SPDXID));
+        const types = sbom.relationships
+          .filter((r) => (r.spdxElementId === own && ids.has(r.relatedSpdxElement)) || (r.relatedSpdxElement === own && ids.has(r.spdxElementId)))
+          .map((r) => r.relationshipType);
+        assert.deepEqual([...new Set(types)], installed ? ['PROVIDED_DEPENDENCY_OF'] : [], `${manifest.name} + ${name}`);
+        if (installed) checked += 1;
+      }
+    }
+    assert.ok(checked > 0);
+  });
+
   it('leaves no package without a relationship', () => {
     const related = new Set(sbom.relationships.flatMap((r) => [r.spdxElementId, r.relatedSpdxElement]));
     assert.deepEqual(sbom.packages.filter((pkg) => !related.has(pkg.SPDXID)).map((pkg) => pkg.SPDXID), []);
@@ -176,6 +194,7 @@ describe('a small workspace', () => {
   write('packages/new/package.json', { name: '@tupik/new', version: '0.0.0', license: 'MIT' });
   write('packages/app/package.json', {
     name: '@tupik/app', version: '2.0.0', license: 'MIT', dependencies: { '@tupik/core': 'workspace:^', alias: 'npm:a_b@1.0.0' },
+    peerDependencies: { host: '^1.0.0', extra: '^1.0.0' }, peerDependenciesMeta: { extra: { optional: true } },
   });
   write('node_modules/.pnpm/a_b@1.0.0/node_modules/a_b/package.json', { name: 'a_b', version: '1.0.0', license: 'SEE LICENSE IN x' });
   const lockfile = `lockfileVersion: '9.0'
@@ -183,6 +202,12 @@ describe('a small workspace', () => {
 importers:
 
   .: {}
+
+  apps/site:
+    dependencies:
+      '@tupik/app':
+        specifier: ^2.0.0
+        version: 2.0.0(extra@1.0.0)(host@1.0.0)
 
   packages/app:
     dependencies:
@@ -192,10 +217,23 @@ importers:
       alias:
         specifier: npm:a_b@1.0.0
         version: a_b@1.0.0(a-b@1.0.0)
+    devDependencies:
+      extra:
+        specifier: ^1.0.0
+        version: 1.0.0
+      host:
+        specifier: ^1.0.0
+        version: 1.0.0
 
   packages/core: {}
 
 packages:
+
+  '@tupik/app@2.0.0':
+    resolution: {integrity: sha512-AAAA}
+
+  '@tupik/core@2.0.0':
+    resolution: {integrity: sha512-AAAA}
 
   a-b@1.0.0:
     resolution: {integrity: sha512-AAAA}
@@ -205,13 +243,33 @@ packages:
     deprecated: |-
       use: something else
 
+  extra@1.0.0:
+    resolution: {integrity: sha512-AAAA}
+
+  host@1.0.0:
+    resolution: {integrity: sha512-AAAA}
+
 snapshots:
+
+  '@tupik/app@2.0.0(extra@1.0.0)(host@1.0.0)':
+    dependencies:
+      '@tupik/core': 2.0.0
+      alias: a_b@1.0.0(a-b@1.0.0)
+      host: 1.0.0
+    optionalDependencies:
+      extra: 1.0.0
+
+  '@tupik/core@2.0.0': {}
 
   a-b@1.0.0: {}
 
   a_b@1.0.0(a-b@1.0.0):
     dependencies:
       a-b: 1.0.0
+
+  extra@1.0.0: {}
+
+  host@1.0.0: {}
 `;
   write('pnpm-lock.yaml', lockfile);
   const build = (options) => buildSbom({ root, created, commit: undefined, warn: () => {}, ...options });
@@ -222,6 +280,25 @@ snapshots:
     assert.notEqual(alias, idOf(doc, 'a-b', '1.0.0'));
     assert.ok(has(doc, idOf(doc, '@tupik/app', '2.0.0'), 'DEPENDS_ON', alias));
     assert.ok(has(doc, alias, 'DEPENDS_ON', idOf(doc, 'a-b', '1.0.0')));
+  });
+
+  it('keeps the peers in the snapshot of an installed published package out of its own dependencies', () => {
+    const doc = build();
+    const app = idOf(doc, '@tupik/app', '2.0.0');
+    const related = doc.relationships
+      .filter((r) => r.spdxElementId === app || (r.relatedSpdxElement === app && r.relationshipType.endsWith('_DEPENDENCY_OF')))
+      .map((r) => `${r.spdxElementId} ${r.relationshipType} ${r.relatedSpdxElement}`);
+    const [core, alias, host, extra] = ['@tupik/core@2.0.0', 'a_b@1.0.0', 'host@1.0.0', 'extra@1.0.0'].map((key) =>
+      idOf(doc, key.slice(0, key.lastIndexOf('@')), key.slice(key.lastIndexOf('@') + 1)),
+    );
+    const root = idOf(doc, 'fixture', '2.0.0');
+    assert.deepEqual(related.sort(), [
+      `${app} DEPENDS_ON ${core}`,
+      `${app} DEPENDS_ON ${alias}`,
+      `${app} DEV_DEPENDENCY_OF ${root}`,
+      `${host} PROVIDED_DEPENDENCY_OF ${app}`,
+      `${extra} PROVIDED_DEPENDENCY_OF ${app}`,
+    ].sort());
   });
 
   it('leaves out a package that was never released', () => assert.equal(idOf(build(), '@tupik/new', '0.0.0'), undefined));
