@@ -108,7 +108,8 @@ npx create-tupik www --from next
 ```
 
 It writes the Pages starter and one more file, `MIGRATION.md`: a playbook for that source, with mapping tables and a
-`TODO(migration)` checkbox for each piece of work. The generated README links it.
+`TODO(migration)` checkbox for each piece of work. The generated README links it. One project takes one source: a second
+`--from` is refused.
 
 | Source | What the playbook maps |
 | --- | --- |

@@ -103,13 +103,26 @@ const { engines } = JSON.parse(readFileSync(new URL('../../package.json', import
 const MIN_GATE_NODE = versionParts(/^>=(\d+(?:\.\d+){0,2})$/.exec(engines.node)?.[1] ?? 'unreadable', '0');
 
 /**
+ * The `node-version` YAML would shorten: without quotes `22.20` is the number 22.2. `24.0` and `24.10` would still be new
+ * enough as 24 and 24.1, but they are not the version somebody wrote, so they are refused too; quotes settle all of them.
+ */
+const losesZero = (setupNode) => /^ {2}node-version: (\d+\.\d*0)$/m.exec(setupNode)?.[1];
+
+/** What to do about a refused `node-version`. */
+function gateNodeMessage(setupNode) {
+  const number = losesZero(setupNode);
+  const hint = number === undefined ? '' : `; use quotes, node-version: '${number}', because YAML reads ${number} as the number ${Number(number)}`;
+  return `Node.js ${engines.node} for the gate${hint}`;
+}
+
+/**
  * Whether the `node-version` of a setup-node step is MIN_GATE_NODE or later. setup-node installs the newest release that
  * matches, so `22` and `22.x` are the end of that line and `22.0.0` is only itself. Refused without a number (an alias or an
- * expression can give any version) and for `22.20` without quotes, which YAML reads as the number 22.2.
+ * expression can give any version) and for a version losesZero refuses.
  */
 function supportsGate(setupNode) {
-  const [, quote, version] = /^ {2}node-version: (['"]?)(\d+(?:\.(?:\d+|x)){0,2})\1$/m.exec(setupNode) ?? [];
-  if (version === undefined || (quote === '' && /^\d+\.\d*0$/.test(version))) return false;
+  const [, , version] = /^ {2}node-version: (['"]?)(\d+(?:\.(?:\d+|x)){0,2})\1$/m.exec(setupNode) ?? [];
+  if (version === undefined || losesZero(setupNode)) return false;
   const parts = versionParts(version, 'Infinity');
   const different = parts.findIndex((part, index) => part !== MIN_GATE_NODE[index]);
   return different === -1 || parts[different] > MIN_GATE_NODE[different];
@@ -138,7 +151,7 @@ function assertCodeqlGate(text) {
   const [checkout, setupNode, init, analyze, gate, upload] = steps.map(({ inputs }) => inputs);
   assert.equal(checkout, CODEQL_CHECKOUT.trim(), 'the checkout, of the commit that started the run');
   assert.deepEqual(keysOf(setupNode.split('\n')), ['with']);
-  assert.ok(supportsGate(setupNode), `Node.js ${engines.node} for the gate`);
+  assert.ok(supportsGate(setupNode), gateNodeMessage(setupNode));
   assert.equal(init, CODEQL_INIT.trim(), 'the language and the config');
   assert.equal(analyze, CODEQL_ANALYZE.trim(), 'the analysis');
   assert.equal(gate, CODEQL_GATE.trim());
@@ -230,6 +243,19 @@ describe('workflows', () => {
       assert.throws(() => assertCodeqlGate(withNode(codeql, version)), /Node\.js >=\S+ for the gate/);
     });
   }
+
+  it('codeql.yml is refused with a version YAML shortens, and quotes settle it', () => {
+    const line = MIN_GATE_NODE[0];
+    for (const [version, read] of [[`${line}.20`, `${line}.2`], [`${line + 2}.0`, `${line + 2}`], [`${line + 2}.10`, `${line + 2}.1`]]) {
+      assert.throws(() => assertCodeqlGate(withNode(codeql, version)), (error) => {
+        assert.ok(error.message.includes(`use quotes, node-version: '${version}', because YAML reads ${version} as the number ${read}`), error.message);
+        return true;
+      });
+      assert.doesNotThrow(() => assertCodeqlGate(withNode(codeql, `'${version}'`)), version);
+    }
+    // No hint for a version YAML reads as written.
+    assert.throws(() => assertCodeqlGate(withNode(codeql, '20')), (error) => !error.message.includes('quotes'));
+  });
 
   for (const [defect, from, to] of CODEQL_DEFECTS) {
     it(`codeql.yml is refused with ${defect}`, () => {

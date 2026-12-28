@@ -188,34 +188,48 @@ const passwordGuide: ContentGuide = {
         '<code>profile</code> (<code>owasp</code> por padrão, ou <code>light</code>), <code>memoryCost</code> (KiB), <code>timeCost</code>, <code>parallelism</code>, <code>hashLength</code> (32), <code>saltLength</code> (16), <code>secret</code> (pepper guardado fora do banco; <code>undefined</code> ou valor vazio, como numa variável de ambiente ausente, lança erro, então omita a opção para não usar pepper), <code>maxPasswordBytes</code> (1024: senha maior lança erro no hash e devolve <code>false</code> na verificação, então uma "senha" enorme não consome CPU) e <code>normalize: \'NFC\'</code> (desligado por padrão para manter compatibilidade; use o mesmo valor nos dois lados).',
       ),
     ),
-    section(
-      l('Add a pepper to existing hashes', 'Adicionar um pepper a hashes existentes'),
-      p(
-        'A hash made without a pepper does not verify once <code>secret</code> is set: <code>verifyPassword</code> answers <code>false</code>, as for a wrong password. The PHC string does not record whether a pepper was used, so <code>needsRehash</code> does not detect it either. To check such a hash, leave <code>secret</code> out. The password is only known at sign-in, so migrate there:',
-        'Um hash criado sem pepper deixa de conferir quando o <code>secret</code> é configurado: o <code>verifyPassword</code> responde <code>false</code>, como numa senha errada. A string PHC não registra se houve pepper, então o <code>needsRehash</code> também não detecta esse caso. Para conferir um hash desses, omita o <code>secret</code>. A senha só é conhecida no login, então migre ali:',
+    {
+      id: 'add-a-pepper-to-existing-hashes',
+      ...section(
+        l('Add a pepper to existing hashes', 'Adicionar um pepper a hashes existentes'),
+        p(
+          'A hash made without a pepper does not verify once <code>secret</code> is set: <code>verifyPassword</code> answers <code>false</code>, as for a wrong password. The PHC string does not record whether a pepper was used, so <code>needsRehash</code> does not detect it either. To check such a hash, leave <code>secret</code> out. The password is only known at sign-in, so migrate there:',
+          'Um hash criado sem pepper deixa de conferir quando o <code>secret</code> é configurado: o <code>verifyPassword</code> responde <code>false</code>, como numa senha errada. A string PHC não registra se houve pepper, então o <code>needsRehash</code> também não detecta esse caso. Para conferir um hash desses, omita o <code>secret</code>. A senha só é conhecida no login, então migre ali:',
+        ),
+        code(pepperCode, 'login.ts'),
+        p(
+          'During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash: check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign in until then need a password reset. To replace a pepper, pass the old one as <code>secret</code> in the second check.',
+          'Durante a migração, uma senha errada custa duas verificações, e o login que atualiza o hash custa duas e um hash novo: no Workers, confira o limite de CPU do seu plano. Para encerrar a migração, remova a segunda verificação; quem não entrou até lá precisa redefinir a senha. Para trocar de pepper, passe o antigo como <code>secret</code> na segunda verificação.',
+        ),
+        note(
+          'The new hash has another fingerprint, so adding or replacing a pepper ends every session and token of that user that carries a <code>passwordFingerprint</code> (<a href="#end-the-old-sessions-when-the-password-changes">next section</a>), on every device. Keep the assignment to <code>user.passwordHash</code>: a token issued in the same sign-in with the fingerprint of the old hash is already invalid.',
+          'O hash novo tem outro fingerprint, então adicionar ou trocar o pepper encerra toda sessão e todo token daquele usuário que leva um <code>passwordFingerprint</code> (<a href="#end-the-old-sessions-when-the-password-changes">próxima seção</a>), em todos os aparelhos. Mantenha a atribuição a <code>user.passwordHash</code>: um token emitido no mesmo login com o fingerprint do hash antigo já nasce inválido.',
+        ),
+        p(
+          'The example uses the default <code>owasp</code> profile. If you hash with other costs, pass them to both calls: <code>needsRehash(user.passwordHash, { profile: \'light\' })</code> and <code>hashPassword(password, { ...pepper, profile: \'light\' })</code>. Without them a <code>light</code> hash is replaced by an <code>owasp</code> one (<code>m=19456,t=2</code>), which does not fit the CPU limit of the free plan on Workers.',
+          'O exemplo usa o perfil padrão, <code>owasp</code>. Se você usa outros custos, passe-os nas duas chamadas: <code>needsRehash(user.passwordHash, { profile: \'light\' })</code> e <code>hashPassword(password, { ...pepper, profile: \'light\' })</code>. Sem eles, um hash <code>light</code> é trocado por um <code>owasp</code> (<code>m=19456,t=2</code>), que não cabe no limite de CPU do plano grátis do Workers.',
+        ),
+        p(
+          'Before 1.23.1, <code>hashPassword</code> accepted <code>secret: undefined</code> or an empty value and hashed without a pepper. Now <code>hashPassword</code> and <code>verifyPassword</code> throw <code>TypeError</code>. Hashes made that way have no pepper: migrate them as above.',
+          'Antes da 1.23.1, o <code>hashPassword</code> aceitava <code>secret: undefined</code> ou um valor vazio e gerava o hash sem pepper. Agora o <code>hashPassword</code> e o <code>verifyPassword</code> lançam <code>TypeError</code>. Os hashes criados assim não têm pepper: migre-os como acima.',
+        ),
       ),
-      code(pepperCode, 'login.ts'),
-      p(
-        'During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash: check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign in until then need a password reset. To replace a pepper, pass the old one as <code>secret</code> in the second check.',
-        'Durante a migração, uma senha errada custa duas verificações, e o login que atualiza o hash custa duas e um hash novo: no Workers, confira o limite de CPU do seu plano. Para encerrar a migração, remova a segunda verificação; quem não entrou até lá precisa redefinir a senha. Para trocar de pepper, passe o antigo como <code>secret</code> na segunda verificação.',
+    },
+    {
+      id: 'end-the-old-sessions-when-the-password-changes',
+      ...section(
+        l('End the old sessions when the password changes', 'Encerrar as sessões antigas quando a senha muda'),
+        p(
+          '<code>passwordFingerprint(phc)</code> is the SHA-256 of the stored PHC string, in base64url. Put it in the session or in a long-lived token and compare it with the hash stored now. A new password has a new salt, so everything issued before the change stops matching.',
+          'O <code>passwordFingerprint(phc)</code> é o SHA-256 da string PHC guardada, em base64url. Ponha-o na sessão ou num token de longa duração e compare com o hash guardado agora. Uma senha nova tem um salt novo, então tudo o que foi emitido antes da troca deixa de conferir.',
+        ),
+        code(fingerprintCode, 'session.ts'),
+        p(
+          'The check costs one read of the user. A rehash (<code>needsRehash</code>) also changes the fingerprint, even with the same password: compute it from the new hash, after the rehash. So does a <a href="#add-a-pepper-to-existing-hashes">new pepper</a>, at the next sign-in of each user. A malformed PHC string throws <code>TypeError</code>. The PHC string carries a random salt, so the fingerprint does not help to guess the password.',
+          'A checagem custa uma leitura do usuário. Um rehash (<code>needsRehash</code>) também muda o fingerprint, mesmo com a mesma senha: calcule-o a partir do hash novo, depois do rehash. Um <a href="#add-a-pepper-to-existing-hashes">pepper novo</a> também, no próximo login de cada usuário. Uma string PHC malformada lança <code>TypeError</code>. A string PHC leva um salt aleatório, então o fingerprint não ajuda a adivinhar a senha.',
+        ),
       ),
-      p(
-        'Before 1.23.1, <code>hashPassword</code> accepted <code>secret: undefined</code> or an empty value and hashed without a pepper. Now <code>hashPassword</code> and <code>verifyPassword</code> throw <code>TypeError</code>. Hashes made that way have no pepper: migrate them as above.',
-        'Antes da 1.23.1, o <code>hashPassword</code> aceitava <code>secret: undefined</code> ou um valor vazio e gerava o hash sem pepper. Agora o <code>hashPassword</code> e o <code>verifyPassword</code> lançam <code>TypeError</code>. Os hashes criados assim não têm pepper: migre-os como acima.',
-      ),
-    ),
-    section(
-      l('End the old sessions when the password changes', 'Encerrar as sessões antigas quando a senha muda'),
-      p(
-        '<code>passwordFingerprint(phc)</code> is the SHA-256 of the stored PHC string, in base64url. Put it in the session or in a long-lived token and compare it with the hash stored now. A new password has a new salt, so everything issued before the change stops matching.',
-        'O <code>passwordFingerprint(phc)</code> é o SHA-256 da string PHC guardada, em base64url. Ponha-o na sessão ou num token de longa duração e compare com o hash guardado agora. Uma senha nova tem um salt novo, então tudo o que foi emitido antes da troca deixa de conferir.',
-      ),
-      code(fingerprintCode, 'session.ts'),
-      p(
-        'The check costs one read of the user. A rehash (<code>needsRehash</code>) also changes the fingerprint, even with the same password: compute it after the rehash. A malformed PHC string throws <code>TypeError</code>. The PHC string carries a random salt, so the fingerprint does not help to guess the password.',
-        'A checagem custa uma leitura do usuário. Um rehash (<code>needsRehash</code>) também muda o fingerprint, mesmo com a mesma senha: calcule-o depois do rehash. Uma string PHC malformada lança <code>TypeError</code>. A string PHC leva um salt aleatório, então o fingerprint não ajuda a adivinhar a senha.',
-      ),
-    ),
+    },
     section(
       l('Rate-limit keys without the value', 'Chave de limite sem gravar o dado'),
       p(

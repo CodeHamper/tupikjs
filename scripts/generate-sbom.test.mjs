@@ -143,6 +143,46 @@ describe('the SBOM of this repository', () => {
     assert.ok(checked > 0);
   });
 
+  it('keeps the resolved peers of a third party as its dependencies', () => {
+    const ids = (name) => sbom.packages.filter((pkg) => pkg.name === name).map((pkg) => pkg.SPDXID);
+    for (const [name, peer] of [['preact-render-to-string', 'preact'], ['react-dom', 'react']]) {
+      assert.ok(ids(name).length > 0, `${name} left the lockfile: use another package with a peer`);
+      for (const id of ids(name)) assert.ok(ids(peer).some((target) => has(sbom, id, 'DEPENDS_ON', target)), `${id} -> ${peer}`);
+    }
+    // Every edge of every third-party snapshot, so that no rule about peers can drop one.
+    const own = new Set(manifests.map((manifest) => manifest.name));
+    const pair = (key) => [key.slice(0, key.indexOf('@', 1)), key.slice(key.indexOf('@', 1) + 1)];
+    let checked = 0;
+    for (const [key, snapshot] of Object.entries(lock.snapshots)) {
+      const [name, version] = pair(key.replace(/\(.*$/, ''));
+      const from = idOf(sbom, name, version);
+      if (own.has(name) || from === undefined) continue; // undefined: a tarball, whose key has no version
+      for (const [dependency, resolved] of Object.entries(snapshot.dependencies ?? {})) {
+        const to = idOf(sbom, dependency, resolved.replace(/\(.*$/, ''));
+        if (to === undefined) continue; // an alias or a tarball
+        assert.ok(has(sbom, from, 'DEPENDS_ON', to), `${key} -> ${dependency}`);
+        if (lock.packages[`${name}@${version}`].peerDependencies?.[dependency]) checked += 1;
+      }
+    }
+    assert.ok(checked > 10, `only ${checked} peers of third parties`);
+  });
+
+  it('relates the peers of another installed version of a published package as provided too', () => {
+    const current = new Set(manifests.map(({ name, version }) => `${name}@${version}`));
+    const own = new Set(manifests.map((manifest) => manifest.name));
+    for (const [key, entry] of Object.entries(lock.packages)) {
+      const name = key.slice(0, key.indexOf('@', 1));
+      if (!own.has(name) || current.has(key)) continue;
+      const id = idOf(sbom, name, key.slice(name.length + 1));
+      for (const peer of Object.keys(entry.peerDependencies ?? {})) {
+        for (const target of sbom.packages.filter((pkg) => pkg.name === peer)) {
+          assert.ok(!has(sbom, id, 'DEPENDS_ON', target.SPDXID), `${key} DEPENDS_ON ${peer}`);
+          assert.ok(!has(sbom, target.SPDXID, 'OPTIONAL_DEPENDENCY_OF', id), `${peer} OPTIONAL_DEPENDENCY_OF ${key}`);
+        }
+      }
+    }
+  });
+
   it('leaves no package without a relationship', () => {
     const related = new Set(sbom.relationships.flatMap((r) => [r.spdxElementId, r.relatedSpdxElement]));
     assert.deepEqual(sbom.packages.filter((pkg) => !related.has(pkg.SPDXID)).map((pkg) => pkg.SPDXID), []);
@@ -164,7 +204,7 @@ describe('the lockfile parser', () => {
     const plain = (value) => JSON.parse(JSON.stringify(value));
     assert.deepEqual(plain(lock.importers), plain(full.importers));
     const pick = (packages) =>
-      Object.entries(packages).map(([key, { resolution, version }]) => [key, plain({ resolution, version })]);
+      Object.entries(packages).map(([key, { resolution, version, peerDependencies }]) => [key, plain({ resolution, version, peerDependencies })]);
     assert.deepEqual(pick(lock.packages), pick(full.packages));
     const edges = (snapshots) =>
       Object.entries(snapshots).map(([key, { dependencies, optionalDependencies }]) => [key, plain({ dependencies, optionalDependencies })]);
@@ -299,6 +339,50 @@ snapshots:
       `${host} PROVIDED_DEPENDENCY_OF ${app}`,
       `${extra} PROVIDED_DEPENDENCY_OF ${app}`,
     ].sort());
+  });
+
+  it('keeps a resolved peer of a third party as its dependency', () => {
+    // a_b has the same peer as @tupik/app.
+    write('pnpm-lock.yaml', lockfile
+      .replace('  a_b@1.0.0:\n    resolution: {integrity: sha512-AAAA}\n', '$&    peerDependencies:\n      host: ^1.0.0\n')
+      .replace('      a-b: 1.0.0\n', '$&      host: 1.0.0\n'));
+    const doc = build();
+    write('pnpm-lock.yaml', lockfile);
+    const [alias, host] = [idOf(doc, 'a_b', '1.0.0'), idOf(doc, 'host', '1.0.0')];
+    assert.ok(has(doc, alias, 'DEPENDS_ON', host));
+    assert.ok(!has(doc, host, 'PROVIDED_DEPENDENCY_OF', alias));
+  });
+
+  it('reads the peers of another version of a published package from the lockfile', () => {
+    // The site installs 1.9.0, which still had `extra` as a plain dependency; the workspace is at 2.0.0.
+    write('pnpm-lock.yaml', lockfile
+      .replace('version: 2.0.0(extra@1.0.0)(host@1.0.0)', 'version: 1.9.0(host@1.0.0)')
+      .replace("  '@tupik/app@2.0.0':\n    resolution: {integrity: sha512-AAAA}\n", "  '@tupik/app@1.9.0':\n    resolution: {integrity: sha512-AAAA}\n    peerDependencies:\n      host: ^1.0.0\n")
+      .replace("'@tupik/app@2.0.0(extra@1.0.0)(host@1.0.0)':", "'@tupik/app@1.9.0(host@1.0.0)':")
+      .replace('      host: 1.0.0\n    optionalDependencies:\n      extra: 1.0.0\n', '      extra: 1.0.0\n      host: 1.0.0\n'));
+    const doc = build();
+    write('pnpm-lock.yaml', lockfile);
+    const [app, host, extra] = [idOf(doc, '@tupik/app', '1.9.0'), idOf(doc, 'host', '1.0.0'), idOf(doc, 'extra', '1.0.0')];
+    assert.ok(has(doc, host, 'PROVIDED_DEPENDENCY_OF', app));
+    assert.ok(!has(doc, app, 'DEPENDS_ON', host));
+    assert.ok(has(doc, app, 'DEPENDS_ON', extra), 'the manifest of 2.0.0 does not speak for 1.9.0');
+    assert.ok(has(doc, extra, 'PROVIDED_DEPENDENCY_OF', idOf(doc, '@tupik/app', '2.0.0')));
+  });
+
+  it('relates a peer that is also a dependency of the package once, as provided', () => {
+    const manifest = JSON.parse(readFileSync(join(root, 'packages/app/package.json'), 'utf8'));
+    write('packages/app/package.json', { ...manifest, dependencies: { ...manifest.dependencies, host: '^1.0.0' } });
+    // pnpm writes `host` in the dependencies of the importer, and in the snapshot of the installed package as before.
+    const entry = '      host:\n        specifier: ^1.0.0\n        version: 1.0.0\n';
+    write('pnpm-lock.yaml', lockfile.replace(entry, '').replace('    devDependencies:\n', `${entry}$&`));
+    const doc = build();
+    write('packages/app/package.json', manifest);
+    write('pnpm-lock.yaml', lockfile);
+    const [app, host] = [idOf(doc, '@tupik/app', '2.0.0'), idOf(doc, 'host', '1.0.0')];
+    const types = doc.relationships
+      .filter((r) => [r.spdxElementId, r.relatedSpdxElement].sort().join() === [app, host].sort().join())
+      .map((r) => r.relationshipType);
+    assert.deepEqual(types, ['PROVIDED_DEPENDENCY_OF']);
   });
 
   it('leaves out a package that was never released', () => assert.equal(idOf(build(), '@tupik/new', '0.0.0'), undefined));

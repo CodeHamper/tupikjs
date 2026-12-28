@@ -1892,7 +1892,8 @@ npx create-tupik www --from next
 ```
 
 It writes the Pages starter and one more file, `MIGRATION.md`: a playbook for that source, with mapping tables and a
-`TODO(migration)` checkbox for each piece of work. The generated README links it.
+`TODO(migration)` checkbox for each piece of work. The generated README links it. One project takes one source: a second
+`--from` is refused.
 
 | Source | What the playbook maps |
 | --- | --- |
@@ -5297,9 +5298,10 @@ The static build writes `robots.txt` in `dist/client`: one group per rule, in or
 - `AI_CRAWLERS.training` and `AI_CRAWLERS.search` are lists of known tokens: crawlers that collect pages to train models,
   and those that index them for answers with links. No rule uses them unless you write it. To allow only some, filter the
   list. The lists are what the installed version knows; a new version may add tokens.
-- An invalid token, path or origin throws at startup. The file replaces a `robots.txt` copied from `public/`, and a
-  `staticPaths` entry for `/robots.txt` fails the build. Only the static build writes it: an app that prerenders nothing
-  can answer the route with `robotsFile(origin, options).body`.
+- An invalid token, path or origin throws at startup, and so does `rules` that is not a list: `rules: null` is an error,
+  not the default. The file replaces a `robots.txt` copied from `public/`, and a `staticPaths` entry for `/robots.txt`
+  fails the build. Only the static build writes it: an app that prerenders nothing can answer the route with
+  `robotsFile(origin, options).body`.
 - Crawlers read `robots.txt` at the root of the host only, so a site served under a `base` needs it on the host root.
   The file is a request, not an access rule: what must stay private needs `access`.
 
@@ -6546,12 +6548,24 @@ const pepper = { secret: env.PASSWORD_PEPPER };
 
 const peppered = await verifyPassword(user.passwordHash, password, pepper);
 if (!peppered && !(await verifyPassword(user.passwordHash, password))) return ctx.fail('INVALID_CREDENTIALS');
-if (!peppered || needsRehash(user.passwordHash)) await db.updateHash(user.id, await hashPassword(password, pepper));
+if (!peppered || needsRehash(user.passwordHash)) {
+  user.passwordHash = await hashPassword(password, pepper); // a token issued below needs the new hash
+  await db.updateHash(user.id, user.passwordHash);
+}
 ```
 
 During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash:
 check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign
 in until then need a password reset. To replace a pepper, pass the old one as `secret` in the second check.
+
+- **Sessions.** The new hash has another fingerprint, so adding or replacing a pepper ends every session and token of that
+  user that carries a [`passwordFingerprint`](#end-the-old-sessions-when-the-password-changes), on every device. Keep the
+  assignment to `user.passwordHash`: a token issued in the same sign-in with the fingerprint of the old hash is already
+  invalid.
+- **Profile.** The example uses the default `owasp`. If you hash with other costs, pass them to both calls:
+  `needsRehash(user.passwordHash, { profile: 'light' })` and `hashPassword(password, { ...pepper, profile: 'light' })`.
+  Without them a `light` hash is replaced by an `owasp` one (`m=19456,t=2`), which does not fit the CPU limit of the free
+  plan on Workers.
 
 ## End the old sessions when the password changes
 
@@ -6569,7 +6583,8 @@ if (claims.pwf !== (await passwordFingerprint(user.passwordHash))) return ctx.fa
 ```
 
 The check needs the stored hash, so it costs one read of the user. A rehash (`needsRehash`) also changes the fingerprint,
-even with the same password: compute it after the rehash. The PHC string carries a random salt, so the fingerprint does
+even with the same password: compute it from the new hash, after the rehash. So does a
+[new pepper](#add-a-pepper-to-existing-hashes), at the next sign-in of each user. The PHC string carries a random salt, so the fingerprint does
 not help to guess the password.
 
 ## Rate-limit keys without the value

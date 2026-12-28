@@ -897,9 +897,10 @@ The static build writes `robots.txt` in `dist/client`: one group per rule, in or
 - `AI_CRAWLERS.training` and `AI_CRAWLERS.search` are lists of known tokens: crawlers that collect pages to train models,
   and those that index them for answers with links. No rule uses them unless you write it. To allow only some, filter the
   list. The lists are what the installed version knows; a new version may add tokens.
-- An invalid token, path or origin throws at startup. The file replaces a `robots.txt` copied from `public/`, and a
-  `staticPaths` entry for `/robots.txt` fails the build. Only the static build writes it: an app that prerenders nothing
-  can answer the route with `robotsFile(origin, options).body`.
+- An invalid token, path or origin throws at startup, and so does `rules` that is not a list: `rules: null` is an error,
+  not the default. The file replaces a `robots.txt` copied from `public/`, and a `staticPaths` entry for `/robots.txt`
+  fails the build. Only the static build writes it: an app that prerenders nothing can answer the route with
+  `robotsFile(origin, options).body`.
 - Crawlers read `robots.txt` at the root of the host only, so a site served under a `base` needs it on the host root.
   The file is a request, not an access rule: what must stay private needs `access`.
 

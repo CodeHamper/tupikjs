@@ -82,12 +82,24 @@ const pepper = { secret: env.PASSWORD_PEPPER };
 
 const peppered = await verifyPassword(user.passwordHash, password, pepper);
 if (!peppered && !(await verifyPassword(user.passwordHash, password))) return ctx.fail('INVALID_CREDENTIALS');
-if (!peppered || needsRehash(user.passwordHash)) await db.updateHash(user.id, await hashPassword(password, pepper));
+if (!peppered || needsRehash(user.passwordHash)) {
+  user.passwordHash = await hashPassword(password, pepper); // a token issued below needs the new hash
+  await db.updateHash(user.id, user.passwordHash);
+}
 ```
 
 During the migration a wrong password costs two verifications, and the sign-in that updates a hash costs two and a new hash:
 check it against the CPU limit of your plan on Workers. End the migration by removing the second check; users who did not sign
 in until then need a password reset. To replace a pepper, pass the old one as `secret` in the second check.
+
+- **Sessions.** The new hash has another fingerprint, so adding or replacing a pepper ends every session and token of that
+  user that carries a [`passwordFingerprint`](#end-the-old-sessions-when-the-password-changes), on every device. Keep the
+  assignment to `user.passwordHash`: a token issued in the same sign-in with the fingerprint of the old hash is already
+  invalid.
+- **Profile.** The example uses the default `owasp`. If you hash with other costs, pass them to both calls:
+  `needsRehash(user.passwordHash, { profile: 'light' })` and `hashPassword(password, { ...pepper, profile: 'light' })`.
+  Without them a `light` hash is replaced by an `owasp` one (`m=19456,t=2`), which does not fit the CPU limit of the free
+  plan on Workers.
 
 ## End the old sessions when the password changes
 
@@ -105,7 +117,8 @@ if (claims.pwf !== (await passwordFingerprint(user.passwordHash))) return ctx.fa
 ```
 
 The check needs the stored hash, so it costs one read of the user. A rehash (`needsRehash`) also changes the fingerprint,
-even with the same password: compute it after the rehash. The PHC string carries a random salt, so the fingerprint does
+even with the same password: compute it from the new hash, after the rehash. So does a
+[new pepper](#add-a-pepper-to-existing-hashes), at the next sign-in of each user. The PHC string carries a random salt, so the fingerprint does
 not help to guess the password.
 
 ## Rate-limit keys without the value

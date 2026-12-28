@@ -77,6 +77,11 @@ matches your \`_config.yml\`:
 An address that ends in \`.html\` works, but the build leaves files with an extension out of \`sitemap.xml\`. If you can
 change addresses, move the posts to \`/posts/hello\` and declare one redirect per post.
 
+\`[category]\` is one segment. Jekyll writes every category in the address, so a post with \`categories: [news, tech]\` is at
+\`/news/tech/2024/01/31/hello.html\`, where that file does not answer, and a second set of folders with one more level fails at
+startup because its parameters have other names. If any post has more than one category, serve all of them from
+\`src/pages/[...path].tsx\`, with the \`prerender\` below and a \`load\` that finds the post whose address is \`ctx.params.path\`.
+
 | Jekyll | Tupik Pages |
 | --- | --- |
 | \`index.html\`, \`about.md\` in the root | \`src/pages/index.tsx\`, \`src/pages/about.tsx\` |
@@ -94,7 +99,17 @@ prerender: () => posts.all().map(({ slug, data }) => {
 }),
 \`\`\`
 
+\`\`\`ts
+// src/pages/[...path].tsx
+prerender: () => posts.all().map(({ slug, data }) => {
+  const categories = data.categories.map((name) => name.toLowerCase()); // as Jekyll did
+  return { path: [...categories, ...data.date.slice(0, 10).split('-'), slug + '.html'].join('/') };
+}),
+\`\`\`
+
 ${todo('Create the post route for your permalink style, with `access: \'public\'` and `prerender`, and answer `notFound()` when the date in the address is not the date of the post.')}
+${todo('Check the posts with a dot in the name, such as `2024-03-01-release-1.2.md`, unless your addresses end in `.html`. Tupik Pages takes `/blog/release-1.2/` for a file with an extension, not for a page, and with `trailingSlash: \'always\'` its prerender stops with a 404. Add `.replaceAll(\'.\', \'-\')` to the end of the `slug` function and declare the old address: `redirects: { \'/blog/release-1.2/\': \'/blog/release-1-2/\' }`.')}
+${todo('Count the categories of each post: with two or more in any of them, use the `[...path].tsx` route.')}
 ${todo('Pages without a `permalink` answered at `/about.html`. Keep that with `about.html.tsx`, or move to `/about` and declare the redirect.')}
 ${todo('Collect every `redirect_from` into `redirects`. Each one is a plain path: `/old` and `/old/` are two entries.')}
 ${todo('Parameters at the same level of the address must share one name: `[year]/...` and `[slug].tsx` in one folder fail at startup.')}
@@ -146,7 +161,7 @@ ${todo('Compare the HTML and the heading ids of a few long posts with the saved 
 | Jekyll | Tupik Pages |
 | --- | --- |
 | \`index.html\` with \`paginator.posts\` (jekyll-paginate) | \`src/pages/index.tsx\` with the first page of \`posts.all()\` |
-| \`/page2/\` (\`paginate_path\`) | \`src/pages/page/[num].tsx\` at \`/page/2\`, with a redirect from \`/page2/\` |
+| \`/page2/\` (\`paginate_path\`) | \`src/pages/page[num].tsx\` keeps the address. It cannot be in the same folder as a parameter with another name, such as \`[year]\` or \`[category]\`: there, use \`src/pages/page/[num].tsx\` at \`/page/2\` and declare one redirect per page (\`'/page2/': '/page/2'\`) |
 | \`site.categories\`, \`site.tags\` | The distinct values of the field over \`posts.all()\` |
 | \`/category/news/\` (jekyll-archives, or one file per category) | \`src/pages/category/[category].tsx\`, with one \`prerender\` entry per category |
 | \`/2024/\` (archives by year) | A page with a parameter and one \`prerender\` entry per year |

@@ -212,7 +212,8 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   });
 
   const publishedIds = new Map();
-  /** SPDXID of a published package -> its peer dependencies. */
+  const publishedNames = new Set(published.map(({ manifest }) => manifest.name));
+  /** SPDXID of a published package -> the names of its peer dependencies. */
   const publishedPeers = new Map();
   for (const { dir, manifest } of published) {
     const license = declared(manifest.license, manifest.name);
@@ -231,7 +232,7 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
       externalRefs: purlRef(npmPurl(manifest.name, manifest.version)),
     });
     publishedIds.set(dir, id);
-    publishedPeers.set(id, manifest.peerDependencies ?? {});
+    publishedPeers.set(id, new Set(Object.keys(manifest.peerDependencies ?? {})));
   }
 
   for (const key of Object.keys(lock.packages).sort(byCodePoint)) {
@@ -244,7 +245,7 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
     const { integrity, tarball } = entry.resolution ?? {};
     if (!SEMVER.test(resolved)) throw new Error(`pnpm-lock.yaml: ${key} has no version`);
     const sums = checksums(integrity);
-    add(key, `${name}@${resolved}`, {
+    const id = add(key, `${name}@${resolved}`, {
       name,
       versionInfo: resolved,
       supplier: name.startsWith('@tupik/') ? SUPPLIER : NOASSERTION,
@@ -257,6 +258,10 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
       copyrightText: NOASSERTION,
       externalRefs: purlRef(tarball ? tarballPurl(name, resolved, tarball) : npmPurl(name, resolved)),
     });
+    // Another version of a published package, such as the one the site installs before it moves to the current one. Its
+    // manifest is not in the workspace, and the lockfile records its peers. The peers of a third party stay DEPENDS_ON:
+    // the lockfile resolves them, and no importer says that the application installs them.
+    if (publishedNames.has(name)) publishedPeers.set(id, new Set(Object.keys(entry.peerDependencies ?? {})));
   }
 
   const relationships = new Map();
@@ -286,12 +291,12 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   }
   for (const [dir, importer] of Object.entries(lock.importers)) {
     const own = publishedIds.get(dir);
-    const peers = publishedPeers.get(own) ?? {};
+    const peers = publishedPeers.get(own);
     for (const [group, groupType] of Object.entries(GROUPS)) {
       for (const [name, { version: resolved }] of Object.entries(importer[group] ?? {})) {
         // Nothing that ships depends on the root, the site, the examples or the benchmarks: all of it is tooling.
         // A peer dependency is installed by the application, whatever group the lockfile has it in.
-        const type = !own ? 'DEV_DEPENDENCY_OF' : Object.hasOwn(peers, name) ? 'PROVIDED_DEPENDENCY_OF' : groupType;
+        const type = !own ? 'DEV_DEPENDENCY_OF' : peers.has(name) ? 'PROVIDED_DEPENDENCY_OF' : groupType;
         if (resolved.startsWith('link:')) {
           const target = publishedIds.get(posix.join(dir, resolved.slice('link:'.length)));
           if (own && target) depend(own, type, target);
@@ -305,13 +310,14 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   for (const [key, snapshot] of Object.entries(lock.snapshots)) {
     const from = packages.get(withoutPeers(key));
     if (!from) throw new Error(`pnpm-lock.yaml: the snapshot ${key} has no package`);
-    // The site may install the published version of a package, and its snapshot lists the resolved peers as if they were
-    // its own dependencies. The importer of the package already relates them as PROVIDED_DEPENDENCY_OF.
-    const peers = publishedPeers.get(from.SPDXID) ?? {};
+    // The site may install a published version of a package, and its snapshot lists the resolved peers as if they were its
+    // own dependencies. They are PROVIDED_DEPENDENCY_OF, as in the importer of the package. That includes a peer the
+    // package also has in `dependencies`: both places give the same single relationship.
+    const peers = publishedPeers.get(from.SPDXID);
     for (const group of ['dependencies', 'optionalDependencies']) {
       for (const [name, resolved] of Object.entries(snapshot[group] ?? {})) {
-        if (Object.hasOwn(peers, name)) continue;
-        depend(from.SPDXID, GROUPS[group], packages.get(resolveKey(lock, name, resolved, key)).SPDXID);
+        const type = peers?.has(name) ? 'PROVIDED_DEPENDENCY_OF' : GROUPS[group];
+        depend(from.SPDXID, type, packages.get(resolveKey(lock, name, resolved, key)).SPDXID);
       }
     }
   }
