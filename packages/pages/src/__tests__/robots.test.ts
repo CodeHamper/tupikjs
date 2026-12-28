@@ -102,6 +102,34 @@ describe('robotsFile', () => {
     expect(untyped({ userAgent: 'two words', allow: '/' })).not.toThrow(TypeError);
   });
 
+  it('names the field of a value JSON cannot write, at any depth', () => {
+    const untyped = (...list: unknown[]) => () => robotsFile(undefined, { rules: list as RobotsRule[] });
+    const path = 'must be a path that starts with "/", without spaces, control characters or "#"';
+    const token = 'must be "*" or a crawler token such as "Googlebot"';
+    const valid = { userAgent: 'BotA', allow: '/' };
+    // The type of a value is told before the crawler that is missing from the rule.
+    expect(untyped({ allow: { a: 7n } })).toThrow(new TypeError(`pages: robots allow {"a":"7n"} ${path} (in \`rules[0].allow\`)`));
+    expect(untyped(valid, { userAgent: '*', disallow: ['/a', { a: [{ b: 7n }] }] })).toThrow(
+      new TypeError(`pages: robots disallow {"a":[{"b":"7n"}]} ${path} (in \`rules[1].disallow[1]\`)`),
+    );
+    expect(untyped({ userAgent: { a: 7n }, allow: '/' })).toThrow(new TypeError(`pages: robots userAgent {"a":"7n"} ${token} (in \`rules[0].userAgent\`)`));
+    expect(untyped({ userAgent: '*', allow: ['/a', 7n] })).toThrow(new TypeError(`pages: robots allow 7n ${path}`));
+    // A Symbol was `undefined` in the message, or missing from the object.
+    expect(untyped({ userAgent: '*', allow: Symbol('x') })).toThrow(new TypeError(`pages: robots allow Symbol(x) ${path}`));
+    expect(untyped({ userAgent: '*', allow: { a: Symbol('x') } })).toThrow('pages: robots allow {"a":"Symbol(x)"} must be');
+    expect(untyped({ userAgent: '*', allow: () => '/' })).toThrow(new TypeError(`pages: robots allow function ${path}`));
+    const circular: Record<string, unknown> = {};
+    circular['self'] = circular;
+    expect(untyped({ userAgent: '*', allow: circular })).toThrow(new TypeError(`pages: robots allow [object Object] ${path} (in \`rules[0].allow\`)`));
+  });
+
+  it('takes strings and lists of them, with the query of a path as it is', () => {
+    const file = robotsFile(undefined, rules({ userAgent: ['BotA', 'BotB'], allow: '/search?lang=pt&page=1', disallow: ['/search?', '/*?sort=*'] }));
+    expect(file.body).toBe('User-agent: BotA\nUser-agent: BotB\nAllow: /search?lang=pt&page=1\nDisallow: /search?\nDisallow: /*?sort=*\n');
+    // Parameters are written in the path: an object of them has never been a value of a rule.
+    expect(() => robotsFile(undefined, { rules: [{ userAgent: '*', allow: { lang: 'pt' } } as unknown as RobotsRule] })).toThrow('pages: robots allow {"lang":"pt"} must be a path');
+  });
+
   it('takes the lists of AI crawlers in a rule, and names none of them on its own', () => {
     const all = [...AI_CRAWLERS.training, ...AI_CRAWLERS.search];
     expect(new Set(all).size).toBe(all.length);

@@ -209,6 +209,9 @@ describe('snippets of the playbooks', () => {
     expect(slug('./posts/my-post/index.md')).toBe('my-post');
     expect(slug('./posts/2024/my-post/index.md')).toBe('2024/my-post');
     expect(slug('./posts/release-1.2.md')).toBe('release-1-2');
+    expect(slug('./posts/release-1.2/index.md')).toBe('release-1-2');
+    expect(slug('./posts/v1.2/install.md')).toBe('v1.2/install');
+    expect(slug('./posts/v1.2/release-1.2.3/index.md')).toBe('v1.2/release-1-2-3');
   });
 
   it('takes the language out of the slug of a Hugo translation, and leaves translations out of the default glob', () => {
@@ -216,6 +219,8 @@ describe('snippets of the playbooks', () => {
     expect(slug('./posts/other.pt.md')).toBe('other');
     expect(slug('./posts/my-post/index.pt.md')).toBe('my-post');
     expect(slug('./posts/release-1.2.pt.md')).toBe('release-1-2');
+    expect(slug('./posts/release-1.2/index.pt.md')).toBe('release-1-2');
+    expect(slug('./posts/v1.2/install.pt.md')).toBe('v1.2/install');
     expect(playbook('hugo')).toContain("Add `'!./posts/**/*.pt.md'` to its list");
   });
 
