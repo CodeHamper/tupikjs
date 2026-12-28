@@ -1,5 +1,5 @@
-import { forwardRef, useId, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type FocusEvent, type KeyboardEvent } from 'react';
-import { classes, fold, hasModifier, useBrowserLayoutEffect, useControlled, useSharedRef } from './internal.js';
+import { forwardRef, useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { classes, fold, hasModifier, useBrowserLayoutEffect, useControlled, useLatest, useSharedRef } from './internal.js';
 
 export interface ComboboxOption {
   readonly value: string;
@@ -54,11 +54,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const [search, setSearch] = useState<string | null>(null);
   /** The option of the keyboard, by value: a new list from the server does not move it to another one. */
   const [active, setActive] = useState<string | null>(null);
-  /** The chosen option, kept for when a remote search takes it out of `options`. */
-  const known = useRef<ComboboxOption | null>(null);
-  const chosen = options.find((option) => option.value === current) ?? (known.current?.value === current ? known.current : null);
+  /** The options chosen so far, kept for when a remote search takes them out of `options`. */
+  const known = useRef(new Map<string | null, ComboboxOption>());
+  const chosen = options.find((option) => option.value === current) ?? known.current.get(current) ?? null;
   useBrowserLayoutEffect(() => {
-    known.current = chosen;
+    if (chosen) known.current.set(chosen.value, chosen);
   });
 
   const words = remote || search === null ? [] : fold(search).split(/\s+/).filter(Boolean);
@@ -85,10 +85,29 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     setSearch(null);
     setActive(null);
   };
+  const [, sync] = useReducer((count: number) => count + 1, 0);
+  const restore = useLatest((): void => {
+    close();
+    setCurrent(defaultValue);
+    // The browser may have emptied the field without the state changing.
+    sync();
+  });
+  useEffect(() => {
+    const reset = (event: Event): void => {
+      if (!input.current || event.target !== input.current.form) return;
+      // The browser resets the fields after the event, unless a listener stops it.
+      setTimeout(() => {
+        if (!event.defaultPrevented) restore.current();
+      });
+    };
+    document.addEventListener('reset', reset, true);
+    return () => document.removeEventListener('reset', reset, true);
+  }, [input, restore]);
+
   const choose = (option: ComboboxOption | null): void => {
     close();
     if ((option?.value ?? null) === current) return;
-    if (option) known.current = option;
+    if (option) known.current.set(option.value, option);
     setCurrent(option?.value ?? null);
     onValueChange?.(option?.value ?? null, option);
   };

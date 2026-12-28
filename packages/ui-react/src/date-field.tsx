@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useId, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type KeyboardEvent } from 'react';
+import { forwardRef, useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type KeyboardEvent } from 'react';
 import { addDays, addMonths, clampDate, formatDate, monthGrid, today, weekday } from './dates.js';
 import { classes, useBrowserLayoutEffect, useSharedRef } from './internal.js';
 
@@ -61,6 +61,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   const focusDay = useRef(false);
   const wasOpen = useRef(false);
   const flagged = useRef(false);
+  const [, sync] = useReducer((count: number) => count + 1, 0);
 
   const isOff = (iso: string): boolean => disabledDays.includes(weekday(iso)) || disabledDates.includes(iso);
   const clamp = (iso: string): string => clampDate(iso, rest.min || '0001-01-01', rest.max || '9999-12-31');
@@ -126,8 +127,10 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
   }, [drawn]);
 
   const goTo = (iso: string): void => {
-    focusDay.current = true;
-    setCursor(clamp(iso));
+    const next = clamp(iso);
+    // At `min` or `max` nothing moves and nothing renders: the request must not wait for the month buttons.
+    focusDay.current = next !== cursor;
+    setCursor(next);
   };
   const close = (): void => {
     if (onTop.current) panel.current?.hidePopover();
@@ -195,6 +198,8 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
           check(event.currentTarget);
           onChange?.(event);
           onValueChange?.(event.currentTarget.value);
+          // Preact puts a refused value back only when it renders.
+          if (value !== undefined) sync();
         }}
       />
       {drawn && (

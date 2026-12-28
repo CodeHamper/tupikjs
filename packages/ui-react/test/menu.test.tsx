@@ -87,6 +87,19 @@ describe('Menu', () => {
     expect(run.remove).toHaveBeenCalledTimes(1);
   });
 
+  it('closes with Shift+Tab, on the button, and leaves Tab to the browser', () => {
+    mount();
+    for (const steps of [[], ['End']]) {
+      fireEvent.click(button());
+      for (const name of steps) key(name);
+      expect(key('Tab')).toBe(true);
+      expect(key('Tab', { shiftKey: true })).toBe(false);
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe(button());
+    }
+    expect(key('Tab', { shiftKey: true })).toBe(true);
+  });
+
   it('does nothing on a disabled item, and stays open', () => {
     mount();
     fireEvent.click(button());

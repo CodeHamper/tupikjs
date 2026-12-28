@@ -106,6 +106,34 @@ it('DateField: the calendar writes the date once, controlled or not', async () =
   expect(onValueChange).toHaveBeenCalledExactlyOnceWith('2026-03-11');
 });
 
+it('Combobox: a reset of the form goes back to the first choice', async () => {
+  const options = [{ value: 'rec', label: 'Recife' }, { value: 'sao', label: 'São Paulo' }];
+  mount(<form><Combobox aria-label="City" name="city" options={options} defaultValue="rec" /></form>);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const state = () => [input('City').value, new FormData(form).get('city')];
+  // With nothing chosen the state does not change, and the browser empties the field all the same.
+  form.reset();
+  await later();
+  expect(state()).toEqual(['Recife', 'rec']);
+  press(input('City'));
+  press(screen.getByText('São Paulo'));
+  expect(state()).toEqual(['São Paulo', 'sao']);
+  form.reset();
+  await later();
+  expect(state()).toEqual(['Recife', 'rec']);
+});
+
+it('DateField: puts a refused date back, from the calendar and typed', () => {
+  const refused = vi.fn();
+  mount(<DateField aria-label="Start" value="2026-03-10" onValueChange={refused} />);
+  press(screen.getByRole('button', { name: 'Choose date: Start' }));
+  press(root.querySelector('[data-date="2026-03-11"]') as Element);
+  expect(input('Start').value).toBe('2026-03-10');
+  act(() => void fireEvent.input(input('Start'), { target: { value: '2026-03-12' } }));
+  expect(input('Start').value).toBe('2026-03-10');
+  expect(refused.mock.calls).toEqual([['2026-03-11'], ['2026-03-12']]);
+});
+
 it('MaskedInput: types, deletes, and puts a refused value back', () => {
   function Kept({ refuse, ...props }: Omit<MaskedInputProps, 'value'> & { refuse?: boolean }) {
     const [value, setValue] = useState('11');

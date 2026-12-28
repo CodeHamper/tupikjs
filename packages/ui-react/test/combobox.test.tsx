@@ -150,6 +150,40 @@ describe('Combobox', () => {
     expect(field().value).toBe('Recife');
   });
 
+  it('goes back to the first choice when the form is reset, unless the application stops it', async () => {
+    const onValueChange = vi.fn();
+    const { value, rerender } = mount({ defaultValue: 'rec', onValueChange });
+    const form = document.querySelector('form') as HTMLFormElement;
+    const reset = () => act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    fireEvent.click(field());
+    fireEvent.click(screen.getByText('Salvador'));
+    expect(value()).toBe('sal');
+    const stop = (event: Event) => event.preventDefault();
+    form.addEventListener('reset', stop);
+    await reset();
+    expect([field().value, value()]).toEqual(['Salvador', 'sal']);
+    form.removeEventListener('reset', stop);
+    write('São');
+    await reset();
+    expect([field().value, value(), isOpen()]).toEqual(['Recife', 'rec', false]);
+    expect(onValueChange).toHaveBeenCalledTimes(1); // as in a native field, a reset is not a change
+    // The state of the application is not ours to reset.
+    rerender(<form><Combobox aria-label="City" name="city" options={options} defaultValue="rec" value="sal" /></form>);
+    await act(async () => { document.querySelector('form')?.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(field().value).toBe('Salvador');
+  });
+
+  it('knows the name of the first choice after a reset, also when a remote search took it out', async () => {
+    const page = (list: typeof options) => <form><Combobox aria-label="City" options={list} remote defaultValue="rec" /></form>;
+    const { rerender } = render(page(options));
+    rerender(page(options.slice(3)));
+    fireEvent.click(field());
+    fireEvent.click(screen.getByText('Salvador'));
+    expect(field().value).toBe('Salvador');
+    await act(async () => { document.querySelector('form')?.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(field().value).toBe('Recife');
+  });
+
   it('does not open when disabled or read-only, and passes the props on', () => {
     const ref = createRef<HTMLInputElement>();
     const onKeyDown = vi.fn((event: { key: string; preventDefault(): void }) => { if (event.key === 'ArrowUp') event.preventDefault(); });

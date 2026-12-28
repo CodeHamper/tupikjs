@@ -103,6 +103,27 @@ describe('DateField', () => {
     expect(field().validationMessage).toBe('Indisponível');
   });
 
+  it('leaves the focus on the month buttons after an arrow that could not move', () => {
+    mount({ defaultValue: '2026-12-28', max: '2026-12-28' });
+    fireEvent.click(button());
+    key('ArrowRight');
+    expect(at()).toBe('2026-12-28');
+    const previous = screen.getByLabelText('Previous month');
+    act(() => previous.focus());
+    fireEvent.click(previous);
+    expect(day('2026-11-28').tabIndex).toBe(0);
+    expect(document.activeElement).toBe(previous);
+  });
+
+  it('puts the date back when the application refuses it', () => {
+    const onValueChange = vi.fn();
+    mount({ value: '2026-03-10', onValueChange });
+    fireEvent.click(button());
+    fireEvent.click(day('2026-03-11'));
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('2026-03-11');
+    expect(field().value).toBe('2026-03-10');
+  });
+
   it('closes with a press outside and on the button, without opening again', async () => {
     mount();
     fireEvent.click(button());

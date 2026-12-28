@@ -84,6 +84,11 @@ export function Menu({ label, items, buttonClassName = 'btn', disabled, align = 
       event.preventDefault();
       return close();
     }
+    // Out of the menu backwards is the button, which is inside this element: the focus alone would not close it.
+    if (event.key === 'Tab' && event.shiftKey && open && event.target !== button.current) {
+      event.preventDefault();
+      return close();
+    }
     const item = (event.target as Element).closest<HTMLElement>('[role="menuitem"]');
     if (!item) {
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
