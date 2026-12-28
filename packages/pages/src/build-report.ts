@@ -9,7 +9,10 @@ export interface PageBudgets {
   readonly html?: number;
   /** Every stylesheet the page links, plus the styles of the scripts it loads. */
   readonly css?: number;
-  /** Every script the page loads: the client entry, what it imports and the chunks of the islands on the page. */
+  /**
+   * Every script the page loads: the client entry, what it imports and the chunks of the islands on the page. What an
+   * island loads later with `import()`, as the lazy routes of a Router, is printed (`js on demand`) and not counted.
+   */
   readonly js?: number;
 }
 
@@ -28,6 +31,8 @@ export interface PageLinks {
 /** Bytes on disk (not compressed) of one page, per kind. */
 export interface PageBytes extends Record<BudgetKind, number> {
   readonly path: string;
+  /** Scripts the islands of the page load later with `import()`, not in `js`; absent when there are none. */
+  readonly jsOnDemand?: number;
 }
 
 const attribute = (tag: string, name: string): string | undefined => {
@@ -82,6 +87,9 @@ function localFile(url: string, base: string, client: string): string | undefine
  * counts its own chunk, found by the name its source file derives (`islandNameOf`: `islands/Counter.tsx` for `Counter`,
  * `islands/admin/UserTable.tsx` for `admin-UserTable`). A file of another origin
  * is not counted.
+ *
+ * `jsOnDemand` is every other script those islands can reach through `import()`, at any depth: the lazy routes of a
+ * client-side router. The dynamic imports of the client entry are the other islands of the site, so they are not in it.
  */
 export async function measurePages(pages: readonly PageLinks[], client: string, base: string): Promise<PageBytes[]> {
   let manifest: Manifest = {};
@@ -92,6 +100,19 @@ export async function measurePages(pages: readonly PageLinks[], client: string, 
   }
   const chunks = Object.values(manifest);
   const byFile = new Map(chunks.map((chunk) => [resolve(client, chunk.file), chunk]));
+  const importsOf = (keys: readonly string[] | undefined): Manifest[string][] =>
+    (keys ?? []).flatMap((key) => {
+      const imported = manifest[key];
+      return imported === undefined ? [] : [imported];
+    });
+  // The client entry and the chunks it imports: shared code an island may import back, whose `import()` list the islands.
+  const shared = new Set<Manifest[string]>();
+  const share = (chunk: Manifest[string]): void => {
+    if (shared.has(chunk)) return;
+    shared.add(chunk);
+    importsOf(chunk.imports).forEach(share);
+  };
+  chunks.filter((chunk) => chunk.isEntry === true).forEach(share);
   const sizes = new Map<string, Promise<number>>();
   const sizeOf = (file: string): Promise<number> => {
     let size = sizes.get(file);
@@ -115,10 +136,14 @@ export async function measurePages(pages: readonly PageLinks[], client: string, 
       scripts.add(file);
       const chunk = byFile.get(file);
       for (const css of chunk?.css ?? []) styles.add(resolve(client, css));
-      for (const key of chunk?.imports ?? []) {
-        const imported = manifest[key];
-        if (imported !== undefined) add(resolve(client, imported.file));
-      }
+      for (const imported of importsOf(chunk?.imports)) add(resolve(client, imported.file));
+    };
+    const reached = new Set<Manifest[string]>();
+    const reach = (chunk: Manifest[string]): void => {
+      if (reached.has(chunk) || shared.has(chunk)) return;
+      reached.add(chunk);
+      importsOf(chunk.imports).forEach(reach);
+      importsOf(chunk.dynamicImports).forEach(reach);
     };
     for (const url of page.scripts) {
       const file = localFile(url, base, client);
@@ -131,10 +156,16 @@ export async function measurePages(pages: readonly PageLinks[], client: string, 
     // Islands load through a dynamic import of the client entry, so their chunks are not in its static imports.
     if (scripts.size > 0) {
       for (const name of page.islands) {
-        for (const chunk of chunks) if (chunk.src !== undefined && SOURCE_FILE.test(chunk.src) && islandNameOf(chunk.src) === name) add(resolve(client, chunk.file));
+        for (const chunk of chunks) {
+          if (chunk.src === undefined || !SOURCE_FILE.test(chunk.src) || islandNameOf(chunk.src) !== name) continue;
+          add(resolve(client, chunk.file));
+          reach(chunk);
+        }
       }
     }
-    measured.push({ path: page.path, html: page.html, css: await total(styles), js: await total(scripts) });
+    const later = new Set([...reached].map((chunk) => resolve(client, chunk.file)).filter((file) => !scripts.has(file)));
+    const jsOnDemand = await total(later);
+    measured.push({ path: page.path, html: page.html, css: await total(styles), js: await total(scripts), ...(jsOnDemand === 0 ? {} : { jsOnDemand }) });
   }
   return measured;
 }
@@ -146,28 +177,33 @@ function formatBytes(bytes: number): string {
 /** Rows shown before the table says how many more there are. */
 const MAX_ROWS = 100;
 
+const ON_DEMAND = 'js on demand';
+
 /**
  * The table a build prints: one row per route, with the number of pages it rendered and the largest page of each
- * kind. `routeOf` gives the route of a path; a path it does not know is its own row.
+ * kind. `routeOf` gives the route of a path; a path it does not know is its own row. The column of the scripts loaded
+ * on demand is there only when a page has some.
  */
 export function bytesTable(pages: readonly PageBytes[], routeOf: (path: string) => string | undefined): string {
-  const rows = new Map<string, { pages: number } & Record<BudgetKind, number>>();
+  const rows = new Map<string, { pages: number; jsOnDemand: number } & Record<BudgetKind, number>>();
   for (const page of pages) {
     const route = routeOf(page.path) ?? page.path;
-    const row = rows.get(route) ?? { pages: 0, html: 0, css: 0, js: 0 };
+    const row = rows.get(route) ?? { pages: 0, html: 0, css: 0, js: 0, jsOnDemand: 0 };
     row.pages += 1;
     for (const kind of BUDGET_KINDS) row[kind] = Math.max(row[kind], page[kind]);
+    row.jsOnDemand = Math.max(row.jsOnDemand, page.jsOnDemand ?? 0);
     rows.set(route, row);
   }
   const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const shown = sorted.slice(0, MAX_ROWS);
   const width = Math.max(5, ...shown.map(([route]) => route.length));
+  const onDemand = [...rows.values()].some((row) => row.jsOnDemand > 0);
   const line = (route: string, count: string, cells: readonly string[]): string =>
-    `  ${route.padEnd(width)}  ${count.padStart(5)}  ${cells.map((cell) => cell.padStart(9)).join('  ')}`;
+    `  ${route.padEnd(width)}  ${count.padStart(5)}  ${cells.map((cell, index) => cell.padStart(index < BUDGET_KINDS.length ? 9 : ON_DEMAND.length)).join('  ')}`;
   return [
     'tupik-pages: bytes per route (not compressed; the largest page of each route)',
-    line('route', 'pages', BUDGET_KINDS),
-    ...shown.map(([route, row]) => line(route, String(row.pages), BUDGET_KINDS.map((kind) => formatBytes(row[kind])))),
+    line('route', 'pages', [...BUDGET_KINDS, ...(onDemand ? [ON_DEMAND] : [])]),
+    ...shown.map(([route, row]) => line(route, String(row.pages), [...BUDGET_KINDS.map((kind) => formatBytes(row[kind])), ...(onDemand ? [formatBytes(row.jsOnDemand)] : [])])),
     ...(sorted.length > shown.length ? [`  ... and ${sorted.length - shown.length} more routes`] : []),
   ].join('\n');
 }

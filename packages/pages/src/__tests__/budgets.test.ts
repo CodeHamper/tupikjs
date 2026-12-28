@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createApp } from '@tupik/core';
 import { h } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,6 +8,7 @@ import { bytesTable, checkedBudgets, measurePages, overBudget, pageLinks } from 
 import { createPages, definePage, island } from '../index.js';
 import { clearPrerender } from '../prerender-registry.js';
 import { tupikPages } from '../vite.js';
+import type { AuditManifest } from '../vite.js';
 import { buildSite, failedOut } from './build-fixture.js';
 import type { BuiltSite, FixtureApp, FixtureSite } from './build-fixture.js';
 
@@ -82,6 +85,38 @@ describe('bytes per route', () => {
     built = await buildSite({}, site('/docs/'));
 
     expect(cells(tableOf(built.logs), '/counter').slice(3)).toEqual(['250 B', '1.8 kB']);
+  });
+});
+
+describe('scripts loaded on demand', () => {
+  /** The island loads two screens later; one shares a chunk with the island and loads a third, and one imports the entry back. */
+  const lazyClient = { ...client, 'assets/A.js': 'a'.repeat(4000), 'assets/B.js': 'b'.repeat(600), 'assets/C.js': 'c'.repeat(70), 'assets/util.js': 'u'.repeat(5) };
+  const lazyManifest = {
+    ...manifest,
+    'src/client.ts': { ...manifest['src/client.ts'], dynamicImports: ['src/islands/Counter.tsx', 'src/islands/Other.tsx'] },
+    'src/islands/Counter.tsx': { ...manifest['src/islands/Counter.tsx'], dynamicImports: ['src/screens/A.tsx', 'src/screens/B.tsx', 'missing'] },
+    'src/screens/A.tsx': { file: 'assets/A.js', src: 'src/screens/A.tsx', isDynamicEntry: true, imports: ['_preact.js', '_util.js'], dynamicImports: ['src/screens/C.tsx'] },
+    'src/screens/B.tsx': { file: 'assets/B.js', src: 'src/screens/B.tsx', isDynamicEntry: true, imports: ['src/client.ts', '_util.js'] },
+    'src/screens/C.tsx': { file: 'assets/C.js', src: 'src/screens/C.tsx', isDynamicEntry: true, dynamicImports: ['src/screens/A.tsx'] },
+    '_util.js': { file: 'assets/util.js' },
+  };
+
+  it('are printed and written to the manifest, apart from js and from the budget', async () => {
+    built = await buildSite({ budgets: { js: 1800 } }, { ...site(), client: lazyClient, manifest: lazyManifest });
+
+    const table = tableOf(built.logs);
+    expect(table[1]?.trim().split(/\s{2,}/)).toEqual(['route', 'pages', 'html', 'css', 'js', 'js on demand']);
+    // A, B, C and util, once each: not the entry, nor the other island it loads.
+    expect(cells(table, '/counter').slice(3)).toEqual(['250 B', '1.8 kB', '4.7 kB']);
+    expect(cells(table, '/').slice(3)).toEqual(['200 B', '0 B', '0 B']);
+    const { routes } = JSON.parse(await readFile(join(built.out, 'tupik-pages.json'), 'utf8')) as AuditManifest;
+    expect(routes.find((route) => route.path === '/counter')?.bytes).toMatchObject({ js: 1800, jsOnDemand: 4675 });
+    expect(routes.find((route) => route.path === '/')?.bytes).not.toHaveProperty('jsOnDemand');
+  });
+
+  it('have no column when no page has them', async () => {
+    built = await buildSite({}, site());
+    expect(tableOf(built.logs)[1]).not.toContain('demand');
   });
 });
 
