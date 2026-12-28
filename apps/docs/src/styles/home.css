@@ -500,7 +500,7 @@ a.home-runtime:focus-visible {
   font-family: var(--tk-font-mono);
 }
 @media (min-width: 64.01rem) {
-  .home-main #migration .grid-auto { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-main #migration .grid-auto { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------- três passos num trilho ---------- */

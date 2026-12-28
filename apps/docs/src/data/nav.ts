@@ -74,7 +74,7 @@ export const PRODUCT_SECTIONS: readonly NavPanelSection[] = [
       item('/pages/', l('Overview', 'Visão geral'), l('File routes, islands and prerender', 'Rotas por arquivo, ilhas e prerender')),
       item('/docs/pages/', l('Pages guide', 'Guia do Pages'), l('Layouts, loaders, forms and content', 'Layouts, loaders, formulários e conteúdo')),
       item('/docs/markdown/', l('Markdown', 'Markdown'), l('Safe HTML from CommonMark and GFM', 'HTML seguro a partir de CommonMark e GFM')),
-      item('/docs/migration/', l('Migration guide', 'Guia de migração'), l('From Astro or Next.js, route by route', 'Do Astro ou do Next.js, rota a rota')),
+      item('/docs/migration/', l('Migration guide', 'Guia de migração'), l('From Astro, Next.js, Hugo or Jekyll', 'Do Astro, Next.js, Hugo ou Jekyll')),
     ],
   },
   {

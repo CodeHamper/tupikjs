@@ -2,9 +2,13 @@ import { MIGRATION_GUIDE } from '../agent-files.js';
 import { renderPages } from '../pages-starter/index.js';
 import type { PagesTheme } from '../pages-starter/index.js';
 import type { FileMap } from '../templates.js';
+import { hugoPlaybook } from './hugo.js';
+import { jekyllPlaybook } from './jekyll.js';
+import { nextPlaybook } from './next.js';
+import { todo } from './todo.js';
 
 /** Every `--from` value: the framework the new project replaces. */
-export const MIGRATION_SOURCES = ['astro'] as const;
+export const MIGRATION_SOURCES = ['astro', 'hugo', 'jekyll', 'next'] as const;
 
 export type MigrationSource = (typeof MIGRATION_SOURCES)[number];
 
@@ -17,9 +21,6 @@ export const MIGRATION_FILE = 'MIGRATION.md';
 export function isMigrationSource(value: string): value is MigrationSource {
   return (MIGRATION_SOURCES as readonly string[]).includes(value);
 }
-
-/** One checkbox of the playbook: the marker is searchable (`grep -n "TODO(migration)" MIGRATION.md`). */
-const todo = (text: string): string => `- [ ] TODO(migration): ${text}`;
 
 function astroPlaybook(theme: PagesTheme): string {
   return `# Migrating from Astro to Tupik Pages
@@ -157,8 +158,18 @@ ${todo('Switch the domain, keep the Astro deploy for a rollback, then remove it 
 `;
 }
 
-const PLAYBOOKS: Readonly<Record<MigrationSource, (theme: PagesTheme) => string>> = { astro: astroPlaybook };
-const SOURCE_NAME: Readonly<Record<MigrationSource, string>> = { astro: 'Astro' };
+const PLAYBOOKS: Readonly<Record<MigrationSource, (theme: PagesTheme) => string>> = {
+  astro: astroPlaybook,
+  hugo: hugoPlaybook,
+  jekyll: jekyllPlaybook,
+  next: nextPlaybook,
+};
+const SOURCE_NAME: Readonly<Record<MigrationSource, string>> = {
+  astro: 'Astro',
+  hugo: 'Hugo',
+  jekyll: 'Jekyll',
+  next: 'Next.js',
+};
 
 /**
  * Every file of a migration scaffold, in memory: the Pages starter of `theme` as it is, the playbook

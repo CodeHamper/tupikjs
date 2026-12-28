@@ -242,8 +242,9 @@ describe('home sections', () => {
 
   it('names only the migration paths the guides cover, with their limits', async () => {
     const migration = section(mainOf(await home()), 'migration');
-    expect(migrationPaths.map((path) => path.name)).toEqual(['Astro', 'Next.js', 'Hono']);
-    expect(migration).toContain('npx create-tupik my-site --from astro');
+    expect(migrationPaths.map((path) => path.name)).toEqual(['Astro', 'Next.js', 'Hugo and Jekyll', 'Hono']);
+    for (const source of ['astro', 'next', 'hugo']) expect(migration).toContain(`npx create-tupik my-site --from ${source}`);
+    expect(migration).toContain('--from jekyll');
     expect(migration).toContain('it does not convert your files');
     expect(migration).toContain('are not a fit yet');
     expect(migration).toContain('href="/docs/migration/"');

@@ -67,8 +67,9 @@ Options:
   --theme <name>         pages theme: ${PAGES_THEMES.join(' | ')} (default ${DEFAULT_PAGES_THEME}; implies --template pages)
   --example <name>       complete example app: ${EXAMPLES.join(' | ')} (implies the Node.js
                          runtime; orthogonal to --template, which may only be node or omitted)
-  --from <name>          migration scaffold: ${MIGRATION_SOURCES.join(' | ')} (the pages starter plus MIGRATION.md, a playbook
-                         with TODO items; default theme ${MIGRATION_THEME}; no source file is read or converted)
+  --from <name>          migration scaffold: ${MIGRATION_SOURCES.join(' | ')} (the pages starter plus
+                         MIGRATION.md, a playbook with TODO items; default theme ${MIGRATION_THEME}; no source file is read
+                         or converted)
   -f, --force            write into a non-empty directory
   -h, --help             show this help
   -v, --version          print the version

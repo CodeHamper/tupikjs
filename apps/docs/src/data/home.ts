@@ -399,7 +399,17 @@ export const migrationPaths: readonly CatalogItem[] = [
       'Sites de conteúdo e páginas renderizadas no servidor migram para o `definePage`, uma família de rotas por vez. Apps construídos com React Server Components ou com um roteador no cliente ainda não se encaixam.',
     ),
     href: '/docs/migration/',
-    code: "definePage({ access: 'public', component })",
+    code: 'npx create-tupik my-site --from next',
+  },
+  {
+    name: 'Hugo and Jekyll',
+    badge: same('Tupik Pages'),
+    text: l(
+      'The Markdown moves with small edits. Go templates and Liquid are rewritten as components, following the checklist the command writes. For Jekyll, use `--from jekyll`.',
+      'O Markdown migra com pequenos ajustes. Go templates e Liquid são reescritos como componentes, seguindo o checklist que o comando gera. Para o Jekyll, use `--from jekyll`.',
+    ),
+    href: '/docs/migration/',
+    code: 'npx create-tupik my-site --from hugo',
   },
   {
     name: 'Hono',

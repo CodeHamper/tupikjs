@@ -53,7 +53,7 @@ describe('--from parsing', () => {
     expect(() => parseArgs(['site', '--from'])).toThrow(/requires a value/);
     expect(HELP).toContain('--from <name>');
     expect(HELP).toContain('npx create-tupik site --from astro');
-    expect(MIGRATION_SOURCES).toEqual(['astro']);
+    expect(MIGRATION_SOURCES).toEqual(['astro', 'hugo', 'jekyll', 'next']);
   });
 
   it('leaves the options of every other command as they were', () => {
@@ -158,7 +158,7 @@ describe('create-tupik --from astro', () => {
       return err();
     };
 
-    expect(await fail(['site', '--from', 'next'])).toBe('create-tupik: Invalid --from "next". Use one of: astro\n');
+    expect(await fail(['site', '--from', 'gatsby'])).toBe('create-tupik: Invalid --from "gatsby". Use one of: astro, hugo, jekyll, next\n');
     expect(await fail(['site', '--from', 'astro', '--template', 'node'])).toBe('create-tupik: --from astro scaffolds the pages template; --template node conflicts\n');
     expect(await fail(['site', '--from', 'astro', '--example', 'minimal'])).toBe('create-tupik: --from astro scaffolds the pages template; --example conflicts\n');
     expect(await fail(['site', '--from', 'astro', '--theme', 'nope'])).toMatch(/Invalid theme "nope"/);
