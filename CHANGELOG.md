@@ -23,12 +23,12 @@ Each line moves together inside itself, not across lines:
 The sections below list the release trains of the core line, newest first. A train is the set of versions bumped by
 one "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
 train has no change in it; packages that only had a dependency bump are not listed. The 0.x lines release on their
-own schedules; see "Other version lines (0.x)" at the end for where their full history lives.
+own schedules; see "Other version lines (0.x)" at the end for where their contents and dates live.
 
 ## 1.24.4 (2026-12-28)
 
 - `create-tupik`: the published package now ships the dependency ranges of the current Pages starter (`@tupik/pages`
-  `^0.18.0`, `@tupik/ui` and its helpers `^0.10.0`).
+  `^0.18.1`, `@tupik/ui` and its helpers `^0.10.0`).
 
 ## 1.24.3 (2026-12-28)
 
@@ -80,8 +80,9 @@ own schedules; see "Other version lines (0.x)" at the end for where their full h
 
 ## 1.22.3 (2026-12-27)
 
-- `@tupik/testing`: store contracts tolerate slow machines when `elapse` waits for real: TTL cases keep more slack and
-  `ttlStoreContract` uses a longer timeout.
+- `@tupik/testing`: store contracts tolerate slow machines when `elapse` waits for real: TTL cases keep more slack,
+  cases that do not inspect expiry use a long TTL, and the longest case waits `3 * ttlMs` (give tests a timeout above
+  that).
 
 ## 1.22.2 (2026-12-27)
 
@@ -139,8 +140,8 @@ own schedules; see "Other version lines (0.x)" at the end for where their full h
 
 ## 1.16.0 (2026-12-23)
 
-- `@tupik/core`, `@tupik/node`, `@tupik/uws`: request bodies are read straight into one buffer and request streams and
-  headers are created on demand; `NodeRequest` accepts a `BodySource`.
+- `@tupik/core`, `@tupik/node`, `@tupik/uws`: JSON request bodies are read straight into one buffer and request streams
+  and headers are created on demand; `NodeRequest` accepts a `BodySource`.
 - `@tupik/middleware`: compact `D1TtlStore` schema and batched purge; retries and error reporting for store failures
   in `idempotency` and `webhookSignature`; `session.extend()` atomic renewal.
 - `@tupik/testing`: `sessionStoreContract` and `rateLimitStoreContract`, and new `ttlStoreContract` cases.
@@ -419,8 +420,8 @@ pnpm add @tupik/core @tupik/node
 
 ## Other version lines (0.x)
 
-The 0.x lines move on their own release trains. Their full history, including the date and contents of every
-version, is in the package changelogs and in the corresponding GitHub releases:
+The 0.x lines move on their own release trains. The contents of each version are in the package changelogs
+(`packages/*/CHANGELOG.md`); the release dates are in the GitHub releases and Git tags:
 
 - `@tupik/pages` (0.18.1): `packages/pages/CHANGELOG.md`
 - Tupik UI (`@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks`, lockstep at
