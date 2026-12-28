@@ -122,6 +122,73 @@ createPages({
     ),
   ),
   section(
+    l('Third-party scripts with consent', 'Scripts de terceiros com consentimento'),
+    p(
+      'Analytics, chat and video tags can store cookies, and privacy rules ask for consent before they run. <code>consentScript</code> (0.14.0) writes such a tag inert, and <code>consentGate</code> (0.14.0) loads it only after the visitor grants its category:',
+      'Tags de analytics, chat e vídeo podem gravar cookies, e regras de privacidade exigem consentimento antes de elas executarem. <code>consentScript</code> (0.14.0) escreve a tag inerte, e <code>consentGate</code> (0.14.0) só a carrega depois que o visitante autoriza a categoria:',
+    ),
+    code(
+      `import { consentGate, consentScript, createPages, defaultDocument } from '@tupik/pages';
+
+const thirdParty =
+  consentScript({ src: 'https://stats.example.com/tag.js', category: 'analytics', async: true }) +
+  consentScript({ src: 'https://chat.example.com/widget.js', category: 'support' }) +
+  consentGate();
+
+createPages({
+  pages,
+  document: (parts) => defaultDocument({ ...parts, head: parts.head + thirdParty }),
+});`,
+      'src/app.ts',
+    ),
+    p(
+      'The banner is yours. With the modal of <code>@tupik/ui</code>, <code>data-open="consent"</code> opens the dialog and buttons with <code>data-close="all"</code> and <code>data-close="none"</code> close it with that <code>returnValue</code>:',
+      'O banner é seu. Com o modal do <code>@tupik/ui</code>, <code>data-open="consent"</code> abre o diálogo e botões com <code>data-close="all"</code> e <code>data-close="none"</code> o fecham com esse <code>returnValue</code>:',
+    ),
+    code(
+      `import { readConsent, writeConsent } from '@tupik/pages/client';
+
+const dialog = document.querySelector<HTMLDialogElement>('#consent');
+dialog?.addEventListener('close', () => {
+  const choice = dialog.returnValue;
+  dialog.returnValue = '';
+  if (choice !== 'all' && choice !== 'none') return; // «Esc or the backdrop: still no choice|Esc ou o fundo: ainda sem escolha»
+  const before = readConsent();
+  writeConsent(choice);
+  document.dispatchEvent(new CustomEvent('tk:consent', { detail: { categories: 'all', granted: choice === 'all' } }));
+  if (choice === 'none' && before !== null && before !== 'none') location.reload(); // «stops what already ran|para o que já executou»
+});
+if (dialog && readConsent() === null) dialog.showModal();`,
+      'src/client.ts',
+    ),
+    list(
+      l(
+        'Nothing loads by default. The gate reads the <code>localStorage</code> key <code>tupik-consent</code>: <code>all</code>, <code>none</code> or a JSON object with a boolean per category. With no choice, an invalid one, a blocked storage or no JavaScript, no tag runs.',
+        'Nada carrega por padrão. O gate lê a chave <code>tupik-consent</code> do <code>localStorage</code>: <code>all</code>, <code>none</code> ou um objeto JSON com um booleano por categoria. Sem escolha, com uma escolha inválida, com o armazenamento bloqueado ou sem JavaScript, nenhuma tag executa.',
+      ),
+      l(
+        '<code>writeConsent(choice)</code> stores only what the gate accepts and throws a <code>TypeError</code> for the rest; <code>readConsent()</code> returns the choice or <code>null</code>.',
+        '<code>writeConsent(choice)</code> grava só o que o gate aceita e lança um <code>TypeError</code> para o resto; <code>readConsent()</code> devolve a escolha ou <code>null</code>.',
+      ),
+      l(
+        'The event <code>tk:consent</code>, on <code>document</code>, takes <code>{ categories, granted }</code>, with a list of categories or <code>\'all\'</code>. A granted one loads the pending tags once, in document order except those with <code>async</code>. It stores nothing: call <code>writeConsent</code> first.',
+        'O evento <code>tk:consent</code>, no <code>document</code>, recebe <code>{ categories, granted }</code>, com uma lista de categorias ou <code>\'all\'</code>. Ao conceder, ele carrega as tags pendentes uma vez, na ordem do documento, menos as que têm <code>async</code>. Ele não grava nada: chame <code>writeConsent</code> antes.',
+      ),
+      l(
+        'Revoking does not unload a script that already ran, nor delete its cookies. For a strict revocation, store the choice and reload the page.',
+        'Revogar não descarrega um script que já executou nem apaga os cookies dele. Para uma revogação estrita, grave a escolha e recarregue a página.',
+      ),
+      l(
+        'The gate is inline: a strict Content-Security-Policy needs its hash or a nonce in <code>script-src</code>, besides the origins of the scripts. Its text is the same on every call of one version.',
+        'O gate é inline: uma Content-Security-Policy estrita precisa do hash dele ou de um nonce no <code>script-src</code>, além das origens dos scripts. O texto é o mesmo em toda chamada de uma versão.',
+      ),
+      l(
+        'Tags added to the page later load only on the next <code>tk:consent</code> that grants their category.',
+        'Tags inseridas depois na página só carregam no próximo <code>tk:consent</code> que conceder a categoria delas.',
+      ),
+    ),
+  ),
+  section(
     l('Security headers', 'Cabeçalhos de segurança'),
     code(snippet.headersSnippet, 'src/app.ts'),
     list(
