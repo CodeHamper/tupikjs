@@ -124,7 +124,28 @@ describe('consentScript', () => {
   it('refuses a missing or empty src or category', () => {
     expect(() => tag('', 'ads')).toThrow(new TypeError('pages: consentScript needs a `src` that is not empty'));
     expect(() => tag('/a.js', ' ')).toThrow(new TypeError('pages: consentScript needs a `category` that is not empty'));
-    expect(() => consentScript({ src: '/a.js' } as never)).toThrow(TypeError);
+    expect(() => consentScript({ src: '/a.js' } as never)).toThrow(new TypeError('pages: consentScript needs a `category` that is not empty'));
+    expect(() => consentScript({ category: 'ads' } as never)).toThrow(new TypeError('pages: consentScript needs a `src` that is not empty'));
+  });
+
+  it.each([
+    ['src', 'string', [null, 1, true, new URL('https://x.dev/a.js')]],
+    ['category', 'string', [null, 1, ['ads']]],
+    ['async', 'boolean', [null, 'true', 1]],
+    ['defer', 'boolean', [null, '', 0]],
+    ['integrity', 'string', [null, false, ['sha384-x']]],
+    ['crossOrigin', 'string', [null, true, {}]],
+    ['referrerPolicy', 'string', [null, 0, true]],
+  ] as const)('refuses a %s that is not a %s, and names it', (name, type, values) => {
+    for (const value of values) {
+      const options = { src: '/a.js', category: 'ads', [name]: value } as never;
+      expect(() => consentScript(options), String(value)).toThrow(new TypeError(`pages: consentScript ${name} must be a ${type}`));
+    }
+  });
+
+  it('takes an undefined option for an absent one', () => {
+    const none = { async: undefined, defer: undefined, integrity: undefined, crossOrigin: undefined, referrerPolicy: undefined };
+    expect(consentScript({ src: '/a.js', category: 'ads', ...none } as never)).toBe(tag('/a.js', 'ads'));
   });
 });
 
@@ -206,6 +227,13 @@ describe('consentGate', () => {
     const page = new Page(THREE).gate();
     expect(page.loaded).toEqual(loaded);
     expect(page.nodes.filter((node) => node.getAttribute('type') === 'text/plain')).toHaveLength(3 - loaded.length);
+  });
+
+  it('does not take a JSON array of booleans for a choice', () => {
+    store.set(KEY, '[true]');
+    expect(readConsent()).toBeNull();
+    // `[true]['0']` is true: a gate that let arrays through would load this category.
+    expect(new Page(tag('/a.js', '0') + THREE).gate().loaded).toEqual([]);
   });
 
   it('does not take an inherited name for a granted category', () => {
@@ -302,6 +330,25 @@ describe('consentGate', () => {
     writeConsent('none');
     revoked.dispatch('DOMContentLoaded');
     expect(revoked.loaded).toEqual([]);
+  });
+
+  it('reads the choice again at DOMContentLoaded when it ran in the head of a loading document', () => {
+    const page = new Page(THREE);
+    page.readyState = 'loading';
+    page.gate();
+    writeConsent('all');
+    expect(page.loaded).toEqual([]);
+    page.dispatch('DOMContentLoaded');
+    expect(page.loaded).toEqual(['/a.js', '/b.js', '/c.js']);
+  });
+
+  it.each(['interactive', 'complete'])('reads the choice once when the document is already %s', (state) => {
+    const page = new Page(THREE);
+    page.readyState = state;
+    page.gate();
+    writeConsent('all');
+    page.dispatch('DOMContentLoaded');
+    expect(page.loaded).toEqual([]);
   });
 
   it('loads a tag added later only on a new granted event', () => {
