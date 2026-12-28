@@ -19,6 +19,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 const decode = (value: string): string => value.replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)));
 
+/** What the tag of the gate contains. */
+const GATE_CODE = consentGate().slice('<script>'.length, -'</script>'.length);
+
 /** The part of a `<script>` element the gate uses. `async` starts on, as for any script made by `createElement`. */
 class FakeScript {
   readonly map = new Map<string, string>();
@@ -61,7 +64,7 @@ class Page {
     this.parse(html);
   }
   parse(html: string): void {
-    for (const [, attributes = ''] of html.matchAll(/<script\b([^>]*)>/g)) {
+    for (const [, attributes = ''] of html.matchAll(/<script\b([^>]*)>/gi)) {
       const node = new FakeScript(this);
       for (const [, name = '', value = ''] of attributes.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) node.map.set(name, decode(value));
       this.nodes.push(node);
@@ -86,7 +89,7 @@ class Page {
   }
   /** Runs the gate, as the parser does when it reaches the tag. */
   gate(context: object = { localStorage: storage }): this {
-    runInNewContext(consentGate().replace(/^<script>|<\/script>$/g, ''), { ...context, document: this });
+    runInNewContext(GATE_CODE, { ...context, document: this });
     return this;
   }
   get loaded(): (string | null)[] {
@@ -167,7 +170,8 @@ describe('readConsent and writeConsent', () => {
 describe('consentGate', () => {
   it('is one inline script, the same on every call', () => {
     expect(consentGate()).toBe(consentGate());
-    expect(consentGate()).toMatch(/^<script>[^<]*<\/script>$/);
+    expect(consentGate()).toBe(`<script>${GATE_CODE}</script>`);
+    expect(GATE_CODE).not.toContain('<');
     expect(consentGate()).not.toMatch(/eval|innerHTML|Function\(/);
   });
 
@@ -217,7 +221,7 @@ describe('consentGate', () => {
     };
     const page = new Page(THREE);
     const context = Object.defineProperty({}, 'localStorage', Object.getOwnPropertyDescriptor(throwing, 'localStorage') ?? {});
-    runInNewContext(consentGate().slice(8, -9), Object.defineProperty(context, 'document', { value: page }));
+    runInNewContext(GATE_CODE, Object.defineProperty(context, 'document', { value: page }));
     expect(page.loaded).toEqual([]);
     expect(new Page(THREE).gate({}).loaded).toEqual([]);
   });
