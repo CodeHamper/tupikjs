@@ -103,6 +103,16 @@ describe('migration sources', () => {
     expect(await readdir(cwd)).toEqual([]);
   });
 
+  it('refuses a second --from, in either form, and writes nothing', async () => {
+    for (const argv of [['--from', 'hugo', '--from', 'next'], ['--from=hugo', '--from', 'next'], ['--from', 'hugo', '--from=next']]) {
+      const { code, err } = await cli(['site', ...argv]);
+      expect(code, argv.join(' ')).toBe(1);
+      expect(err).toBe('create-tupik: Option --from takes one source, but it was given twice: hugo, next\n');
+    }
+    expect((await cli(['site', '--from', 'hugo', '--from', 'hugo'])).code).toBe(1);
+    expect(await readdir(cwd)).toEqual([]);
+  });
+
   it('gives each source a playbook of its own', () => {
     const texts = MIGRATION_SOURCES.map(playbook);
     expect(new Set(texts).size).toBe(MIGRATION_SOURCES.length);
@@ -186,8 +196,9 @@ describe.each(NEW_SOURCES)('create-tupik --from %s', (source) => {
 
 describe('snippets of the playbooks', () => {
   /** The `slug` function as printed in the playbook, so a wrong escape in the source of the template fails here. */
-  function slugOf(source: MigrationSource): (file: string) => string {
-    const code = /^ {2}slug: (\(file\) => .+?), \/\//m.exec(playbook(source))?.[1];
+  function slugOf(source: MigrationSource, collection = 'posts'): (file: string) => string {
+    const block = playbook(source).split(`export const ${collection} = `)[1] ?? '';
+    const code = /^ {2}slug: (\(file\) => .+?), \/\//m.exec(block)?.[1];
     if (code === undefined) throw new Error(`no slug function in the ${source} playbook`);
     return new Function(`return ${code}`)() as (file: string) => string;
   }
@@ -197,6 +208,20 @@ describe('snippets of the playbooks', () => {
     expect(slug('./posts/my-post.md')).toBe('my-post');
     expect(slug('./posts/my-post/index.md')).toBe('my-post');
     expect(slug('./posts/2024/my-post/index.md')).toBe('2024/my-post');
+    expect(slug('./posts/release-1.2.md')).toBe('release-1-2');
+  });
+
+  it('takes the language out of the slug of a Hugo translation, and leaves translations out of the default glob', () => {
+    const slug = slugOf('hugo', 'postsPt');
+    expect(slug('./posts/other.pt.md')).toBe('other');
+    expect(slug('./posts/my-post/index.pt.md')).toBe('my-post');
+    expect(slug('./posts/release-1.2.pt.md')).toBe('release-1-2');
+    expect(playbook('hugo')).toContain("Add `'!./posts/**/*.pt.md'` to its list");
+  });
+
+  it('warns about what the old site and the build treat differently', () => {
+    expect(todos(playbook('hugo')).find((line) => line.includes('`hugo list all`'))).toMatch(/`draft` true.*`publishDate` in the future.*`expiryDate` in the past/);
+    for (const source of ['hugo', 'jekyll'] as const) expect(playbook(source)).toMatch(/leaves? (?:addresses|files) with an extension out of `sitemap\.xml`/);
   });
 
   it('drops the date from the name of a Jekyll post', () => {

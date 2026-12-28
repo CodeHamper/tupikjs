@@ -85,6 +85,12 @@ Examples:
   npx create-tupik my-app --template mobile
 `;
 
+/** A project is migrated from one source. A second `--from` is refused: taking the last one would hide the first. */
+function setFrom(options: CliOptions, value: string): void {
+  if (options.from !== undefined) throw new CliError('Option --from takes one source, but it was given twice: ' + options.from + ', ' + value);
+  options.from = value;
+}
+
 export function parseArgs(argv: readonly string[]): CliOptions {
   const options: CliOptions = { force: false, help: false, version: false };
   for (let i = 0; i < argv.length; i++) {
@@ -112,8 +118,8 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     else if (arg === '--from') {
       const value = argv[++i];
       if (value === undefined || value.startsWith('-')) throw new CliError('Option ' + arg + ' requires a value');
-      options.from = value;
-    } else if (arg.startsWith('--from=')) options.from = arg.slice('--from='.length);
+      setFrom(options, value);
+    } else if (arg.startsWith('--from=')) setFrom(options, arg.slice('--from='.length));
     else if (arg.startsWith('-')) throw new CliError('Unknown option: ' + arg);
     else if (options.dir === undefined) options.dir = arg;
     else throw new CliError('Unexpected argument: ' + arg);
