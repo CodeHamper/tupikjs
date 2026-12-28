@@ -20,7 +20,7 @@ setups.push(['[data-command]', (box) => {
   input.setAttribute('aria-expanded', 'true');
   input.setAttribute('aria-controls', idOf(list));
   const items = () => /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="option"]')]);
-  const enabled = () => items().filter((item) => !item.hidden && item.ariaDisabled !== 'true');
+  const enabled = () => items().filter((item) => !item.hidden && item.getAttribute('aria-disabled') !== 'true');
   /** @param {HTMLElement | undefined} active */
   const activate = (active) => {
     for (const item of items()) {
@@ -48,7 +48,7 @@ setups.push(['[data-command]', (box) => {
   input.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const all = enabled();
-    const at = all.findIndex((item) => item.ariaSelected === 'true');
+    const at = all.findIndex((item) => item.getAttribute('aria-selected') === 'true');
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       activate(all[e.key === 'ArrowDown' ? (at + 1) % all.length : (at < 1 ? all.length : at) - 1]);
@@ -61,7 +61,7 @@ setups.push(['[data-command]', (box) => {
   list.addEventListener('click', (e) => {
     const item = e.target instanceof Element ? e.target.closest('[role="option"]') : null;
     if (!item) return;
-    if (item.ariaDisabled === 'true') return e.preventDefault();
+    if (item.getAttribute('aria-disabled') === 'true') return e.preventDefault();
     if (box instanceof HTMLDialogElement) box.close();
     emit(box, 'tk:command', { value: item.getAttribute('data-value') ?? '', item });
   });

@@ -98,7 +98,7 @@ setups.push(['[data-carousel]', (box) => {
   };
   for (const b of buttons) {
     b.addEventListener('click', () => {
-      if (b.ariaDisabled === 'true') return;
+      if (b.getAttribute('aria-disabled') === 'true') return;
       const all = slides();
       const back = Number(b.getAttribute('data-carousel-step')) < 0;
       // O próximo item que ainda não começa na borda: vale também depois de rolar com o dedo.

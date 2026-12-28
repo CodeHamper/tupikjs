@@ -142,8 +142,10 @@ button.chip:disabled:hover, button.chip[aria-disabled="true"]:hover {
 }
 @media (pointer: coarse) {
   button.chip, .chip:has(.chip-remove) { min-height: 2.75rem; }
+  .chip:has(.chip-remove) { min-width: 2.75rem; }
   .chip-remove { position: relative; }
-  .chip-remove::after { content: ""; position: absolute; top: 50%; right: 0; width: 2.75rem; height: 2.75rem; translate: 0 -50%; }
+  /* O alvo termina na borda direita do chip (padding 0.625rem + borda 1px - margem 0.3rem) e cabe na largura mínima. */
+  .chip-remove::after { content: ""; position: absolute; top: 50%; right: -0.3875rem; width: 2.75rem; height: 2.75rem; translate: 0 -50%; }
 }
 
 /* Campo de tags: <div class="tag-input" data-tag-input data-name="tags"><input aria-label="…"></div>

@@ -334,23 +334,6 @@ class FakeKeyboardEvent {
   }
 }
 
-// ARIA attributes as properties, like the browser (mirrors the Mini DOM helper).
-for (const property of [
-  'ariaSort', 'ariaSelected', 'ariaCurrent', 'ariaDisabled', 'ariaExpanded', 'ariaLabel',
-  'ariaOrientation', 'ariaLive', 'ariaHasPopup', 'ariaBusy',
-]) {
-  const attribute = property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-  Object.defineProperty(FakeEl.prototype, property, {
-    get() {
-      return this.getAttribute(attribute);
-    },
-    set(value) {
-      if (value === null) this.removeAttribute(attribute);
-      else this.setAttribute(attribute, value);
-    },
-  });
-}
-
 function fakeClock() {
   let now = 0;
   let seq = 1;

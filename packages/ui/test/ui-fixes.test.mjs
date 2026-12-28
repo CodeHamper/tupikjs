@@ -1,16 +1,18 @@
 // U12, U13 and U15: the danger text action combo, disabled chips and 44px touch targets, period navigation,
 // and the English/Portuguese catalog examples that document them.
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildScript, buildUi } from '../scripts/build.mjs';
-import { runPage } from './mini-dom.mjs';
+import { disableAriaReflection, runPage } from './mini-dom.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalog = path.join(root, '..', '..', 'apps', 'docs', 'src', 'data', 'ui', 'catalog');
 const ui = await buildUi();
 const script = await buildScript();
+// The runtime must work from the ARIA attributes alone; the page fake below has no ARIAMixin reflection.
+disableAriaReflection();
 
 /** CSS rules with their enclosing @media condition, in source order. */
 function parseRules(source) {
@@ -215,10 +217,11 @@ describe('U13: disabled chip and touch target', () => {
     expect(rem(chip.get('min-height') ?? chip.get('height'))).toBeGreaterThanOrEqual(2.75);
 
     const removable = coarse.filter((rule) => rule.selectors.some((selector) => selector.includes('.chip:has(.chip-remove)')));
-    const minHeights = removable
-      .flatMap((rule) => declarationsOf(rule.body))
-      .filter(([property, value]) => property === 'min-height' && rem(value) >= 2.75);
+    const declarations = removable.flatMap((rule) => declarationsOf(rule.body));
+    const minHeights = declarations.filter(([property, value]) => property === 'min-height' && rem(value) >= 2.75);
     expect(minHeights.length).toBeGreaterThan(0);
+    const minWidths = declarations.filter(([property, value]) => property === 'min-width' && rem(value) >= 2.75);
+    expect(minWidths.length).toBeGreaterThan(0);
   });
 
   it('positions the remove button hit area inside the chip with a real 44px box', () => {
@@ -236,16 +239,17 @@ describe('U13: disabled chip and touch target', () => {
     expect(after.get('top')).toBe('50%');
     const translate = (after.get('translate') ?? '').split(/\s+/).filter(Boolean);
     expect(translate[1] ?? after.get('translate-y')).toBe('-50%');
-    // Ancorado na borda direita do próprio botão: o alvo não invade o chip vizinho no campo de tags.
-    expect(after.get('right') === '0' || after.get('inset-inline-end') === '0').toBe(true);
+    // Ancorado na borda direita do chip (padding + borda - margem negativa): o alvo não invade o chip vizinho;
+    // o min-width de 2.75rem no chip removível garante que os 44px cabem sem ultrapassar a borda esquerda.
+    expect(after.get('right')).toBe('-0.3875rem');
   });
 
-  const tagPage = (chipAttrs = {}) => (h) => {
+  const tagPage = (chipAttrs = {}, removeAttrs = {}) => (h) => {
     const chip = h(
       'span',
       { class: 'chip', 'data-dismissible': '', ...chipAttrs },
       'Remote',
-      h('button', { type: 'button', class: 'chip-remove', 'data-dismiss': '', 'aria-label': 'Remove Remote' }),
+      h('button', { type: 'button', class: 'chip-remove', 'data-dismiss': '', 'aria-label': 'Remove Remote', ...removeAttrs }),
       h('input', { type: 'hidden', name: 'tags', value: 'Remote' }),
     );
     return h('div', { class: 'tag-input', 'data-tag-input': '', 'data-name': 'tags' }, chip, h('input', { 'aria-label': 'Tags, separated by comma' }));
@@ -265,12 +269,29 @@ describe('U13: disabled chip and touch target', () => {
 
   it('ignores the remove button of an aria-disabled chip', async () => {
     const page = runPage(script, tagPage({ 'aria-disabled': 'true' }));
+    const field = page.$('.tag-input > input:not([type="hidden"])');
     const emitted = [];
     page.document.addEventListener('tk:tags', (event) => emitted.push(event.detail));
     page.$('.chip-remove').click();
     await tick();
     expect(page.$$('.chip')).toHaveLength(1);
     expect(emitted).toEqual([]);
+    expect(page.document.activeElement).not.toBe(field);
+  });
+
+  it.each([
+    ['disabled', { disabled: '' }],
+    ['aria-disabled', { 'aria-disabled': 'true' }],
+  ])('ignores a %s remove button', async (_name, removeAttrs) => {
+    const page = runPage(script, tagPage({}, removeAttrs));
+    const field = page.$('.tag-input > input:not([type="hidden"])');
+    const emitted = [];
+    page.document.addEventListener('tk:tags', (event) => emitted.push(event.detail));
+    page.$('.chip-remove').click();
+    await tick();
+    expect(page.$$('.chip')).toHaveLength(1);
+    expect(emitted).toEqual([]);
+    expect(page.document.activeElement).not.toBe(field);
   });
 
   it('ignores Backspace when the last chip is disabled', () => {
@@ -278,6 +299,71 @@ describe('U13: disabled chip and touch target', () => {
     const field = page.$('.tag-input > input:not([type="hidden"])');
     page.key('Backspace', {}, field);
     expect(page.$$('.chip')).toHaveLength(1);
+  });
+
+  it('removes a generic data-dismiss container only when it is not disabled', () => {
+    const alertPage = (containerAttrs = {}, buttonAttrs = {}) => (h) =>
+      h(
+        'div',
+        { class: 'alert', ...containerAttrs },
+        h('button', { type: 'button', class: 'close', 'data-dismiss': '', 'aria-label': 'Close', ...buttonAttrs }, '×'),
+      );
+    const normal = runPage(script, alertPage());
+    normal.$('[data-dismiss]').click();
+    expect(normal.$$('.alert')).toHaveLength(0);
+
+    for (const [containerAttrs, buttonAttrs] of [
+      [{ 'aria-disabled': 'true' }, {}],
+      [{}, { 'aria-disabled': 'true' }],
+      [{}, { disabled: '' }],
+    ]) {
+      const page = runPage(script, alertPage(containerAttrs, buttonAttrs));
+      page.$('[data-dismiss]').click();
+      expect(page.$$('.alert')).toHaveLength(1);
+    }
+  });
+});
+
+describe('runtime ARIA fallback', () => {
+  it('reads and writes ARIA through attributes, not ARIAMixin properties, outside data.js', async () => {
+    const dir = path.join(root, 'src');
+    const files = (await readdir(dir)).filter((file) => file.endsWith('.js') && file !== 'data.js');
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of files) {
+      expect(await readFile(path.join(dir, file), 'utf8'), file).not.toMatch(/\.aria[A-Z]/);
+    }
+  });
+
+  it('sorts ascending and descending and collapses the tree without any ARIAMixin property', () => {
+    const table = runPage(script, (h) =>
+      h(
+        'table',
+        {},
+        h('thead', {}, h('tr', {}, h('th', { scope: 'col', 'data-sortable': '' }, h('button', { type: 'button', class: 'th-sort', 'data-sort': 'name' }, 'Name')))),
+        h('tbody', {}, ...['Beta', 'Alpha'].map((text, i) => h('tr', { 'data-key': String(i) }, h('td', {}, text)))),
+      ),
+    );
+    const button = table.$('[data-sort]');
+    const cells = () => table.$$('td').map((cell) => cell.textContent);
+    button.click();
+    expect(table.$('th').getAttribute('aria-sort')).toBe('ascending');
+    expect(cells()).toEqual(['Alpha', 'Beta']);
+    button.click();
+    expect(table.$('th').getAttribute('aria-sort')).toBe('descending');
+    expect(cells()).toEqual(['Beta', 'Alpha']);
+
+    const tree = runPage(script, (h) =>
+      h(
+        'ul',
+        { class: 'tree', 'data-tree': '', 'aria-label': 'Files' },
+        h('li', { 'data-value': 'src', 'data-expanded': 'true' }, h('span', { class: 'tree-item' }, 'src'), h('ul', {}, h('li', { 'data-value': 'a' }, h('span', { class: 'tree-item' }, 'a')))),
+      ),
+    );
+    const item = tree.$('li');
+    item.querySelector('.tree-item').click();
+    expect(item.getAttribute('aria-expanded')).toBe('false');
+    item.querySelector('.tree-item').click();
+    expect(item.getAttribute('aria-expanded')).toBe('true');
   });
 });
 

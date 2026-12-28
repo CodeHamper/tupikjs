@@ -2921,7 +2921,7 @@
         {
           "name": "disabled",
           "on": "button.chip",
-          "styled": false,
+          "styled": true,
           "description": {
             "en": "Native disabled filter button: same look as `aria-disabled` and no toggle while disabled.",
             "pt": "Botão de filtro desabilitado nativamente: mesma aparência de `aria-disabled` e sem alternar enquanto desabilitado."
@@ -2950,8 +2950,8 @@
             "pt": "O botão de remover precisa de um `aria-label` que nomeie o valor (\"Remover Design\")."
           },
           {
-            "en": "A disabled chip keeps its label readable and gets no hover; its remove button is dimmed, keeps the not-allowed cursor, and does nothing when clicked. On touch screens the chip and the remove button have a target of at least 44px.",
-            "pt": "Um chip desabilitado mantém o rótulo legível e não responde ao hover; o botão de remover fica apagado, mantém o cursor de bloqueado e não faz nada ao clicar. Em telas de toque o chip e o botão de remover têm alvo de pelo menos 44px."
+            "en": "A disabled chip keeps its label readable and gets no hover; its remove button is dimmed, keeps the not-allowed cursor, and does nothing when clicked. Backspace in an empty tag input also skips a disabled last chip. On touch screens the chip and the remove button have a target of at least 44px.",
+            "pt": "Um chip desabilitado mantém o rótulo legível e não responde ao hover; o botão de remover fica apagado, mantém o cursor de bloqueado e não faz nada ao clicar. Backspace num campo de tags vazio também pula o último chip desabilitado. Em telas de toque o chip e o botão de remover têm alvo de pelo menos 44px."
           }
         ]
       },
