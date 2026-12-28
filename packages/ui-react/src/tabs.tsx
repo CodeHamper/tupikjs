@@ -49,6 +49,8 @@ export function Tabs({
   const found = items.findIndex((item) => item.value === current);
   // Without a `value` some tab is always open, also after the open one leaves the list.
   const selected = found < 0 && value === undefined ? firstEnabled : found;
+  // One stop for the whole list. A disabled tab takes no focus, so Tab enters by the first one that does.
+  const stop = selected < 0 || items[selected]?.disabled ? firstEnabled : selected;
   const panels = items.some((item) => item.content !== undefined);
 
   const select = (item: TabItem): void => {
@@ -98,8 +100,7 @@ export function Tabs({
             id={`${id}tab${index}`}
             aria-selected={index === selected}
             aria-controls={panels ? `${id}panel${index}` : undefined}
-            // One stop for the whole list. With nothing selected, Tab still enters by the first.
-            tabIndex={index === (selected < 0 ? firstEnabled : selected) ? 0 : -1}
+            tabIndex={index === stop ? 0 : -1}
             disabled={item.disabled}
             onClick={() => select(item)}
           >

@@ -124,4 +124,27 @@ describe('Tabs', () => {
     expect(tabs()[0]?.hasAttribute('aria-controls')).toBe(false);
     expect(document.getElementById('views')?.className).toBe('mt-4');
   });
+
+  it.each(['value', 'defaultValue'] as const)('lets the keyboard in when the %s is a disabled tab', (prop) => {
+    const onValueChange = vi.fn();
+    mount({ [prop]: 'year', onValueChange });
+    expect(selected()).toEqual(['Year']);
+    expect(stops()).toEqual(['Day']);
+    tabs()[0]?.focus();
+    key('ArrowRight');
+    expect(document.activeElement?.textContent).toBe('Week');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('week');
+    expect(selected()).toEqual([prop === 'value' ? 'Year' : 'Week']);
+  });
+
+  it('skips the disabled tabs at the start, and has no stop when every tab is disabled', () => {
+    const off = items.map((item) => ({ ...item, disabled: item.value !== 'month' }));
+    const { rerender } = mount({ items: off, value: 'week' });
+    expect(stops()).toEqual(['Month']);
+    for (const value of ['week', undefined]) {
+      rerender(<StrictMode><Tabs items={items.map((item) => ({ ...item, disabled: true }))} value={value} /></StrictMode>);
+      expect(stops()).toEqual([]);
+      expect(selected()).toEqual(value ? ['Week'] : []);
+    }
+  });
 });
