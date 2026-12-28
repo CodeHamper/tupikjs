@@ -783,7 +783,7 @@ The Router runs in the browser only, which is what `hydrate: 'only'` gives it. O
 
 ### Routes
 
-A route is `{ pattern, component, layouts?, title? }`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
+A route is `{ pattern, component, layouts?, title?, loading?, error? }`, or has [`lazy`](#lazy-routes) in place of `component`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
 (`/reader/posts/:slug`, not `posts/:slug`), and the order of the list does not matter: static text wins over a
 parameter, and a parameter over a wildcard, as in [File routing](#file-routing). An invalid pattern, or two that serve
 the same addresses, throws a `TypeError`.
@@ -796,7 +796,7 @@ The component receives, and `useRouter()` returns to any component inside:
 | `query` | The decoded query. A repeated key has its **first** value here. |
 | `searchParams` | The same query as a read-only `URLSearchParams`: `searchParams.getAll('tag')`. |
 | `pathname`, `hash`, `url` | As in `location`: percent-encoded, `hash` with its `#`; `url` is the three parts together. |
-| `pattern`, `navigate` | `useRouter()` only. `pattern` is `undefined` when no route matches. |
+| `pattern`, `navigate`, `prefetch` | `useRouter()` only. `pattern` is `undefined` when no route matches. |
 
 - `/posts/a` to `/posts/b` keeps the component mounted, with new props; another route mounts a new one, inside the
   [layouts](#nested-layouts) the two have in common.
@@ -880,6 +880,160 @@ The two lists are compared from the first item, by component, on a push, a repla
 - These layouts are not the `_layout.tsx` files of [Layouts and error pages](#layouts-and-error-pages), which the server renders around a
   page. The Router does not read them; the island of the application is inside those of its page file.
 
+### Lazy routes
+
+A route with `lazy` instead of `component` loads its screen the first time it is needed. With `import()`, the build puts
+the screen in a script of its own, which the first page does not load:
+
+```tsx
+import { Link, Router, type LayoutProps, type RouteDefinition, type RouteErrorProps } from '@tupik/pages/router';
+
+const Shell = ({ children }: LayoutProps) => (
+  <div>
+    <nav><Link to="/app/reports">Reports</Link></nav>
+    <main>{children}</main>
+  </div>
+);
+
+const Loading = () => <p role="status">Loading…</p>;
+
+const Failed = ({ reset }: RouteErrorProps) => (
+  <div role="alert">
+    <p>This screen did not load.</p>
+    <button onClick={reset}>Try again</button>
+  </div>
+);
+
+const routes: readonly RouteDefinition[] = [
+  { pattern: '/app', component: () => <h1>Home</h1>, layouts: [Shell] },
+  // src/screens/Reports.tsx has the component as its default export.
+  { pattern: '/app/reports', lazy: () => import('../screens/Reports.js'), layouts: [Shell], title: 'Reports' },
+  // A named export: resolve to the component itself.
+  { pattern: '/app/reports/:id', lazy: () => import('../screens/Report.js').then((module) => module.Report), layouts: [Shell] },
+];
+
+export const App = () => <Router routes={routes} loading={Loading} error={Failed} />;
+```
+
+- While the screen loads, the address, `document.title` and the layouts are already those of the new route, and
+  `loading` is shown inside the layouts. The `loading` of a route wins over the one of the Router. It receives the props of
+  a screen. Without one, nothing is rendered in that place.
+- The loader is called once per pattern in each Router: `/reports/1` and `/reports/2` share the screen, and a route that is
+  loaded renders at once, without `loading`.
+- If the person goes somewhere else before the screen arrives, only the last navigation decides what is shown. What loads
+  too late is kept for the next visit.
+- The focus and the scroll wait for the screen. Give the `loading` component a `role="status"`, so it is announced.
+- A route has `component` or `lazy`: with both, or neither, the Router throws a `TypeError`.
+
+A loader that fails, or resolves to something that is not a component, shows [`error`](#errors). The failure is not
+remembered: `reset`, or another navigation to the route, calls the loader again. A browser may answer a repeated
+`import()` of the same file with the failure of the first; if a retry has to survive that, or a deploy that removed the
+old files, offer a reload of the page too.
+
+### Prefetching a screen
+
+`Link` starts loading the screen of a lazy route when the pointer or the focus reaches it, so it is often ready at the
+click. `<Link to="…" prefetch={false}>` turns it off for one link. A link with a `target`, a `download` or
+`rel="external"` does not prefetch. From code, `prefetch` does the same without navigating:
+
+```tsx
+const { prefetch } = useRouter();
+useEffect(() => prefetch('/app/reports'), []);
+```
+
+It takes the addresses `navigate` takes, and does nothing for a route that is loaded, loading or not lazy. A navigation
+joins a prefetch in progress. A prefetch that fails changes nothing on screen and is not given to `onError`: the
+navigation loads the screen again and reports what happens then. Only the script is loaded, not the data of the screen.
+
+### Errors
+
+When a screen throws while it renders, or its `lazy` fails, `error` is shown in its place, inside the layouts, which stay
+mounted. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
+thrown, and `reset`, which renders the screen again from its first state or calls the loader again. Any navigation
+clears the error.
+
+`onError` of the Router is the hook for a collector. It is called once per error, with `pattern` (`undefined` for
+`notFound`) and `phase`, `'load'` or `'render'`:
+
+```tsx
+<Router
+  routes={routes}
+  error={Failed}
+  onError={(error, { pattern, phase }) => collector.capture(error, { pattern, phase })}
+/>
+```
+
+| `error` | `onError` | An error of the screen |
+| --- | --- | --- |
+| yes | any | shows `error`. |
+| no | yes | is reported, and nothing is rendered in the place of the screen. |
+| no | no | goes to the boundary above the Router or, without one, is thrown and takes the application down. |
+
+`ErrorBoundary` is the same thing for any part of a tree, in the Router or not. An error of a **layout** is not caught by
+`error`: put a boundary around the Router for it.
+
+```tsx
+import { ErrorBoundary, Router, type ErrorFallbackProps } from '@tupik/pages/router';
+
+const Crashed = ({ reset }: ErrorFallbackProps) => (
+  <div role="alert">
+    <p>Something went wrong.</p>
+    <button onClick={reset}>Try again</button>
+  </div>
+);
+
+export const App = () => (
+  <ErrorBoundary fallback={Crashed} onError={(error) => collector.capture(error)}>
+    <Router routes={routes} error={Failed} />
+  </ErrorBoundary>
+);
+```
+
+- `reset` clears the error, and so does a change of `resetKey` (`<ErrorBoundary resetKey={params['id']} …>`).
+- Caught: an error thrown in render, in a lifecycle method, or directly in the body of an effect.
+- **Not caught:** an error in an event handler, a timer, a promise or an `async` function, wherever it started. Preact does not see
+  it. Handle it in the screen, and let [`reportErrors`](#reporting-browser-errors-reporterrors) send the ones nobody handled.
+- An error of the fallback itself goes to the next boundary above.
+- The focus does not move to an error: give it `role="alert"`, so it is announced.
+
+### Navigation events and a progress bar
+
+The Router dispatches two events on `window`. Every start is followed by exactly one end:
+
+| Event | When | `detail` |
+| --- | --- | --- |
+| `tk:navigation-start` | A push, a replace, back or forward changes the path or the query, whether or not the screen has to load. | `from`, `to`, `pathname`, `pattern`, `trigger` (`'push'`, `'replace'`, `'popstate'`) |
+| `tk:navigation-end` | The screen is on the page (`loaded`), it failed to load or to render (`error`), or another navigation or the unmount of the Router came first (`cancelled`). | `from`, `to`, `pathname`, `pattern`, `status` |
+
+`from` and `to` are whole addresses (`/app/reports?page=2#top`). There is no event for the **first render**, a move to a
+fragment, a prefetch or a `reset`. The end of a cancelled navigation comes before the start of the one that replaced it, so
+a bar needs no counter:
+
+```tsx
+import { useEffect, useState } from 'preact/hooks';
+
+export function ProgressBar() {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A screen that is already loaded ends at once: wait a little, so the bar does not flash.
+    const start = () => { timer = setTimeout(() => setBusy(true), 150); };
+    const end = () => { clearTimeout(timer); setBusy(false); };
+    window.addEventListener('tk:navigation-start', start);
+    window.addEventListener('tk:navigation-end', end);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('tk:navigation-start', start);
+      window.removeEventListener('tk:navigation-end', end);
+    };
+  }, []);
+  return busy ? <progress aria-label="Loading the screen" /> : null;
+}
+```
+
+Importing `@tupik/pages/router` types both events for `window.addEventListener`. `loaded` is about the screen, not about
+the data it goes on to fetch.
+
 ### Navigating
 
 ```tsx
@@ -943,9 +1097,9 @@ Node without a DOM: `matchPath('/posts/:slug', '/posts/ol%C3%A1')?.params.slug` 
 - **No server rendering and no loaders.** The HTML of the page has an empty island until the script runs, and the
   Router never calls the `load` of a page. Screens fetch their own data. Every request still needs its own `access` on
   the server: a screen that is not shown is not protected. For content that search engines read, use ordinary pages.
-- The routes are the list you write: page files are not read, and screens are not loaded on demand.
-- No loading or error boundaries per route or per layout, and no metadata besides `title`. An error thrown by a screen
-  also takes down the layouts around it, unless one of them catches it.
+- **`lazy` loads the component only.** It fetches no data, is not rendered on the server or prerendered, and does not stream.
+- The routes are the list you write: page files are not read, and layouts are not loaded on demand.
+- `notFound` belongs to the Router, not to a route, and there is no metadata besides `title`.
 - One Router per page. A second one does not hear the navigations of the first.
 - On the first load the browser looks for the element of the fragment before the screen exists, so it does not scroll to it.
 - `viewTransitions` animates page loads, not the navigations of the Router.
@@ -1829,6 +1983,7 @@ without copies gives no `srcset`, so the `<img>` has none and no `sizes`.
 | `checkLinks` | `false` | Fail the build when a prerendered page links to a page or an `id` that was not written (see [Internal links](#internal-links-checklinks)). |
 | `seo` | `false` | Audit the prerendered pages and print the findings; `{ failOn }` fails the build (see [SEO audit](#seo-audit-seo)). |
 | `preloadIslands` | `false` | Write a `<link rel="modulepreload">` for the island chunks of each prerendered page (see [Islands](#islands)). |
+| `sourcemap` | not set | Source maps of the client build: `true`, or `'hidden'` for maps no script points at (see [Source maps](#source-maps-sourcemap)). |
 | `incremental` | `false` | Reuse the prerendered pages of the last build whose `prerenderKey` did not change (see [Incremental builds](#incremental-builds-incremental)). |
 | `timings` | `false` | Print one line after the build with the time of each phase: `client`, `server`, and `prerender` with its steps `import`, `render` (pages, each written as rendered), `write` and `audit`. |
 | `llms` | `false` | Write `llms.txt`, `llms-full.txt` and one Markdown file per entry for the collections declared with `llms` (see [llms files](#llms-files-llms)). |
@@ -1962,6 +2117,10 @@ A page without islands shows `0 B` of JavaScript: it loads no script.
   and each island on the page counts its own chunk, found by the name its file derives (`islands/Counter.tsx` for
   `Counter`, `islands/admin/UserTable.tsx` for `admin-UserTable`).
 - A file of another origin (a CDN script, a font service) is not counted.
+- What the islands of a page load later with `import()`, such as the [lazy routes](#lazy-routes) of a client-side router, is
+  not in `js`, and no budget checks it: the page does not send it. The table then has one more column, `js on demand`, with all of those
+  scripts together, and the manifest has `bytes.jsOnDemand`. An island without a chunk of its own (an eager glob) is
+  part of the client entry, and what it loads later is not listed.
 
 `tupikPages({ budgets: { js: 30_000, css: 20_000, html: 100_000 } })` fails the build when a prerendered page is
 over a budget, naming the page, its route and the kind:
@@ -1973,6 +2132,27 @@ tupik-pages: over the budget (`budgets`, bytes not compressed):
 
 Each budget is a whole number of bytes for one page; a kind left out has no limit, and `js: 0` allows only pages
 without islands. Pages the build does not render (no `prerender`) are not measured.
+
+### Source maps (`sourcemap`)
+
+`tupikPages({ sourcemap })` writes a `.map` file next to each script of `dist/client`, the chunks of lazy routes included:
+
+| Value | `.map` files | `sourceMappingURL` comment | For |
+| --- | --- | --- | --- |
+| not set | as `build.sourcemap` of the Vite config, off by default | | |
+| `false` | no | no | |
+| `true` | yes | yes | Reading the source in the developer tools of any visitor. |
+| `'hidden'` | yes | no | Sending the maps to an error collector. |
+
+**A map contains your source code** (`sourcesContent`), and `dist/client` is the folder you publish. `'hidden'` only
+removes the comment: whoever asks for `assets/client-abc123.js.map` still gets it. Send the maps to the collector and
+delete them before the deploy:
+
+```bash
+vite build && your-collector upload dist/client && find dist/client -name '*.map' -delete
+```
+
+The server bundle is not affected, and `budgets` does not count the maps.
 
 ### Internal links (`checkLinks`)
 
@@ -2268,7 +2448,9 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
-| `Router`, `Link`, `useRouter()` (`@tupik/pages/router`) | Screens in one Preact tree, inside nested layouts, in the browser; `RouteDefinition`, `RouteProps`, `LayoutProps`, `NavigateOptions`. |
+| `Router`, `Link`, `useRouter()` (`@tupik/pages/router`) | Screens in one Preact tree, inside nested layouts, in the browser; `RouteDefinition`, `RouteLoader`, `RouteProps`, `LayoutProps`, `RouteErrorProps`, `RouteErrorInfo`, `NavigateOptions`. |
+| `ErrorBoundary` (`@tupik/pages/router`) | A fallback for a part of a tree that throws; `ErrorBoundaryProps`, `ErrorFallbackProps`. |
+| `tk:navigation-start` / `tk:navigation-end` | Events of `window` around each navigation of the Router; `NavigationStartDetail`, `NavigationEndDetail`. |
 | `matchPath(pattern, pathname)` / `matchRoutes(routes, pathname)` / `parseRouteUrl(url)` (`@tupik/pages/router`) | Pure matching of an address, the inverse of `href`. |
 | `routeUrl(options)` / `setTestRoute(options)` / `mountRoute(Component, options)` (`@tupik/pages/testing`) | Tests in jsdom: the address of a route, and a component rendered at it; `RouteTestOptions`, `MountedRoute`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
@@ -2277,7 +2459,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 
 - Forms are a page `action` or named `actions` behind **one access rule per page**; no server actions, no API routes inside `pages`.
 - **Preact** (not React; `reactCompat` aliases React libraries to `preact/compat`); no streaming SSR/Suspense; whole-page `renderToString`.
-- **The client-side router is minimal** ([`@tupik/pages/router`](#client-side-router-tupikpagesrouter)): browser only, without loaders or lazy routes, and its layouts are not the `_layout.tsx` files. Between pages, navigation is a full load, and view transitions run there.
+- **The client-side router is minimal** ([`@tupik/pages/router`](#client-side-router-tupikpagesrouter)): browser only, with lazy screens but without data loaders, and its layouts are not the `_layout.tsx` files. Between pages, navigation is a full load, and view transitions run there.
 - **Islands are plain-JSON props**; no children, no shared state between islands, no partial island re-render.
 - **Static pages carry no props**; data pages must declare `props` and a `load`.
 - Auth is delegated to Tupik `access` + `createApp({ authenticate })`; no session handling is bundled.
