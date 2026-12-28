@@ -4,6 +4,8 @@ import { ISLAND_TAG } from './island.js';
 import { islandNameOf } from './island-name.js';
 
 export { islandNameOf };
+export { readConsent, writeConsent } from './consent-choice.js';
+export type { ConsentChoice } from './consent-choice.js';
 export { errorEndpoint, reportErrors } from './error-report.js';
 export type { ReportErrorsOptions } from './error-report.js';
 

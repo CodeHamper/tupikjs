@@ -904,6 +904,106 @@ The static build writes `robots.txt` in `dist/client`: one group per rule, in or
 - Crawlers read `robots.txt` at the root of the host only, so a site served under a `base` needs it on the host root.
   The file is a request, not an access rule: what must stay private needs `access`.
 
+## Third-party scripts with consent (`consentScript`, `consentGate`)
+
+Analytics, chat and video tags can store cookies and track the visitor, and privacy rules ask for consent before they
+run. `consentScript` writes such a tag inert, and `consentGate` loads it only after the visitor grants its category.
+
+```ts
+import { consentGate, consentScript, createPages, defaultDocument } from '@tupik/pages';
+
+const thirdParty =
+  consentScript({ src: 'https://stats.example.com/tag.js', category: 'analytics', async: true }) +
+  consentScript({ src: 'https://chat.example.com/widget.js', category: 'support' }) +
+  consentGate();
+
+const pages = createPages({
+  pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
+  document: (parts) => defaultDocument({ ...parts, head: parts.head + thirdParty }),
+});
+```
+
+- `consentScript({ src, category, async?, defer?, integrity?, crossOrigin?, referrerPolicy? })` returns a
+  `<script type="text/plain" data-consent="…">` tag, which the browser neither fetches nor runs. Every value is
+  escaped, and an empty `src` or `category` throws. The position is yours: the head, as above, or the end of
+  `parts.body`.
+- `consentGate()` returns one inline script. Put it once in each page, preferably after the tags; tags further down
+  are read when the document is parsed.
+- **Nothing loads by default.** The gate reads the `localStorage` key `tupik-consent`: `all`, `none`, or a JSON object
+  such as `{"analytics":true}`. With no choice, an invalid one (one value that is not a boolean is enough) or a
+  blocked storage, no tag runs. A category that is not in the object is not granted.
+- A granted tag is replaced by a real `<script>` with the same attributes and `data-consent-loaded`, once. Scripts
+  loaded together run in document order, except those with `async`. They never block the parser, so `defer` changes
+  nothing and a script that calls `document.write` does not work this way.
+
+### A banner
+
+The gate has no interface. This one uses the modal of `@tupik/ui`, where `data-open` opens the dialog and
+`data-close="value"` closes it with that `returnValue`:
+
+```html
+<button type="button" class="btn" data-open="consent">Cookie settings</button>
+
+<dialog class="modal" id="consent" aria-labelledby="consent-title">
+  <div class="modal-header"><h2 class="modal-title" id="consent-title">Cookies</h2></div>
+  <div class="modal-body"><p>May we load the analytics and chat scripts of other companies?</p></div>
+  <div class="modal-footer">
+    <button type="button" class="btn" data-close="none">Reject</button>
+    <button type="button" class="btn" data-close="all">Accept</button>
+  </div>
+</dialog>
+```
+
+```ts
+// src/client.ts
+import { readConsent, writeConsent } from '@tupik/pages/client';
+
+const dialog = document.querySelector<HTMLDialogElement>('#consent');
+dialog?.addEventListener('close', () => {
+  const choice = dialog.returnValue;
+  dialog.returnValue = '';
+  if (choice !== 'all' && choice !== 'none') return; // Esc or the backdrop: still no choice, nothing loads
+  const before = readConsent();
+  writeConsent(choice);
+  document.dispatchEvent(new CustomEvent('tk:consent', { detail: { categories: 'all', granted: choice === 'all' } }));
+  if (choice === 'none' && before !== null && before !== 'none') location.reload(); // stops what already ran
+});
+if (dialog && readConsent() === null) dialog.showModal();
+```
+
+- The client entry is linked only from pages with an island. For a banner on every page, add it to the
+  scripts that always load: `assets: { ...assets, always: [...(assets.always ?? []), ...(assets.scripts ?? [])] }`.
+- `writeConsent(choice)` stores `'all'`, `'none'` or an object with a boolean per category, and throws a `TypeError`
+  for anything else. It also throws when the browser blocks the storage, so a refusal is never lost in silence.
+  `readConsent()` returns the choice, or `null` in every case where the gate would load nothing for lack of a valid
+  one. Both are also exported by `@tupik/pages`.
+- `tk:consent` is dispatched on `document` with `detail: { categories: string[] | 'all', granted: boolean }`. Store
+  the choice first: the event loads the tags of the current page and stores nothing.
+
+### Limits
+
+- **Revoking does not unload.** An event with `granted: false` loads nothing more, but a script that already ran keeps
+  running, and its cookies stay. For a strict revocation store the new choice and reload the page, as the banner does;
+  deleting the cookies is up to the site.
+- **Without JavaScript nothing runs**: neither the tags nor the gate. A tracking `<img>` or `<iframe>` in a
+  `<noscript>` is outside the gate, so do not add one.
+- **Content-Security-Policy.** The gate is inline, so a policy without `'unsafe-inline'` needs its hash, or a nonce
+  your `document` writes. The text is the same on every call of one version; compute the hash at build time, because
+  an update may change it:
+
+  ```ts
+  import { createHash } from 'node:crypto';
+
+  const code = consentGate().slice('<script>'.length, -'</script>'.length);
+  const source = `'sha256-${createHash('sha256').update(code).digest('base64')}'`; // goes in script-src
+  ```
+
+  `script-src` must also allow the origins of the third-party scripts.
+- Tags added to the page later are not watched: they load on the next `tk:consent` that grants their category.
+- Only tags with a `src` are loaded; an inert inline script stays inert.
+- The gate controls only the tags written with it. It does not block a script, an embed or a cookie that reaches the
+  page in another way, and it is not by itself compliance with any law.
+
 ## Security headers
 
 ```ts
@@ -1850,6 +1950,8 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `checkLinks(files, options?)` | The internal-link check behind `tupikPages({ checkLinks })`, over the prerendered files. |
 | `auditSeo(files, options?)` | The audit behind `tupikPages({ seo })`, over the prerendered files; `SeoFinding`, `SeoRule`, `SeoSeverity`, `SeoAuditOptions`. |
 | `robotsFile(origin?, options?)` / `AI_CRAWLERS` | The `robots.txt` file `createPages({ robots })` writes; known crawler tokens. `RobotsRule`, `RobotsOptions`. |
+| `consentScript(options)` / `consentGate()` | Third-party script that waits for consent; the inline script that loads the granted ones. `ConsentScriptOptions`. |
+| `readConsent()` / `writeConsent(choice)` (`@tupik/pages/client`, also the index) | The stored choice, in the format of the gate; `ConsentChoice`. |
 | `jsonLdGraph(nodes)` | One schema.org `@graph` for `PageHead.jsonLd`, with unique `@id`s; `JsonLdNode`. |
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |

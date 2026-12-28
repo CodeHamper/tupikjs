@@ -192,6 +192,13 @@ describe('content guides', () => {
     }
   });
 
+  it('documents the consent of third-party scripts, in both languages', async () => {
+    const html = await (await get('/docs/pages/')).text();
+    for (const text of ['Third-party scripts with consent', 'Scripts de terceiros com consentimento', '<code>consentGate</code> (0.14.0)', 'tk:consent', 'does not unload', 'não descarrega']) {
+      expect(html).toContain(text);
+    }
+  });
+
   it('dates the migration notes by the release that shipped them', async () => {
     const html = await (await get('/docs/migration/')).text();
     expect(html).not.toContain('release that follows 0.4.0');

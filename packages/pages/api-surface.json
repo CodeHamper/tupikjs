@@ -7,6 +7,8 @@
     "CheckLinksOptions",
     "ClientManifest",
     "ClientManifestChunk",
+    "ConsentChoice",
+    "ConsentScriptOptions",
     "DataPage",
     "DocumentParts",
     "EnhanceFormsOptions",
@@ -71,6 +73,8 @@
     "canonicalPath",
     "checkLinks",
     "collectPrerenderPaths",
+    "consentGate",
+    "consentScript",
     "createPages",
     "defaultDocument",
     "defineLayout",
@@ -95,6 +99,7 @@
     "notFound",
     "pageRoutes",
     "prerenderPaths",
+    "readConsent",
     "renderNotFound",
     "renderPage",
     "renderStatic",
@@ -103,7 +108,8 @@
     "robotsFile",
     "routeTypes",
     "serializeProps",
-    "withModulePreloads"
+    "withModulePreloads",
+    "writeConsent"
   ],
   "./content": [
     "Collection",
@@ -176,12 +182,15 @@
     "rssFeed"
   ],
   "./client": [
+    "ConsentChoice",
     "IslandModules",
     "ReportErrorsOptions",
     "errorEndpoint",
     "hydrateIslands",
     "islandNameOf",
-    "reportErrors"
+    "readConsent",
+    "reportErrors",
+    "writeConsent"
   ],
   "./vite": [
     "AUDIT_FILE",

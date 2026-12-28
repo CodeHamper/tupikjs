@@ -77,6 +77,8 @@ export type { HrefPattern, PatternParams, RegisteredRoutes } from './href.js';
 export { routeTypes } from './route-types.js';
 export type { PageRoute } from './routes.js';
 export { canonicalPath, checkLinks, fileOf, fillPattern, islandPreloads, prerenderPaths, renderNotFound, renderStatic, renderStaticEach, withModulePreloads } from './prerender.js';
+export { consentGate, consentScript, readConsent, writeConsent } from './consent.js';
+export type { ConsentChoice, ConsentScriptOptions } from './consent.js';
 export { AI_CRAWLERS, robotsFile } from './robots.js';
 export type { RobotsOptions, RobotsRule } from './robots.js';
 export { auditSeo } from './seo-audit.js';
