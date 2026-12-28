@@ -37,6 +37,17 @@ export default [
     dont: [l('Do not use it as the main navigation.', 'Não use como navegação principal.')],
   },
   {
+    id: 'period-nav', doc, base: ['.period-nav'], parts: ['period-nav-label'],
+    name: l('Period navigation', 'Navegação por período'),
+    description: l('Previous and next buttons around the current period. The application wires the buttons and updates the label, which carries `aria-live="polite"`.', 'Botões de anterior e próximo em volta do período atual. A aplicação liga os botões e atualiza o rótulo, que leva `aria-live="polite"`.'),
+    a11y: [
+      l('Wrap it in a `<nav>` with an `aria-label` ("Report period"). The label uses `aria-live="polite"`, so the change is announced.', 'Envolva num `<nav>` com `aria-label` ("Período do relatório"). O rótulo usa `aria-live="polite"`, então a mudança é anunciada.'),
+      l('Each arrow takes an `aria-label` ("Previous period", "Next period"). Disabled at the ends with `aria-disabled="true"` or `disabled`; the focus ring comes from `.btn`.', 'Cada seta leva `aria-label` ("Período anterior", "Próximo período"). Desabilitada nas pontas com `aria-disabled="true"` ou `disabled`; o anel de foco vem de `.btn`.'),
+    ],
+    do: [l('Use `btn btn-ghost btn-sm btn-icon` on the two arrow buttons.', 'Use `btn btn-ghost btn-sm btn-icon` nos dois botões de seta.')],
+    dont: [l('Do not expect the component to change the period; the application does that and updates the label.', 'Não espere que o componente troque o período; a aplicação faz isso e atualiza o rótulo.')],
+  },
+  {
     id: 'pagination', doc, base: ['.pagination'], parts: ['page-link'],
     name: l('Pagination', 'Paginação'),
     description: l('Page links with previous and next.', 'Links de página com anterior e próximo.'),

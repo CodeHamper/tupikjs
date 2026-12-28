@@ -680,8 +680,9 @@
     // Clique no fundo escuro fecha o modal.
     if (pressedBackdrop && onBackdrop(t, e)) t.close();
 
-    const dismiss = t.closest('[data-dismiss]');
-    if (dismiss) dismiss.closest('.alert, .toast, .banner, [data-dismissible]')?.remove();
+    const dismiss = /** @type {HTMLButtonElement | null} */ (t.closest('[data-dismiss]'));
+    const box = dismiss?.closest('.alert, .toast, .banner, [data-dismissible]');
+    if (dismiss && box && box.getAttribute('aria-disabled') !== 'true' && dismiss.getAttribute('aria-disabled') !== 'true' && !dismiss.disabled) box.remove();
 
     const menuBox = t.closest('[data-menu-button]')?.closest('[data-menu]');
     if (menuBox instanceof HTMLElement) {

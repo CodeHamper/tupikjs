@@ -103,7 +103,7 @@ describe('@tupik/ui manifest', () => {
       for (const property of component.customProperties) expect(ui.css, `${component.id} ${property}`).toContain(`var(${property}`);
       for (const attribute of component.attributes) {
         const key = /^[\w-]+/.exec(attribute.name)?.[0] ?? '';
-        const styled = styles.includes(`[${key}`) || styles.includes(`attr(${key})`);
+        const styled = styles.includes(`[${key}`) || styles.includes(`attr(${key})`) || (key === 'disabled' && styles.includes(':disabled'));
         expect(attribute.styled, `${component.id} ${attribute.name}`).toBe(styled);
         // Um atributo que o CSS não lê só existe por causa do script, e o componente diz que precisa dele.
         if (!styled) {

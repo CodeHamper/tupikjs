@@ -98,15 +98,18 @@ export default [
   {
     id: 'chip', doc, base: ['.chip'], parts: ['chip-remove'],
     name: l('Chip', 'Chip'),
-    description: l('A filter that toggles (`<button class="chip" aria-pressed="false">`) or a removable value (`<span class="chip" data-dismissible>` with a `.chip-remove` button).', 'Um filtro que liga e desliga (`<button class="chip" aria-pressed="false">`) ou um valor removível (`<span class="chip" data-dismissible>` com um botão `.chip-remove`).'),
+    description: l('A filter that toggles (`<button class="chip" aria-pressed="false">`) or a removable value (`<span class="chip" data-dismissible>` with a `.chip-remove` button). A chip with `aria-disabled="true"` or a disabled toggle button is dimmed, gets no hover, and `ui.js` ignores its remove button; the application keeps the toggle state unchanged while disabled.', 'Um filtro que liga e desliga (`<button class="chip" aria-pressed="false">`) ou um valor removível (`<span class="chip" data-dismissible>` com um botão `.chip-remove`). Um chip com `aria-disabled="true"` ou um botão de filtro desabilitado fica apagado, sem hover, e o `ui.js` ignora o botão de remover; a aplicação mantém o estado do filtro inalterado enquanto desabilitado.'),
     attributes: [
       attr('aria-pressed="true"', 'button.chip', 'The filter is on.', 'O filtro está ligado.'),
+      attr('aria-disabled="true"', '.chip', 'A chip that is disabled: dimmed, with no hover and a not-allowed cursor; its remove button is also dimmed and ignored by `ui.js`.', 'Um chip desabilitado: apagado, sem hover e com cursor de bloqueado; o botão de remover também fica apagado e é ignorado pelo `ui.js`.'),
+      attr('disabled', 'button.chip', 'Native disabled filter button: same look as `aria-disabled` and no toggle while disabled.', 'Botão de filtro desabilitado nativamente: mesma aparência de `aria-disabled` e sem alternar enquanto desabilitado.'),
       attr('data-dismissible', '.chip', 'Marks the chip as the element a `data-dismiss` button inside it removes (needs `ui.js`).', 'Marca o chip como o elemento que um botão `data-dismiss` dentro dele remove (precisa do `ui.js`).'),
     ],
     script: true,
     a11y: [
-      l('A filter chip is a `<button>` with `aria-pressed`; update the attribute when it toggles.', 'Um chip de filtro é um `<button>` com `aria-pressed`; atualize o atributo quando alternar.'),
+      l('A filter chip is a `<button>` with `aria-pressed`; update the attribute when it toggles, and leave it unchanged while the chip is disabled.', 'Um chip de filtro é um `<button>` com `aria-pressed`; atualize o atributo quando alternar e deixe-o inalterado enquanto o chip estiver desabilitado.'),
       l('The remove button needs an `aria-label` that names the value ("Remove Design").', 'O botão de remover precisa de um `aria-label` que nomeie o valor ("Remover Design").'),
+      l('A disabled chip keeps its label readable and gets no hover; its remove button is dimmed, keeps the not-allowed cursor, and does nothing when clicked. Backspace in an empty tag input also skips a disabled last chip. On touch screens the chip and the remove button have a target of at least 44px.', 'Um chip desabilitado mantém o rótulo legível e não responde ao hover; o botão de remover fica apagado, mantém o cursor de bloqueado e não faz nada ao clicar. Backspace num campo de tags vazio também pula o último chip desabilitado. Em telas de toque o chip e o botão de remover têm alvo de pelo menos 44px.'),
     ],
     do: [l('Keep the text short.', 'Mantenha o texto curto.')],
     dont: [l('Do not use a chip for a status; that is a `.badge`.', 'Não use chip para status; isso é um `.badge`.')],

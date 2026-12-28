@@ -168,6 +168,55 @@ describe('catalog data', () => {
   });
 });
 
+describe('catalog examples for danger text actions, chip states and period navigation', () => {
+  const entry = (id: string): UiCatalogEntry | undefined => catalogEntries.find((candidate) => candidate.id === id);
+
+  it('shows the danger text action in both languages', () => {
+    const button = entry('button');
+    expect(button?.html('en')).toContain('class="btn btn-link btn-danger"');
+    expect(button?.html('en')).toContain('Delete draft');
+    expect(button?.html('pt')).toContain('class="btn btn-link btn-danger"');
+    expect(button?.html('pt')).toContain('Excluir rascunho');
+  });
+
+  it('shows disabled and removable chips in both languages', () => {
+    const chip = entry('chip');
+    for (const lang of LANGS) {
+      const html = chip?.html(lang) ?? '';
+      expect(html).toMatch(/<button[^>]*class="chip"[^>]*\bdisabled\b/);
+      expect(html).toMatch(/<button[^>]*class="chip"[^>]*aria-disabled="true"/);
+      expect(html).toContain('class="chip-remove"');
+      expect(html).toContain('data-dismissible');
+      expect(html).toContain('data-dismissible aria-disabled="true"');
+    }
+    expect(chip?.html('en')).toContain('Archived');
+    expect(chip?.html('en')).toContain('Remove Remote');
+    expect(chip?.html('en')).toContain('On site');
+    expect(chip?.html('pt')).toContain('Arquivado');
+    expect(chip?.html('pt')).toContain('Remover Remoto');
+    expect(chip?.html('pt')).toContain('Presencial');
+  });
+
+  it('shows the period navigation with live label and named arrows in both languages', () => {
+    const period = entry('period-nav');
+    expect(period?.covers).toContain('period-nav');
+    for (const lang of LANGS) {
+      const html = period?.html(lang) ?? '';
+      expect(html).toContain('class="period-nav"');
+      expect(html).toContain('class="period-nav-label" aria-live="polite"');
+      expect(html.match(/<button\b/g)?.length).toBe(2);
+    }
+    const en = period?.html('en') ?? '';
+    expect(en).toContain('Previous period');
+    expect(en).toContain('Next period');
+    expect(en).toContain('March 2026');
+    const pt = period?.html('pt') ?? '';
+    expect(pt).toContain('Período anterior');
+    expect(pt).toContain('Próximo período');
+    expect(pt).toContain('Março de 2026');
+  });
+});
+
 describe('catalog examples', () => {
   const each = (check: (entry: UiCatalogEntry, html: string, lang: (typeof LANGS)[number]) => void): void => {
     for (const entry of catalogEntries) for (const lang of LANGS) check(entry, entry.html(lang), lang);
@@ -354,7 +403,7 @@ describe('/ui/components/', () => {
       forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
       data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
       feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
-      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
+      navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="period-nav"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
       layout: ['class="app-shell"', 'class="sidebar"', 'class="topbar"', 'class="grid-auto', 'class="with-sidebar', 'data-resizable', 'data-orientation="vertical"'],
       chat: ['class="chat', 'data-role="user"', 'data-role="assistant"', 'data-composer', 'class="tool-call"', 'class="typing"', 'class="citation"', 'class="sources"'],
       effects: ['border-beam', 'border-gradient', 'surface-glass', 'text-shimmer', 'divider-label'],

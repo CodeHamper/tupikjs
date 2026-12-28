@@ -102,7 +102,7 @@ setups.push(['[data-tag-input]', (box) => {
     } else if (e.key === 'Backspace' && !field.value) {
       const chips = box.querySelectorAll('.chip');
       const last = chips[chips.length - 1];
-      if (!last) return;
+      if (!last || last.matches(':disabled, [aria-disabled="true"]')) return;
       last.remove();
       emit(box, 'tk:tags', { values: values() });
     }
@@ -113,6 +113,7 @@ setups.push(['[data-tag-input]', (box) => {
   field.addEventListener('blur', () => add(field.value));
   box.addEventListener('click', (e) => {
     const target = e.target instanceof Element ? e.target : null;
+    if (target?.closest(':disabled, [aria-disabled="true"]')) return;
     if (target?.closest('.chip-remove')) {
       // Depois do clique genérico remover o chip: avisa e devolve o foco ao campo.
       setTimeout(() => {

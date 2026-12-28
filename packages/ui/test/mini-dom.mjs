@@ -196,8 +196,10 @@ class Element extends Target {
 }
 
 // ARIA attributes as properties, like the browser: null removes the attribute.
-for (const [property, attribute] of Object.entries({ role: 'role', ariaSort: 'aria-sort', ariaSelected: 'aria-selected', ariaCurrent: 'aria-current', ariaDisabled: 'aria-disabled' })) {
+const ARIA_PROPERTIES = { role: 'role', ariaSort: 'aria-sort', ariaSelected: 'aria-selected', ariaCurrent: 'aria-current', ariaDisabled: 'aria-disabled' };
+for (const [property, attribute] of Object.entries(ARIA_PROPERTIES)) {
   Object.defineProperty(Element.prototype, property, {
+    configurable: true,
     get() {
       return this.getAttribute(attribute);
     },
@@ -206,6 +208,10 @@ for (const [property, attribute] of Object.entries({ role: 'role', ariaSort: 'ar
       else this.setAttribute(attribute, value);
     },
   });
+}
+/** For a page that must prove the runtime reads ARIA attributes without depending on ARIAMixin reflection. */
+export function disableAriaReflection() {
+  for (const property of Object.keys(ARIA_PROPERTIES)) delete Element.prototype[property];
 }
 
 /** One compound selector: tag, classes, attributes, :scope, :not() of one compound, and the states of a control. */

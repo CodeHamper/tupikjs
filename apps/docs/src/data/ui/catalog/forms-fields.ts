@@ -125,21 +125,24 @@ const entries: readonly UiCatalogEntry[] = [
   {
     id: 'chip',
     name: l('Chips and filters', 'Chips e filtros'),
-    text: l('A filter that stays on or off, and removable tags whose button names what it removes.', 'Um filtro que fica ligado ou desligado, e tags removíveis cujo botão diz o que remove.'),
+    text: l('A filter that stays on or off or can be disabled, and removable tags whose button names what it removes.', 'Um filtro que fica ligado ou desligado ou pode ser desabilitado, e tags removíveis cujo botão diz o que remove.'),
     covers: ['chip'],
     section: 'chips',
     layout: 'block',
-    states: ['aria-pressed'],
+    states: ['aria-pressed', 'disabled', 'aria-disabled="true"'],
     html: (lang) => `
 <div class="stack">
   <div class="cluster">
     <button type="button" class="chip" aria-pressed="true">Design</button>
     <button type="button" class="chip" aria-pressed="false">${t(lang, 'Code', 'Código')}</button>
     <button type="button" class="chip" aria-pressed="false">Marketing</button>
+    <button type="button" class="chip" aria-pressed="false" disabled>${t(lang, 'Archived', 'Arquivado')}</button>
+    <button type="button" class="chip" aria-pressed="false" aria-disabled="true">${t(lang, 'Budget', 'Orçamento')}</button>
   </div>
   <div class="cluster">
     <span class="chip" data-dismissible>${t(lang, 'Remote', 'Remoto')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove Remote', 'Remover Remoto')}"></button></span>
     <span class="chip" data-dismissible>${t(lang, 'Full time', 'Tempo integral')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove Full time', 'Remover Tempo integral')}"></button></span>
+    <span class="chip" data-dismissible aria-disabled="true">${t(lang, 'On site', 'Presencial')}<button type="button" class="chip-remove" data-dismiss aria-label="${t(lang, 'Remove On site', 'Remover Presencial')}"></button></span>
   </div>
 </div>`,
   },

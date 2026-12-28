@@ -88,6 +88,7 @@ export const catalogKeywords: Readonly<Record<string, string>> = {
   'tabs-pills': 'tab abas guia',
   breadcrumb: 'path trail caminho migalhas navegacao',
   pagination: 'pager pages next previous paginas proxima anterior',
+  'period-nav': 'previous next month period date anterior proximo mes periodo data',
   steps: 'wizard stepper progress etapas assistente passo',
   'skip-link': 'accessibility keyboard acessibilidade teclado',
   'menu-button': 'dropdown actions kebab acoes',

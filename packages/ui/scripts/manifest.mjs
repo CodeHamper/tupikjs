@@ -332,8 +332,8 @@ export function buildManifest({ pkg, cfg, tokensCss, sources, scripts, specs }) 
     const declared = (spec.attributes ?? []).map((attribute, index) => {
       if (typeof attribute.name !== 'string' || typeof attribute.on !== 'string') throw new Error(`ui manifest: ${id}: attribute #${index + 1} needs \`name\` and \`on\``);
       const key = attributeKey(attribute.name);
-      // No CSS o atributo aparece num seletor ([data-state]) ou lido com attr(data-label).
-      const styled = cssText.includes(`[${key}`) || cssText.includes(`attr(${key})`);
+      // No CSS o atributo aparece num seletor ([data-state]), na pseudo-classe :disabled ou lido com attr(data-label).
+      const styled = cssText.includes(`[${key}`) || cssText.includes(`attr(${key})`) || (key === 'disabled' && cssText.includes(':disabled'));
       if (!styled && !scriptText.includes(key)) throw new Error(`ui manifest: ${id}: attribute ${key} is in neither the CSS nor the scripts`);
       return { name: attribute.name, on: attribute.on, styled, description: localized(attribute.description, `${id}: attribute ${key} description`) };
     });
