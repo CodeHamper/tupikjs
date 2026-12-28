@@ -1,6 +1,9 @@
 // The code of the playbooks is text in a template, which nothing compiles. Here it is compiled in the strict mode of the
 // repository against the sources of `@tupik/pages`, and the addresses the tables promise are asked of a real app.
-import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -224,10 +227,24 @@ describe('addresses the playbooks promise', () => {
     for (const other of ['[year]', '[category]']) {
       expect(row).toContain(`\`${other}\``);
       expect(() => serve([kept, `src/pages/${other}/[slug].tsx`])).toThrow('Conflicting parameter');
-      const [, from = '', to = ''] = /`'(\S+)': '(\S+)'`/.exec(row) ?? [];
-      const ask = serve([moved, `src/pages/${other}/[slug].tsx`], { redirects: { [from]: to } });
-      expect((await ask('/page2/')).headers.get('location')).toBe('/page/2');
-      expect((await ask('/page/2')).status).toBe(200);
+    }
+  });
+
+  it('moves /page2/ in one redirect under each trailing slash policy', async () => {
+    const row = rows('jekyll').find(([old]) => old?.startsWith('`/page2/`'))?.[1] ?? '';
+    const [, moved = ''] = files(row);
+    const examples = [...row.matchAll(/`'(\S+)': '(\S+)'` (with|without)\b/g)].map(([, from = '', to = '', word]) => ({ from, to, always: word === 'with' }));
+    expect(examples.map(({ always }) => always)).toEqual([true, false]);
+    for (const { from, to, always } of examples) {
+      const site = [moved, 'src/pages/[year]/[slug].tsx'];
+      const options = always ? { trailingSlash: 'always' } : {};
+      const ask = serve(site, { ...options, redirects: { [from]: to } });
+      expect(from).toBe('/page2/');
+      expect((await ask(from)).headers.get('location'), to).toBe(to);
+      expect((await ask(to)).status, to).toBe(200);
+      // The other form is the one that redirects twice.
+      const other = to.endsWith('/') ? to.slice(0, -1) : `${to}/`;
+      expect((await ask(other)).headers.get('location'), other).toBe(to);
     }
   });
 
@@ -254,6 +271,41 @@ describe('addresses the playbooks promise', () => {
     expect((await ask(from.slice(0, -1))).status).toBe(404);
     expect((await ask(from)).headers.get('location')).toBe(to);
     expect((await ask(to)).status).toBe(200);
+  });
+
+  it('serves the dotted names of a Hugo site from the slugs of its collection', async () => {
+    const block = fences(playbook('hugo')).find((code) => code.startsWith('export const posts =')) ?? '';
+    const js = ts.transpileModule(block.replace('export const posts =', 'const options =').replace('defineCollection(', '(').replace(/import\.meta\.glob\(.+\),$/m, '{},'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const slug = new Function('schema', `${js}\nreturn options.slug;`)({}) as (file: string) => string;
+    const ask = serve(['src/pages/posts/[...path].tsx'], { trailingSlash: 'always', redirects: { '/posts/release-1.2/': '/posts/release-1-2/' } });
+    for (const [file, address] of [
+      ['release-1.2.md', '/posts/release-1-2/'],
+      ['release-1.2/index.md', '/posts/release-1-2/'],
+      ['v1.2/install.md', '/posts/v1.2/install/'], // the address Hugo gave it
+    ] as const) {
+      expect(`/posts/${slug(`./posts/${file}`)}/`, file).toBe(address);
+      const response = await ask(address);
+      expect([response.status, response.headers.get('location')], file).toEqual([200, null]);
+    }
+    expect((await ask('/posts/release-1.2/')).headers.get('location')).toBe('/posts/release-1-2/');
+  });
+
+  it('lists the files and the folders whose name has a dot', async () => {
+    const command = /`(find src\/content [^`]+)`/.exec(playbook('hugo'))?.[1] ?? '';
+    const root = await mkdtemp(join(tmpdir(), 'tupik-dots-'));
+    try {
+      for (const file of ['release-1.2.md', 'release-2.0/index.md', 'v1.2/install.md', 'plain/index.md', 'hello.md']) {
+        const path = join(root, 'src/content/posts', file);
+        await mkdir(dirname(path), { recursive: true });
+        await writeFile(path, '');
+      }
+      const found = execFileSync('sh', ['-c', command], { cwd: root, encoding: 'utf8' }).trim().split('\n').sort();
+      expect(found).toEqual(['release-1.2.md', 'release-2.0', 'v1.2'].map((name) => `src/content/posts/${name}`));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it('names the status a redirect really has', async () => {

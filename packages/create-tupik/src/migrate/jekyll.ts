@@ -111,7 +111,7 @@ ${todo('Create the post route for your permalink style, with `access: \'public\'
 ${todo('Check the posts with a dot in the name, such as `2024-03-01-release-1.2.md`, unless your addresses end in `.html`. Tupik Pages takes `/blog/release-1.2/` for a file with an extension, not for a page, and with `trailingSlash: \'always\'` its prerender stops with a 404. Add `.replaceAll(\'.\', \'-\')` to the end of the `slug` function and declare the old address: `redirects: { \'/blog/release-1.2/\': \'/blog/release-1-2/\' }`.')}
 ${todo('Count the categories of each post: with two or more in any of them, use the `[...path].tsx` route.')}
 ${todo('Pages without a `permalink` answered at `/about.html`. Keep that with `about.html.tsx`, or move to `/about` and declare the redirect.')}
-${todo('Collect every `redirect_from` into `redirects`. Each one is a plain path: `/old` and `/old/` are two entries.')}
+${todo('Collect every `redirect_from` into `redirects`. Each one is a plain path: `/old` and `/old/` are two entries. With `trailingSlash: \'always\'` end the new address in `/` too, or it redirects twice.')}
 ${todo('Parameters at the same level of the address must share one name: `[year]/...` and `[slug].tsx` in one folder fail at startup.')}
 
 ## 3. Layouts, includes and Liquid
@@ -161,7 +161,7 @@ ${todo('Compare the HTML and the heading ids of a few long posts with the saved 
 | Jekyll | Tupik Pages |
 | --- | --- |
 | \`index.html\` with \`paginator.posts\` (jekyll-paginate) | \`src/pages/index.tsx\` with the first page of \`posts.all()\` |
-| \`/page2/\` (\`paginate_path\`) | \`src/pages/page[num].tsx\` keeps the address. It cannot be in the same folder as a parameter with another name, such as \`[year]\` or \`[category]\`: there, use \`src/pages/page/[num].tsx\` at \`/page/2\` and declare one redirect per page (\`'/page2/': '/page/2'\`) |
+| \`/page2/\` (\`paginate_path\`) | \`src/pages/page[num].tsx\` keeps the address. It cannot be in the same folder as a parameter with another name, such as \`[year]\` or \`[category]\`: there, use \`src/pages/page/[num].tsx\` and declare one redirect per page, straight to the final address: \`'/page2/': '/page/2/'\` with \`trailingSlash: 'always'\`, \`'/page2/': '/page/2'\` without it. The other form redirects twice |
 | \`site.categories\`, \`site.tags\` | The distinct values of the field over \`posts.all()\` |
 | \`/category/news/\` (jekyll-archives, or one file per category) | \`src/pages/category/[category].tsx\`, with one \`prerender\` entry per category |
 | \`/2024/\` (archives by year) | A page with a parameter and one \`prerender\` entry per year |

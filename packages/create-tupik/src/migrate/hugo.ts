@@ -54,15 +54,17 @@ The collection of a section with leaf bundles:
 export const posts = defineCollection({
   schema,
   files: import.meta.glob(['./posts/**/*.md', '!./posts/**/_index.md'], { eager: true, query: '?raw', import: 'default' }),
-  slug: (file) => file.replace(/^\\.\\/posts\\//, '').replace(/(\\/index)?\\.md$/, '').replaceAll('.', '-'), // my-post/index.md -> my-post
+  slug: (file) => file.replace(/^\\.\\/posts\\//, '').replace(/(\\/index)?\\.md$/, '').replace(/\\.(?=[^/]*$)/g, '-'), // my-post/index.md -> my-post
   markdown: { slugs: 'github' }, // the heading ids Goldmark gives by default
 });
 \`\`\`
 
-The last \`replaceAll\` is for names such as \`release-1.2.md\`. Tupik Pages takes an address whose last segment has a dot for a
-file with an extension and gives it no final \`/\`, so with \`trailingSlash: 'always'\` the build asks for
-\`/posts/release-1.2\`, no route answers there, and the prerender stops with a 404. Hugo kept the dot: each of those
-addresses changes and needs a redirect. Remove the \`replaceAll\` if your addresses end in \`.html\`.
+The last \`replace\` changes the dots of the last segment only: \`release-1.2.md\` and \`release-1.2/index.md\` are both
+\`release-1-2\`. The dot of a folder above it stays, so \`v1.2/install.md\` is \`v1.2/install\`, as in Hugo. Tupik Pages takes an
+address whose last segment has a dot for a file with an extension and gives it no final \`/\`, so with
+\`trailingSlash: 'always'\` the build asks for \`/posts/release-1.2\`, no route answers there, and the prerender stops with a
+404. Hugo kept that dot: each of those addresses changes and needs a redirect. Remove that \`replace\` if your addresses
+end in \`.html\`.
 
 With translations next to the originals (\`other.md\` and \`other.pt.md\`), the glob above also reads \`other.pt.md\` as one more
 post. Add \`'!./posts/**/*.pt.md'\` to its list, one pattern per language, and give each language a collection that takes
@@ -72,7 +74,7 @@ the language out of the slug:
 export const postsPt = defineCollection({
   schema,
   files: import.meta.glob(['./posts/**/*.pt.md', '!./posts/**/_index.pt.md'], { eager: true, query: '?raw', import: 'default' }),
-  slug: (file) => file.replace(/^\\.\\/posts\\//, '').replace(/(\\/index)?\\.pt\\.md$/, '').replaceAll('.', '-'), // other.pt.md -> other
+  slug: (file) => file.replace(/^\\.\\/posts\\//, '').replace(/(\\/index)?\\.pt\\.md$/, '').replace(/\\.(?=[^/]*$)/g, '-'), // other.pt.md -> other
   markdown: { slugs: 'github' },
 });
 \`\`\`
@@ -81,7 +83,7 @@ ${todo('Convert TOML and JSON front matter to YAML in a copy of the site, then c
 ${todo('Write one schema per section from the fields its files really use. `unknownFields: \'error\'` names every file with a field you forgot.')}
 ${todo('Decide what happens to posts with a future `date`, a `publishDate` or an `expiryDate`: Hugo hid them and the collection does not.')}
 ${todo('Hugo lowercases the addresses it takes from file names. Rename files with capitals, or lowercase them in the `slug` function.')}
-${todo('List the files with a dot in the name (`find src/content -name \'*.*.md\'`). Except for translations, the dot becomes `-` in the slug: declare the old address, `redirects: { \'/posts/release-1.2/\': \'/posts/release-1-2/\' }`.')}
+${todo('List the files and folders with a dot in the name (`find src/content -name \'*.*.md\' -o -type d -name \'*.*\'`). Except for translations, the dot of a file or of a leaf bundle (a folder with an `index.md`) becomes `-` in the slug: declare the old address, `redirects: { \'/posts/release-1.2/\': \'/posts/release-1-2/\' }`. Any other folder keeps its dot and needs no redirect.')}
 ${todo('On a site with translations, leave them out of the glob of the default language and check that no slug ends in a language code.')}
 ${todo('Compare the HTML of a few entries with the saved pages. Raw HTML is escaped, as Hugo omits it without `unsafe: true`; list the elements your content needs in `markdown.html`.')}
 
