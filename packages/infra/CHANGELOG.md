@@ -1,5 +1,9 @@
 # @tupik/infra
 
+## 1.24.2
+
+No changes in this release.
+
 ## 1.24.1
 
 No changes in this release.

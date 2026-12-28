@@ -1,5 +1,27 @@
 # @tupik/pages
 
+## 0.14.0
+
+### Minor Changes
+
+- d2ce143: Third-party scripts that wait for consent. Nothing changes for a site that does not use the new helpers.
+  
+  - `consentScript({ src, category, ... })` returns an inert `<script type="text/plain">` tag with every attribute escaped.
+  - `consentGate()` returns a small inline script that loads the tags whose category the visitor granted, once and in document
+    order: by the choice in `localStorage` (`tupik-consent`) and by the `tk:consent` event. With no choice, an invalid one or a
+    blocked storage, nothing loads.
+  - `readConsent()` and `writeConsent(choice)` read and store the choice in the format of the gate, for the site's own banner. They are also in
+    `@tupik/pages/client`.
+  - Revoking does not unload a script that already ran: reload the page for that. A strict Content-Security-Policy needs the
+    hash of the gate, or a nonce.
+
+### Patch Changes
+
+- 2f3c575: `robotsFile` and `createPages({ robots })` name the field when a rule holds an object with a BigInt, as in `allow: { a: 7n }`. The error was
+  the one of `JSON.stringify`. An object in `userAgent`, `allow` or `disallow` is now refused with its place in the rules, such as
+  `rules[0].allow`, and a Symbol is shown in the message instead of `undefined`. The values a rule accepts are the same.
+- @tupik/core@1.24.2
+
 ## 0.13.2
 
 ### Patch Changes
