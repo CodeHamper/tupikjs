@@ -67,6 +67,10 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.mjs"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.mjs"
+    },
     "./virtual": {
       "types": "./virtual.d.ts"
     }
@@ -100,6 +104,7 @@
   "devDependencies": {
     "@tupik/schema": "workspace:^",
     "@types/node": "^22.0.0",
+    "jsdom": "^31.3.0",
     "micromark": "^4.0.3",
     "micromark-extension-gfm": "^3.0.0",
     "preact": "^10.27.0",

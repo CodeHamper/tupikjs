@@ -6264,6 +6264,77 @@ loader reads, a CMS, a database.
 - A cache that is missing, damaged, of another format or from another fingerprint is ignored with one log line, and
   the build renders everything. A build that fails keeps the cache of the last one that passed.
 
+## Testing a component at a route (`@tupik/pages/testing`)
+
+A component that reads `location.pathname` or `location.search` needs an address before it renders in a test.
+`mountRoute` sets it, renders the component and puts everything back:
+
+```tsx
+// @vitest-environment jsdom
+import { afterEach, expect, it } from 'vitest';
+import { mountRoute, type MountedRoute } from '@tupik/pages/testing';
+
+function Results({ limit }: { limit: number }) {
+  const query = new URLSearchParams(location.search);
+  return <p>{`${location.pathname}: ${query.getAll('tag').join(', ')} (${limit})`}</p>;
+}
+
+let page: MountedRoute<{ limit: number }> | undefined;
+afterEach(() => page?.unmount());
+
+it('lists the tags of the address', () => {
+  page = mountRoute(Results, {
+    route: '/shops/:shop',
+    params: { shop: 'tea house' },
+    query: { tag: ['green', 'black'], page: undefined },
+    props: { limit: 10 },
+  });
+  expect(page.url).toBe('/shops/tea%20house?tag=green&tag=black');
+  expect(page.container.textContent).toBe('/shops/tea%20house: green, black (10)');
+
+  page.rerender({ limit: 20 }); // same address, new props
+  expect(page.container.textContent).toContain('(20)');
+});
+```
+
+The tests need [jsdom](https://github.com/jsdom/jsdom) (`pnpm add -D jsdom`), through the comment above or
+`environment: 'jsdom'` in the Vitest config. `@tupik/pages` does not install it.
+
+To render with something else, set only the address:
+
+```tsx
+import { render } from 'preact';
+import { setTestRoute } from '@tupik/pages/testing';
+
+const { url, restore } = setTestRoute({ route: '/search', query: '?q=tea', hash: 'results' });
+render(<Search />, document.body); // location.search is '?q=tea'
+render(null, document.body);
+restore(); // the address from before
+```
+
+| Function | What it does |
+| --- | --- |
+| `routeUrl(options)` | Returns the address as text. Pure: it works in Node without a DOM. |
+| `setTestRoute(options)` | Puts it in `location` with `history.replaceState`; returns `{ url, restore }`. |
+| `mountRoute(Component, options)` | Sets the address and renders; returns `{ container, url, rerender, unmount }`. Also takes `props` and `container`. |
+
+| Option | Accepts |
+| --- | --- |
+| `route` | A pattern (`/posts/:slug`, `/docs/*path`) or a path. It starts with `/`. A `?` or `#` in it cannot be combined with `query` or `hash`. |
+| `params` | The parameters of the pattern, checked and encoded as in [`href`](#typed-links-href). |
+| `query` | An object, or text with or without the `?`. In an object, an array repeats the key, `null`, `undefined` and `[]` are left out, and `''` stays as `key=`. |
+| `hash` | The fragment, with or without the `#`. |
+
+A `query` or `hash` given as text keeps its `%` escapes; spaces, quotes, non-ASCII characters and an inner `#` are encoded.
+
+- **There is no client-side router**, here or in the package. The helper prepares the address and renders one component:
+  it does not check that the route exists, run a loader or a layout, or pass the parameters to the component.
+- `unmount` removes the container the helper added to `document.body`. A `container` you pass is emptied and stays. The
+  rest of the body is not touched, and a second call does nothing.
+- If a render throws, the container and the address are cleaned up before the error reaches the test.
+- Effects and state updates run later, as Preact schedules them: wait for them with `vi.waitFor`.
+- With two addresses set at the same time, undo them in reverse order.
+
 ## Deployment
 
 ### Static hosting (`target: 'static'`)
@@ -6357,6 +6428,7 @@ Build with `tupikPages({ target: 'workers' })`, then:
 | `routeTypes(files, root)` | Source of the declaration file with the routes, the one `tupikPages({ routeTypes })` writes. |
 | `tupikPages(options)` (`@tupik/pages/vite`) | Vite plugin; `virtual:tupik-pages/assets`. |
 | `withStatic(app, { dir, prefix?, headers? })` (`@tupik/pages/node`) | Node static + app fallback; the build's security headers and `ETag` / `304`. |
+| `routeUrl(options)` / `setTestRoute(options)` / `mountRoute(Component, options)` (`@tupik/pages/testing`) | Tests in jsdom: the address of a route, and a component rendered at it; `RouteTestOptions`, `MountedRoute`. |
 | `PageAssets`, `Page`, `PageProps`, `PageContext`, `PageHead`, `LayoutPage`, `LoaderResult`, … | Types. |
 
 ## Limits of the MVP
