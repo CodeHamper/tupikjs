@@ -469,8 +469,8 @@ export default definePage({ access: 'public', title: 'Reader', component: () => 
         '<code>navigate(to, { replace, scroll, focus })</code> aceita só um caminho que começa com uma única <code>/</code>; o resto lança <code>TypeError</code>. Voltar e avançar atualizam a tela; um <code>history.pushState</code> direto, não.',
       ),
       l(
-        'When the path changes, the focus moves to the first <code>h1</code> or <code>[data-route-title]</code>, so screen readers announce the new screen; turn it off with <code>focusTitle={false}</code>. A push or replace scrolls to the fragment or to the top, unless <code>scroll: false</code>.',
-        'Quando o caminho muda, o foco vai para o primeiro <code>h1</code> ou <code>[data-route-title]</code>, e leitores de tela anunciam a nova tela; desligue com <code>focusTitle={false}</code>. Um push ou replace rola até o fragmento ou o topo, a menos que receba <code>scroll: false</code>.',
+        'When the path changes, the focus moves to the first <code>h1</code> or <code>[data-route-title]</code>, so screen readers announce the new screen; turn it off with <code>focusTitle={false}</code>. Returning from a lazy route that was still loading moves the focus to the title when the path changed. A successful <code>reset</code> moves it whenever <code>focusTitle</code> allows it and the navigation did not pass <code>focus: false</code>, including at mount and on a query-only change. The loading fallback never takes it. A push or replace scrolls to the fragment or to the top, unless <code>scroll: false</code>.',
+        'Quando o caminho muda, o foco vai para o primeiro <code>h1</code> ou <code>[data-route-title]</code>, e leitores de tela anunciam a nova tela; desligue com <code>focusTitle={false}</code>. Voltar de uma rota lazy que ainda carregava leva o foco ao título quando o caminho mudou. Um <code>reset</code> que funciona o leva sempre que <code>focusTitle</code> permite e a navegação não passou <code>focus: false</code>, inclusive no mount e numa mudança só de query. O fallback de loading nunca o recebe. Um push ou replace rola até o fragmento ou o topo, a menos que receba <code>scroll: false</code>.',
       ),
       l(
         'The <code>title</code> of a route sets <code>document.title</code>. A route without one, and the unmount, bring back the title from before.',
@@ -557,7 +557,7 @@ const routes: readonly RouteDefinition[] = [
 ];
 
 export const App = () => (
-  <ErrorBoundary fallback={Crashed}> {/* «errors of a layout|erros de um layout» */}
+  <ErrorBoundary fallback={Crashed}> {/* «errors the Router does not take|erros que o Router não captura» */}
     <Router
       routes={routes}
       loading={Loading}
@@ -570,16 +570,16 @@ export const App = () => (
     ),
     list(
       l(
-        'The loader runs once per route: a loaded screen renders at once. When the person moves on before a screen arrives, only the last navigation decides what is shown. The focus waits for the screen, so give <code>loading</code> a <code>role="status"</code>.',
-        'O loader executa uma vez por rota: uma tela já carregada aparece na hora. Se a pessoa sai antes de a tela chegar, só a última navegação decide o que aparece. O foco espera a tela, então dê <code>role="status"</code> ao <code>loading</code>.',
+        'The loader runs once per route: a loaded screen renders at once. When the person moves on before a screen arrives, only the last navigation decides what is shown. The focus waits for the screen, so give <code>loading</code> a <code>role="status"</code>. A loading fallback that throws shows <code>error</code> and ends the navigation with <code>error</code>; the ready screen replaces it in the same layouts.',
+        'O loader executa uma vez por rota: uma tela já carregada aparece na hora. Se a pessoa sai antes de a tela chegar, só a última navegação decide o que aparece. O foco espera a tela, então dê <code>role="status"</code> ao <code>loading</code>. Um fallback de loading que lança mostra <code>error</code> e termina a navegação com <code>error</code>; a tela pronta o substitui nos mesmos layouts.',
       ),
       l(
         '<code>Link</code> loads the screen when the pointer or the focus reaches it; <code>prefetch={false}</code> turns it off, and <code>useRouter().prefetch(to)</code> does it from code. A prefetch that fails is silent, and the navigation tries again.',
         'O <code>Link</code> carrega a tela quando o ponteiro ou o foco chega nele; <code>prefetch={false}</code> desliga, e <code>useRouter().prefetch(to)</code> faz o mesmo pelo código. Uma pré-carga que falha é silenciosa, e a navegação tenta de novo.',
       ),
       l(
-        '<code>onError</code> is called once per error, with <code>phase</code> <code>\'load\'</code> or <code>\'render\'</code>. <code>reset</code> renders the screen again or calls the loader again, and any navigation clears the error. With neither <code>error</code> nor <code>onError</code>, the error goes to the boundary above the Router.',
-        '<code>onError</code> é chamado uma vez por erro, com <code>phase</code> <code>\'load\'</code> ou <code>\'render\'</code>. <code>reset</code> renderiza a tela de novo ou chama o loader de novo, e qualquer navegação limpa o erro. Sem <code>error</code> nem <code>onError</code>, o erro sobe para o limite acima do Router.',
+        '<code>onError</code> is called once per error, with <code>phase</code> <code>\'load\'</code> or <code>\'render\'</code> (render covers the screen, its <code>loading</code>, its <code>title</code> and a layout). <code>reset</code> renders the screen again or calls the loader again, and any navigation clears the error. With neither <code>error</code> nor <code>onError</code>, the error goes to the boundary above the Router; a layout error is shown outside all the layouts of the route (healthy outer layouts unmount and mount again on reset or the next navigation), and the navigation ends with <code>error</code> before the error leaves.',
+        '<code>onError</code> é chamado uma vez por erro, com <code>phase</code> <code>\'load\'</code> ou <code>\'render\'</code> (render cobre a tela, o <code>loading</code>, o <code>title</code> e um layout). <code>reset</code> renderiza a tela de novo ou chama o loader de novo, e qualquer navegação limpa o erro. Sem <code>error</code> nem <code>onError</code>, o erro sobe para o limite acima do Router; um erro de layout é mostrado fora de todos os layouts da rota (layouts externos saudáveis desmontam e voltam a montar no reset ou na próxima navegação), e a navegação termina com <code>error</code> antes de o erro sair.',
       ),
       l(
         'An error in an event handler, a timer or a promise is not caught by any boundary: handle it in the screen, and let <code>reportErrors</code> send the rest.',
@@ -591,8 +591,8 @@ export const App = () => (
       ),
     ),
     p(
-      'For a progress bar, the Router dispatches <code>tk:navigation-start</code> and <code>tk:navigation-end</code> on <code>window</code> when the path or the query changes. Every start has exactly one end, whose <code>status</code> is <code>loaded</code>, <code>error</code> or <code>cancelled</code>; the first render, a fragment and a prefetch fire none:',
-      'Para uma barra de progresso, o Router dispara <code>tk:navigation-start</code> e <code>tk:navigation-end</code> em <code>window</code> quando o caminho ou a query muda. Todo início tem exatamente um fim, com <code>status</code> <code>loaded</code>, <code>error</code> ou <code>cancelled</code>; a primeira renderização, um fragmento e uma pré-carga não disparam nenhum:',
+      'For a progress bar, the Router dispatches <code>tk:navigation-start</code> and <code>tk:navigation-end</code> on <code>window</code> when the path or the query changes. Every start has exactly one end, whose <code>status</code> is <code>loaded</code>, <code>error</code> or <code>cancelled</code>; the first render, a fragment and a prefetch fire none. A failure in <code>title</code>, <code>loading</code>, a screen or a layout during the render ends its navigation with <code>error</code>, before the error can leave the Router; an error thrown later, as in a passive <code>useEffect</code>, arrives after the navigation already ended as loaded:',
+      'Para uma barra de progresso, o Router dispara <code>tk:navigation-start</code> e <code>tk:navigation-end</code> em <code>window</code> quando o caminho ou a query muda. Todo início tem exatamente um fim, com <code>status</code> <code>loaded</code>, <code>error</code> ou <code>cancelled</code>; a primeira renderização, um fragmento e uma pré-carga não disparam nenhum. Uma falha em <code>title</code>, <code>loading</code>, uma tela ou um layout durante a renderização termina a navegação com <code>error</code>, antes que o erro possa sair do Router; um erro lançado depois, como em um <code>useEffect</code> passivo, chega depois de a navegação já ter terminado como loaded:',
     ),
     code(
       `import { useEffect, useState } from 'preact/hooks';

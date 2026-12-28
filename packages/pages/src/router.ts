@@ -55,7 +55,7 @@ export interface RouteErrorProps extends RouteProps {
 export interface RouteErrorInfo {
   /** The pattern of the route; `undefined` for `notFound`. */
   readonly pattern: string | undefined;
-  /** `load` when the `lazy` of the route failed, `render` when the screen threw. */
+  /** `load` when the `lazy` of the route failed, `render` when the screen, its `loading`, its `title` or a layout threw. */
   readonly phase: 'load' | 'render';
 }
 
@@ -87,12 +87,13 @@ export interface RouterProps {
   /** Shown inside the layouts while the screen of a `lazy` route loads. Without it, nothing is rendered there. */
   readonly loading?: ComponentType<RouteProps>;
   /**
-   * Shown inside the layouts when a screen throws or its `lazy` fails. The next navigation clears it. An error of a
-   * layout is not caught here: put an `ErrorBoundary` around the Router. With neither `error` nor `onError`, an error
-   * goes to the boundary above the Router, if there is one, or is thrown; with `onError` alone, nothing is rendered.
+   * Shown inside the layouts when a screen, its `loading` or its `title` throws, or its `lazy` fails; when a layout
+   * throws it is shown outside the failed layouts. The next navigation clears it. With neither `error` nor `onError`,
+   * an error goes to the boundary above the Router, if there is one, or is thrown; with `onError` alone, nothing is
+   * rendered. The `tk:navigation-end` of the navigation comes before that error leaves the Router.
    */
   readonly error?: ComponentType<RouteErrorProps>;
-  /** The hook for a collector of errors: called once per error of a screen or of the load of one. */
+  /** The hook for a collector of errors: called once per error of a screen, of a layout or of the load of a screen. */
   readonly onError?: (error: unknown, info: RouteErrorInfo) => void;
   /** Moves the focus to the title of the screen when the path changes. Default `true`. */
   readonly focusTitle?: boolean;
@@ -231,13 +232,13 @@ function announce<Type extends 'tk:navigation-start' | 'tk:navigation-end'>(type
 }
 
 interface ScreenBoundaryProps {
-  readonly resetKey: Entry;
+  readonly resetKey: unknown;
   readonly onCatch: (error: unknown) => boolean;
   readonly show: (error: unknown, reset: () => void) => ComponentChild;
   readonly children?: ComponentChildren;
 }
 
-/** The boundary around a screen: the Router decides what an error does. */
+/** A boundary of the Router: the Router decides what an error of the tree does. */
 class ScreenBoundary extends Boundary<ScreenBoundaryProps> {
   protected override caught(error: unknown): boolean {
     return this.props.onCatch(error);
@@ -254,7 +255,7 @@ function Rethrow({ error }: { readonly error: unknown }): never {
 }
 
 /** Sets `document.title` while there is one to set, and puts back the title from before on a route without one and at the end. */
-function useDocumentTitle(title: string | undefined, entry: Entry): void {
+function useDocumentTitle(title: string | undefined, entry: Entry, skip = false): void {
   const before = useRef(document.title);
   const changed = useRef(false);
   const restore = (): void => {
@@ -262,10 +263,11 @@ function useDocumentTitle(title: string | undefined, entry: Entry): void {
     changed.current = false;
   };
   useLayoutEffect(() => {
+    if (skip) return;
     if (title === undefined) return restore();
     document.title = title;
     changed.current = true;
-  }, [title, entry]);
+  }, [title, entry, skip]);
   useLayoutEffect(() => restore, []);
 }
 
@@ -288,9 +290,20 @@ export function Router(props: RouterProps): JSX.Element {
   const { routes, notFound, focusTitle = true, titleSelector = 'h1, [data-route-title]' } = props;
   const [entry, setEntry] = useState<Entry>(() => ({ location: currentLocation(), moved: false }));
   const [failed, setFailed] = useState<LoadFailure | undefined>(undefined);
-  const [, redraw] = useReducer<number, void>((count) => count + 1, 0);
+  const [revision, redraw] = useReducer<number, void>((count) => count + 1, 0);
   const container = useRef<HTMLDivElement>(null);
-  const shownPath = useRef<string | undefined>(undefined);
+  /** The entry whose path the focus rule compares with the next one; updated even while the screen loads. */
+  const trackedEntry = useRef<Entry | undefined>(undefined);
+  /** Whether the tracked entry was still loading when its effect last ran. */
+  const trackedWaiting = useRef(false);
+  /** Whether the current entry should take the focus when its screen is ready. */
+  const focusFor = useRef<{ readonly entry: Entry; readonly focus: boolean } | undefined>(undefined);
+  /** Set when a render of the ready screen failed, so a retry that works puts the focus on its title. */
+  const recoveryFocus = useRef<{ readonly entry: Entry; readonly focus: boolean } | undefined>(undefined);
+  /** A screen error caught for the entry, and whether the screen was still loading. */
+  const screenCaught = useRef<{ readonly entry: Entry; readonly waiting: boolean } | undefined>(undefined);
+  /** A layout error caught for the entry; it stays until a retry or another navigation. */
+  const layoutCaught = useRef<Entry | undefined>(undefined);
   const focusedEntry = useRef<Entry | undefined>(undefined);
   const scrolledEntry = useRef<Entry | undefined>(undefined);
   const unmounted = useRef(false);
@@ -387,8 +400,17 @@ export function Router(props: RouterProps): JSX.Element {
     [routeProps, match, navigate, prefetch],
   );
 
-  const title = match?.route.title;
-  useDocumentTitle(typeof title === 'function' ? title(routeProps) : title, entry);
+  const titleSource = match?.route.title;
+  let titleValue: string | undefined;
+  let titleThrown = false;
+  let titleError: unknown = undefined;
+  try {
+    titleValue = typeof titleSource === 'function' ? titleSource(routeProps) : titleSource;
+  } catch (error) {
+    titleThrown = true;
+    titleError = error;
+  }
+  useDocumentTitle(titleValue, entry, titleThrown);
 
   const route = match?.route;
   const pattern = match?.pattern;
@@ -397,9 +419,49 @@ export function Router(props: RouterProps): JSX.Element {
   // A failure belongs to one navigation: the next one, to the same address too, tries again.
   const failure = lazy !== undefined && component === undefined && failed?.entry === entry && failed.pattern === pattern ? failed : undefined;
   const waiting = lazy !== undefined && component === undefined && failure === undefined;
+  const screenResetKey = useMemo(() => ({ entry, waiting }), [entry, waiting]);
+
+  const onError = props.onError;
+  const fallback = route?.error ?? props.error;
+  const canCatch = fallback !== undefined || onError !== undefined;
+
+  /** Makes a successful retry put the focus on the title, unless the navigation or focusTitle turns it off. */
+  const armRecoveryFocus = (): void => {
+    focusedEntry.current = undefined;
+    recoveryFocus.current = { entry, focus: entry.options?.focus ?? focusTitle };
+  };
+
+  /** Records an error of the current render, ends its navigation and hands it to the collector once. */
+  const noteCaught = (error: unknown, layer: 'screen' | 'layout'): boolean => {
+    finish('error', location);
+    if (onError !== undefined) callCollector(() => onError(error, { pattern, phase: 'render' }));
+    if (canCatch) {
+      if (layer === 'screen') screenCaught.current = { entry, waiting };
+      else layoutCaught.current = entry;
+      if (!waiting) armRecoveryFocus();
+    }
+    return canCatch;
+  };
+
+  const showError = (error: unknown, reset: () => void): ComponentChild =>
+    fallback === undefined ? null : h(fallback, { ...routeProps, error, reset });
+  const retryBoundary = (reset: () => void): (() => void) => () => {
+    screenCaught.current = undefined;
+    layoutCaught.current = undefined;
+    armRecoveryFocus();
+    reset();
+    redraw();
+  };
+  const showWithRetry = (error: unknown, reset: () => void): ComponentChild => showError(error, retryBoundary(reset));
+  const resetFailure = (): void => {
+    screenCaught.current = undefined;
+    layoutCaught.current = undefined;
+    armRecoveryFocus();
+    setFailed(undefined);
+  };
 
   useLayoutEffect(() => {
-    if (!waiting || lazy === undefined || pattern === undefined) return;
+    if (!waiting || titleThrown || lazy === undefined || pattern === undefined) return;
     let current = true;
     const screen = load(pattern, lazy);
     screen.wanted = true;
@@ -412,52 +474,75 @@ export function Router(props: RouterProps): JSX.Element {
     return () => {
       current = false;
     };
-  }, [entry, pattern, waiting]);
+  }, [entry, pattern, titleThrown, waiting]);
 
   useLayoutEffect(() => {
+    if (trackedEntry.current !== entry) {
+      const previous = trackedEntry.current;
+      const previousPath = previous?.location.pathname;
+      const inherited =
+        previous !== undefined && previousPath === location.pathname && trackedWaiting.current && focusFor.current?.entry === previous
+          ? focusFor.current.focus
+          : undefined;
+      const explicit = entry.options?.focus;
+      focusFor.current = {
+        entry,
+        focus: entry.moved && (explicit ?? inherited ?? (focusTitle && previousPath !== undefined && previousPath !== location.pathname)),
+      };
+      trackedEntry.current = entry;
+      if (recoveryFocus.current?.entry !== entry) recoveryFocus.current = undefined;
+    }
+    trackedWaiting.current = waiting;
     if (waiting) return;
-    // The title takes the focus when the screen is there, which after a failed load is when a retry works.
-    if (failure === undefined && focusedEntry.current !== entry) {
+    const screenError = screenCaught.current?.entry === entry && screenCaught.current.waiting === waiting;
+    const layoutError = layoutCaught.current === entry;
+    const caught = screenError || layoutError;
+    // The title takes the focus when the screen is there, which after a failed load or a retry that works is when it arrives.
+    if (failure === undefined && !caught && focusedEntry.current !== entry) {
+      const wanted =
+        (focusFor.current?.entry === entry && focusFor.current.focus) ||
+        (recoveryFocus.current?.entry === entry && recoveryFocus.current.focus);
+      if (wanted) focusFirst(container.current, titleSelector);
       focusedEntry.current = entry;
-      const previous = shownPath.current;
-      shownPath.current = location.pathname;
-      if (entry.moved && (entry.options?.focus ?? (focusTitle && previous !== location.pathname))) focusFirst(container.current, titleSelector);
+      if (recoveryFocus.current?.entry === entry) recoveryFocus.current = undefined;
     }
     // After back and forward the browser restores the position itself.
     if (scrolledEntry.current !== entry) {
       scrolledEntry.current = entry;
       if (entry.options !== undefined && entry.options.scroll !== false) scrollToTarget(location.hash);
     }
-    finish(failure === undefined ? 'loaded' : 'error', location);
-  }, [entry, waiting, failure]);
-
-  const { onError } = props;
-  const fallback = route?.error ?? props.error;
-  const showError = (error: unknown, reset: () => void): ComponentChild =>
-    fallback === undefined ? null : h(fallback, { ...routeProps, error, reset });
+    finish(failure === undefined && !caught ? 'loaded' : 'error', location);
+  }, [entry, waiting, failure, revision]);
 
   let screen: ComponentChild = null;
-  if (waiting) {
+  if (titleThrown) {
+    screen = h(Rethrow, { error: titleError });
+  } else if (waiting) {
     const loading = route?.loading ?? props.loading;
     if (loading !== undefined) screen = h(loading, { ...routeProps });
   } else if (failure !== undefined) {
     // With nobody to show it or to be told, the error goes up instead of leaving an empty screen.
-    screen = fallback === undefined && onError === undefined ? h(Rethrow, { error: failure.error }) : showError(failure.error, () => setFailed(undefined));
+    screen = canCatch ? showError(failure.error, resetFailure) : h(Rethrow, { error: failure.error });
   } else if (component !== undefined) {
     // A route component takes RouteProps in either form (see RouteComponent).
     screen = h(component as ComponentType<RouteProps>, { ...routeProps });
   }
-  const onCatch = (error: unknown): boolean => {
-    finish('error', location);
-    if (onError !== undefined) callCollector(() => onError(error, { pattern, phase: 'render' }));
-    return fallback !== undefined || onError !== undefined;
-  };
-  const guarded = h(ScreenBoundary, { key: pattern ?? '', resetKey: entry, onCatch, show: showError }, screen);
+  const guarded = h(
+    ScreenBoundary,
+    { key: pattern ?? '', resetKey: screenResetKey, onCatch: (error: unknown): boolean => noteCaught(error, 'screen'), show: showWithRetry },
+    screen,
+  );
   // Only the boundary of the screen has a key. Preact keeps a layout while the same component is at the same depth, so a
   // key here, or one that depends on the route, would mount the shell again on every navigation.
   const tree = (route?.layouts ?? []).reduceRight<ComponentChild>(
     (inner, layout) => h(layout as ComponentType<LayoutProps>, { ...routeProps }, inner),
     guarded,
+  );
+  // A layout that throws is caught here, outside the layouts that failed; with nobody to show or report it, it goes up.
+  const bounded = h(
+    ScreenBoundary,
+    { resetKey: entry, onCatch: (error: unknown): boolean => noteCaught(error, 'layout'), show: showWithRetry },
+    tree,
   );
   return h(
     RouterContext.Provider,
@@ -465,7 +550,7 @@ export function Router(props: RouterProps): JSX.Element {
     h(
       'div',
       { ref: container, 'data-tupik-router': '', style: { display: 'contents' } },
-      tree,
+      bounded,
     ),
   );
 }

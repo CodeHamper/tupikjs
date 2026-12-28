@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ErrorBoundary, Router, useRouter } from '../router.js';
-import type { NavigationEndDetail, NavigationStartDetail, RouteDefinition, RouterProps } from '../router.js';
+import type { LayoutProps, NavigationEndDetail, NavigationStartDetail, RouteDefinition, RouteErrorProps, RouterProps } from '../router.js';
 import { mountRoute } from '../testing.js';
-import { app, controlled, go, Loading, mount, Probe, screen, settle, setupRouterTests, text, travel } from './router-fixture.js';
+import { app, controlled, find, go, Loading, mount, Probe, screen, settle, setupRouterTests, Shell, text, travel } from './router-fixture.js';
 
 setupRouterTests();
 
@@ -175,6 +175,161 @@ describe('navigation events', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await settle();
     expect(events).toHaveLength(2);
+  });
+
+  it('end with error once and tell onError when a title throws, then reset works', async () => {
+    let broken = true;
+    const onError = vi.fn();
+    const TitleError = ({ error, reset }: RouteErrorProps) =>
+      h('div', { role: 'alert' }, `title ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
+    const routes: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home'), layouts: [Shell], title: 'Home' },
+      {
+        pattern: '/boom',
+        component: screen('Boom'),
+        layouts: [Shell],
+        title: () => {
+          if (broken) throw new Error('title failed');
+          return 'Boom title';
+        },
+      },
+    ];
+    mount('/', routes, { error: TitleError, onError });
+    const shell = find('#shell');
+    await go('/boom');
+    expect(brief()).toEqual(['start /boom', 'end /boom error']);
+    expect(events).toHaveLength(2);
+    expect(text()).toBe('title Error: title failedRetry');
+    expect(find('#shell')).toBe(shell);
+    expect(onError.mock.calls).toEqual([[new Error('title failed'), { pattern: '/boom', phase: 'render' }]]);
+    expect(document.title).toBe('Home');
+    broken = false;
+    find('button').click();
+    await settle();
+    expect(text()).toBe('Boom');
+    expect(document.title).toBe('Boom title');
+    expect(document.activeElement).toBe(find('h1'));
+    expect(events).toHaveLength(2);
+  });
+
+  it('end before a title error leaves the Router, and tell the external boundary once', async () => {
+    const external = vi.fn();
+    const App = (props: RouterProps) =>
+      h(ErrorBoundary, { fallback: () => h('p', null, 'outside'), onError: external }, h(Router, props));
+    const routes: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home') },
+      { pattern: '/bad-title', component: screen('X'), title: () => { throw new Error('title lost'); } },
+    ];
+    const page = mountRoute<RouterProps>(App, { route: '/', props: { routes } });
+    await go('/bad-title');
+    expect(page.container.textContent).toBe('outside');
+    expect(brief()).toEqual(['start /bad-title', 'end /bad-title error']);
+    expect(external.mock.calls).toEqual([[new Error('title lost'), { phase: 'render' }]]);
+    page.unmount();
+  });
+
+  it('end with error when a layout throws, with the fallback outside the failed layouts', async () => {
+    let broken = false;
+    const onError = vi.fn();
+    const BadLayout = ({ children }: LayoutProps) => {
+      if (broken) throw new Error('layout failed');
+      return h('div', { id: 'layout' }, children);
+    };
+    const LayoutError = ({ error, reset }: RouteErrorProps) =>
+      h('div', { role: 'alert' }, `layout ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
+    const routes: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home'), layouts: [BadLayout] },
+      { pattern: '/x', component: screen('X'), layouts: [BadLayout] },
+    ];
+    mount('/', routes, { error: LayoutError, onError });
+    expect(find('#layout')).toBeDefined();
+    broken = true;
+    await go('/x');
+    expect(brief()).toEqual(['start /x', 'end /x error']);
+    expect(events).toHaveLength(2);
+    expect(app.page?.container.querySelector('#layout')).toBeNull();
+    expect(text()).toBe('layout Error: layout failedRetry');
+    expect(onError.mock.calls).toEqual([[new Error('layout failed'), { pattern: '/x', phase: 'render' }]]);
+    broken = false;
+    find('button').click();
+    await settle();
+    expect(find('#layout')).toBeDefined();
+    expect(text()).toBe('X');
+    expect(document.activeElement).toBe(find('h1'));
+    expect(events).toHaveLength(2);
+    // Another navigation clears the error too.
+    broken = true;
+    await go('/');
+    expect(brief().slice(2)).toEqual(['start /', 'end / error']);
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  it('announce error, not loaded, when a layout throws under a boundary outside the Router', async () => {
+    let broken = false;
+    const external = vi.fn();
+    const BadLayout = ({ children }: LayoutProps) => {
+      if (broken) throw new Error('layout failed');
+      return h('div', { id: 'layout' }, children);
+    };
+    const App = (props: RouterProps) =>
+      h(ErrorBoundary, { fallback: () => h('p', null, 'outside'), onError: external }, h(Router, props));
+    const routes: readonly RouteDefinition[] = [
+      { pattern: '/', component: screen('Home'), layouts: [BadLayout] },
+      { pattern: '/x', component: screen('X'), layouts: [BadLayout] },
+    ];
+    const page = mountRoute<RouterProps>(App, { route: '/', props: { routes } });
+    broken = true;
+    await go('/x');
+    expect(page.container.textContent).toBe('outside');
+    expect(brief()).toEqual(['start /x', 'end /x error']);
+    expect(external.mock.calls).toEqual([[new Error('layout failed'), { phase: 'render' }]]);
+    page.unmount();
+  });
+
+  it('end with error when the loading fallback throws, and never loaded after', async () => {
+    const post = controlled();
+    const onError = vi.fn();
+    const BadLoading = (): never => {
+      throw new Error('loading failed');
+    };
+    const LoadingError = ({ error, reset }: RouteErrorProps) =>
+      h('div', { role: 'alert' }, `loading ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
+    mount(
+      '/',
+      [
+        { pattern: '/', component: screen('Home'), layouts: [Shell] },
+        { pattern: '/post', lazy: post.lazy, layouts: [Shell] },
+      ],
+      { loading: BadLoading, error: LoadingError, onError },
+    );
+    const shell = find('#shell');
+    await go('/post');
+    expect(brief()).toEqual(['start /post', 'end /post error']);
+    expect(find('#shell')).toBe(shell);
+    expect(text()).toBe('loading Error: loading failedRetry');
+    expect(onError.mock.calls).toEqual([[new Error('loading failed'), { pattern: '/post', phase: 'render' }]]);
+    await post.resolve(screen('Post'));
+    expect(text()).toBe('Post');
+    expect(events).toHaveLength(2);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it('end with error when the screen throws, once even under a boundary outside the Router', async () => {
+    const onError = vi.fn();
+    const external = vi.fn();
+    const Own = ({ error, reset }: RouteErrorProps) => h('p', null, `own ${String(error)}`, h('button', { onClick: reset }, 'Retry'));
+    const App = (props: RouterProps) =>
+      h(ErrorBoundary, { fallback: () => h('p', null, 'outside'), onError: external }, h(Router, props));
+    const page = mountRoute<RouterProps>(App, {
+      route: '/',
+      props: { routes: [{ pattern: '/', component: screen('Home') }, { pattern: '/bad', component: Bad, error: Own }], onError },
+    });
+    await go('/bad');
+    expect(brief()).toEqual(['start /bad', 'end /bad error']);
+    expect(page.container.textContent).toBe('own Error: boomRetry');
+    expect(onError.mock.calls).toEqual([[new Error('boom'), { pattern: '/bad', phase: 'render' }]]);
+    expect(external).not.toHaveBeenCalled();
+    page.unmount();
   });
 
   it('drive a progress bar that is on only while a screen loads', async () => {
