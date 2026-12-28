@@ -25,14 +25,29 @@ function attribute(name: string, value: string): string {
   return ` ${name}="${escapeHtml(value).replace(/[\u2028\u2029]/g, (char) => `&#${char.charCodeAt(0)};`)}"`;
 }
 
+/** What plain JavaScript may pass for each option. `undefined` counts as absent, `null` does not. */
+const OPTION_TYPES: Readonly<Record<keyof ConsentScriptOptions, 'string' | 'boolean'>> = {
+  src: 'string',
+  category: 'string',
+  async: 'boolean',
+  defer: 'boolean',
+  integrity: 'string',
+  crossOrigin: 'string',
+  referrerPolicy: 'string',
+};
+
 /**
  * An inert `<script type="text/plain">` tag: the browser neither fetches nor runs it. `consentGate` replaces it by a real
  * script once the visitor grants its category. Put it in the head or in the body, anywhere in the document.
  */
 export function consentScript(options: ConsentScriptOptions): string {
+  for (const [name, type] of Object.entries(OPTION_TYPES)) {
+    const value: unknown = options[name as keyof ConsentScriptOptions];
+    if (value !== undefined && typeof value !== type) throw new TypeError(`pages: consentScript ${name} must be a ${type}`);
+  }
   for (const name of ['src', 'category'] as const) {
-    const value: unknown = options[name];
-    if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`pages: consentScript needs a \`${name}\` that is not empty`);
+    const value: string | undefined = options[name]; // plain JavaScript can leave it out
+    if (value === undefined || value.trim() === '') throw new TypeError(`pages: consentScript needs a \`${name}\` that is not empty`);
   }
   let tag = `<script type="text/plain"${attribute('data-consent', options.category)}${attribute('src', options.src)}`;
   if (options.async === true) tag += ' async';

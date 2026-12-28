@@ -153,10 +153,9 @@ dialog?.addEventListener('close', () => {
   const choice = dialog.returnValue;
   dialog.returnValue = '';
   if (choice !== 'all' && choice !== 'none') return; // «Esc or the backdrop: still no choice|Esc ou o fundo: ainda sem escolha»
-  const before = readConsent();
   writeConsent(choice);
   document.dispatchEvent(new CustomEvent('tk:consent', { detail: { categories: 'all', granted: choice === 'all' } }));
-  if (choice === 'none' && before !== null && before !== 'none') location.reload(); // «stops what already ran|para o que já executou»
+  if (choice === 'none' && document.querySelector('script[data-consent-loaded]')) location.reload(); // «stops what already ran|para o que já executou»
 });
 if (dialog && readConsent() === null) dialog.showModal();`,
       'src/client.ts',
@@ -173,6 +172,10 @@ if (dialog && readConsent() === null) dialog.showModal();`,
       l(
         'The event <code>tk:consent</code>, on <code>document</code>, takes <code>{ categories, granted }</code>, with a list of categories or <code>\'all\'</code>. A granted one loads the pending tags once, in document order except those with <code>async</code>. It stores nothing: call <code>writeConsent</code> first.',
         'O evento <code>tk:consent</code>, no <code>document</code>, recebe <code>{ categories, granted }</code>, com uma lista de categorias ou <code>\'all\'</code>. Ao conceder, ele carrega as tags pendentes uma vez, na ordem do documento, menos as que têm <code>async</code>. Ele não grava nada: chame <code>writeConsent</code> antes.',
+      ),
+      l(
+        'The scripts never block the parser, so <code>defer</code> changes nothing, and a script that calls <code>document.write</code> does not work with <code>consentScript</code>.',
+        'Os scripts nunca bloqueiam o parser: por isso <code>defer</code> não muda nada, e um script que chama <code>document.write</code> não funciona com <code>consentScript</code>.',
       ),
       l(
         'Revoking does not unload a script that already ran, nor delete its cookies. For a strict revocation, store the choice and reload the page.',

@@ -5326,7 +5326,7 @@ const pages = createPages({
 
 - `consentScript({ src, category, async?, defer?, integrity?, crossOrigin?, referrerPolicy? })` returns a
   `<script type="text/plain" data-consent="…">` tag, which the browser neither fetches nor runs. Every value is
-  escaped, and an empty `src` or `category` throws. The position is yours: the head, as above, or the end of
+  escaped. An empty `src` or `category`, or an option of the wrong type, throws a `TypeError`. The position is yours: the head, as above, or the end of
   `parts.body`.
 - `consentGate()` returns one inline script. Put it once in each page, preferably after the tags; tags further down
   are read when the document is parsed.
@@ -5364,10 +5364,9 @@ dialog?.addEventListener('close', () => {
   const choice = dialog.returnValue;
   dialog.returnValue = '';
   if (choice !== 'all' && choice !== 'none') return; // Esc or the backdrop: still no choice, nothing loads
-  const before = readConsent();
   writeConsent(choice);
   document.dispatchEvent(new CustomEvent('tk:consent', { detail: { categories: 'all', granted: choice === 'all' } }));
-  if (choice === 'none' && before !== null && before !== 'none') location.reload(); // stops what already ran
+  if (choice === 'none' && document.querySelector('script[data-consent-loaded]')) location.reload(); // stops what already ran
 });
 if (dialog && readConsent() === null) dialog.showModal();
 ```
@@ -5435,7 +5434,8 @@ speculation rules). With `withStatic(app, { dir, headers })` it uses that object
 sends none. The app's own responses are never changed by `withStatic`.
 
 Limits: the package makes no per-page nonces or hashes. Its own output runs under `script-src 'self'`, except the
-inline speculation rules (see `prefetchRules: 'header'`). A head script you write inline (`head.scripts`) needs a
+inline speculation rules (see `prefetchRules: 'header'`) and `consentGate()`, which is inline and needs its hash or a
+nonce (see [Limits](#limits) of the consent scripts). A head script you write inline (`head.scripts`) needs a
 hash or `'unsafe-inline'` in the policy yourself.
 
 Names must be HTTP tokens (`Content-Security-Policy`, not `Content Security Policy`), and values may not contain line

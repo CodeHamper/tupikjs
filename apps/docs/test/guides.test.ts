@@ -197,6 +197,23 @@ describe('content guides', () => {
     for (const text of ['Third-party scripts with consent', 'Scripts de terceiros com consentimento', '<code>consentGate</code> (0.14.0)', 'tk:consent', 'does not unload', 'não descarrega']) {
       expect(html).toContain(text);
     }
+    expect(html).toContain('calls <code>document.write</code> does not work with <code>consentScript</code>');
+    expect(html).toContain('chama <code>document.write</code> não funciona com <code>consentScript</code>');
+  });
+
+  it('reloads the consent example by what ran in the page, in the README too', () => {
+    const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+    for (const path of ['packages/pages/README.md', 'apps/docs/src/data/content/pages-build.ts']) {
+      const text = read(path);
+      expect(text, path).toContain("if (choice === 'none' && document.querySelector('script[data-consent-loaded]')) location.reload();");
+      expect(text, path).not.toContain('const before = readConsent()');
+    }
+  });
+
+  it('names both kinds of Hugo section and the term with a dot, in both languages', async () => {
+    const html = await (await get('/docs/migration/')).text();
+    for (const text of ['directly in <code>content/</code> even without one', 'direto em <code>content/</code> mesmo sem ele']) expect(html).toContain(text);
+    expect(html.split('<code>/tags/node-js/</code>')).toHaveLength(3);
   });
 
   it('dates the migration notes by the release that shipped them', async () => {
