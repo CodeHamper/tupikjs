@@ -952,8 +952,8 @@ navigation loads the screen again and reports what happens then. Only the script
 
 When a screen throws while it renders, or its `lazy` fails, `error` is shown in its place, inside the layouts, which stay
 mounted. The same goes for an error of the `loading` fallback or of the `title` of a route: `error` is shown inside the
-layouts. When a layout throws, `error` is shown outside the layouts that failed, since the layout itself could not
-render. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
+layouts. When a layout throws, `error` is shown outside the layouts of the route: all of them unmount, including healthy
+outer ones, and mount again on `reset` or the next navigation. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
 thrown, and `reset`, which renders the screen again from its first state, calls the loader again, recomputes the title or
 retries the layout. Any navigation clears the error.
 
@@ -1013,10 +1013,11 @@ The Router dispatches two events on `window`. Every start is followed by exactly
 | `tk:navigation-end` | The screen is on the page (`loaded`), it failed to load or to render (`error`), or another navigation or the unmount of the Router came first (`cancelled`). | `from`, `to`, `pathname`, `pattern`, `status` |
 
 `from` and `to` are whole addresses (`/app/reports?page=2#top`). There is no event for the **first render**, a move to a
-fragment, a prefetch or a `reset`. An error of a `title`, a `loading` fallback, a screen or a layout always ends its
-navigation with `error`, even when neither `error` nor `onError` takes it: the end comes before the error leaves for a
-boundary above the Router or is thrown. The end of a cancelled navigation comes before the start of the one that
-replaced it, so a bar needs no counter:
+fragment, a prefetch or a `reset`. An error of a `title`, a `loading` fallback, a screen or a layout during the render of
+a navigation ends it with `error`, even when neither `error` nor `onError` takes it: the end comes before the error
+leaves for a boundary above the Router or is thrown. An error thrown later, as in a passive `useEffect` after the screen
+is on the page, arrives after the navigation has already ended with `loaded` and is reported without a second end. The
+end of a cancelled navigation comes before the start of the one that replaced it, so a bar needs no counter:
 
 ```tsx
 import { useEffect, useState } from 'preact/hooks';
@@ -1069,10 +1070,11 @@ navigate('/reader?page=2', { replace: true, scroll: false });
   unmounted, the title from before comes back. A `title` that throws is treated as an error of the render.
 - When the path changes, the focus moves to the first `h1` or `[data-route-title]` inside the Router, so a screen reader
   announces the new screen and the keyboard continues from there. It does not move on the first render, nor when
-  only the query or the fragment changes. Returning from a lazy route that was still loading, or a `reset` that brings
-  the screen back, moves the focus to the title again when the path changed (or `focus` asks for it). The `loading`
-  fallback never takes the focus. `titleSelector` picks another element. `focusTitle={false}` turns it off, and
-  `navigate(to, { focus })` decides for one navigation. Without it, announce the new screen some other way.
+  only the query or the fragment changes. Returning from a lazy route that was still loading moves the focus to the
+  title when the path changed. A `reset` that brings the screen back puts the focus on the title whenever `focusTitle`
+  allows it and that navigation did not pass `focus: false`, including at mount and on a query-only change. The
+  `loading` fallback never takes the focus. `titleSelector` picks another element. `focusTitle={false}` turns it off,
+  and `navigate(to, { focus })` decides for one navigation. Without it, announce the new screen some other way.
 - The title gets `tabindex="-1"` when it has none. Browsers may outline it: style `h1:focus-visible` rather than removing
   the outline of every element.
 - A push or replace scrolls to the element of the fragment, or to the top; `{ scroll: false }` keeps the position. On
