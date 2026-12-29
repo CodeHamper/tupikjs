@@ -163,10 +163,21 @@ describe('contents', () => {
 describe('secrets', () => {
   const workflow = text('.github/workflows/mobile.yml');
 
+  // A long literal assigned to a secret-like name. `^` and `~` are left out of the value so that a dependency
+  // range such as `"@tupik/password": "^1.24.10"` is not read as one.
+  const assigned = /(?:password|secret|token|api_?key)["']?\s*[:=]\s*["'][^"'$\s^~]{8,}["']/i;
+
+  it('reads a long literal as a secret, a dependency range as none', () => {
+    expect('"@tupik/password": "^1.24.10"').not.toMatch(assigned);
+    expect('"@tupik/password": "~1.24.10"').not.toMatch(assigned);
+    expect('"password": "hunter2hunter2"').toMatch(assigned);
+    expect("apiKey = 'a1b2c3d4e5f6'").toMatch(assigned);
+  });
+
   it('has none in the files', () => {
     for (const [path, contents] of Object.entries(files)) {
       expect(contents, path).not.toMatch(/-----BEGIN|gh[pousr]_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|AIza[\w-]{30}|eyJ[\w-]{20}/);
-      expect(contents, path).not.toMatch(/(?:password|secret|token|api_?key)["']?\s*[:=]\s*["'][^"'$\s]{8,}["']/i);
+      expect(contents, path).not.toMatch(assigned);
     }
     for (const line of text('.env.example').split('\n')) if (!line.startsWith('#') && line !== '') expect(line).toMatch(/^EXPO_PUBLIC_\w+=$/);
   });
