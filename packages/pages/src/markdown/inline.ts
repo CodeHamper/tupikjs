@@ -443,15 +443,18 @@ interface Span {
  * and a closing HTML tag is a run like any other.
  */
 export function mapText(source: string, fn: (text: string) => string): string {
-  const cached: (Span | null | undefined)[] = new Array(UNMAPPED_PATTERNS.length);
+  // Private copies per call: `exec` advances `lastIndex`, and a callback may throw or reenter the renderer before it
+  // finishes, so the shared patterns above must never carry scan state from one call into another.
+  const patterns = UNMAPPED_PATTERNS.map((pattern) => (pattern === null ? null : new RegExp(pattern.source, pattern.flags)));
+  const cached: (Span | null | undefined)[] = new Array(patterns.length);
   let out = '';
   let last = 0;
   for (;;) {
     let best: Span | null = null;
-    for (let step = 0; step < UNMAPPED_PATTERNS.length; step += 1) {
+    for (let step = 0; step < patterns.length; step += 1) {
       let found = cached[step];
       if (found === undefined || (found !== null && found.index < last)) {
-        const pattern = UNMAPPED_PATTERNS[step] ?? null;
+        const pattern = patterns[step] ?? null;
         if (pattern === null) {
           const tag = nextTag(source, last);
           found = tag === null ? null : { index: tag.index, end: tag.end, text: tag.raw };

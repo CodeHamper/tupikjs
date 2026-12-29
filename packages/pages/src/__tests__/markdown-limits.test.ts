@@ -188,3 +188,55 @@ describe('Markdown scanners stay linear on hostile input', () => {
     expect(mapText('a <kbd>x</kbd> b', (text) => text.toUpperCase())).toBe('A <kbd>X</kbd> B');
   });
 });
+
+describe('Markdown scanner state', () => {
+  it('keeps later renders intact after a mapText callback throws', () => {
+    const cases: readonly (readonly [string, string, string])[] = [
+      ['hello [a](b) world', '[x](y)', '<p><a href="y">x</a></p>'],
+      ['hello [a][r]', '[x][r]\n\n[r]: /p', '<p><a href="/p">x</a></p>'],
+      ['hello https://a.dev', 'https://a.dev', '<p><a href="https://a.dev">https://a.dev</a></p>'],
+    ];
+    for (const [source, markdown, expected] of cases) {
+      expect(() =>
+        mapText(source, () => {
+          throw new Error('boom');
+        }),
+      ).toThrow('boom');
+      expect(renderMarkdown(markdown)).toBe(expected);
+    }
+  });
+
+  it('keeps rendering working from inside a mapText callback', () => {
+    let inner: readonly [string, string] | undefined;
+    const mapped = mapText('hello [a](https://a.dev) and https://b.dev', (text) => {
+      if (inner === undefined) {
+        inner = [
+          renderMarkdown('[y](z)'),
+          mapText('see [m](n) and https://c.dev', (part) => part.toUpperCase()),
+        ];
+      }
+      return text.toUpperCase();
+    });
+    expect(mapped).toBe('HELLO [a](https://a.dev) AND https://b.dev');
+    expect(inner).toEqual(['<p><a href="z">y</a></p>', 'SEE [m](n) AND https://c.dev']);
+  });
+
+  it('renders markdown from a transformInline callback', () => {
+    let inner = '';
+    const html = renderMarkdown('hello [a](b)', {
+      transformInline: (source) =>
+        mapText(source, (text) => {
+          inner = renderMarkdown('[y](z)');
+          return text.toUpperCase();
+        }),
+    });
+    expect(html).toBe('<p>HELLO <a href="b">a</a></p>');
+    expect(inner).toBe('<p><a href="z">y</a></p>');
+  });
+
+  it('escapes a stray angle bracket inside an HTML block and rejects malformed table delimiters', () => {
+    expect(renderMarkdown('<div>\n2 < 3\n</div>', { html: ['div'] })).toBe('<div>\n2 &#60; 3\n</div>');
+    expect(renderMarkdown('a|b\n---\u2028|')).not.toContain('<table');
+    expect(renderMarkdown('| a | b |\n| --- | x |')).not.toContain('<table');
+  });
+});
