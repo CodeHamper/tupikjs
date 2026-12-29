@@ -54,8 +54,10 @@ export interface GenerateOpenApiOptions<TVersion extends OpenApiVersion = '3.1.0
   /**
    * Scheme required by routes whose `access` needs a principal. Default: the
    * only entry of `securitySchemes`; without any, routes get no `security`.
-   * With several entries it is required as soon as a route takes its security
-   * from `access`: the generator throws rather than leave that route without one.
+   * With several entries and no document-level `security`, it is required as
+   * soon as a route takes its security from `access`: the generator throws
+   * rather than leave that route without one. With a document-level `security`,
+   * such a route gets no `security` of its own and inherits it.
    */
   securityScheme?: string;
   /** Document-level default requirement. */
@@ -233,18 +235,22 @@ type SchemeOf = (route: OpenApiRouteInfo) => string | undefined;
 /**
  * Scheme for routes that need a principal. Throws at once when `securityScheme`
  * names an unknown scheme, and for the first route that needs one when several
- * schemes exist and none was chosen: guessing would document the wrong one,
- * and none at all would document the route as anonymous.
+ * schemes exist, none was chosen and the document has no `security`: guessing
+ * would document the wrong one, and none at all would document the route as
+ * anonymous. With a document-level `security`, such a route states nothing
+ * and inherits that requirement.
  */
 function defaultScheme(options: GenerateOpenApiOptions<OpenApiVersion>): SchemeOf {
   const names = Object.keys(options.securitySchemes ?? {});
   const scheme = options.securityScheme;
   if (scheme === undefined) {
     if (names.length < 2) return () => names[0];
+    if (options.security !== undefined) return () => undefined;
     return (route) => {
+      const need = route.meta?.auth === 'optional' ? 'takes its security from its access' : 'needs a principal';
       throw new Error(
-        `@tupik/openapi: ${route.method} ${route.path} needs a principal and securitySchemes has several entries (${names.join(', ')}): ` +
-          'set securityScheme to the one access requires, or state the security of the route with routeSecurity',
+        `@tupik/openapi: ${route.method} ${route.path} ${need} and securitySchemes has several entries (${names.join(', ')}): ` +
+          'set securityScheme to the one access requires, state the security of the route with routeSecurity, or set a document-level security',
       );
     };
   }

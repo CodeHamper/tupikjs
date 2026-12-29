@@ -61,6 +61,45 @@ describe('@tupik/openapi — security from route access', () => {
     );
   });
 
+  it('names the access of an optional route in the error', () => {
+    const schemes = { ...bearer, cookie: { type: 'apiKey' as const, name: 'sid', in: 'cookie' as const } };
+    const optional = { routes: secureApp().routes.filter((route) => route.path === '/feed') };
+    expect(() => generateOpenApiDocument(optional, { securitySchemes: schemes })).toThrow(
+      /GET \/feed takes its security from its access and securitySchemes has several entries/,
+    );
+  });
+
+  it('lets routes inherit the document-level security when there are several schemes and none was chosen', () => {
+    const schemes = { ...bearer, cookie: { type: 'apiKey' as const, name: 'sid', in: 'cookie' as const } };
+    const global = [{ bearer: [] }, { cookie: [] }];
+    const inherited = generateOpenApiDocument(secureApp(), { securitySchemes: schemes, security: global });
+    expect(inherited.security).toEqual(global);
+    expect(operation(inherited, '/notes', 'get').security).toBeUndefined();
+    expect(operation(inherited, '/notes/{id}', 'delete').security).toBeUndefined();
+    expect(operation(inherited, '/feed', 'get').security).toBeUndefined();
+    expect(operation(inherited, '/accounts', 'post').security).toEqual([]);
+    // routeSecurity still states the security of the routes it covers.
+    const stated = generateOpenApiDocument(secureApp(), {
+      securitySchemes: schemes,
+      security: global,
+      routeSecurity: (route) => (route.path === '/notes' ? [{ cookie: [] }] : undefined),
+    });
+    expect(operation(stated, '/notes', 'get').security).toEqual([{ cookie: [] }]);
+    expect(operation(stated, '/feed', 'get').security).toBeUndefined();
+  });
+
+  it('keeps deriving from the only scheme when the document also has security', () => {
+    const withGlobal = generateOpenApiDocument(secureApp(), { securitySchemes: bearer, security: [{ bearer: [] }] });
+    expect(operation(withGlobal, '/notes', 'get').security).toEqual([{ bearer: [] }]);
+    expect(operation(withGlobal, '/feed', 'get').security).toEqual([{}, { bearer: [] }]);
+  });
+
+  it('leaves routes without security when there is no scheme at all', () => {
+    const none = generateOpenApiDocument(secureApp());
+    expect(operation(none, '/notes', 'get').security).toBeUndefined();
+    expect(operation(none, '/accounts', 'post').security).toEqual([]);
+  });
+
   it('accepts several schemes without securityScheme when no route takes its security from access', async () => {
     const { createApp, createModule } = await import('@tupik/core');
     const schemes = { ...bearer, cookie: { type: 'apiKey' as const, name: 'sid', in: 'cookie' as const } };

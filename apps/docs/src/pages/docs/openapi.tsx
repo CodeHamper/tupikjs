@@ -168,7 +168,8 @@ export default defineFrameworkDocPage({
             the scheme when a principal is required, <code>[{'{'}{'}'}, {'{'} bearer: [] {'}'}]</code> for{' '}
             <code>auth: 'optional'</code>. The scheme is <code>securityScheme</code>, or the only entry of{' '}
             <code>securitySchemes</code>; with several schemes and no <code>securityScheme</code>, the generator throws
-            on the first route that needs a principal. Operations also get <code>x-access</code> (<code>public</code>,{' '}
+            on the first route that needs a principal, unless the document sets <code>security</code>, which that route
+            then inherits. Operations also get <code>x-access</code> (<code>public</code>,{' '}
             <code>authenticated</code>, <code>policy</code>, <code>owner</code>), <code>x-data-class</code> on fields
             marked with <code>classify</code>, and one <code>application/problem+json</code> response per status with
             the <code>code</code> enum (declared <code>errors</code> plus the 401, 403 and 404 of the access rule).{' '}
@@ -183,7 +184,8 @@ export default defineFrameworkDocPage({
             quando exige principal, <code>[{'{'}{'}'}, {'{'} bearer: [] {'}'}]</code> com{' '}
             <code>auth: 'optional'</code>. O esquema é o <code>securityScheme</code>, ou a única entrada de{' '}
             <code>securitySchemes</code>; com vários esquemas e sem <code>securityScheme</code>, o gerador lança um erro
-            na primeira rota que exige principal. As operações também ganham <code>x-access</code> (<code>public</code>,{' '}
+            na primeira rota que exige principal, a menos que o documento defina <code>security</code>, que essa rota
+            então herda. As operações também ganham <code>x-access</code> (<code>public</code>,{' '}
             <code>authenticated</code>, <code>policy</code>, <code>owner</code>), <code>x-data-class</code> nos campos
             marcados com <code>classify</code> e uma resposta <code>application/problem+json</code> por status com o
             enum de <code>code</code> (os <code>errors</code> declarados mais o 401, 403 e 404 da regra de acesso). O{' '}
