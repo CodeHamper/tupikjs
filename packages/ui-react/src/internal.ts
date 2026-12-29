@@ -17,6 +17,27 @@ export function useLatest<T>(value: T): { readonly current: T } {
   return ref;
 }
 
+/**
+ * Calls `restore` after the browser resets the form of the field. The event is heard on the document so that it arrives
+ * before the browser changes the fields, and the answer waits for a task, once the reset has happened. A listener that
+ * stopped the event leaves the form as it is. Works the same with React and with `preact/compat`, which does not put
+ * controlled values back by itself.
+ */
+export function useFormReset(ref: { readonly current: HTMLInputElement | null }, restore: () => void): void {
+  const latest = useLatest(restore);
+  useEffect(() => {
+    const reset = (event: Event): void => {
+      if (!ref.current || event.target !== ref.current.form) return;
+      // The browser resets the fields after the event, unless a listener stops it.
+      setTimeout(() => {
+        if (!event.defaultPrevented && ref.current) latest.current();
+      });
+    };
+    document.addEventListener('reset', reset, true);
+    return () => document.removeEventListener('reset', reset, true);
+  }, [ref, latest]);
+}
+
 /** Joins the class names that are there. */
 export const classes = (...names: readonly (string | false | null | undefined)[]): string => names.filter(Boolean).join(' ');
 

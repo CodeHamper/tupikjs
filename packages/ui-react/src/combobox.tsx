@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type FocusEvent, type KeyboardEvent } from 'react';
-import { classes, fold, hasModifier, useBrowserLayoutEffect, useControlled, useLatest, useSharedRef } from './internal.js';
+import { forwardRef, useId, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { classes, fold, hasModifier, useBrowserLayoutEffect, useControlled, useFormReset, useSharedRef } from './internal.js';
 
 export interface ComboboxOption {
   readonly value: string;
@@ -86,23 +86,12 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     setActive(null);
   };
   const [, sync] = useReducer((count: number) => count + 1, 0);
-  const restore = useLatest((): void => {
+  useFormReset(input, () => {
     close();
     setCurrent(defaultValue);
     // The browser may have emptied the field without the state changing.
     sync();
   });
-  useEffect(() => {
-    const reset = (event: Event): void => {
-      if (!input.current || event.target !== input.current.form) return;
-      // The browser resets the fields after the event, unless a listener stops it.
-      setTimeout(() => {
-        if (!event.defaultPrevented) restore.current();
-      });
-    };
-    document.addEventListener('reset', reset, true);
-    return () => document.removeEventListener('reset', reset, true);
-  }, [input, restore]);
 
   const choose = (option: ComboboxOption | null): void => {
     close();

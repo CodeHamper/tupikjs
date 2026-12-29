@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type KeyboardEvent } from 'react';
 import { addDays, addMonths, clampDate, formatDate, monthGrid, today, weekday } from './dates.js';
-import { classes, useBrowserLayoutEffect, useSharedRef } from './internal.js';
+import { classes, useBrowserLayoutEffect, useFormReset, useSharedRef } from './internal.js';
 
 export interface DateFieldLabels {
   /** Name of the button and of the calendar, before the label of the field. Default: `Choose date`. */
@@ -82,6 +82,12 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     if (input.current) check(input.current);
   });
 
+  // `preact/compat` clears the field on a reset without rendering the controlled value again; the sync renders it,
+  // and the layout effect above checks the date again.
+  useFormReset(input, () => {
+    sync();
+  });
+
   // On the top layer neither a dialog nor a scrolling area cuts the calendar, and its place is for us to work out.
   const placeNear = (anchor: HTMLElement, calendar: HTMLElement): void => {
     const around = anchor.getBoundingClientRect();
@@ -120,7 +126,9 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     const toggled = (event: Event): void => {
       if ((event as ToggleEvent).newState !== 'closed') return;
       onTop.current = false;
+      const inside = element.contains(document.activeElement);
       setCursor(null);
+      if (inside) button.current?.focus();
     };
     element.addEventListener('toggle', toggled);
     return () => element.removeEventListener('toggle', toggled);
@@ -133,9 +141,11 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     setCursor(next);
   };
   const close = (): void => {
+    const inside = panel.current?.contains(document.activeElement) ?? false;
     if (onTop.current) panel.current?.hidePopover();
     onTop.current = false;
     setCursor(null);
+    if (inside) button.current?.focus();
   };
   const toggle = (): void => {
     const element = input.current;
@@ -174,7 +184,12 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
     goTo(move());
   };
   // Tab goes round the month buttons and the day: the calendar covers the page, so the focus does not go there.
-  const keepTab = (event: KeyboardEvent<HTMLDivElement>): void => {
+  const pressed = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
     if (event.key !== 'Tab') return;
     event.preventDefault();
     const stops = [...event.currentTarget.querySelectorAll<HTMLElement>('.calendar-nav, .calendar-day[tabindex="0"]')];
@@ -219,7 +234,7 @@ export const DateField = forwardRef<HTMLInputElement, DateFieldProps>(function D
             onClick={toggle}
           />
           {/* It can take the focus, so a click on an empty area does not take the keyboard out of here. */}
-          <div ref={panel} className="calendar" popover="auto" role="dialog" id={`${id}calendar`} aria-label={name} tabIndex={-1} onKeyDown={keepTab}>
+          <div ref={panel} className="calendar" popover="auto" role="dialog" id={`${id}calendar`} aria-label={name} tabIndex={-1} onKeyDown={pressed}>
             {cursor !== null && (
               <>
                 <div className="calendar-header">

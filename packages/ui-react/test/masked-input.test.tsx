@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef, StrictMode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { MaskedInput, type MaskedInputProps } from '../src/index.js';
@@ -67,6 +67,27 @@ describe.each(['controlled', 'uncontrolled'] as const)('MaskedInput, %s', (kind)
     form.append(field().cloneNode());
     expect(new FormData(form).get('cep')).toBe('01310-100');
   });
+
+  it('keeps the raw text while an IME composes, and formats once at the end', () => {
+    const onValueChange = vi.fn();
+    const onChange = vi.fn();
+    const onCompositionStart = vi.fn();
+    const onCompositionEnd = vi.fn();
+    const props = { mask: 'cpf' as const, onValueChange, onChange, onCompositionStart, onCompositionEnd };
+    render(<StrictMode>{kind === 'controlled' ? <Kept aria-label="Field" {...props} /> : <MaskedInput aria-label="Field" {...props} />}</StrictMode>);
+    field().focus();
+    act(() => { fireEvent.compositionStart(field()); });
+    act(() => edit(field(), '12345678909', 11, 'insertCompositionText'));
+    expect(field().value).toBe('12345678909');
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect([onCompositionStart.mock.calls.length, onCompositionEnd.mock.calls.length]).toEqual([1, 0]);
+    act(() => { fireEvent.compositionEnd(field()); });
+    expect(field().value).toBe('123.456.789-09');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('12345678909', '123.456.789-09');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onCompositionEnd).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('MaskedInput', () => {
@@ -100,6 +121,27 @@ describe('MaskedInput', () => {
     expect(Object.fromEntries(['type', 'inputmode', 'autocomplete', 'aria-invalid'].map((name) => [name, field().getAttribute(name)]))).toEqual({ type: 'tel', inputmode: 'tel', autocomplete: 'off', 'aria-invalid': 'true' });
     act(() => type(field(), '119'));
     expect(onChange).toHaveBeenLastCalledWith('(11) 9');
+  });
+
+  it('keeps the controlled text on a form reset', async () => {
+    function Page() {
+      const [value, setValue] = useState('12345678909');
+      return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onValueChange={setValue} /></form>;
+    }
+    const { container } = render(<StrictMode><Page /></StrictMode>);
+    const form = container.querySelector('form') as HTMLFormElement;
+    const state = () => [field().value, container.querySelector('output')?.textContent];
+    act(() => edit(field(), '1234567890', 10, 'deleteContentBackward'));
+    expect(state()).toEqual(['123.456.789-0', '1234567890']);
+    const stop = (event: Event) => event.preventDefault();
+    form.addEventListener('reset', stop);
+    field().defaultValue = '';
+    await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(state()).toEqual(['123.456.789-0', '1234567890']);
+    form.removeEventListener('reset', stop);
+    field().defaultValue = '';
+    await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(state()).toEqual(['123.456.789-0', '1234567890']);
   });
 
   it('calls a ref of the application only when the element comes and goes', () => {

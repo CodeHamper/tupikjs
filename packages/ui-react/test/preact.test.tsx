@@ -106,6 +106,25 @@ it('DateField: the calendar writes the date once, controlled or not', async () =
   expect(onValueChange).toHaveBeenCalledExactlyOnceWith('2026-03-11');
 });
 
+it('DateField: a reset of a controlled form keeps the date of the application, and checks it again', async () => {
+  function Page() {
+    const [date, setDate] = useState('2026-03-10');
+    return <form><output>{date}</output><DateField aria-label="Start" lang="en" value={date} onValueChange={setDate} disabledDates={['2026-03-11']} /></form>;
+  }
+  mount(<Page />);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const state = () => [input('Start').value, root.querySelector('output')?.textContent, input('Start').validationMessage];
+  act(() => void fireEvent.input(input('Start'), { target: { value: '2026-03-11' } }));
+  expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+  const stop = (event: Event) => event.preventDefault();
+  form.addEventListener('reset', stop);
+  await act(async () => { form.reset(); await new Promise<void>((resolve) => setTimeout(resolve, 5)); });
+  expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+  form.removeEventListener('reset', stop);
+  await act(async () => { form.reset(); await new Promise<void>((resolve) => setTimeout(resolve, 5)); });
+  expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+});
+
 it('Combobox: a reset of the form goes back to the first choice', async () => {
   const options = [{ value: 'rec', label: 'Recife' }, { value: 'sao', label: 'São Paulo' }];
   mount(<form><Combobox aria-label="City" name="city" options={options} defaultValue="rec" /></form>);
@@ -152,6 +171,45 @@ it('MaskedInput: types, deletes, and puts a refused value back', () => {
   expect(input('Amount').value).toBe('0,05');
   act(() => { input('Amount').focus(); input('Amount').setSelectionRange(4, 4); erase(input('Amount')); });
   expect(input('Amount').value).toBe('');
+});
+
+it('MaskedInput: a reset of a controlled form keeps the text of the application', async () => {
+  function Page() {
+    const [value, setValue] = useState('12345678909');
+    return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onValueChange={setValue} /></form>;
+  }
+  mount(<Page />);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const state = () => [input('Field').value, root.querySelector('output')?.textContent];
+  act(() => edit(input('Field'), '1234567890', 10, 'deleteContentBackward'));
+  expect(state()).toEqual(['123.456.789-0', '1234567890']);
+  const stop = (event: Event) => event.preventDefault();
+  form.addEventListener('reset', stop);
+  await act(async () => { form.reset(); await new Promise<void>((resolve) => setTimeout(resolve, 5)); });
+  expect(state()).toEqual(['123.456.789-0', '1234567890']);
+  form.removeEventListener('reset', stop);
+  await act(async () => { form.reset(); await new Promise<void>((resolve) => setTimeout(resolve, 5)); });
+  expect(state()).toEqual(['123.456.789-0', '1234567890']);
+});
+
+it('MaskedInput: keeps the raw text while an IME composes, and formats once at the end', () => {
+  const onValueChange = vi.fn();
+  const onChange = vi.fn();
+  const onCompositionStart = vi.fn();
+  const onCompositionEnd = vi.fn();
+  mount(<MaskedInput aria-label="Field" mask="cpf" onValueChange={onValueChange} onChange={onChange} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} />);
+  const field = input('Field');
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => edit(field, '12345678909', 11, 'insertCompositionText'));
+  expect(field.value).toBe('12345678909');
+  expect(onValueChange).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+  expect([onCompositionStart.mock.calls.length, onCompositionEnd.mock.calls.length]).toEqual([1, 0]);
+  act(() => void fireEvent.compositionEnd(field));
+  expect(field.value).toBe('123.456.789-09');
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith('12345678909', '123.456.789-09');
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onCompositionEnd).toHaveBeenCalledTimes(1);
 });
 
 it('Modal, ConfirmDialog, toast and DataTable work too', async () => {

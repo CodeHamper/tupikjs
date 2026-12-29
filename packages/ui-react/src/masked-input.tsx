@@ -1,5 +1,5 @@
-import { forwardRef, useReducer, useRef, type ChangeEvent, type ComponentPropsWithoutRef } from 'react';
-import { classes, useBrowserLayoutEffect, useSharedRef } from './internal.js';
+import { forwardRef, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type CompositionEvent } from 'react';
+import { classes, useBrowserLayoutEffect, useFormReset, useSharedRef } from './internal.js';
 import { caretAfter, maskOf, type Mask, type MaskName } from './masks.js';
 
 export interface MaskedInputProps extends Omit<ComponentPropsWithoutRef<'input'>, 'value' | 'defaultValue'> {
@@ -16,7 +16,10 @@ export interface MaskedInputProps extends Omit<ComponentPropsWithoutRef<'input'>
  * `<input class="input">` that writes the punctuation while the person types, and keeps the caret in its place when they edit the
  * middle. The label, the hint and the error are markup of yours, as for any field. A form sends the formatted text.
  */
-export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(function MaskedInput({ mask, value, defaultValue, onValueChange, onChange, className, ...rest }, ref) {
+export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(function MaskedInput(
+  { mask, value, defaultValue, onValueChange, onChange, onCompositionStart, onCompositionEnd, className, ...rest },
+  ref,
+) {
   const rules = maskOf(mask);
   const format = (text: string): string => rules.format(rules.clean(text));
   const [input, attach] = useSharedRef(ref);
@@ -24,15 +27,31 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
   /** The text before the edit: a shorter one is a deletion, for browsers that do not say. */
   const before = useRef(shown ?? format(defaultValue ?? ''));
   const [, sync] = useReducer((count: number) => count + 1, 0);
+  /** An IME composition owns the text until its end: formatting it before would move the caret of the IME. */
+  const composing = useRef(false);
+  /** What the IME wrote, while a controlled field must show it without telling the application yet. */
+  const [draft, setDraft] = useState<string | null>(null);
 
   // Preact does not put a refused value back by itself.
   useBrowserLayoutEffect(() => {
-    if (shown === undefined || !input.current) return;
+    if (shown === undefined || !input.current || composing.current) return;
     if (input.current.value !== shown) input.current.value = shown;
     before.current = shown;
   });
+  // `preact/compat` empties a controlled field on a reset without rendering it again; the sync runs the effect above.
+  useFormReset(input, () => {
+    composing.current = false;
+    if (value !== undefined) setDraft(null);
+    if (shown === undefined) before.current = format(defaultValue ?? '');
+    sync();
+  });
 
   const changed = (event: ChangeEvent<HTMLInputElement>): void => {
+    if (composing.current) {
+      // A controlled field renders the raw text so React does not put the value of the application back.
+      if (value !== undefined) setDraft(event.currentTarget.value);
+      return;
+    }
     const field = event.currentTarget;
     const text = field.value;
     const kind = (event.nativeEvent as InputEvent).inputType as string | undefined;
@@ -53,15 +72,43 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
     if (value !== undefined) sync();
   };
 
+  const started = (event: CompositionEvent<HTMLInputElement>): void => {
+    composing.current = true;
+    onCompositionStart?.(event);
+  };
+  const ended = (event: CompositionEvent<HTMLInputElement>): void => {
+    composing.current = false;
+    if (value !== undefined) setDraft(null);
+    const field = event.currentTarget;
+    if (!field.disabled && !field.readOnly) {
+      const text = field.value;
+      const next = rules.clean(text);
+      const formatted = rules.format(next);
+      before.current = formatted;
+      const caret = caretAfter(rules, text, field.selectionStart ?? text.length, formatted, 'insert');
+      // Write around React's value tracker so the input event that follows reaches `onChange`; a text already
+      // formatted has no change for it to see, so a sentinel goes through the tracked setter first.
+      if (text === formatted) field.value = `${formatted}\u0000`;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, formatted);
+      if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
+      onCompositionEnd?.(event);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    onCompositionEnd?.(event);
+  };
+
   return (
     <input
       type="text"
       {...rules.input}
       {...rest}
-      {...(shown === undefined ? { defaultValue: format(defaultValue ?? '') } : { value: shown })}
+      {...(shown === undefined ? { defaultValue: format(defaultValue ?? '') } : { value: draft ?? shown })}
       ref={attach}
       className={classes('input', className)}
       onChange={changed}
+      onCompositionStart={started}
+      onCompositionEnd={ended}
     />
   );
 });
