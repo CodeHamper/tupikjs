@@ -30,6 +30,12 @@ describe('snapshotContract — inherited security is not "no auth"', () => {
     expect(security['POST /accounts']).toEqual([]);
   });
 
+  it('records a public route as [] even when the resolver states a requirement, as the generator does', () => {
+    const security = securityOf(() => BEARER);
+    expect(security['POST /accounts']).toEqual([]);
+    expect(security['GET /notes/:id']).toEqual(['bearer']);
+  });
+
   it('reports the change when a route that inherits starts declaring bearer, and when it declares none', () => {
     const inherits = snapshotContract(secureApp(), { security: (r) => (r.method === 'GET' && r.path === '/notes/:id' ? undefined : BEARER) });
     const explicitNone = snapshotContract(secureApp(), { security: (r) => (r.method === 'GET' && r.path === '/notes/:id' ? [] : BEARER) });

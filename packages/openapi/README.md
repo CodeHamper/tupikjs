@@ -30,7 +30,10 @@ console.log(hasBreakingChanges(changes)); // true: GET /users/:id was removed
 What the document gets from each route's metadata:
 
 - `security`: `[]` on public routes, `[{ scheme: [] }]` when a principal is required, `[{}, { scheme: [] }]` for
-  `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`; `routeSecurity` still overrides).
+  `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`). With several schemes and no
+  `securityScheme`, the generator throws on the first route that needs a principal instead of leaving it without
+  `security`. `routeSecurity` overrides what `access` derives, but a public route (`auth: 'none'`) always gets `[]`:
+  the resolver cannot add a requirement to it. `snapshotContract` records security by the same rule.
 - `x-access` with the access kind (`public`, `authenticated`, `policy`, `owner`).
 - `x-data-class` on every field classified with `classify` (`pii`, `health`, `secret`), also when the response is a
   derived schema (`s.array(User)`, a spread of `User.entries`, nesting; `z.array(User)` and `User.pick(...)` with Zod):

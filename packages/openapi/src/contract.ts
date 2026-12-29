@@ -128,7 +128,10 @@ export interface ContractChange {
 
 export interface SnapshotContractOptions {
   generatedWith?: string;
-  /** Same resolver as `generateOpenApiDocument`'s `routeSecurity`; recorded per route. */
+  /**
+   * Same resolver as `generateOpenApiDocument`'s `routeSecurity`; recorded per route.
+   * A route with `auth: 'none'` is recorded as `[]` whatever it returns, as in the document.
+   */
   security?: RouteSecurityResolver;
   /** Standard Schema → JSON Schema, to learn required body fields of schemas without their own. */
   schemaConverter?: SchemaConverter;
@@ -407,7 +410,7 @@ export function snapshotContract(app: ContractAppLike, options: SnapshotContract
       },
       responses,
     };
-    if (options.security !== undefined) route.security = securityNames(options.security(r) ?? publicRouteSecurity(r));
+    if (options.security !== undefined) route.security = securityNames(publicRouteSecurity(r) ?? options.security(r));
     if (r.meta !== undefined) {
       route.access = r.meta.access;
       route.auth = r.meta.auth;

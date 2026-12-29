@@ -32,7 +32,7 @@ export const apiCorePackages: readonly ApiPackage[] = [
       { name: 'WithRoute', kind: 'type', note: l('ModuleBuilder with one more RouteTypeInfo (type level only).', 'ModuleBuilder com mais um RouteTypeInfo (só em nível de tipo).') },
       { name: 'RadixRouter', kind: 'class', sig: 'new RadixRouter<T>(options?: RadixRouterOptions) · insert(method, path, value) · match(method, path) · createState() · matchInto(method, path, state) · allowedMethods(path) · size · cacheStats' },
       { name: 'MatchState', kind: 'class', sig: 'value · param(name) · rawParam(name) · params()' },
-      { name: 'decodeParam', kind: 'function', sig: '(raw: string) => string', note: l('Throws URIError on malformed input (the engine maps it to 400).', 'Lança URIError em entrada malformada (o engine converte em 400).') },
+      { name: 'decodeParam', kind: 'function', sig: '(raw: string) => string', note: l('Deprecated: the router does not use it. It decodes %2F, %5C and %00, which ctx.params keeps encoded; read ctx.params instead. Throws URIError on malformed input.', 'Obsoleto: o router não o usa. Decodifica %2F, %5C e %00, que o ctx.params mantém codificados; leia o ctx.params. Lança URIError em entrada malformada.') },
       { name: 'RadixRouterOptions', kind: 'type', sig: '{ cacheSize?: number }', note: l('Default 1024; 0 disables the cache. Paths over 256 characters are never cached.', 'Padrão 1024; 0 desliga o cache. Caminhos com mais de 256 caracteres nunca entram no cache.') },
       { name: 'RouteMatch', kind: 'type', sig: '{ value: T; params: Record<string, string> }' },
       { name: 'CacheStats', kind: 'type', sig: '{ hits: number; misses: number; evictions: number }' },

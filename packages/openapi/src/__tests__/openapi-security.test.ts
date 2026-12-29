@@ -29,7 +29,7 @@ describe('@tupik/openapi — security from route access', () => {
     expect(operation(doc, '/notes/{id}', 'delete')['x-access']).toBe('policy');
   });
 
-  it('uses securityScheme to pick one of several schemes, and routeSecurity still wins', () => {
+  it('uses securityScheme to pick one of several schemes, and routeSecurity overrides what access derives', () => {
     const custom = generateOpenApiDocument(secureApp(), {
       securitySchemes: { ...bearer, cookie: { type: 'apiKey', name: 'sid', in: 'cookie' } },
       securityScheme: 'cookie',
@@ -43,6 +43,33 @@ describe('@tupik/openapi — security from route access', () => {
     const bare = generateOpenApiDocument(secureApp());
     expect(operation(bare, '/notes', 'get')).not.toHaveProperty('security');
     expect(operation(bare, '/notes', 'get')['x-access']).toBe('authenticated');
+  });
+
+  it('never lets routeSecurity add a requirement to a public route', () => {
+    const custom = generateOpenApiDocument(secureApp(), {
+      securitySchemes: bearer,
+      routeSecurity: () => [{ bearer: ['admin'] }],
+    });
+    expect(operation(custom, '/accounts', 'post').security).toEqual([]);
+    expect(operation(custom, '/notes', 'get').security).toEqual([{ bearer: ['admin'] }]);
+  });
+
+  it('throws when routes need a principal, there are several schemes and none was chosen', () => {
+    const schemes = { ...bearer, cookie: { type: 'apiKey' as const, name: 'sid', in: 'cookie' as const } };
+    expect(() => generateOpenApiDocument(secureApp(), { securitySchemes: schemes })).toThrow(
+      /GET \/notes needs a principal and securitySchemes has several entries \(bearer, cookie\): set securityScheme/,
+    );
+  });
+
+  it('accepts several schemes without securityScheme when no route takes its security from access', async () => {
+    const { createApp, createModule } = await import('@tupik/core');
+    const schemes = { ...bearer, cookie: { type: 'apiKey' as const, name: 'sid', in: 'cookie' as const } };
+    const publicOnly = createApp().register(createModule().get('/health', { access: 'public', handler: () => ({}) }));
+    expect(operation(generateOpenApiDocument(publicOnly, { securitySchemes: schemes }), '/health', 'get').security).toEqual([]);
+    // Every route that needs a principal states its security: nothing is left to derive.
+    const stated = generateOpenApiDocument(secureApp(), { securitySchemes: schemes, routeSecurity: () => [{ cookie: [] }] });
+    expect(operation(stated, '/notes', 'get').security).toEqual([{ cookie: [] }]);
+    expect(operation(stated, '/accounts', 'post').security).toEqual([]);
   });
 
   it('rejects an unknown securityScheme', () => {

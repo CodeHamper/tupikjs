@@ -14,16 +14,17 @@ export function pathnameOf(url: string): string {
   if (url[0] !== '/') {
     const scheme = url.indexOf('://');
     const start = scheme === -1 ? -1 : url.indexOf('/', scheme + 3);
-    const end = url.search(/[?#]/);
+    // Where the path ends: the first `?` or `#`, else the end of the URL.
+    const end = url.search(/[?#]|$/);
     // The path begins at the first `/` after the authority; a `?` or `#` first means there is none.
-    if (start === -1 || (end !== -1 && end < start)) {
+    if (start === -1 || end < start) {
       // A relative URL (a driver's RequestLike with only a path) resolves against a dummy origin, as `parseQuery` reads it.
       try { return new URL(url, 'http://route').pathname; } catch { return '/'; }
     }
-    url = end === -1 ? url.slice(start) : url.slice(start, end);
-    // A `Request.url` has no dot segment left; a RequestLike URL may (`/files/.%2e/x`): resolve it the same way, so
-    // no `.` or `..` segment reaches a parameter or a wildcard.
-    if (!url.includes('/.')) return url;
+    url = url.slice(start, end);
+    // A `Request.url` has no dot segment and no `\` left; a RequestLike URL may (`/files/.%2e/x`, `/a\..\b`): resolve
+    // it the same way, so no `.` or `..` segment reaches a parameter or a wildcard, and `\` separates as in `/`.
+    if (!/\/\.|\\/.test(url)) return url;
   }
   // A path-only URL (Bun passes one when the Host header is missing) has no authority: `//x` is a path.
   return new URL('.' + url, 'http://route').pathname;

@@ -3121,7 +3121,22 @@ TtlStore
   delete(key, ctx?)
   setIf?(key, expected, value, ttlMs, ctx?)   optional; set only over a live value equal to expected
   deleteIf?(key, expected, ctx?)              optional; delete only a live value equal to expected
+
+RateLimitStore
+  get(key, ctx?)                    current window { count, resetAt }, or undefined; never counts
+  increment(key, windowMs, ctx?)    count one hit and return the window with it; must be atomic
+  now?()                            store clock (epoch ms) for ratelimit-reset
 ```
+
+**`increment` of a rate limit store.** It counts the hit and returns the window with that hit included, in one atomic
+step. When no window is active it opens one that ends `windowMs` later, and the hit that opens it counts as 1.
+Concurrent hits on one key each get a different count (together, every number from 1 to their total) and the same
+`resetAt`, also when they arrive just as a window ends. A store shared by several processes must not read with `get`
+and then write: two requests that read the same entry lose a hit, and at the end of a window both open a new one, so
+more requests than `limit` get through. Use the atomic primitive of the backend (`INCR` with `PEXPIRE` in one Lua
+script, `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, a Durable Object, which handles one request at a time), or a
+compare-and-set on `resetAt` that retries when another hit opened the window first. `rateLimitStoreContract` of
+[`@tupik/testing`](../testing) runs these concurrent cases against a store.
 
 Session keys are `sha256(id)`: the middleware never hands a raw session id to a store.
 
@@ -4203,7 +4218,10 @@ console.log(hasBreakingChanges(changes)); // true: GET /users/:id was removed
 What the document gets from each route's metadata:
 
 - `security`: `[]` on public routes, `[{ scheme: [] }]` when a principal is required, `[{}, { scheme: [] }]` for
-  `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`; `routeSecurity` still overrides).
+  `auth: 'optional'` (`securityScheme`, or the only entry of `securitySchemes`). With several schemes and no
+  `securityScheme`, the generator throws on the first route that needs a principal instead of leaving it without
+  `security`. `routeSecurity` overrides what `access` derives, but a public route (`auth: 'none'`) always gets `[]`:
+  the resolver cannot add a requirement to it. `snapshotContract` records security by the same rule.
 - `x-access` with the access kind (`public`, `authenticated`, `policy`, `owner`).
 - `x-data-class` on every field classified with `classify` (`pii`, `health`, `secret`), also when the response is a
   derived schema (`s.array(User)`, a spread of `User.entries`, nesting; `z.array(User)` and `User.pick(...)` with Zod):
