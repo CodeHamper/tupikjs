@@ -1,5 +1,11 @@
 # @tupik/schema
 
+## 1.24.8
+
+### Patch Changes
+
+- @tupik/core@1.24.8
+
 ## 1.24.7
 
 ### Patch Changes
