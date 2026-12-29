@@ -341,6 +341,26 @@ snapshots:
     ].sort());
   });
 
+  it('keeps the dependencies of a workspace package from its installed snapshot out of the workspace package', () => {
+    // The site installs the same @tupik/app@2.0.0 as the workspace, but its snapshot resolves an older @tupik/core.
+    // The workspace importer says @tupik/app depends on @tupik/core@2.0.0, so the snapshot must not add a second edge.
+    write('pnpm-lock.yaml', lockfile
+      .replace("  '@tupik/core@2.0.0':\n", "  '@tupik/core@1.9.0':\n    resolution: {integrity: sha512-AAAA}\n\n  '@tupik/core@2.0.0':\n")
+      .replace("      '@tupik/core': 2.0.0\n", "      '@tupik/core': 1.9.0\n")
+      .replace("  '@tupik/core@2.0.0': {}\n", "  '@tupik/core@1.9.0': {}\n\n  '@tupik/core@2.0.0': {}\n"));
+    const doc = build();
+    write('pnpm-lock.yaml', lockfile);
+    const app = idOf(doc, '@tupik/app', '2.0.0');
+    const core = idOf(doc, '@tupik/core', '2.0.0');
+    const olderCore = idOf(doc, '@tupik/core', '1.9.0');
+    const targets = doc.relationships.filter((r) => r.spdxElementId === app && r.relationshipType === 'DEPENDS_ON');
+    const names = targets.map((r) => doc.packages.find((pkg) => pkg.SPDXID === r.relatedSpdxElement).name);
+    assert.deepEqual(names.sort(), ['@tupik/core', 'a_b']);
+    assert.ok(has(doc, app, 'DEPENDS_ON', core));
+    assert.ok(olderCore);
+    assert.ok(!has(doc, app, 'DEPENDS_ON', olderCore));
+  });
+
   it('keeps a resolved peer of a third party as its dependency', () => {
     // a_b has the same peer as @tupik/app.
     write('pnpm-lock.yaml', lockfile

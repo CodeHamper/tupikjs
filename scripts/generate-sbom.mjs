@@ -235,6 +235,7 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
     publishedPeers.set(id, new Set(Object.keys(manifest.peerDependencies ?? {})));
   }
 
+  const workspaceIds = new Set(publishedIds.values());
   for (const key of Object.keys(lock.packages).sort(byCodePoint)) {
     // The site and the examples may install a published version of the same package: it is already in the document.
     if (packages.has(key)) continue;
@@ -310,6 +311,10 @@ export function buildSbom({ root = ROOT, version, commit = headCommit(root), cre
   for (const [key, snapshot] of Object.entries(lock.snapshots)) {
     const from = packages.get(withoutPeers(key));
     if (!from) throw new Error(`pnpm-lock.yaml: the snapshot ${key} has no package`);
+    // The importer of a workspace package is the source of truth for its identity and dependencies. When the site installs
+    // the published copy at the same version, its snapshot can resolve a dependency to another version (an older release
+    // of a workspace package): skip it instead of adding an edge to a package the workspace does not depend on.
+    if (workspaceIds.has(from.SPDXID)) continue;
     // The site may install a published version of a package, and its snapshot lists the resolved peers as if they were its
     // own dependencies. They are PROVIDED_DEPENDENCY_OF, as in the importer of the package. That includes a peer the
     // package also has in `dependencies`: both places give the same single relationship.
