@@ -55,8 +55,18 @@ export interface RouteErrorProps extends RouteProps {
 export interface RouteErrorInfo {
   /** The pattern of the route; `undefined` for `notFound`. */
   readonly pattern: string | undefined;
-  /** `load` when the `lazy` of the route failed, `render` when the screen, its `loading`, its `title` or a layout threw. */
+  /** `load` when the `lazy` of the route failed, `render` when the screen, its `loading`, its `title`, its `meta` or a layout threw. */
   readonly phase: 'load' | 'render';
+}
+
+/** The document head metadata of a route: the description and robots meta tags and the canonical link. */
+export interface RouteMeta {
+  /** The content of `<meta name="description">`. */
+  readonly description?: string;
+  /** The content of `<meta name="robots">`. */
+  readonly robots?: string;
+  /** The `href` of `<link rel="canonical">`, relative or absolute, as written. */
+  readonly canonical?: string;
 }
 
 interface RouteOptions {
@@ -69,6 +79,14 @@ interface RouteOptions {
   readonly layouts?: readonly LayoutComponent[];
   /** `document.title` while the route is shown. Without it, the title is the one from before the Router. */
   readonly title?: string | ((match: RouteProps) => string);
+  /**
+   * Metadata for the document head while the route is shown: `description` and `robots` meta tags and a `canonical`
+   * link. A field the route leaves out, and a route without `meta`, bring back what the document had before the Router
+   * (or remove an element the Router created). An empty string is a value, not an absent field. A function is called
+   * with the props of the route, as `title` is, and must return the same metadata for the same props; if it throws, the
+   * error goes through the same render path as a `title` that throws.
+   */
+  readonly meta?: RouteMeta | ((match: RouteProps) => RouteMeta);
   /** Shown inside the layouts while `lazy` loads, instead of the `loading` of the Router. */
   readonly loading?: ComponentType<RouteProps>;
   /** Shown inside the layouts when the screen throws or `lazy` fails, instead of the `error` of the Router. */
@@ -87,10 +105,10 @@ export interface RouterProps {
   /** Shown inside the layouts while the screen of a `lazy` route loads. Without it, nothing is rendered there. */
   readonly loading?: ComponentType<RouteProps>;
   /**
-   * Shown inside the layouts when a screen, its `loading` or its `title` throws, or its `lazy` fails; when a layout
-   * throws it is shown outside the failed layouts. The next navigation clears it. With neither `error` nor `onError`,
-   * an error goes to the boundary above the Router, if there is one, or is thrown; with `onError` alone, nothing is
-   * rendered. The `tk:navigation-end` of the navigation comes before that error leaves the Router.
+   * Shown inside the layouts when a screen, its `loading`, its `title` or its `meta` throws, or its `lazy` fails; when
+   * a layout throws it is shown outside the failed layouts. The next navigation clears it. With neither `error` nor
+   * `onError`, an error goes to the boundary above the Router, if there is one, or is thrown; with `onError` alone,
+   * nothing is rendered. The `tk:navigation-end` of the navigation comes before that error leaves the Router.
    */
   readonly error?: ComponentType<RouteErrorProps>;
   /** The hook for a collector of errors: called once per error of a screen, of a layout or of the load of a screen. */
@@ -254,20 +272,114 @@ function Rethrow({ error }: { readonly error: unknown }): never {
   throw error;
 }
 
-/** Sets `document.title` while there is one to set, and puts back the title from before on a route without one and at the end. */
-function useDocumentTitle(title: string | undefined, entry: Entry, skip = false): void {
-  const before = useRef(document.title);
-  const changed = useRef(false);
-  const restore = (): void => {
-    if (changed.current) document.title = before.current;
-    changed.current = false;
+interface HeadFieldSpec {
+  readonly field: keyof RouteMeta;
+  readonly selector: string;
+  readonly tag: 'meta' | 'link';
+  readonly keyAttribute: 'name' | 'rel';
+  readonly keyValue: string;
+  readonly valueAttribute: 'content' | 'href';
+}
+
+const HEAD_FIELDS: readonly HeadFieldSpec[] = [
+  { field: 'description', selector: 'meta[name="description"]', tag: 'meta', keyAttribute: 'name', keyValue: 'description', valueAttribute: 'content' },
+  { field: 'robots', selector: 'meta[name="robots"]', tag: 'meta', keyAttribute: 'name', keyValue: 'robots', valueAttribute: 'content' },
+  { field: 'canonical', selector: 'link[rel="canonical"]', tag: 'link', keyAttribute: 'rel', keyValue: 'canonical', valueAttribute: 'href' },
+];
+
+interface HeadFieldBaseline {
+  readonly existed: boolean;
+  readonly value: string | null;
+  readonly element: Element | null;
+}
+
+interface HeadBaseline {
+  readonly title: string;
+  readonly fields: Record<keyof RouteMeta, HeadFieldBaseline>;
+}
+
+function readHeadField(spec: HeadFieldSpec): HeadFieldBaseline {
+  const element = document.head.querySelector(spec.selector);
+  if (element === null) return { existed: false, value: null, element: null };
+  return { existed: true, value: element.getAttribute(spec.valueAttribute), element };
+}
+
+function readHeadBaseline(): HeadBaseline {
+  const fields: Record<keyof RouteMeta, HeadFieldBaseline> = {
+    description: { existed: false, value: null, element: null },
+    robots: { existed: false, value: null, element: null },
+    canonical: { existed: false, value: null, element: null },
   };
+  for (const spec of HEAD_FIELDS) fields[spec.field] = readHeadField(spec);
+  return { title: document.title, fields };
+}
+
+/**
+ * Applies `document.title` and the metadata of a route to the document head in one layout effect, and puts back what
+ * the document had before on a field a route leaves out and at the end. A `skip` leaves the head as it was, for an
+ * error in `title` or `meta` that has not left the Router yet.
+ */
+function useDocumentHead(title: string | undefined, meta: RouteMeta | undefined, entry: Entry, skip = false): void {
+  const captured = useRef<HeadBaseline | undefined>(undefined);
+  if (captured.current === undefined) captured.current = readHeadBaseline();
+  const before = captured.current;
+  const titleChanged = useRef(false);
+  const changed = useRef<Record<keyof RouteMeta, boolean>>({ description: false, robots: false, canonical: false });
+
+  const restoreField = (spec: HeadFieldSpec): void => {
+    const original = before.fields[spec.field];
+    if (original.existed) {
+      const found = document.head.querySelector(spec.selector);
+      const element =
+        original.element !== null && original.element.isConnected && original.element.parentNode === document.head ? original.element : found;
+      if (element !== null) {
+        if (original.value === null) element.removeAttribute(spec.valueAttribute);
+        else element.setAttribute(spec.valueAttribute, original.value);
+      }
+    } else {
+      document.head.querySelector(spec.selector)?.remove();
+    }
+    changed.current[spec.field] = false;
+  };
+
+  const applyField = (spec: HeadFieldSpec, value: string): void => {
+    let element = document.head.querySelector(spec.selector);
+    if (element === null) {
+      element = document.createElement(spec.tag);
+      element.setAttribute(spec.keyAttribute, spec.keyValue);
+      document.head.appendChild(element);
+    }
+    element.setAttribute(spec.valueAttribute, value);
+    const original = before.fields[spec.field];
+    changed.current[spec.field] = !(original.existed && original.value === value);
+  };
+
+  const restore = (): void => {
+    if (titleChanged.current) document.title = before.title;
+    titleChanged.current = false;
+    for (const spec of HEAD_FIELDS) {
+      if (changed.current[spec.field]) restoreField(spec);
+    }
+  };
+
   useLayoutEffect(() => {
     if (skip) return;
-    if (title === undefined) return restore();
-    document.title = title;
-    changed.current = true;
-  }, [title, entry, skip]);
+    if (title === undefined) {
+      if (titleChanged.current) document.title = before.title;
+      titleChanged.current = false;
+    } else {
+      document.title = title;
+      titleChanged.current = true;
+    }
+    for (const spec of HEAD_FIELDS) {
+      const value = meta?.[spec.field];
+      if (value === undefined) {
+        if (changed.current[spec.field]) restoreField(spec);
+      } else {
+        applyField(spec, value);
+      }
+    }
+  }, [title, meta?.description, meta?.robots, meta?.canonical, entry, skip]);
   useLayoutEffect(() => restore, []);
 }
 
@@ -401,16 +513,19 @@ export function Router(props: RouterProps): JSX.Element {
   );
 
   const titleSource = match?.route.title;
+  const metaSource = match?.route.meta;
   let titleValue: string | undefined;
+  let metaValue: RouteMeta | undefined;
   let titleThrown = false;
   let titleError: unknown = undefined;
   try {
     titleValue = typeof titleSource === 'function' ? titleSource(routeProps) : titleSource;
+    metaValue = typeof metaSource === 'function' ? metaSource(routeProps) : metaSource;
   } catch (error) {
     titleThrown = true;
     titleError = error;
   }
-  useDocumentTitle(titleValue, entry, titleThrown);
+  useDocumentHead(titleValue, metaValue, entry, titleThrown);
 
   const route = match?.route;
   const pattern = match?.pattern;
