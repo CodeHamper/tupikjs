@@ -101,13 +101,17 @@ export interface TupikContext<
   status: (code: number) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
   header: (name: string, value: string) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
   setHeaders: (headers: Record<string, string>) => TupikContext<TDeps, TInput, TPrincipal, TErrorCode>;
-  /** JSON response, shaped by the route's response schema. `contentType` replaces `application/json; charset=utf-8`. */
+  /**
+   * JSON response, shaped by the route's response schema. `contentType` replaces `application/json; charset=utf-8`.
+   * With `ctx.status(204 | 205 | 304)`, this and `text`/`html`/`stream` send no body and no content type.
+   */
   json: (data: unknown, contentType?: string) => Response;
   text: (data: string) => Response;
   html: (data: string) => Response;
   stream: (readable: ReadableStream) => Response;
   /**
-   * Redirect to a relative path (`/login`) or an absolute http(s) URL; anything else throws.
+   * Redirect to a relative path (`/login`) or an absolute http(s) URL; anything else (`//host`, `javascript:`,
+   * a backslash, CR/LF or another control character) throws a `TypeError` and sets no `Location`.
    * Any external http(s) host is accepted: passing user input (`?next=`) as is gives an open
    * redirect. Check it against an allowlist, or only accept paths that start with a single `/`.
    */

@@ -4,7 +4,7 @@ import type { CookieOptions } from './cookies.js';
 import type { ResponseShaper } from './data-classes.js';
 import { DEFER_BODY, OWN_HEADERS, OWN_STATUS, ROUTE_META, SHAPE_RESPONSE } from './internal.js';
 import type { DeferrableBody, ResponseDraft, ShapeableResponse } from './internal.js';
-import { acceptsLightResponse, createLightResponse, lightStatus } from './light-response.js';
+import { acceptsLightResponse, createLightResponse, lightStatus, nullBodyStatus } from './light-response.js';
 import type { RedirectStatus, RequestLike, RuntimeBindings, TupikContext } from './types.js';
 
 type InputShape = {
@@ -25,6 +25,9 @@ export interface ContextInit<TDeps extends Record<string, unknown> = Record<stri
   /** The app's `authenticate`, run by `ctx.getPrincipal()`. */
   authenticate?: ((ctx: never) => unknown) | undefined;
 }
+
+/** `query`/`headers` not parsed yet. */
+const UNSET: unique symbol = Symbol();
 
 const NO_RUNTIME: RuntimeBindings = Object.freeze({ env: undefined, executionCtx: undefined });
 
@@ -99,20 +102,19 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   principal: unknown = null;
   [SHAPE_RESPONSE]: ResponseShaper | undefined = undefined;
   [ROUTE_META]: unknown = undefined;
-  #cookies: Record<string, string> | undefined = undefined;
+  #cookies: Record<string, string> | undefined;
   /** `undefined` until `status()` is called (200 for bodies, 204 for `undefined`). */
-  #statusCode: number | undefined = undefined;
+  #statusCode: number | undefined;
   /** Created on first use: most responses never set a custom header. */
-  #resHeaders: Headers | undefined = undefined;
-  #rawStore: Map<string, unknown> | undefined = undefined;
+  #resHeaders: Headers | undefined;
+  #rawStore: Map<string, unknown> | undefined;
+  /** `UNSET` until read or assigned (`undefined` is a value a caller may assign). */
   #query: unknown;
-  #queryReady: boolean;
   #headers: unknown;
-  #headersReady: boolean;
   #body: unknown;
-  #loadBody: (() => unknown) | undefined = undefined;
+  #loadBody: (() => unknown) | undefined;
   readonly #authenticate: ((ctx: this) => unknown) | undefined;
-  #principal: Promise<never> | undefined = undefined;
+  #principal: Promise<never> | undefined;
 
   constructor(init: ContextInit<TDeps>) {
     // A `RequestLike` comes from a runtime driver (`@tupik/node`) whose class
@@ -126,10 +128,8 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
     // `TInput[...]` casts.
     this.params = (init.params ?? {}) as TInput['params'];
     this.runtime = init.runtime ?? NO_RUNTIME;
-    this.#query = init.query;
-    this.#queryReady = init.query !== undefined;
-    this.#headers = init.headers;
-    this.#headersReady = init.headers !== undefined;
+    this.#query = init.query ?? UNSET;
+    this.#headers = init.headers ?? UNSET;
     this.#body = init.body;
     // `authenticate` receives the engine context, like a handler.
     this.#authenticate = init.authenticate as ((ctx: this) => unknown) | undefined;
@@ -157,29 +157,21 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   }
 
   get query(): TInput['query'] {
-    if (!this.#queryReady) {
-      this.#query = parseQuery(this.req.url);
-      this.#queryReady = true;
-    }
+    if (this.#query === UNSET) this.#query = parseQuery(this.req.url);
     return this.#query as TInput['query'];
   }
 
   set query(value: TInput['query']) {
     this.#query = value;
-    this.#queryReady = true;
   }
 
   get headers(): TInput['headers'] {
-    if (!this.#headersReady) {
-      this.#headers = parseHeaders(this.req);
-      this.#headersReady = true;
-    }
+    if (this.#headers === UNSET) this.#headers = parseHeaders(this.req);
     return this.#headers as TInput['headers'];
   }
 
   set headers(value: TInput['headers']) {
     this.#headers = value;
-    this.#headersReady = true;
   }
 
   get body(): TInput['body'] {
@@ -236,8 +228,11 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
 
   html = (data: string): Response => this.#respond(data, 'text/html; charset=utf-8');
 
-  stream = (readable: ReadableStream): Response =>
-    new Response(readable, { status: this.#statusCode ?? 200, headers: this.#resHeaders ?? {} });
+  stream = (readable: ReadableStream): Response => {
+    // Sent with no body (204/205/304), the stream is never read: release its source.
+    if (nullBodyStatus(this.#statusCode ?? 200)) readable.cancel().catch(() => undefined);
+    return this.#respond(readable, '');
+  };
 
   redirect = (url: string, status: RedirectStatus = 302): Response => {
     const headers = new Headers(this.#resHeaders);
@@ -259,10 +254,15 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
     throw new RouteFailure(code, detail);
   };
 
-  /** `explicit` wins over the `content-type` of the draft; without either, `contentType`. */
-  #respond(data: string, contentType: string, explicit?: string): Response {
+  /**
+   * `explicit` wins over the `content-type` of the draft; without either, `contentType`. A stream goes out as is,
+   * with the caller headers only. 204/205/304 carry no body, so neither the data nor a content type for it.
+   */
+  #respond(data: string | ReadableStream, contentType: string, explicit?: string): Response {
     const status = this.#statusCode ?? 200;
     const own = this.#resHeaders;
+    const empty = nullBodyStatus(status);
+    if (empty || typeof data !== 'string') return new Response(empty ? null : data, { status, headers: own ?? {} });
     // A driver writes a light response as is, so a type the caller gave goes through `Headers`, which checks it.
     if (own === undefined && explicit === undefined) {
       // No custom header: skip copying a `Headers`, and let a driver that
@@ -288,9 +288,8 @@ const UNSAFE_REDIRECT = /[\\\u0000-\u001f\u007f]/;
  * (open redirect, see `TupikContext.redirect`).
  */
 function safeRedirectUrl(url: string): string {
-  const relative = url.startsWith('/') && !url.startsWith('//');
-  const absolute = /^https?:\/\//i.test(url);
-  if ((relative || absolute) && !UNSAFE_REDIRECT.test(url)) return url;
+  // A single leading `/` (not `//host`), or `http(s)://`.
+  if (/^(?:\/(?!\/)|https?:\/\/)/i.test(url) && !UNSAFE_REDIRECT.test(url)) return url;
   throw new TypeError(
     `ctx.redirect: refusing ${JSON.stringify(url)}; use a path that starts with a single "/" or an absolute http(s) URL`,
   );

@@ -33,11 +33,17 @@ export function acceptsLightResponse(req: object): boolean {
 
 /**
  * Statuses a light response can carry: those `new Response(string, { status })`
- * accepts. Others (101/103, 204/205/304, out of range) take the native path so
- * the constructor keeps raising its usual `TypeError`.
+ * accepts. 204/205/304 get an empty native response from the context helpers; the
+ * others (101/103, out of range) take the native path so the constructor keeps
+ * raising its usual error.
  */
 export function lightStatus(status: number): boolean {
-  return status >= 200 && status <= 599 && status !== 204 && status !== 205 && status !== 304;
+  return status >= 200 && status <= 599 && !nullBodyStatus(status);
+}
+
+/** 204, 205 and 304: `new Response(body, { status })` refuses any body for them. */
+export function nullBodyStatus(status: number): boolean {
+  return status === 204 || status === 205 || status === 304;
 }
 
 class LightResponse implements Response {
