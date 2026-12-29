@@ -60,6 +60,26 @@ describe('readTable without <thead>', () => {
   it('gives no data for an empty table', () => {
     expect(data('')).toEqual({ labels: [], series: [] });
   });
+
+  it('reads per-series type, axis and dash from the header cells', () => {
+    const read = data(
+      '<thead><tr><th>Month</th><th>Revenue</th><th data-type="line" data-axis="right" data-dash="dashed">Rate</th><th data-dash>Trend</th></tr></thead>' +
+        '<tbody><tr><td>Jan</td><td>10</td><td>0.2</td><td>2</td></tr><tr><td>Feb</td><td>20</td><td>0.4</td><td>3</td></tr></tbody>',
+    );
+    expect(read.series).toEqual([
+      { name: 'Revenue', values: [10, 20] },
+      { name: 'Rate', values: [0.2, 0.4], type: 'line', axis: 'right', dash: 'dashed' },
+      { name: 'Trend', values: [2, 3], dash: 'dashed' },
+    ]);
+  });
+
+  it('reads per-series attributes from a first header row without thead', () => {
+    const read = data(
+      '<tr><td>Month</td><td data-type="line" data-axis="right" data-dash="dotted">Rate</td></tr>' +
+        '<tr><td>Jan</td><td>0.2</td></tr><tr><td>Feb</td><td>0.4</td></tr>',
+    );
+    expect(read.series).toEqual([{ name: 'Rate', values: [0.2, 0.4], type: 'line', axis: 'right', dash: 'dotted' }]);
+  });
 });
 
 describe('readSource', () => {
@@ -67,5 +87,18 @@ describe('readSource', () => {
     const host = document.createElement('div');
     host.append(table('<tr><td>Jan</td><td>10</td></tr><tr><td>Feb</td><td>20</td></tr>'));
     expect(readSource(host, 'line')?.data).toEqual(JAN_FEB);
+  });
+
+  it('reads mixed series fields from JSON', () => {
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<script type="application/json">{"labels":["Jan","Feb"],"series":[{"name":"Revenue","values":[10,20]},{"name":"Rate","values":[0.2,0.4],"type":"line","axis":"right","dash":"dashed"}]}</script>';
+    expect(readSource(host, 'bar')?.data.series[1]).toEqual({
+      name: 'Rate',
+      values: [0.2, 0.4],
+      type: 'line',
+      axis: 'right',
+      dash: 'dashed',
+    });
   });
 });

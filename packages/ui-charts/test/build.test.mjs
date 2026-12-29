@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildCharts } from '../scripts/build.mjs';
 
@@ -41,9 +41,19 @@ describe('@tupik/ui-charts build', () => {
     expect(() => execFileSync(process.execPath, ['--check', join(dist, 'charts.js')], { stdio: 'pipe' })).not.toThrow();
   });
 
+  it('imports the bundle in Node without a DOM', () => {
+    const url = pathToFileURL(join(dist, 'charts.js')).href;
+    expect(() =>
+      execFileSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(url)});`], { stdio: 'pipe' }),
+    ).not.toThrow();
+  });
+
   it('keeps the CSS to tokens only: no hard-coded colors', () => {
     expect(out.css.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
     expect(out.css).toContain('--tk-chart-1');
     expect(out.css).toContain('[data-theme="dark"]');
+    expect(out.css).toContain('tk-dash-dashed');
+    expect(out.css).toContain('stroke-dasharray: 6 4');
+    expect(out.css).toContain('tk-value-label');
   });
 });

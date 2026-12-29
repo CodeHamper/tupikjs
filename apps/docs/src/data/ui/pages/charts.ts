@@ -172,7 +172,10 @@ import '@tupik/ui-charts/css';`,
             | \`min\`, \`max\` | numbers | \`0\`, \`100\` | Gauge limits. |
             | \`value\` | number | none | Gauge value. |
             | \`values\` | comma list | none | Data for a sparkline or a single series. |
+            | \`value-labels\` | boolean | off | Draws formatted values near bars and points on \`bar\`, \`line\` and \`area\` charts; thinned when crowded. |
             | \`aria-label\` | text | generated summary | Replaces the description read by screen readers. |
+
+            Series options live on the series header cell (or on each series object in JSON): \`data-type="bar|line|area"\` (JSON \`type\`), \`data-axis="left|right"\` (JSON \`axis\`) and \`data-dash="dashed|dotted"\` (JSON \`dash\`; an empty attribute or \`true\` means \`dashed\`). The chart \`type\` is the default series type.
             `,
             `
             | Atributo | Valores | Padrão | Observações |
@@ -191,9 +194,226 @@ import '@tupik/ui-charts/css';`,
             | \`min\`, \`max\` | números | \`0\`, \`100\` | Limites do medidor. |
             | \`value\` | número | nenhum | Valor do medidor. |
             | \`values\` | lista separada por vírgula | nenhum | Dados de um minigráfico ou de uma série. |
+            | \`value-labels\` | booleano | desligado | Desenha os valores formatados junto a barras e pontos em gráficos \`bar\`, \`line\` e \`area\`; é afinado quando há aperto. |
             | \`aria-label\` | texto | resumo gerado | Substitui a descrição lida por leitores de tela. |
+
+            As opções de série ficam na célula de cabeçalho da série (ou em cada objeto de série no JSON): \`data-type="bar|line|area"\` (JSON \`type\`), \`data-axis="left|right"\` (JSON \`axis\`) e \`data-dash="dashed|dotted"\` (JSON \`dash\`; atributo vazio ou \`true\` vale \`dashed\`). O \`type\` do gráfico é o tipo padrão das séries.
             `,
           ),
+        },
+      ],
+    },
+    {
+      id: 'mixed',
+      title: l('Mixed series (combo)', 'Séries mistas (combo)'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'A `line`, `area` or `bar` chart can combine bars with lines or areas in the same plot. Put `data-type="bar|line|area"` on a series header cell; series without it use the chart `type`. In JSON, add `type`, `axis` and `dash` to each series object. Bars keep the category bands and lines are drawn over them, sharing the category axis. Mixed charts use the vertical layout; `stacked` stacks bars with bars and areas with areas, and never stacks lines.',
+            'Um gráfico `line`, `area` ou `bar` pode combinar barras com linhas ou áreas no mesmo plano. Ponha `data-type="bar|line|area"` na célula de cabeçalho de uma série; as séries sem ele usam o `type` do gráfico. No JSON, adicione `type`, `axis` e `dash` a cada objeto de série. As barras mantêm as faixas de categoria e as linhas são desenhadas sobre elas, compartilhando o eixo de categorias. Gráficos mistos usam o layout vertical; \`stacked\` empilha barras com barras e áreas com áreas, e nunca empilha linhas.',
+          ),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<tk-chart type="bar" height="280">
+  <table>
+    <caption>Revenue and conversion rate</caption>
+    <thead>
+      <tr>
+        <th scope="col">Month</th>
+        <th scope="col">Revenue</th>
+        <th scope="col" data-type="line" data-axis="right" data-dash="dashed">Conversion</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Jan</th><td>18400</td><td>0.12</td></tr>
+      <tr><th scope="row">Feb</th><td>19850</td><td>0.15</td></tr>
+      <tr><th scope="row">Mar</th><td>22300</td><td>0.18</td></tr>
+      <tr><th scope="row">Apr</th><td>24200</td><td>0.17</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+            `
+<tk-chart type="bar" height="280">
+  <table>
+    <caption>Receita e taxa de conversão</caption>
+    <thead>
+      <tr>
+        <th scope="col">Mês</th>
+        <th scope="col">Receita</th>
+        <th scope="col" data-type="line" data-axis="right" data-dash="dashed">Conversão</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="row">Jan</th><td>18400</td><td>0.12</td></tr>
+      <tr><th scope="row">Fev</th><td>19850</td><td>0.15</td></tr>
+      <tr><th scope="row">Mar</th><td>22300</td><td>0.18</td></tr>
+      <tr><th scope="row">Abr</th><td>24200</td><td>0.17</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+          ),
+        },
+        {
+          kind: 'code',
+          lang: 'html',
+          title: l('JSON form', 'Forma JSON'),
+          code: `<tk-chart type="bar">
+  <script type="application/json">
+    {
+      "labels": ["Jan", "Feb", "Mar"],
+      "series": [
+        { "name": "Revenue", "values": [18400, 19850, 22300] },
+        { "name": "Conversion", "values": [0.12, 0.15, 0.18], "type": "line", "axis": "right", "dash": "dashed" }
+      ]
+    }
+  </script>
+</tk-chart>`,
+        },
+      ],
+    },
+    {
+      id: 'secondary-axis',
+      title: l('Secondary axis', 'Eixo secundário'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Add `data-axis="right"` to a series header cell (or `"axis": "right"` in JSON) to scale that series on a right-hand value axis with its own ticks and labels. Primary series stay on the left, and both axes use the chart `format`, `currency` and page locale. With no right series only the left axis is drawn; when every series asks for the right axis only the right axis is drawn. Horizontal bars, sparklines and radial charts keep a single axis.',
+            'Adicione `data-axis="right"` à célula de cabeçalho de uma série (ou `"axis": "right"` no JSON) para escalar essa série num eixo de valores à direita, com marcas e rótulos próprios. As séries primárias ficam à esquerda, e os dois eixos usam o `format`, o `currency` e o idioma da página. Sem séries à direita, só o eixo esquerdo é desenhado; quando todas as séries pedem a direita, só o eixo direito é desenhado. Barras horizontais, minigráficos e gráficos radiais mantêm um eixo só.',
+          ),
+        },
+      ],
+    },
+    {
+      id: 'dashed-lines',
+      title: l('Dashed lines', 'Linhas tracejadas'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Use `data-dash="dashed"` or `data-dash="dotted"` on a `line` or `area` series (JSON `"dash": "dashed" | "dotted"`; an empty `data-dash` means `dashed`). The stroke and the area top edge use distinct patterns, and the legend and tooltip swatches repeat the same pattern, so series do not rely on color alone. Bars ignore `data-dash`.',
+            'Use `data-dash="dashed"` ou `data-dash="dotted"` numa série `line` ou `area` (JSON `"dash": "dashed" | "dotted"`; `data-dash` vazio vale `dashed`). O traço e a borda superior da área usam padrões distintos, e os quadradinhos da legenda e do tooltip repetem o mesmo padrão, para as séries não dependerem só da cor. Barras ignoram `data-dash`.',
+          ),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<tk-chart type="line" height="240">
+  <table>
+    <caption>Visits and forecast</caption>
+    <thead><tr><th scope="col">Week</th><th scope="col">Actual</th><th scope="col" data-dash="dashed">Forecast</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">W1</th><td>42</td><td>45</td></tr>
+      <tr><th scope="row">W2</th><td>48</td><td>47</td></tr>
+      <tr><th scope="row">W3</th><td>53</td><td>52</td></tr>
+      <tr><th scope="row">W4</th><td>58</td><td>57</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+            `
+<tk-chart type="line" height="240">
+  <table>
+    <caption>Visitas e previsão</caption>
+    <thead><tr><th scope="col">Semana</th><th scope="col">Real</th><th scope="col" data-dash="dashed">Previsão</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">S1</th><td>42</td><td>45</td></tr>
+      <tr><th scope="row">S2</th><td>48</td><td>47</td></tr>
+      <tr><th scope="row">S3</th><td>53</td><td>52</td></tr>
+      <tr><th scope="row">S4</th><td>58</td><td>57</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'value-labels',
+      title: l('Value labels', 'Rótulos de valor'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'Add the boolean `value-labels` attribute to a `bar`, `line` or `area` chart to write the formatted value next to each bar end or point. Labels use `format`, `currency` and the page locale, skip missing values, and are thinned when the categories are crowded. It is off by default, so existing charts do not change.',
+            'Adicione o atributo booleano `value-labels` a um gráfico `bar`, `line` ou `area` para escrever o valor formatado junto à ponta de cada barra ou ponto. Os rótulos usam `format`, `currency` e o idioma da página, pulam valores ausentes e são afinados quando as categorias ficam apertadas. Vem desligado por padrão, então gráficos existentes não mudam.',
+          ),
+        },
+        {
+          kind: 'example',
+          layout: 'block',
+          html: l(
+            `
+<tk-chart type="bar" value-labels height="240">
+  <table>
+    <caption>Orders by weekday</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col">Orders</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Mon</th><td>38</td></tr>
+      <tr><th scope="row">Tue</th><td>52</td></tr>
+      <tr><th scope="row">Wed</th><td>47</td></tr>
+      <tr><th scope="row">Thu</th><td>61</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+            `
+<tk-chart type="bar" value-labels height="240">
+  <table>
+    <caption>Pedidos por dia da semana</caption>
+    <thead><tr><th scope="col">Dia</th><th scope="col">Pedidos</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Seg</th><td>38</td></tr>
+      <tr><th scope="row">Ter</th><td>52</td></tr>
+      <tr><th scope="row">Qua</th><td>47</td></tr>
+      <tr><th scope="row">Qui</th><td>61</td></tr>
+    </tbody>
+  </table>
+</tk-chart>`,
+          ),
+        },
+      ],
+    },
+    {
+      id: 'frameworks',
+      title: l('Preact and React', 'Preact e React'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'The custom element manages its own light DOM: it appends the SVG view, tooltip, live region and legend as children of `tk-chart`. Framework reconciliation must not own those children, or it will remove or overwrite them on the next render. In Preact or React, render an empty wrapper and mount the chart imperatively from a ref/effect; this package adds no framework dependency. The same rule applies to `tk-sparkline`. Importing the module in Node or during server-side rendering is safe because custom element registration is guarded; instantiating the element still needs a browser DOM.',
+            'O custom element gerencia o próprio light DOM: ele acrescenta a view com o SVG, o tooltip, a região viva e a legenda como filhos de `tk-chart`. A reconciliação do framework não pode ser dona desses filhos, ou vai removê-los ou sobrescrevê-los no próximo render. No Preact ou no React, renderize um contêiner vazio e monte o gráfico imperativamente a partir de um ref/effect; este pacote não adiciona dependência de framework. A mesma regra vale para `tk-sparkline`. Importar o módulo no Node ou durante a renderização no servidor é seguro porque o registro do custom element é protegido; instanciar o elemento ainda precisa de um DOM de navegador.',
+          ),
+        },
+        {
+          kind: 'code',
+          lang: 'jsx',
+          title: l('Preact (same pattern in React with useEffect and useRef)', 'Preact (mesmo padrão no React com useEffect e useRef)'),
+          code: `import { useEffect, useRef } from 'preact/hooks';
+import '@tupik/ui-charts';
+
+export function SalesChart() {
+  const host = useRef(null);
+  useEffect(() => {
+    const chart = document.createElement('tk-chart');
+    chart.setAttribute('type', 'bar');
+    chart.setAttribute('value-labels', '');
+    const table = document.createElement('table');
+    const head = document.createElement('thead');
+    head.innerHTML = '<tr><th>Month</th><th>Revenue</th></tr>';
+    const body = document.createElement('tbody');
+    body.innerHTML = '<tr><td>Jan</td><td>18400</td></tr><tr><td>Feb</td><td>19850</td></tr>';
+    table.append(head, body);
+    chart.append(table);
+    host.current?.replaceChildren(chart);
+  }, []);
+  return <div ref={host} />;
+}`,
         },
       ],
     },
@@ -261,14 +481,14 @@ import '@tupik/ui-charts/css';`,
             `
             The table stays in the DOM. Once the chart is drawn, the table is visually hidden but still read by screen readers, so the data is never only a picture. The chart itself is an image with a summary that is built from the data (\`aria-label\` overrides it).
 
-            The chart is a focus stop. Use the arrow keys to move from point to point (or from slice to slice), \`Home\` and \`End\` to jump to the first and last, and \`Escape\` to hide the tooltip. Pointer hover shows the same tooltip. Motion is removed for users who prefer reduced motion.
+            The chart is a focus stop. Use the arrow keys to move from point to point (or from slice to slice), \`Home\` and \`End\` to jump to the first and last, and \`Escape\` to hide the tooltip. Pointer hover shows the same tooltip. Motion is removed for users who prefer reduced motion. Dashed and dotted series repeat their pattern in the legend and tooltip swatches; keep distinct series names in the table header, and use \`value-labels\` when exact values need to be readable next to the marks.
 
             > Write a caption on every table: it becomes the start of the summary.
             `,
             `
             A tabela continua no DOM. Depois que o gráfico é desenhado, a tabela fica visualmente oculta, mas leitores de tela continuam lendo, então os dados nunca são só uma imagem. O gráfico em si é uma imagem com um resumo gerado a partir dos dados (\`aria-label\` o substitui).
 
-            O gráfico recebe foco. Use as setas para ir de ponto em ponto (ou de fatia em fatia), \`Home\` e \`End\` para ir ao primeiro e ao último, e \`Escape\` para esconder o tooltip. Passar o ponteiro mostra o mesmo tooltip. A animação some para quem prefere movimento reduzido.
+            O gráfico recebe foco. Use as setas para ir de ponto em ponto (ou de fatia em fatia), \`Home\` e \`End\` para ir ao primeiro e ao último, e \`Escape\` para esconder o tooltip. Passar o ponteiro mostra o mesmo tooltip. A animação some para quem prefere movimento reduzido. Séries tracejadas ou pontilhadas repetem o padrão nos quadradinhos da legenda e do tooltip; mantenha nomes distintos no cabeçalho da tabela e use \`value-labels\` quando valores exatos precisarem ser lidos junto às marcas.
 
             > Escreva uma legenda (\`caption\`) em toda tabela: ela vira o começo do resumo.
             `,

@@ -46,6 +46,18 @@ describe('ui docs', () => {
     }
   });
 
+  it('documents chart mixed series, axes, dashes, value labels and imperative mounting in both languages', async () => {
+    const en = await (await get('/ui/docs/charts.md')).text();
+    const pt = await (await get('/ui/docs/charts.pt-BR.md')).text();
+    for (const text of [en, pt]) {
+      for (const piece of ['data-type="line"', 'data-axis="right"', 'data-dash="dashed"', 'value-labels', 'replaceChildren']) {
+        expect(text, piece).toContain(piece);
+      }
+    }
+    expect(en).toContain('## Preact and React');
+    expect(pt).toContain('## Preact e React');
+  });
+
   it('shows a live example, the keyboard and the rules of each application component, in both languages', async () => {
     const pages = [
       ['date-field', 'data-date-field', 'keyboard'],

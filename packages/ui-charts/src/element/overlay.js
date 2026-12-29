@@ -106,7 +106,10 @@ export function tooltipContent(context, index) {
     title: labelLong(label),
     rows: data.series.map((series, s) => {
       const value = series.values[index];
-      return { cls: seriesClass(s), name: series.name, value: value === null || value === undefined ? noValue : fmt(value) };
+      /** @type {TipRow} */
+      const row = { cls: seriesClass(s), name: series.name, value: value === null || value === undefined ? noValue : fmt(value) };
+      if (series.dash !== undefined) row.dash = series.dash;
+      return row;
     }),
   };
 }
@@ -114,7 +117,7 @@ export function tooltipContent(context, index) {
 /**
  * Itens da legenda: séries (várias) ou fatias (rosca e pizza). Sem legenda para o resto.
  * @param {{ type: ChartType, data: ChartData, geometry: Geometry | null, pctFmt: (v: number) => string }} context
- * @returns {{ cls: string, name: string, value?: string }[]}
+ * @returns {{ cls: string, name: string, value?: string, dash?: import('../lib/types.js').SeriesDash }[]}
  */
 export function legendItems({ type, data, geometry, pctFmt }) {
   if (type === 'donut' || type === 'pie') {
@@ -127,5 +130,8 @@ export function legendItems({ type, data, geometry, pctFmt }) {
     });
   }
   if (geometry?.kind !== 'cartesian' || data.series.length < 2) return [];
-  return data.series.map((series, s) => ({ cls: seriesClass(s), name: series.name }));
+  return data.series.map((series, s) => {
+    const item = { cls: seriesClass(s), name: series.name };
+    return series.dash === undefined ? item : { ...item, dash: series.dash };
+  });
 }

@@ -19,8 +19,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'Each further column is a line. The first column is the x axis: dates written as `2026-03` or `2026-03-14` are shown in the reader\'s language (`Mar 2026`, or `março de 2026` in the tooltip). The y axis gets round ticks that always include the data range; lines do not have to start at zero.',
-            'Cada coluna seguinte vira uma linha. A primeira coluna é o eixo x: datas escritas como `2026-03` ou `2026-03-14` aparecem no idioma de quem lê (`mar 2026`, ou `março de 2026` no tooltip). O eixo y usa marcas redondas que sempre incluem o intervalo dos dados; as linhas não precisam começar em zero.',
+            'Each further column is a line. The first column is the x axis: dates written as `2026-03` or `2026-03-14` are shown in the reader\'s language (`Mar 2026`, or `março de 2026` in the tooltip). The y axis gets round ticks that always include the data range; lines do not have to start at zero. Use `data-dash="dashed"` or `"dotted"` on a series header for a distinct line pattern, `data-axis="right"` for a secondary axis, and `value-labels` on the chart to show formatted values beside points.',
+            'Cada coluna seguinte vira uma linha. A primeira coluna é o eixo x: datas escritas como `2026-03` ou `2026-03-14` aparecem no idioma de quem lê (`mar 2026`, ou `março de 2026` no tooltip). O eixo y usa marcas redondas que sempre incluem o intervalo dos dados; as linhas não precisam começar em zero. Use `data-dash="dashed"` ou `"dotted"` no cabeçalho de uma série para um padrão de linha distinto, `data-axis="right"` para um eixo secundário, e `value-labels` no gráfico para mostrar valores formatados junto aos pontos.',
           ),
         },
         {

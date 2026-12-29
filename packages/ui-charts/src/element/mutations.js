@@ -5,8 +5,8 @@
 const OWN = '.chart-view, .chart-tooltip, .chart-legend, .chart-live';
 const ELEMENT_NODE = 1;
 
-/** Opções do observer: conteúdo da tabela e o data-value das células. */
-export const OBSERVE_OPTIONS = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-value'] };
+/** Opções do observer: conteúdo da tabela, valor e opções de série nas células de cabeçalho. */
+export const OBSERVE_OPTIONS = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-value', 'data-type', 'data-axis', 'data-dash'] };
 
 /**
  * Nó criado pelo próprio gráfico. Nó já removido só se compara consigo mesmo (closest não sobe).

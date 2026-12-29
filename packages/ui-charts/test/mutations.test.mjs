@@ -52,4 +52,11 @@ describe('filtro de mutações do tk-chart', () => {
     expect(OBSERVE_OPTIONS.attributeFilter).toContain('data-value');
     expect(isOwnRecord(record('attributes', cell))).toBe(false);
   });
+
+  it('trocar data-type, data-axis ou data-dash do cabeçalho redesenha', () => {
+    for (const attribute of ['data-type', 'data-axis', 'data-dash']) {
+      expect(OBSERVE_OPTIONS.attributeFilter).toContain(attribute);
+    }
+    expect(isOwnRecord(record('attributes', cell))).toBe(false);
+  });
 });

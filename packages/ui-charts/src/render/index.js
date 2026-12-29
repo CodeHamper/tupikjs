@@ -22,6 +22,7 @@ import { el, esc, svgRoot } from './svg.js';
  * @property {(value: number, step: number) => string} axisFmt formato das marcas do eixo
  * @property {(label: string) => string} labelFmt formato dos rótulos de categoria
  * @property {(value: number) => string} pctFmt formato de porcentagem (fração)
+ * @property {boolean} valueLabels rótulos de valor junto a barras e pontos
  * @property {number} min limite inferior do medidor
  * @property {number} max limite superior do medidor
  * @property {string} label texto central (rosca) ou legenda do medidor
@@ -55,9 +56,11 @@ export function renderChart(spec) {
       stacked: spec.stacked,
       curve: spec.curve,
       axes: type !== 'sparkline',
+      mixed: type === 'bar' || type === 'line' || type === 'area',
       fmt: spec.fmt,
       axisFmt: spec.axisFmt,
       labelFmt: spec.labelFmt,
+      valueLabels: Boolean(spec.valueLabels) && (type === 'bar' || type === 'line' || type === 'area'),
       id: spec.id,
     });
     if (cartesian) drawn = cartesian;

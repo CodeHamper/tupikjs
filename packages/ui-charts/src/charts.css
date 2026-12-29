@@ -94,6 +94,7 @@
   /* Eixos e texto: pequenos, cinza-leve, números tabulares para não tremer. */
   .tk-grid { stroke: var(--tk-border); stroke-width: 1; }
   .tk-axis { stroke: var(--tk-border-strong); stroke-width: 1; }
+  .tk-tick-line { stroke: var(--tk-border-strong); stroke-width: 1; }
   .tk-tick, .tk-label {
     font-size: var(--tk-fs-xs);
     fill: var(--tk-fg-subtle);
@@ -108,9 +109,17 @@
   }
   .tk-center-label { font-size: var(--tk-fs-xs); fill: var(--tk-fg-muted); }
   .tk-empty { font-size: var(--tk-fs-sm); fill: var(--tk-fg-subtle); }
+  .tk-value-label {
+    font-size: var(--tk-fs-xs);
+    fill: var(--tk-fg-muted);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
 
   /* Formas. */
   .tk-line { fill: none; stroke: var(--tk-c); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+  .tk-line.tk-dash-dashed, .tk-area.tk-dash-dashed { stroke-dasharray: 6 4; }
+  .tk-line.tk-dash-dotted, .tk-area.tk-dash-dotted { stroke-dasharray: 2 4; }
   .tk-area { stroke: none; }
   .tk-stop-top { stop-color: var(--tk-c); stop-opacity: 0.32; }
   .tk-stop-bottom { stop-color: var(--tk-c); stop-opacity: 0; }
@@ -130,11 +139,13 @@
 
   /* Entrada: desenho só na primeira vez, e nunca com movimento reduzido. */
   @media (prefers-reduced-motion: no-preference) {
-    .tk-fresh .tk-line {
+    .tk-fresh .tk-line:not(.tk-dash-dashed):not(.tk-dash-dotted) {
       stroke-dasharray: 1;
       stroke-dashoffset: 1;
       animation: tk-draw 900ms var(--tk-ease-out) forwards;
     }
+    .tk-fresh .tk-line.tk-dash-dashed,
+    .tk-fresh .tk-line.tk-dash-dotted { animation: tk-fade 700ms var(--tk-ease-out) backwards; }
     .tk-fresh .tk-area,
     .tk-fresh .tk-slice,
     .tk-fresh .tk-dot { animation: tk-fade 700ms var(--tk-ease-out) backwards; }
@@ -186,6 +197,16 @@
   .chart-tooltip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tk-fg-muted); }
   .chart-tooltip-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .chart-swatch { display: inline-block; flex: none; width: 0.625rem; height: 0.625rem; border-radius: 999px; background: var(--tk-c); }
+  .chart-swatch.tk-dash-dashed {
+    height: 0.25rem;
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--tk-c) 0 0.25rem, transparent 0.25rem 0.4rem);
+  }
+  .chart-swatch.tk-dash-dotted {
+    height: 0.25rem;
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--tk-c) 0 0.125rem, transparent 0.125rem 0.25rem);
+  }
   .chart-legend {
     display: flex;
     flex-wrap: wrap;

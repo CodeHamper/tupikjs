@@ -19,8 +19,8 @@ const page: UiDocPage = {
         {
           kind: 'md',
           text: l(
-            'The default bar chart is vertical and starts at zero. Each category gets a band; several series sit side by side inside it. Use it when the labels are short and in a natural order.',
-            'O gráfico de barras padrão é vertical e começa no zero. Cada categoria recebe uma faixa; várias séries ficam lado a lado dentro dela. Use quando os rótulos são curtos e têm uma ordem natural.',
+            'The default bar chart is vertical and starts at zero. Each category gets a band; several series sit side by side inside it. Use it when the labels are short and in a natural order. Add `value-labels` to write formatted values at the bar ends, and `data-type="line"` or `"area"` on a series header to mix a trend line into the bars (see the [Charts overview](/ui/docs/charts/#mixed)).',
+            'O gráfico de barras padrão é vertical e começa no zero. Cada categoria recebe uma faixa; várias séries ficam lado a lado dentro dela. Use quando os rótulos são curtos e têm uma ordem natural. Adicione `value-labels` para escrever valores formatados nas pontas das barras, e `data-type="line"` ou `"area"` no cabeçalho de uma série para misturar uma linha de tendência nas barras (veja a [visão geral de gráficos](/ui/docs/charts/#mixed)).',
           ),
         },
         {
