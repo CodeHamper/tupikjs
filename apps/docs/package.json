@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node ../../scripts/build-llms.mjs dist/client && node scripts/build-search.mjs",
+    "build": "pnpm --filter @tupik/ui build && vite build && node ../../scripts/build-llms.mjs dist/client && node scripts/build-search.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run && node --test test/fetch-downloads.test.mjs test/prebuild-downloads.test.mjs test/downloads-plugin.test.mjs"
   },

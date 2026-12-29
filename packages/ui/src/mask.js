@@ -165,8 +165,10 @@
     let accepted = acceptedOf(raw, mask);
     let count = acceptedOf(raw.slice(0, rawCaret), mask).length;
 
-    // Backspace/Delete sobre um separador apaga o dígito vizinho, não só o separador.
-    if (prev !== undefined && prev !== raw && inputType.startsWith('delete') && prev.length === raw.length + 1) {
+    // Backspace/Delete sobre um separador apaga o dígito vizinho, não só o separador. Corte e arrasto
+    // selecionado só removem o separador e mantêm os dígitos.
+    const deletingKey = inputType === 'deleteContentBackward' || inputType === 'deleteContentForward';
+    if (prev !== undefined && prev !== raw && deletingKey && prev.length === raw.length + 1) {
       const prevAccepted = acceptedOf(prev, mask);
       if (prevAccepted === acceptedOf(raw, mask)) {
         const index = removedAt(prev, raw);

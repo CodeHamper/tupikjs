@@ -189,6 +189,7 @@ describe('ui docs', () => {
     expect(docs).toContain('data-mask="phone"');
     expect(docs).toContain('data-mask="money"');
     expect(docs).toContain('class="input-addon"');
+    expect(docs).toContain('tk-js');
     expect(docs).toContain('<script src="/ui/assets/mask.min.js" defer');
   });
 

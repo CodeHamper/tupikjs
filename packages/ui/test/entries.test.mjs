@@ -112,7 +112,7 @@ describe('@tupik/ui CSS groups', () => {
     expect(pkg.exports['./js/data/readable']).toBe('./dist/data.js');
     expect(pkg.exports['./js/mask']).toBe('./dist/mask.min.js');
     expect(pkg.exports['./js/mask/readable']).toBe('./dist/mask.js');
-    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/data.min.js', './dist/mask.min.js', './dist/css/**/*.css']));
+    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/data.min.js', './dist/mask.js', './dist/mask.min.js', './dist/css/**/*.css']));
   });
 
   // TypeScript 6 and later check side-effect imports: without the types, `import '@tupik/ui/css'` is an error (TS2882).

@@ -181,6 +181,7 @@ describe('catalog examples for danger text actions, chip states and period navig
       expect(html).toContain('data-mask="money"');
       expect(html).toContain('class="input-addon">R$</span>');
       expect(html).toContain('inputmode="numeric"');
+      expect(html).toContain('maxlength="20"');
     }
     expect(masked?.html('en')).toContain('formatted text');
     expect(masked?.html('pt')).toContain('texto formatado');

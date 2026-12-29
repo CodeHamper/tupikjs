@@ -8157,7 +8157,7 @@ The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB 
 
 The data table has its own script, `dist/data.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Data table](#data-table)). It declares no name on the page.
 
-The field masks have their own script too, `dist/mask.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Masked fields](#masked-fields)). Load it only on pages with masked fields; it declares no name on the page.
+The field masks have their own script too, `dist/mask.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Masked fields](#masked-fields)). Load it only on pages with masked fields; it declares no name on the page and adds the `tk-js` class.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -8355,7 +8355,7 @@ Use a text-like input (`type="text"`, `tel` or `search`, or no `type`). `type="n
 
 `phone` while typing is deterministic: up to 2 digits `(DD`; from 3 to 6 digits `(DD) NNNN`; from 7 to 10 digits `(DD) NNNN-NNNN` (landline); the 11th digit switches to `(DD) NNNNN-NNNN` (mobile), and 10 digits stays landline. `money` inserts no currency symbol: use `.input-group` with an `.input-addon` for `R$`, and remember the form sends the formatted text. Invalid characters are ignored (never accepted into the value); fixed-length presets and patterns clamp to their length. Unknown mask names or patterns that are neither a preset nor a valid `0`/`A` pattern are ignored safely, leaving the field alone.
 
-Existing values are formatted when the script loads. While editing, the caret stays after the same number of accepted characters; Backspace over a separator deletes the digit next to it instead of only the separator; a pasted formatted value is normalized. IME composition (`compositionstart`/`compositionend`) is not formatted mid-composition. A form `reset` formats the reset values again on the next microtask. Fields inserted later are handled by event delegation on their first input, paste or reset; dispatch `document.dispatchEvent(new Event('tk:init'))` to format their existing values immediately. The script has no public global and in React a plain `<input data-mask>` works once the script loads.
+Existing values are formatted when the script loads. While editing, the caret stays after the same number of accepted characters; Backspace over a separator deletes the digit next to it instead of only the separator; a pasted formatted value is normalized. IME composition (`compositionstart`/`compositionend`) is not formatted mid-composition. A form `reset` formats the reset values again on the next microtask. Fields inserted later are handled by event delegation on their first input, paste or reset; dispatch `document.dispatchEvent(new Event('tk:init'))` to format their existing values immediately. The script has no public global, adds the `tk-js` class to `<html>` (as `ui.js` and `data.js` do), and in React a plain `<input data-mask>` works once the script loads.
 
 Limitations: a mask formats, it does not validate (length and checksum like CPF or CNPJ remain application or business validation); the submitted value is formatted text; there is no date or time preset in this scope; only text-like `type` values are supported.
 

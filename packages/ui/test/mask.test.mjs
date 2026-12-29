@@ -274,6 +274,20 @@ describe('field mask: caret, paste, cut and composition', () => {
     expect(input.selectionStart).toBe(3);
   });
 
+  it('keeps every digit when a separator is cut or dragged away', () => {
+    for (const inputType of ['deleteByCut', 'deleteByDrag']) {
+      const { page, at } = pages([{ 'data-mask': 'cpf', value: '12345678909' }]);
+      const input = at(0);
+      expect(input.value, inputType).toBe('123.456.789-09');
+      // The browser removes the selected dot (index 3) and leaves the caret there.
+      const raw = `${input.value.slice(0, 3)}${input.value.slice(4)}`;
+      edit(page, input, raw, 3, inputType);
+      expect(input.value, inputType).toBe('123.456.789-09');
+      expect(input.selectionStart, inputType).toBe(3);
+      expect(input.selectionEnd, inputType).toBe(3);
+    }
+  });
+
   it('does not format while an IME composition is open, then formats on compositionend', () => {
     const { page, at } = pages([{ 'data-mask': 'cpf', value: '' }]);
     const input = at(0);

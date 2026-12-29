@@ -287,7 +287,7 @@ const fields: readonly SpecialField[] = [
     title: l('Masked fields', 'Campos com máscara'),
     text: l(
       `
-      Use \`data-mask\` on a text-like \`<input>\` (\`type="text"\`, \`tel\` or \`search\`; never \`number\`) and load the script of its own, \`@tupik/ui/js/mask\` (1.6 kB gzip), only on pages with masked fields. It works with or without \`ui.js\`, declares no global and adds no class. Without JavaScript the field is an ordinary input: the mask is progressive enhancement, and the form sends the formatted text. The script never changes \`type\`, \`inputmode\`, \`autocomplete\` or \`aria-invalid\`; set those in the markup when they help.
+      Use \`data-mask\` on a text-like \`<input>\` (\`type="text"\`, \`tel\` or \`search\`; never \`number\`) and load the script of its own, \`@tupik/ui/js/mask\` (1.6 kB gzip), only on pages with masked fields. It works with or without \`ui.js\`, declares no global and adds the \`tk-js\` class to \`<html>\`. Without JavaScript the field is an ordinary input: the mask is progressive enhancement, and the form sends the formatted text. The script never changes \`type\`, \`inputmode\`, \`autocomplete\` or \`aria-invalid\`; set those in the markup when they help.
 
       \`\`\`js
       import '@tupik/ui/js/mask'; // the masks
@@ -311,7 +311,7 @@ const fields: readonly SpecialField[] = [
       A mask does not validate: length and check digits (CPF, CNPJ) remain application or business validation. The submitted value is the formatted text, there is no date or time preset in this scope, and \`type="number"\` is not supported.
       `,
       `
-      Use \`data-mask\` num \`<input>\` de texto (\`type="text"\`, \`tel\` ou \`search\`; nunca \`number\`) e carregue o script próprio, \`@tupik/ui/js/mask\` (1,6 kB gzip), só em páginas com campos mascarados. Ele funciona com ou sem o \`ui.js\`, não declara nome global e não adiciona classe. Sem JavaScript o campo é um input comum: a máscara é melhoria progressiva, e o formulário envia o texto formatado. O script nunca muda \`type\`, \`inputmode\`, \`autocomplete\` nem \`aria-invalid\`; escreva esses atributos na marcação quando ajudarem.
+      Use \`data-mask\` num \`<input>\` de texto (\`type="text"\`, \`tel\` ou \`search\`; nunca \`number\`) e carregue o script próprio, \`@tupik/ui/js/mask\` (1,6 kB gzip), só em páginas com campos mascarados. Ele funciona com ou sem o \`ui.js\`, não declara nome global e adiciona a classe \`tk-js\` ao \`<html>\`. Sem JavaScript o campo é um input comum: a máscara é melhoria progressiva, e o formulário envia o texto formatado. O script nunca muda \`type\`, \`inputmode\`, \`autocomplete\` nem \`aria-invalid\`; escreva esses atributos na marcação quando ajudarem.
 
       \`\`\`js
       import '@tupik/ui/js/mask'; // as máscaras
@@ -350,7 +350,7 @@ const fields: readonly SpecialField[] = [
     <label class="label" for="fx-mask-total">Invoice total</label>
     <div class="input-group">
       <span class="input-addon">R$</span>
-      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="20" data-mask="money" value="123456">
     </div>
     <p class="hint">Submits 1.234,56: the form sends the formatted text, without the symbol.</p>
   </div>
@@ -369,7 +369,7 @@ const fields: readonly SpecialField[] = [
     <label class="label" for="fx-mask-total">Total da cobrança</label>
     <div class="input-group">
       <span class="input-addon">R$</span>
-      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+      <input class="input" id="fx-mask-total" type="text" inputmode="numeric" maxlength="20" data-mask="money" value="123456">
     </div>
     <p class="hint">Envia 1.234,56: o formulário manda o texto formatado, sem o símbolo.</p>
   </div>

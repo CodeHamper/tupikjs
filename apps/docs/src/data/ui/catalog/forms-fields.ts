@@ -319,7 +319,7 @@ const entries: readonly UiCatalogEntry[] = [
     <label class="label" for="cat-field-mask-total">${t(lang, 'Invoice total', 'Total da cobrança')}</label>
     <div class="input-group">
       <span class="input-addon">R$</span>
-      <input class="input" id="cat-field-mask-total" type="text" inputmode="numeric" maxlength="19" data-mask="money" value="123456">
+      <input class="input" id="cat-field-mask-total" type="text" inputmode="numeric" maxlength="20" data-mask="money" value="123456">
     </div>
     <p class="hint">${t(lang, 'Submits 1.234,56: the form sends the formatted text, without the symbol.', 'Envia 1.234,56: o formulário manda o texto formatado, sem o símbolo.')}</p>
   </div>
