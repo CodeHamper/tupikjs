@@ -1,5 +1,14 @@
 # @tupik/testing
 
+## 1.24.11
+
+### Patch Changes
+
+- Updated dependencies [0fb08e5]
+- Updated dependencies [0fb08e5]
+  - @tupik/core@1.24.11
+  - @tupik/openapi@1.24.11
+
 ## 1.24.10
 
 ### Patch Changes
