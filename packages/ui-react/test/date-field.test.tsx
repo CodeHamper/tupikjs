@@ -144,6 +144,45 @@ describe('DateField', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('returns the focus to the button when the panel closes from inside', async () => {
+    mount({ defaultValue: '2026-03-10', lang: 'en' });
+    fireEvent.click(button());
+    expect(at()).toBe('2026-03-10');
+    key('Escape');
+    expect([isOpen(), document.activeElement]).toEqual([false, button()]);
+    fireEvent.click(button());
+    await later();
+    act(() => panel().hidePopover());
+    await later();
+    expect([isOpen(), document.activeElement]).toEqual([false, button()]);
+    fireEvent.click(button());
+    await later();
+    fireEvent.click(button());
+    expect([isOpen(), document.activeElement]).toEqual([false, button()]);
+  });
+
+  it('keeps the controlled date on a form reset, and checks it again', async () => {
+    const onValueChange = vi.fn();
+    function Page() {
+      const [date, setDate] = useState('2026-03-10');
+      return <form><output>{date}</output><DateField aria-label="Due date" value={date} onValueChange={(next) => { onValueChange(next); setDate(next); }} disabledDates={['2026-03-11']} /></form>;
+    }
+    const { container } = render(<StrictMode><Page /></StrictMode>);
+    const form = container.querySelector('form') as HTMLFormElement;
+    const state = () => [field().value, container.querySelector('output')?.textContent, field().validationMessage];
+    fireEvent.change(field(), { target: { value: '2026-03-11' } });
+    expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+    const stop = (event: Event) => event.preventDefault();
+    form.addEventListener('reset', stop);
+    field().defaultValue = '';
+    await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+    form.removeEventListener('reset', stop);
+    field().defaultValue = '';
+    await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(state()).toEqual(['2026-03-11', '2026-03-11', 'This date is not available.']);
+  });
+
   it('does not open for a disabled or read-only field', () => {
     const { rerender } = render(<><label htmlFor="due">Due date</label><DateField id="due" readOnly /></>);
     fireEvent.click(button());
