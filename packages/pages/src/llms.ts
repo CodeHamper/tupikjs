@@ -51,8 +51,38 @@ export function plainPath(path: string): boolean {
 
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+/** Whether a UTF-16 code unit is JavaScript whitespace (`\s`). */
+function isWhitespace(code: number): boolean {
+  return (
+    code === 0x20 ||
+    (code >= 0x09 && code <= 0x0d) ||
+    code === 0xa0 ||
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  );
+}
+
 /** The body without the blank lines around it: the files put their own. */
-const trimmed = (body: string): string => body.replace(/^(?:[ \t]*\r?\n)+|\s+$/g, '');
+function trimmed(body: string): string {
+  let start = 0;
+  while (start < body.length) {
+    let end = start;
+    while (end < body.length && (body[end] === ' ' || body[end] === '\t')) end += 1;
+    if (body[end] === '\r' && body[end + 1] === '\n') end += 2;
+    else if (body[end] === '\n') end += 1;
+    else break;
+    start = end;
+  }
+  let end = body.length;
+  while (end > start && isWhitespace(body.charCodeAt(end - 1))) end -= 1;
+  return body.slice(start, end);
+}
 
 const TEXT = 'text/plain; charset=utf-8';
 const MARKDOWN = 'text/markdown; charset=utf-8';
