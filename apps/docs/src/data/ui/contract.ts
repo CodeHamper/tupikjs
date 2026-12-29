@@ -37,8 +37,9 @@ const ROLES: Readonly<Record<string, Localized>> = {
 type Key = 'en' | 'pt';
 
 const code = (text: string): string => `\`${text}\``;
-/** Dentro de uma célula de tabela a barra vertical separa colunas. */
-const cell = (text: string): string => text.replace(/\|/g, '\\|');
+/** Dentro de uma célula de tabela a barra vertical separa colunas; a sequência de barras antes dela fica ímpar. */
+const cell = (text: string): string =>
+  text.replace(/(\\*)\|/g, (match, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : match));
 const codeList = (items: readonly string[]): string => items.map(code).join(', ');
 
 /** Os componentes do manifesto documentados numa página, na ordem do manifesto (por id). */
