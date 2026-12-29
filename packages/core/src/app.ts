@@ -518,7 +518,7 @@ export class TupikApp<
     // since the value itself may carry request data.
     if (!(error instanceof Error)) error = new Error('thrown ' + typeof error, { cause: error });
     // A registered hook owns the log (it may log safely or report elsewhere); a hook that throws is always logged.
-    if (!scope.hasError && !this.#lifecycle.hasError) console.error('[tupik] ' + ctx.req.method.toUpperCase() + ' ' + pathname + ' failed:', error);
+    if (!scope.hasError && !this.#lifecycle.hasError) console.error('[tupik] %s %s failed:', ctx.req.method.toUpperCase(), pathname, error);
     for (const hooks of [scope, this.#lifecycle]) {
       // Separate guards: a throwing module hook must still reach the global one.
       try {
