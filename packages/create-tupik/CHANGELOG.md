@@ -1,5 +1,11 @@
 # create-tupik
 
+## 1.24.8
+
+### Patch Changes
+
+- deef713: Republish the web starter with the current framework ranges: `@tupik/pages ^0.19.0` and the `@tupik/ui` packages at `^0.13.0`.
+
 ## 1.24.7
 
 No changes in this release.
