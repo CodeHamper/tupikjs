@@ -5,14 +5,15 @@ import { renderSeries } from './series.js';
 import { estimateWidth } from './svg.js';
 import { domainOf, categoryPositions, labelEvery, linearScale, niceTicks } from '../lib/scale.js';
 import { stackOffsets } from '../lib/stack.js';
-import { clamp } from '../lib/util.js';
+import { at, clamp } from '../lib/util.js';
 
 /** @typedef {import('../lib/types.js').ChartData} ChartData */
 /** @typedef {import('../lib/types.js').CartesianGeometry} CartesianGeometry */
+/** @typedef {import('../lib/types.js').SeriesKind} SeriesKind */
 
 /**
  * @typedef {object} CartesianSpec
- * @property {'line' | 'area' | 'bar'} kind
+ * @property {'line' | 'area' | 'bar'} kind tipo padrão das séries
  * @property {number} width
  * @property {number} height
  * @property {ChartData} data
@@ -20,9 +21,11 @@ import { clamp } from '../lib/util.js';
  * @property {boolean} stacked só vale para barras e áreas
  * @property {'smooth' | 'linear'} curve
  * @property {boolean} axes minigráficos não têm eixos
+ * @property {boolean} [mixed] aceitar type por série (line, area e bar)
  * @property {(value: number) => string} fmt
  * @property {(value: number, step: number) => string} axisFmt
  * @property {(label: string) => string} labelFmt
+ * @property {boolean} [valueLabels] rótulos de valor junto a barras e pontos
  * @property {string} id
  */
 
@@ -49,38 +52,108 @@ export function renderCartesian(spec) {
   const { width, height, data, kind, axes } = spec;
   const count = data.labels.length;
   if (count === 0 || data.series.length === 0) return null;
-  const horizontal = kind === 'bar' && spec.horizontal;
-  const stacked = spec.stacked && (kind === 'bar' || kind === 'area');
+  const baseKind = kind;
+  /** @type {SeriesKind[]} */
+  const kinds = data.series.map((series) => {
+    const type = series.type;
+    if (spec.mixed !== false && (type === 'bar' || type === 'line' || type === 'area')) return type;
+    return baseKind;
+  });
+  const hasNonBar = kinds.some((seriesKind) => seriesKind !== 'bar');
+  const horizontal = baseKind === 'bar' && spec.horizontal && !hasNonBar;
+  const rightUsed = axes && !horizontal && data.series.some((series) => series.axis === 'right');
+  /** @type {('left' | 'right')[]} */
+  const sides = data.series.map((series) => (rightUsed && series.axis === 'right' ? 'right' : 'left'));
+  const stacked = spec.stacked;
 
-  const matrix = data.series.map((series) => series.values);
-  const offsets = stacked ? stackOffsets(matrix) : null;
-  const tops = offsets ? offsets.map((row) => row.map((c) => (c ? c.y1 : null))) : matrix;
-  const bases = offsets ? offsets.map((row) => row.map((c) => (c ? c.y0 : null))) : matrix.map((row) => row.map(() => 0));
-  const zero = kind === 'bar' || kind === 'area';
-  // Só o empilhado tem base própria; sem ele, a base zero viria das barras e áreas (zero), não de linha e sparkline.
-  const domain = domainOf(offsets ? [...tops.flat(), ...bases.flat()] : tops.flat(), zero);
+  /** @type {((number | null)[] | undefined)[]} */
+  const tops = data.series.map((series) => series.values.slice());
+  /** @type {((number | null)[] | undefined)[]} */
+  const bases = data.series.map((series) => series.values.map(() => 0));
+  /** @type {boolean[]} */
+  const stackedSeries = data.series.map((_, i) => stacked && (kinds[i] === 'bar' || kinds[i] === 'area'));
+  if (stacked) {
+    /** @type {Map<string, number[]>} */
+    const groups = new Map();
+    data.series.forEach((_, i) => {
+      if (!stackedSeries[i]) return;
+      const key = `${sides[i] ?? 'left'}:${kinds[i] ?? baseKind}`;
+      const list = groups.get(key) ?? [];
+      list.push(i);
+      groups.set(key, list);
+    });
+    for (const indices of groups.values()) {
+      const offsets = stackOffsets(indices.map((i) => data.series[i]?.values ?? []));
+      indices.forEach((si, rowIndex) => {
+        const row = offsets[rowIndex] ?? [];
+        tops[si] = row.map((cell) => (cell ? cell.y1 : null));
+        bases[si] = row.map((cell) => (cell ? cell.y0 : null));
+      });
+    }
+  }
 
   const plotLength = horizontal ? width : height;
-  const ticks = axes ? niceTicks(domain[0], domain[1], tickCount(plotLength, horizontal ? 90 : 56)) : null;
-  /** @type {[number, number]} */
-  const valueDomain = ticks ? [ticks.min, ticks.max] : domain;
-  const tickLabels = ticks ? ticks.ticks.map((tick) => spec.axisFmt(tick, ticks.step)) : [];
-  const categoryLabels = data.labels.map((label) => spec.labelFmt(label));
+  const tickPer = horizontal ? 90 : 56;
 
-  const left = axes ? (horizontal ? Math.min(widest(categoryLabels), width * 0.4) + 14 : widest(tickLabels) + 14) : 2;
-  const right = axes ? 14 : 6;
+  /**
+   * @param {'left' | 'right'} side
+   */
+  function axisGroup(side) {
+    const indices = data.series.map((_, i) => i).filter((i) => sides[i] === side);
+    if (indices.length === 0) return null;
+    let includeZero = false;
+    /** @type {(number | null)[]} */
+    const values = [];
+    for (const i of indices) {
+      const seriesKind = kinds[i] ?? baseKind;
+      if (seriesKind === 'bar' || seriesKind === 'area') includeZero = true;
+      for (let j = 0; j < count; j++) {
+        const top = at(tops[i] ?? [], j, null);
+        if (top !== null) values.push(top);
+        if (stackedSeries[i]) {
+          const base = at(bases[i] ?? [], j, null);
+          if (base !== null) values.push(base);
+        }
+      }
+    }
+    const domain = domainOf(values, includeZero);
+    const ticks = axes ? niceTicks(domain[0], domain[1], tickCount(plotLength, tickPer)) : null;
+    const tickLabels = ticks ? ticks.ticks.map((tick) => spec.axisFmt(tick, ticks.step)) : [];
+    return {
+      indices,
+      domain,
+      scaleDomain: /** @type {[number, number]} */ (ticks ? [ticks.min, ticks.max] : domain),
+      ticks,
+      tickLabels,
+    };
+  }
+
+  const leftGroup = axisGroup('left');
+  const rightGroup = rightUsed ? axisGroup('right') : null;
+  const categoryLabels = data.labels.map((label) => spec.labelFmt(label));
+  const left = axes
+    ? horizontal
+      ? Math.min(widest(categoryLabels), width * 0.4) + 14
+      : leftGroup
+        ? widest(leftGroup.tickLabels) + 14
+        : 14
+    : 2;
+  const right = axes ? (rightGroup ? widest(rightGroup.tickLabels) + 14 : 14) : 6;
   const top = axes ? 12 : 4;
   const bottom = axes ? 28 : 2;
   const plot = { x0: left, x1: width - right, y0: top, y1: height - bottom };
   if (plot.x1 <= plot.x0 || plot.y1 <= plot.y0) return null;
 
-  const valueScale = horizontal
-    ? linearScale(valueDomain, [plot.x0, plot.x1])
-    : linearScale(valueDomain, [plot.y1, plot.y0]);
-  const bandMode = kind === 'bar' ? 'center' : 'edge';
+  const range = /** @type {[number, number]} */ (horizontal ? [plot.x0, plot.x1] : [plot.y1, plot.y0]);
+  const leftDomain = leftGroup?.scaleDomain ?? rightGroup?.scaleDomain ?? [0, 1];
+  const leftScale = linearScale(leftDomain, range);
+  const rightScale = rightGroup ? linearScale(rightGroup.scaleDomain, range) : leftScale;
+  /** @type {((value: number) => number)[]} */
+  const scales = data.series.map((_, i) => (sides[i] === 'right' ? rightScale : leftScale));
+  const bandMode = kinds.some((seriesKind) => seriesKind === 'bar') ? 'center' : 'edge';
   const span = horizontal ? plot.y1 - plot.y0 : plot.x1 - plot.x0;
   const positions =
-    horizontal && kind === 'bar'
+    horizontal && kinds.some((seriesKind) => seriesKind === 'bar')
       ? categoryPositions(count, plot.y0, plot.y1, bandMode)
       : categoryPositions(count, plot.x0, plot.x1, bandMode);
   const band = span / Math.max(1, count);
@@ -89,26 +162,33 @@ export function renderCartesian(spec) {
   const every = horizontal ? labelEvery(16, band) : labelEvery(widest(categoryLabels) + 12, slot);
 
   const series = renderSeries({
-    kind,
+    kinds,
     horizontal,
     stacked,
     series: data.series,
-    tops,
-    bases,
+    tops: tops.map((row) => row ?? []),
+    bases: bases.map((row) => row ?? []),
     positions,
     band,
-    scale: valueScale,
+    scales,
     curve: spec.curve,
     id: spec.id,
     endDot: !axes,
+    valueLabels: Boolean(spec.valueLabels) && axes,
+    fmt: spec.fmt,
   });
   const axisSvg = axes
     ? renderAxes({
         horizontal,
         plot,
-        ticks: ticks ? ticks.ticks : [],
-        tickLabels,
-        scale: valueScale,
+        ticks: leftGroup?.ticks ? leftGroup.ticks.ticks : [],
+        tickLabels: leftGroup ? leftGroup.tickLabels : [],
+        scale: leftScale,
+        left: Boolean(leftGroup),
+        right: Boolean(rightGroup),
+        rightTicks: rightGroup?.ticks ? rightGroup.ticks.ticks : [],
+        rightTickLabels: rightGroup ? rightGroup.tickLabels : [],
+        rightScale: rightGroup ? rightScale : leftScale,
         positions,
         categoryLabels,
         every,

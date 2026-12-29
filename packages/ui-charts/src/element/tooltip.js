@@ -1,7 +1,7 @@
 // @ts-check
 /** Tooltip e legenda em DOM. Todo texto entra por textContent: nada de HTML vindo dos dados. */
 
-/** @typedef {{ cls: string, name: string, value: string }} TipRow */
+/** @typedef {{ cls: string, name: string, value: string, dash?: import('../lib/types.js').SeriesDash }} TipRow */
 
 /** @returns {HTMLDivElement} */
 export function createTooltip() {
@@ -25,7 +25,8 @@ export function fillTooltip(el, title, rows) {
     const line = document.createElement('div');
     line.className = 'chart-tooltip-row';
     const swatch = document.createElement('span');
-    swatch.className = `chart-swatch ${row.cls}`;
+    swatch.className = `chart-swatch ${row.cls}${row.dash ? ` tk-dash-${row.dash}` : ''}`;
+    if (row.dash) swatch.dataset.dash = row.dash;
     const name = document.createElement('span');
     name.className = 'chart-tooltip-name';
     name.textContent = row.name;
@@ -79,8 +80,8 @@ export function placeTooltip(el, hostWidth, x, y) {
 }
 
 /**
- * Legenda: um item por série (ou por fatia). value é opcional.
- * @param {{ cls: string, name: string, value?: string }[]} items
+ * Legenda: um item por série (ou por fatia). value e dash são opcionais.
+ * @param {{ cls: string, name: string, value?: string, dash?: import('../lib/types.js').SeriesDash }[]} items
  * @returns {HTMLUListElement}
  */
 export function buildLegend(items) {
@@ -90,7 +91,11 @@ export function buildLegend(items) {
     ...items.map((item) => {
       const li = document.createElement('li');
       const swatch = document.createElement('span');
-      swatch.className = `chart-swatch ${item.cls}`;
+      swatch.className = `chart-swatch ${item.cls}${item.dash ? ` tk-dash-${item.dash}` : ''}`;
+      if (item.dash) {
+        swatch.dataset.dash = item.dash;
+        li.dataset.dash = item.dash;
+      }
       const name = document.createElement('span');
       name.textContent = item.name;
       li.append(swatch, name);

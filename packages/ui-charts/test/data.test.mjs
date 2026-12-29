@@ -47,6 +47,21 @@ describe('normalizeData', () => {
     expect(normalizeData(null)).toEqual({ labels: [], series: [] });
     expect(normalizeData('nope')).toEqual({ labels: [], series: [] });
   });
+
+  it('keeps optional series type, axis and dash and ignores invalid values', () => {
+    const data = normalizeData({
+      labels: ['a'],
+      series: [
+        { name: 'Rate', values: [1], type: 'line', axis: 'right', dash: true },
+        { name: 'Share', values: [2], type: 'area', axis: 'left', dash: 'dotted' },
+        { name: 'Bad', values: [3], type: 'pie', axis: 'middle', dash: 'solid' },
+      ],
+    });
+    expect(data.series[0]).toEqual({ name: 'Rate', values: [1], type: 'line', axis: 'right', dash: 'dashed' });
+    expect(data.series[1]).toEqual({ name: 'Share', values: [2], type: 'area', axis: 'left', dash: 'dotted' });
+    expect(data.series[2]).toEqual({ name: 'Bad', values: [3] });
+    expect(Object.hasOwn(data.series[2], 'type')).toBe(false);
+  });
 });
 
 describe('parseValues and totalOf', () => {

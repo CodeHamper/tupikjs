@@ -29,10 +29,15 @@ import { OBSERVE_OPTIONS, isOwnRecord } from './mutations.js';
 
 let uid = 0;
 
-export class TkChart extends HTMLElement {
+/** Base segura fora do navegador: importar o módulo em Node não pode falhar por falta de HTMLElement. */
+const BaseElement = /** @type {typeof HTMLElement} */ (
+  /** @type {unknown} */ (typeof HTMLElement === 'undefined' ? class {} : HTMLElement)
+);
+
+export class TkChart extends BaseElement {
   /** @returns {string[]} */
   static get observedAttributes() {
-    return ['type', 'layout', 'stacked', 'curve', 'format', 'currency', 'legend', 'height', 'label', 'min', 'max', 'value', 'values', 'colors', 'area'];
+    return ['type', 'layout', 'stacked', 'curve', 'format', 'currency', 'legend', 'height', 'label', 'min', 'max', 'value', 'values', 'colors', 'area', 'value-labels'];
   }
 
   /** @type {Model | null} */
@@ -142,6 +147,7 @@ export class TkChart extends HTMLElement {
       fmt,
       axisFmt: createAxisFormatter(locale, { format, currency }),
       labelFmt: createLabelFormatter(locale, data.labels, false),
+      valueLabels: this.hasAttribute('value-labels'),
       pctFmt,
       min,
       max,

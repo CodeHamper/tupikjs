@@ -57,6 +57,42 @@ function toNumber(value) {
 }
 
 /**
+ * Tipo de série aceito no campo `type` (JSON) ou em data-type (tabela).
+ * @param {unknown} value
+ * @returns {import('./types.js').SeriesKind | undefined}
+ */
+function toSeriesType(value) {
+  if (typeof value !== 'string') return undefined;
+  const type = value.trim().toLowerCase();
+  return type === 'bar' || type === 'line' || type === 'area' ? type : undefined;
+}
+
+/**
+ * Eixo da série: `right` ou `left`.
+ * @param {unknown} value
+ * @returns {import('./types.js').SeriesAxis | undefined}
+ */
+function toSeriesAxis(value) {
+  if (typeof value !== 'string') return undefined;
+  const axis = value.trim().toLowerCase();
+  return axis === 'right' || axis === 'left' ? axis : undefined;
+}
+
+/**
+ * Estilo tracejado da linha: `dashed` (também true/vazio no atributo) ou `dotted`.
+ * @param {unknown} value
+ * @returns {import('./types.js').SeriesDash | undefined}
+ */
+function toSeriesDash(value) {
+  if (value === true) return 'dashed';
+  if (typeof value !== 'string') return undefined;
+  const dash = value.trim().toLowerCase();
+  if (dash === '' || dash === 'dashed' || dash === 'dash' || dash === 'true') return 'dashed';
+  if (dash === 'dotted' || dash === 'dot') return 'dotted';
+  return undefined;
+}
+
+/**
  * Aceita { labels, series: [{ name, values }] } ou { labels, values }. Tamanhos diferentes são completados com null.
  * @param {unknown} raw
  * @returns {ChartData}
@@ -72,17 +108,30 @@ export function normalizeData(raw) {
   const drafts = seriesSource.map((item) => {
     const fields = isRecord(item) ? item : {};
     const values = Array.isArray(fields.values) ? fields.values.map(toNumber) : [];
-    return { name: typeof fields.name === 'string' ? fields.name : '', values };
+    return {
+      name: typeof fields.name === 'string' ? fields.name : '',
+      values,
+      type: toSeriesType(fields.type),
+      axis: toSeriesAxis(fields.axis),
+      dash: toSeriesDash(fields.dash),
+    };
   });
   const count = Math.max(labelList.length, ...drafts.map((draft) => draft.values.length));
   const labels = Array.from({ length: count }, (_, i) => {
     const label = labelList[i];
     return label === undefined || label === null ? String(i + 1) : String(label);
   });
-  const series = drafts.map((draft) => ({
-    name: draft.name,
-    values: Array.from({ length: count }, (_, i) => draft.values[i] ?? null),
-  }));
+  const series = drafts.map((draft) => {
+    /** @type {import('./types.js').Series} */
+    const out = {
+      name: draft.name,
+      values: Array.from({ length: count }, (_, i) => draft.values[i] ?? null),
+    };
+    if (draft.type !== undefined) out.type = draft.type;
+    if (draft.axis !== undefined) out.axis = draft.axis;
+    if (draft.dash !== undefined) out.dash = draft.dash;
+    return out;
+  });
   return { labels, series };
 }
 

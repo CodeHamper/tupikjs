@@ -4,7 +4,10 @@
  *
  * @typedef {'line' | 'area' | 'bar' | 'donut' | 'pie' | 'gauge' | 'sparkline'} ChartType
  * @typedef {'number' | 'compact' | 'percent' | 'currency'} NumberFormat
- * @typedef {{ name: string, values: (number | null)[] }} Series
+ * @typedef {'bar' | 'line' | 'area'} SeriesKind
+ * @typedef {'left' | 'right'} SeriesAxis
+ * @typedef {'dashed' | 'dotted'} SeriesDash
+ * @typedef {{ name: string, values: (number | null)[], type?: SeriesKind, axis?: SeriesAxis, dash?: SeriesDash }} Series
  * @typedef {{ labels: string[], series: Series[] }} ChartData
  * @typedef {{ x: number, y: number }} Point
  * @typedef {{ index: number, a0: number, a1: number, anchor: Point }} SliceGeometry

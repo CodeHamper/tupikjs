@@ -43,14 +43,27 @@ export function readTable(table) {
   const headRow = table.tHead?.rows[0] ?? (first && isHeaderRow(first) ? first : undefined);
   const bodyRows = headRow === first ? rows.slice(1) : rows;
   const columns = Math.max(0, ...bodyRows.map((row) => row.cells.length - 1));
+  const headerCells = headRow ? [...headRow.cells].slice(1) : [];
   const names = headRow
-    ? [...headRow.cells].slice(1).map((cell) => cell.textContent?.trim() ?? '')
+    ? headerCells.map((cell) => cell.textContent?.trim() ?? '')
     : Array.from({ length: columns }, (_, i) => (columns > 1 ? String(i + 1) : ''));
   const labels = bodyRows.map((row) => row.cells[0]?.textContent?.trim() ?? '');
-  const series = names.map((name, s) => ({
-    name,
-    values: bodyRows.map((row) => cellNumber(row.cells[s + 1])),
-  }));
+  const series = names.map((name, s) => {
+    /** @type {{ name: string, values: (number | null)[], type?: string, axis?: string, dash?: string }} */
+    const item = {
+      name,
+      values: bodyRows.map((row) => cellNumber(row.cells[s + 1])),
+    };
+    const cell = headerCells[s];
+    if (cell) {
+      const type = cell.dataset.type;
+      const axis = cell.dataset.axis;
+      if (type !== undefined) item.type = type;
+      if (axis !== undefined) item.axis = axis;
+      if (cell.hasAttribute('data-dash')) item.dash = cell.getAttribute('data-dash') ?? '';
+    }
+    return item;
+  });
   return { data: normalizeData({ labels, series }), caption: table.caption?.textContent?.trim() ?? '' };
 }
 

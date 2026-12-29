@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderChart } from '../src/render/index.js';
 import { indexAt, indicesOf, sliceAt } from '../src/lib/hit.js';
 import { describeChart } from '../src/lib/i18n.js';
+import { createAxisFormatter, createNumberFormatter } from '../src/lib/format.js';
 import { TAU } from '../src/lib/util.js';
 
 const fmt = (v) => String(v);
@@ -133,6 +134,330 @@ describe('renderChart: cartesian', () => {
       expect(indexAt(g, g.positions[2] ?? 0, 0)).toBe(2);
       expect(indicesOf(g)).toEqual([0, 1, 2]);
     }
+  });
+});
+
+describe('renderChart: mixed series', () => {
+  it('renders bars and lines in the same plot with their own series kinds', () => {
+    const mixed = {
+      labels: ['Jan', 'Feb', 'Mar'],
+      series: [
+        { name: 'Revenue', values: [10, 40, 25] },
+        { name: 'Rate', values: [0.2, 0.5, 0.4], type: 'line', axis: 'right', dash: 'dashed' },
+      ],
+    };
+    const out = render({ type: 'bar', data: mixed });
+    expect(out.svg.match(/class="tk-bar/g)).toHaveLength(3);
+    expect(out.svg.match(/class="tk-line/g)).toHaveLength(1);
+    expect(out.svg.match(/class="tk-area/g)).toBeNull();
+    expect(out.svg).toContain('tk-dash-dashed');
+    const g = out.geometry;
+    if (g?.kind !== 'cartesian') throw new Error('sem geometria');
+    expect(g.markers[0]).toEqual([]);
+    expect(g.markers[1]).toHaveLength(3);
+    expect(g.anchors).toHaveLength(3);
+  });
+
+  it('supports an area series over bars and respects the chart type as default', () => {
+    const out = render({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        series: [
+          { name: 'Bars', values: [4, 8], type: 'bar' },
+          { name: 'Area', values: [2, 5], type: 'area' },
+        ],
+      },
+    });
+    expect(out.svg.match(/class="tk-bar/g)).toHaveLength(2);
+    expect(out.svg.match(/class="tk-area/g)).toHaveLength(1);
+    expect(out.svg).toContain('fill="url(#test-g1)"');
+  });
+
+  it('sizes bar slots by bar series only and stacks bars within a mixed chart', () => {
+    const out = render({
+      type: 'bar',
+      stacked: true,
+      data: {
+        labels: ['Jan', 'Feb'],
+        series: [
+          { name: 'A', values: [10, 10] },
+          { name: 'B', values: [10, 10] },
+          { name: 'Line', values: [15, 15], type: 'line' },
+        ],
+      },
+    });
+    expect(out.svg.match(/class="tk-bar/g)).toHaveLength(4);
+    expect(out.svg.match(/class="tk-line/g)).toHaveLength(1);
+    const ticks = [...out.svg.matchAll(/<text class="tk-tick"[^>]*>([^<]+)<\/text>/g)].map((m) => Number(m[1]));
+    expect(Math.max(...ticks)).toBeGreaterThanOrEqual(20);
+  });
+
+  it('falls back to vertical layout when a horizontal bar chart has mixed series', () => {
+    const out = render({
+      type: 'bar',
+      horizontal: true,
+      data: {
+        labels: ['a', 'b'],
+        series: [
+          { name: 'Bars', values: [4, 8] },
+          { name: 'Line', values: [2, 5], type: 'line' },
+        ],
+      },
+    });
+    expect(out.svg).not.toContain('tk-hbar');
+    expect(out.svg.match(/class="tk-line/g)).toHaveLength(1);
+  });
+
+  it('keeps per-series metadata in the accessible summary', () => {
+    const mixed = {
+      labels: ['Jan', 'Feb'],
+      series: [
+        { name: 'Revenue', values: [10, 20] },
+        { name: 'Rate', values: [0.2, 0.4], type: 'line', axis: 'right', dash: 'dashed' },
+      ],
+    };
+    const text = describeChart({ type: 'bar', data: mixed, lang: 'en', fmt, pctFmt: fmt, labelFmt: (l) => l, max: 100 });
+    expect(text).toContain('Bar chart, 2 points');
+    expect(text).toContain('Revenue: 10 (Jan) to 20 (Feb)');
+    expect(text).toContain('Rate: 0.2 (Jan) to 0.4 (Feb)');
+  });
+});
+
+describe('renderChart: secondary axis', () => {
+  const mixed = {
+    labels: ['Jan', 'Feb'],
+    series: [
+      { name: 'Revenue', values: [1000, 2000] },
+      { name: 'Rate', values: [0.1, 0.2], type: 'line', axis: 'right' },
+    ],
+  };
+  const tickText = (svg, selector) => [...svg.matchAll(new RegExp(`<text class="${selector}"[^>]*>([^<]+)</text>`, 'g'))].map((m) => m[1]);
+
+  it('gives right-axis series their own ticks, labels and scale', () => {
+    const out = render({ type: 'bar', data: mixed });
+    expect(out.svg).toContain('tk-axis-right');
+    expect(tickText(out.svg, 'tk-tick tk-tick-right')).toEqual(expect.arrayContaining(['0.1', '0.2']));
+    expect(tickText(out.svg, 'tk-tick')).toEqual(expect.arrayContaining(['1000', '2000']));
+    const g = out.geometry;
+    if (g?.kind !== 'cartesian') throw new Error('sem geometria');
+    const rightPoint = g.markers[1]?.[1];
+    const plotMiddle = (g.plot.y0 + g.plot.y1) / 2;
+    expect(rightPoint?.y).toBeLessThan(plotMiddle);
+  });
+
+  it('formats both axes with the same format preset and locale', () => {
+    const locale = 'pt-BR';
+    const currency = 'BRL';
+    const out = render({
+      type: 'bar',
+      data: mixed,
+      axisFmt: createAxisFormatter(locale, { format: 'currency', currency }),
+      fmt: createNumberFormatter(locale, { format: 'currency', currency }),
+    });
+    const left = tickText(out.svg, 'tk-tick');
+    const right = tickText(out.svg, 'tk-tick tk-tick-right');
+    expect(left.some((label) => label.includes('R$') && label.includes('1.000'))).toBe(true);
+    expect(right.some((label) => label.includes('R$') && label.includes('0,1'))).toBe(true);
+  });
+
+  it('draws only the right axis when every series asks for it', () => {
+    const out = render({
+      type: 'line',
+      data: { labels: ['Jan', 'Feb'], series: [{ name: 'Rate', values: [0.1, 0.3], axis: 'right' }] },
+    });
+    expect(out.svg).toContain('tk-axis-right');
+    expect(tickText(out.svg, 'tk-tick tk-tick-right')).toEqual(expect.arrayContaining(['0.1']));
+    expect(out.svg).not.toMatch(/<text class="tk-tick" /);
+    expect(out.svg.match(/class="tk-grid"/g)?.length).toBeGreaterThan(0);
+  });
+
+  it('draws no right axis when no series uses it, including horizontal bars', () => {
+    const plain = render({ type: 'line', data: sales });
+    expect(plain.svg).not.toContain('tk-tick-right');
+    expect(plain.svg).not.toContain('tk-axis-right');
+    const horizontal = render({
+      type: 'bar',
+      horizontal: true,
+      data: { labels: ['a', 'b'], series: [{ name: 'Rate', values: [1, 2], axis: 'right' }] },
+    });
+    expect(horizontal.svg).not.toContain('tk-tick-right');
+    expect(horizontal.svg).toContain('tk-hbar');
+  });
+});
+
+describe('renderChart: dashed lines', () => {
+  it('adds distinct dash classes to line and area series', () => {
+    const out = render({
+      type: 'line',
+      data: {
+        labels: ['a', 'b', 'c'],
+        series: [
+          { name: 'Dashed', values: [1, 2, 3], dash: 'dashed' },
+          { name: 'Dotted', values: [3, 2, 1], dash: 'dotted' },
+          { name: 'Solid', values: [2, 2, 2] },
+        ],
+      },
+    });
+    expect(out.svg.match(/tk-dash-dashed/g)).toHaveLength(1);
+    expect(out.svg.match(/tk-dash-dotted/g)).toHaveLength(1);
+    const area = render({
+      type: 'area',
+      data: { labels: ['a', 'b'], series: [{ name: 'Area', values: [1, 2], dash: 'dashed' }] },
+    });
+    expect(area.svg).toMatch(/class="tk-line[^"]*tk-dash-dashed/);
+    expect(area.svg).toMatch(/class="tk-area[^"]*tk-dash-dashed/);
+  });
+
+  it('omits pathLength on dashed line and area paths while keeping it on solid lines', () => {
+    const out = render({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        series: [
+          { name: 'Dashed', values: [1, 2], dash: 'dashed' },
+          { name: 'Dotted', values: [2, 3], dash: 'dotted' },
+          { name: 'Solid', values: [3, 4] },
+        ],
+      },
+    });
+    const paths = [...out.svg.matchAll(/<path class="tk-line[^"]*"[^>]*>/g)].map((m) => m[0]);
+    const dashed = paths.find((tag) => tag.includes('tk-dash-dashed'));
+    const dotted = paths.find((tag) => tag.includes('tk-dash-dotted'));
+    const solid = paths.find((tag) => !tag.includes('tk-dash-'));
+    expect(dashed).toBeDefined();
+    expect(dotted).toBeDefined();
+    expect(solid).toBeDefined();
+    expect(dashed).not.toContain('pathLength');
+    expect(dotted).not.toContain('pathLength');
+    expect(solid).toContain('pathLength="1"');
+    const area = render({
+      type: 'area',
+      data: { labels: ['a', 'b'], series: [{ name: 'Area', values: [1, 2], dash: 'dashed' }] },
+    });
+    const areaPaths = [...area.svg.matchAll(/<path class="tk-area[^"]*"[^>]*>/g)].map((m) => m[0]);
+    const areaLines = [...area.svg.matchAll(/<path class="tk-line[^"]*"[^>]*>/g)].map((m) => m[0]);
+    expect(areaPaths).toHaveLength(1);
+    expect(areaPaths[0]).toContain('tk-dash-dashed');
+    expect(areaPaths[0]).not.toContain('pathLength');
+    expect(areaLines).toHaveLength(1);
+    expect(areaLines[0]).toContain('tk-dash-dashed');
+    expect(areaLines[0]).not.toContain('pathLength');
+  });
+});
+
+describe('renderChart: per-series options on sparkline and radial', () => {
+  it('ignores per-series type, axis, dash and value labels on sparklines', () => {
+    const out = render({
+      type: 'sparkline',
+      filled: true,
+      valueLabels: true,
+      data: {
+        labels: ['a', 'b', 'c'],
+        series: [{ name: 'Trend', values: [1, 3, 2], type: 'bar', axis: 'right', dash: 'dotted' }],
+      },
+    });
+    expect(out.svg.match(/class="tk-line/g)).toHaveLength(1);
+    expect(out.svg.match(/class="tk-area/g)).toHaveLength(1);
+    expect(out.svg).not.toContain('tk-bar');
+    expect(out.svg).not.toContain('tk-dash-');
+    expect(out.svg).not.toContain('tk-axis-right');
+    expect(out.svg).not.toContain('tk-tick-right');
+    expect(out.svg).not.toContain('tk-value-label');
+    expect(out.geometry?.kind).toBe('cartesian');
+    const line = out.svg.match(/<path class="tk-line[^"]*"[^>]*>/)?.[0] ?? '';
+    expect(line).toContain('pathLength="1"');
+  });
+
+  it('ignores per-series metadata on radial charts', () => {
+    const out = render({
+      type: 'donut',
+      valueLabels: true,
+      data: {
+        labels: ['A', 'B'],
+        series: [{ name: 'Share', values: [3, 2], type: 'bar', axis: 'right', dash: 'dashed' }],
+      },
+    });
+    expect(out.svg.match(/class="tk-slice/g)).toHaveLength(2);
+    expect(out.svg).not.toContain('tk-dash-');
+    expect(out.svg).not.toContain('tk-axis-right');
+    expect(out.svg).not.toContain('tk-value-label');
+  });
+});
+
+describe('renderChart: value labels', () => {
+  const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const long = { labels, series: [{ name: 'Visits', values: labels.map((_, i) => (i + 1) * 100) }] };
+
+  it('is off by default and renders formatted labels when enabled', () => {
+    expect(render({ type: 'bar', data: sales }).svg).not.toContain('tk-value-label');
+    const out = render({ type: 'bar', data: sales, valueLabels: true, fmt: (v) => `${v}%` });
+    expect(out.svg).toContain('tk-value-label');
+    expect(out.svg).toContain('>10%<');
+    expect(out.svg).toContain('>30%<');
+  });
+
+  it('skips missing values and supports line, area and horizontal bars', () => {
+    const line = render({ type: 'line', data: sales, valueLabels: true });
+    expect(line.svg.match(/class="tk-value-label"/g)).toHaveLength(5);
+    const area = render({ type: 'area', data: sales, valueLabels: true });
+    expect(area.svg.match(/class="tk-value-label"/g)).toHaveLength(5);
+    const horizontal = render({ type: 'bar', horizontal: true, data: sales, valueLabels: true });
+    expect(horizontal.svg.match(/class="tk-value-label"/g)).toHaveLength(5);
+    const negative = render({
+      type: 'bar',
+      data: { labels: ['a', 'b'], series: [{ name: 'Delta', values: [-10, 10] }] },
+      valueLabels: true,
+    });
+    expect(negative.svg.match(/class="tk-value-label"/g)).toHaveLength(2);
+  });
+
+  it('thins horizontal bar labels by text height instead of text width', () => {
+    const labels = ['North', 'South', 'East', 'West'];
+    const data = {
+      labels,
+      series: [
+        { name: 'A', values: [120000, 118000, 95000, 101000] },
+        { name: 'B', values: [45000, 51000, 39000, 42000] },
+        { name: 'C', values: [80000, 77000, 65000, 70000] },
+      ],
+    };
+    const count = (svg) => (svg.match(/class="tk-value-label"/g) ?? []).length;
+    const wide = render({ type: 'bar', horizontal: true, width: 600, height: 320, data, valueLabels: true });
+    expect(count(wide.svg)).toBe(labels.length * 3);
+    const tight = render({ type: 'bar', horizontal: true, width: 600, height: 100, data, valueLabels: true });
+    expect(count(tight.svg)).toBeGreaterThan(0);
+    expect(count(tight.svg)).toBeLessThan(labels.length * 3);
+  });
+
+  it('thins labels when the categories are crowded', () => {
+    const narrow = render({ type: 'line', data: long, width: 160, height: 140, valueLabels: true });
+    const wide = render({ type: 'line', data: long, width: 1200, height: 140, valueLabels: true });
+    const count = (svg) => (svg.match(/class="tk-value-label"/g) ?? []).length;
+    expect(count(narrow.svg)).toBeGreaterThan(0);
+    expect(count(narrow.svg)).toBeLessThan(labels.length);
+    expect(count(wide.svg)).toBe(labels.length);
+  });
+
+  it('uses number formatting and locale for the labels', () => {
+    const fmt = createNumberFormatter('pt-BR', { format: 'currency', currency: 'BRL' });
+    const out = render({
+      type: 'line',
+      data: { labels: ['Jan', 'Feb'], series: [{ name: 'Revenue', values: [1234.5, 2000] }] },
+      valueLabels: true,
+      fmt,
+    });
+    expect(out.svg).toContain('1.234,50');
+    expect(out.svg).toContain('R$');
+  });
+
+  it('handles empty data, a single series and invalid values when enabled', () => {
+    expect(render({ type: 'bar', data: { labels: [], series: [] }, valueLabels: true }).svg).toContain('tk-empty');
+    const single = render({ type: 'line', data: { labels: ['Jan'], series: [{ name: 'A', values: [3] }] }, valueLabels: true });
+    expect(single.svg.match(/class="tk-value-label"/g)).toHaveLength(1);
+    const invalid = render({ type: 'bar', data: { labels: ['a', 'b'], series: [{ name: 'A', values: [null, null] }] }, valueLabels: true });
+    expect(invalid.svg).not.toContain('tk-value-label');
+    expect(invalid.geometry?.kind).toBe('cartesian');
   });
 });
 

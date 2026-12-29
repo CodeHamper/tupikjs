@@ -76,6 +76,44 @@ Vertical bars by default. Use `layout="horizontal"` for horizontal bars and `sta
 </tk-chart>
 ```
 
+### Mixed series (combo)
+
+On a `line`, `area` or `bar` chart, a series column can choose its own type with `data-type="bar|line|area"` on its header cell; the chart's `type` is the default for series without `data-type`. Bars and lines/areas share the same category axis and plot. The JSON form accepts `type`, `axis` and `dash` on each series object.
+
+```html
+<tk-chart type="bar" height="280">
+  <table>
+    <caption>Revenue and conversion rate</caption>
+    <thead>
+      <tr>
+        <th>Month</th>
+        <th>Revenue</th>
+        <th data-type="line" data-axis="right" data-dash="dashed">Conversion</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Jan</td><td>18400</td><td>0.12</td></tr>
+      <tr><td>Feb</td><td>19850</td><td>0.15</td></tr>
+      <tr><td>Mar</td><td>22300</td><td>0.18</td></tr>
+    </tbody>
+  </table>
+</tk-chart>
+```
+
+Mixed charts use the vertical layout: `layout="horizontal"` applies only when every series is a bar, and mixed charts fall back to vertical. With `stacked`, bars stack with bars and areas stack with areas; lines are never stacked. Per-series options are ignored by sparklines, donuts, pies and gauges.
+
+### Secondary (right-hand) axis
+
+Add `data-axis="right"` to a series header cell (or `"axis": "right"` in JSON) to put that series on a right-hand value axis with its own ticks and scale. Left and right series share the category axis and are scaled independently. Both axes use the chart's `format`, `currency` and page locale. When no series asks for the right axis, only the left axis is drawn; when every series asks for the right axis, only the right axis is drawn. The right axis is not used on horizontal bars, sparklines or radial charts.
+
+### Dashed lines
+
+Add `data-dash="dashed"` or `data-dash="dotted"` to a `line` or `area` series header cell (or `"dash": "dashed" | "dotted"` in JSON); an empty `data-dash` means `dashed`. The line and the area's top stroke use distinct dash patterns, and legend and tooltip swatches carry the same pattern, so series do not rely on color alone. Name series clearly in the table header; the table stays available to screen readers. Bars, sparklines and radial charts ignore `data-dash`.
+
+### Value labels
+
+Add the boolean `value-labels` attribute to a `bar`, `line` or `area` chart to draw the formatted value near each bar end or point. Labels use `format`, `currency` and the page locale, skip missing values, and are thinned or skipped when the category spacing is too narrow. The default is off, so existing charts do not change.
+
 ### Donut and pie
 
 The first column names the slices and the first value column gives their sizes. `type="donut"` draws a ring with the total in the center, and `label` is written under the total; `type="pie"` draws a full disc.
@@ -137,8 +175,17 @@ A small line with no axes, meant for cards and table rows. `<tk-sparkline>` is t
 | `min`, `max` | gauge | Numbers | 0 and 100 |
 | `value` | gauge | Number. Without it the gauge draws nothing | None |
 | `values` | all | Comma, semicolon or space-separated numbers, for a single series. Read before the table, so it wins when both are present | None |
+| `value-labels` | bar, line, area | Boolean attribute, draws formatted values near bars and points, thinned when crowded | Off |
 
 Numbers in the table may use `1,234.56` or `1.234,56`; the element reads both, as well as values with currency symbols and percent signs.
+
+Per-series options live on the series header cell in the table, or on each series object in JSON:
+
+| Where | Table header attribute | JSON field | Values |
+| --- | --- | --- | --- |
+| Series type | `data-type` | `type` | `bar`, `line`, `area` (defaults to the chart `type`) |
+| Value axis | `data-axis` | `axis` | `left`, `right` |
+| Stroke pattern | `data-dash` | `dash` | `dashed`, `dotted` (empty attribute and `true` mean `dashed`) |
 
 ## Data sources
 
@@ -173,10 +220,40 @@ Charts redraw when their size changes (ResizeObserver) and when the table conten
 - The chart takes keyboard focus (its SVG has `tabindex="0"`). Arrow keys move between points or slices, Home and End jump to the first and last, and Escape hides the tooltip.
 - The tooltip itself is `aria-hidden`. When the keyboard moves focus, the value of the current point (title and one line per series) goes to a visually hidden `aria-live="polite"` region, so screen readers announce it. Pointer movement does not announce, to keep the queue quiet.
 - Tooltips and legends use `textContent`, so table data is never interpreted as HTML.
+- Dashed and dotted series use distinct stroke and swatch patterns in addition to color; keep the series name in the table header and tooltip, and use `value-labels` when values need to be read next to the marks.
+
+## Preact and React
+
+`<tk-chart>` manages its own light DOM: it appends `.chart-view` (with the SVG), the tooltip, the live region and the legend as children of the custom element. Framework reconciliation must not own those children, or it will remove or overwrite them on the next render. Render an empty host and mount the chart imperatively in a ref/effect; do not add a framework dependency to this package.
+
+```jsx
+import { useEffect, useRef } from 'preact/hooks';
+import '@tupik/ui-charts';
+
+export function SalesChart() {
+  const host = useRef(null);
+  useEffect(() => {
+    const chart = document.createElement('tk-chart');
+    chart.setAttribute('type', 'bar');
+    chart.setAttribute('value-labels', '');
+    const table = document.createElement('table');
+    const head = document.createElement('thead');
+    head.innerHTML = '<tr><th>Month</th><th>Revenue</th></tr>';
+    const body = document.createElement('tbody');
+    body.innerHTML = '<tr><td>Jan</td><td>18400</td></tr><tr><td>Feb</td><td>19850</td></tr>';
+    table.append(head, body);
+    chart.append(table);
+    host.current?.replaceChildren(chart);
+  }, []);
+  return <div ref={host} />;
+}
+```
+
+In React, use the same pattern with `useEffect` and `useRef` from `react`: return an empty `<div ref={host} />` and call `host.current.replaceChildren(chart)` inside the effect. Build table cells with DOM APIs (`textContent`) when the data comes from users.
 
 ## Browser support
 
-Modern evergreen browsers with custom elements, ResizeObserver and `Intl.NumberFormat`. Without JavaScript the table still shows the data.
+Modern evergreen browsers with custom elements, ResizeObserver and `Intl.NumberFormat`. Without JavaScript the table still shows the data. Importing the module in Node or during server-side rendering is safe: custom element registration is guarded when `customElements` or `HTMLElement` is absent; instantiating `<tk-chart>` still requires a browser DOM.
 
 ## License
 

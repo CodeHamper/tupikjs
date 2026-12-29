@@ -22,6 +22,7 @@ import { el, esc, svgRoot } from './svg.js';
  * @property {(value: number, step: number) => string} axisFmt formato das marcas do eixo
  * @property {(label: string) => string} labelFmt formato dos rótulos de categoria
  * @property {(value: number) => string} pctFmt formato de porcentagem (fração)
+ * @property {boolean} valueLabels rótulos de valor junto a barras e pontos
  * @property {number} min limite inferior do medidor
  * @property {number} max limite superior do medidor
  * @property {string} label texto central (rosca) ou legenda do medidor
@@ -29,6 +30,18 @@ import { el, esc, svgRoot } from './svg.js';
  * @property {boolean} animate desenha com animação de entrada
  * @property {string} emptyText texto quando não há dados
  */
+
+/**
+ * Dados sem opções por série: minigráficos ignoram type, axis, dash e value-labels.
+ * @param {ChartData} data
+ * @returns {ChartData}
+ */
+function plainData(data) {
+  return {
+    labels: data.labels,
+    series: data.series.map((series) => ({ name: series.name, values: series.values })),
+  };
+}
 
 /**
  * @param {ChartSpec} spec
@@ -50,14 +63,16 @@ export function renderChart(spec) {
       kind: type === 'bar' ? 'bar' : type === 'area' || (type === 'sparkline' && spec.filled) ? 'area' : 'line',
       width,
       height,
-      data: spec.data,
+      data: type === 'sparkline' ? plainData(spec.data) : spec.data,
       horizontal: spec.horizontal,
       stacked: spec.stacked,
       curve: spec.curve,
       axes: type !== 'sparkline',
+      mixed: type === 'bar' || type === 'line' || type === 'area',
       fmt: spec.fmt,
       axisFmt: spec.axisFmt,
       labelFmt: spec.labelFmt,
+      valueLabels: Boolean(spec.valueLabels) && (type === 'bar' || type === 'line' || type === 'area'),
       id: spec.id,
     });
     if (cartesian) drawn = cartesian;
