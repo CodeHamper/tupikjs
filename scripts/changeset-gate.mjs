@@ -35,10 +35,11 @@ export function changesetPackages(text) {
  *   fixedGroups: `fixed` of .changeset/config.json. A package in a group moves with the rest of it (the release PR
  *   bumps them all), so naming one covers the whole group.
  *   releasePr: the PR consumes changesets (a "Version Packages" PR); then `releaseSyncedFiles` are not package changes.
+ *   emptyChangeset: the PR adds or edits a changeset with no package names; tests-only package changes need no release.
  */
 export function evaluateChangesetGate(
   files,
-  { publicPackageOf = () => undefined, coveredPackages = [], fixedGroups = [], releasePr = false, releaseSyncedFiles = RELEASE_SYNCED_FILES } = {},
+  { publicPackageOf = () => undefined, coveredPackages = [], fixedGroups = [], releasePr = false, releaseSyncedFiles = RELEASE_SYNCED_FILES, emptyChangeset = false } = {},
 ) {
   const synced = new Set(releasePr ? releaseSyncedFiles : []);
   const packageFiles = files.filter((f) => f.startsWith('packages/') && !synced.has(f));
@@ -47,9 +48,19 @@ export function evaluateChangesetGate(
   for (const group of fixedGroups) if (group.some((name) => covered.has(name))) for (const name of group) covered.add(name);
   const touched = [...new Set(packageFiles.map((f) => f.split('/')[1]))];
   const uncovered = touched
-    .map((dir) => publicPackageOf(dir))
-    .filter((name) => name !== undefined && !covered.has(name));
+    .filter((dir) => {
+      const name = publicPackageOf(dir);
+      if (name === undefined || covered.has(name)) return false;
+      if (!emptyChangeset) return true;
+      return !packageFiles.filter((f) => f.startsWith(`packages/${dir}/`)).every(isTestFile);
+    })
+    .map((dir) => publicPackageOf(dir));
   return { ok: uncovered.length === 0, packageFiles, changesets, uncovered };
+}
+
+/** Whether a changed file is a package test rather than shipped code. */
+function isTestFile(file) {
+  return /(?:^|\/)(?:test|tests|__tests__)\//.test(file) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file);
 }
 
 /** Nome npm de packages/<dir> quando o pacote é publicável; undefined para privado ou sem package.json. */
@@ -91,11 +102,15 @@ function main(argv) {
   // `--relative` keeps paths relative to the monorepo even if it is nested in a larger git repo.
   const out = execFileSync('git', ['diff', '--name-only', '--relative', `${base}...HEAD`], { encoding: 'utf8' });
   const files = out.split('\n').filter(Boolean);
+  const emptyChangeset = files
+    .filter(isChangeset)
+    .some((file) => existsSync(file) && changesetPackages(readFileSync(file, 'utf8')).length === 0);
   const result = evaluateChangesetGate(files, {
     publicPackageOf: publicPackageNameOf,
     coveredPackages: coveredByChangesets(files, base),
     fixedGroups: fixedGroupsOf('.changeset/config.json'),
     releasePr: files.some((f) => isChangeset(f) && !existsSync(f)),
+    emptyChangeset,
   });
   if (result.ok) {
     console.log(result.packageFiles.length === 0

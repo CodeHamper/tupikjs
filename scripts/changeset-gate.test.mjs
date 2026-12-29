@@ -57,6 +57,20 @@ test('root-level files named like packages do not trigger the gate', () => {
   assert.equal(evaluateChangesetGate(['benchmarks/packages/x.ts', 'packages.json'], { publicPackageOf }).ok, true);
 });
 
+test('test-only package changes pass with an empty changeset', () => {
+  const files = ['packages/ui/test/contrast.test.mjs', '.changeset/empty.md'];
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, emptyChangeset: true }).ok, true);
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf }).ok, false);
+  assert.equal(evaluateChangesetGate(['packages/ui/test/contrast.test.mjs'], { publicPackageOf, emptyChangeset: true }).ok, true);
+  assert.equal(evaluateChangesetGate(['packages/ui/src/contrast.test.ts', '.changeset/empty.md'], { publicPackageOf, emptyChangeset: true }).ok, true);
+});
+
+test('an empty changeset does not cover source changes or mixed package changes', () => {
+  const files = ['packages/ui/test/contrast.test.mjs', 'packages/ui/src/components/button.css', '.changeset/empty.md'];
+  assert.equal(evaluateChangesetGate(files, { publicPackageOf, emptyChangeset: true }).ok, false);
+  assert.deepEqual(evaluateChangesetGate(files, { publicPackageOf, emptyChangeset: true }).uncovered, ['@tupik/ui']);
+});
+
 test('changesetPackages reads the frontmatter names and ignores the body', () => {
   assert.deepEqual(changesetPackages("---\n'@tupik/core': patch\n\"@tupik/node\": minor\n---\n\n'@tupik/ui': major\n"), ['@tupik/core', '@tupik/node']);
   assert.deepEqual(changesetPackages('sem frontmatter'), []);
