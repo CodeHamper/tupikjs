@@ -1,5 +1,12 @@
 # @tupik/openapi
 
+## 1.24.7
+
+### Patch Changes
+
+- 8a1b4aa: Escape backslashes before pipes in Markdown table cells of the personal data map, so values containing `\` or `\|` keep their columns aligned.
+- @tupik/core@1.24.7
+
 ## 1.24.6
 
 ### Patch Changes

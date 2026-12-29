@@ -1,5 +1,13 @@
 # @tupik/mcp
 
+## 1.24.7
+
+### Patch Changes
+
+- Updated dependencies [8a1b4aa]
+  - @tupik/openapi@1.24.7
+  - @tupik/core@1.24.7
+
 ## 1.24.6
 
 ### Patch Changes
