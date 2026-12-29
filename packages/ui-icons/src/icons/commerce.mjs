@@ -22,4 +22,9 @@ export const commerceIcons = [
   { name: 'ticket', category: 'commerce', tags: ['event', 'admission', 'pass'], path: '<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4V6Z"/><path d="M15 6v12"/>' },
   { name: 'scale', category: 'commerce', tags: ['balance', 'weight', 'justice'], path: '<path d="M12 3v18M5 21h14M4 8h16"/><path d="M2 14h6l-3-6-3 6ZM16 14h6l-3-6-3 6Z"/>' },
   { name: 'calculator', category: 'commerce', tags: ['math', 'numbers', 'calculate'], path: '<rect x="4" y="2" width="16" height="20" rx="2"/><rect x="7" y="5" width="10" height="4" rx="1"/><path d="M7 12h2M11 12h2M15 12h2M7 16h2M11 16h2M15 16h2M7 20h2M11 20h2M15 20h2"/>' },
+  { name: 'cart', category: 'commerce', tags: ['shopping', 'buy', 'basket'], path: '<path d="M2 4h3l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>' },
+  { name: 'gem', category: 'commerce', tags: ['diamond', 'jewel', 'premium'], path: '<path d="M6 3h12l4 6-10 13L2 9l4-6Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>' },
+  { name: 'sparkles', category: 'commerce', tags: ['magic', 'stars', 'shine'], path: '<path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8L11 3Z"/><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8L19 14Z"/><path d="M5 16l.5 1.5L7 18l-1.5.5L5 20l-.5-1.5L3 18l1.5-.5L5 16Z"/>' },
+  { name: 'apple', category: 'commerce', tags: ['fruit', 'food', 'product'], path: '<path d="M12 7c-2.5-2.5-8-1.5-8 4 0 5 3 10 5.5 10 1 0 1.7-.5 2.5-.5s1.5.5 2.5.5C17 21 20 16 20 11c0-5.5-5.5-6.5-8-4Z"/><path d="M12 7c0-3 1.5-5 4-5"/>' },
+  { name: 'utensils', category: 'commerce', tags: ['food', 'restaurant', 'fork', 'knife'], path: '<path d="M6 3v4M9 3v4M12 3v4a3 3 0 0 1-6 0V3M9 10v11"/><path d="M17 3c-2 2-3 4-3 7 0 2 1 3 3 3h1V3h-1ZM17 13v8"/>' },
 ];

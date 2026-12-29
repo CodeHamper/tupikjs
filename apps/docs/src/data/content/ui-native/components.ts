@@ -28,7 +28,7 @@ export const componentsGuide: ContentGuide = {
         'Componentes de estrutura e texto',
         component('Screen', 'The outside of every screen: background, safe area, keyboard, scroll and pull to refresh.', 'O lado de fora de toda tela: fundo, área segura, teclado, rolagem e puxar para atualizar.', ['footer', 'safeTop', 'scroll', 'onRefresh', 'refreshing']),
         component('Text', 'Any text, with the type scale and the colours of the theme.', 'Qualquer texto, com a escala tipográfica e as cores do tema.', ['variant', 'tone', 'weight']),
-        component('Icon', 'One of the 277 icons, next to a text it reinforces.', 'Um dos 277 ícones, ao lado de um texto que ele reforça.', ['name', 'size', 'tone', 'label']),
+        component('Icon', 'One of the 297 icons, next to a text it reinforces.', 'Um dos 297 ícones, ao lado de um texto que ele reforça.', ['name', 'size', 'tone', 'label']),
         component('Card', 'A block about one subject, or an item that opens something.', 'Um bloco sobre um assunto, ou um item que abre algo.', ['title', 'description', 'footer', 'onPress']),
         component('ListItem', 'A row of a list: settings, people, files.', 'Uma linha de lista: ajustes, pessoas, arquivos.', ['title', 'description', 'value', 'icon', 'trailing', 'onPress']),
         component('Divider', 'A line between two groups, with an optional short text.', 'Uma linha entre dois grupos, com um texto curto opcional.', ['label']),

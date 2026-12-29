@@ -326,8 +326,8 @@ export const docs: readonly DocPage[] = [
     'Tema claro e escuro, seis marcas ou a sua, cores semânticas, espaços e estilos no @tupik/ui-native.',
   ), false),
   page('ui-native', 5, 'ui-native/icons', l('Icons in React Native', 'Ícones no React Native'), l(
-    'Draw the 277 Tupik UI icons with react-native-svg, an optional peer, and see what the app shows without it.',
-    'Desenhe os 277 ícones do Tupik UI com o react-native-svg, um peer opcional, e veja o que o app mostra sem ele.',
+    'Draw the 297 Tupik UI icons with react-native-svg, an optional peer, and see what the app shows without it.',
+    'Desenhe os 297 ícones do Tupik UI com o react-native-svg, um peer opcional, e veja o que o app mostra sem ele.',
   ), false),
   page('ui-native', 6, 'ui-native/motion', l('Motion in React Native', 'Movimento no React Native'), l(
     'What moves in @tupik/ui-native, the usePresence and usePressScale hooks and how reduced motion is respected.',

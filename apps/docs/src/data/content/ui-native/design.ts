@@ -127,8 +127,8 @@ export const themeGuide: ContentGuide = {
 export const iconsGuide: ContentGuide = {
   slug: 'ui-native/icons',
   lead: l(
-    'The 277 icons of Tupik UI in the components, and what the app shows when you leave them out.',
-    'Os 277 ícones do Tupik UI nos componentes, e o que o app mostra quando eles não estão instalados.',
+    'The 297 icons of Tupik UI in the components, and what the app shows when you leave them out.',
+    'Os 297 ícones do Tupik UI nos componentes, e o que o app mostra quando eles não estão instalados.',
   ),
   sections: [
     section(
