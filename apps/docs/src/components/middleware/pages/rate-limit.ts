@@ -63,7 +63,13 @@ export const rateLimit: MiddlewareDoc = {
         [l('Type', 'Tipo'), l('Shape', 'Formato')],
         [
           [c('RateLimitOptions'), c("{ windowMs: number; limit: number; trust?: 'cloudflare' | 'proxy'; trustedHops?: number; keyGenerator?: (ctx) => string | undefined | Promise<string | undefined>; onMissingKey?: 'allow' | 'reject' | ((ctx) => Response | undefined | Promise<Response | undefined>); store?: RateLimitStore; headers?: boolean }")],
-          [c('RateLimitStore'), c('{ get(key, context?): Awaitable<RateLimitEntry | undefined>; increment(key, windowMs, context?: { env }): Awaitable<RateLimitEntry>; now?(): number }')],
+          [
+            c('RateLimitStore'),
+            l(
+              `${c('{ get(key, context?): Awaitable<RateLimitEntry | undefined>; increment(key, windowMs, context?: { env }): Awaitable<RateLimitEntry>; now?(): number }')} (increment must be atomic in a shared store)`,
+              `${c('{ get(key, context?): Awaitable<RateLimitEntry | undefined>; increment(key, windowMs, context?: { env }): Awaitable<RateLimitEntry>; now?(): number }')} (increment precisa ser atômico num store compartilhado)`,
+            ),
+          ],
           [
             c('RateLimitEntry'),
             l(
@@ -88,8 +94,8 @@ export const rateLimit: MiddlewareDoc = {
           [
             c('MemoryStoreOptions'),
             l(
-              `${c('{ now?: () => number; sweepIntervalMs?: number; maxEntries?: number }')} (default: 100 000 keys, evicting the least-recently-used key first; Infinity removes the cap)`,
-              `${c('{ now?: () => number; sweepIntervalMs?: number; maxEntries?: number }')} (padrão: 100 000 chaves, removendo primeiro a menos usada recentemente; Infinity tira o limite)`,
+              `${c('{ now?: () => number; sweepIntervalMs?: number; maxEntries?: number }')} (default: 100 000 keys; when full, a new key answers 429 and no live key is evicted; Infinity removes the cap)`,
+              `${c('{ now?: () => number; sweepIntervalMs?: number; maxEntries?: number }')} (padrão: 100 000 chaves; cheio, uma chave nova responde 429 e nenhuma chave viva é removida; Infinity tira o limite)`,
             ),
           ],
         ],
@@ -106,6 +112,10 @@ export const rateLimit: MiddlewareDoc = {
       list(
         l('It never trusts IP headers by default: pick <code>trust</code> to match your edge. With <code>\'allow\'</code>, a request that bypasses your edge (no trusted IP header) is not counted; use <code>\'reject\'</code> when that path must be closed.', 'Nunca confia em headers de IP por padrão: escolha <code>trust</code> conforme a sua borda. Com <code>\'allow\'</code>, uma requisição que contorna a borda (sem header de IP confiável) não é contada; use <code>\'reject\'</code> quando esse caminho precisar ficar fechado.'),
         l('<code>MemoryStore</code> counts within one process only; replicas and Workers isolates get independent windows.', '<code>MemoryStore</code> conta só dentro de um processo; réplicas e isolates do Workers mantêm janelas independentes.'),
+        l(
+          'A custom shared store must make <code>increment</code> one atomic step: it counts the hit and returns the window with it, and the hit that opens a window counts as 1. Built from <code>get</code> and a later write, two requests that read the same entry lose a hit, and at the end of a window both open a new one, so more than <code>limit</code> requests get through. Use the atomic primitive of the backend (<code>INCR</code> with <code>PEXPIRE</code> in one script, <code>INSERT ... ON CONFLICT DO UPDATE ... RETURNING</code>, a Durable Object) or a compare-and-set on <code>resetAt</code>, and run <code>rateLimitStoreContract</code> of <code>@tupik/testing</code> against it.',
+          'Um store compartilhado próprio precisa fazer do <code>increment</code> um passo atômico: ele conta o hit e devolve a janela já com ele, e o hit que abre uma janela conta como 1. Montado com <code>get</code> e uma escrita depois, duas requisições que leem a mesma entrada perdem um hit, e na virada da janela as duas abrem uma nova, então passam mais de <code>limit</code> requisições. Use a primitiva atômica do backend (<code>INCR</code> com <code>PEXPIRE</code> num script, <code>INSERT ... ON CONFLICT DO UPDATE ... RETURNING</code>, um Durable Object) ou um compare-and-set em <code>resetAt</code>, e rode o <code>rateLimitStoreContract</code> do <code>@tupik/testing</code> contra ele.',
+        ),
         l('The 429 response is produced by the middleware, so later <code>onSend</code> hooks still run but engine error handling does not.', 'A resposta 429 é produzida pelo middleware, então hooks <code>onSend</code> posteriores ainda rodam, mas o tratamento de erro do engine não.'),
       ),
     ),

@@ -28,10 +28,29 @@ export type RateLimitStoreContext = StoreContext;
  * Counter storage. `MemoryStore` suits a single process; on Workers use
  * `DurableObjectRateLimitStore` or `CloudflareRateLimitStore`, or implement
  * this over another shared backend (async allowed).
+ *
+ * A store shared by several processes or isolates must make `increment` one
+ * atomic step on the backend; `rateLimitStoreContract` of `@tupik/testing`
+ * checks it with concurrent hits.
  */
 export interface RateLimitStore {
+  /** Current window of `key` without counting, or `undefined` when there is none or it ended. */
   get(key: string, context?: RateLimitStoreContext): Awaitable<RateLimitEntry | undefined>;
-  /** Counts one hit; opens a new `windowMs` window when none is active. */
+  /**
+   * Counts one hit and returns the window with that hit included; opens a new
+   * `windowMs` window when none is active, and the hit that opens it counts as
+   * 1. The middleware calls only this method per request.
+   *
+   * It must be atomic: concurrent hits on one key each get a distinct count
+   * (together, every number from 1 to their total) and the same `resetAt`,
+   * also when they arrive as a window ends. Do not build it from `get` and a
+   * later write: two requests that read the same entry lose a hit, and at the
+   * end of a window both open a new one, so the limit can be exceeded. Use the
+   * atomic primitive of the backend (`INCR` with `PEXPIRE` in one script, an
+   * `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, a single-threaded
+   * Durable Object), or a compare-and-set on `resetAt` that retries when
+   * another hit opened the window first.
+   */
   increment(key: string, windowMs: number, context?: RateLimitStoreContext): Awaitable<RateLimitEntry>;
   /** Store clock (epoch ms) used to compute `ratelimit-reset`. Default `Date.now`. */
   now?(): number;

@@ -53,12 +53,20 @@ export interface GenerateOpenApiOptions<TVersion extends OpenApiVersion = '3.1.0
   securitySchemes?: Record<string, OpenApiSecurityScheme>;
   /**
    * Scheme required by routes whose `access` needs a principal. Default: the
-   * only entry of `securitySchemes`; without one, routes get no `security`.
+   * only entry of `securitySchemes`; without any, routes get no `security`.
+   * With several entries and no document-level `security`, it is required as
+   * soon as a route takes its security from `access`: the generator throws
+   * rather than leave that route without one. With a document-level `security`,
+   * such a route gets no `security` of its own and inherits it.
    */
   securityScheme?: string;
   /** Document-level default requirement. */
   security?: OpenApiSecurityRequirement[];
-  /** Per-route override of the requirement derived from `access` (`undefined` keeps it). */
+  /**
+   * Per-route override of the requirement derived from `access` (`undefined`
+   * keeps it). A route with `auth: 'none'` always gets `security: []`: the
+   * resolver cannot add a requirement to a public route.
+   */
   routeSecurity?: RouteSecurityResolver;
   /**
    * Schema of the JSON in `data` of each event, for routes that answer `text/event-stream` (`undefined` for the others).
@@ -221,15 +229,35 @@ export interface OpenApiRouteInfo {
   readonly meta?: RouteMeta;
 }
 
-/** Scheme for routes that need a principal; throws when `securityScheme` names an unknown scheme. */
-function defaultScheme(options: GenerateOpenApiOptions<OpenApiVersion>): string | undefined {
+/** Scheme of a route that needs a principal, by route; `undefined` when there is no scheme at all. */
+type SchemeOf = (route: OpenApiRouteInfo) => string | undefined;
+
+/**
+ * Scheme for routes that need a principal. Throws at once when `securityScheme`
+ * names an unknown scheme, and for the first route that needs one when several
+ * schemes exist, none was chosen and the document has no `security`: guessing
+ * would document the wrong one, and none at all would document the route as
+ * anonymous. With a document-level `security`, such a route states nothing
+ * and inherits that requirement.
+ */
+function defaultScheme(options: GenerateOpenApiOptions<OpenApiVersion>): SchemeOf {
   const names = Object.keys(options.securitySchemes ?? {});
   const scheme = options.securityScheme;
-  if (scheme === undefined) return names.length === 1 ? names[0] : undefined;
+  if (scheme === undefined) {
+    if (names.length < 2) return () => names[0];
+    if (options.security !== undefined) return () => undefined;
+    return (route) => {
+      const need = route.meta?.auth === 'optional' ? 'takes its security from its access' : 'needs a principal';
+      throw new Error(
+        `@tupik/openapi: ${route.method} ${route.path} ${need} and securitySchemes has several entries (${names.join(', ')}): ` +
+          'set securityScheme to the one access requires, state the security of the route with routeSecurity, or set a document-level security',
+      );
+    };
+  }
   if (!names.includes(scheme)) {
     throw new Error(`@tupik/openapi: securityScheme "${scheme}" is not in securitySchemes (${names.join(', ') || 'none'})`);
   }
-  return scheme;
+  return () => scheme;
 }
 
 /**
@@ -241,12 +269,14 @@ export function publicRouteSecurity(route: { readonly meta?: RouteMeta | undefin
   return route.meta?.auth === 'none' ? [] : undefined;
 }
 
-function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions<OpenApiVersion>, scheme: string | undefined): OpenApiSecurityRequirement[] | undefined {
-  const custom = options.routeSecurity?.(route);
-  if (custom !== undefined) return custom;
+/** Public route first (the resolver cannot make it require a principal), then `routeSecurity`, then `access`. */
+function routeSecurity(route: OpenApiRouteInfo, options: GenerateOpenApiOptions<OpenApiVersion>, schemeOf: SchemeOf): OpenApiSecurityRequirement[] | undefined {
   const stated = publicRouteSecurity(route);
   if (stated !== undefined) return stated;
+  const custom = options.routeSecurity?.(route);
+  if (custom !== undefined) return custom;
   if (route.meta === undefined) return undefined;
+  const scheme = schemeOf(route);
   return scheme === undefined ? undefined : securityFor(route.meta.auth, scheme);
 }
 
@@ -260,7 +290,7 @@ export function generateOpenApiDocument(app: { readonly routes: readonly OpenApi
 export function generateOpenApiDocument(app: { readonly routes: readonly OpenApiRouteInfo[] }, options: GenerateOpenApiOptions<OpenApiVersion> = {}): OpenApiDocument<OpenApiVersion> {
   const version = options.openapiVersion ?? '3.1.0';
   const tagsOf = options.tags ?? defaultTags;
-  const scheme = defaultScheme(options);
+  const schemeOf = defaultScheme(options);
   const paths: Record<string, OpenApiPathItem> = {};
   const operationIds = new Set<string>();
 
@@ -313,7 +343,7 @@ export function generateOpenApiDocument(app: { readonly routes: readonly OpenApi
       }
       operation['x-access'] = route.meta.access;
     }
-    const security = routeSecurity(route, options, scheme);
+    const security = routeSecurity(route, options, schemeOf);
     if (security !== undefined) operation.security = security;
 
     item[key] = operation;

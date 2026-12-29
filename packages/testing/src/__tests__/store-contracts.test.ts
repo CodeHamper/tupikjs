@@ -270,13 +270,29 @@ describe('planted defects of a rate limit store', () => {
         },
       };
     }, 'increment is atomic: concurrent hits all count'],
+    ['opens a new window with a read and a later write', (now) => {
+      // Counts atomically inside a live window; only the hit that finds no window reads, waits and writes.
+      const entries = new Map<string, { count: number; resetAt: number }>();
+      const live = (key: string) => { const entry = entries.get(key); return entry !== undefined && entry.resetAt > now() ? entry : undefined; };
+      return {
+        get: (key) => { const entry = live(key); return entry === undefined ? undefined : { ...entry }; },
+        increment: async (key, windowMs) => {
+          const current = live(key);
+          if (current !== undefined) { current.count += 1; return { ...current }; }
+          await turn();
+          const opened = { count: 1, resetAt: now() + windowMs };
+          entries.set(key, opened);
+          return { ...opened };
+        },
+      };
+    }, 'increment is atomic when a window ended: concurrent hits share the new one'],
   ];
   it.each(defects)('%s', async (_defect, create, expected) => {
     expect(await failing(rateLimitStoreContract({ create }))).toContain(expected);
   });
 
   it('atomic: false leaves the concurrent cases out', async () => {
-    const [, racy] = defects.at(-1) ?? [];
+    const [, racy] = defects.find(([defect]) => defect === 'reads and then writes') ?? [];
     if (racy === undefined) throw new Error('no defect');
     expect(await failing(rateLimitStoreContract({ create: racy, atomic: false }))).toEqual([]);
   });

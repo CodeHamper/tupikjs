@@ -44,7 +44,13 @@ export interface CacheStats {
 /**
  * Percent-decodes a captured segment. Segments without `%` are returned as-is,
  * so the common case stays allocation-free beyond the slice itself.
- * Malformed sequences throw a `URIError`; the app engine maps it to 400.
+ * Malformed sequences throw a `URIError`.
+ *
+ * @deprecated The router does not use it: `ctx.params` and `MatchState.param`
+ * keep `%2F`, `%5C` and `%00` encoded, and this function decodes them, so
+ * applied to `MatchState.rawParam` it can turn `..%2F` back into `../`. Read
+ * the decoded value from `ctx.params` (or `MatchState.param`). Kept so code
+ * that imports it does not break.
  */
 export function decodeParam(raw: string): string {
   return raw.indexOf('%') === -1 ? raw : decodeURIComponent(raw);

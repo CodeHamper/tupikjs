@@ -72,11 +72,48 @@ describe.each(FORMS)('dot segments through %s', (_name, make) => {
     expect(await capture(make(path))).toEqual({ status: 200, body: { wildcard: expected } });
   });
 
+  it.each([
+    ['/files/a\\b', 'a/b'],
+    ['/files/x\\..\\b', 'b'],
+    ['/files/a/b\\%2E%2E\\c', 'a/c'],
+  ])('%s treats `\\` as `/`, as the URL parser does', async (path, expected) => {
+    expect(await capture(make(path))).toEqual({ status: 200, body: { wildcard: expected } });
+  });
+
+  it.each(['/files/x\\..\\..\\etc', '/files\\..\\etc', '/files/a\\%2e%2e\\..\\etc'])('%s cannot climb out through `\\`', async (path) => {
+    expect((await capture(make(path))).status).toBe(404);
+  });
+
+  it.each([
+    // Encoded `/`, space and UTF-8 keep their meaning: one segment, a decoded space, a decoded name.
+    ['/one/a%2Fb', { name: 'a%2Fb' }],
+    ['/one/jo%C3%A3o', { name: 'joão' }],
+    ['/files/a%20b/c', { wildcard: 'a b/c' }],
+    ['/files/a%00b', { wildcard: 'a%00b' }],
+  ])('%s keeps its encoded separators and decodes the rest', async (path, expected) => {
+    expect(await capture(make(path))).toEqual({ status: 200, body: expected });
+  });
+
   it.each(['/one/..', '/one/%2E%2E', '/one/.%2e', '/one/x/%2E%2E'])('%s does not reach a parameter as `..`', async (path) => {
     const { status, body } = await capture(make(path));
     expect(body).not.toEqual({ name: '..' });
     expect(body).not.toEqual({ name: '.' });
     expect([200, 404]).toContain(status);
+  });
+});
+
+describe('dot segments are resolved before matching', () => {
+  const routes = createApp().register(
+    createModule()
+      .get('/admin/secret', { access: 'public', handler: () => ({ route: 'admin' }) })
+      .get('/public/*', { access: 'public', handler: (ctx) => ({ route: 'public', wildcard: ctx.params['*'] }) }),
+  );
+
+  it.each(FORMS)('a `..` out of a public prefix matches the resolved path through %s', async (_name, make) => {
+    for (const path of ['/public/../admin/secret', '/public/%2e%2e/admin/secret', '/public\\..\\admin\\secret']) {
+      const response = await routes.fetch(make(path));
+      expect(await response.json()).toEqual({ route: 'admin' });
+    }
   });
 });
 
@@ -88,6 +125,12 @@ describe('pathnameOf', () => {
     ['http://h/a/b/..', '/a/'],
     ['http://h/a..b/c', '/a..b/c'],
     ['http://h/a/.b/c', '/a/.b/c'],
+    ['http://h/a\\b', '/a/b'],
+    ['http://h/a\\..\\b?x=\\', '/b'],
+    ['http://h/a\\.\\b#\\', '/a/b'],
+    ['http://h/a/b?x=1', '/a/b'],
+    ['http://h/a/b#c', '/a/b'],
+    ['http://h?x=/a', '/'],
   ])('resolves the dot segments of %s as Request.url does', (url, expected) => {
     expect(pathnameOf(url)).toBe(expected);
     expect(pathnameOf(new Request(url).url)).toBe(expected);
