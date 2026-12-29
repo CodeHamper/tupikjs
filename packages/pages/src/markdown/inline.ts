@@ -2,7 +2,7 @@ import { escapeHtml } from '../render.js';
 import { safeHref } from '../url.js';
 import type { ImageAttributes, LinkAttributes, RenderContext } from './context.js';
 import { decodeEntity, ENTITY, entities } from './entities.js';
-import { safeTag, TAG, withoutComments } from './html.js';
+import { nextTag, safeTag, tagAt, withoutComments } from './html.js';
 import { referenceKey } from './references.js';
 
 // Every scan stops at the next opening delimiter (`[` for a label, `](` for a URL, the next `*`, `**`, `~~` or
@@ -25,6 +25,7 @@ const EM = /\*(?!\s)([^*]+?)(?<!\s)\*|(?<!\w)_(?!\s)((?:(?!(?<!\w)_)[\s\S])+?)(?
 const STRIKE = /~~(?![\s~])((?:(?!~~)[\s\S])+?)(?<!\s)~~/g;
 const CODE = /``(?!`)(.+?)``|`([^`]+)`/g;
 const AUTOLINK = /<((?:https?|mailto):[^\s<>]+)>/g;
+const AUTOLINK_AT = new RegExp(AUTOLINK.source, 'y');
 // A bare URL ends before trailing punctuation, as in GFM: `see https://a.dev.` links `https://a.dev`.
 const BARE_URL = /\b(?:https?:\/\/|www\.)[^\s<\uE0F2]*[^\s<\uE0F2\uE0F3?!.,:;*_~'")\]]/g;
 const FOOTNOTE_REF = /\[\^([^\]\s\uE0F0]{1,100})\]/g;
@@ -100,8 +101,57 @@ function wrap(tag: string, match: string, inner: string): string {
 /**
  * Spans `educated` must leave byte-identical: footnote references, code span and held-link marks (each one whole, so
  * the text right after it is still educated) and an escaped-punctuation placeholder with the character after it.
+ * The linear scanner returns the same parts `split` gave with the old capturing pattern.
  */
-const PROTECTED = /(\[\^[^\]]+\]|\d+|\d+|[-][\s\S])/g;
+function markEnd(value: string, start: number, startCode: number, endCode: number): number {
+  if (value.charCodeAt(start) !== startCode) return -1;
+  let i = start + 1;
+  const digitsStart = i;
+  while (i < value.length) {
+    const code = value.charCodeAt(i);
+    if (code < 0x30 || code > 0x39) break;
+    i += 1;
+  }
+  if (i === digitsStart || i >= value.length || value.charCodeAt(i) !== endCode) return -1;
+  return i + 1;
+}
+
+function splitProtected(value: string): string[] {
+  const parts: string[] = [];
+  const length = value.length;
+  let last = 0;
+  let position = 0;
+  let bracketKnown = false;
+  let nextBracket = -1;
+  const bracketAtOrAfter = (from: number): number => {
+    if (!bracketKnown || (nextBracket !== -1 && nextBracket < from)) {
+      nextBracket = value.indexOf(']', from);
+      bracketKnown = true;
+    }
+    return nextBracket;
+  };
+  while (position < length) {
+    const code = value.charCodeAt(position);
+    let end = -1;
+    if (code === 0x5b && position + 1 < length && value.charCodeAt(position + 1) === 0x5e) {
+      const close = bracketAtOrAfter(position + 2);
+      if (close > position + 2) end = close + 1;
+    }
+    if (end === -1 && code === 0xe0f0) end = markEnd(value, position, 0xe0f0, 0xe0f1);
+    if (end === -1 && code === 0xe0f2) end = markEnd(value, position, 0xe0f2, 0xe0f3);
+    if (end === -1 && code >= 0xe000 && code <= 0xe07f && position + 1 < length) end = position + 2;
+    if (end === -1) {
+      position += 1;
+      continue;
+    }
+    parts.push(value.slice(last, position), value.slice(position, end));
+    last = end;
+    position = end;
+  }
+  parts.push(value.slice(last));
+  return parts;
+}
+
 /** What a quote opens after: nothing, whitespace, an opening bracket, a dash or another opening quote. */
 const OPENS_AFTER = /[\s(\[{<—–“‘]/;
 
@@ -140,7 +190,7 @@ function smartQuotes(context: RenderContext, value: string, before: string): str
 function educated(context: RenderContext, value: string): string {
   if (!context.smartypants) return value;
   let out = '';
-  for (const [index, part] of value.split(PROTECTED).entries()) {
+  for (const [index, part] of splitProtected(value).entries()) {
     out = index % 2 === 1 ? out + part : smartQuotes(context, part, out);
   }
   return out;
@@ -294,25 +344,39 @@ function links(context: RenderContext, value: string): string {
 
 /**
  * Allowed HTML tags and `<https://...>` autolinks. An autolink is held like any link; an allowed tag still splits
- * the text, so emphasis never crosses an element boundary.
+ * the text, so emphasis never crosses an element boundary. Both are scanned in one linear pass.
  */
 function tags(context: RenderContext, value: string): string {
   let out = '';
   let pending = '';
   let last = 0;
-  const pattern = new RegExp(`${AUTOLINK.source}|${TAG.source}`, 'g');
-  for (const match of value.matchAll(pattern)) {
-    if (match[1] !== undefined) {
-      const href = safeUrl(context, match[1]);
-      if (href === undefined) continue;
-      pending += value.slice(last, match.index) + hold(context, anchor(context, href, escapeHtml(match[1])));
-    } else {
-      const html = safeTag(context.html, match[2] === '/', match[3] as string, plainValue(context, match[4] as string));
-      if (html === undefined) continue;
-      out += links(context, entities(pending + value.slice(last, match.index))) + html;
-      pending = '';
+  let position = 0;
+  for (;;) {
+    const start = value.indexOf('<', position);
+    if (start === -1) break;
+    AUTOLINK_AT.lastIndex = start;
+    const autolink = AUTOLINK_AT.exec(value);
+    if (autolink !== null) {
+      const href = safeUrl(context, autolink[1] as string);
+      if (href !== undefined) {
+        pending += value.slice(last, start) + hold(context, anchor(context, href, escapeHtml(autolink[1] as string)));
+        last = start + autolink[0].length;
+      }
+      position = start + autolink[0].length;
+      continue;
     }
-    last = match.index + match[0].length;
+    const tag = tagAt(value, start);
+    if (tag === null) {
+      position = start + 1;
+      continue;
+    }
+    const html = safeTag(context.html, tag.closing, tag.name, plainValue(context, tag.attributes));
+    if (html !== undefined) {
+      out += links(context, entities(pending + value.slice(last, start))) + html;
+      pending = '';
+      last = tag.end;
+    }
+    position = tag.end;
   }
   return out + links(context, entities(pending + value.slice(last)));
 }
@@ -343,12 +407,26 @@ export function inline(context: RenderContext, value: string): string {
 /**
  * Everything `mapText` leaves alone: code span marks and raw code spans, escaped punctuation (raw or as its
  * placeholder), links and images, any bracketed label (`[text][label]`, `[label]`, `[^note]`), autolinks, HTML tags
- * and bare URLs. Built from the patterns the renderer itself scans with, so both agree on what a link is.
+ * and bare URLs. Built from the patterns the renderer itself scans with, so both agree on what a link is. The
+ * alternation order matches the combined regex; `null` stands for the manual tag scanner.
  */
-const UNMAPPED = new RegExp(
-  [CODE_MARK, CODE, ESCAPABLE, INLINE, REFERENCE, AUTOLINK, TAG, BARE_URL].map((pattern) => pattern.source).join('|') + '|[\uE000-\uE0FF]',
-  'g',
-);
+const UNMAPPED_PATTERNS: readonly (RegExp | null)[] = [
+  CODE_MARK,
+  CODE,
+  ESCAPABLE,
+  INLINE,
+  REFERENCE,
+  AUTOLINK,
+  null,
+  BARE_URL,
+  /[\uE000-\uE0FF]/g,
+];
+
+interface Span {
+  readonly index: number;
+  readonly end: number;
+  readonly text: string;
+}
 
 /**
  * Applies `fn` to the plain text of an inline Markdown source and leaves the rest byte-identical: links and images
@@ -365,12 +443,34 @@ const UNMAPPED = new RegExp(
  * and a closing HTML tag is a run like any other.
  */
 export function mapText(source: string, fn: (text: string) => string): string {
+  const cached: (Span | null | undefined)[] = new Array(UNMAPPED_PATTERNS.length);
   let out = '';
   let last = 0;
-  for (const match of source.matchAll(UNMAPPED)) {
-    if (match.index > last) out += fn(source.slice(last, match.index));
-    out += match[0];
-    last = match.index + match[0].length;
+  for (;;) {
+    let best: Span | null = null;
+    for (let step = 0; step < UNMAPPED_PATTERNS.length; step += 1) {
+      let found = cached[step];
+      if (found === undefined || (found !== null && found.index < last)) {
+        const pattern = UNMAPPED_PATTERNS[step] ?? null;
+        if (pattern === null) {
+          const tag = nextTag(source, last);
+          found = tag === null ? null : { index: tag.index, end: tag.end, text: tag.raw };
+        } else {
+          pattern.lastIndex = last;
+          const match = pattern.exec(source);
+          found = match === null ? null : { index: match.index, end: match.index + match[0].length, text: match[0] };
+        }
+        cached[step] = found;
+      }
+      if (found !== null && (best === null || found.index < best.index)) {
+        best = found;
+        if (best.index === last) break;
+      }
+    }
+    if (best === null) break;
+    if (best.index > last) out += fn(source.slice(last, best.index));
+    out += best.text;
+    last = best.end;
   }
   return last < source.length ? out + fn(source.slice(last)) : out;
 }

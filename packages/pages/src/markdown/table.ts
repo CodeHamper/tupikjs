@@ -1,8 +1,53 @@
+import { isLineTerminator, isWhitespace } from './chars.js';
 import type { RenderContext } from './context.js';
 import { inline } from './inline.js';
 
-// A pipe is required so a bare `---` line stays a paragraph; one hyphen per cell is enough, as in GFM.
-const TABLE_DELIMITER = /^(?=.*\|)\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+/**
+ * A pipe is required so a bare `---` line stays a paragraph; one hyphen per cell is enough, as in GFM. A cell is
+ * `:?-+:?`, separated by `|` and whitespace (`\s`), with optional leading and trailing pipes. Scanned by hand so
+ * runs of whitespace and failed cells stay linear; the leading lookahead still requires a `|` before the first line
+ * terminator, as before.
+ */
+function isTableDelimiter(line: string): boolean {
+  const length = line.length;
+  let pipeBeforeTerminator = false;
+  for (let i = 0; i < length; i += 1) {
+    const code = line.charCodeAt(i);
+    if (code === 0x7c) {
+      pipeBeforeTerminator = true;
+      break;
+    }
+    if (isLineTerminator(code)) break;
+  }
+  if (!pipeBeforeTerminator) return false;
+  let i = 0;
+  const skipWhitespace = (): void => {
+    while (i < length && isWhitespace(line.charCodeAt(i))) i += 1;
+  };
+  const cell = (): boolean => {
+    if (i < length && line.charCodeAt(i) === 0x3a) i += 1;
+    const hyphens = i;
+    while (i < length && line.charCodeAt(i) === 0x2d) i += 1;
+    if (i === hyphens) return false;
+    if (i < length && line.charCodeAt(i) === 0x3a) i += 1;
+    return true;
+  };
+  skipWhitespace();
+  if (i < length && line.charCodeAt(i) === 0x7c) {
+    i += 1;
+    skipWhitespace();
+  }
+  if (!cell()) return false;
+  skipWhitespace();
+  while (i < length && line.charCodeAt(i) === 0x7c) {
+    i += 1;
+    skipWhitespace();
+    if (i === length) return true;
+    if (!cell()) return false;
+    skipWhitespace();
+  }
+  return i === length;
+}
 
 /** `| a | b |` and `a | b` both become `['a', 'b']`; `\|` is a pipe inside a cell, as in GFM. */
 function cells(line: string): string[] {
@@ -16,7 +61,7 @@ function cells(line: string): string[] {
 export function tableAt(lines: readonly string[], index: number): boolean {
   const line = lines[index];
   const next = lines[index + 1];
-  return line !== undefined && next !== undefined && line.includes('|') && TABLE_DELIMITER.test(next) && cells(line).length === cells(next).length;
+  return line !== undefined && next !== undefined && line.includes('|') && isTableDelimiter(next) && cells(line).length === cells(next).length;
 }
 
 function alignment(cell: string): 'left' | 'center' | 'right' | undefined {

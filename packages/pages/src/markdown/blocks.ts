@@ -1,27 +1,77 @@
 import { escapeHtml } from '../render.js';
-import { fencedCode, FENCE } from './code.js';
+import { isLineTerminator, isSpaceTab } from './chars.js';
+import { fencedCode, isFence } from './code.js';
 import type { RenderContext } from './context.js';
 import { MAX_DEPTH } from './context.js';
 import { BLOCK_ELEMENTS, htmlLine } from './html.js';
 import { HARD_BREAK, inline, plain } from './inline.js';
-import { ITEM, list } from './lists.js';
+import { list, matchItem } from './lists.js';
 import { uniqueSlug } from './slug.js';
 import { table, tableAt } from './table.js';
 
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const QUOTE = /^ {0,3}>[ ]?(.*)$/;
 const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const HTML_START = /^ {0,3}<\/?([a-zA-Z][a-zA-Z0-9-]*)(?=[\s/>]|$)/;
-const TRAILING_BREAK = /(?: {2,}|\\)$/;
 /** `===` or `---` under paragraph text makes it a heading of level 1 or 2. */
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 const INDENTED = /^(?: {4}|\t)/;
 const COMMENT_START = /^ {0,3}<!--/;
 
+/** Drops every `<...>` span, including one that contains another `<`, in one linear scan. */
+function stripTags(html: string): string {
+  let out = '';
+  let last = 0;
+  let position = 0;
+  for (;;) {
+    const start = html.indexOf('<', position);
+    if (start === -1) break;
+    const end = html.indexOf('>', start + 1);
+    if (end === -1) break;
+    out += html.slice(last, start);
+    last = end + 1;
+    position = last;
+  }
+  return out + html.slice(last);
+}
+
+/**
+ * ATX heading, preserving the original captures: up to 3 spaces, 1-6 `#`, optional whitespace and text, an
+ * optional closing `#` run preceded by whitespace, and trailing spaces/tabs. Manual to stay linear on long runs of
+ * spaces/tabs and to fail (as before) on lines holding a line terminator.
+ */
+function matchHeading(line: string): { level: number; text: string } | null {
+  const length = line.length;
+  let i = 0;
+  while (i < 3 && i < length && line.charCodeAt(i) === 0x20) i += 1;
+  if (i >= length || line.charCodeAt(i) !== 0x23) return null;
+  const hashStart = i;
+  while (i < length && line.charCodeAt(i) === 0x23) i += 1;
+  const level = i - hashStart;
+  if (level > 6) return null;
+  if (i === length) return { level, text: '' };
+  if (!isSpaceTab(line.charCodeAt(i))) return null;
+  while (i < length && isSpaceTab(line.charCodeAt(i))) i += 1;
+  if (i === length) return { level, text: '' };
+  const restStart = i;
+  for (let j = i; j < length; j += 1) if (isLineTerminator(line.charCodeAt(j))) return null;
+  let trailStart = length;
+  while (trailStart > restStart && isSpaceTab(line.charCodeAt(trailStart - 1))) trailStart -= 1;
+  const lastNonSpace = trailStart - 1;
+  if (line.charCodeAt(lastNonSpace) === 0x23) {
+    let hashRunStart = lastNonSpace;
+    while (hashRunStart > restStart && line.charCodeAt(hashRunStart - 1) === 0x23) hashRunStart -= 1;
+    if (hashRunStart > restStart && isSpaceTab(line.charCodeAt(hashRunStart - 1))) {
+      let spaceStart = hashRunStart;
+      while (spaceStart > restStart && isSpaceTab(line.charCodeAt(spaceStart - 1))) spaceStart -= 1;
+      return { level, text: line.slice(restStart, spaceStart) };
+    }
+  }
+  return { level, text: line.slice(restStart, trailStart) };
+}
+
 /** Visible text of a rendered heading: tags dropped, entities decoded (smartypants and transforms already applied). */
 function visibleText(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, '')
+  return stripTags(html)
     .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number(dec)))
     .replace(/&lt;/g, '<')
@@ -59,6 +109,14 @@ function heading(context: RenderContext, level: number, text: string): string {
   return `<h${level}${attribute}>${html}</h${level}>`;
 }
 
+/** True when a line ends with two or more spaces or with a backslash (a hard line break). */
+function hasTrailingBreak(line: string): boolean {
+  const length = line.length;
+  if (length === 0) return false;
+  if (line.charCodeAt(length - 1) === 0x5c) return true;
+  return length >= 2 && line.charCodeAt(length - 1) === 0x20 && line.charCodeAt(length - 2) === 0x20;
+}
+
 function htmlBlockAt(context: RenderContext, line: string): boolean {
   const match = HTML_START.exec(line);
   if (match === null) return false;
@@ -69,14 +127,14 @@ function htmlBlockAt(context: RenderContext, line: string): boolean {
 /** True for a line that starts a block other than a paragraph; `---` is left to underline a heading. */
 function interrupts(context: RenderContext, lines: readonly string[], i: number): boolean {
   const line = lines[i] as string;
-  const item = ITEM.exec(line);
+  const item = matchItem(line);
   return (
-    FENCE.test(line) ||
-    HEADING.test(line) ||
+    isFence(line) ||
+    matchHeading(line) !== null ||
     tableAt(lines, i) ||
     QUOTE.test(line) ||
     (RULE.test(line) && !line.trim().startsWith('-')) ||
-    (item !== null && (item[4] as string).trim() !== '') ||
+    (item !== null && item.content.trim() !== '') ||
     htmlBlockAt(context, line)
   );
 }
@@ -98,7 +156,7 @@ function paragraph(context: RenderContext, lines: readonly string[], start: numb
   }
   const raw = lines.slice(start, i);
   const text = raw.map((line, index) =>
-    index < raw.length - 1 && TRAILING_BREAK.test(line) ? line.trim().replace(/\\$/, '').trimEnd() + HARD_BREAK : line.trim(),
+    index < raw.length - 1 && hasTrailingBreak(line) ? line.trim().replace(/\\$/, '').trimEnd() + HARD_BREAK : line.trim(),
   );
   return level === undefined ? { text: text.join('\n'), next: i } : { text: text.join('\n'), next: i + 1, level };
 }
@@ -132,7 +190,7 @@ export function blocks(lines: readonly string[], context: RenderContext, depth =
   let commentsClose = true;
   while (i < lines.length) {
     const line = lines[i] as string;
-    const headingMatch = HEADING.exec(line);
+    const headingMatch = matchHeading(line);
     const commentEnd = commentsClose && COMMENT_START.test(line) ? closingLine(lines, i) : -1;
     if (commentsClose && COMMENT_START.test(line) && commentEnd === -1) commentsClose = false;
     if (line.trim() === '') i += 1;
@@ -141,12 +199,12 @@ export function blocks(lines: readonly string[], context: RenderContext, depth =
       const code = indentedCode(lines, i);
       out.push(code.html);
       i = code.next;
-    } else if (FENCE.test(line)) {
+    } else if (isFence(line)) {
       const code = fencedCode(lines, i, context.highlight);
       out.push(code.html);
       i = code.next;
     } else if (headingMatch !== null) {
-      out.push(heading(context, (headingMatch[1] as string).length, headingMatch[2] ?? ''));
+      out.push(heading(context, headingMatch.level, headingMatch.text));
       i += 1;
     } else if (tableAt(lines, i)) {
       const parsed = table(context, lines, i);
@@ -163,7 +221,7 @@ export function blocks(lines: readonly string[], context: RenderContext, depth =
     } else if (RULE.test(line)) {
       out.push('<hr>');
       i += 1;
-    } else if (ITEM.test(line)) {
+    } else if (matchItem(line) !== null) {
       const parsed = list(context, lines, i, depth, blocks, startsBlock);
       out.push(parsed.html);
       i = parsed.next;
