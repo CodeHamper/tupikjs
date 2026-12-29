@@ -10,14 +10,14 @@
     "test": "vitest run && node --test test/fetch-downloads.test.mjs test/prebuild-downloads.test.mjs test/downloads-plugin.test.mjs"
   },
   "dependencies": {
-    "@tupik/core": "^1.24.3",
-    "@tupik/pages": "^0.18.0",
-    "@tupik/schema": "^1.24.3",
-    "@tupik/ui": "^0.10.0",
-    "@tupik/ui-blocks": "^0.10.0",
-    "@tupik/ui-charts": "^0.10.0",
-    "@tupik/ui-icons": "^0.10.0",
-    "@tupik/ui-motion": "^0.10.0",
+    "@tupik/core": "^1.24.7",
+    "@tupik/pages": "^0.19.0",
+    "@tupik/schema": "^1.24.7",
+    "@tupik/ui": "^0.12.0",
+    "@tupik/ui-blocks": "^0.12.0",
+    "@tupik/ui-charts": "^0.12.0",
+    "@tupik/ui-icons": "^0.12.0",
+    "@tupik/ui-motion": "^0.12.0",
     "preact": "^10.27.0",
     "zod": "^4.6.7"
   },
