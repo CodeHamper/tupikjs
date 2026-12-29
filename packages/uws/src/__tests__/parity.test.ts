@@ -246,7 +246,8 @@ describe('@tupik/uws error reporting', () => {
         // The failure of a handler is still logged, once, by the app.
         expect((await fetch('http://127.0.0.1:' + port + '/boom')).status).toBe(500);
         expect(logged).toHaveBeenCalledOnce();
-        expect(logged.mock.calls[0]?.[0]).toBe('[tupik] GET /boom failed:');
+        expect(logged.mock.calls[0]?.[0]).toBe('[tupik] %s %s failed:');
+        expect(logged.mock.calls[0]?.slice(1, 3)).toEqual(['GET', '/boom']);
         logged.mockClear();
       }
       expect(onError).not.toHaveBeenCalled();

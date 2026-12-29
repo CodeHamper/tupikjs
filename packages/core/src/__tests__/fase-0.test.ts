@@ -235,7 +235,30 @@ describe('throwing validators (0.7) and default error log (0.8)', () => {
     );
 
     expect((await app.fetch(request('/boom?x=1'))).status).toBe(500);
-    expect(log).toHaveBeenCalledWith('[tupik] GET /boom failed:', failure);
+    expect(log).toHaveBeenCalledWith('[tupik] %s %s failed:', 'GET', '/boom', failure);
+  });
+
+  it('logs a path with printf specifiers as data, not as a format string', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const app = createApp();
+    const failure = new Error('boom');
+    const path = '/x/%d/%c/%s/%o/%%';
+    app.register(
+      createModule().access('public').get(path, {
+        handler: () => {
+          throw failure;
+        },
+      }),
+    );
+
+    expect((await app.fetch(request(path))).status).toBe(500);
+    const call = log.mock.calls[0];
+    expect(call?.[0]).toBe('[tupik] %s %s failed:');
+    const format = call?.[0] as string;
+    expect(format.match(/%/g) ?? []).toEqual(['%', '%']);
+    expect(call?.slice(1)).toEqual(['GET', path, failure]);
+    expect((call?.[3] as Error).message).toBe('boom');
+    expect((call?.[3] as Error).stack).toBe(failure.stack);
   });
 
   it('does not log when an onError hook is registered', async () => {
