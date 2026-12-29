@@ -75,7 +75,8 @@ Rules:
 2. **Every change under `packages/**` needs a changeset** (`pnpm changeset`). CI enforces this on pull
    requests (`changeset` job in `.github/workflows/ci.yml`). Changes outside `packages/` (site,
    benchmarks, CI, docs) do not. Changes under `packages/` with no release impact (tests only) use
-   an empty changeset: `pnpm changeset --empty`.
+   an empty changeset: `pnpm changeset --empty`. The release workflow drops empty changesets before
+   versioning, so they never count as a pending release.
 3. Architecture rules are part of the contract and are never relaxed by a release: no decorators or
    `reflect-metadata`; `@tupik/core` keeps `dependencies: {}` and no `node:*`; ESM only.
 4. Route-contract changes of the in-repo fixtures are checked by `pnpm contract:check`

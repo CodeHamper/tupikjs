@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { dropEmptyChangesets } from './drop-empty-changesets.mjs';
 
 const folder = new URL('../workflows/', import.meta.url);
 const workflows = readdirSync(folder).filter((name) => /\.ya?ml$/.test(name)).map((name) => [name, readFileSync(new URL(name, folder), 'utf8')]);
@@ -276,5 +280,102 @@ describe('workflows', () => {
   it('refuses a tag, a branch, a short commit and a missing version', () => {
     const lines = ['- uses: a/b@v7', '- uses: a/b@main', '- uses: a/b@3d3c42e # v7.0.1', `- uses: a/b@${'a'.repeat(40)}`, `  uses: a/b/c@${'a'.repeat(40)} # v1.2.3`];
     assert.deepEqual(unpinned(lines.join('\n')), lines.slice(0, 4));
+  });
+});
+
+describe('drop-empty-changesets.mjs', () => {
+  const script = new URL('drop-empty-changesets.mjs', import.meta.url).pathname;
+  const dirs = [];
+  after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+  /** A temporary .changeset directory with `files` ({ name: contents }); the repository's own is never read. */
+  function changesets(files) {
+    const dir = mkdtempSync(join(tmpdir(), 'tupik-changesets-'));
+    dirs.push(dir);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    return dir;
+  }
+  const run = (dir) => spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
+  const left = (dir) => readdirSync(dir).sort();
+
+  const README = '# Changesets\n\n---\n\nNot a changeset.\n';
+  const REAL = "---\n'@tupik/core': patch\n---\n\nFix.\n";
+
+  for (const [label, text] of [
+    ['an empty changeset', '---\n---\n'],
+    ['an empty changeset with a body', '---\n---\n\nTests only.\n'],
+    ['an empty changeset with a --- line in its body', '---\n---\n\nTests only.\n\n---\n\nmore\n'],
+    ['an empty changeset with blank lines and comments', '---\n\n  \n# tests only\n---\n\nTests.\n'],
+    ['an empty changeset with CRLF and trailing whitespace', '--- \r\n\r\n---\t\r\n\r\nTests.\r\n'],
+  ]) {
+    it(`drops ${label}`, () => {
+      const dir = changesets({ 'README.md': README, 'empty.md': text });
+      const result = run(dir);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(left(dir), ['README.md']);
+      assert.match(result.stdout, /dropped .*empty\.md/);
+    });
+  }
+
+  for (const [label, text] of [
+    ['a real changeset', REAL],
+    ['a real changeset with CRLF', REAL.replaceAll('\n', '\r\n')],
+    ['a real changeset with old Mac line endings', REAL.replaceAll('\n', '\r')],
+    ['a real changeset with trailing whitespace on ---', "--- \n'@tupik/core': patch\n---  \n\nFix.\n"],
+    ['a real changeset with a byte order mark', `\uFEFF${REAL}`],
+    ['a changeset with double quotes, a bare name and a comment', '---\n"@tupik/node": minor\ncreate-tupik: major # breaking\n---\n'],
+    ['a changeset with a none bump', "---\n'@tupik/core': none\n---\n"],
+  ]) {
+    it(`keeps ${label}`, () => {
+      const dir = changesets({ 'README.md': README, 'real.md': text });
+      const result = run(dir);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(left(dir), ['README.md', 'real.md']);
+      assert.match(result.stdout, /no empty changesets/);
+    });
+  }
+
+  it('drops only the empty changesets of a mixed directory', () => {
+    const dir = changesets({ 'README.md': README, 'a-empty.md': '---\n---\n', 'b-real.md': REAL, 'c-crlf.md': REAL.replaceAll('\n', '\r\n') });
+    assert.deepEqual(dropEmptyChangesets(dir), { dropped: ['a-empty.md'], errors: [] });
+    assert.deepEqual(left(dir), ['README.md', 'b-real.md', 'c-crlf.md']);
+  });
+
+  it('does nothing with an empty directory or only the README', () => {
+    for (const files of [{}, { 'README.md': README }, { 'config.json': '{}' }]) {
+      const dir = changesets(files);
+      const result = run(dir);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(left(dir), Object.keys(files).sort());
+    }
+  });
+
+  for (const [label, text, reason] of [
+    ['a body without frontmatter', 'Fix the router.\n', /no frontmatter/],
+    ['a frontmatter that does not start on line 1', "\n---\n'@tupik/core': patch\n---\n", /no frontmatter/],
+    ['a frontmatter without a closing ---', "---\n'@tupik/core': patch\n", /no closing ---/],
+    ['an empty file', '', /no frontmatter/],
+    ['a frontmatter line that is not an entry', "---\n'@tupik/core': patch\nsummary: Fix\n---\n", /line 3 is not/],
+    ['an entry with an unknown bump', "---\n'@tupik/core': patchh\n---\n", /line 2 is not/],
+  ]) {
+    it(`refuses ${label} and deletes nothing`, () => {
+      const dir = changesets({ 'README.md': README, 'bad.md': text, 'empty.md': '---\n---\n' });
+      const result = run(dir);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, reason);
+      assert.match(result.stderr, /bad\.md/);
+      assert.match(result.stderr, /No changeset was deleted/);
+      assert.deepEqual(left(dir), ['README.md', 'bad.md', 'empty.md']);
+    });
+  }
+
+  it('release.yml runs it after the install and before the Version Packages pull request', () => {
+    const release = readFileSync(new URL('../workflows/release.yml', import.meta.url), 'utf8');
+    const drop = release.indexOf('run: node .github/scripts/drop-empty-changesets.mjs');
+    assert.notEqual(drop, -1);
+    assert.ok(release.indexOf('run: pnpm install --frozen-lockfile') < drop);
+    assert.ok(release.indexOf('id: app-token') < drop);
+    assert.ok(drop < release.indexOf('name: Version Packages pull request'));
+    assert.ok(existsSync(script));
   });
 });
