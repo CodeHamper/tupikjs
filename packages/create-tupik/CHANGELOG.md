@@ -1,5 +1,11 @@
 # create-tupik
 
+## 1.24.5
+
+### Patch Changes
+
+- df99c2d: Refresh the starter templates' dependency ranges for the current UI release.
+
 ## 1.24.4
 
 ### Patch Changes
