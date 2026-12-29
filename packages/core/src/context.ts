@@ -236,10 +236,8 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
 
   html = (data: string): Response => this.#respond(data, 'text/html; charset=utf-8');
 
-  stream = (readable: ReadableStream): Response => {
-    const own = this.#resHeaders;
-    return new Response(readable, { status: this.#statusCode ?? 200, headers: own === undefined ? {} : new Headers(own) });
-  };
+  stream = (readable: ReadableStream): Response =>
+    new Response(readable, { status: this.#statusCode ?? 200, headers: this.#resHeaders ?? {} });
 
   redirect = (url: string, status: RedirectStatus = 302): Response => {
     const headers = new Headers(this.#resHeaders);

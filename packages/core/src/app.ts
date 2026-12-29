@@ -540,7 +540,7 @@ export class TupikApp<
     const methods = this.#router.allowedMethods(pathnameOf(ctx.req.url));
     if (methods.length === 0) {
       if (this.#notFound !== undefined) return this.#notFound(ctx);
-      return withContextHeaders(errorResponse(this[PROBLEM_ERRORS], 404, 'NOT_FOUND', 'Route not found'), ctx);
+      return withContextHeaders(HttpError.notFound().toResponse(this[PROBLEM_ERRORS]), ctx);
     }
     const allow = allowHeader(methods);
     const response =

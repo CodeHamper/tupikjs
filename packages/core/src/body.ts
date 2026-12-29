@@ -1,10 +1,6 @@
 import { HttpError } from './errors.js';
 import type { RequestLike } from './types.js';
 
-function payloadTooLarge(): HttpError {
-  return new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
-}
-
 /** `limit` when it is a number of bytes a body can be held to; `label` names the route of a wrong one. */
 export function checkedLimit(limit: number, label = ''): number {
   if (!Number.isFinite(limit) || limit < 0) throw new RangeError(label + 'bodyLimit must be a non-negative number');
@@ -34,7 +30,7 @@ export async function readLimitedBytes(stream: ReadableStream<Uint8Array>, limit
       const { done, value } = await reader.read();
       if (done) break;
       total += value.length;
-      if (total > limit) throw payloadTooLarge();
+      if (total > limit) throw new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
       if (total > bytes.length) {
         const grown = new Uint8Array(Math.min(limit, bytes.length * 2 + value.length));
         grown.set(bytes);
@@ -121,7 +117,7 @@ export async function readJsonBody(
 
   if (declared !== null && Number(declared) > limit) {
     cancelBody(request);
-    throw payloadTooLarge();
+    throw new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
   }
 
   if (branch === undefined && request instanceof Request) {
@@ -131,14 +127,14 @@ export async function readJsonBody(
     // runtime's own reader is used: on Workers it costs half of a JavaScript stream loop. A chunked body
     // is counted chunk by chunk.
     const bytes = declared === null ? await readLimitedBytes(request.body as ReadableStream<Uint8Array>, limit) : new Uint8Array(await request.arrayBuffer());
-    if (bytes.byteLength > limit) throw payloadTooLarge();
+    if (bytes.byteLength > limit) throw new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
     replayBody(request, bytes);
     return bytes;
   }
   if (branch === undefined && readsBodyOnce(request)) {
     // Driver requests (`NodeRequest`) do the same on their own: read once, then serve later reads from the bytes.
     const bytes = await request[READ_BODY_ONCE](limit);
-    if (bytes === null) throw payloadTooLarge();
+    if (bytes === null) throw new HttpError('Payload Too Large', { status: 413, code: 'PAYLOAD_TOO_LARGE' });
     return bytes;
   }
 

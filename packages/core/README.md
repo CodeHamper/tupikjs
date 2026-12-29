@@ -197,6 +197,9 @@ const app = createApp({
 
 - Path params are percent-decoded, but `%2F`, `%5C` and `%00` stay encoded (in single params and in the wildcard),
   so `..%2F..%2Fetc` never becomes `../../etc`. `rawParam` on a `MatchState` gives the capture as received.
+- Before matching, the app decodes escapes of unreserved characters only (`A-Z a-z 0-9 - . _ ~`, RFC 3986 §6.2.2.2), so
+  `/res%75mo` reaches `/resumo` in `fetch`, `matches` and the `Allow` of 405/OPTIONS. Every other escape, `%2F` included,
+  stays encoded and never becomes a segment boundary.
 - After validation, `ctx.headers` and `ctx.query` hold the validated values merged over the raw record, so later
   middleware still reads undeclared keys (`authorization`).
 - `bodyLimit` (default 1 MiB, 413), of the app or of a route, covers JSON bodies only. A handler that reads another body (`ctx.req.text()`,

@@ -70,9 +70,8 @@ export function toResponse(
 
   if (result === undefined) {
     if (ctx === undefined) return new Response(null, { status: 204 });
-    const status = ownStatus(ctx) ?? 204;
-    const headers = ownHeaders(ctx);
-    return headers === undefined ? new Response(null, { status }) : new Response(null, { status, headers: new Headers(headers) });
+    // `Response` copies the headers, so later writes to the context's never reach it.
+    return new Response(null, { status: ownStatus(ctx) ?? 204, headers: ownHeaders(ctx) ?? {} });
   }
 
   if (typeof result === 'string') {
