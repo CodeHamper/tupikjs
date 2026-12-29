@@ -1557,7 +1557,9 @@ inherits the default of its module; without one the route does not compile and `
 `Response`, an object (JSON) or a string, or use `ctx.json`, `ctx.text`, `ctx.html`, `ctx.stream`, `ctx.redirect`,
 `ctx.status`, `ctx.header`, `ctx.setHeaders`, `ctx.cookie`, `ctx.setCookie` and `ctx.fail`. `ctx.json(data, contentType)`
 replaces `application/json; charset=utf-8` in that response, for a client that expects `application/json` alone or a
-media type such as `application/vnd.api+json`; the response is shaped as usual.
+media type such as `application/vnd.api+json`; the response is shaped as usual. After `ctx.status(204)`, `205` or `304`,
+`ctx.json`, `ctx.text`, `ctx.html` and `ctx.stream` answer that status with no body and no `content-type` of their own,
+keeping the headers set with `ctx.header` (a stream passed to `ctx.stream` is cancelled).
 
 A parameter or wildcard name has letters, digits and `_`. `__proto__` is reserved: registering a route with it throws.
 
@@ -1613,7 +1615,10 @@ is malformed, and `ctx.body` is not read yet (`undefined`): a middleware that ne
 or goes in a module, where the order does not change. The default stays off, because the order is part of the contract.
 
 `createApp({ accessFirst: true })` decides the 401 of a route that needs a principal before the body is read and the input
-is validated: an anonymous request with an invalid body gets 401, not 400, and the body is not parsed. It implies
+is validated: an anonymous request with an invalid body gets 401, not 400, and the body is not parsed. A route needs
+a principal when its access is `'authenticated'`, a policy function, or an object rule without `auth: 'optional'`
+(`check`, `owner` or both). A rule with `auth: 'optional'` stays in the default order: an anonymous request is
+allowed there, so its input is validated first and `check` decides after. It implies
 `middlewareFirst`, because `authenticate` runs after the app middleware. `check` and `owner` still run after validation,
 since they may read the validated input. `authenticate` then runs before module middleware and `preHandler` hooks: a
 session middleware that feeds it has to be registered with `app.use`, or every request to the route gets 401. The default
@@ -1696,7 +1701,13 @@ const app = createApp({
 - `bodyLimit` (default 1 MiB, 413), of the app or of a route, covers JSON bodies only. A handler that reads another body (`ctx.req.text()`,
   `arrayBuffer()`, a stream) reads it unbounded and must cap the size itself, for example with `readLimitedBytes`.
 - `ctx.redirect` accepts any absolute http(s) URL: never pass user input (`?next=`) without checking it against an
-  allowlist (open redirect).
+  allowlist (open redirect). Any other target (`//host`, `javascript:`, a backslash, CR/LF or another control
+  character) throws a `TypeError` before a `Location` header exists: in a handler that is a logged 500 with no
+  `Location`.
+- A request URL whose path still has `.` or `..` segments (a driver's `RequestLike` that skipped the URL parser, with
+  `%2E` as well) is resolved the way `Request.url` resolves it before matching, so no `.` or `..` segment reaches a
+  parameter or a wildcard. A name that only contains dots (`a..b`, `..hidden`) is kept, and so is `..%2Fx`, since
+  `%2F` stays encoded.
 - Failure responses (`HttpError`, `ctx.fail`, 500, and what an `onError` or `onRefusal` hook returns) keep the headers set
   on `ctx` (CORS, `vary`) but drop `set-cookie` and the headers that describe a body (`content-encoding`,
   `content-length`...). A hook that has to send a cookie says so: it sets `set-cookie` on its `Response`, or answers with

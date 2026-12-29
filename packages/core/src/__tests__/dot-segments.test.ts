@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../app.js';
+import { pathnameOf } from '../http.js';
+import { createModule } from '../module.js';
+import type { RequestLike } from '../types.js';
+
+const app = createApp().register(
+  createModule()
+    .get('/files/*', { access: 'public', handler: (ctx) => ({ wildcard: ctx.params['*'] }) })
+    .get('/one/:name', { access: 'public', handler: (ctx) => ({ name: ctx.params.name }) }),
+);
+
+/** A driver's request with the URL exactly as given: no WHATWG parser runs on it. */
+const like = (url: string): RequestLike => {
+  const request: RequestLike = {
+    method: 'GET',
+    url,
+    headers: new Headers(),
+    body: null,
+    text: async () => '',
+    json: async () => null,
+    clone: () => request,
+  };
+  return request;
+};
+
+const FORMS: ReadonlyArray<readonly [string, (path: string) => Request | RequestLike]> = [
+  ['a Request', (path) => new Request('http://h' + path)],
+  ['a RequestLike with an absolute URL', (path) => like('http://h' + path)],
+  ['a RequestLike with a path-only URL', (path) => like(path)],
+];
+
+async function capture(request: Request | RequestLike): Promise<{ status: number; body: unknown }> {
+  const response = await app.fetch(request);
+  return { status: response.status, body: await response.json() };
+}
+
+describe.each(FORMS)('dot segments through %s', (_name, make) => {
+  it.each([
+    // Path, wildcard capture (`undefined`: the route does not match).
+    ['/files/../etc/passwd', undefined],
+    ['/files/%2E%2E/etc/passwd', undefined],
+    ['/files/%2e%2e/etc/passwd', undefined],
+    ['/files/.%2E/etc/passwd', undefined],
+    ['/files/%2e./etc/passwd', undefined],
+    ['/files/a/%2E%2E/b', 'b'],
+    ['/files/a/%2e%2E/%2e%2e/b', undefined],
+    ['/files/a/./b', 'a/b'],
+    ['/files/a/%2E/b', 'a/b'],
+    ['/files/a/b/%2E%2E', 'a/'],
+  ])('%s never hands a `.` or `..` segment to the wildcard', async (path, expected) => {
+    const { status, body } = await capture(make(path));
+    if (expected === undefined) {
+      expect(status).toBe(404);
+      return;
+    }
+    expect(status).toBe(200);
+    expect(body).toEqual({ wildcard: expected });
+  });
+
+  it.each([
+    ['/files/a..b', 'a..b'],
+    ['/files/..hidden', '..hidden'],
+    ['/files/dir/file..ext', 'dir/file..ext'],
+    ['/files/.well-known/x', '.well-known/x'],
+    ['/files/...', '...'],
+    // An encoded separator stays encoded: one segment, never a `../` path.
+    ['/files/%2E%2E%2Fx', '..%2Fx'],
+    ['/files/..%2F..%2Fetc', '..%2F..%2Fetc'],
+    ['/files/..%5Cx', '..%5Cx'],
+  ])('%s keeps a name that only contains dots', async (path, expected) => {
+    expect(await capture(make(path))).toEqual({ status: 200, body: { wildcard: expected } });
+  });
+
+  it.each(['/one/..', '/one/%2E%2E', '/one/.%2e', '/one/x/%2E%2E'])('%s does not reach a parameter as `..`', async (path) => {
+    const { status, body } = await capture(make(path));
+    expect(body).not.toEqual({ name: '..' });
+    expect(body).not.toEqual({ name: '.' });
+    expect([200, 404]).toContain(status);
+  });
+});
+
+describe('pathnameOf', () => {
+  it.each([
+    ['http://h/a/../b', '/b'],
+    ['http://h/a/%2e%2E/b?x=/../y', '/b'],
+    ['http://h//x/../y', '//y'],
+    ['http://h/a/b/..', '/a/'],
+    ['http://h/a..b/c', '/a..b/c'],
+    ['http://h/a/.b/c', '/a/.b/c'],
+  ])('resolves the dot segments of %s as Request.url does', (url, expected) => {
+    expect(pathnameOf(url)).toBe(expected);
+    expect(pathnameOf(new Request(url).url)).toBe(expected);
+  });
+});

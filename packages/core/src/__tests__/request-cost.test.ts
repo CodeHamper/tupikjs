@@ -99,11 +99,14 @@ describe('light responses', () => {
     expect(response.headers.get('x-a')).toBe('1');
   });
 
-  it('keep the native validation of null-body statuses', () => {
-    const ctx = createContext<Deps>({ req: lightRequest(), deps: {} });
-    expect(() => ctx.status(204).json({ ok: true })).toThrow(TypeError);
-    const plain = createContext<Deps>({ req: new Request('http://localhost/'), deps: {} });
-    expect(() => plain.status(204).json({ ok: true })).toThrow(TypeError);
+  it('answer a null-body status with an empty native response, and keep the native validation of the others', () => {
+    for (const req of [lightRequest(), new Request('http://localhost/')]) {
+      const empty = createContext<Deps>({ req, deps: {} }).status(204).json({ ok: true });
+      expect(lightData(empty)).toBeUndefined();
+      expect(empty.body).toBeNull();
+      expect(() => createContext<Deps>({ req, deps: {} }).status(700).json({ ok: true })).toThrow(RangeError);
+      expect(() => createContext<Deps>({ req, deps: {} }).status(101).json({ ok: true })).toThrow(RangeError);
+    }
   });
 
   it('survive onSend hooks and HEAD requests in the app engine', async () => {

@@ -118,6 +118,25 @@ describe('createApp({ accessFirst })', () => {
     expect((await app.fetch(post('/r/owned/ana', { auth: 'Bearer ana' }))).status).toBe(400);
   });
 
+  // Every rule that needs a principal is planned as `auth: 'required'`, even without an explicit `auth`, so none of
+  // them parses or validates the body of an anonymous request before refusing it.
+  it.each([
+    ['a policy function', (ctx: { body: { n: number } }) => ctx.body.n === 1],
+    ['an object rule with check', { check: (ctx: { body: { n: number } }) => ctx.body.n === 1 }],
+    ['an object rule with owner', { owner: (): string => 'ana' }],
+    ['an object rule with check and owner', { check: (): boolean => true, owner: (): string => 'ana' }],
+  ] as const)('refuses an anonymous request to a route with %s 401, before validating the body', async (_name, access) => {
+    const validate = vi.fn(numberBody['~standard'].validate);
+    const body: StandardSchemaV1<unknown, { n: number }> = { '~standard': { ...numberBody['~standard'], validate } };
+    const module = createModule('/r').post('/x', { access, schema: { body }, handler: () => ({ ok: true }) });
+    const app = createApp({ accessFirst: true, authenticate: (ctx) => USERS[ctx.req.headers.get('authorization') ?? ''] ?? null }).register(module);
+    const response = await app.fetch(post('/r/x', { body: '{"n":' }));
+    expect(response.status).toBe(401);
+    expect(validate).not.toHaveBeenCalled();
+    expect((await app.fetch(post('/r/x', { auth: 'Bearer ana', body: '{"n":"x"}' }))).status).toBe(400);
+    expect(validate).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves an optional-auth route on the default order: anonymous invalid body is 400', async () => {
     const { app } = build({ accessFirst: true });
     expect((await app.fetch(post('/r/optional'))).status).toBe(400);
