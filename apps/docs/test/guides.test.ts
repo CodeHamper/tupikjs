@@ -130,6 +130,9 @@ describe('content guides', () => {
       '@tupik/ui-native 0.x': '2026-12-22',
       '@tupik/postgres 0.x': '2026-12-23',
       '@tupik/redis 0.x': '2026-12-24',
+      '@tupik/mobile 0.x': '2026-12-26',
+      '@tupik/mobile-updates 0.x': '2026-12-26',
+      '@tupik/ui-react 0.x': '2026-12-27',
     });
   });
 
@@ -217,6 +220,14 @@ describe('content guides', () => {
     expect(html).toContain('Uma rota com <code>lazy</code> em vez de <code>component</code> (0.18.0)');
     expect(html).toContain('Every start has exactly one end');
     expect(html).toContain('Todo início tem exatamente um fim');
+    expect(html).toContain('A failure in <code>title</code>, <code>loading</code>, a screen or a layout during the render ends its navigation with <code>error</code>');
+    expect(html).toContain('Uma falha em <code>title</code>, <code>loading</code>, uma tela ou um layout durante a renderização termina a navegação com <code>error</code>');
+    expect(html).toContain('an error thrown later, as in a passive <code>useEffect</code>, arrives after the navigation already ended as loaded');
+    expect(html).toContain('um erro lançado depois, como em um <code>useEffect</code> passivo, chega depois de a navegação já ter terminado como loaded');
+    expect(html).toContain('a layout error is shown outside all the layouts of the route');
+    expect(html).toContain('um erro de layout é mostrado fora de todos os layouts da rota');
+    expect(html).toContain('A successful <code>reset</code> moves it whenever <code>focusTitle</code> allows it');
+    expect(html).toContain('Um <code>reset</code> que funciona o leva sempre que <code>focusTitle</code> permite');
     expect(html).toContain('is not caught by any boundary');
     expect(html).toContain('não é capturado por nenhum limite');
     expect(html).toContain('A map contains the source code');

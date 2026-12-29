@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { withPreviewBar } from './template-preview-bar.js';
 
 import { ASSET_BASE } from './ui-asset-paths.js';
@@ -39,6 +40,19 @@ function read(file: string): string {
   return readFileSync(file, 'utf8');
 }
 
+/** The field mask script is new in `@tupik/ui`: until the release that exports it is published to npm, serve the workspace build. */
+const WORKSPACE_UI_DIST = new URL('../../../../packages/ui/dist/', import.meta.url);
+const PRE_RELEASE_UI_FILES: ReadonlySet<string> = new Set(['mask.min.js', 'mask.js']);
+
+function readUiFile(specifier: string, publicName: string): string {
+  try {
+    return read(require.resolve(specifier));
+  } catch (error) {
+    if (!PRE_RELEASE_UI_FILES.has(publicName)) throw error;
+    return read(fileURLToPath(new URL(publicName, WORKSPACE_UI_DIST)));
+  }
+}
+
 /** Every file under `dir`, keyed by its forward-slash relative path. */
 function walk(dir: string): Readonly<Record<string, string>> {
   const entries: Array<readonly [string, string]> = [];
@@ -66,6 +80,8 @@ const UI_FILES: readonly (readonly [string, string])[] = [
   ['@tupik/ui/js', 'ui.js'],
   ['@tupik/ui/js/data', 'data.min.js'],
   ['@tupik/ui/js/data/readable', 'data.js'],
+  ['@tupik/ui/js/mask', 'mask.min.js'],
+  ['@tupik/ui/js/mask/readable', 'mask.js'],
   ['@tupik/ui/classes', 'classes.txt'],
   ['@tupik/ui-motion', 'motion.css'],
   ['@tupik/ui-motion/js', 'motion.js'],
@@ -86,7 +102,7 @@ export const ASSET_BODIES: Readonly<Record<string, AssetBody>> = Object.fromEntr
   ['tokens.css', { body: read(require.resolve('@tupik/ui/tokens')), type: contentType('tokens.css') }],
   ...UI_FILES.map(([specifier, publicName]) => [
     publicName,
-    { body: read(require.resolve(specifier)), type: contentType(publicName) },
+    { body: readUiFile(specifier, publicName), type: contentType(publicName) },
   ]),
 ]);
 

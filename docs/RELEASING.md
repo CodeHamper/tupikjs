@@ -26,9 +26,9 @@ Published (all `license: MIT`, `publishConfig.access: public`, `files: ["dist"]`
 | `@tupik/postgres` | PostgreSQL stores for the middlewares; its own version line, outside both groups; no dependencies, and the types it takes from `@tupik/middleware` are copied into its declarations; first published by hand at 0.1.0 on 2026-12-23, released by CI since |
 | `@tupik/redis` | Redis stores for the middlewares; its own version line, outside both groups; no dependencies, like `@tupik/postgres`. First published by hand at 0.1.0 on 2026-12-24 (UTC), released by CI since |
 | `@tupik/mobile` | session, streams, links and update hook for React Native; its own version line, outside both groups; depends on `@tupik/client`; first published by hand at 0.1.0 on 2026-12-26, released by CI since 0.2.0. The mobile template of `create-tupik` installs it |
-| `@tupik/mobile-updates` | update server and publishing CLI (`tupik-updates` bin); its own version line, outside both groups; depends on `@tupik/core`, `@tupik/schema` and `@tupik/mobile`. First published by hand at 0.1.0 on 2026-12-26. The next versions come from CI, which needs its trusted publisher (see "One-time setup"). It uses the manifest format of `@tupik/mobile` |
+| `@tupik/mobile-updates` | update server and publishing CLI (`tupik-updates` bin); its own version line, outside both groups; depends on `@tupik/core`, `@tupik/schema` and `@tupik/mobile`. First published by hand at 0.1.0 on 2026-12-26, released by CI since 0.1.1. It uses the manifest format of `@tupik/mobile` |
 | `@tupik/ui-native` | React Native theme and components; its own version line, outside both groups; `react` and `react-native` are peer dependencies, `react-native-svg` an optional one (only for `./icons`); first published by hand at 0.1.0 on 2026-12-22, released by CI since |
-| `@tupik/ui-react` | React components and hooks over `@tupik/ui`; its own version line, outside both groups; depends on `@tupik/ui`; `react` is a peer dependency and `react-dom` an optional one. Not on npm yet: the first version is published by hand (see "A new package"), before the version pull request that releases it is merged |
+| `@tupik/ui-react` | React components and hooks over `@tupik/ui`; its own version line, outside both groups; depends on `@tupik/ui`; `react` is a peer dependency and `react-dom` an optional one. First published by hand at 0.1.0 on 2026-12-27, released by CI since 0.1.1 |
 
 Never published: the examples, `@tupik/docs` (site) and `benchmarks` (the last two `private` and in `.changeset/config.json#ignore`).
 
@@ -102,6 +102,9 @@ in UTC, the first version was published on npm.
 | `@tupik/ui-native` 0.x | 2026-12-22 | no end date set | the latest 0.x minor |
 | `@tupik/postgres` 0.x | 2026-12-23 | no end date set | the latest 0.x minor |
 | `@tupik/redis` 0.x | 2026-12-24 | no end date set | the latest 0.x minor |
+| `@tupik/mobile` 0.x | 2026-12-26 | no end date set | the latest 0.x minor |
+| `@tupik/mobile-updates` 0.x | 2026-12-26 | no end date set | the latest 0.x minor |
+| `@tupik/ui-react` 0.x | 2026-12-27 | no end date set | the latest 0.x minor |
 
 There is no LTS line. Before releasing a 2.0.0, the maintainer decides how long 1.x still gets fixes and writes the date
 here, on the support page and in `SECURITY.md`.

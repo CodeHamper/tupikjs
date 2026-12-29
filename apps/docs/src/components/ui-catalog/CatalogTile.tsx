@@ -13,6 +13,7 @@ export function CatalogTile({ entry }: CatalogTileProps) {
   const anchor = catalogAnchor(entry);
   const doc = catalogDocHref(entry);
   const script = catalogScript(entry);
+  const file = script === 'ui.js' ? script : `${script.split('/').pop() ?? script}.js`;
   const stage = `ui-cat-stage${entry.layout === 'block' ? ' ui-cat-stage-block' : ''}`;
   return (
     <article
@@ -44,7 +45,7 @@ export function CatalogTile({ entry }: CatalogTileProps) {
               aria-label={`Behavior needs ${script}`}
               role="img"
             >
-              {script === 'ui.js' ? script : 'data.js'}
+              {file}
             </span>
           )}
         </div>

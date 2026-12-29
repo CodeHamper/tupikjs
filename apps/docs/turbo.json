@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "dependsOn": ["^build", "@tupik/ui#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/build-llms.mjs",
@@ -10,7 +11,8 @@
         "$TURBO_ROOT$/SECURITY.md",
         "$TURBO_ROOT$/CONTRIBUTING.md",
         "$TURBO_ROOT$/skills/tupik/**",
-        "$TURBO_ROOT$/packages/*/README.md"
+        "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/ui/src/mask.js"
       ]
     }
   }

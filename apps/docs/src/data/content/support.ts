@@ -122,6 +122,24 @@ const windows = section(
       l('No end date set', 'Sem data de fim definida'),
       l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
     ],
+    [
+      '<code>@tupik/mobile</code> 0.x',
+      '2026-12-26',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      '<code>@tupik/mobile-updates</code> 0.x',
+      '2026-12-26',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
+    [
+      '<code>@tupik/ui-react</code> 0.x',
+      '2026-12-27',
+      l('No end date set', 'Sem data de fim definida'),
+      l('The latest 0.x minor.', 'O minor 0.x mais recente.'),
+    ],
   ]),
   note(
     'There is no LTS line: no older minor gets fixes on its own. How long 1.x gets fixes after a 2.0.0 is not decided; this table gets the date when it is.',

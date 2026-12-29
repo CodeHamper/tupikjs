@@ -921,8 +921,11 @@ export const App = () => <Router routes={routes} loading={Loading} error={Failed
 - The loader is called once per pattern in each Router: `/reports/1` and `/reports/2` share the screen, and a route that is
   loaded renders at once, without `loading`.
 - If the person goes somewhere else before the screen arrives, only the last navigation decides what is shown. What loads
-  too late is kept for the next visit.
-- The focus and the scroll wait for the screen. Give the `loading` component a `role="status"`, so it is announced.
+  too late is kept for the next visit, without taking the focus.
+- The focus and the scroll wait for the screen, so returning from a route that was still loading puts the focus on the
+  title of the screen shown again. The `loading` fallback never takes the focus. Give it a `role="status"`, so it is
+  announced. If the `loading` fallback throws, `error` is shown and the navigation ends with `error`; when the screen
+  arrives, it replaces the fallback inside the same layouts.
 - A route has `component` or `lazy`: with both, or neither, the Router throws a `TypeError`.
 
 A loader that fails, or resolves to something that is not a component, shows [`error`](#errors). The failure is not
@@ -948,9 +951,11 @@ navigation loads the screen again and reports what happens then. Only the script
 ### Errors
 
 When a screen throws while it renders, or its `lazy` fails, `error` is shown in its place, inside the layouts, which stay
-mounted. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
-thrown, and `reset`, which renders the screen again from its first state or calls the loader again. Any navigation
-clears the error.
+mounted. The same goes for an error of the `loading` fallback or of the `title` of a route: `error` is shown inside the
+layouts. When a layout throws, `error` is shown outside the layouts of the route: all of them unmount, including healthy
+outer ones, and mount again on `reset` or the next navigation. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
+thrown, and `reset`, which renders the screen again from its first state, calls the loader again, recomputes the title or
+retries the layout. Any navigation clears the error.
 
 `onError` of the Router is the hook for a collector. It is called once per error, with `pattern` (`undefined` for
 `notFound`) and `phase`, `'load'` or `'render'`:
@@ -963,14 +968,16 @@ clears the error.
 />
 ```
 
-| `error` | `onError` | An error of the screen |
+| `error` | `onError` | An error of a screen, its `loading`, its `title` or a layout |
 | --- | --- | --- |
-| yes | any | shows `error`. |
-| no | yes | is reported, and nothing is rendered in the place of the screen. |
-| no | no | goes to the boundary above the Router or, without one, is thrown and takes the application down. |
+| yes | any | shows `error`, inside the layouts or outside the failed layouts. |
+| no | yes | is reported, and nothing is rendered in the place of the screen or layout. |
+| no | no | goes to the boundary above the Router or, without one, is thrown and takes the application down. The navigation ends with `error` before the error leaves. |
 
-`ErrorBoundary` is the same thing for any part of a tree, in the Router or not. An error of a **layout** is not caught by
-`error`: put a boundary around the Router for it.
+`ErrorBoundary` is the same thing for any part of a tree, in the Router or not. Put one around the Router for the errors
+the Router does not take: when neither `error` nor `onError` is set, an error of a screen, a `title`, a `loading` fallback
+or a layout goes there. A boundary inside the Router catches its own errors first. A retry that succeeds puts the focus
+on the title of the screen when `focusTitle` allows it.
 
 ```tsx
 import { ErrorBoundary, Router, type ErrorFallbackProps } from '@tupik/pages/router';
@@ -1006,8 +1013,11 @@ The Router dispatches two events on `window`. Every start is followed by exactly
 | `tk:navigation-end` | The screen is on the page (`loaded`), it failed to load or to render (`error`), or another navigation or the unmount of the Router came first (`cancelled`). | `from`, `to`, `pathname`, `pattern`, `status` |
 
 `from` and `to` are whole addresses (`/app/reports?page=2#top`). There is no event for the **first render**, a move to a
-fragment, a prefetch or a `reset`. The end of a cancelled navigation comes before the start of the one that replaced it, so
-a bar needs no counter:
+fragment, a prefetch or a `reset`. An error of a `title`, a `loading` fallback, a screen or a layout during the render of
+a navigation ends it with `error`, even when neither `error` nor `onError` takes it: the end comes before the error
+leaves for a boundary above the Router or is thrown. An error thrown later, as in a passive `useEffect` after the screen
+is on the page, arrives after the navigation has already ended with `loaded` and is reported without a second end. The
+end of a cancelled navigation comes before the start of the one that replaced it, so a bar needs no counter:
 
 ```tsx
 import { useEffect, useState } from 'preact/hooks';
@@ -1057,11 +1067,14 @@ navigate('/reader?page=2', { replace: true, scroll: false });
 ### Title, focus and scroll
 
 - `title` sets `document.title` at mount and on every navigation. On a route without one, and when the Router is
-  unmounted, the title from before comes back.
+  unmounted, the title from before comes back. A `title` that throws is treated as an error of the render.
 - When the path changes, the focus moves to the first `h1` or `[data-route-title]` inside the Router, so a screen reader
   announces the new screen and the keyboard continues from there. It does not move on the first render, nor when
-  only the query or the fragment changes. `titleSelector` picks another element. `focusTitle={false}` turns it off, and
-  `navigate(to, { focus })` decides for one navigation. Without it, announce the new screen some other way.
+  only the query or the fragment changes. Returning from a lazy route that was still loading moves the focus to the
+  title when the path changed. A `reset` that brings the screen back puts the focus on the title whenever `focusTitle`
+  allows it and that navigation did not pass `focus: false`, including at mount and on a query-only change. The
+  `loading` fallback never takes the focus. `titleSelector` picks another element. `focusTitle={false}` turns it off,
+  and `navigate(to, { focus })` decides for one navigation. Without it, announce the new screen some other way.
 - The title gets `tabindex="-1"` when it has none. Browsers may outline it: style `h1:focus-visible` rather than removing
   the outline of every element.
 - A push or replace scrolls to the element of the fragment, or to the top; `{ scroll: false }` keeps the position. On

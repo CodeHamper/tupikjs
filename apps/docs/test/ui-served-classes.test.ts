@@ -12,7 +12,7 @@ import assetPage from '../src/pages/ui/assets/[...file].js';
  * that goes missing for any other reason fails the test, and so does an entry that is already served. When the site
  * moves to the release that has them, empty it in the same change. Do not deploy the site while it has entries.
  */
-const AWAITING_RELEASE: readonly string[] = ['combobox', 'period-nav', 'tab-bar'];
+const AWAITING_RELEASE: readonly string[] = ['combobox', 'tab-bar'];
 /** The part of a component already published that is waiting; the rest of it is served. */
 const AWAITING_CLASSES: Readonly<Record<string, readonly string[]>> = { combobox: ['combobox'] };
 

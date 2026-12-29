@@ -10,19 +10,184 @@ Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
 | --- | --- | --- | --- |
-| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.22.2 | `packages/<name>/CHANGELOG.md` |
-| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.7.2 | `packages/ui*/CHANGELOG.md` |
-| Pages, 0.x | `@tupik/pages` | 0.12.1 | `packages/pages/CHANGELOG.md` |
+| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.24.4 | `packages/<name>/CHANGELOG.md` |
+| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.10.0 | `packages/ui*/CHANGELOG.md` |
+| Pages, 0.x | `@tupik/pages` | 0.18.1 | `packages/pages/CHANGELOG.md` |
 | UI Native, 0.x | `@tupik/ui-native` | 0.2.2 | `packages/ui-native/CHANGELOG.md` |
-| UI React, 0.x | `@tupik/ui-react` | not released yet | `packages/ui-react/CHANGELOG.md` |
-| Postgres, 0.x | `@tupik/postgres` | 0.3.0 | `packages/postgres/CHANGELOG.md` |
-| Redis, 0.x | `@tupik/redis` | 0.2.0 | `packages/redis/CHANGELOG.md` |
-| Mobile, 0.x | `@tupik/mobile` | 0.2.1 | `packages/mobile/CHANGELOG.md` |
-| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.1 | `packages/mobile-updates/CHANGELOG.md` |
+| UI React, 0.x | `@tupik/ui-react` | 0.1.2 | `packages/ui-react/CHANGELOG.md` |
+| Postgres, 0.x | `@tupik/postgres` | 0.3.1 | `packages/postgres/CHANGELOG.md` |
+| Redis, 0.x | `@tupik/redis` | 0.2.1 | `packages/redis/CHANGELOG.md` |
+| Mobile, 0.x | `@tupik/mobile` | 0.2.2 | `packages/mobile/CHANGELOG.md` |
+| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.2 | `packages/mobile-updates/CHANGELOG.md` |
 
-The sections below list the release trains of the core line. A train is the set of versions bumped by one
-"Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
-train has no change in it; packages that only had a dependency bump are not listed.
+The sections below list the release trains of the core line, newest first. A train is the set of versions bumped by
+one "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
+train has no change in it; packages that only had a dependency bump are not listed. The 0.x lines release on their
+own schedules; see "Other version lines (0.x)" at the end for where their contents and dates live.
+
+## 1.24.4 (2026-12-28)
+
+- `create-tupik`: the published package now ships the dependency ranges of the current Pages starter (`@tupik/pages`
+  `^0.18.1`, `@tupik/ui` and its helpers `^0.10.0`).
+
+## 1.24.3 (2026-12-28)
+
+- `create-tupik`: migration guides for `--from hugo` and `--from jekyll`: redirects for an address whose last segment
+  has a dot also list the form without the final slash, and a Hugo taxonomy term with a dot (`/tags/node.js/`) moves to
+  `/tags/node-js/`.
+
+## 1.24.2 (2026-12-28)
+
+- `create-tupik`: migration guides for `--from hugo` and `--from jekyll`: only the dots of the last segment become `-`
+  (`release-1.2.md` and `release-1.2/index.md` become `release-1-2`, `v1.2/install.md` stays `v1.2/install`), the page
+  of a section in a folder with a dot (`v1.2/_index.md`) is written as `v1-2` with a redirect from its old address, and
+  the Jekyll redirect for `/page2/` matches `trailingSlash: 'always'`.
+
+## 1.24.1 (2026-12-28)
+
+- `create-tupik`: migration fixes for Hugo (translations out of the default collection, language stripped from slugs,
+  `.html` addresses left out of the sitemap, `hugo list all` including future and expired pages), Jekyll (posts with
+  several categories and `/page2/`), dot segments in file names (slug and redirect) and a second `--from`, which is now
+  refused.
+- `@tupik/password`: the documentation notes that adding or replacing a pepper ends sessions carrying a
+  `passwordFingerprint`; the sign-in example updates `user.passwordHash` and passes the same `profile` to `needsRehash`
+  and `hashPassword`.
+
+## 1.24.0 (2026-12-27)
+
+- `create-tupik`: `--from` accepts `hugo`, `jekyll` and `next` next to `astro`. Each writes the Pages starter and its
+  own `MIGRATION.md` with mapping tables and `TODO(migration)` items; the CLI does not read the old project or convert
+  files.
+- `@tupik/password`: the README explains how to add a pepper to existing hashes; `needsRehash` does not detect a hash
+  made without one.
+
+## 1.23.1 (2026-12-27)
+
+- `create-tupik`: all four Pages starters save the colour theme under `tupik-theme` (the key `@tupik/ui` uses), accept
+  `light`, `dark` and `auto`, and follow the system preference when nothing is saved.
+- `@tupik/middleware`: an IPv6 address with a dotted IPv4 part before its end (`38.6.71.0::`) is no longer read as an
+  address: `isBlockedIpAddress` blocks it, `ipAllow` refuses it and `clientIp` treats it as unknown.
+- `@tupik/password`: `hashPassword`, `verifyPassword` and `shortHash(value, { secret: undefined })` throw `TypeError`
+  when `secret` is present but empty or invalid, instead of silently dropping the pepper or secret.
+
+## 1.23.0 (2026-12-27)
+
+- `@tupik/middleware`: outbound URL checks (`assertPublicHttpsUrl`, `isPublicHttpsUrl`, `isBlockedIpAddress`), per-use
+  HMAC key derivation with `keyContext` in `signJwt`, `verifyJwt`, `jwt` and `csrf` (HKDF-SHA-256, off by default), and
+  `deriveHmacKey`.
+- `@tupik/password`: `passwordFingerprint(phc)` to end sessions when a password changes, and `shortHash` for short
+  keyed hashes of IPs, e-mail addresses and slugs.
+
+## 1.22.3 (2026-12-27)
+
+- `@tupik/testing`: store contracts tolerate slow machines when `elapse` waits for real: TTL cases keep more slack,
+  cases that do not inspect expiry use a long TTL, and the longest case waits `3 * ttlMs` (give tests a timeout above
+  that).
+
+## 1.22.2 (2026-12-27)
+
+- `create-tupik`: the `--template mobile` README explains a lost session refresh response and what to weigh before
+  accepting the replaced token for longer.
+
+## 1.22.1 (2026-12-26)
+
+- `create-tupik`: the release checklist of `--template mobile` covers publishing over-the-air updates from the project
+  workflow with `@tupik/mobile-updates` and the transport of `@tupik/mobile`.
+
+## 1.22.0 (2026-12-26)
+
+- `create-tupik`: `--template mobile` creates an Expo app with an example Tupik API, typed calls, a session in secure
+  storage, reconnecting live events, deep links into the app, a GitHub Actions workflow that builds signed apps and a
+  release checklist. The project uses npm.
+
+## 1.21.0 (2026-12-24)
+
+- `@tupik/core`: `createApp({ accessFirst: true })` answers 401 before reading or validating the body of a route that
+  needs a principal; an anonymous request with an invalid body gets 401 instead of 400. `check` and `owner` still run
+  after validation; the default is unchanged.
+
+## 1.20.0 (2026-12-24)
+
+- `@tupik/core`: `ctx.json(data, contentType)` sends the given content type; `createApp({ onRefusal })` answers
+  validation (400) and access (401, 403, 404) refusals with a custom format; a route can set its own `bodyLimit`, higher
+  or lower than the app limit (the server limit must cover it).
+
+## 1.19.0 (2026-12-24)
+
+- `@tupik/middleware`: `session.destroy()` also ends a session rotated meanwhile (records carry a `lineage` and stores
+  can implement `destroy(key, record)`); `idempotency` replays drop the `ratelimit` headers of the first response.
+- `@tupik/testing`: `sessionStoreContract` covers the optional `destroy(key, record)`.
+
+## 1.18.1 (2026-12-24)
+
+- `@tupik/client`: `timeout` and `signal` of the client, and `signal` of `connectSse`, always end the call; a garbage
+  collection while waiting could previously drop the abort or timeout.
+
+## 1.18.0 (2026-12-24)
+
+- `@tupik/core`: registering a route refuses `__proto__` as a parameter or wildcard name.
+- `@tupik/middleware`: `clientIp()` and `rateLimit({ trust })` return only an IP address (ports and IPv6 zones
+  dropped, IPv4-mapped addresses normalized); a non-address gives no IP and `rateLimit` follows `onMissingKey`, so with
+  the default such a request is no longer counted.
+- `@tupik/node`: `serve` gains `return503OnClosing`, `connectionTimeout` and `keepAliveTimeout` (plus
+  `maxRequestsPerSocket`), all off by default.
+
+## 1.17.0 (2026-12-23)
+
+- `@tupik/middleware`: `onceInBatch(db, ...)` commits a D1 batch once per idempotency key; `session.rotate()` is one
+  atomic step in the memory and D1 stores, with an optional `SessionStore.rotate(key, newKey)`.
+- `@tupik/testing`: `sessionStoreContract` covers the optional `rotate(key, newKey)`.
+
+## 1.16.0 (2026-12-23)
+
+- `@tupik/core`, `@tupik/node`, `@tupik/uws`: JSON request bodies are read straight into one buffer and request streams
+  and headers are created on demand; `NodeRequest` accepts a `BodySource`.
+- `@tupik/middleware`: compact `D1TtlStore` schema and batched purge; retries and error reporting for store failures
+  in `idempotency` and `webhookSignature`; `session.extend()` atomic renewal.
+- `@tupik/testing`: `sessionStoreContract` and `rateLimitStoreContract`, and new `ttlStoreContract` cases.
+- `@tupik/infra`: the `Storage` documentation states that only the in-memory implementation exists.
+
+## 1.15.0 (2026-12-23)
+
+- `@tupik/core`: a path-only request target routes by its path and a leading `//` is no longer read as an authority;
+  request bodies keep memory near their size; a refused route pattern leaves no partial segments in the router.
+- `create-tupik`: `--force` refuses to write through a symbolic link inside the chosen folder.
+- `@tupik/mcp`: MCP `2026-07-28` (stateless, older clients still served), `server/discover`, request header checks,
+  the `cache` option and trace context in `_meta`.
+- `@tupik/middleware`: signatures are accepted only in canonical spelling; `timeout` cancels a response body that
+  arrives after its deadline.
+- `@tupik/node`: a `HEAD` response does not read its body and cancels a streamed body; request bodies grow one buffer.
+- `@tupik/openapi`: `tupik contract check` reports `type-changed`; `generateOpenApiDocument` can write OpenAPI 3.2
+  with `openapiVersion: '3.2.0'` and describes event streams with `eventStream`.
+
+## 1.14.0 (2026-12-23)
+
+- `@tupik/core` and `@tupik/schema`: the documentation states where response shaping applies (objects a handler returns
+  and `ctx.json`; other responses are sent as they are, `secret` fields included).
+- `create-tupik`: new projects run `tupik contract check --fail-on-weakening` in their `contract` and `check` scripts;
+  the generated guidance says not to weaken a rule to pass a check.
+- `@tupik/lint`: `tupik/no-raw-row-response` also warns about a row in hand-built responses.
+- `@tupik/node` and `@tupik/uws`: a request whose sender disconnects mid-upload answers 499
+  `CLIENT_DISCONNECTED` instead of a logged 500 error.
+- `@tupik/openapi`: `tupik contract check` reports protections that got weaker than the baseline, with
+  `--fail-on-weakening` and `WEAKENED` lines; new exports `detectWeakenings`, `formatWeakenings`, `hasWeakenings`; the
+  snapshot records `unshaped`, `rateLimited` and `fields`; `tupik audit` and `tupik scan` gain `security-weakened`.
+
+## 1.13.0 (2026-12-23)
+
+- `@tupik/client`: `error.code` on a typed call includes the engine problem codes (such as `VALIDATION_ERROR`), with the
+  new `EngineProblemCode` type.
+- `create-tupik`: a literal `--` is ignored, so pnpm and bun flag forwarding works.
+- `@tupik/middleware`: `idempotency({ pendingTtlMs })`, optional `TtlStore.setIf` and `deleteIf`, and attempt ids so a
+  late attempt cannot finish another entry.
+- `@tupik/node` and `@tupik/uws`: a body above `bodyLimit` answers 413 without a logged stack trace or `onError`
+  call; `PayloadTooLargeError` is an `HttpError` with `PAYLOAD_TOO_LARGE`.
+- `@tupik/openapi`: contract snapshots record declared route error codes and report `error-removed`,
+  `error-status-changed` and `error-added`.
+- `@tupik/testing`: `fuzz` and `tupik fuzz` shrink a failing input (`minimal`, `replay`, `reproducible`), plus
+  `createTestClock()`, `injectFaults()` and `setIf`/`deleteIf` cases in `ttlStoreContract`.
+- `@tupik/core`, `@tupik/middleware`, `@tupik/node`, `@tupik/uws`, `@tupik/testing`, `@tupik/schema` and
+  `@tupik/lint`: README examples checked against the code and updated (no runtime change).
 
 ## 1.12.1 (2026-12-22)
 
@@ -252,3 +417,19 @@ pnpm add @tupik/core @tupik/node
   `serve({ workers })` with `SO_REUSEPORT` on Linux.
 - `@tupik/bun`: routes registered with `Bun.serve({ routes })`.
 - `@tupik/schema`: `fromAjv`, `fromTypeBox` and `fromTypia` adapters for precompiled synchronous validators.
+
+## Other version lines (0.x)
+
+The 0.x lines move on their own release trains. The contents of each version are in the package changelogs
+(`packages/*/CHANGELOG.md`); the release dates are in the GitHub releases and Git tags:
+
+- `@tupik/pages` (0.18.1): `packages/pages/CHANGELOG.md`
+- Tupik UI (`@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks`, lockstep at
+  0.10.0): `packages/ui/CHANGELOG.md`, `packages/ui-motion/CHANGELOG.md`, `packages/ui-charts/CHANGELOG.md`,
+  `packages/ui-icons/CHANGELOG.md`, `packages/ui-blocks/CHANGELOG.md`
+- `@tupik/ui-native` (0.2.2): `packages/ui-native/CHANGELOG.md`
+- `@tupik/ui-react` (0.1.2): `packages/ui-react/CHANGELOG.md`
+- `@tupik/postgres` (0.3.1): `packages/postgres/CHANGELOG.md`
+- `@tupik/redis` (0.2.1): `packages/redis/CHANGELOG.md`
+- `@tupik/mobile` (0.2.2): `packages/mobile/CHANGELOG.md`
+- `@tupik/mobile-updates` (0.1.2): `packages/mobile-updates/CHANGELOG.md`

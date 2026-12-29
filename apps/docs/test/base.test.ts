@@ -73,6 +73,14 @@ describe('base shell', () => {
     }
   });
 
+  it('loads the field mask script on the pages of /ui/, and only there', async () => {
+    const script = '<script src="/ui/assets/mask.min.js" defer';
+    expect(await (await get('/ui/')).text()).toContain(script);
+    for (const path of ['/', '/framework/', '/pages/', '/docs/security/']) {
+      expect(await (await get(path)).text(), path).not.toContain('/ui/assets/mask.min.js');
+    }
+  });
+
   it('loads the UI stylesheet set on UI layout pages', async () => {
     for (const path of ['/', '/framework/']) {
       const html = await (await get(path)).text();

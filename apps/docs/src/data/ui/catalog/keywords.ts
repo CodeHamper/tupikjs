@@ -13,6 +13,7 @@ export const catalogKeywords: Readonly<Record<string, string>> = {
   'input-sizes': 'textbox text field campo de texto textarea',
   'input-states': 'textbox error disabled validation erro validacao campo de texto',
   'field-count': 'character counter limit textarea contador caracteres limite',
+  'field-mask': 'cpf cnpj cep phone telefone celular money dinheiro moeda mask mascara formatar format input',
   'field-basic': 'form label hint error textarea select dropdown formulario rotulo dica erro lista suspensa',
   'input-icon': 'textbox prefix campo de texto',
   'input-group': 'addon prefix suffix prefixo sufixo',

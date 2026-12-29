@@ -16,15 +16,15 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@tupik/core": "^1.24.3",
-    "@tupik/node": "^1.24.3",
-    "@tupik/pages": "^0.18.0",
-    "@tupik/schema": "^1.24.3",
-    "@tupik/ui": "^0.10.0",
-    "@tupik/ui-blocks": "^0.10.0",
-    "@tupik/ui-charts": "^0.10.0",
-    "@tupik/ui-icons": "^0.10.0",
-    "@tupik/ui-motion": "^0.10.0",
+    "@tupik/core": "^1.24.4",
+    "@tupik/node": "^1.24.4",
+    "@tupik/pages": "^0.18.1",
+    "@tupik/schema": "^1.24.4",
+    "@tupik/ui": "^0.11.0",
+    "@tupik/ui-blocks": "^0.11.0",
+    "@tupik/ui-charts": "^0.11.0",
+    "@tupik/ui-icons": "^0.11.0",
+    "@tupik/ui-motion": "^0.11.0",
     "preact": "^10.27.0"
   },
   "devDependencies": {

@@ -171,6 +171,22 @@ describe('catalog data', () => {
 describe('catalog examples for danger text actions, chip states and period navigation', () => {
   const entry = (id: string): UiCatalogEntry | undefined => catalogEntries.find((candidate) => candidate.id === id);
 
+  it('shows the masked fields with the mask script badge in both languages', () => {
+    const masked = entry('field-mask');
+    expect(masked?.script).toBe('@tupik/ui/js/mask');
+    for (const lang of LANGS) {
+      const html = masked?.html(lang) ?? '';
+      expect(html).toContain('data-mask="cpf"');
+      expect(html).toContain('data-mask="phone"');
+      expect(html).toContain('data-mask="money"');
+      expect(html).toContain('class="input-addon">R$</span>');
+      expect(html).toContain('inputmode="numeric"');
+      expect(html).toContain('maxlength="20"');
+    }
+    expect(masked?.html('en')).toContain('formatted text');
+    expect(masked?.html('pt')).toContain('texto formatado');
+  });
+
   it('shows the danger text action in both languages', () => {
     const button = entry('button');
     expect(button?.html('en')).toContain('class="btn btn-link btn-danger"');
@@ -413,7 +429,7 @@ describe('/ui/components/', () => {
     const html = await (await get(UI_CATALOG_PATH)).text();
     const structures: Readonly<Record<string, readonly string[]>> = {
       actions: ['class="btn btn-primary"', 'class="btn-group"', 'data-copy-text=', 'class="close"'],
-      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days='],
+      forms: ['class="field"', 'class="input"', 'aria-invalid="true"', 'data-otp', 'data-tag-input', 'data-dropzone', 'role="combobox"', 'data-combobox-filter', 'data-date-field', 'data-disabled-days=', 'data-mask="cpf"', 'data-mask="money"'],
       data: ['class="card', 'class="table', 'data-sort', 'class="skeleton', 'class="diff"', 'data-diff="add"', 'class="code-block', 'data-carousel', 'data-carousel-step="1"'],
       feedback: ['class="alert alert-', 'data-status="success"', 'class="toast', 'data-tooltip=', '<dialog', 'data-open=', 'class="dropdown', 'class="modal sheet"', 'class="modal drawer drawer-start"', 'data-command', 'class="loading loading-overlay"', 'class="loading-bar loading-bar-local"'],
       navigation: ['role="tablist"', 'role="tabpanel"', 'class="breadcrumb"', 'class="pagination"', 'class="period-nav"', 'class="tab-bar"', 'class="steps', 'data-menu-button', 'data-tree', 'data-expanded="false"'],
@@ -437,6 +453,7 @@ describe('/ui/components/', () => {
     expect(html).toContain('data-theme-toggle');
     expect(html.match(/data-brand-set="/g)?.length).toBe(6);
     expect(html).toContain('data-catalog-filter');
+    expect(html).toContain('>mask.js</span>');
     expect(html).toContain('Filter components');
     expect(html).toContain('Filtrar componentes');
     expect(html).toContain('href="/ui/docs/getting-started/"');
