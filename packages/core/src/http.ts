@@ -3,8 +3,14 @@ import type { HTTPMethod } from './types.js';
 /**
  * `pathname` of an already-serialized absolute URL (`Request.url` is always
  * normalized by the URL parser), without allocating a `URL` per request.
+ * Escapes of unreserved characters are decoded (RFC 3986 §6.2.2.2: `/res%75mo`
+ * is `/resumo`), so the router, `matches` and `Allow` see one path; `%2F`, `%25`,
+ * `%20` and UTF-8 stay encoded, so no escape becomes a separator.
  */
 export function pathnameOf(url: string): string {
+  // Unreserved escapes never decode to `/`, `?` or `#`, so the URL keeps its structure. None within two characters
+  // after a `%` (malformed only): a decoded hex digit there would form a new escape (`%7%35` must not become `%75`).
+  if (url.includes('%')) url = url.replace(/(?<!%.?)%(2[de]|3\d|[46][1-9a-f]|[57][\da]|5f|7e)/gi, decodeURIComponent);
   // A path-only URL (Bun passes one when the Host header is missing) has no authority: `//x` is a path.
   if (url[0] === '/') return new URL('.' + url, 'http://route').pathname;
   const scheme = url.indexOf('://');
