@@ -49,11 +49,25 @@ describe('page failure log', () => {
   it('logs the error name and message, not the error object', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await createApp().register(createPages({ pages: { '/pages/boom.tsx': failing } })).fetch(new Request('http://localhost/boom'));
+    expect(log).toHaveBeenCalledWith('[tupik] %s %s failed: %s', 'GET', '/boom', 'Error: db down');
     const logged = log.mock.calls.flat();
     expect(logged.every((value) => typeof value === 'string')).toBe(true);
     expect(logged.join(' ')).toContain('Error: db down');
     expect(logged.join(' ')).not.toContain('secret-token');
     expect(logged.join(' ')).not.toContain('hardening.test');
+  });
+
+  it('logs a pathname with printf specifiers as data, not as a format string', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const path = '/x/%d/%c/%s/%o/%%';
+    const app = createApp().register(createPages({ pages: { '/pages/x/%d/%c/%s/%o/%%.tsx': failing } }));
+    const response = await app.fetch(new Request('http://localhost' + path));
+    expect(response.status).toBe(500);
+    expect(log).toHaveBeenCalledTimes(1);
+    const call = log.mock.calls[0];
+    expect(call?.[0]).toBe('[tupik] %s %s failed: %s');
+    expect((call?.[0] as string).match(/%/g) ?? []).toEqual(['%', '%', '%']);
+    expect(call?.slice(1)).toEqual(['GET', path, 'Error: db down']);
   });
 
   it('keeps the stack in dev', async () => {

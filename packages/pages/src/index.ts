@@ -375,7 +375,7 @@ export function createPages(options: PagesOptions): PagesModule {
     }
     // A module hook turns off the engine's own log, so log here as it would.
     // Name and message only: the error object can carry request data or secrets. The stack is kept in dev.
-    console.error(`[tupik] ${ctx.req.method} ${new URL(ctx.req.url).pathname} failed: ${describeError(error, settings.dev)}`);
+    console.error('[tupik] %s %s failed: %s', ctx.req.method, new URL(ctx.req.url).pathname, describeError(error, settings.dev));
     if (serverErrorPage === undefined || !html) return undefined;
     return serverErrorPage.render(ctx as unknown as PageContext, 500);
   });
