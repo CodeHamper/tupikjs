@@ -16,6 +16,5 @@ export const statusIcons = [
   { name: 'check-check', category: 'status', tags: ['done', 'double', 'complete'], path: '<path d="m2 12 5 5 10-10M11 17l2 2 8-8"/>' },
   { name: 'ban', category: 'status', tags: ['block', 'forbidden', 'stop'], path: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>' },
   { name: 'clock-alert', category: 'status', tags: ['time', 'warning', 'late'], path: '<circle cx="11" cy="12" r="8"/><path d="M11 8v4l2.5 1.5"/><path d="m18 2 3 5h-6l3-5Z"/>' },
-  { name: 'help', category: 'status', tags: ['question', 'support', 'faq'], path: '<path d="M8.5 8.5a3.5 3.5 0 1 1 5.5 2.8c-1.2.8-2 1.5-2 2.7M12 19h.01"/>' },
   { name: 'lightbulb', category: 'status', tags: ['idea', 'tip', 'hint'], path: '<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.6-1 1.3-1 2H9c0-.7-.3-1.4-1-2Z"/>' },
 ];

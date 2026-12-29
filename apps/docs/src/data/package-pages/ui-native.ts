@@ -236,8 +236,8 @@ export const uiNative: PackageLanding = {
         icon: 'image',
         title: l('Icons, if you want them', 'Ícones, se você quiser'),
         text: l(
-          'The 297 icons of `@tupik/ui-icons`, drawn with `react-native-svg`. It is an optional peer: the components also work without it.',
-          'Os 297 ícones do `@tupik/ui-icons`, desenhados com o `react-native-svg`. É um peer opcional: os componentes também funcionam sem ele.',
+          'The 291 icons of `@tupik/ui-icons`, drawn with `react-native-svg`. It is an optional peer: the components also work without it.',
+          'Os 291 ícones do `@tupik/ui-icons`, desenhados com o `react-native-svg`. É um peer opcional: os componentes também funcionam sem ele.',
         ),
         href: '/docs/ui-native/icons/',
       },

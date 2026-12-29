@@ -20,7 +20,4 @@ export const dataIcons = [
   { name: 'kanban', category: 'data', tags: ['board', 'columns', 'tasks'], path: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7.5v8M12 7.5v4M16 7.5v6"/>' },
   { name: 'timeline', category: 'data', tags: ['history', 'events', 'order'], path: '<path d="M5 4v16"/><circle cx="5" cy="7" r="2"/><circle cx="5" cy="14" r="2"/><path d="M9 7h11M9 14h8M9 20h5"/>' },
   { name: 'sparkline', category: 'data', tags: ['mini', 'trend', 'chart'], path: '<path d="M3 17l3-3 3 2 4-6 3 3 5-7"/><path d="M3 21h18"/>' },
-  { name: 'trend-up', category: 'data', tags: ['growth', 'increase', 'rising'], path: '<path d="M3 20h18"/><path d="m4 15 5-5 4 4 7-8"/><path d="M15 6h5v5"/>' },
-  { name: 'trend-down', category: 'data', tags: ['decline', 'decrease', 'falling'], path: '<path d="M3 4h18"/><path d="m4 9 5 5 4-4 7 8"/><path d="M15 18h5v-5"/>' },
-  { name: 'bar-chart', category: 'data', tags: ['bars', 'graph', 'statistics'], path: '<path d="M4 20h16"/><rect x="5" y="12" width="3" height="8" rx="1"/><rect x="10.5" y="8" width="3" height="12" rx="1"/><rect x="16" y="4" width="3" height="16" rx="1"/>' },
 ];

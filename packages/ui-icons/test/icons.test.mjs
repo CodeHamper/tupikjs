@@ -28,15 +28,9 @@ describe('ícones', () => {
 
   it('inclui os ícones comuns com categoria certa e marcação SVG não vazia', () => {
     const esperados = {
-      cart: 'commerce',
       gem: 'commerce',
-      sparkles: 'commerce',
       apple: 'commerce',
       utensils: 'commerce',
-      'trend-up': 'data',
-      'trend-down': 'data',
-      'bar-chart': 'data',
-      help: 'status',
       lightbulb: 'status',
       logout: 'interface',
       'heart-pulse': 'people',
@@ -57,7 +51,12 @@ describe('ícones', () => {
       expect(icon.path.trim(), nome).not.toBe('');
       expect(icon.path, nome).toMatch(/<(path|circle|rect|line|polyline|polygon|ellipse)\b/);
     }
-    expect(icons.length).toBe(297);
+    expect(icons.length).toBe(291);
+  });
+
+  it('não repete a geometria entre ícones', () => {
+    const caminhos = icons.map((icon) => icon.path);
+    expect(new Set(caminhos).size).toBe(icons.length);
   });
 
   it('recusa atributos fora da geometria (eventos, estilo, links e url())', () => {
