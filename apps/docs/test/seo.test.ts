@@ -5,6 +5,7 @@ import type { PageAssets } from '@tupik/pages';
 import { faqs } from '../src/data/home.js';
 import { packageLandings, packagePath } from '../src/data/package-pages/index.js';
 import { packageTitle } from '../src/data/package-pages/menu-text.js';
+import { GLOBAL_HEAD } from '../src/lib/head.js';
 import { versionOf } from '../src/data/packages.js';
 import { NPM_ORG_URL, REPO_URL, SITE_DESCRIPTION, SITE_TITLE, VERSION } from '../src/data/site.js';
 import { pageJsonLd } from '../src/lib/structured-data.js';
@@ -20,6 +21,8 @@ import packagesIndex from '../src/pages/packages/index.js';
 import packagePage from '../src/pages/packages/[slug].js';
 import docsIndex from '../src/pages/docs/index.js';
 import docsPage from '../src/pages/docs/[slug].js';
+import middlewarePage from '../src/pages/docs/middleware/[slug].js';
+import uiDocPage from '../src/pages/ui/docs/[slug].js';
 import benchmarksPage from '../src/pages/benchmarks.js';
 import metricsPage from '../src/pages/metrics.js';
 import examplesPage from '../src/pages/examples/index.js';
@@ -33,6 +36,8 @@ const PAGES = {
   '/pages/packages/[slug].tsx': packagePage,
   '/pages/docs/index.tsx': docsIndex,
   '/pages/docs/[slug].tsx': docsPage,
+  '/pages/docs/middleware/[slug].tsx': middlewarePage,
+  '/pages/ui/docs/[slug].tsx': uiDocPage,
   '/pages/docs/_layout.tsx': docsLayout,
   '/pages/benchmarks.tsx': benchmarksPage,
   '/pages/metrics.tsx': metricsPage,
@@ -130,10 +135,194 @@ describe('open graph and twitter', () => {
       const image = meta(page, 'property', 'og:image') ?? '';
       expect(image).toMatch(/^https:\/\/tupik\.org\/og\/.+\.png$/);
       expect(meta(page, 'name', 'twitter:image')).toBe(image);
-      expect(meta(page, 'name', 'robots')).toBe('index,follow');
+      expect(meta(page, 'name', 'robots')).toBe('index,follow,max-image-preview:large');
     }
   });
+
+  it('marks guides as articles with their section and keeps the other pages as websites', async () => {
+    const articles = [
+      ['/docs/security/', 'Security'],
+      ['/docs/middleware/cors/', 'Middleware'],
+      ['/ui/docs/buttons/', 'Components'],
+    ] as const;
+    for (const [path, section] of articles) {
+      const page = await html(path);
+      expect(meta(page, 'property', 'og:type'), path).toBe('article');
+      expect(meta(page, 'property', 'article:section'), path).toBe(section);
+      expect(meta(page, 'property', 'og:title'), path).toBe(/<title>([^<]*)<\/title>/.exec(page)?.[1]);
+      expect(meta(page, 'name', 'twitter:title'), path).toBe(/<title>([^<]*)<\/title>/.exec(page)?.[1]);
+      expect(meta(page, 'name', 'robots'), path).toBe('index,follow,max-image-preview:large');
+      expect(page.match(/<meta name="robots"/g), path).toHaveLength(1);
+      expect(page, path).not.toContain('article:published_time');
+      expect(page, path).not.toContain('article:modified_time');
+    }
+
+    for (const path of ['/', '/framework/', '/packages/core/', '/docs/', '/ui/', '/examples/', '/metrics/']) {
+      const page = await html(path);
+      expect(meta(page, 'property', 'og:type'), path).toBe('website');
+      expect(page, path).not.toContain('article:section');
+      expect(page.match(/<meta name="robots"/g), path).toHaveLength(1);
+    }
+  });
+
+  it('keeps the 404 page out of search engines without article or image preview tags', async () => {
+    const page = await (await app.fetch(new Request('http://localhost/nope', { headers: { accept: 'text/html' } }))).text();
+    expect(meta(page, 'name', 'robots')).toBe('noindex,follow');
+    expect(page).not.toContain('max-image-preview');
+    expect(page).not.toContain('og:type');
+    expect(page).not.toContain('article:section');
+    expect(page.match(/<meta name="robots"/g)).toHaveLength(1);
+  });
+
+  it('keeps the social metadata in sync with the language picked on the client', async () => {
+    const page = await html('/docs/security/');
+    expect(page).toContain('data-title-en="Security model · Tupik docs"');
+    expect(page).toContain('data-title-pt="Modelo de segurança · Documentação Tupik"');
+    expect(page).toMatch(/data-description-en="[^"]+"/);
+    expect(page).toMatch(/data-description-pt="[^"]+"/);
+    expect(meta(page, 'property', 'og:title')).toBe('Security model · Tupik docs');
+    expect(meta(page, 'name', 'twitter:title')).toBe('Security model · Tupik docs');
+
+    const inline = langScript();
+    for (const key of [
+      'meta[property="og:title"]',
+      'meta[name="twitter:title"]',
+      'meta[property="og:description"]',
+      'meta[name="twitter:description"]',
+      'meta[property="og:image:alt"]',
+      'meta[name="twitter:image:alt"]',
+      'meta[property="og:locale"]',
+      'meta[property="og:locale:alternate"]',
+      'pt_BR',
+      'en_US',
+    ]) {
+      expect(inline, key).toContain(key);
+    }
+    expect(page).toContain('meta[property="og:title"]');
+
+    const dom = runLangScript();
+    expect(dom.meta('meta[property="og:title"]')).toBe('English title');
+    expect(dom.meta('meta[name="twitter:title"]')).toBe('English title');
+    expect(dom.meta('meta[property="og:locale"]')).toBe('en_US');
+    expect(dom.meta('meta[property="og:locale:alternate"]')).toBe('pt_BR');
+
+    dom.window.tupikSetLang('pt-BR');
+    expect(dom.title()).toBe('Título em português');
+    expect(dom.meta('meta[name="description"]')).toBe('Descrição em português');
+    expect(dom.meta('meta[property="og:title"]')).toBe('Título em português');
+    expect(dom.meta('meta[name="twitter:title"]')).toBe('Título em português');
+    expect(dom.meta('meta[property="og:description"]')).toBe('Descrição em português');
+    expect(dom.meta('meta[name="twitter:description"]')).toBe('Descrição em português');
+    expect(dom.meta('meta[property="og:image:alt"]')).toBe('Título em português');
+    expect(dom.meta('meta[name="twitter:image:alt"]')).toBe('Título em português');
+    expect(dom.meta('meta[property="og:locale"]')).toBe('pt_BR');
+    expect(dom.meta('meta[property="og:locale:alternate"]')).toBe('en_US');
+    expect(dom.meta('meta[property="og:url"]')).toBe('https://tupik.org/docs/security/');
+
+    dom.window.tupikSetLang('en');
+    expect(dom.title()).toBe('English title');
+    expect(dom.meta('meta[property="og:title"]')).toBe('English title');
+    expect(dom.meta('meta[name="twitter:title"]')).toBe('English title');
+    expect(dom.meta('meta[property="og:description"]')).toBe('English description');
+    expect(dom.meta('meta[name="twitter:image:alt"]')).toBe('English title');
+    expect(dom.meta('meta[property="og:locale"]')).toBe('en_US');
+    expect(dom.meta('meta[property="og:locale:alternate"]')).toBe('pt_BR');
+  });
 });
+
+function langScript(): string {
+  const [script] = GLOBAL_HEAD.scripts ?? [];
+  return script !== undefined && 'inline' in script ? script.inline : '';
+}
+
+interface FakeMeta {
+  readonly content: string;
+  setAttribute(name: string, value: string): void;
+  getAttribute(name: string): string | null;
+}
+
+function fakeMeta(content: string): FakeMeta {
+  let current = content;
+  return {
+    get content() {
+      return current;
+    },
+    setAttribute(name, value) {
+      if (name === 'content') current = value;
+    },
+    getAttribute(name) {
+      return name === 'content' ? current : null;
+    },
+  };
+}
+
+/** A small DOM stand-in for the language script: enough elements for the attributes it reads and rewrites. */
+function runLangScript() {
+  const rootAttrs: Record<string, string> = {
+    'data-title-en': 'English title',
+    'data-title-pt': 'Título em português',
+    'data-description-en': 'English description',
+    'data-description-pt': 'Descrição em português',
+  };
+  const metas = new Map<string, FakeMeta>();
+  for (const [selector, content] of [
+    ['meta[name="description"]', 'English description'],
+    ['meta[property="og:title"]', 'English title'],
+    ['meta[name="twitter:title"]', 'English title'],
+    ['meta[property="og:description"]', 'English description'],
+    ['meta[name="twitter:description"]', 'English description'],
+    ['meta[property="og:image:alt"]', 'English title'],
+    ['meta[name="twitter:image:alt"]', 'English title'],
+    ['meta[property="og:locale"]', 'en_US'],
+    ['meta[property="og:locale:alternate"]', 'pt_BR'],
+    ['meta[property="og:url"]', 'https://tupik.org/docs/security/'],
+  ] as const) {
+    metas.set(selector, fakeMeta(content));
+  }
+  const storage = new Map<string, string>();
+  const document = {
+    title: '',
+    readyState: 'complete',
+    documentElement: {
+      getAttribute(name: string) {
+        return rootAttrs[name] ?? null;
+      },
+      setAttribute(name: string, value: string) {
+        rootAttrs[name] = value;
+      },
+    },
+    querySelector(selector: string) {
+      return metas.get(selector) ?? null;
+    },
+    querySelectorAll(selector: string) {
+      const node = metas.get(selector);
+      return node ? [node] : [];
+    },
+    addEventListener() {},
+  };
+  const window = {
+    location: { search: '', href: 'https://tupik.org/docs/security/' },
+    localStorage: {
+      getItem(key: string) {
+        return storage.get(key) ?? null;
+      },
+      setItem(key: string, value: string) {
+        storage.set(key, value);
+      },
+    },
+    history: { replaceState() {} },
+    tupikSetLang(_value: string): string {
+      return 'en';
+    },
+  };
+  const run = new Function('window', 'document', langScript()) as (target: typeof window, page: typeof document) => void;
+  run(window, document);
+  return {
+    window,
+    title: () => document.title,
+    meta: (selector: string) => metas.get(selector)?.content,
+  };
+}
 
 describe('structured data', () => {
   it('describes every page and its place in the site', async () => {

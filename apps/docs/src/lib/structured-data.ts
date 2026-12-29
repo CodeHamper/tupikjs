@@ -22,7 +22,7 @@ const BREADCRUMB_PARENTS: Readonly<Record<string, string>> = {
   '/ui/': 'Tupik UI',
 };
 
-const isGuide = (path: string) => (path.startsWith('/docs/') && path !== '/docs/') || path.startsWith('/ui/docs/');
+export const isGuide = (path: string) => (path.startsWith('/docs/') && path !== '/docs/') || path.startsWith('/ui/docs/');
 
 /** Caminhos acima de `path` que existem como página: `/docs/middleware/cors/` → `/docs/`, `/docs/middleware/`. */
 function parentsOf(path: string): readonly string[] {

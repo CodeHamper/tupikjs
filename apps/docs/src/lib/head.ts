@@ -1,11 +1,13 @@
 import type { GlobalHead, PageHead } from '@tupik/pages';
+import { docSections, docs } from '@site-data/docs';
 import { LANG_QUERY_PARAM, LANG_STORAGE_KEY } from '@site-data/i18n';
 import type { Localized } from '@site-data/i18n';
 import { OG_SIZE, ogImagePath } from '@site-data/og';
 import { absoluteUrl, canonicalUrl } from '@site-data/site';
+import { uiDocs, uiGroups } from '@site-data/ui';
 import { scriptString } from './inline-script.js';
 import { layoutOf, normalizePath } from './layout.js';
-import { pageJsonLd } from './structured-data.js';
+import { isGuide, pageJsonLd } from './structured-data.js';
 import { SITE_CSS_BASE, siteCssHref } from './site-assets.js';
 import { ASSET_BASE, UI_STYLESHEETS } from './ui-asset-paths.js';
 
@@ -25,7 +27,8 @@ export interface PageHeadInput {
 const THEME_COLOR = '#060b14';
 const SITE_NAME = 'Tupik';
 
-const LANG_SCRIPT = `(function(){var key=${scriptString(LANG_STORAGE_KEY)};var param=${scriptString(LANG_QUERY_PARAM)};var root=document.documentElement;function normalize(value){var v=String(value||'').toLowerCase();if(v==='pt'||v==='pt-br'||v==='pt_br')return 'pt-BR';if(v==='en'||v==='en-us')return 'en';return null}function store(lang){try{window.localStorage.setItem(key,lang)}catch(error){}}function syncDom(lang){var pt=lang==='pt-BR';var labelled=document.querySelectorAll('[data-aria-en]');for(var i=0;i<labelled.length;i+=1){var el=labelled[i];el.setAttribute('aria-label',el.getAttribute(pt?'data-aria-pt':'data-aria-en')||'');if(el.getAttribute('data-title-en')!==null){el.title=el.getAttribute(pt?'data-title-pt':'data-title-en')||''}}var buttons=document.querySelectorAll('[data-set-lang]');for(var j=0;j<buttons.length;j+=1){buttons[j].setAttribute('aria-pressed',buttons[j].getAttribute('data-set-lang')===lang?'true':'false')}var meta=document.querySelector('meta[name="description"]');var description=root.getAttribute(pt?'data-description-pt':'data-description-en');if(meta&&description)meta.setAttribute('content',description)}function apply(lang){root.setAttribute('lang',lang);root.setAttribute('data-lang',lang);var title=root.getAttribute(lang==='pt-BR'?'data-title-pt':'data-title-en');if(title)document.title=title;if(document.readyState!=='loading')syncDom(lang)}var initial=null;try{initial=normalize(new URLSearchParams(window.location.search).get(param))}catch(error){initial=null}if(initial){store(initial)}else{try{initial=normalize(window.localStorage.getItem(key))}catch(error){initial=null}}apply(initial||'en');window.tupikSetLang=function(value){var lang=normalize(value)||'en';store(lang);apply(lang);try{var url=new URL(window.location.href);if(lang==='en')url.searchParams.delete(param);else url.searchParams.set(param,lang);window.history.replaceState(null,'',url.pathname+url.search+url.hash)}catch(error){}return lang};document.addEventListener('DOMContentLoaded',function(){syncDom(root.getAttribute('data-lang')||'en');document.addEventListener('click',function(event){var target=event.target;var button=target&&target.closest?target.closest('[data-set-lang]'):null;if(button)window.tupikSetLang(button.getAttribute('data-set-lang'))})})})();`;
+/** Keeps the social metadata in the language picked on the client: the head is rendered in English and this rewrites the visible and share fields. */
+const LANG_SCRIPT = `(function(){var key=${scriptString(LANG_STORAGE_KEY)};var param=${scriptString(LANG_QUERY_PARAM)};var root=document.documentElement;function normalize(value){var v=String(value||'').toLowerCase();if(v==='pt'||v==='pt-br'||v==='pt_br')return 'pt-BR';if(v==='en'||v==='en-us')return 'en';return null}function store(lang){try{window.localStorage.setItem(key,lang)}catch(error){}}function setContent(selector,value){if(!value)return;var nodes=document.querySelectorAll(selector);for(var n=0;n<nodes.length;n+=1)nodes[n].setAttribute('content',value)}function syncDom(lang){var pt=lang==='pt-BR';var labelled=document.querySelectorAll('[data-aria-en]');for(var i=0;i<labelled.length;i+=1){var el=labelled[i];el.setAttribute('aria-label',el.getAttribute(pt?'data-aria-pt':'data-aria-en')||'');if(el.getAttribute('data-title-en')!==null){el.title=el.getAttribute(pt?'data-title-pt':'data-title-en')||''}}var buttons=document.querySelectorAll('[data-set-lang]');for(var j=0;j<buttons.length;j+=1){buttons[j].setAttribute('aria-pressed',buttons[j].getAttribute('data-set-lang')===lang?'true':'false')}var title=root.getAttribute(pt?'data-title-pt':'data-title-en');var description=root.getAttribute(pt?'data-description-pt':'data-description-en');var meta=document.querySelector('meta[name="description"]');if(meta&&description)meta.setAttribute('content',description);setContent('meta[property="og:title"]',title);setContent('meta[name="twitter:title"]',title);setContent('meta[property="og:image:alt"]',title);setContent('meta[name="twitter:image:alt"]',title);setContent('meta[property="og:description"]',description);setContent('meta[name="twitter:description"]',description);setContent('meta[property="og:locale"]',pt?'pt_BR':'en_US');setContent('meta[property="og:locale:alternate"]',pt?'en_US':'pt_BR')}function apply(lang){root.setAttribute('lang',lang);root.setAttribute('data-lang',lang);var title=root.getAttribute(lang==='pt-BR'?'data-title-pt':'data-title-en');if(title)document.title=title;if(document.readyState!=='loading')syncDom(lang)}var initial=null;try{initial=normalize(new URLSearchParams(window.location.search).get(param))}catch(error){initial=null}if(initial){store(initial)}else{try{initial=normalize(window.localStorage.getItem(key))}catch(error){initial=null}}apply(initial||'en');window.tupikSetLang=function(value){var lang=normalize(value)||'en';store(lang);apply(lang);try{var url=new URL(window.location.href);if(lang==='en')url.searchParams.delete(param);else url.searchParams.set(param,lang);window.history.replaceState(null,'',url.pathname+url.search+url.hash)}catch(error){}return lang};document.addEventListener('DOMContentLoaded',function(){syncDom(root.getAttribute('data-lang')||'en');document.addEventListener('click',function(event){var target=event.target;var button=target&&target.closest?target.closest('[data-set-lang]'):null;if(button)window.tupikSetLang(button.getAttribute('data-set-lang'))})})})();`;
 
 const THEME_SCRIPT = `try{var saved=localStorage.getItem('tupik-theme');if(saved==='light'||saved==='dark'||saved==='auto')document.documentElement.dataset.theme=saved}catch(e){}`;
 /** Global `<html>` attributes applied to every page. */
@@ -40,7 +43,6 @@ export const GLOBAL_HEAD: GlobalHead = {
   meta: [
     { name: 'theme-color', content: THEME_COLOR },
     { name: 'color-scheme', content: 'light dark' },
-    { name: 'robots', content: 'index,follow' },
   ],
   links: [
     { rel: 'preload', href: '/fonts/archivo-latin.woff2', as: 'font', type: 'font/woff2', crossorigin: 'anonymous' },
@@ -105,6 +107,22 @@ export function layoutStyles(path: string): readonly string[] {
 const extraJsonLd = (extra: object | readonly object[] | undefined): readonly object[] =>
   extra === undefined ? [] : Array.isArray(extra) ? (extra as readonly object[]) : [extra];
 
+const DOC_SECTION_TITLE = new Map(docSections.map((section) => [section.id, section.title.en]));
+const UI_GROUP_TITLE = new Map(uiGroups.map((group) => [group.id, group.title.en]));
+
+/** `article:section` of a guide: the editorial section of `/docs/` or the group of `/ui/docs/`; undefined elsewhere. */
+function articleSectionOf(path: string): string | undefined {
+  if (path.startsWith('/ui/docs/')) {
+    const doc = uiDocs.find((entry) => `/ui/docs/${entry.slug}/` === path);
+    return (doc ? UI_GROUP_TITLE.get(doc.group) : undefined) ?? 'Tupik UI';
+  }
+  if (path.startsWith('/docs/') && path !== '/docs/') {
+    const doc = docs.find((entry) => `/docs/${entry.slug}/` === path);
+    return (doc ? DOC_SECTION_TITLE.get(doc.section) : undefined) ?? 'Documentation';
+  }
+  return undefined;
+}
+
 /** Head of a page kept out of search engines: the bilingual attributes and `noindex`, with no canonical. */
 function hiddenHead({ title, description, path }: PageHeadInput): PageHead {
   const pageStyles = pageStylesOf(normalizePath(path));
@@ -128,6 +146,7 @@ export function pageHead(input: PageHeadInput): PageHead {
   const canonical = canonicalUrl(path);
   const pageStyles = pageStylesOf(normalizePath(path));
   const image = absoluteUrl(ogImagePath(path));
+  const section = articleSectionOf(path);
   return {
     description: description.en,
     canonical,
@@ -138,7 +157,9 @@ export function pageHead(input: PageHeadInput): PageHead {
     ],
     jsonLd: [pageJsonLd({ path, title: title.en, description: description.en, image }), ...extraJsonLd(jsonLd)],
     meta: [
-      { property: 'og:type', content: 'website' },
+      { name: 'robots', content: 'index,follow,max-image-preview:large' },
+      { property: 'og:type', content: isGuide(path) ? 'article' : 'website' },
+      ...(section === undefined ? [] : [{ property: 'article:section', content: section }]),
       { property: 'og:site_name', content: SITE_NAME },
       { property: 'og:locale', content: 'en_US' },
       { property: 'og:locale:alternate', content: 'pt_BR' },
