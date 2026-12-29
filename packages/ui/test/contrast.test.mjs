@@ -103,7 +103,7 @@ export const PAIRS = [
   // Campos
   ['input text on surface', t('fg'), t('surface'), TEXT],
   ['input border on surface', t('border-strong'), t('surface'), CONTROL],
-  ['input border on hover', mix(82, t('border-strong'), t('fg')).replace('82', '82'), t('surface'), CONTROL],
+  ['input border on hover', mix(82, t('border-strong'), t('fg')), t('surface'), CONTROL],
   ['input placeholder on surface', t('fg-subtle'), t('surface'), TEXT],
   ['checkbox border on surface', t('border-strong'), t('surface'), CONTROL],
   ['checkbox mark on primary', t('on-primary'), t('primary'), CONTROL],
