@@ -248,6 +248,7 @@
     "RouteErrorProps",
     "RouteLoader",
     "RouteLocation",
+    "RouteMeta",
     "RouteProps",
     "Router",
     "RouterProps",

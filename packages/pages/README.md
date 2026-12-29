@@ -783,7 +783,7 @@ The Router runs in the browser only, which is what `hydrate: 'only'` gives it. O
 
 ### Routes
 
-A route is `{ pattern, component, layouts?, title?, loading?, error? }`, or has [`lazy`](#lazy-routes) in place of `component`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
+A route is `{ pattern, component, layouts?, title?, meta?, loading?, error? }`, or has [`lazy`](#lazy-routes) in place of `component`. The pattern is the one [`href`](#typed-links-href) takes, with the whole path
 (`/reader/posts/:slug`, not `posts/:slug`), and the order of the list does not matter: static text wins over a
 parameter, and a parameter over a wildcard, as in [File routing](#file-routing). An invalid pattern, or two that serve
 the same addresses, throws a `TypeError`.
@@ -951,11 +951,11 @@ navigation loads the screen again and reports what happens then. Only the script
 ### Errors
 
 When a screen throws while it renders, or its `lazy` fails, `error` is shown in its place, inside the layouts, which stay
-mounted. The same goes for an error of the `loading` fallback or of the `title` of a route: `error` is shown inside the
+mounted. The same goes for an error of the `loading` fallback, the `title` or the `meta` of a route: `error` is shown inside the
 layouts. When a layout throws, `error` is shown outside the layouts of the route: all of them unmount, including healthy
 outer ones, and mount again on `reset` or the next navigation. The `error` of a route wins over the one of the Router. It receives the props of a screen plus `error`, what was
-thrown, and `reset`, which renders the screen again from its first state, calls the loader again, recomputes the title or
-retries the layout. Any navigation clears the error.
+thrown, and `reset`, which renders the screen again from its first state, calls the loader again, recomputes the title and
+meta or retries the layout. Any navigation clears the error.
 
 `onError` of the Router is the hook for a collector. It is called once per error, with `pattern` (`undefined` for
 `notFound`) and `phase`, `'load'` or `'render'`:
@@ -968,15 +968,15 @@ retries the layout. Any navigation clears the error.
 />
 ```
 
-| `error` | `onError` | An error of a screen, its `loading`, its `title` or a layout |
+| `error` | `onError` | An error of a screen, its `loading`, its `title`, its `meta` or a layout |
 | --- | --- | --- |
 | yes | any | shows `error`, inside the layouts or outside the failed layouts. |
 | no | yes | is reported, and nothing is rendered in the place of the screen or layout. |
 | no | no | goes to the boundary above the Router or, without one, is thrown and takes the application down. The navigation ends with `error` before the error leaves. |
 
 `ErrorBoundary` is the same thing for any part of a tree, in the Router or not. Put one around the Router for the errors
-the Router does not take: when neither `error` nor `onError` is set, an error of a screen, a `title`, a `loading` fallback
-or a layout goes there. A boundary inside the Router catches its own errors first. A retry that succeeds puts the focus
+the Router does not take: when neither `error` nor `onError` is set, an error of a screen, a `title`, a `meta`, a
+`loading` fallback or a layout goes there. A boundary inside the Router catches its own errors first. A retry that succeeds puts the focus
 on the title of the screen when `focusTitle` allows it.
 
 ```tsx
@@ -1013,8 +1013,8 @@ The Router dispatches two events on `window`. Every start is followed by exactly
 | `tk:navigation-end` | The screen is on the page (`loaded`), it failed to load or to render (`error`), or another navigation or the unmount of the Router came first (`cancelled`). | `from`, `to`, `pathname`, `pattern`, `status` |
 
 `from` and `to` are whole addresses (`/app/reports?page=2#top`). There is no event for the **first render**, a move to a
-fragment, a prefetch or a `reset`. An error of a `title`, a `loading` fallback, a screen or a layout during the render of
-a navigation ends it with `error`, even when neither `error` nor `onError` takes it: the end comes before the error
+fragment, a prefetch or a `reset`. An error of a `title`, a `meta`, a `loading` fallback, a screen or a layout during the
+render of a navigation ends it with `error`, even when neither `error` nor `onError` takes it: the end comes before the error
 leaves for a boundary above the Router or is thrown. An error thrown later, as in a passive `useEffect` after the screen
 is on the page, arrives after the navigation has already ended with `loaded` and is reported without a second end. The
 end of a cancelled navigation comes before the start of the one that replaced it, so a bar needs no counter:
@@ -1081,6 +1081,60 @@ navigate('/reader?page=2', { replace: true, scroll: false });
   back and forward the browser restores it. This is the scroll of the window: a scrolling element inside a layout
   that stays mounted keeps its position, unless the layout resets it (in an effect on `pathname`).
 
+### Document metadata
+
+`meta` of a route describes the document head for its screen: `description` and `robots` meta tags and a `canonical`
+link. The Router applies them on every navigation, including back and forward, and puts the head back on a route without
+a field and when it unmounts:
+
+```tsx
+import type { RouteDefinition } from '@tupik/pages/router';
+
+const routes: readonly RouteDefinition[] = [
+  {
+    pattern: '/',
+    component: Home,
+    title: 'Home',
+    meta: {
+      description: 'Guides for the reader',
+      robots: 'index, follow',
+      canonical: 'https://example.com/',
+    },
+  },
+  {
+    pattern: '/posts/:slug',
+    component: Post,
+    title: ({ params }) => `Article: ${params['slug']}`,
+    meta: ({ params, query }) => ({
+      description: `Article ${params['slug']}`,
+      canonical: `/posts/${params['slug']}${query['page'] === undefined ? '' : `?page=${query['page']}`}`,
+      robots: query['page'] === undefined ? 'index, follow' : 'noindex, follow',
+    }),
+  },
+  { pattern: '/reader', component: List, title: 'Articles' }, // no meta: the document values come back
+];
+```
+
+- `description` is `<meta name="description" content="...">`, `robots` is `<meta name="robots" content="...">`, and
+  `canonical` is `<link rel="canonical" href="...">`. The Router updates the existing element in `<head>` or creates one,
+  and patches attributes with DOM APIs, never HTML: a value is written as it is, not escaped or parsed.
+- A field the route leaves out, a route without `meta` or no matching route restores what the document had before the
+  Router, or removes an element the Router created. Navigating from a route with metadata to one without it never leaks
+  the old values. An empty string is a value: it sets `content=""` or `href=""` rather than removing the field.
+- `canonical` is accepted as written: a relative path stays relative. The Router does not build a canonical URL from
+  `location`; pass the address you want, with the site's origin if the canonical should be absolute.
+- `meta` may be a function of `RouteProps`, called as `title` is. It must return the same metadata for the same props. When
+  it throws, the error follows the same render path as a `title` that throws (`error`, `onError`, the boundary above the
+  Router and `tk:navigation-end` with `error`): no field is applied halfway, and the previous head stays while the error
+  is shown. A `title` that throws also leaves the previous metadata in place.
+- On unmount the Router restores the title and the metadata elements to their state before the Router, and removes the
+  elements it created. It only touches the three elements above; other head elements and attributes are left alone.
+- **Limitations:** only `description`, `robots` and `canonical` are supported. There is no Open Graph or Twitter card, no
+  `<html lang>`, no JSON-LD, no dates, and no automatic canonical from the URL. `notFound` has no `RouteDefinition`, so
+  it has no `meta`; layouts and `_layout.tsx` files do not define metadata either (the server head of `_layout.tsx` is a
+  separate mechanism). This component has no server rendering: `meta` only runs in the browser, and one Router per page
+  manages the head. `document.title` stays on `title`.
+
 ### In a test
 
 [`mountRoute`](#testing-a-component-at-a-route-tupikpagestesting) sets the address, and the Router reads it:
@@ -1112,8 +1166,10 @@ Node without a DOM: `matchPath('/posts/:slug', '/posts/ol%C3%A1')?.params.slug` 
   the server: a screen that is not shown is not protected. For content that search engines read, use ordinary pages.
 - **`lazy` loads the component only.** It fetches no data, is not rendered on the server or prerendered, and does not stream.
 - The routes are the list you write: page files are not read, and layouts are not loaded on demand.
-- `notFound` belongs to the Router, not to a route, and there is no metadata besides `title`.
-- One Router per page. A second one does not hear the navigations of the first.
+- `notFound` belongs to the Router, not to a route, and has no `meta`; use a wildcard route for a not found screen inside
+  the layouts and with metadata.
+- `meta` covers only `description`, `robots` and `canonical`; no Open Graph, Twitter cards, `<html lang>` or JSON-LD.
+- One Router per page. A second one does not hear the navigations of the first, and the head metadata is managed by one.
 - On the first load the browser looks for the element of the fragment before the screen exists, so it does not scroll to it.
 - `viewTransitions` animates page loads, not the navigations of the Router.
 

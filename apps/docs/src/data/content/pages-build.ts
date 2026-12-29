@@ -578,8 +578,8 @@ export const App = () => (
         'O <code>Link</code> carrega a tela quando o ponteiro ou o foco chega nele; <code>prefetch={false}</code> desliga, e <code>useRouter().prefetch(to)</code> faz o mesmo pelo código. Uma pré-carga que falha é silenciosa, e a navegação tenta de novo.',
       ),
       l(
-        '<code>onError</code> is called once per error, with <code>phase</code> <code>\'load\'</code> or <code>\'render\'</code> (render covers the screen, its <code>loading</code>, its <code>title</code> and a layout). <code>reset</code> renders the screen again or calls the loader again, and any navigation clears the error. With neither <code>error</code> nor <code>onError</code>, the error goes to the boundary above the Router; a layout error is shown outside all the layouts of the route (healthy outer layouts unmount and mount again on reset or the next navigation), and the navigation ends with <code>error</code> before the error leaves.',
-        '<code>onError</code> é chamado uma vez por erro, com <code>phase</code> <code>\'load\'</code> ou <code>\'render\'</code> (render cobre a tela, o <code>loading</code>, o <code>title</code> e um layout). <code>reset</code> renderiza a tela de novo ou chama o loader de novo, e qualquer navegação limpa o erro. Sem <code>error</code> nem <code>onError</code>, o erro sobe para o limite acima do Router; um erro de layout é mostrado fora de todos os layouts da rota (layouts externos saudáveis desmontam e voltam a montar no reset ou na próxima navegação), e a navegação termina com <code>error</code> antes de o erro sair.',
+        '<code>onError</code> is called once per error, with <code>phase</code> <code>\'load\'</code> or <code>\'render\'</code> (render covers the screen, its <code>loading</code>, its <code>title</code>, its <code>meta</code> and a layout). <code>reset</code> renders the screen again or calls the loader again, and any navigation clears the error. With neither <code>error</code> nor <code>onError</code>, the error goes to the boundary above the Router; a layout error is shown outside all the layouts of the route (healthy outer layouts unmount and mount again on reset or the next navigation), and the navigation ends with <code>error</code> before the error leaves.',
+        '<code>onError</code> é chamado uma vez por erro, com <code>phase</code> <code>\'load\'</code> ou <code>\'render\'</code> (render cobre a tela, o <code>loading</code>, o <code>title</code>, o <code>meta</code> e um layout). <code>reset</code> renderiza a tela de novo ou chama o loader de novo, e qualquer navegação limpa o erro. Sem <code>error</code> nem <code>onError</code>, o erro sobe para o limite acima do Router; um erro de layout é mostrado fora de todos os layouts da rota (layouts externos saudáveis desmontam e voltam a montar no reset ou na próxima navegação), e a navegação termina com <code>error</code> antes de o erro sair.',
       ),
       l(
         'An error in an event handler, a timer or a promise is not caught by any boundary: handle it in the screen, and let <code>reportErrors</code> send the rest.',
@@ -591,8 +591,8 @@ export const App = () => (
       ),
     ),
     p(
-      'For a progress bar, the Router dispatches <code>tk:navigation-start</code> and <code>tk:navigation-end</code> on <code>window</code> when the path or the query changes. Every start has exactly one end, whose <code>status</code> is <code>loaded</code>, <code>error</code> or <code>cancelled</code>; the first render, a fragment and a prefetch fire none. A failure in <code>title</code>, <code>loading</code>, a screen or a layout during the render ends its navigation with <code>error</code>, before the error can leave the Router; an error thrown later, as in a passive <code>useEffect</code>, arrives after the navigation already ended as loaded:',
-      'Para uma barra de progresso, o Router dispara <code>tk:navigation-start</code> e <code>tk:navigation-end</code> em <code>window</code> quando o caminho ou a query muda. Todo início tem exatamente um fim, com <code>status</code> <code>loaded</code>, <code>error</code> ou <code>cancelled</code>; a primeira renderização, um fragmento e uma pré-carga não disparam nenhum. Uma falha em <code>title</code>, <code>loading</code>, uma tela ou um layout durante a renderização termina a navegação com <code>error</code>, antes que o erro possa sair do Router; um erro lançado depois, como em um <code>useEffect</code> passivo, chega depois de a navegação já ter terminado como loaded:',
+      'For a progress bar, the Router dispatches <code>tk:navigation-start</code> and <code>tk:navigation-end</code> on <code>window</code> when the path or the query changes. Every start has exactly one end, whose <code>status</code> is <code>loaded</code>, <code>error</code> or <code>cancelled</code>; the first render, a fragment and a prefetch fire none. A failure in <code>title</code>, <code>meta</code>, <code>loading</code>, a screen or a layout during the render ends its navigation with <code>error</code>, before the error can leave the Router; an error thrown later, as in a passive <code>useEffect</code>, arrives after the navigation already ended as loaded:',
+      'Para uma barra de progresso, o Router dispara <code>tk:navigation-start</code> e <code>tk:navigation-end</code> em <code>window</code> quando o caminho ou a query muda. Todo início tem exatamente um fim, com <code>status</code> <code>loaded</code>, <code>error</code> ou <code>cancelled</code>; a primeira renderização, um fragmento e uma pré-carga não disparam nenhum. Uma falha em <code>title</code>, <code>meta</code>, <code>loading</code>, uma tela ou um layout durante a renderização termina a navegação com <code>error</code>, antes que o erro possa sair do Router; um erro lançado depois, como em um <code>useEffect</code> passivo, chega depois de a navegação já ter terminado como loaded:',
     ),
     code(
       `import { useEffect, useState } from 'preact/hooks';
@@ -614,6 +614,49 @@ export function ProgressBar() {
   return busy ? <progress aria-label="Loading the screen" /> : null;
 }`,
       'src/islands/ProgressBar.tsx',
+    ),
+    p(
+      'A route can describe the document head with <code>meta</code> (0.19.0): a <code>description</code> and a <code>robots</code> meta tag and a <code>canonical</code> link. The Router applies them on every navigation, including back and forward, and restores what the document had before on a field the route leaves out:',
+      'Uma rota pode descrever o head do documento com <code>meta</code> (0.19.0): uma metatag <code>description</code>, uma <code>robots</code> e um link <code>canonical</code>. O Router as aplica em toda navegação, inclusive voltar e avançar, e restaura o que o documento tinha antes no campo que a rota deixa de fora:',
+    ),
+    code(
+      `import type { RouteDefinition, RouteMeta, RouteProps } from '@tupik/pages/router';
+
+const articleMeta = ({ params, query }: RouteProps): RouteMeta => ({
+  description: 'Article ' + params['slug'],
+  canonical: '/posts/' + params['slug'], // «as written: relative or absolute|como foi escrito: relativo ou absoluto»
+  robots: query['page'] === undefined ? 'index, follow' : 'noindex, follow',
+});
+
+const routes: readonly RouteDefinition[] = [
+  {
+    pattern: '/',
+    component: Home,
+    title: 'Home',
+    meta: { description: 'Guides for the reader', robots: 'index, follow', canonical: 'https://example.com/' },
+  },
+  { pattern: '/posts/:slug', component: Post, title: ({ params }) => 'Article: ' + params['slug'], meta: articleMeta },
+  { pattern: '/reader', component: List, title: 'Articles' }, // «no meta: the old head returns|sem meta: o head anterior volta»
+];`,
+      'src/islands/App.tsx',
+    ),
+    list(
+      l(
+        '<code>description</code> is <code>&lt;meta name="description" content="..."&gt;</code>, <code>robots</code> is <code>&lt;meta name="robots" content="..."&gt;</code>, and <code>canonical</code> is <code>&lt;link rel="canonical" href="..."&gt;</code>. The Router updates an existing element or creates one, using attributes (never HTML), so a value is written as it is.',
+        '<code>description</code> é <code>&lt;meta name="description" content="..."&gt;</code>, <code>robots</code> é <code>&lt;meta name="robots" content="..."&gt;</code>, e <code>canonical</code> é <code>&lt;link rel="canonical" href="..."&gt;</code>. O Router atualiza um elemento existente ou cria um, usando atributos (nunca HTML), então um valor é escrito como está.',
+      ),
+      l(
+        'A missing field, a route without <code>meta</code> or the unmount restores the value from before the Router or removes an element it created; metadata never leaks from one route to another. An empty string is a value: it sets <code>content=""</code> or <code>href=""</code>.',
+        'Um campo ausente, uma rota sem <code>meta</code> ou a desmontagem restaura o valor de antes do Router ou remove um elemento que ele criou; metadado nunca vaza de uma rota para outra. Uma string vazia é um valor: define <code>content=""</code> ou <code>href=""</code>.',
+      ),
+      l(
+        '<code>canonical</code> is accepted as written, relative or absolute. The Router does not build it from the URL: pass the address you want. <code>meta</code> may be a function of <code>RouteProps</code>, called like <code>title</code> and deterministic in its props. If <code>meta</code> throws, the error follows the same path as a <code>title</code> that throws (<code>error</code>, <code>onError</code>, the boundary above the Router and <code>tk:navigation-end</code> with <code>error</code>) without applying metadata halfway.',
+        '<code>canonical</code> é aceito como foi escrito, relativo ou absoluto. O Router não o monta a partir da URL: passe o endereço desejado. <code>meta</code> pode ser uma função de <code>RouteProps</code>, chamada como <code>title</code> e determinística nos props. Se <code>meta</code> lançar, o erro segue o mesmo caminho de um <code>title</code> que lança (<code>error</code>, <code>onError</code>, o limite acima do Router e <code>tk:navigation-end</code> com <code>error</code>) sem aplicar metadado pela metade.',
+      ),
+      l(
+        'Limits: only <code>description</code>, <code>robots</code> and <code>canonical</code>; no Open Graph or Twitter cards, <code>&lt;html lang&gt;</code>, JSON-LD or dates; no automatic canonical from the URL. <code>notFound</code> has no <code>RouteDefinition</code> and therefore no <code>meta</code>; layouts and <code>_layout.tsx</code> files do not define it either (the server head of <code>_layout.tsx</code> is separate). The Router runs in the browser only, so there is no SSR head, and one Router per page manages the head. <code>document.title</code> stays on <code>title</code>.',
+        'Limites: só <code>description</code>, <code>robots</code> e <code>canonical</code>; sem Open Graph nem cards do Twitter, <code>&lt;html lang&gt;</code>, JSON-LD ou datas; sem canonical automático a partir da URL. <code>notFound</code> não tem <code>RouteDefinition</code> e, portanto, não tem <code>meta</code>; layouts e arquivos <code>_layout.tsx</code> também não o definem (o head do servidor do <code>_layout.tsx</code> é separado). O Router executa só no navegador, então não há head por SSR, e um Router por página gerencia o head. <code>document.title</code> continua em <code>title</code>.',
+      ),
     ),
     p(
       'In a test, <code>mountRoute</code> sets the address and the Router reads it. <code>matchPath</code>, <code>matchRoutes</code> and <code>parseRouteUrl</code> are pure and work in Node without a DOM.',
