@@ -1,5 +1,13 @@
 # @tupik/uws
 
+## 1.24.9
+
+### Patch Changes
+
+- Updated dependencies [338a4d8]
+  - @tupik/core@1.24.9
+  - @tupik/node@1.24.9
+
 ## 1.24.8
 
 ### Patch Changes

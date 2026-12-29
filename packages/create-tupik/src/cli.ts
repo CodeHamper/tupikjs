@@ -21,7 +21,7 @@ export const TEMPLATE_CHOICES = [...TEMPLATES, PAGES_TEMPLATE, MOBILE_TEMPLATE] 
 export type TemplateChoice = (typeof TEMPLATE_CHOICES)[number];
 
 /** Keep in sync with package.json (asserted by the test suite). */
-export const VERSION = '1.24.8';
+export const VERSION = '1.24.9';
 
 const DEFAULT_NAME = 'tupik-app';
 const DEFAULT_TEMPLATE: TemplateName = 'node';

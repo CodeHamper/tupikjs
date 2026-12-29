@@ -16,10 +16,10 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@tupik/core": "^1.24.8",
-    "@tupik/node": "^1.24.8",
+    "@tupik/core": "^1.24.9",
+    "@tupik/node": "^1.24.9",
     "@tupik/pages": "^0.19.0",
-    "@tupik/schema": "^1.24.8",
+    "@tupik/schema": "^1.24.9",
     "@tupik/ui": "^0.13.0",
     "@tupik/ui-blocks": "^0.13.0",
     "@tupik/ui-charts": "^0.13.0",
