@@ -1,5 +1,12 @@
 # @tupik/middleware
 
+## 1.24.10
+
+### Patch Changes
+
+- Updated dependencies [7b748ec]
+  - @tupik/core@1.24.10
+
 ## 1.24.9
 
 ### Patch Changes
