@@ -477,6 +477,11 @@ export async function buildDataScript() {
   return readFile(path.join(root, 'src', 'data.js'), 'utf8');
 }
 
+/** O script das máscaras de campo (dist/mask.js, @tupik/ui/js/mask): um arquivo à parte, que nunca entra no ui.js. */
+export async function buildMaskScript() {
+  return readFile(path.join(root, 'src', 'mask.js'), 'utf8');
+}
+
 /**
  * The script minified, for dist/ui.min.js. Local names are shortened: the bundle is two functions that call themselves,
  * so TupikUI is the only name it declares on the page and no other one is reachable from outside (test/components.test.mjs checks that).
@@ -505,6 +510,9 @@ async function build() {
   const dataScript = await buildDataScript();
   await writeFile(path.join(dist, 'data.js'), dataScript);
   await writeFile(path.join(dist, 'data.min.js'), await minifyScript(dataScript));
+  const maskScript = await buildMaskScript();
+  await writeFile(path.join(dist, 'mask.js'), maskScript);
+  await writeFile(path.join(dist, 'mask.min.js'), await minifyScript(maskScript));
   await mkdir(path.join(dist, 'css'), { recursive: true });
   for (const [name, group] of Object.entries(groups)) {
     await writeFile(path.join(dist, 'css', `${name}.css`), group.css);

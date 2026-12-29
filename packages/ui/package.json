@@ -28,7 +28,9 @@
     "./dist/ui.js",
     "./dist/ui.min.js",
     "./dist/data.js",
-    "./dist/data.min.js"
+    "./dist/data.min.js",
+    "./dist/mask.js",
+    "./dist/mask.min.js"
   ],
   "publishConfig": {
     "access": "public"
@@ -65,6 +67,8 @@
     "./js/readable": "./dist/ui.js",
     "./js/data": "./dist/data.min.js",
     "./js/data/readable": "./dist/data.js",
+    "./js/mask": "./dist/mask.min.js",
+    "./js/mask/readable": "./dist/mask.js",
     "./classes": "./dist/classes.txt",
     "./manifest": "./dist/manifest.json",
     "./config": "./ui.config.mjs",

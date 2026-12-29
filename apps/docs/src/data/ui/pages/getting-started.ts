@@ -101,7 +101,7 @@ const page: UiDocPage = {
             | \`utilities\` (every utility class) | 16.8 kB |
             | all of it (\`ui.min.css\`) | 36.6 kB |
 
-            The script is 12.3 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. The [data table](/ui/docs/data-display/#data-table) has a script of its own, 1.5 kB (\`@tupik/ui/js/data\`). Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
+            The script is 12.3 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. The [data table](/ui/docs/data-display/#data-table) has a script of its own, 1.5 kB (\`@tupik/ui/js/data\`), and the [masked fields](/ui/docs/form-fields/#mask) have theirs, 1.6 kB (\`@tupik/ui/js/mask\`), loaded only on pages with masked fields. Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
             `,
             `
             Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; as animações de entrada ficam no \`@tupik/ui-motion\`).
@@ -160,7 +160,7 @@ const page: UiDocPage = {
             | \`utilities\` (todas as classes utilitárias) | 16,8 kB |
             | tudo (\`ui.min.css\`) | 36,6 kB |
 
-            O script tem 12,3 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. A [tabela de dados](/ui/docs/data-display/#data-table) tem um script próprio, de 1,5 kB (\`@tupik/ui/js/data\`). Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista essas entradas com a definição completa de cada uma.
+            O script tem 12,3 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. A [tabela de dados](/ui/docs/data-display/#data-table) tem um script próprio, de 1,5 kB (\`@tupik/ui/js/data\`), e os [campos com máscara](/ui/docs/form-fields/#mask) têm o deles, de 1,6 kB (\`@tupik/ui/js/mask\`), carregado só em páginas com campos mascarados. Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista essas entradas com a definição completa de cada uma.
             `,
           ),
         },

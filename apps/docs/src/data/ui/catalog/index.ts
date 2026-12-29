@@ -10,9 +10,9 @@ import formsBasic from './forms-basic';
 import formsFields from './forms-fields';
 import layout from './layout';
 import navigation from './navigation';
-import type { UiCatalogCategory, UiCatalogEntry } from './types';
+import type { UiCatalogCategory, UiCatalogEntry, UiCatalogScript } from './types';
 
-export type { UiCatalogCategory, UiCatalogCategoryId, UiCatalogEntry } from './types';
+export type { UiCatalogCategory, UiCatalogCategoryId, UiCatalogEntry, UiCatalogScript } from './types';
 
 /** Catálogo visual de componentes do Tupik UI (/ui/components/): categorias e itens, na ordem da página. */
 
@@ -107,13 +107,14 @@ export function catalogDocHref(entry: UiCatalogEntry): string | undefined {
   return `/ui/docs/${component.doc.slug}/${entry.section === undefined ? '' : `#${entry.section}`}`;
 }
 
-/** O exemplo precisa do `ui.js` quando algum componente coberto tem comportamento no script. */
+/** O exemplo precisa de um script que não é o `ui.js`: o campo declara, ou um componente coberto tem comportamento. */
 export function catalogNeedsScript(entry: UiCatalogEntry): boolean {
-  return entry.covers.some((id) => components.get(id)?.script === true);
+  return entry.script !== undefined || entry.covers.some((id) => components.get(id)?.script === true);
 }
 
-/** O script de que o exemplo precisa: a tabela de dados tem o seu, à parte do `ui.js`. */
-export const catalogScript = (entry: UiCatalogEntry): string => (entry.covers.includes('data-table') ? '@tupik/ui/js/data' : 'ui.js');
+/** O script de que o exemplo precisa: o da tabela de dados ou o das máscaras quando é o caso; senão, `ui.js`. */
+export const catalogScript = (entry: UiCatalogEntry): 'ui.js' | UiCatalogScript =>
+  entry.script ?? (entry.covers.includes('data-table') ? '@tupik/ui/js/data' : 'ui.js');
 
 /** Âncora de um item na página do catálogo. */
 export const catalogAnchor = (entry: UiCatalogEntry): string => `c-${entry.id}`;

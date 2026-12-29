@@ -8092,6 +8092,7 @@ import '@tupik/ui/css';   // dist/ui.css: everything
 import '@tupik/ui/tokens'; // dist/tokens.css (custom properties only)
 import '@tupik/ui/js';    // dist/ui.min.js (optional behaviors)
 import '@tupik/ui/js/data'; // dist/data.min.js (optional, the data table)
+import '@tupik/ui/js/mask'; // dist/mask.min.js (optional, masked fields)
 ```
 
 A page that uses only some components can load the groups it needs instead of the whole file (see [CSS entries](#css-entries)):
@@ -8129,7 +8130,7 @@ Via a plain `<link>` (no build step):
 </html>
 ```
 
-The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./js/data` (`dist/data.min.js`, the data table; the readable source is `./js/data/readable`, `dist/data.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
+The package exports `./css` (`dist/ui.css`), `./tokens` (`dist/tokens.css`, just the custom properties), `./min` (`dist/ui.min.css`), `./js` (`dist/ui.min.js`, the behaviors minified; the readable source is `./js/readable`, `dist/ui.js`), `./js/data` (`dist/data.min.js`, the data table; the readable source is `./js/data/readable`, `dist/data.js`), `./js/mask` (`dist/mask.min.js`, field masks; the readable source is `./js/mask/readable`, `dist/mask.js`), `./classes` (`dist/classes.txt`, every valid class name), `./manifest` (`dist/manifest.json`), `./config` (`ui.config.mjs`) and `./agents` (`AGENTS.md`).
 
 ### CSS entries
 
@@ -8155,6 +8156,8 @@ A simple page with buttons, forms and a navigation bar, loaded with `base`, `act
 The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
 
 The data table has its own script, `dist/data.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Data table](#data-table)). It declares no name on the page.
+
+The field masks have their own script too, `dist/mask.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Masked fields](#masked-fields)). Load it only on pages with masked fields; it declares no name on the page and adds the `tk-js` class.
 
 The budgets (gzip bytes per entry, a little above the measured size) are in `test/budgets.json`, and `test/entries.test.mjs` fails when an entry goes over its budget, when a class is missing from every group, or when the groups stop holding the same rules as `./css`.
 
@@ -8316,6 +8319,46 @@ With `data-tk-table="remote"` the script does not move the rows and page links d
 
 CSS only, on any `.table`: `data-density="compact"`, `data-align="center|end"` on a cell, `data-sticky-header`, `data-sticky-col` on the cells of a column (from 40rem up) and `data-responsive` with `data-label` on the cells (each row becomes a block below 40rem; a `<th scope="row">` stays visible at its place in the block).
 
+## Masked fields
+
+`@tupik/ui/js/mask` formats a text-like `<input data-mask>` as people type, paste or cut. It is a script of its own, with or without `ui.js`: load it only on pages that have masked fields, with `defer` or from a bundler. A field with no supported `data-mask` is left untouched, and without JavaScript the field is an ordinary input: formatting is an enhancement, not validation.
+
+```js
+import '@tupik/ui/js/mask'; // dist/mask.min.js
+```
+
+```html
+<div class="field">
+  <label class="label" for="cpf">CPF</label>
+  <input class="input" id="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" data-mask="cpf">
+</div>
+<div class="field">
+  <label class="label" for="total">Total</label>
+  <div class="input-group">
+    <span class="input-addon">R$</span>
+    <input class="input" id="total" type="text" inputmode="numeric" data-mask="money" value="123456">
+  </div>
+  <p class="hint">The field submits the formatted text, without the symbol.</p>
+</div>
+```
+
+Use a text-like input (`type="text"`, `tel` or `search`, or no `type`). `type="number"` is not supported and is left alone; set `inputmode="numeric"` and `autocomplete` yourself when they help, because the script never changes `type`, `inputmode`, `autocomplete` or `aria-invalid`. Disabled and readonly fields are skipped, and `aria-*` attributes are never edited.
+
+| `data-mask` | Result |
+| --- | --- |
+| `cpf` | up to 11 digits: `000.000.000-00` |
+| `cnpj` | up to 14 digits: `00.000.000/0000-00` |
+| `cep` | up to 8 digits: `00000-000` |
+| `phone` | Brazilian phone, digits only, up to 11 digits: 10 digits `(00) 0000-0000`, 11 digits `(00) 00000-0000` |
+| `money` | digits from the right in Brazilian format: `5` → `0,05`, `1234` → `12,34`, `123456` → `1.234,56`; empty stays empty; up to 15 digits (larger digit counts are ignored) |
+| any other pattern | `0` is a digit, `A` is a letter, other characters are literal separators: `00000-000`, `AA-0000` |
+
+`phone` while typing is deterministic: up to 2 digits `(DD`; from 3 to 6 digits `(DD) NNNN`; from 7 to 10 digits `(DD) NNNN-NNNN` (landline); the 11th digit switches to `(DD) NNNNN-NNNN` (mobile), and 10 digits stays landline. `money` inserts no currency symbol: use `.input-group` with an `.input-addon` for `R$`, and remember the form sends the formatted text. Invalid characters are ignored (never accepted into the value); fixed-length presets and patterns clamp to their length. Unknown mask names or patterns that are neither a preset nor a valid `0`/`A` pattern are ignored safely, leaving the field alone.
+
+Existing values are formatted when the script loads. While editing, the caret stays after the same number of accepted characters; Backspace over a separator deletes the digit next to it instead of only the separator; a pasted formatted value is normalized. IME composition (`compositionstart`/`compositionend`) is not formatted mid-composition. A form `reset` formats the reset values again on the next microtask. Fields inserted later are handled by event delegation on their first input, paste or reset; dispatch `document.dispatchEvent(new Event('tk:init'))` to format their existing values immediately. The script has no public global, adds the `tk-js` class to `<html>` (as `ui.js` and `data.js` do), and in React a plain `<input data-mask>` works once the script loads.
+
+Limitations: a mask formats, it does not validate (length and checksum like CPF or CNPJ remain application or business validation); the submitted value is formatted text; there is no date or time preset in this scope; only text-like `type` values are supported.
+
 ## Small behaviors
 
 - `<button data-copy="#id">` copies the text or the value of an element (`data-copy-text` copies a fixed text), marks itself with `data-copied` for two seconds, announces the confirmation and fires `tk:copy` (`{ text }`).
@@ -8353,7 +8396,7 @@ Optional primitives for one featured element per area: `surface-glass`, `border-
 ## Build and test
 
 ```bash
-pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, data.js, data.min.js, css/<group>(.min).css, classes.txt, manifest.json
+pnpm --filter @tupik/ui build       # writes dist/ui.css, ui.min.css, ui.js, ui.min.js, data.js, data.min.js, mask.js, mask.min.js, css/<group>(.min).css, classes.txt, manifest.json
 pnpm --filter @tupik/ui test        # build checks: layers, tokens only, effects, reduced motion
 pnpm --filter @tupik/ui typecheck   # the scripts with // @ts-check
 ```
