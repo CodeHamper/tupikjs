@@ -1,6 +1,6 @@
 import { escapeHtml } from '../render.js';
 import type { RenderContext } from './context.js';
-import { closes, FENCE } from './code.js';
+import { closes, matchFence } from './code.js';
 
 const DEFINITION = /^ {0,3}\[\^([^\]\s]{1,100})\]:[ \t]?(.*)$/;
 
@@ -11,13 +11,13 @@ export function extractFootnotes(lines: readonly string[]): { lines: string[]; f
   let fence: string | undefined;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] as string;
-    const open = FENCE.exec(line);
+    const open = matchFence(line);
     if (fence !== undefined) {
       if (closes(fence, line)) fence = undefined;
       kept.push(line);
       continue;
     }
-    if (open !== null) fence = open[2];
+    if (open !== null) fence = open.fence;
     const definition = fence === undefined ? DEFINITION.exec(line) : null;
     if (definition === null) {
       kept.push(line);

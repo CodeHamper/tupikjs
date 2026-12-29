@@ -1,4 +1,4 @@
-import { closes, FENCE } from './code.js';
+import { closes, matchFence } from './code.js';
 
 /** `[label]: url "title"` on its own line. */
 const DEFINITION = /^ {0,3}\[([^\]^][^\]]{0,998})\]:[ \t]*(?:<([^<>\s]*)>|(\S+))(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?[ \t]*$/;
@@ -23,13 +23,13 @@ export function extractReferences(lines: readonly string[]): { lines: string[]; 
   let fence: string | undefined;
   let paragraph = false;
   for (const line of lines) {
-    const open = FENCE.exec(line);
+    const open = matchFence(line);
     if (fence !== undefined) {
       if (closes(fence, line)) fence = undefined;
       kept.push(line);
       continue;
     }
-    if (open !== null) fence = open[2];
+    if (open !== null) fence = open.fence;
     const definition = fence === undefined && !paragraph ? DEFINITION.exec(line) : null;
     if (definition === null) {
       kept.push(line);

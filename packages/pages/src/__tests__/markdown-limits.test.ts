@@ -94,3 +94,149 @@ describe('Markdown on hostile input', () => {
     expect(renderMarkdown('__a_b__ and _x_y_')).toBe('<p><strong>a_b</strong> and <em>x_y</em></p>');
   });
 });
+
+describe('Markdown scanners stay linear on hostile input', () => {
+  // Old scanners took 0.5-2.5 s on these inputs; linear scans stay well under 100 ms, even on a busy CI machine.
+  const LIMIT = 200;
+
+  it('scans fence lines with tabs and line separators in linear time', () => {
+    for (const source of ['```' + '\t'.repeat(1000) + '\u2028x', '~~~' + '\t'.repeat(1000) + '\u2029x']) {
+      let html = '';
+      expect(timed(() => (html = renderMarkdown(source)))).toBeLessThan(LIMIT);
+      expect(html.match(/<p>/g)).toHaveLength(1);
+      expect(html).not.toContain('<pre');
+    }
+  });
+
+  it('scans headings with tabs and line separators in linear time', () => {
+    const hostile = '# ' + '\t'.repeat(1000) + 'a\u2028';
+    let html = '';
+    expect(timed(() => (html = renderMarkdown(hostile)))).toBeLessThan(LIMIT);
+    expect(html.match(/<p>/g)).toHaveLength(1);
+    expect(html).not.toContain('<h1');
+    const long = '# ' + '\t'.repeat(16000) + 'a';
+    expect(timed(() => (html = renderMarkdown(long)))).toBeLessThan(LIMIT);
+    expect(html).toBe('<h1>a</h1>');
+  });
+
+  it('scans list items with spaces and line separators in linear time', () => {
+    for (const source of ['- ' + ' '.repeat(16000) + '\u2028', '1. ' + ' '.repeat(16000) + '\u2029x']) {
+      let html = '';
+      expect(timed(() => (html = renderMarkdown(source)))).toBeLessThan(LIMIT);
+      expect(html).not.toContain('<ul');
+      expect(html).not.toContain('<ol');
+    }
+  });
+
+  it('scans long table delimiters with pipes, hyphens, spaces and line separators in linear time', () => {
+    for (const source of [
+      'a|b\n' + ' '.repeat(16000) + '|',
+      'a|b\n' + '|\t'.repeat(8000) + '\u2028-',
+      'a|b\n' + '| - '.repeat(8000) + '\u2028',
+    ]) {
+      let html = '';
+      expect(timed(() => (html = renderMarkdown(source)))).toBeLessThan(LIMIT);
+      expect(html).not.toContain('<table');
+    }
+    expect(renderMarkdown('a|b\n| --- | :---: |')).toBe(
+      '<table>\n<thead>\n<tr><th>a</th><th align="center">b</th></tr>\n</thead>\n</table>',
+    );
+  });
+
+  it('scans tags with long names and no closing angle bracket in linear time', () => {
+    for (const source of ['<a' + 'a'.repeat(20000), 'x<a' + 'a'.repeat(20000) + 'y']) {
+      let html = '';
+      expect(timed(() => (html = renderMarkdown(source)))).toBeLessThan(LIMIT);
+      expect(html.match(/<p>/g)).toHaveLength(1);
+      expect(html).toContain('&#60;a');
+      expect(html).not.toContain('<a');
+    }
+  });
+
+  it('scans unclosed tag runs and keeps allowed HTML state', () => {
+    const unclosed = '<a '.repeat(30000);
+    let html = '';
+    expect(timed(() => (html = renderMarkdown(unclosed)))).toBeLessThan(LIMIT);
+    expect(html).toContain('&#60;a');
+    expect(renderMarkdown('a <kbd>b', { html: ['kbd'] })).toBe('<p>a <kbd>b</p></kbd>');
+    expect(renderMarkdown('Press <kbd>Ctrl</kbd> + <b>K</b>', { html: ['kbd'] })).toBe(
+      '<p>Press <kbd>Ctrl</kbd> + &#60;b&#62;K&#60;/b&#62;</p>',
+    );
+    const title = 'x'.repeat(5000);
+    expect(renderMarkdown(`<span title="${title}">y</span>`, { html: ['span'] })).toBe(
+      `<p><span title="${title}">y</span></p>`,
+    );
+  });
+
+  it('scans a line with many trailing spaces that is not a line break in linear time', () => {
+    const source = '.' + ' '.repeat(20000) + 'x\nnext';
+    let html = '';
+    expect(timed(() => (html = renderMarkdown(source)))).toBeLessThan(LIMIT);
+    expect(html.match(/<p>/g)).toHaveLength(1);
+    expect(html).toContain('\nnext</p>');
+  });
+
+  it('scans unclosed smartypants footnote markers in linear time', () => {
+    let html = '';
+    expect(timed(() => (html = renderMarkdown('[^'.repeat(20000), { smartypants: true })))).toBeLessThan(LIMIT);
+    expect(html).toContain('[^');
+  });
+
+  it('maps text with long tags and whitespace in linear time', () => {
+    const source = '<a' + 'a'.repeat(30000);
+    expect(timed(() => mapText(source, (text) => text))).toBeLessThan(LIMIT);
+    expect(mapText('a <kbd>x</kbd> b', (text) => text.toUpperCase())).toBe('A <kbd>X</kbd> B');
+  });
+});
+
+describe('Markdown scanner state', () => {
+  it('keeps later renders intact after a mapText callback throws', () => {
+    const cases: readonly (readonly [string, string, string])[] = [
+      ['hello [a](b) world', '[x](y)', '<p><a href="y">x</a></p>'],
+      ['hello [a][r]', '[x][r]\n\n[r]: /p', '<p><a href="/p">x</a></p>'],
+      ['hello https://a.dev', 'https://a.dev', '<p><a href="https://a.dev">https://a.dev</a></p>'],
+    ];
+    for (const [source, markdown, expected] of cases) {
+      expect(() =>
+        mapText(source, () => {
+          throw new Error('boom');
+        }),
+      ).toThrow('boom');
+      expect(renderMarkdown(markdown)).toBe(expected);
+    }
+  });
+
+  it('keeps rendering working from inside a mapText callback', () => {
+    let inner: readonly [string, string] | undefined;
+    const mapped = mapText('hello [a](https://a.dev) and https://b.dev', (text) => {
+      if (inner === undefined) {
+        inner = [
+          renderMarkdown('[y](z)'),
+          mapText('see [m](n) and https://c.dev', (part) => part.toUpperCase()),
+        ];
+      }
+      return text.toUpperCase();
+    });
+    expect(mapped).toBe('HELLO [a](https://a.dev) AND https://b.dev');
+    expect(inner).toEqual(['<p><a href="z">y</a></p>', 'SEE [m](n) AND https://c.dev']);
+  });
+
+  it('renders markdown from a transformInline callback', () => {
+    let inner = '';
+    const html = renderMarkdown('hello [a](b)', {
+      transformInline: (source) =>
+        mapText(source, (text) => {
+          inner = renderMarkdown('[y](z)');
+          return text.toUpperCase();
+        }),
+    });
+    expect(html).toBe('<p>HELLO <a href="b">a</a></p>');
+    expect(inner).toBe('<p><a href="z">y</a></p>');
+  });
+
+  it('escapes a stray angle bracket inside an HTML block and rejects malformed table delimiters', () => {
+    expect(renderMarkdown('<div>\n2 < 3\n</div>', { html: ['div'] })).toBe('<div>\n2 &#60; 3\n</div>');
+    expect(renderMarkdown('a|b\n---\u2028|')).not.toContain('<table');
+    expect(renderMarkdown('| a | b |\n| --- | x |')).not.toContain('<table');
+  });
+});

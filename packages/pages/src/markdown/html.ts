@@ -29,8 +29,65 @@ const GLOBAL_ATTRIBUTES = ['class', 'title', 'lang', 'dir'];
 const VOID = new Set(['br']);
 /** Elements that start an HTML block when a line begins with them (the rest are inline). */
 export const BLOCK_ELEMENTS: ReadonlySet<string> = new Set(['aside', 'dd', 'details', 'div', 'dl', 'dt', 'figcaption', 'figure', 'section', 'summary']);
-/** Every scan stops at the next `<`, so a `<` without `>` costs the distance to the next one: linear on hostile text. */
-export const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)([^<>]*)>/g;
+export interface TagMatch {
+  readonly index: number;
+  /** Index just past the closing `>`. */
+  readonly end: number;
+  readonly closing: boolean;
+  readonly name: string;
+  readonly attributes: string;
+  readonly raw: string;
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a);
+}
+
+function isNameCode(code: number): boolean {
+  return isAsciiLetter(code) || (code >= 0x30 && code <= 0x39) || code === 0x2d;
+}
+
+/**
+ * A tag at `start`: `<`, an optional `/`, an ASCII name and attributes up to the next `>`, never crossing `<`.
+ * Scanned by hand so a long name without `>` cannot backtrack between the name and the attribute run.
+ */
+export function tagAt(text: string, start: number): TagMatch | null {
+  const length = text.length;
+  if (start >= length || text.charCodeAt(start) !== 0x3c) return null;
+  let i = start + 1;
+  let closing = false;
+  if (i < length && text.charCodeAt(i) === 0x2f) {
+    closing = true;
+    i += 1;
+  }
+  const nameStart = i;
+  if (i >= length || !isAsciiLetter(text.charCodeAt(i))) return null;
+  i += 1;
+  while (i < length && isNameCode(text.charCodeAt(i))) i += 1;
+  const name = text.slice(nameStart, i);
+  const attributesStart = i;
+  while (i < length) {
+    const code = text.charCodeAt(i);
+    if (code === 0x3e) {
+      return { index: start, end: i + 1, closing, name, attributes: text.slice(attributesStart, i), raw: text.slice(start, i + 1) };
+    }
+    if (code === 0x3c) return null;
+    i += 1;
+  }
+  return null;
+}
+
+/** The earliest tag at or after `from`, skipping `<` that does not start one. Linear over the scanned suffix. */
+export function nextTag(text: string, from: number): TagMatch | null {
+  let start = text.indexOf('<', from);
+  while (start !== -1) {
+    const match = tagAt(text, start);
+    if (match !== null) return match;
+    start = text.indexOf('<', start + 1);
+  }
+  return null;
+}
+
 const ATTRIBUTE = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
 /** The allowed elements, lowercased; an element outside the safe list (script, iframe, style, a form...) throws. */
@@ -88,10 +145,19 @@ export function closeAll(state: HtmlState): string {
 export function htmlLine(state: HtmlState, line: string): string {
   let out = '';
   let last = 0;
-  for (const match of line.matchAll(TAG)) {
-    const tag = safeTag(state, match[1] === '/', match[2] as string, match[3] as string);
-    out += escapeHtml(line.slice(last, match.index)) + (tag ?? escapeHtml(match[0]));
-    last = match.index + match[0].length;
+  let position = 0;
+  for (;;) {
+    const start = line.indexOf('<', position);
+    if (start === -1) break;
+    const match = tagAt(line, start);
+    if (match === null) {
+      position = start + 1;
+      continue;
+    }
+    const tag = safeTag(state, match.closing, match.name, match.attributes);
+    out += escapeHtml(line.slice(last, start)) + (tag ?? escapeHtml(match.raw));
+    last = match.end;
+    position = match.end;
   }
   return out + escapeHtml(line.slice(last));
 }
