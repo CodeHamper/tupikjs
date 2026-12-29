@@ -1,5 +1,9 @@
 # @tupik/lint
 
+## 1.24.7
+
+No changes in this release.
+
 ## 1.24.6
 
 No changes in this release.

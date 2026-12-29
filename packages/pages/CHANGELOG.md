@@ -1,5 +1,12 @@
 # @tupik/pages
 
+## 0.18.4
+
+### Patch Changes
+
+- 8a1b4aa: Trim leading blank lines and trailing whitespace of `llms` bodies with linear scans instead of a backtracking regular expression.
+- @tupik/core@1.24.7
+
 ## 0.18.3
 
 ### Patch Changes

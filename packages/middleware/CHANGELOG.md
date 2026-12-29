@@ -1,5 +1,12 @@
 # @tupik/middleware
 
+## 1.24.7
+
+### Patch Changes
+
+- 8a1b4aa: Strip IPv6 zone identifiers at the first `%` with a linear scan instead of a backtracking regular expression, so long hostile header values cannot stall parsing. The zone is now everything from the first `%` to the end of the value, including a suffix with line breaks; the previous regular expression did not match across line terminators.
+- @tupik/core@1.24.7
+
 ## 1.24.6
 
 ### Patch Changes
