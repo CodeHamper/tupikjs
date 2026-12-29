@@ -73,16 +73,9 @@ jobs:
       # An empty changeset marks a test-only change under packages/ for the changeset gate, but the version
       # action treats any changeset file, empty included, as a pending release: it would neither open the
       # "Version Packages" pull request nor publish versions already committed to main. Empty changesets
-      # release nothing, so drop them first.
+      # release nothing, so drop them first. A changeset the script cannot read fails the job and deletes nothing.
       - name: Drop empty changesets
-        run: |
-          for file in .changeset/*.md; do
-            [ "$(basename "$file")" = README.md ] && continue
-            if [ -z "$(sed -n '/^---$/,/^---$/p' "$file" | sed '1d;$d' | tr -d '[:space:]')" ]; then
-              rm "$file"
-              echo "dropped $file"
-            fi
-          done
+        run: node .github/scripts/drop-empty-changesets.mjs
 
       # Step 1. Pending changesets: open or update the "Version Packages" pull request and stop.
       # Merging that pull request is the release decision; the next run on main publishes it.
