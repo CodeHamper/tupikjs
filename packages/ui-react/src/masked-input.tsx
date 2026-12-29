@@ -1,4 +1,4 @@
-import { forwardRef, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type CompositionEvent } from 'react';
+import { forwardRef, useEffect, useReducer, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type CompositionEvent } from 'react';
 import { classes, useBrowserLayoutEffect, useFormReset, useSharedRef } from './internal.js';
 import { caretAfter, maskOf, type Mask, type MaskName } from './masks.js';
 
@@ -29,25 +29,44 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
   const [, sync] = useReducer((count: number) => count + 1, 0);
   /** An IME composition owns the text until its end: formatting it before would move the caret of the IME. */
   const composing = useRef(false);
-  /** The text of the input event that ended a composition, for the native input some browsers fire after it. */
-  const emitted = useRef<string | null>(null);
+  /** A composition change waits one task for the native input some browsers fire after it. */
+  const pending = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** What the IME wrote, while a controlled field must show it without telling the application yet. */
   const [draft, setDraft] = useState<string | null>(null);
 
+  const cancelPending = (): void => {
+    pending.current = false;
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  };
+
+  useEffect(() => () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = false;
+  }, []);
+  useEffect(() => {
+    if (value === undefined || !pending.current) return;
+    cancelPending();
+    setDraft(null);
+  }, [value]);
+
   // Preact does not put a refused value back by itself.
   useBrowserLayoutEffect(() => {
-    if (shown === undefined || !input.current || composing.current) return;
+    if (shown === undefined || !input.current || composing.current || pending.current) return;
     if (input.current.value !== shown) input.current.value = shown;
     before.current = shown;
   });
   // `preact/compat` empties a controlled field on a reset without rendering it again; the sync runs the effect above.
   useFormReset(input, () => {
     composing.current = false;
-    emitted.current = null;
     if (value !== undefined) setDraft(null);
     if (shown === undefined) before.current = format(defaultValue ?? '');
     sync();
-  });
+  }, cancelPending);
 
   const changed = (event: ChangeEvent<HTMLInputElement>): void => {
     if (composing.current) {
@@ -56,26 +75,25 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
       return;
     }
     const field = event.currentTarget;
-    if (emitted.current !== null) {
-      const last = emitted.current;
-      emitted.current = null;
-      // Some browsers send a native input with the already formatted text after compositionend.
-      if (field.value === last) return;
-    }
+    const wasPending = pending.current;
+    if (wasPending) cancelPending();
     const text = field.value;
     const kind = (event.nativeEvent as InputEvent).inputType as string | undefined;
+    const previous = rules.clean(before.current);
     const deleted = kind ? kind.startsWith('delete') : text.length < before.current.length;
     let next = rules.clean(text);
     // An amount never runs out of digits (0,05 becomes 0,00): deleting down to zero is how the field gets empty.
     if (rules.fromEnd && deleted && next === '0') next = '';
     const formatted = rules.format(next);
     const caret = caretAfter(rules, text, field.selectionStart ?? text.length, formatted, !deleted ? 'insert' : kind === 'deleteContentForward' ? 'forward' : 'back');
+    if (value !== undefined && wasPending) setDraft(null);
     before.current = formatted;
     if (text !== formatted) {
       field.value = formatted;
       // Only a field with the focus has a caret to place: in some browsers setting it moves the focus.
       if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
     }
+    if (next === previous) return;
     onChange?.(event);
     onValueChange?.(next, formatted);
     if (value !== undefined) sync();
@@ -91,24 +109,31 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
     const field = event.currentTarget;
     onCompositionEnd?.(event);
     if (!wasComposing) return;
-    if (value !== undefined) setDraft(null);
-    if (field.disabled || field.readOnly) return;
+    if (field.disabled || field.readOnly) {
+      if (value !== undefined) setDraft(null);
+      return;
+    }
     const text = field.value;
     const next = rules.clean(text);
     if (next === rules.clean(before.current)) {
+      if (value !== undefined) setDraft(null);
       if (text !== before.current) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, before.current);
       return;
     }
     const formatted = rules.format(next);
-    before.current = formatted;
     const caret = caretAfter(rules, text, field.selectionStart ?? text.length, formatted, 'insert');
     // Write around React's value tracker so the input event that follows reaches `onChange`; a text already
     // formatted has no change for it to see, so a sentinel goes through the tracked setter first.
+    if (value !== undefined) setDraft(formatted);
     if (text === formatted) field.value = `${formatted}\u0000`;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, formatted);
     if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-    emitted.current = formatted;
+    cancelPending();
+    pending.current = true;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      input.current?.dispatchEvent(new Event('input', { bubbles: true }));
+    }, 0);
   };
 
   return (

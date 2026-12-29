@@ -192,7 +192,7 @@ it('MaskedInput: a reset of a controlled form keeps the text of the application'
   expect(state()).toEqual(['123.456.789-0', '1234567890']);
 });
 
-it('MaskedInput: keeps the raw text while an IME composes, and formats once at the end', () => {
+it('MaskedInput: keeps the raw text while an IME composes, and formats once at the end', async () => {
   const onValueChange = vi.fn();
   const onChange = vi.fn();
   const onCompositionStart = vi.fn();
@@ -208,12 +208,14 @@ it('MaskedInput: keeps the raw text while an IME composes, and formats once at t
   expect([onCompositionStart.mock.calls.length, onCompositionEnd.mock.calls.length]).toEqual([1, 0]);
   act(() => void fireEvent.compositionEnd(field));
   expect(field.value).toBe('123.456.789-09');
+  expect(onValueChange).not.toHaveBeenCalled();
+  expect(onCompositionEnd).toHaveBeenCalledTimes(1);
+  await later();
   expect(onValueChange).toHaveBeenCalledExactlyOnceWith('12345678909', '123.456.789-09');
   expect(onChange).toHaveBeenCalledTimes(1);
-  expect(onCompositionEnd).toHaveBeenCalledTimes(1);
 });
 
-it('MaskedInput: emits once when a native input follows compositionend, controlled or uncontrolled', () => {
+it('MaskedInput: emits once when a native input follows compositionend, controlled or uncontrolled', async () => {
   const controlled = { onChange: vi.fn(), onValueChange: vi.fn() };
   const free = { onChange: vi.fn(), onValueChange: vi.fn() };
   function Page() {
@@ -233,9 +235,11 @@ it('MaskedInput: emits once when a native input follows compositionend, controll
     act(() => edit(field, '12345678909', 11, 'insertCompositionText'));
     expect(spies.onValueChange).not.toHaveBeenCalled();
     act(() => void fireEvent.compositionEnd(field));
-    expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+    expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 0, 0]);
     act(() => edit(field, '123.456.789-09', 11, 'insertText'));
     expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+    await later();
+    expect([spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual([1, 1]);
     act(() => edit(field, '123.456.789-0', 13, 'insertText'));
     expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-0', 2, 2]);
   }
@@ -258,10 +262,85 @@ it('MaskedInput: ignores an empty, cancelled or orphan composition end', () => {
   act(() => void fireEvent.compositionEnd(field));
   expect(events.onCompositionEnd).toHaveBeenCalledTimes(3);
   unchanged();
+  act(() => edit(field, '123.456.789-09', 11, 'insertText'));
+  unchanged();
   act(() => { fireEvent.compositionStart(field); edit(field, '12345678909', 11, 'insertCompositionText'); });
   act(() => void fireEvent.compositionEnd(field));
   expect(events.onCompositionEnd).toHaveBeenCalledTimes(4);
   unchanged();
+  act(() => edit(field, '123.456.789-09', 11, 'insertText'));
+  unchanged();
+});
+
+it('MaskedInput: emits once when a controlled refusal or transform is followed by a native input', async () => {
+  const refused = { onChange: vi.fn(), onValueChange: vi.fn() };
+  const transformed = { onChange: vi.fn(), onValueChange: vi.fn() };
+  function Page() {
+    const [value, setValue] = useState('12345678909');
+    return (
+      <>
+        <MaskedInput aria-label="Refused" mask="cpf" value="12345678909" onChange={(event) => refused.onChange(event.currentTarget.value)} onValueChange={refused.onValueChange} />
+        <MaskedInput aria-label="Transformed" mask="cpf" value={value} onChange={(event) => transformed.onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { transformed.onValueChange(next, formatted); setValue(''); }} />
+      </>
+    );
+  }
+  mount(<Page />);
+  for (const [label, spies, expected] of [['Refused', refused, '123.456.789-09'], ['Transformed', transformed, '']] as const) {
+    const field = input(label);
+    act(() => { field.focus(); fireEvent.compositionStart(field); });
+    act(() => { fireEvent.compositionUpdate(field, { data: '1234567890' }); });
+    act(() => edit(field, '1234567890', 10, 'insertCompositionText'));
+    act(() => void fireEvent.compositionEnd(field));
+    act(() => edit(field, '123.456.789-0', 13, 'insertText'));
+    await later();
+    expect(field.value).toBe(expected);
+    expect(spies.onChange).toHaveBeenCalledTimes(1);
+    expect(spies.onValueChange).toHaveBeenCalledExactlyOnceWith('1234567890', '123.456.789-0');
+  }
+});
+
+it('MaskedInput: keeps a transformed controlled value when a native input arrives after the deferred composition commit', async () => {
+  const onValueChange = vi.fn();
+  function Page() {
+    const [value, setValue] = useState('12345678909');
+    return <MaskedInput aria-label="Field" mask="cpf" value={value} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(''); }} />;
+  }
+  mount(<Page />);
+  const field = input('Field');
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => { fireEvent.compositionUpdate(field, { data: '1234567890' }); });
+  act(() => edit(field, '1234567890', 10, 'insertCompositionText'));
+  act(() => void fireEvent.compositionEnd(field));
+  await later();
+  expect(field.value).toBe('');
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith('1234567890', '123.456.789-0');
+  act(() => edit(field, '', 0, 'insertText'));
+  await later();
+  expect(field.value).toBe('');
+  expect(onValueChange).toHaveBeenCalledTimes(1);
+});
+
+it('MaskedInput: emits a paste of the same text after the application clears the value', async () => {
+  const onChange = vi.fn();
+  const onValueChange = vi.fn();
+  function Page() {
+    const [value, setValue] = useState('');
+    return <><button type="button" onClick={() => setValue('')}>clear</button><MaskedInput aria-label="Field" mask="cpf" value={value} onChange={(event) => onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(next); }} /></>;
+  }
+  mount(<Page />);
+  const field = input('Field');
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => { fireEvent.compositionUpdate(field, { data: '12345678909' }); });
+  act(() => edit(field, '12345678909', 11, 'insertCompositionText'));
+  act(() => void fireEvent.compositionEnd(field));
+  await later();
+  expect([field.value, onValueChange.mock.calls.length, onChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+  press(screen.getByText('clear'));
+  expect(field.value).toBe('');
+  act(() => edit(field, '123.456.789-09', 11, 'insertFromPaste'));
+  expect(field.value).toBe('123.456.789-09');
+  expect([onValueChange.mock.calls.length, onChange.mock.calls.length]).toEqual([2, 2]);
+  expect(onValueChange).toHaveBeenLastCalledWith('12345678909', '123.456.789-09');
 });
 
 it('Modal, ConfirmDialog, toast and DataTable work too', async () => {
