@@ -62,6 +62,17 @@ describe('htmlToMarkdown', () => {
     );
   });
 
+  it('escapes backslashes before pipes in table cells', () => {
+    const html =
+      '<table><thead><tr><th>a\\b</th><th>a|b</th><th>a\\|b</th><th><code>a\\|b</code></th></tr></thead>' +
+      '<tbody><tr><td>a\\\\b</td><td>a\\\\|b</td><td><code>a\\b</code></td><td><code>a | b</code></td></tr></tbody></table>';
+    expect(en(html)).toBe(
+      '| a\\\\\\\\b | a\\|b | a\\\\\\\\\\|b | `a\\\\\\|b` |\n' +
+      '| --- | --- | --- | --- |\n' +
+      '| a\\\\\\\\\\\\\\\\b | a\\\\\\\\\\\\\\\\\\|b | `a\\\\b` | `a \\| b` |\n',
+    );
+  });
+
   it('writes a callout as a quote and leaves scripts, buttons and hidden nodes out', () => {
     expect(en('<aside class="callout"><p>Careful.</p></aside><script>var a = "<p>no</p>";</script><button>x</button><p hidden>h</p><p data-pagefind-ignore>i</p>')).toBe('> Careful.\n');
   });

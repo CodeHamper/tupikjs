@@ -211,7 +211,7 @@ export function htmlToMarkdown(source: string | HtmlElement, options: HtmlMarkdo
     const cells = (row: HtmlElement): string[] =>
       row.children
         .filter((cell): cell is HtmlElement => typeof cell !== 'string' && (cell.tag === 'td' || cell.tag === 'th') && keep(cell))
-        .map((cell) => line(cell.children).replace(/\|/g, '\\|'));
+        .map((cell) => line(cell.children).replace(/\\/g, '\\\\').replace(/\|/g, '\\|'));
     const body = rows.map(cells).filter((row) => row.length > 0);
     const head = body[0];
     if (head === undefined) return '';
