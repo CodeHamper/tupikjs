@@ -293,26 +293,78 @@ describe('MaskedInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith('12345678909', '123.456.789-09');
   });
 
-  it('cancels a pending composition commit on unmount and on reset', async () => {
+  it('cancels a pending composition commit on a reset, and leaves no native input event', async () => {
+    const onChange = vi.fn();
     const onValueChange = vi.fn();
-    const first = render(<MaskedInput aria-label="Field" mask="cpf" onValueChange={onValueChange} />);
-    const one = field();
-    act(() => { one.focus(); fireEvent.compositionStart(one); });
-    act(() => edit(one, '1', 1, 'insertCompositionText'));
-    act(() => { fireEvent.compositionEnd(one); });
-    first.unmount();
-    await later();
-    expect(onValueChange).not.toHaveBeenCalled();
-    const { container } = render(<form><MaskedInput aria-label="Field" mask="cpf" onValueChange={onValueChange} /></form>);
+    function Page() {
+      const [value, setValue] = useState('12345678909');
+      return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onChange={(event) => onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(next); }} /></form>;
+    }
+    const { container } = render(<StrictMode><Page /></StrictMode>);
     const form = container.querySelector('form') as HTMLFormElement;
-    const two = field();
-    act(() => { two.focus(); fireEvent.compositionStart(two); });
-    act(() => edit(two, '12345678909', 11, 'insertCompositionText'));
-    act(() => { fireEvent.compositionEnd(two); });
+    const input = field();
+    act(() => { input.focus(); fireEvent.compositionStart(input); });
+    act(() => { fireEvent.compositionUpdate(input, { data: '1234567890' }); });
+    act(() => edit(input, '1234567890', 10, 'insertCompositionText'));
+    act(() => { fireEvent.compositionEnd(input); });
+    const inputs = vi.fn();
+    document.addEventListener('input', inputs, true);
+    try {
+      act(() => { form.reset(); });
+      await later();
+      expect(input.value).toBe('123.456.789-09');
+      expect(container.querySelector('output')?.textContent).toBe('12345678909');
+      expect([onChange.mock.calls.length, onValueChange.mock.calls.length, inputs.mock.calls.length]).toEqual([0, 0, 0]);
+    } finally {
+      document.removeEventListener('input', inputs, true);
+    }
+  });
+
+  it('cancels a pending composition commit timer on unmount', () => {
+    vi.useFakeTimers();
+    try {
+      const onChange = vi.fn();
+      const onValueChange = vi.fn();
+      const { unmount } = render(<MaskedInput aria-label="Field" mask="cpf" value="12345678909" onChange={(event) => onChange(event.currentTarget.value)} onValueChange={onValueChange} />);
+      const input = field();
+      const before = vi.getTimerCount();
+      act(() => { input.focus(); fireEvent.compositionStart(input); });
+      act(() => edit(input, '1234567890', 10, 'insertCompositionText'));
+      act(() => { fireEvent.compositionEnd(input); });
+      const pending = vi.getTimerCount();
+      expect(pending).toBeGreaterThan(before);
+      unmount();
+      expect(vi.getTimerCount()).toBe(pending - 1);
+      act(() => { vi.runAllTimers(); });
+      expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a pending composition commit when the reset is prevented', async () => {
+    const onChange = vi.fn();
+    const onValueChange = vi.fn();
+    function Page() {
+      const [value, setValue] = useState('12345678909');
+      return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onChange={(event) => onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(next); }} /></form>;
+    }
+    const { container } = render(<StrictMode><Page /></StrictMode>);
+    const form = container.querySelector('form') as HTMLFormElement;
+    const input = field();
+    const stop = (event: Event) => event.preventDefault();
+    form.addEventListener('reset', stop);
+    act(() => { input.focus(); fireEvent.compositionStart(input); });
+    act(() => { fireEvent.compositionUpdate(input, { data: '1234567890' }); });
+    act(() => edit(input, '1234567890', 10, 'insertCompositionText'));
+    act(() => { fireEvent.compositionEnd(input); });
     act(() => { form.reset(); });
     await later();
-    expect(onValueChange).not.toHaveBeenCalled();
-    expect(two.value).toBe('');
+    expect(input.value).toBe('123.456.789-0');
+    expect(container.querySelector('output')?.textContent).toBe('1234567890');
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([1, 1]);
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('1234567890', '123.456.789-0');
+    form.removeEventListener('reset', stop);
   });
 
   it('ends a composition without formatting when the field is disabled or read-only meanwhile', () => {

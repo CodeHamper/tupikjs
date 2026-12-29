@@ -43,11 +43,7 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
     }
   };
 
-  useEffect(() => () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = false;
-  }, []);
+  useEffect(() => cancelPending, []);
   useEffect(() => {
     if (value === undefined || !pending.current) return;
     cancelPending();

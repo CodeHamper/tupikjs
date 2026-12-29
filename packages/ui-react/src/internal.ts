@@ -29,7 +29,10 @@ export function useFormReset(ref: { readonly current: HTMLInputElement | null },
   useEffect(() => {
     const reset = (event: Event): void => {
       if (!ref.current || event.target !== ref.current.form) return;
-      stop.current?.();
+      // A listener later in the dispatch may still stop the reset.
+      queueMicrotask(() => {
+        if (!event.defaultPrevented && ref.current) stop.current?.();
+      });
       // The browser resets the fields after the event, unless a listener stops it.
       setTimeout(() => {
         if (!event.defaultPrevented && ref.current) latest.current();

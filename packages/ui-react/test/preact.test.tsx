@@ -343,6 +343,80 @@ it('MaskedInput: emits a paste of the same text after the application clears the
   expect(onValueChange).toHaveBeenLastCalledWith('12345678909', '123.456.789-09');
 });
 
+it('MaskedInput: cancels a pending composition commit on a reset, and leaves no native input event', async () => {
+  const onChange = vi.fn();
+  const onValueChange = vi.fn();
+  function Page() {
+    const [value, setValue] = useState('12345678909');
+    return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onChange={(event) => onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(next); }} /></form>;
+  }
+  mount(<Page />);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const field = input('Field');
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => { fireEvent.compositionUpdate(field, { data: '1234567890' }); });
+  act(() => edit(field, '1234567890', 10, 'insertCompositionText'));
+  act(() => void fireEvent.compositionEnd(field));
+  const inputs = vi.fn();
+  document.addEventListener('input', inputs, true);
+  try {
+    act(() => { form.reset(); });
+    await later();
+    expect(field.value).toBe('123.456.789-09');
+    expect(root.querySelector('output')?.textContent).toBe('12345678909');
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length, inputs.mock.calls.length]).toEqual([0, 0, 0]);
+  } finally {
+    document.removeEventListener('input', inputs, true);
+  }
+});
+
+it('MaskedInput: cancels a pending composition commit timer on unmount', () => {
+  vi.useFakeTimers();
+  try {
+    const onChange = vi.fn();
+    const onValueChange = vi.fn();
+    mount(<MaskedInput aria-label="Field" mask="cpf" value="12345678909" onChange={(event) => onChange(event.currentTarget.value)} onValueChange={onValueChange} />);
+    const field = input('Field');
+    const before = vi.getTimerCount();
+    act(() => { field.focus(); fireEvent.compositionStart(field); });
+    act(() => edit(field, '1234567890', 10, 'insertCompositionText'));
+    act(() => void fireEvent.compositionEnd(field));
+    const pending = vi.getTimerCount();
+    expect(pending).toBeGreaterThan(before);
+    act(() => render(null, root));
+    expect(vi.getTimerCount()).toBe(pending - 1);
+    act(() => { vi.runAllTimers(); });
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('MaskedInput: keeps a pending composition commit when the reset is prevented', async () => {
+  const onChange = vi.fn();
+  const onValueChange = vi.fn();
+  function Page() {
+    const [value, setValue] = useState('12345678909');
+    return <form><output>{value}</output><MaskedInput aria-label="Field" mask="cpf" value={value} onChange={(event) => onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { onValueChange(next, formatted); setValue(next); }} /></form>;
+  }
+  mount(<Page />);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const field = input('Field');
+  const stop = (event: Event) => event.preventDefault();
+  form.addEventListener('reset', stop);
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => { fireEvent.compositionUpdate(field, { data: '1234567890' }); });
+  act(() => edit(field, '1234567890', 10, 'insertCompositionText'));
+  act(() => void fireEvent.compositionEnd(field));
+  act(() => { form.reset(); });
+  await later();
+  expect(field.value).toBe('123.456.789-0');
+  expect(root.querySelector('output')?.textContent).toBe('1234567890');
+  expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([1, 1]);
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith('1234567890', '123.456.789-0');
+  form.removeEventListener('reset', stop);
+});
+
 it('Modal, ConfirmDialog, toast and DataTable work too', async () => {
   const onClose = vi.fn();
   function Page() {
