@@ -72,7 +72,7 @@ describe('caretAfter', () => {
     ['(119|) 8765-4321', 'insert', '(11) 9|8765-4321'],
     ['|', 'back', '|'],
   ] as const)('phone: %s after %s is %s', (before, how, after) => {
-    const text = before.replace('|', '');
+    const text = before.split('|').join('');
     const formatted = write(masks.phone, text);
     const at = caretAfter(masks.phone, text, before.indexOf('|'), formatted, how);
     expect(`${formatted.slice(0, at)}|${formatted.slice(at)}`).toBe(after);
@@ -83,7 +83,7 @@ describe('caretAfter', () => {
     ['1.2934|,56', 'insert', '12.934|,56'],
     ['1.2|4,56', 'back', '12|4,56'],
   ] as const)('currency: %s after %s is %s', (before, how, after) => {
-    const text = before.replace('|', '');
+    const text = before.split('|').join('');
     const formatted = write(masks.currency, text);
     const at = caretAfter(masks.currency, text, before.indexOf('|'), formatted, how);
     expect(`${formatted.slice(0, at)}|${formatted.slice(at)}`).toBe(after);
