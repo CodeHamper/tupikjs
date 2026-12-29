@@ -163,15 +163,17 @@ describe('contents', () => {
 describe('secrets', () => {
   const workflow = text('.github/workflows/mobile.yml');
 
-  // A long literal assigned to a secret-like name. `^` and `~` are left out of the value so that a dependency
-  // range such as `"@tupik/password": "^1.24.10"` is not read as one.
-  const assigned = /(?:password|secret|token|api_?key)["']?\s*[:=]\s*["'][^"'$\s^~]{8,}["']/i;
+  // A long literal assigned to a secret-like name. A dependency range such as `"@tupik/password": "^1.24.10"`
+  // starts with `^` or `~` and a digit, so it is not read as one; a literal that merely contains them still is.
+  const assigned = /(?:password|secret|token|api_?key)["']?\s*[:=]\s*["'](?![\^~]\d)[^"'$\s]{8,}["']/i;
 
   it('reads a long literal as a secret, a dependency range as none', () => {
     expect('"@tupik/password": "^1.24.10"').not.toMatch(assigned);
     expect('"@tupik/password": "~1.24.10"').not.toMatch(assigned);
     expect('"password": "hunter2hunter2"').toMatch(assigned);
     expect("apiKey = 'a1b2c3d4e5f6'").toMatch(assigned);
+    expect('"password": "Ab^cdefgh12"').toMatch(assigned);
+    expect('token = "abc~defghijk"').toMatch(assigned);
   });
 
   it('has none in the files', () => {
