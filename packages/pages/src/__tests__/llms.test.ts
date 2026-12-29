@@ -149,6 +149,30 @@ describe('llmsFiles', () => {
   it('refuses two entries with the same link', () => {
     expect(() => llmsFiles([{ base: 'docs', slug: 'a', body: '1' }, { slug: 'docs/a', body: '2' }])).toThrow('tupik-pages: llms: two entries have the link /docs/a');
   });
+
+  it('trims leading blank lines and trailing whitespace of a body', () => {
+    const bodyOf = (body: string): string => fileNamed('llms/a.md', [{ slug: 'a', body }]);
+    const wrap = (body: string): string => `# a\n\n> /a\n\n${body}\n`;
+    expect(bodyOf('')).toBe(wrap(''));
+    expect(bodyOf(' \t\r\n\n# A\n\nBody.\n \t\n')).toBe(wrap('# A\n\nBody.'));
+    expect(bodyOf(' \t\n\r\n')).toBe(wrap(''));
+    expect(bodyOf('\r\n\u2028Body\u2029\r')).toBe(wrap('\u2028Body'));
+    // Only spaces and tabs may pad a leading blank line, and leading spaces before content stay.
+    expect(bodyOf(' \f\nBody')).toBe(wrap(' \f\nBody'));
+    expect(bodyOf('\n  Body  ')).toBe(wrap('  Body'));
+    // Interior blank lines and whitespace stay as written.
+    expect(bodyOf('A\n\n \t\nB\n')).toBe(wrap('A\n\n \t\nB'));
+  });
+
+  it('trims a body with thousands of whitespace-only lines in linear time', () => {
+    const internal = 'x' + ' \t\n'.repeat(5_000) + 'y';
+    const started = performance.now();
+    expect(fileNamed('llms/a.md', [{ slug: 'a', body: internal }])).toBe(`# a\n\n> /a\n\n${internal}\n`);
+    expect(performance.now() - started).toBeLessThan(100);
+    const edges = ' \t\r\n'.repeat(5_000) + 'Body' + ' \t\r\n'.repeat(5_000);
+    const expected = `# a\n\n> /a\n\nBody\n`;
+    expect(fileNamed('llms/a.md', [{ slug: 'a', body: edges }])).toBe(expected);
+  });
 });
 
 const exists = (path: string): Promise<boolean> =>

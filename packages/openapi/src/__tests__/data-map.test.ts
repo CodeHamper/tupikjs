@@ -103,4 +103,20 @@ describe('review fixes: subject access and data map keys', () => {
     expect(row).toMatch(/\| a b c d \| x\\\|y \|$/);
     expect(markdown).not.toContain('\r');
   });
+
+  it('escapes backslashes and pipes in Markdown table cells', () => {
+    const cases: [string, string][] = [
+      ['a\\b', 'a\\\\b'],
+      ['a|b', 'a\\|b'],
+      ['a\\|b', 'a\\\\\\|b'],
+      ['a\\\\b', 'a\\\\\\\\b'],
+      ['a\\\\|b', 'a\\\\\\\\\\|b'],
+      ['a\\|b\nc\\\\d', 'a\\\\\\|b c\\\\\\\\d'],
+    ];
+    for (const [input, expected] of cases) {
+      const markdown = formatDataMapMarkdown(buildDataMap(secureApp(), { defaults: { purpose: input } }));
+      const row = markdown.split('\n').find((line) => line.startsWith('| POST /accounts')) ?? '';
+      expect(row.endsWith(`| ${expected} | — |`), input).toBe(true);
+    }
+  });
 });

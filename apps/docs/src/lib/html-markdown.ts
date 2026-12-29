@@ -187,6 +187,10 @@ export function htmlToMarkdown(source: string | HtmlElement, options: HtmlMarkdo
   /** Inline content on one line, for table cells, headings and list items. */
   const line = (nodes: readonly HtmlNode[]): string => inline(nodes).replace(/\s+/g, ' ').trim();
 
+  /** Escapes a pipe for a table cell without doubling the backslashes `line()` already wrote: keep the run odd. */
+  const escapeCell = (text: string): string =>
+    text.replace(/(\\*)\|/g, (match, slashes: string) => (slashes.length % 2 === 0 ? `${slashes}\\|` : match));
+
   const isBlock = (node: HtmlNode): boolean => typeof node !== 'string' && BLOCKS.has(node.tag);
 
   /** The language of a code block: the extension of the file name in the caption, `sh` for a terminal line. */
@@ -211,7 +215,7 @@ export function htmlToMarkdown(source: string | HtmlElement, options: HtmlMarkdo
     const cells = (row: HtmlElement): string[] =>
       row.children
         .filter((cell): cell is HtmlElement => typeof cell !== 'string' && (cell.tag === 'td' || cell.tag === 'th') && keep(cell))
-        .map((cell) => line(cell.children).replace(/\|/g, '\\|'));
+        .map((cell) => escapeCell(line(cell.children)));
     const body = rows.map(cells).filter((row) => row.length > 0);
     const head = body[0];
     if (head === undefined) return '';

@@ -47,10 +47,11 @@ function parseIpv6(text: string): Uint8Array | undefined {
 
 const MAPPED_PREFIX = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff];
 
-/** IPv4 → 4 bytes, IPv6 → 16 bytes; an IPv4-mapped IPv6 address becomes its IPv4. */
+/** IPv4 → 4 bytes, IPv6 → 16 bytes; an IPv4-mapped IPv6 address becomes its IPv4. A zone is everything from the first `%` to the end, including line breaks. */
 export function parseIp(text: string): Uint8Array | undefined {
   if (!text.includes(':')) return parseIpv4(text);
-  const bytes = parseIpv6(text.replace(/%.*$/, ''));
+  const zone = text.indexOf('%');
+  const bytes = parseIpv6(zone === -1 ? text : text.slice(0, zone));
   if (bytes === undefined) return undefined;
   return MAPPED_PREFIX.every((value, index) => bytes[index] === value) ? bytes.slice(12) : bytes;
 }
@@ -88,8 +89,9 @@ const WITH_PORT = /^(?:([\d.]+):\d{1,5}|\[([^\]]+)\](?::\d{1,5})?)$/;
 
 /**
  * The IP address in one entry of a proxy header, or `undefined` when the entry is anything else (`unknown`, an obfuscated
- * name, a host name, free text). The port and the IPv6 zone (`%eth0`) are dropped, and an IPv4-mapped IPv6 address
- * becomes its IPv4, so one client does not get two rate limit keys.
+ * name, a host name, free text). The port and the IPv6 zone (`%eth0`, or everything from the first `%` to the end, even
+ * across line breaks) are dropped, and an IPv4-mapped IPv6 address becomes its IPv4, so one client does not get two rate
+ * limit keys.
  */
 export function ipAddress(entry: string): string | undefined {
   const text = entry.trim();
@@ -97,5 +99,7 @@ export function ipAddress(entry: string): string | undefined {
   const address = match?.[1] ?? match?.[2] ?? text;
   const bytes = parseIp(address);
   if (bytes === undefined) return undefined;
-  return bytes.length === 4 ? bytes.join('.') : address.replace(/%.*$/, '');
+  if (bytes.length === 4) return bytes.join('.');
+  const zone = address.indexOf('%');
+  return zone === -1 ? address : address.slice(0, zone);
 }

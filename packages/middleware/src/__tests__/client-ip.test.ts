@@ -3,6 +3,7 @@ import { clientIp, getClientIp, ipAllow, rateLimit, resolveClientIp } from '../i
 import type { ClientIpOptions } from '../index.js';
 import { harness, request } from './helpers.js';
 import { createApp, createModule } from '@tupik/core';
+import { parseIp } from '../ip.js';
 
 describe('clientIp', () => {
   it('stores the IP resolved with the rateLimit trust rules', async () => {
@@ -178,5 +179,33 @@ describe('ipAllow', () => {
     expect(() => ipAllow({ allow: [] })).toThrow(TypeError);
     const { app } = harness(ipAllow({ allow: ['10.0.0.0/8'] }));
     expect((await app.fetch(request('/'))).status).toBe(500);
+  });
+});
+
+
+describe('parseIp', () => {
+  it('strips an IPv6 zone at the first percent sign', () => {
+    const plain = parseIp('fe80::1');
+    expect(plain).toBeDefined();
+    expect(parseIp('fe80::1%eth0')).toEqual(plain);
+    expect(parseIp('fe80::1%eth0\nignored')).toEqual(plain);
+    expect(parseIp('fe80::1%eth0%eth1')).toEqual(plain);
+    expect(parseIp('fe80::1%')).toEqual(plain);
+    expect(parseIp('fe80::1')).toEqual(plain);
+  });
+
+  it('keeps IPv4 without a colon on the IPv4 path and unmaps IPv4-mapped IPv6', () => {
+    expect(parseIp('192.0.2.1')).toEqual(new Uint8Array([192, 0, 2, 1]));
+    expect(parseIp('192.0.2.1%eth0')).toBeUndefined();
+    expect(parseIp('::ffff:192.0.2.1')).toEqual(new Uint8Array([192, 0, 2, 1]));
+    expect(parseIp('::ffff:192.0.2.1%1')).toEqual(new Uint8Array([192, 0, 2, 1]));
+  });
+
+  it('handles a long hostile zone without backtracking', () => {
+    const hostile = 'fe80::1' + '%'.repeat(20_000) + '\nignored';
+    const expected = parseIp('fe80::1');
+    const started = performance.now();
+    expect(parseIp(hostile)).toEqual(expected);
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });

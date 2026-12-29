@@ -131,8 +131,9 @@ function listFields(fields: FieldsByClass): string {
   return CLASS_ORDER.flatMap((dataClass) => (fields[dataClass] ?? []).map((path) => `${path} (${dataClass})`)).join(', ');
 }
 
+/** One Markdown table cell: a literal backslash or pipe is escaped, so the row keeps its columns, and line breaks become spaces. */
 function cell(text: string | undefined): string {
-  return text === undefined || text === '' ? '—' : text.replace(/\|/g, '\\|').replace(/\r\n|\r|\n/g, ' ');
+  return text === undefined || text === '' ? '—' : text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r\n|\r|\n/g, ' ');
 }
 
 /** Markdown report: one table row per route, then the subject requests and the routes still missing a legal basis. */

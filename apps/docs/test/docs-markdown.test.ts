@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { renderMarkdown } from '@tupik/pages/content';
 import { docs } from '@site-data/docs';
 import { SITE_URL } from '@site-data/site';
 import { docMdHref, docsLlmsTxt } from '@site-lib/doc-markdown';
@@ -62,6 +63,44 @@ describe('htmlToMarkdown', () => {
     );
   });
 
+  it('escapes pipes in table cells without doubling backslashes or breaking inline code', () => {
+    const html =
+      '<table><thead><tr>' +
+      '<th>DEFAULT_REDACT_KEYS</th><th><code>limit</code></th><th>Above <code>limit</code> bytes</th>' +
+      '<th>a|b</th><th>a\\b</th><th>a\\|b</th><th>a\\\\|b</th><th>a*b</th>' +
+      '<th><code>a | b</code></th><th><code>a\\b</code></th>' +
+      '</tr></thead></table>';
+    const markdown = en(html);
+    const row = (...cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
+    expect(markdown).toBe(
+      [
+        row(
+          String.raw`DEFAULT\_REDACT\_KEYS`,
+          '`limit`',
+          'Above `limit` bytes',
+          String.raw`a\|b`,
+          String.raw`a\\b`,
+          String.raw`a\\\|b`,
+          String.raw`a\\\\\|b`,
+          String.raw`a\*b`,
+          "`a \\| b`",
+          "`a\\b`",
+        ),
+        row(...Array.from({ length: 10 }, () => '---')),
+      ].join('\n') + '\n',
+    );
+    // GFM renders every cell back to the text or inline code of the HTML, keeping the table columns aligned.
+    expect(renderMarkdown(markdown)).toBe(
+      [
+        '<table>',
+        '<thead>',
+        String.raw`<tr><th>DEFAULT_REDACT_KEYS</th><th><code>limit</code></th><th>Above <code>limit</code> bytes</th><th>a|b</th><th>a\b</th><th>a\|b</th><th>a\\|b</th><th>a*b</th><th><code>a | b</code></th><th><code>a\b</code></th></tr>`,
+        '</thead>',
+        '</table>',
+      ].join('\n'),
+    );
+  });
+
   it('writes a callout as a quote and leaves scripts, buttons and hidden nodes out', () => {
     expect(en('<aside class="callout"><p>Careful.</p></aside><script>var a = "<p>no</p>";</script><button>x</button><p hidden>h</p><p data-pagefind-ignore>i</p>')).toBe('> Careful.\n');
   });
@@ -109,6 +148,15 @@ describe('docs Markdown twins', () => {
     expect(en).toContain('```sh\npnpm add @tupik/core @tupik/node\n```');
     expect(en).toContain("```ts\nimport { createApp, createModule } from '@tupik/core';");
     expect(en).toContain(`[\`schema\`](${SITE_URL}/docs/schema/)`);
+  });
+
+  it('keeps table cell escapes single in the Markdown twins', async () => {
+    const tracing = await (await get('/docs/middleware/tracing.md')).text();
+    expect(tracing).toContain('DEFAULT\\_REDACT\\_KEYS');
+    expect(tracing).not.toContain('DEFAULT\\\\_REDACT');
+    const api = await (await get('/docs/api.md')).text();
+    expect(api).toContain('Above \\`limit\\` bytes');
+    expect(api).not.toContain('Above \\\\`limit');
   });
 
   it('answers 404 for a twin of a page that does not exist', async () => {
