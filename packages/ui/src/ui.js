@@ -45,9 +45,15 @@
   syncThemeToggles();
 
   // Abas: [data-tabs] com [role=tab][aria-controls] e [role=tabpanel].
+  // Lista com data-controlled: quem renderiza a árvore (React, Preact) cuida do estado e o script não toca nela.
+  /** @param {Element} tab */
+  const tabListOf = (tab) => {
+    const list = tab.closest('[role="tablist"]');
+    return list?.hasAttribute('data-controlled') ? null : list;
+  };
   /** @param {HTMLElement} tab @param {boolean} focus */
   const selectTab = (tab, focus) => {
-    const list = tab.closest('[role="tablist"]');
+    const list = tabListOf(tab);
     if (!list) return;
     for (const t of /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[role="tab"]'))) {
       const on = t === tab;
@@ -65,7 +71,7 @@
   /** Setas, Home e End numa aba. Chamado pelo ouvinte do documento: vale também para abas inseridas depois. */
   /** @param {KeyboardEvent} e @param {Element} tab */
   const moveTab = (e, tab) => {
-    const list = tab.closest('[role="tablist"]');
+    const list = tabListOf(tab);
     if (!list) return;
     const tabs = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('[role="tab"]')]);
     const i = tabs.findIndex((other) => other === tab);

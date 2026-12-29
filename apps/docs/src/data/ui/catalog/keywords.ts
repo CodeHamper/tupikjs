@@ -90,6 +90,7 @@ export const catalogKeywords: Readonly<Record<string, string>> = {
   breadcrumb: 'path trail caminho migalhas navegacao',
   pagination: 'pager pages next previous paginas proxima anterior',
   'period-nav': 'previous next month period date anterior proximo mes periodo data',
+  'tab-bar': 'bottom navigation mobile phone app inferior rodape celular',
   steps: 'wizard stepper progress etapas assistente passo',
   'skip-link': 'accessibility keyboard acessibilidade teclado',
   'menu-button': 'dropdown actions kebab acoes',

@@ -96,6 +96,45 @@ const [deleting, setDeleting] = useState(false);
   cancelLabel="«Cancel|Cancelar»"
 />`;
 
+const stateCode = `<Tabs
+  aria-label="«Customer|Cliente»"
+  items={[
+    { value: 'data', label: '«Data|Dados»', content: <CustomerData /> },
+    { value: 'invoices', label: '«Invoices|Cobranças»', content: <Invoices /> },
+  ]}
+/>
+
+<Menu
+  label="«Actions|Ações»"
+  align="end"
+  items={[
+    { label: '«Edit|Editar»', onSelect: () => setEditing(true) },
+    { type: 'separator' },
+    { label: '«Delete|Excluir»', danger: true, onSelect: () => setDeleting(true) },
+  ]}
+/>
+
+<label className="label" htmlFor="city">«City|Cidade»</label>
+<Combobox id="city" name="city" options={cities} value={city} onValueChange={setCity} />
+
+<label className="label" htmlFor="due">«Due date|Vencimento»</label>
+<DateField id="due" name="due" value={due} onValueChange={setDue} disabledDays={[0, 6]} />`;
+
+const maskCode = `<label className="label" htmlFor="phone">«Phone|Telefone»</label>
+<MaskedInput id="phone" name="phone" mask="phone" value={phone} onValueChange={setPhone} />
+// «shows (11) 98765-4321, and phone is|mostra (11) 98765-4321, e phone é» '11987654321'`;
+
+const preactCode = `export default {
+  resolve: {
+    alias: {
+      'react/jsx-runtime': 'preact/jsx-runtime',
+      'react-dom': 'preact/compat',
+      react: 'preact/compat',
+    },
+    dedupe: ['preact'],
+  },
+};`;
+
 const formCode = `const form = useRef<HTMLFormElement>(null);
 const { setErrors, clearErrors } = useFormErrors(form);
 
@@ -135,6 +174,11 @@ const uiReact: ContentGuide = {
         'The package is in <code>0.x</code>: a minor release may change its API.',
         'O pacote está na <code>0.x</code>: uma versão minor pode mudar a API.',
       ),
+      p(
+        'It runs on Preact too, with <code>react</code> pointing to <code>preact/compat</code>. In Vite, <code>@preact/preset-vite</code> already does it; without it:',
+        'Ele roda no Preact também, com <code>react</code> apontando para <code>preact/compat</code>. No Vite, o <code>@preact/preset-vite</code> já faz isso; sem ele:',
+      ),
+      code(preactCode, 'vite.config.js'),
     ),
     section(
       l('Next.js App Router', 'App Router do Next.js'),
@@ -248,6 +292,39 @@ const uiReact: ContentGuide = {
       ),
     ),
     section(
+      l('Tabs, menu, combobox and date', 'Abas, menu, combobox e data'),
+      code(stateCode, 'customer.tsx'),
+      p(
+        'In plain HTML the script drives these parts by writing on the elements. In a component tree that competes with the renderer, so here the state is of the component and the script leaves them alone: they need only the CSS. <code>Tabs</code>, <code>Combobox</code> and <code>DateField</code> take <code>value</code> with <code>onValueChange</code>, or <code>defaultValue</code> to keep the state themselves.',
+        'No HTML puro, o script conduz essas partes escrevendo nos elementos. Numa árvore de componentes isso disputa com quem renderiza, então aqui o estado é do componente e o script não mexe: basta o CSS. <code>Tabs</code>, <code>Combobox</code> e <code>DateField</code> aceitam <code>value</code> com <code>onValueChange</code>, ou <code>defaultValue</code> para guardar o próprio estado.',
+      ),
+      list(
+        l('<code>Tabs</code> mounts only the content of the open tab; <code>keepMounted</code> keeps the others. The arrows, Home and End select, and with <code>activation="manual"</code> they only move the focus.', '<code>Tabs</code> monta só o conteúdo da aba aberta; <code>keepMounted</code> mantém as outras. As setas, Home e End selecionam, e com <code>activation="manual"</code> só movem o foco.'),
+        l('<code>Menu</code> closes and gives the focus back to its button before <code>onSelect</code> runs, so a <code>Modal</code> opened there gives it back to the same place.', '<code>Menu</code> fecha e devolve o foco ao botão antes de o <code>onSelect</code> rodar, então um <code>Modal</code> aberto ali o devolve ao mesmo lugar.'),
+        l('In a <code>Combobox</code>, what is typed only filters: leaving without choosing puts the last choice back, and erasing the text chooses <code>null</code>. With <code>remote</code>, <code>onSearch</code> asks for the options and nothing is filtered.', 'Num <code>Combobox</code>, o que se digita só filtra: sair sem escolher devolve a última escolha, e apagar o texto escolhe <code>null</code>. Com <code>remote</code>, o <code>onSearch</code> pede as opções e nada é filtrado.'),
+        l('<code>DateField</code> is <code>&lt;input type="date"&gt;</code> with the calendar of Tupik UI; the value is always <code>YYYY-MM-DD</code>. Without the popover API it is the field of the browser.', '<code>DateField</code> é o <code>&lt;input type="date"&gt;</code> com o calendário do Tupik UI; o valor é sempre <code>AAAA-MM-DD</code>. Sem a API de popover, é o campo do navegador.'),
+      ),
+    ),
+    section(
+      l('Masked fields', 'Campos com máscara'),
+      code(maskCode, 'customer-form.tsx'),
+      table(
+        l('Masks', 'Máscaras'),
+        [l('Mask', 'Máscara'), l('Shows', 'Mostra'), l('Value', 'Valor')],
+        [
+          ['<code>phone</code>', l('<code>(11) 98765-4321</code>, <code>(11) 3333-4444</code>', '<code>(11) 98765-4321</code>, <code>(11) 3333-4444</code>'), l('<code>11987654321</code>', '<code>11987654321</code>')],
+          ['<code>cpf</code>', l('<code>123.456.789-09</code>', '<code>123.456.789-09</code>'), l('<code>12345678909</code>', '<code>12345678909</code>')],
+          ['<code>cnpj</code>', l('<code>12.ABC.345/01DE-35</code>', '<code>12.ABC.345/01DE-35</code>'), l('<code>12ABC34501DE35</code>, with the letters of the numbers issued since July 2026', '<code>12ABC34501DE35</code>, com as letras dos números emitidos desde julho de 2026')],
+          ['<code>cep</code>', l('<code>01310-100</code>', '<code>01310-100</code>'), l('<code>01310100</code>', '<code>01310100</code>')],
+          ['<code>currency</code>', l('<code>1.234,56</code>', '<code>1.234,56</code>'), l('<code>123456</code>, in cents, never negative', '<code>123456</code>, em centavos, nunca negativo')],
+        ],
+      ),
+      p(
+        'A form sends the formatted text; <code>masks.cpf.clean(text)</code> takes the punctuation out. A mask does not check verification digits or whether the value is complete: validate that in your schema. <code>patternMask(\'AAA-0*00\')</code> and <code>currencyMask()</code> make others.',
+        'Um formulário envia o texto formatado; <code>masks.cpf.clean(texto)</code> tira a pontuação. A máscara não confere dígito verificador nem se o valor está completo: valide isso no seu schema. <code>patternMask(\'AAA-0*00\')</code> e <code>currencyMask()</code> criam outras.',
+      ),
+    ),
+    section(
       l('Form errors and toasts', 'Erros de formulário e avisos'),
       code(formCode, 'customer-form.tsx'),
       p(
@@ -267,8 +344,8 @@ const uiReact: ContentGuide = {
         'O nome do evento dá o tipo do <code>detail</code>. O hook ouve no documento, usa o handler mais novo e para junto com o componente. Todos os nomes estão em <code>TupikEventMap</code>.',
       ),
       note(
-        'Fields that the script draws, such as the date field and tags, add elements of their own: do not change the children of that element from React. One that enters the page later is drawn at the first touch, or at once after <code>document.dispatchEvent(new Event(\'tk:init\'))</code>.',
-        'Campos que o script desenha, como o de data e o de tags, acrescentam elementos próprios: não mude os filhos desse elemento pelo React. Um que entra depois na página é desenhado no primeiro toque, ou na hora com <code>document.dispatchEvent(new Event(\'tk:init\'))</code>.',
+        'Fields that the script draws, such as the one-time code and tags, add elements of their own: do not change the children of that element from React. One that enters the page later is drawn at the first touch, or at once after <code>document.dispatchEvent(new Event(\'tk:init\'))</code>.',
+        'Campos que o script desenha, como o de código de uso único e o de tags, acrescentam elementos próprios: não mude os filhos desse elemento pelo React. Um que entra depois na página é desenhado no primeiro toque, ou na hora com <code>document.dispatchEvent(new Event(\'tk:init\'))</code>.',
       ),
     ),
   ],

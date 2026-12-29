@@ -107,6 +107,41 @@
 .period-nav { display: inline-flex; align-items: center; gap: 0.25rem; }
 .period-nav-label { min-width: 8rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* Barra de abas do celular: <nav class="tab-bar" aria-label="…"><a class="tab-bar-item" href="…" aria-current="page"><svg/><span class="tab-bar-label">…</span></a>…</nav>
+   Fica na base de quem rola, em fluxo: não cobre o conteúdo. Dentro do .app-shell some em 64rem, quando a .sidebar aparece. */
+.tab-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--tk-surface);
+  border-top: 1px solid var(--tk-border);
+}
+@media (min-width: 64rem) { .app-shell .tab-bar { display: none; } }
+.tab-bar-item {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.25rem;
+  font-size: var(--tk-fs-xs);
+  font-weight: 500;
+  color: var(--tk-fg-muted);
+  cursor: pointer;
+  transition: color var(--tk-duration);
+}
+.tab-bar-item > svg { flex-shrink: 0; width: 1.375rem; height: 1.375rem; }
+.tab-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-bar-item:hover { color: var(--tk-fg); }
+.tab-bar-item:focus-visible { outline-offset: -3px; border-radius: var(--tk-radius-md); }
+/* O traço e o peso marcam a tela atual junto com a cor. */
+.tab-bar-item[aria-current="page"] { font-weight: 600; color: var(--tk-primary); box-shadow: inset 0 2px 0 var(--tk-primary); }
+
 /* Etapas de um fluxo: <ol class="steps"><li class="step" data-state="done|current">…</li></ol> */
 .steps { display: flex; gap: 0.5rem; counter-reset: step; }
 .step {
@@ -185,9 +220,12 @@
 [data-menu] [role="menuitem"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
 
 /* Combobox: [data-combobox] com input[role="combobox"] e [role="listbox"].
-   Sem JS a lista fica visível; o ui.js a fecha ao carregar ([hidden]). */
-[data-combobox] { position: relative; }
-[data-combobox] [role="listbox"] {
+   Sem JS a lista fica visível; o ui.js a fecha ao carregar ([hidden]).
+   .combobox é a mesma aparência para quem controla a lista por conta própria: o ui.js não mexe nela. */
+[data-combobox],
+.combobox { position: relative; }
+[data-combobox] [role="listbox"],
+.combobox [role="listbox"] {
   position: absolute;
   top: calc(100% + 0.375rem);
   left: 0;
@@ -201,8 +239,10 @@
   border-radius: var(--tk-radius-lg);
   box-shadow: var(--tk-shadow-lg), var(--tk-shadow-inset);
 }
-[data-combobox] [role="listbox"][hidden] { display: none; }
-[data-combobox] [role="option"] {
+[data-combobox] [role="listbox"][hidden],
+.combobox [role="listbox"][hidden] { display: none; }
+[data-combobox] [role="option"],
+.combobox [role="option"] {
   display: block;
   width: 100%;
   padding: 0.5rem 0.625rem;
@@ -212,7 +252,17 @@
   cursor: pointer;
 }
 [data-combobox] [role="option"]:hover,
-[data-combobox] [role="option"][aria-selected="true"] { background: var(--tk-surface-2); }
+.combobox [role="option"]:hover,
+[data-combobox] [role="option"][aria-selected="true"],
+.combobox [role="option"][aria-selected="true"] { background: var(--tk-surface-2); }
 /* O foco fica no input: o contorno mostra a opção ativa também no modo de cores forçadas, que apaga o fundo. */
-[data-combobox] [role="option"][aria-selected="true"] { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
-[data-combobox] [role="option"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
+[data-combobox] [role="option"][aria-selected="true"],
+.combobox [role="option"][aria-selected="true"] { outline: 2px solid var(--tk-ring); outline-offset: -2px; }
+[data-combobox] [role="option"][aria-disabled="true"],
+.combobox [role="option"][aria-disabled="true"] { color: var(--tk-fg-subtle); background: transparent; cursor: not-allowed; }
+@media (pointer: coarse) {
+  [data-menu] [role="menuitem"] { min-height: 2.75rem; }
+  /* O espaço cresce em volta do texto: o display continua o mesmo, e a opção escondida pelo filtro continua escondida. */
+  [data-combobox] [role="option"],
+  .combobox [role="option"] { padding-block: 0.75rem; }
+}

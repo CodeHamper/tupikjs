@@ -3477,8 +3477,8 @@
         "pt": "Combobox"
       },
       "description": {
-        "en": "A text input with a list of suggestions: a `[data-combobox]` container with an `input[role=\"combobox\"]` and a `role=\"listbox\"` of `role=\"option\"` items. Without JavaScript the list stays visible; `ui.js` closes it on load.",
-        "pt": "Um input de texto com uma lista de sugestões: um contêiner `[data-combobox]` com um `input[role=\"combobox\"]` e um `role=\"listbox\"` de itens `role=\"option\"`. Sem JavaScript a lista fica visível; o `ui.js` a fecha ao carregar."
+        "en": "A text input with a list of suggestions: a `[data-combobox]` container with an `input[role=\"combobox\"]` and a `role=\"listbox\"` of `role=\"option\"` items. Without JavaScript the list stays visible; `ui.js` closes it on load. `.combobox` in the place of `[data-combobox]` gives the same look to an application that keeps the state itself: `ui.js` leaves it alone.",
+        "pt": "Um input de texto com uma lista de sugestões: um contêiner `[data-combobox]` com um `input[role=\"combobox\"]` e um `role=\"listbox\"` de itens `role=\"option\"`. Sem JavaScript a lista fica visível; o `ui.js` a fecha ao carregar. `.combobox` no lugar de `[data-combobox]` dá a mesma aparência a uma aplicação que guarda o estado: o `ui.js` não mexe nela."
       },
       "selector": "[data-combobox]",
       "selectors": [
@@ -3498,7 +3498,20 @@
         "components/navigation.css"
       ],
       "script": true,
-      "classes": [],
+      "classes": [
+        {
+          "name": "combobox",
+          "role": "base",
+          "states": [
+            "[role=\"listbox\"]",
+            "[role=\"listbox\"][hidden]",
+            "[role=\"option\"]",
+            "[role=\"option\"]:hover",
+            "[role=\"option\"][aria-disabled=\"true\"]",
+            "[role=\"option\"][aria-selected=\"true\"]"
+          ]
+        }
+      ],
       "attributes": [
         {
           "name": "role=\"combobox\"",
@@ -4862,7 +4875,9 @@
           "name": "dropdown",
           "role": "base",
           "states": [
+            ":not([data-state=\"open\"])",
             ":not([open])",
+            "[data-state=\"open\"]",
             "[open]"
           ]
         },
@@ -4890,6 +4905,15 @@
           "description": {
             "en": "Native open state.",
             "pt": "Estado aberto nativo."
+          }
+        },
+        {
+          "name": "data-state=\"open\"",
+          "on": ".dropdown",
+          "styled": true,
+          "description": {
+            "en": "Open state of an element that is not a `<details>`, set by the application.",
+            "pt": "Estado aberto de um elemento que não é `<details>`, colocado pela aplicação."
           }
         }
       ],
@@ -9934,6 +9958,102 @@
       }
     },
     {
+      "id": "tab-bar",
+      "name": {
+        "en": "Tab bar",
+        "pt": "Barra de abas inferior"
+      },
+      "description": {
+        "en": "The main destinations of an application at the bottom of a phone screen: an icon over a short label. It stays at the bottom while the page scrolls, in the flow, so it covers no content, and it leaves room for the safe area of the device. Inside `.app-shell` it goes away from 64rem up, where the sidebar shows.",
+        "pt": "Os destinos principais de uma aplicação na base da tela do celular: um ícone sobre um rótulo curto. Fica na base enquanto a página rola, no fluxo, então não cobre conteúdo, e deixa espaço para a área segura do aparelho. Dentro do `.app-shell` ela some a partir de 64rem, quando a barra lateral aparece."
+      },
+      "selector": ".tab-bar",
+      "files": [
+        "components/navigation.css"
+      ],
+      "script": false,
+      "classes": [
+        {
+          "name": "tab-bar",
+          "role": "base",
+          "states": []
+        },
+        {
+          "name": "tab-bar-item",
+          "role": "part",
+          "states": [
+            ":focus-visible",
+            ":hover",
+            "[aria-current=\"page\"]"
+          ]
+        },
+        {
+          "name": "tab-bar-label",
+          "role": "part",
+          "states": []
+        }
+      ],
+      "attributes": [
+        {
+          "name": "aria-current=\"page\"",
+          "on": ".tab-bar-item",
+          "styled": true,
+          "description": {
+            "en": "The current screen: color, weight and a line at the top.",
+            "pt": "A tela atual: cor, peso e uma linha no topo."
+          }
+        }
+      ],
+      "customProperties": [],
+      "accessibility": {
+        "applicable": true,
+        "notes": [
+          {
+            "en": "Use a `<nav>` with an `aria-label` and links, not `role=\"tablist\"`: each item goes to another screen. Each one is at least 56px tall.",
+            "pt": "Use um `<nav>` com `aria-label` e links, não `role=\"tablist\"`: cada item leva a outra tela. Cada um tem pelo menos 56px de altura."
+          },
+          {
+            "en": "An item that opens a menu is a `<button type=\"button\">` with `aria-haspopup=\"dialog\"` and `aria-expanded`.",
+            "pt": "Um item que abre um menu é um `<button type=\"button\">` com `aria-haspopup=\"dialog\"` e `aria-expanded`."
+          },
+          {
+            "en": "Every item has a visible label, and its icon takes `aria-hidden=\"true\"`.",
+            "pt": "Todo item tem rótulo visível, e o ícone leva `aria-hidden=\"true\"`."
+          }
+        ]
+      },
+      "usage": {
+        "do": [
+          {
+            "en": "Put it last in the `.app-main`, after the `.app-content`, with 3 to 5 items. For the safe area, the page needs `viewport-fit=cover` in the viewport `<meta>`.",
+            "pt": "Coloque por último no `.app-main`, depois do `.app-content`, com 3 a 5 itens. Para a área segura, a página precisa de `viewport-fit=cover` no `<meta>` de viewport."
+          }
+        ],
+        "dont": [
+          {
+            "en": "Do not switch panels of one screen with it; that is `.tabs`.",
+            "pt": "Não troque painéis de uma mesma tela com ela; isso é `.tabs`."
+          }
+        ]
+      },
+      "tokens": [
+        "--tk-border",
+        "--tk-duration",
+        "--tk-fg",
+        "--tk-fg-muted",
+        "--tk-fs-xs",
+        "--tk-primary",
+        "--tk-radius-md",
+        "--tk-surface"
+      ],
+      "doc": {
+        "slug": "navigation",
+        "url": "https://tupik.org/ui/docs/navigation/#contract",
+        "markdown": "https://tupik.org/ui/docs/navigation.md",
+        "markdownPt": "https://tupik.org/ui/docs/navigation.pt-BR.md"
+      }
+    },
+    {
       "id": "table",
       "name": {
         "en": "Table",
@@ -10200,6 +10320,7 @@
           "name": "tab",
           "role": "part",
           "states": [
+            ":disabled",
             ":focus-visible",
             ":hover",
             "[aria-selected=\"true\"]"
@@ -10214,6 +10335,24 @@
           "description": {
             "en": "The element `ui.js` looks for to wire the tabs.",
             "pt": "O elemento que o `ui.js` procura para ligar as abas."
+          }
+        },
+        {
+          "name": "data-controlled",
+          "on": "[role=\"tablist\"]",
+          "styled": false,
+          "description": {
+            "en": "The application keeps the state of this list, as `Tabs` of `@tupik/ui-react` does: `ui.js` changes nothing in it.",
+            "pt": "A aplicação guarda o estado desta lista, como o `Tabs` do `@tupik/ui-react`: o `ui.js` não muda nada nela."
+          }
+        },
+        {
+          "name": "disabled",
+          "on": "button.tab",
+          "styled": true,
+          "description": {
+            "en": "A tab that cannot be chosen now.",
+            "pt": "Uma aba que não pode ser escolhida agora."
           }
         },
         {
@@ -10302,6 +10441,7 @@
         "--tk-ease-out",
         "--tk-fg",
         "--tk-fg-muted",
+        "--tk-fg-subtle",
         "--tk-fs-sm",
         "--tk-primary",
         "--tk-radius-lg",

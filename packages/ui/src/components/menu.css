@@ -1,8 +1,8 @@
 /* Menu suspenso sem JS: <details class="dropdown"><summary class="btn">…</summary><div class="dropdown-menu">…</div></details>
-   O ui.js fecha ao clicar fora e no Esc. */
+   O ui.js fecha ao clicar fora e no Esc. Num elemento que não é <details>, data-state="open" abre: o estado é da aplicação. */
 .dropdown { position: relative; display: inline-block; }
 .dropdown > summary { list-style: none; }
-.dropdown:not([open]) > .dropdown-menu { display: none; }
+.dropdown:not([open], [data-state="open"]) > .dropdown-menu { display: none; }
 .dropdown > summary::-webkit-details-marker { display: none; }
 .dropdown-menu {
   position: absolute;
@@ -23,8 +23,8 @@
     translate var(--tk-duration-slow) var(--tk-ease-spring),
     display var(--tk-duration-slow) allow-discrete;
 }
-.dropdown:not([open]) > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; }
-@starting-style { .dropdown[open] > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; } }
+.dropdown:not([open], [data-state="open"]) > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; }
+@starting-style { .dropdown:is([open], [data-state="open"]) > .dropdown-menu { opacity: 0; translate: 0 -0.375rem; } }
 @media (prefers-reduced-motion: reduce) {
   .dropdown-menu { transition: none; }
 }
@@ -52,6 +52,7 @@
 .menu-item-danger { color: var(--tk-danger-fg); }
 .menu-item-danger > svg { color: currentColor; }
 .menu-item-danger:hover { background: var(--tk-danger-soft); }
+@media (pointer: coarse) { .dropdown .menu-item { min-height: 2.75rem; } }
 .menu-label { padding: 0.5rem 0.625rem 0.25rem; font-size: var(--tk-fs-xs); font-weight: 600; color: var(--tk-fg-subtle); }
 .menu-divider { height: 1px; margin: 0.375rem -0.375rem; background: var(--tk-border); }
 

@@ -1,4 +1,4 @@
-// U12, U13 and U15: the danger text action combo, disabled chips and 44px touch targets, period navigation,
+// U1, U2, U12, U13 and U15: lists and menus an application controls, the bottom tab bar, the danger text action combo, disabled chips and 44px touch targets, period navigation,
 // and the English/Portuguese catalog examples that document them.
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -384,6 +384,97 @@ describe('U15: period navigation', () => {
   it('ships both classes in classes.txt', () => {
     for (const name of ['period-nav', 'period-nav-label']) expect(ui.classesTxt).toContain(`\n${name}\n`);
     for (const name of ['period-nav', 'period-nav-label']) expect(ui.componentClasses).toContain(name);
+  });
+});
+
+describe('U2: bottom tab bar', () => {
+  const rules = parseRules(ui.css);
+  const all = (rule) => rule.media === null;
+
+  it('sticks to the bottom in the flow and leaves room for the safe area', () => {
+    const bar = cascade(rules, state('nav', ['tab-bar']), all);
+    expect(bar.get('position')).toBe('sticky');
+    expect(bar.get('bottom')).toBe('0');
+    expect(bar.get('display')).toBe('flex');
+    expect(bar.get('padding-bottom')).toBe('env(safe-area-inset-bottom)');
+  });
+
+  it('gives every item the same width and at least 44px, and cuts a long label', () => {
+    const item = cascade(rules, state('a', ['tab-bar-item']), all);
+    expect(item.get('flex')).toBe('1 1 0');
+    expect(item.get('min-width')).toBe('0');
+    expect(rem(item.get('min-height'))).toBeGreaterThanOrEqual(2.75);
+    const label = cascade(rules, state('span', ['tab-bar-label']), all);
+    expect(label.get('text-overflow')).toBe('ellipsis');
+    expect(label.get('max-width')).toBe('100%');
+  });
+
+  it('marks the current screen with more than the color, also on hover', () => {
+    const current = cascade(rules, state('a', ['tab-bar-item'], { attrs: { 'aria-current': 'page' }, pseudos: ['hover'] }), all);
+    expect(current.get('color')).toBe('var(--tk-primary)');
+    expect(Number(current.get('font-weight'))).toBeGreaterThanOrEqual(600);
+    expect(current.get('box-shadow')).toContain('inset');
+  });
+
+  it('gives way to the sidebar inside the app shell, at the width where the sidebar shows', () => {
+    const shown = (selector) => rules.find((rule) => rule.media !== null && rule.selectors.includes(selector));
+    const bar = shown('.app-shell .tab-bar');
+    expect(bar).toBeDefined();
+    expect(new Map(declarationsOf(bar.body)).get('display')).toBe('none');
+    expect(bar.media).toBe(shown('.app-shell > .sidebar').media);
+    expect(rules.filter((rule) => rule.selectors.includes('.tab-bar') && /display:\s*none/.test(rule.body))).toEqual([]);
+  });
+});
+
+describe('U1: state kept by the application', () => {
+  const rules = parseRules(ui.css);
+  const bodyOf = (selector, media = null) => rules.filter((rule) => rule.media === media && rule.selectors.includes(selector)).map((rule) => rule.body).join(';');
+
+  it('opens a dropdown that is not a <details> with data-state="open"', () => {
+    expect(bodyOf('.dropdown:not([open], [data-state="open"]) > .dropdown-menu')).toContain('display: none');
+    expect(rules.some((rule) => rule.selectors.includes('.dropdown:not([open]) > .dropdown-menu'))).toBe(false);
+  });
+
+  it('draws .combobox as [data-combobox], rule by rule', () => {
+    const scripted = rules.filter((rule) => rule.selectors.some((selector) => selector.startsWith('[data-combobox]')));
+    expect(scripted.length).toBeGreaterThan(5);
+    for (const rule of scripted) {
+      const twins = rule.selectors.filter((selector) => selector.startsWith('[data-combobox]')).map((selector) => selector.replace('[data-combobox]', '.combobox'));
+      expect(rule.selectors).toEqual(expect.arrayContaining(twins));
+    }
+  });
+
+  it('gives tabs, menu items and options 44px under pointer: coarse', () => {
+    const coarse = '(pointer: coarse)';
+    for (const selector of ['.tab', '.dropdown .menu-item', '[data-menu] [role="menuitem"]']) expect(bodyOf(selector, coarse), selector).toContain('min-height: 2.75rem');
+    expect(bodyOf('.combobox [role="option"]', coarse)).toContain('padding-block: 0.75rem');
+  });
+
+  const tabs = (attrs) => (h) => [
+    h('div', { role: 'tablist', ...attrs }, ...['a', 'b'].map((id) => h('button', { role: 'tab', id, 'aria-controls': `p-${id}`, 'aria-selected': String(id === 'a') }, id))),
+    ...['a', 'b'].map((id) => h('div', { role: 'tabpanel', id: `p-${id}` })),
+  ];
+
+  it('leaves a tab list with data-controlled alone: loading, click and arrows', () => {
+    const page = runPage(script, (h) => h('div', {}, ...tabs({ 'data-controlled': '' })(h)));
+    const [a, b] = page.$$('[role="tab"]');
+    const untouched = () => {
+      expect([a, b].map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+      expect(page.$$('[role="tabpanel"]').map((panel) => panel.hidden)).toEqual([false, false]);
+    };
+    untouched();
+    b.click();
+    untouched();
+    a.focus();
+    // Alt+ArrowLeft and the like stay with the browser too.
+    expect(page.key('ArrowRight').defaultPrevented).toBe(false);
+    untouched();
+  });
+
+  it('goes on driving a tab list without it', () => {
+    const page = runPage(script, (h) => h('div', {}, ...tabs({})(h)));
+    page.$$('[role="tab"]')[1].click();
+    expect(page.$$('[role="tabpanel"]').map((panel) => panel.hidden)).toEqual([true, false]);
   });
 });
 

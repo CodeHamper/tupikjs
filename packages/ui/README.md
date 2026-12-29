@@ -70,17 +70,17 @@ Only `base` carries the design tokens (`--tk-*`). The other groups read them, so
 | `css/base` | tokens, reset and typography, layout primitives (`container`, `stack`, `cluster`...) | 4.1 KiB |
 | `css/actions` | `button`, `badge`, `alert`, `avatar`, `card` | 3.2 KiB |
 | `css/forms` | `forms`, `fields` (OTP, stepper, password, range), `date`, `picks` (rating, chips), `upload` | 4.7 KiB |
-| `css/navigation` | `navigation` (nav bars, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.5 KiB |
+| `css/navigation` | `navigation` (nav bars, bottom tab bar, breadcrumb, pagination, steps, combobox, menus), `tabs`, `menu`, `tree`, `app-shell`, `resizable` | 3.8 KiB |
 | `css/overlays` | `modal` (dialog, drawer, bottom sheet, popover), `command` (command palette), `feedback` (toast, skeleton, progress), `loading` (loading state, page bar) | 2.8 KiB |
 | `css/data` | `table`, `data` (stats, lists, timeline, empty state), `content` (prose, accordion, code blocks), `carousel` | 3.6 KiB |
 | `css/chat` | `chat` (conversation, composer, tool calls, citations) | 2.4 KiB |
 | `css/effects` | `effects` (glass, gradient borders, backgrounds) | 1.5 KiB |
 | `css/utilities` | every utility class (`mt-4`, `md:grid-cols-3`, `text-muted`, `hover:`...) | 16.8 KiB |
-| `./css` (all of it) | everything above | 36.6 KiB |
+| `./css` (all of it) | everything above | 36.8 KiB |
 
 A simple page with buttons, forms and a navigation bar, loaded with `base`, `actions`, `forms` and `navigation`, sends about 15.5 KiB of CSS before the utilities it uses. The utilities are one entry; they are the largest part. Blocks (`@tupik/ui-blocks`) and charts (`@tupik/ui-charts`) are other packages with their own files: a page that does not import them loads neither.
 
-The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 24.8 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
+The script: `dist/ui.min.js` is 12.3 KiB gzip (the readable `ui.js` is 25.0 KiB gzip). Minifying removes whitespace and comments, shortens local names and keeps the licence comment. The only name the script declares on the page is `window.TupikUI`, with `setErrors(form, errors)` and `clearErrors(form)`.
 
 The data table has its own script, `dist/data.min.js` (1.5 KiB gzip), which nothing in `ui.js` depends on (see [Data table](#data-table)). It declares no name on the page.
 

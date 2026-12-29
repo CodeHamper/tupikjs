@@ -6,6 +6,7 @@
   "keywords": [
     "tupik",
     "react",
+    "preact",
     "nextjs",
     "design-system",
     "components",
@@ -64,6 +65,7 @@
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
     "jsdom": "^31.3.0",
+    "preact": "^10.27.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "typescript": "^5.6.0",

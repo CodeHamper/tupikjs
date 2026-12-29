@@ -1,0 +1,187 @@
+import { act } from 'preact/test-utils';
+import { render, type ComponentChild } from 'preact';
+import { fireEvent, screen } from '@testing-library/dom';
+import { useState, type ReactElement } from 'react';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { Combobox, ConfirmDialog, DataTable, DateField, MaskedInput, Menu, Modal, Tabs, TupikUiProvider, loadTupikUi, loadTupikUiData, toast, type MaskedInputProps } from '../src/index.js';
+import { edit, erase, key, type } from './browser.js';
+
+// The package as a Preact application has it: the bundler answers `react` with `preact/compat`.
+vi.mock('react', () => import('preact/compat'));
+vi.mock('react/jsx-runtime', () => import('preact/jsx-runtime'));
+vi.mock('react/jsx-dev-runtime', () => import('preact/jsx-dev-runtime'));
+
+let root: HTMLElement;
+const mount = (view: ReactElement) => {
+  root = document.body.appendChild(document.createElement('div'));
+  act(() => render(view as unknown as ComponentChild, root)); // the types are the ones of React, the elements the ones of Preact
+};
+const later = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+const press = (element: Element) => act(() => void fireEvent.click(element));
+const input = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+
+beforeAll(async () => {
+  await loadTupikUi();
+  await loadTupikUiData();
+});
+afterEach(() => {
+  act(() => render(null, root));
+  root.remove();
+});
+
+it('is Preact that renders', () => {
+  mount(<Tabs items={[{ value: 'a', label: 'A' }]} />);
+  expect(Object.keys(root).some((name) => name.startsWith('__react'))).toBe(false);
+  expect('__k' in root).toBe(true);
+});
+
+it('Tabs: click, arrows, and a change the application refuses', () => {
+  const items = [{ value: 'day', label: 'Day', content: 'One' }, { value: 'week', label: 'Week', content: 'Seven' }];
+  const refused = vi.fn();
+  mount(<><Tabs items={items} /><Tabs items={items} value="day" onValueChange={refused} aria-label="kept" /></>);
+  const [day, week, keptDay, keptWeek] = screen.getAllByRole('tab') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+  press(week);
+  expect([week.getAttribute('aria-selected'), screen.getAllByRole('tabpanel')[0]?.textContent]).toEqual(['true', 'Seven']);
+  week.focus();
+  act(() => void key('ArrowRight'));
+  expect([document.activeElement, day.getAttribute('aria-selected'), day.tabIndex, week.tabIndex]).toEqual([day, 'true', 0, -1]);
+  press(keptWeek);
+  expect(refused).toHaveBeenCalledExactlyOnceWith('week');
+  expect([keptDay, keptWeek].map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+});
+
+it('Menu: keyboard, the way back of the focus, and a press outside', () => {
+  const remove = vi.fn();
+  mount(<><Menu label="Actions" items={[{ label: 'Edit' }, { label: 'Delete', onSelect: remove }]} /><button>outside</button></>);
+  const button = screen.getByRole('button', { name: 'Actions' });
+  press(button);
+  expect(document.activeElement?.textContent).toBe('Edit');
+  act(() => void key('ArrowDown'));
+  expect(document.activeElement?.textContent).toBe('Delete');
+  act(() => void key('Escape'));
+  expect([document.activeElement, button.getAttribute('aria-expanded')]).toEqual([button, 'false']);
+  press(button);
+  press(screen.getByText('Delete'));
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  press(button);
+  act(() => screen.getByText('outside').focus());
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('Combobox: filters, chooses, goes back, and sends the value', () => {
+  const options = [{ value: 'rec', label: 'Recife' }, { value: 'sao', label: 'São Paulo' }];
+  const onValueChange = vi.fn();
+  mount(<form><Combobox aria-label="City" name="city" options={options} onValueChange={onValueChange} /><button type="button">next</button></form>);
+  const field = input('City');
+  act(() => { field.focus(); edit(field, 'sao'); });
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['São Paulo']);
+  act(() => void key('ArrowDown'));
+  act(() => void key('Enter'));
+  expect([field.value, field.getAttribute('aria-expanded')]).toEqual(['São Paulo', 'false']);
+  expect(new FormData(root.querySelector('form') as HTMLFormElement).get('city')).toBe('sao');
+  act(() => edit(field, 'Rec'));
+  act(() => screen.getByText('next').focus());
+  expect(field.value).toBe('São Paulo');
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith('sao', options[1]);
+});
+
+it('DateField: the calendar writes the date once, controlled or not', async () => {
+  const onValueChange = vi.fn();
+  function Page() {
+    const [date, setDate] = useState('2026-03-10');
+    return <><DateField aria-label="Start" lang="en" value={date} onValueChange={(next) => { onValueChange(next); setDate(next); }} /><DateField aria-label="End" defaultValue="2026-04-10" /></>;
+  }
+  mount(<Page />);
+  for (const [label, from, to] of [['Start', '2026-03-10', '2026-03-11'], ['End', '2026-04-10', '2026-04-11']] as const) {
+    const button = screen.getByRole('button', { name: `Choose date: ${label}` });
+    press(button);
+    expect((document.activeElement as HTMLElement).dataset['date']).toBe(from);
+    act(() => void key('ArrowRight'));
+    press(document.activeElement as Element);
+    expect(input(label).value).toBe(to);
+    expect([button.getAttribute('aria-expanded'), document.activeElement]).toEqual(['false', button]);
+    await later();
+  }
+  expect(onValueChange).toHaveBeenCalledExactlyOnceWith('2026-03-11');
+});
+
+it('Combobox: a reset of the form goes back to the first choice', async () => {
+  const options = [{ value: 'rec', label: 'Recife' }, { value: 'sao', label: 'São Paulo' }];
+  mount(<form><Combobox aria-label="City" name="city" options={options} defaultValue="rec" /></form>);
+  const form = root.querySelector('form') as HTMLFormElement;
+  const state = () => [input('City').value, new FormData(form).get('city')];
+  // With nothing chosen the state does not change, and the browser empties the field all the same.
+  form.reset();
+  await later();
+  expect(state()).toEqual(['Recife', 'rec']);
+  press(input('City'));
+  press(screen.getByText('São Paulo'));
+  expect(state()).toEqual(['São Paulo', 'sao']);
+  form.reset();
+  await later();
+  expect(state()).toEqual(['Recife', 'rec']);
+});
+
+it('DateField: puts a refused date back, from the calendar and typed', () => {
+  const refused = vi.fn();
+  mount(<DateField aria-label="Start" value="2026-03-10" onValueChange={refused} />);
+  press(screen.getByRole('button', { name: 'Choose date: Start' }));
+  press(root.querySelector('[data-date="2026-03-11"]') as Element);
+  expect(input('Start').value).toBe('2026-03-10');
+  act(() => void fireEvent.input(input('Start'), { target: { value: '2026-03-12' } }));
+  expect(input('Start').value).toBe('2026-03-10');
+  expect(refused.mock.calls).toEqual([['2026-03-11'], ['2026-03-12']]);
+});
+
+it('MaskedInput: types, deletes, and puts a refused value back', () => {
+  function Kept({ refuse, ...props }: Omit<MaskedInputProps, 'value'> & { refuse?: boolean }) {
+    const [value, setValue] = useState('11');
+    return <MaskedInput {...props} value={value} onValueChange={(next) => { if (!refuse) setValue(next); }} />;
+  }
+  mount(<><Kept aria-label="Phone" mask="phone" /><Kept aria-label="Refused" mask="phone" refuse /><MaskedInput aria-label="Amount" mask="currency" defaultValue="5" /></>);
+  act(() => { input('Phone').focus(); type(input('Phone'), '98765x4321'); });
+  expect([input('Phone').value, input('Phone').selectionStart]).toEqual(['(11) 98765-4321', 15]);
+  act(() => { input('Phone').setSelectionRange(6, 6); erase(input('Phone')); });
+  expect([input('Phone').value, input('Phone').selectionStart]).toEqual(['(11) 8765-4321', 5]);
+  // A character that is not a digit leaves the same state behind: nothing renders, and the field is still right.
+  act(() => { input('Refused').focus(); type(input('Refused'), 'x'); });
+  expect(input('Refused').value).toBe('(11');
+  act(() => type(input('Refused'), '9'));
+  expect(input('Refused').value).toBe('(11');
+  expect(input('Amount').value).toBe('0,05');
+  act(() => { input('Amount').focus(); input('Amount').setSelectionRange(4, 4); erase(input('Amount')); });
+  expect(input('Amount').value).toBe('');
+});
+
+it('Modal, ConfirmDialog, toast and DataTable work too', async () => {
+  const onClose = vi.fn();
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <TupikUiProvider data>
+        <button onClick={() => setOpen(true)}>open</button>
+        <Modal open={open} title="Edit" onClose={(value) => { onClose(value); setOpen(false); }}><Menu label="More" items={[{ label: 'Copy' }]} /></Modal>
+        <ConfirmDialog open={false} title="Sure?" confirmLabel="Yes" onConfirm={() => undefined} onClose={() => undefined} />
+        <DataTable columns={[{ key: 'name', header: 'Name', sortable: true }]} rows={[{ id: 1, name: 'Caio' }, { id: 2, name: 'Ana' }]} rowKey="id" />
+      </TupikUiProvider>
+    );
+  }
+  mount(<Page />);
+  press(screen.getByText('open'));
+  const dialog = root.querySelector('dialog') as HTMLDialogElement;
+  expect(dialog.open).toBe(true);
+  // Esc closes the menu, and the browser is told not to close the dialog around it.
+  press(screen.getByText('More'));
+  let stopped = false;
+  act(() => { stopped = !key('Escape'); });
+  expect([stopped, dialog.open, screen.getByText('More').getAttribute('aria-expanded')]).toEqual([true, true, 'false']);
+  press(dialog.querySelector('.close') as Element);
+  await later();
+  expect(onClose).toHaveBeenCalledExactlyOnceWith('');
+  expect(dialog.open).toBe(false);
+  press(screen.getByText('Name'));
+  expect([...root.querySelectorAll('tbody tr')].map((row) => row.textContent)).toEqual(['Ana', 'Caio']);
+  toast('Saved', { tone: 'success' });
+  await vi.waitFor(() => expect(document.querySelector('.toast-success')?.textContent).toContain('Saved'));
+});

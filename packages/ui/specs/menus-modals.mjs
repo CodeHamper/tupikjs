@@ -7,7 +7,10 @@ export default [
     id: 'dropdown', doc, base: ['.dropdown'], parts: ['dropdown-menu'], modifiers: ['dropdown-end', 'dropdown-up'],
     name: l('Dropdown', 'Menu suspenso'),
     description: l('A menu that opens from a button, built on `<details>` and `<summary>`: it works without JavaScript. `dropdown-end` aligns it to the end and `dropdown-up` opens it upwards.', 'Um menu que abre a partir de um botão, feito com `<details>` e `<summary>`: funciona sem JavaScript. `dropdown-end` alinha no fim e `dropdown-up` abre para cima.'),
-    attributes: [attr('open', 'details.dropdown', 'Native open state.', 'Estado aberto nativo.')],
+    attributes: [
+      attr('open', 'details.dropdown', 'Native open state.', 'Estado aberto nativo.'),
+      attr('data-state="open"', '.dropdown', 'Open state of an element that is not a `<details>`, set by the application.', 'Estado aberto de um elemento que não é `<details>`, colocado pela aplicação.'),
+    ],
     script: true,
     a11y: [
       l('The `<summary>` is the native disclosure button: Enter or Space toggles it and its expanded state is announced.', 'O `<summary>` é o botão nativo de abrir: Enter ou Espaço alterna e o estado expandido é anunciado.'),
