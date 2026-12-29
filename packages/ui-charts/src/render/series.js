@@ -131,7 +131,8 @@ export function renderSeries(spec) {
       defs += `<linearGradient id="${id}-g${si}" x1="0" x2="0" y1="0" y2="1"><stop class="tk-stop-top ${cls}" offset="0"/><stop class="tk-stop-bottom ${cls}" offset="1"/></linearGradient>`;
       areas += el('path', { class: `tk-area ${cls}${dashCls}`, d: areaPath(points, bottom, curve), fill: `url(#${id}-g${si})` });
     }
-    lines += el('path', { class: `tk-line tk-anim ${cls}${dashCls}`, d: linePath(points, curve), pathLength: 1, fill: 'none' });
+    // pathLength=1 normaliza stroke-dasharray na animação; num traço tracejado ele encurtaria o padrão CSS a uma unidade.
+    lines += el('path', { class: `tk-line tk-anim ${cls}${dashCls}`, d: linePath(points, curve), pathLength: dashCls ? undefined : 1, fill: 'none' });
     if (endDot) {
       const last = [...points].reverse().find((p) => p !== null);
       if (last) dots += el('circle', { class: `tk-dot ${cls}`, cx: num(last.x), cy: num(last.y), r: 2.75 });
@@ -146,7 +147,9 @@ export function renderSeries(spec) {
     const maxWidth = texts.reduce((max, row) => row.reduce((width, text) => Math.max(width, estimateWidth(text)), max), 0);
     const spacing = positions.length > 1 ? Math.abs((positions[1] ?? 0) - (positions[0] ?? 0)) : band;
     const categoryEvery = labelEvery(maxWidth + 8, spacing);
-    const barSeriesEvery = barIndices.length > 1 ? labelEvery(maxWidth + 4, slot.width) : 1;
+    // Na horizontal o espaço entre séries é vertical: conta a altura do texto (~12px), não a largura da faixa.
+    const labelWidth = horizontal ? 12 : maxWidth + 4;
+    const barSeriesEvery = barIndices.length > 1 ? labelEvery(labelWidth, slot.width) : 1;
     series.forEach((item, si) => {
       const seriesKind = kinds[si] ?? 'line';
       const scale = scales[si] ?? fallbackScale;

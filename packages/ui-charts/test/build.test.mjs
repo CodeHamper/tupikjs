@@ -54,6 +54,9 @@ describe('@tupik/ui-charts build', () => {
     expect(out.css).toContain('[data-theme="dark"]');
     expect(out.css).toContain('tk-dash-dashed');
     expect(out.css).toContain('stroke-dasharray: 6 4');
+    expect(out.css).toContain('tk-dash-dotted');
+    expect(out.css).toContain('stroke-dasharray: 2 4');
+    expect(out.css).toContain('.chart-swatch.tk-dash-dotted');
     expect(out.css).toContain('tk-value-label');
   });
 });

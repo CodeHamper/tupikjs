@@ -210,8 +210,8 @@ import '@tupik/ui-charts/css';`,
         {
           kind: 'md',
           text: l(
-            'A `line`, `area` or `bar` chart can combine bars with lines or areas in the same plot. Put `data-type="bar|line|area"` on a series header cell; series without it use the chart `type`. In JSON, add `type`, `axis` and `dash` to each series object. Bars keep the category bands and lines are drawn over them, sharing the category axis. Mixed charts use the vertical layout; `stacked` stacks bars with bars and areas with areas, and never stacks lines.',
-            'Um gráfico `line`, `area` ou `bar` pode combinar barras com linhas ou áreas no mesmo plano. Ponha `data-type="bar|line|area"` na célula de cabeçalho de uma série; as séries sem ele usam o `type` do gráfico. No JSON, adicione `type`, `axis` e `dash` a cada objeto de série. As barras mantêm as faixas de categoria e as linhas são desenhadas sobre elas, compartilhando o eixo de categorias. Gráficos mistos usam o layout vertical; \`stacked\` empilha barras com barras e áreas com áreas, e nunca empilha linhas.',
+            'A `line`, `area` or `bar` chart can combine bars with lines or areas in the same plot. Put `data-type="bar|line|area"` on a series header cell; series without it use the chart `type`. In JSON, add `type`, `axis` and `dash` to each series object. Bars keep the category bands and lines are drawn over them, sharing the category axis. Mixed charts use the vertical layout; `stacked` stacks bars with bars and areas with areas, and never stacks lines. Per-series options are ignored by sparklines, donuts, pies and gauges.',
+            'Um gráfico `line`, `area` ou `bar` pode combinar barras com linhas ou áreas no mesmo plano. Ponha `data-type="bar|line|area"` na célula de cabeçalho de uma série; as séries sem ele usam o `type` do gráfico. No JSON, adicione `type`, `axis` e `dash` a cada objeto de série. As barras mantêm as faixas de categoria e as linhas são desenhadas sobre elas, compartilhando o eixo de categorias. Gráficos mistos usam o layout vertical; \`stacked\` empilha barras com barras e áreas com áreas, e nunca empilha linhas. Opções por série são ignoradas por minigráficos, roscas, pizzas e medidores.',
           ),
         },
         {
@@ -296,8 +296,8 @@ import '@tupik/ui-charts/css';`,
         {
           kind: 'md',
           text: l(
-            'Use `data-dash="dashed"` or `data-dash="dotted"` on a `line` or `area` series (JSON `"dash": "dashed" | "dotted"`; an empty `data-dash` means `dashed`). The stroke and the area top edge use distinct patterns, and the legend and tooltip swatches repeat the same pattern, so series do not rely on color alone. Bars ignore `data-dash`.',
-            'Use `data-dash="dashed"` ou `data-dash="dotted"` numa série `line` ou `area` (JSON `"dash": "dashed" | "dotted"`; `data-dash` vazio vale `dashed`). O traço e a borda superior da área usam padrões distintos, e os quadradinhos da legenda e do tooltip repetem o mesmo padrão, para as séries não dependerem só da cor. Barras ignoram `data-dash`.',
+            'Use `data-dash="dashed"` or `data-dash="dotted"` on a `line` or `area` series (JSON `"dash": "dashed" | "dotted"`; an empty `data-dash` means `dashed`). The stroke and the area top edge use distinct patterns, and the legend and tooltip swatches repeat the same pattern, so series do not rely on color alone. Bars, sparklines and radial charts ignore `data-dash`.',
+            'Use `data-dash="dashed"` ou `data-dash="dotted"` numa série `line` ou `area` (JSON `"dash": "dashed" | "dotted"`; `data-dash` vazio vale `dashed`). O traço e a borda superior da área usam padrões distintos, e os quadradinhos da legenda e do tooltip repetem o mesmo padrão, para as séries não dependerem só da cor. Barras, minigráficos e gráficos radiais ignoram `data-dash`.',
           ),
         },
         {

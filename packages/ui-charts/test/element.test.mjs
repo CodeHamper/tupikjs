@@ -61,11 +61,38 @@ describe('tk-chart element integration', () => {
     svg = el.querySelector('svg');
     expect(svg?.querySelectorAll('.tk-line')).toHaveLength(0);
     expect(svg?.querySelectorAll('.tk-bar')).toHaveLength(4);
+    expect(el.querySelector('.chart-legend li[data-dash]')).toBeNull();
 
     // Observed attribute changes redraw as well.
     el.removeAttribute('value-labels');
     await tick();
     expect(el.querySelectorAll('.tk-value-label')).toHaveLength(0);
+  });
+
+  it('redraws when header data-dash and data-axis mutate', async () => {
+    const el = mount(`<table>
+      <caption>Revenue and rate</caption>
+      <thead><tr><th>Month</th><th>Revenue</th><th data-type="line" data-axis="right" data-dash="dashed">Rate</th></tr></thead>
+      <tbody><tr><td>Jan</td><td>100</td><td>0.2</td></tr><tr><td>Feb</td><td>200</td><td>0.4</td></tr></tbody>
+    </table>`);
+    el.setAttribute('type', 'bar');
+    await tick();
+    let svg = el.querySelector('svg');
+    expect(svg?.querySelector('.tk-axis-right')).not.toBeNull();
+    expect(svg?.querySelector('.tk-line')?.classList.contains('tk-dash-dashed')).toBe(true);
+    const header = el.querySelector('th[data-type="line"]');
+    header?.setAttribute('data-dash', 'dotted');
+    await tick();
+    svg = el.querySelector('svg');
+    expect(svg?.querySelector('.tk-line')?.classList.contains('tk-dash-dotted')).toBe(true);
+    expect(svg?.querySelector('.tk-line')?.classList.contains('tk-dash-dashed')).toBe(false);
+    expect(el.querySelector('.chart-legend li[data-dash="dotted"]')).not.toBeNull();
+    header?.setAttribute('data-axis', 'left');
+    await tick();
+    svg = el.querySelector('svg');
+    expect(svg?.querySelector('.tk-axis-right')).toBeNull();
+    expect(svg?.querySelector('.tk-tick-right')).toBeNull();
+    expect(svg?.querySelector('.tk-line')?.classList.contains('tk-dash-dotted')).toBe(true);
   });
 
   it('renders an empty state without data and registers tk-sparkline', async () => {

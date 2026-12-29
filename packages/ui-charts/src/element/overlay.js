@@ -8,6 +8,20 @@ import { totalOf } from '../lib/data.js';
 /** @typedef {import('../lib/types.js').ChartType} ChartType */
 /** @typedef {import('../lib/types.js').Point} Point */
 /** @typedef {import('./tooltip.js').TipRow} TipRow */
+/** @typedef {import('../lib/types.js').Series} Series */
+/** @typedef {import('../lib/types.js').SeriesDash} SeriesDash */
+
+/**
+ * Dash que realmente aparece na série: barras, minigráficos e radiais ignoram `dash`.
+ * @param {ChartType} type
+ * @param {Series} series
+ * @returns {SeriesDash | undefined}
+ */
+function visibleDash(type, series) {
+  if (type !== 'line' && type !== 'area' && type !== 'bar') return undefined;
+  const kind = series.type === 'bar' || series.type === 'line' || series.type === 'area' ? series.type : type;
+  return kind === 'bar' ? undefined : series.dash;
+}
 
 /**
  * @typedef {object} Cursor
@@ -93,7 +107,7 @@ export function anchorOf(geometry, index) {
  * @returns {{ title: string, rows: TipRow[] }}
  */
 export function tooltipContent(context, index) {
-  const { data, geometry, fmt, pctFmt, labelLong, noValue } = context;
+  const { type, data, geometry, fmt, pctFmt, labelLong, noValue } = context;
   const label = data.labels[index] ?? '';
   if (geometry.kind === 'radial') {
     const values = data.series[0]?.values ?? [];
@@ -108,7 +122,8 @@ export function tooltipContent(context, index) {
       const value = series.values[index];
       /** @type {TipRow} */
       const row = { cls: seriesClass(s), name: series.name, value: value === null || value === undefined ? noValue : fmt(value) };
-      if (series.dash !== undefined) row.dash = series.dash;
+      const dash = visibleDash(type, series);
+      if (dash !== undefined) row.dash = dash;
       return row;
     }),
   };
@@ -132,6 +147,7 @@ export function legendItems({ type, data, geometry, pctFmt }) {
   if (geometry?.kind !== 'cartesian' || data.series.length < 2) return [];
   return data.series.map((series, s) => {
     const item = { cls: seriesClass(s), name: series.name };
-    return series.dash === undefined ? item : { ...item, dash: series.dash };
+    const dash = visibleDash(type, series);
+    return dash === undefined ? item : { ...item, dash };
   });
 }

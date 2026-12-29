@@ -308,6 +308,81 @@ describe('renderChart: dashed lines', () => {
     expect(area.svg).toMatch(/class="tk-line[^"]*tk-dash-dashed/);
     expect(area.svg).toMatch(/class="tk-area[^"]*tk-dash-dashed/);
   });
+
+  it('omits pathLength on dashed line and area paths while keeping it on solid lines', () => {
+    const out = render({
+      type: 'line',
+      data: {
+        labels: ['a', 'b'],
+        series: [
+          { name: 'Dashed', values: [1, 2], dash: 'dashed' },
+          { name: 'Dotted', values: [2, 3], dash: 'dotted' },
+          { name: 'Solid', values: [3, 4] },
+        ],
+      },
+    });
+    const paths = [...out.svg.matchAll(/<path class="tk-line[^"]*"[^>]*>/g)].map((m) => m[0]);
+    const dashed = paths.find((tag) => tag.includes('tk-dash-dashed'));
+    const dotted = paths.find((tag) => tag.includes('tk-dash-dotted'));
+    const solid = paths.find((tag) => !tag.includes('tk-dash-'));
+    expect(dashed).toBeDefined();
+    expect(dotted).toBeDefined();
+    expect(solid).toBeDefined();
+    expect(dashed).not.toContain('pathLength');
+    expect(dotted).not.toContain('pathLength');
+    expect(solid).toContain('pathLength="1"');
+    const area = render({
+      type: 'area',
+      data: { labels: ['a', 'b'], series: [{ name: 'Area', values: [1, 2], dash: 'dashed' }] },
+    });
+    const areaPaths = [...area.svg.matchAll(/<path class="tk-area[^"]*"[^>]*>/g)].map((m) => m[0]);
+    const areaLines = [...area.svg.matchAll(/<path class="tk-line[^"]*"[^>]*>/g)].map((m) => m[0]);
+    expect(areaPaths).toHaveLength(1);
+    expect(areaPaths[0]).toContain('tk-dash-dashed');
+    expect(areaPaths[0]).not.toContain('pathLength');
+    expect(areaLines).toHaveLength(1);
+    expect(areaLines[0]).toContain('tk-dash-dashed');
+    expect(areaLines[0]).not.toContain('pathLength');
+  });
+});
+
+describe('renderChart: per-series options on sparkline and radial', () => {
+  it('ignores per-series type, axis, dash and value labels on sparklines', () => {
+    const out = render({
+      type: 'sparkline',
+      filled: true,
+      valueLabels: true,
+      data: {
+        labels: ['a', 'b', 'c'],
+        series: [{ name: 'Trend', values: [1, 3, 2], type: 'bar', axis: 'right', dash: 'dotted' }],
+      },
+    });
+    expect(out.svg.match(/class="tk-line/g)).toHaveLength(1);
+    expect(out.svg.match(/class="tk-area/g)).toHaveLength(1);
+    expect(out.svg).not.toContain('tk-bar');
+    expect(out.svg).not.toContain('tk-dash-');
+    expect(out.svg).not.toContain('tk-axis-right');
+    expect(out.svg).not.toContain('tk-tick-right');
+    expect(out.svg).not.toContain('tk-value-label');
+    expect(out.geometry?.kind).toBe('cartesian');
+    const line = out.svg.match(/<path class="tk-line[^"]*"[^>]*>/)?.[0] ?? '';
+    expect(line).toContain('pathLength="1"');
+  });
+
+  it('ignores per-series metadata on radial charts', () => {
+    const out = render({
+      type: 'donut',
+      valueLabels: true,
+      data: {
+        labels: ['A', 'B'],
+        series: [{ name: 'Share', values: [3, 2], type: 'bar', axis: 'right', dash: 'dashed' }],
+      },
+    });
+    expect(out.svg.match(/class="tk-slice/g)).toHaveLength(2);
+    expect(out.svg).not.toContain('tk-dash-');
+    expect(out.svg).not.toContain('tk-axis-right');
+    expect(out.svg).not.toContain('tk-value-label');
+  });
 });
 
 describe('renderChart: value labels', () => {
@@ -335,6 +410,24 @@ describe('renderChart: value labels', () => {
       valueLabels: true,
     });
     expect(negative.svg.match(/class="tk-value-label"/g)).toHaveLength(2);
+  });
+
+  it('thins horizontal bar labels by text height instead of text width', () => {
+    const labels = ['North', 'South', 'East', 'West'];
+    const data = {
+      labels,
+      series: [
+        { name: 'A', values: [120000, 118000, 95000, 101000] },
+        { name: 'B', values: [45000, 51000, 39000, 42000] },
+        { name: 'C', values: [80000, 77000, 65000, 70000] },
+      ],
+    };
+    const count = (svg) => (svg.match(/class="tk-value-label"/g) ?? []).length;
+    const wide = render({ type: 'bar', horizontal: true, width: 600, height: 320, data, valueLabels: true });
+    expect(count(wide.svg)).toBe(labels.length * 3);
+    const tight = render({ type: 'bar', horizontal: true, width: 600, height: 100, data, valueLabels: true });
+    expect(count(tight.svg)).toBeGreaterThan(0);
+    expect(count(tight.svg)).toBeLessThan(labels.length * 3);
   });
 
   it('thins labels when the categories are crowded', () => {

@@ -32,6 +32,18 @@ import { el, esc, svgRoot } from './svg.js';
  */
 
 /**
+ * Dados sem opções por série: minigráficos ignoram type, axis, dash e value-labels.
+ * @param {ChartData} data
+ * @returns {ChartData}
+ */
+function plainData(data) {
+  return {
+    labels: data.labels,
+    series: data.series.map((series) => ({ name: series.name, values: series.values })),
+  };
+}
+
+/**
  * @param {ChartSpec} spec
  * @returns {{ svg: string, geometry: Geometry | null }}
  */
@@ -51,7 +63,7 @@ export function renderChart(spec) {
       kind: type === 'bar' ? 'bar' : type === 'area' || (type === 'sparkline' && spec.filled) ? 'area' : 'line',
       width,
       height,
-      data: spec.data,
+      data: type === 'sparkline' ? plainData(spec.data) : spec.data,
       horizontal: spec.horizontal,
       stacked: spec.stacked,
       curve: spec.curve,

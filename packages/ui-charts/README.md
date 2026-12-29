@@ -100,7 +100,7 @@ On a `line`, `area` or `bar` chart, a series column can choose its own type with
 </tk-chart>
 ```
 
-Mixed charts use the vertical layout: `layout="horizontal"` applies only when every series is a bar, and mixed charts fall back to vertical. With `stacked`, bars stack with bars and areas stack with areas; lines are never stacked. Per-series types are ignored by sparklines, donuts, pies and gauges.
+Mixed charts use the vertical layout: `layout="horizontal"` applies only when every series is a bar, and mixed charts fall back to vertical. With `stacked`, bars stack with bars and areas stack with areas; lines are never stacked. Per-series options are ignored by sparklines, donuts, pies and gauges.
 
 ### Secondary (right-hand) axis
 
@@ -108,7 +108,7 @@ Add `data-axis="right"` to a series header cell (or `"axis": "right"` in JSON) t
 
 ### Dashed lines
 
-Add `data-dash="dashed"` or `data-dash="dotted"` to a `line` or `area` series header cell (or `"dash": "dashed" | "dotted"` in JSON); an empty `data-dash` means `dashed`. The line and the area's top stroke use distinct dash patterns, and legend and tooltip swatches carry the same pattern, so series do not rely on color alone. Name series clearly in the table header; the table stays available to screen readers. Bars ignore `data-dash`.
+Add `data-dash="dashed"` or `data-dash="dotted"` to a `line` or `area` series header cell (or `"dash": "dashed" | "dotted"` in JSON); an empty `data-dash` means `dashed`. The line and the area's top stroke use distinct dash patterns, and legend and tooltip swatches carry the same pattern, so series do not rely on color alone. Name series clearly in the table header; the table stays available to screen readers. Bars, sparklines and radial charts ignore `data-dash`.
 
 ### Value labels
 
