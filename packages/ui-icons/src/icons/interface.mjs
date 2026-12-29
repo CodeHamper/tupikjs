@@ -44,4 +44,5 @@ export const interfaceIcons = [
   { name: 'thumbs-up', category: 'interface', tags: ['like', 'approve', 'good'], path: '<path d="M7 10v11M7 11h3l4-7 3 2-1 5h4l2 2-1.5 6-2 2H7"/>' },
   { name: 'thumbs-down', category: 'interface', tags: ['dislike', 'reject', 'bad'], path: '<path d="M7 14V3M7 13h3l4 7 3-2-1-5h4l2-2-1.5-6-2-2H7"/>' },
   { name: 'award', category: 'interface', tags: ['medal', 'prize', 'winner'], path: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.5-1.5 7.5 5-3 5 3-1.5-7.5"/>' },
+  { name: 'logout', category: 'interface', tags: ['sign out', 'exit', 'leave'], path: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>' },
 ];

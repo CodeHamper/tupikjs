@@ -13,4 +13,5 @@ export const placesIcons = [
   { name: 'landmark', category: 'places', tags: ['bank', 'museum', 'government'], path: '<path d="m3 9 9-6 9 6H3ZM5 9v9M9 9v9M15 9v9M19 9v9M3 21h18"/>' },
   { name: 'hospital', category: 'places', tags: ['medical', 'health', 'clinic'], path: '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M12 8v6M9 11h6M10 21v-4h4v4"/>' },
   { name: 'school', category: 'places', tags: ['education', 'learning', 'building'], path: '<path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M12 4V2h3l-1 1 1 1h-3M9 21v-5h6v5"/>' },
+  { name: 'graduation-cap', category: 'places', tags: ['education', 'university', 'school', 'learn'], path: '<path d="M2 9l10-5 10 5-10 5L2 9Z"/><path d="M6 11v5c2.5 2 4.5 2.5 6 2.5s3.5-.5 6-2.5v-5M22 9v6"/>' },
 ];

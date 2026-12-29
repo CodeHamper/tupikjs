@@ -14,4 +14,5 @@ export const natureIcons = [
   { name: 'wind', category: 'nature', tags: ['breeze', 'air', 'weather'], path: '<path d="M3 8h9a3 3 0 1 0-3-3M3 12h13a3 3 0 1 1-3 3M3 16h6"/>' },
   { name: 'snowflake', category: 'nature', tags: ['snow', 'winter', 'cold'], path: '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2"/>' },
   { name: 'cloud-sun', category: 'nature', tags: ['weather', 'partly', 'day'], path: '<circle cx="16" cy="6" r="2.5"/><path d="M16 2v2M10 6h2M20 6h2M19.5 2.5 21 4"/><path d="M4 19h10a3.5 3.5 0 0 0 .5-7 5.5 5.5 0 0 0-10.7 1.2A3.5 3.5 0 0 0 4 19Z"/>' },
+  { name: 'paw', category: 'nature', tags: ['pet', 'animal', 'dog', 'cat'], path: '<circle cx="5.5" cy="11" r="2"/><circle cx="9.5" cy="6.5" r="2"/><circle cx="14.5" cy="6.5" r="2"/><circle cx="18.5" cy="11" r="2"/><path d="M12 11c-3 0-5.5 2.5-5.5 5.5 0 1.7 1.3 3 3 3 .9 0 1.6-.5 2.5-.5s1.6.5 2.5.5c1.7 0 3-1.3 3-3 0-3-2.5-5.5-5.5-5.5Z"/>' },
 ];

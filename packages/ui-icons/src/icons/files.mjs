@@ -27,4 +27,6 @@ export const filesIcons = [
   { name: 'folder-plus', category: 'files', tags: ['add', 'new', 'directory'], path: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M12 11v6M9 14h6"/>' },
   { name: 'archive', category: 'files', tags: ['box', 'store', 'backup'], path: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>' },
   { name: 'notebook', category: 'files', tags: ['notes', 'journal', 'write'], path: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M2 7h3M2 12h3M2 17h3"/>' },
+  { name: 'pen-signature', category: 'files', tags: ['sign', 'contract', 'write'], path: '<path d="M4 19c2.5 0 3.5-2 5.5-2s2 2 4.5 2 3-1.5 6-1.5"/><path d="m13 14 5-5 3 3-5 5-4 1 1-4Z"/>' },
+  { name: 'file-signature', category: 'files', tags: ['document', 'contract', 'sign'], path: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/><path d="M8 17c1.2 0 1.5-1.5 2.5-1.5s1 1.5 2 1.5 1.5-1 2.5-1 1 1 2 1"/>' },
 ];

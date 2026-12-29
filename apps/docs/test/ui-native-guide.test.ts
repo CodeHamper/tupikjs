@@ -163,6 +163,14 @@ describe('@tupik/ui-native guide: content', () => {
     expect(lead.en).toContain(`${icons} icons`);
     expect(lead.pt).toContain(`${icons} ícones`);
 
+    const components = JSON.stringify(blocksOf('ui-native/components'));
+    expect(components).toContain(`One of the ${icons} icons`);
+    expect(components).toContain(`Um dos ${icons} ícones`);
+
+    const iconsPage = docs.find((doc) => doc.slug === 'ui-native/icons')!;
+    expect(iconsPage.description.en).toContain(`Draw the ${icons} Tupik UI icons`);
+    expect(iconsPage.description.pt).toContain(`Desenhe os ${icons} ícones do Tupik UI`);
+
     const manifest = JSON.parse(readFileSync(resolve(PACKAGE_DIR, 'package.json'), 'utf8')) as { peerDependencies: Record<string, string> };
     const requirements = tablesOf('ui-native').find((block) => block.label.en.startsWith('Requirements'))!;
     expect(Object.fromEntries(requirements.rows.map((row) => [codeIn(String(row[0]))[0]!, codeIn(String(row[1]))[0]!.replace('&gt;', '>')]))).toEqual(manifest.peerDependencies);

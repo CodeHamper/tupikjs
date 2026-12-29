@@ -26,6 +26,39 @@ describe('ícones', () => {
     for (const icon of icons) expect(validarIcone(icon), icon.name).toEqual([]);
   });
 
+  it('inclui os ícones comuns com categoria certa e marcação SVG não vazia', () => {
+    const esperados = {
+      gem: 'commerce',
+      apple: 'commerce',
+      utensils: 'commerce',
+      lightbulb: 'status',
+      logout: 'interface',
+      'heart-pulse': 'people',
+      stethoscope: 'people',
+      tooth: 'people',
+      dumbbell: 'people',
+      glasses: 'people',
+      paw: 'nature',
+      'pen-signature': 'files',
+      'file-signature': 'files',
+      'graduation-cap': 'places',
+    };
+    const porNome = new Map(icons.map((icon) => [icon.name, icon]));
+    for (const [nome, categoria] of Object.entries(esperados)) {
+      const icon = porNome.get(nome);
+      expect(icon, nome).toBeDefined();
+      expect(icon.category, nome).toBe(categoria);
+      expect(icon.path.trim(), nome).not.toBe('');
+      expect(icon.path, nome).toMatch(/<(path|circle|rect|line|polyline|polygon|ellipse)\b/);
+    }
+    expect(icons.length).toBe(291);
+  });
+
+  it('não repete a geometria entre ícones', () => {
+    const caminhos = icons.map((icon) => icon.path);
+    expect(new Set(caminhos).size).toBe(icons.length);
+  });
+
   it('recusa atributos fora da geometria (eventos, estilo, links e url())', () => {
     const ruins = [
       '<path onload="alert(1)" d="M1 1"/>',

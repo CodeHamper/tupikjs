@@ -706,7 +706,7 @@ What a list or a screen shows when it is empty or did not load, with the way out
 - `SchemePreference`: `auto`, `dark`, `light`
 - `Brand`: `ember`, `emerald`, `graphite`, `rose`, `signal`, `violet`
 
-`IconName` has 277 names, the ones of [`@tupik/ui-icons`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-icons): the editor completes them, and the manifest lists them in `values.IconName`.
+`IconName` has 291 names, the ones of [`@tupik/ui-icons`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-icons): the editor completes them, and the manifest lists them in `values.IconName`.
 
 <!-- props:end -->
 

@@ -8769,7 +8769,7 @@ MIT
 
 # @tupik/ui-icons
 
-277 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins. The icons are plain SVG shapes: no font, no JavaScript, no runtime dependency.
+291 stroke icons for [Tupik UI](https://tupik.org/ui/), on a 24 by 24 grid, with round caps and joins. The icons are plain SVG shapes: no font, no JavaScript, no runtime dependency.
 
 Icons take their stroke and color from the `icon` class of `@tupik/ui`, so they follow the surrounding text and both themes.
 
@@ -9732,7 +9732,7 @@ What a list or a screen shows when it is empty or did not load, with the way out
 - `SchemePreference`: `auto`, `dark`, `light`
 - `Brand`: `ember`, `emerald`, `graphite`, `rose`, `signal`, `violet`
 
-`IconName` has 277 names, the ones of [`@tupik/ui-icons`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-icons): the editor completes them, and the manifest lists them in `values.IconName`.
+`IconName` has 291 names, the ones of [`@tupik/ui-icons`](https://github.com/CodeHamper/tupikjs/tree/main/packages/ui-icons): the editor completes them, and the manifest lists them in `values.IconName`.
 
 <!-- props:end -->
 
