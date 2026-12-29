@@ -154,6 +154,7 @@ checks them. The [support page](https://tupik.org/docs/support/) has the level o
 - Templates you can create or deploy: [`templates/`](templates/README.md)
 - For AI assistants: [`skills/tupik/SKILL.md`](skills/tupik/SKILL.md), [`llms.txt`](https://tupik.org/llms.txt)
 - [Changelog](CHANGELOG.md), [security policy](SECURITY.md), [contributing guide](CONTRIBUTING.md)
+- [Project brief](docs/PROJECT.md), [roadmap](ROADMAP.md), [governance](GOVERNANCE.md), [support](SUPPORT.md), [code of conduct](CODE_OF_CONDUCT.md)
 
 ## License
 
