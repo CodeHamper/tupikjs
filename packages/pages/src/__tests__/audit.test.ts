@@ -323,13 +323,15 @@ describe('audit of a render', () => {
     const app = createApp().register(createPages({ pages: { '/pages/profile.tsx': page } }));
     const errors: unknown[] = [];
     const error = console.error;
-    console.error = (message: unknown) => void errors.push(message);
+    console.error = (...args: unknown[]) => void errors.push(...args);
     try {
       expect((await app.fetch(request())).status).toBe(500);
     } finally {
       console.error = error;
     }
-    expect(String(errors[0])).toContain('island "Avatar" receives the pii field "email" as prop "label"');
+    expect(errors[0]).toBe('[tupik] %s %s failed: %s');
+    expect(errors.slice(1, 3)).toEqual(['GET', '/profile']);
+    expect(String(errors[3])).toContain('island "Avatar" receives the pii field "email" as prop "label"');
 
     setAuditMode('off');
     expect((await app.fetch(request())).status).toBe(200);
