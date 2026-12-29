@@ -1,5 +1,9 @@
 # @tupik/env
 
+## 1.24.6
+
+No changes in this release.
+
 ## 1.24.5
 
 No changes in this release.

@@ -1,5 +1,13 @@
 # @tupik/pages
 
+## 0.18.3
+
+### Patch Changes
+
+- 2c38029: Log the request path as a separate argument to `console.error` so a pathname containing printf specifiers (`%d`, `%c`, `%s`, `%o`) is no longer interpreted as a format string and cannot corrupt or drop the error message and stack.
+- Updated dependencies [3ce83d2]
+  - @tupik/core@1.24.6
+
 ## 0.18.2
 
 ### Patch Changes
