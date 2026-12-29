@@ -29,6 +29,8 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
   const [, sync] = useReducer((count: number) => count + 1, 0);
   /** An IME composition owns the text until its end: formatting it before would move the caret of the IME. */
   const composing = useRef(false);
+  /** The text of the input event that ended a composition, for the native input some browsers fire after it. */
+  const emitted = useRef<string | null>(null);
   /** What the IME wrote, while a controlled field must show it without telling the application yet. */
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -41,6 +43,7 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
   // `preact/compat` empties a controlled field on a reset without rendering it again; the sync runs the effect above.
   useFormReset(input, () => {
     composing.current = false;
+    emitted.current = null;
     if (value !== undefined) setDraft(null);
     if (shown === undefined) before.current = format(defaultValue ?? '');
     sync();
@@ -53,6 +56,12 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
       return;
     }
     const field = event.currentTarget;
+    if (emitted.current !== null) {
+      const last = emitted.current;
+      emitted.current = null;
+      // Some browsers send a native input with the already formatted text after compositionend.
+      if (field.value === last) return;
+    }
     const text = field.value;
     const kind = (event.nativeEvent as InputEvent).inputType as string | undefined;
     const deleted = kind ? kind.startsWith('delete') : text.length < before.current.length;
@@ -77,25 +86,29 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(functi
     onCompositionStart?.(event);
   };
   const ended = (event: CompositionEvent<HTMLInputElement>): void => {
+    const wasComposing = composing.current;
     composing.current = false;
-    if (value !== undefined) setDraft(null);
     const field = event.currentTarget;
-    if (!field.disabled && !field.readOnly) {
-      const text = field.value;
-      const next = rules.clean(text);
-      const formatted = rules.format(next);
-      before.current = formatted;
-      const caret = caretAfter(rules, text, field.selectionStart ?? text.length, formatted, 'insert');
-      // Write around React's value tracker so the input event that follows reaches `onChange`; a text already
-      // formatted has no change for it to see, so a sentinel goes through the tracked setter first.
-      if (text === formatted) field.value = `${formatted}\u0000`;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, formatted);
-      if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
-      onCompositionEnd?.(event);
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+    onCompositionEnd?.(event);
+    if (!wasComposing) return;
+    if (value !== undefined) setDraft(null);
+    if (field.disabled || field.readOnly) return;
+    const text = field.value;
+    const next = rules.clean(text);
+    if (next === rules.clean(before.current)) {
+      if (text !== before.current) Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, before.current);
       return;
     }
-    onCompositionEnd?.(event);
+    const formatted = rules.format(next);
+    before.current = formatted;
+    const caret = caretAfter(rules, text, field.selectionStart ?? text.length, formatted, 'insert');
+    // Write around React's value tracker so the input event that follows reaches `onChange`; a text already
+    // formatted has no change for it to see, so a sentinel goes through the tracked setter first.
+    if (text === formatted) field.value = `${formatted}\u0000`;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, formatted);
+    if (field.ownerDocument.activeElement === field) field.setSelectionRange(caret, caret);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    emitted.current = formatted;
   };
 
   return (

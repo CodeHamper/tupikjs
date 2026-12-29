@@ -200,6 +200,7 @@ it('MaskedInput: keeps the raw text while an IME composes, and formats once at t
   mount(<MaskedInput aria-label="Field" mask="cpf" onValueChange={onValueChange} onChange={onChange} onCompositionStart={onCompositionStart} onCompositionEnd={onCompositionEnd} />);
   const field = input('Field');
   act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => void fireEvent.compositionUpdate(field, { data: '12345678909' }));
   act(() => edit(field, '12345678909', 11, 'insertCompositionText'));
   expect(field.value).toBe('12345678909');
   expect(onValueChange).not.toHaveBeenCalled();
@@ -210,6 +211,57 @@ it('MaskedInput: keeps the raw text while an IME composes, and formats once at t
   expect(onValueChange).toHaveBeenCalledExactlyOnceWith('12345678909', '123.456.789-09');
   expect(onChange).toHaveBeenCalledTimes(1);
   expect(onCompositionEnd).toHaveBeenCalledTimes(1);
+});
+
+it('MaskedInput: emits once when a native input follows compositionend, controlled or uncontrolled', () => {
+  const controlled = { onChange: vi.fn(), onValueChange: vi.fn() };
+  const free = { onChange: vi.fn(), onValueChange: vi.fn() };
+  function Page() {
+    const [value, setValue] = useState('');
+    return (
+      <>
+        <MaskedInput aria-label="Controlled" mask="cpf" value={value} onChange={(event) => controlled.onChange(event.currentTarget.value)} onValueChange={(next, formatted) => { controlled.onValueChange(next, formatted); setValue(next); }} />
+        <MaskedInput aria-label="Free" mask="cpf" onChange={(event) => free.onChange(event.currentTarget.value)} onValueChange={free.onValueChange} />
+      </>
+    );
+  }
+  mount(<Page />);
+  for (const [label, spies] of [['Controlled', controlled], ['Free', free]] as const) {
+    const field = input(label);
+    act(() => { field.focus(); fireEvent.compositionStart(field); });
+    act(() => { fireEvent.compositionUpdate(field, { data: '12345678909' }); });
+    act(() => edit(field, '12345678909', 11, 'insertCompositionText'));
+    expect(spies.onValueChange).not.toHaveBeenCalled();
+    act(() => void fireEvent.compositionEnd(field));
+    expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+    act(() => edit(field, '123.456.789-09', 11, 'insertText'));
+    expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+    act(() => edit(field, '123.456.789-0', 13, 'insertText'));
+    expect([field.value, spies.onChange.mock.calls.length, spies.onValueChange.mock.calls.length]).toEqual(['123.456.789-0', 2, 2]);
+  }
+});
+
+it('MaskedInput: ignores an empty, cancelled or orphan composition end', () => {
+  const events = { onChange: vi.fn(), onValueChange: vi.fn(), onCompositionEnd: vi.fn() };
+  mount(<MaskedInput aria-label="Field" mask="cpf" defaultValue="12345678909" {...events} />);
+  const field = input('Field');
+  const unchanged = () => expect([field.value, events.onChange.mock.calls.length, events.onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 0, 0]);
+  act(() => { field.focus(); fireEvent.compositionStart(field); });
+  act(() => void fireEvent.compositionEnd(field));
+  expect(events.onCompositionEnd).toHaveBeenCalledTimes(1);
+  unchanged();
+  act(() => void fireEvent.compositionEnd(field));
+  expect(events.onCompositionEnd).toHaveBeenCalledTimes(2);
+  unchanged();
+  act(() => { fireEvent.compositionStart(field); fireEvent.compositionUpdate(field, { data: '1234567890' }); edit(field, '1234567890', 10, 'insertCompositionText'); });
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, '123.456.789-09');
+  act(() => void fireEvent.compositionEnd(field));
+  expect(events.onCompositionEnd).toHaveBeenCalledTimes(3);
+  unchanged();
+  act(() => { fireEvent.compositionStart(field); edit(field, '12345678909', 11, 'insertCompositionText'); });
+  act(() => void fireEvent.compositionEnd(field));
+  expect(events.onCompositionEnd).toHaveBeenCalledTimes(4);
+  unchanged();
 });
 
 it('Modal, ConfirmDialog, toast and DataTable work too', async () => {

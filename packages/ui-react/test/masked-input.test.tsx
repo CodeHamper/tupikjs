@@ -77,6 +77,7 @@ describe.each(['controlled', 'uncontrolled'] as const)('MaskedInput, %s', (kind)
     render(<StrictMode>{kind === 'controlled' ? <Kept aria-label="Field" {...props} /> : <MaskedInput aria-label="Field" {...props} />}</StrictMode>);
     field().focus();
     act(() => { fireEvent.compositionStart(field()); });
+    act(() => { fireEvent.compositionUpdate(field(), { data: '12345678909' }); });
     act(() => edit(field(), '12345678909', 11, 'insertCompositionText'));
     expect(field().value).toBe('12345678909');
     expect(onValueChange).not.toHaveBeenCalled();
@@ -87,6 +88,41 @@ describe.each(['controlled', 'uncontrolled'] as const)('MaskedInput, %s', (kind)
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith('12345678909', '123.456.789-09');
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onCompositionEnd).toHaveBeenCalledTimes(1);
+    // Some browsers send the native input after compositionend with the text already formatted.
+    act(() => edit(field(), '123.456.789-09', 11, 'insertText'));
+    expect([field().value, onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual(['123.456.789-09', 1, 1]);
+    // The next input with another text is a real change.
+    act(() => edit(field(), '123.456.789-0', 13, 'insertText'));
+    expect([field().value, onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual(['123.456.789-0', 2, 2]);
+  });
+
+  it('does not emit or rewrite the field when a composition ends without a change', () => {
+    const onChange = vi.fn();
+    const onValueChange = vi.fn();
+    const onCompositionEnd = vi.fn();
+    mount({ mask: 'cpf', initial: '12345678909', onChange, onValueChange, onCompositionEnd });
+    expect(field().value).toBe('123.456.789-09');
+    act(() => { fireEvent.compositionStart(field()); });
+    act(() => { fireEvent.compositionEnd(field()); });
+    expect([field().value, onCompositionEnd.mock.calls.length]).toEqual(['123.456.789-09', 1]);
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
+    act(() => { fireEvent.compositionEnd(field()); });
+    expect([field().value, onCompositionEnd.mock.calls.length]).toEqual(['123.456.789-09', 2]);
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
+    act(() => { fireEvent.compositionStart(field()); });
+    act(() => { fireEvent.compositionUpdate(field(), { data: '1234567890' }); });
+    act(() => edit(field(), '1234567890', 10, 'insertCompositionText'));
+    // The browser puts the old text back when the composition is cancelled.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field(), '123.456.789-09');
+    act(() => { fireEvent.compositionEnd(field()); });
+    expect([field().value, onCompositionEnd.mock.calls.length]).toEqual(['123.456.789-09', 3]);
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
+    // Same digits without the punctuation: the old text goes back and nothing is reported.
+    act(() => { fireEvent.compositionStart(field()); });
+    act(() => edit(field(), '12345678909', 11, 'insertCompositionText'));
+    act(() => { fireEvent.compositionEnd(field()); });
+    expect([field().value, onCompositionEnd.mock.calls.length]).toEqual(['123.456.789-09', 4]);
+    expect([onChange.mock.calls.length, onValueChange.mock.calls.length]).toEqual([0, 0]);
   });
 });
 
@@ -142,6 +178,84 @@ describe('MaskedInput', () => {
     field().defaultValue = '';
     await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
     expect(state()).toEqual(['123.456.789-0', '1234567890']);
+  });
+
+  it('keeps a short composition whose text is already formatted, and skips the caret when unfocused', () => {
+    const onValueChange = vi.fn();
+    render(<MaskedInput aria-label="Field" mask="cpf" onValueChange={onValueChange} />);
+    const input = field();
+    act(() => { input.focus(); fireEvent.compositionStart(input); });
+    act(() => edit(input, '1', 1, 'insertCompositionText'));
+    expect(input.value).toBe('1');
+    expect(onValueChange).not.toHaveBeenCalled();
+    act(() => { input.blur(); fireEvent.compositionEnd(input); });
+    expect(input.value).toBe('1');
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('1', '1');
+  });
+
+  it('ends a composition without formatting when the field is disabled or read-only meanwhile', () => {
+    for (const props of [{ disabled: true }, { readOnly: true }] as const) {
+      const onCompositionEnd = vi.fn();
+      const onValueChange = vi.fn();
+      const view = (extra: { disabled?: boolean; readOnly?: boolean }) => <MaskedInput aria-label="Field" mask="cpf" onCompositionEnd={onCompositionEnd} onValueChange={onValueChange} {...extra} />;
+      const { rerender, unmount } = render(view({}));
+      const input = field();
+      act(() => { input.focus(); fireEvent.compositionStart(input); });
+      act(() => edit(input, '12345678909', 11, 'insertCompositionText'));
+      rerender(view(props));
+      act(() => { fireEvent.compositionEnd(input); });
+      expect([input.value, onCompositionEnd.mock.calls.length, onValueChange.mock.calls.length]).toEqual(['12345678909', 1, 0]);
+      unmount();
+    }
+  });
+
+  it('puts the formatted value back when the text changes outside its events', () => {
+    const view = (value: string) => <MaskedInput aria-label="Field" mask="cpf" value={value} ref={(element) => { if (element) element.value = '123'; }} />;
+    const { rerender } = render(view('12345678909'));
+    expect(field().value).toBe('123.456.789-09');
+    rerender(view('1234567890'));
+    expect(field().value).toBe('123.456.789-0');
+  });
+
+  it('formats when the field type has no caret position', () => {
+    const onValueChange = vi.fn();
+    render(<MaskedInput aria-label="Field" type="email" mask="cpf" onValueChange={onValueChange} />);
+    const input = field();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '12345678909');
+    act(() => { input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' })); });
+    expect([input.value, input.selectionStart, onValueChange.mock.calls.at(-1)]).toEqual(['123.456.789-09', null, ['12345678909', '123.456.789-09']]);
+    act(() => { fireEvent.compositionStart(input); fireEvent.compositionUpdate(input, { data: '1234567890' }); });
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '1234567890');
+    act(() => { input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertCompositionText' })); });
+    act(() => { fireEvent.compositionEnd(input); });
+    expect([input.value, onValueChange.mock.calls.at(-1)]).toEqual(['123.456.789-0', ['1234567890', '123.456.789-0']]);
+  });
+
+  it('returns an uncontrolled field to its default on a form reset', async () => {
+    render(<StrictMode><form><MaskedInput aria-label="Field" mask="cpf" defaultValue="12345678909" /><MaskedInput aria-label="Empty" mask="cpf" /></form></StrictMode>);
+    const form = document.querySelector('form') as HTMLFormElement;
+    act(() => edit(field(), '1234567890', 10, 'deleteContentBackward'));
+    expect(field().value).toBe('123.456.789-0');
+    await act(async () => { form.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect([field().value, screen.getByLabelText<HTMLInputElement>('Empty').value]).toEqual(['123.456.789-09', '']);
+  });
+
+  it('leaves the field alone when another form is reset', async () => {
+    render(<StrictMode><form><MaskedInput aria-label="Field" mask="cpf" defaultValue="12345678909" /></form><form /></StrictMode>);
+    const other = document.querySelectorAll('form')[1] as HTMLFormElement;
+    act(() => edit(field(), '1234567890', 10, 'deleteContentBackward'));
+    expect(field().value).toBe('123.456.789-0');
+    await act(async () => { other.reset(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(field().value).toBe('123.456.789-0');
+  });
+
+  it('does not restore a field removed before the reset task runs', async () => {
+    const { container, unmount } = render(<form><MaskedInput aria-label="Field" mask="cpf" value="12345678909" /></form>);
+    const form = container.querySelector('form') as HTMLFormElement;
+    form.reset();
+    unmount();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+    expect(container.innerHTML).toBe('');
   });
 
   it('calls a ref of the application only when the element comes and goes', () => {
