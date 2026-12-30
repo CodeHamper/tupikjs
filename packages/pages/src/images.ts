@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 import type { ImageManifest, ImageSize } from './image.js';
+import { trimSlashes } from './slashes.js';
 
 // Declared next to `Image`, which reads them at runtime through `fromManifest`; this build-only entry keeps exporting them.
 export type { ImageManifest, ImageSize };
@@ -106,7 +107,7 @@ export async function imageManifest(options: ImageManifestOptions): Promise<Imag
   const base = options.base ?? '/';
   if (!base.startsWith('/') || base.startsWith('//')) throw new Error('images: `base` must start with "/"');
   const prefix = base.endsWith('/') ? base : `${base}/`;
-  const variants = (options.variants ?? DEFAULT_VARIANTS).replace(/^\/+|\/+$/g, '');
+  const variants = trimSlashes(options.variants ?? DEFAULT_VARIANTS);
   if (variants === '' || variants.split('/').some((segment) => segment === '.' || segment === '..')) throw new Error('images: `variants` must be a folder name inside `dir`');
   const include = options.include ?? IMAGE;
   let files: string[];
@@ -175,7 +176,7 @@ const RESOLVED_ID = '\0' + VIRTUAL_ID;
 export function tupikImages(options: TupikImagesOptions = {}): Plugin {
   let dir = options.dir ?? 'public';
   let manifest: Promise<ImageManifest> | undefined;
-  const variants = (options.variants ?? DEFAULT_VARIANTS).replace(/^\/+|\/+$/g, '');
+  const variants = trimSlashes(options.variants ?? DEFAULT_VARIANTS);
   const include = options.include ?? IMAGE;
   return {
     name: 'tupik-pages-images',

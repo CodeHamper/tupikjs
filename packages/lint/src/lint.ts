@@ -117,12 +117,19 @@ export interface LintFilesOptions {
   readonly config?: LintConfig;
 }
 
+/** `path` without its trailing `/`: one scan from the end, linear in the length of `path`. */
+export function trimTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path.charCodeAt(end - 1) === 0x2f) end--;
+  return path.slice(0, end);
+}
+
 /** Expands files, directories (all JS/TS sources inside) and glob patterns. */
 async function expand(patterns: readonly string[], cwd: string, ignore: readonly string[]): Promise<string[]> {
   const globs = await Promise.all(
     patterns.map(async (pattern) => {
       const info = await stat(resolve(cwd, pattern)).catch(() => undefined);
-      return info?.isDirectory() ? `${pattern.replace(/\/+$/, '')}/**/*.{${SOURCE_EXTENSIONS.join(',')}}` : pattern;
+      return info?.isDirectory() ? `${trimTrailingSlashes(pattern)}/**/*.{${SOURCE_EXTENSIONS.join(',')}}` : pattern;
     }),
   );
   const files = await glob(globs, { cwd, ignore: [...ALWAYS_IGNORED, ...ignore], absolute: true, dot: false });

@@ -15,6 +15,13 @@ import type {
 
 const DEFAULT_BASE_URL = 'http://test.local';
 
+/** `url` without its trailing `/`: one scan from the end, linear in the length of `url`. */
+function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 0x2f) end--;
+  return url.slice(0, end);
+}
+
 /**
  * Wraps an app (anything with `fetch(Request)`, e.g. a `TupikApp`) for
  * in-process testing: each call builds a Web Standards `Request` and awaits
@@ -26,7 +33,7 @@ export function createTestApp<TApp extends InjectableApp>(
   app: TApp,
   options: CreateTestAppOptions = {},
 ): TestApp<TApp> {
-  const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const baseUrl = trimTrailingSlashes(options.baseUrl ?? DEFAULT_BASE_URL);
   let closing: Promise<void> | undefined;
 
   async function inject<T = unknown>(injectOptions: InjectOptions): Promise<InjectResponse<T>> {
