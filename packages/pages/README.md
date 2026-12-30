@@ -1469,10 +1469,12 @@ if (dialog && readConsent() === null) dialog.showModal();
 ## Security headers
 
 ```ts
+import { createPages, INLINE_STYLE_HASHES } from '@tupik/pages';
+
 const pages = createPages({
   pages: import.meta.glob('./pages/**/*.tsx', { eager: true }),
   headers: {
-    'Content-Security-Policy': "default-src 'self'",
+    'Content-Security-Policy': `default-src 'self'; style-src 'self' ${INLINE_STYLE_HASHES.island}`,
     'X-Content-Type-Options': 'nosniff',
   },
 });
@@ -1499,6 +1501,13 @@ Limits: the package makes no per-page nonces or hashes. Its own output runs unde
 inline speculation rules (see `prefetchRules: 'header'`) and `consentGate()`, which is inline and needs its hash or a
 nonce (see [Limits](#limits) of the consent scripts). A head script you write inline (`head.scripts`) needs a
 hash or `'unsafe-inline'` in the policy yourself.
+
+The default document also writes two inline `<style>` blocks: `tupik-island{display:contents}` on every page, and
+`@view-transition{navigation:auto}` when `viewTransitions` is on. `INLINE_STYLE_HASHES.island` and
+`INLINE_STYLE_HASHES.viewTransition` are their SHA-256 source expressions (`INLINE_STYLE_CSS` holds the exact CSS);
+put the ones your site uses in `style-src` (or `style-src-elem`). When the default document is used, `createPages`
+refuses a `headers` Content-Security-Policy whose `style-src-elem`, `style-src` or `default-src` blocks them, and the
+error names the missing hash or hashes. With a custom `document` the shell is yours and nothing is checked.
 
 Names must be HTTP tokens (`Content-Security-Policy`, not `Content Security Policy`), and values may not contain line
 breaks or control characters: `createPages` throws a clear error for either, so a value cannot inject a header.

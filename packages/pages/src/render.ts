@@ -2,7 +2,8 @@ import { h } from 'preact';
 import type { ComponentType } from 'preact';
 import { renderToString } from 'preact-render-to-string';
 import type { IslandUse } from './audit.js';
-import { collectIslands, ISLAND_TAG } from './island.js';
+import { collectIslands } from './island.js';
+import { INLINE_STYLE_CSS } from './inline-styles.js';
 import { speculationRules } from './prefetch.js';
 import type { Prefetch, PrefetchRules } from './prefetch.js';
 import { isSafeUrl, isSitePath } from './url.js';
@@ -366,7 +367,7 @@ export function defaultDocument(parts: DocumentParts): string {
   return (
     `<!doctype html><html${parts.htmlAttrs}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(parts.title)}</title>` +
-    `<style>${ISLAND_TAG}{display:contents}</style>${parts.head}</head><body${parts.bodyAttrs}>${parts.body}</body></html>`
+    `<style>${INLINE_STYLE_CSS.island}</style>${parts.head}</head><body${parts.bodyAttrs}>${parts.body}</body></html>`
   );
 }
 
@@ -397,7 +398,7 @@ export function navigationHead(options: {
   readonly prefetch?: Prefetch;
   readonly prefetchRules?: PrefetchRules;
 }): string {
-  let head = options.viewTransitions === true ? '<style>@view-transition{navigation:auto}</style>' : '';
+  let head = options.viewTransitions === true ? `<style>${INLINE_STYLE_CSS.viewTransition}</style>` : '';
   if (options.prefetch !== undefined && options.prefetch !== false && options.prefetchRules !== 'header') {
     head += `<script type="speculationrules">${speculationRules(options.prefetch)}</script>`;
   }

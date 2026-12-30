@@ -17,6 +17,7 @@ import { redirectResponse, redirectsFile, validateRedirects } from './redirects.
 import { defaultDocument, mergePageHeads, navigationHead, validatePageHead } from './render.js';
 import type { DocumentParts, GlobalHead, PageAssets } from './render.js';
 import { robotsFile } from './robots.js';
+import { validateInlineStyles } from './inline-styles.js';
 import type { RobotsOptions } from './robots.js';
 import {
   SPECULATION_RULES_HEADER,
@@ -66,6 +67,7 @@ export type { EnhanceFormsOptions, FieldProps } from './form.js';
 export { errorEndpoint, reportErrors } from './error-report.js';
 export type { ReportErrorsOptions } from './error-report.js';
 export { defaultDocument, escapeHtml, mergePageHeads, navigationHead, renderPage } from './render.js';
+export { INLINE_STYLE_CSS, INLINE_STYLE_HASHES } from './inline-styles.js';
 export type { DocumentParts, GlobalHead, InlineScript, MetaTag, PageAssets, PageHead, RenderOptions, ScriptFile } from './render.js';
 // `RenderOptions.onIslands` hands these over.
 export type { IslandUse } from './audit.js';
@@ -227,6 +229,7 @@ export function createPages(options: PagesOptions): PagesModule {
   };
   const siteHeaders = validateHeaders(options.headers ?? {});
   validatePrefetch(options.prefetch, options.prefetchRules, siteHeaders);
+  validateInlineStyles(options, siteHeaders);
   // `header` mode: the rules file and the HTML header. Undefined in every other case.
   const headerPrefetch =
     options.prefetchRules === 'header' && options.prefetch !== undefined && options.prefetch !== false ? options.prefetch : undefined;
