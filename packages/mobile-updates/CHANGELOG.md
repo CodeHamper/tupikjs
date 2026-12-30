@@ -1,5 +1,13 @@
 # @tupik/mobile-updates
 
+## 0.1.3
+
+### Patch Changes
+
+- ccbc298: Trim leading and trailing slashes with linear index scans instead of regular expressions. Inputs with long runs of slashes (a lint directory pattern, an update server URL, the `tupik` CLI working directory, `llms.base`, image `variants`, the `cloudflareImages` origin and source, and the test app `baseUrl`) are now trimmed in linear time. Security hardening flagged by static analysis; no behavior change.
+- @tupik/core@1.25.3
+  - @tupik/schema@1.25.3
+
 ## 0.1.2
 
 ### Patch Changes
