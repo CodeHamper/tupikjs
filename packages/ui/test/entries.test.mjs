@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { COMPONENTS, CSS_GROUPS, buildDataScript, buildManifestFile, buildMaskScript, buildScript, buildUi, minifyScript } from '../scripts/build.mjs';
+import { COMPONENTS, CSS_GROUPS, buildDataScript, buildManifestFile, buildMaskScript, buildQrScript, buildScript, buildUi, minifyScript } from '../scripts/build.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -89,7 +89,9 @@ describe('@tupik/ui CSS groups', () => {
   });
 
   it('has every class of classes.txt and of the manifest in at least one group entry', () => {
-    const all = Object.values(ui.groups).map((group) => group.css).join('\n');
+    // The scope class lives only in the scoped base, which replaces the base group: it is looked up there alone.
+    for (const cls of ui.scopeClasses) expect(ui.scoped.css, cls).toContain(`.${cls}`);
+    const all = Object.values(ui.groups).map((group) => group.css).join('\n').concat(ui.scopeClasses.map((cls) => `\n.${cls}`).join(''));
     // Variants (hover:, md:, group-hover:, focus:) are selectors of their own, so each class is looked up as written.
     const listed = ui.classesTxt.split('\n').filter((line) => line && !line.startsWith('#'));
     const fromManifest = manifest.components.flatMap((component) => component.classes.map((cls) => cls.name));
@@ -112,7 +114,12 @@ describe('@tupik/ui CSS groups', () => {
     expect(pkg.exports['./js/data/readable']).toBe('./dist/data.js');
     expect(pkg.exports['./js/mask']).toBe('./dist/mask.min.js');
     expect(pkg.exports['./js/mask/readable']).toBe('./dist/mask.js');
-    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/data.min.js', './dist/mask.js', './dist/mask.min.js', './dist/css/**/*.css']));
+    expect(pkg.exports['./js/qr']).toBe('./dist/qr.min.js');
+    expect(pkg.exports['./js/qr/readable']).toBe('./dist/qr.js');
+    // The scoped base replaces css/base (it is not one more group): test/base-scoped.test.mjs checks it.
+    expect(pkg.exports['./css/base/scoped']).toEqual(css('./dist/css/base.scoped.css'));
+    expect(pkg.exports['./css/base/scoped/min']).toEqual(css('./dist/css/base.scoped.min.css'));
+    expect(pkg.sideEffects).toEqual(expect.arrayContaining(['./dist/ui.min.js', './dist/data.min.js', './dist/mask.js', './dist/mask.min.js', './dist/qr.js', './dist/qr.min.js', './dist/css/**/*.css']));
   });
 
   // TypeScript 6 and later check side-effect imports: without the types, `import '@tupik/ui/css'` is an error (TS2882).
@@ -149,8 +156,8 @@ describe('@tupik/ui table on a phone', () => {
 
 describe('@tupik/ui gzip budgets', () => {
   it('has a budget for every CSS entry and for every script, and no others', async () => {
-    expect(Object.keys(budgets.css).sort()).toEqual([...Object.keys(CSS_GROUPS), 'full'].sort());
-    expect(Object.keys(budgets.js)).toEqual(['min', 'data', 'mask']);
+    expect(Object.keys(budgets.css).sort()).toEqual([...Object.keys(CSS_GROUPS), 'base.scoped', 'full'].sort());
+    expect(Object.keys(budgets.js)).toEqual(['min', 'data', 'mask', 'qr']);
   });
 
   it.each(Object.keys(CSS_GROUPS))('the %s entry is under its budget', (name) => {
@@ -198,5 +205,19 @@ describe('@tupik/ui gzip budgets', () => {
   it('the field mask script stays out of ui.js', async () => {
     const script = await buildScript();
     for (const mark of ['data-mask', 'tkMask', 'compositionstart']) expect(script, mark).not.toContain(mark);
+  });
+
+  it('the QR code script is under its own budget and keeps its licence comment', async () => {
+    const source = await buildQrScript();
+    const min = await minifyScript(source);
+    const size = gz(min);
+    expect(size, `qr script: ${size} bytes gzip, budget ${budgets.js.qr}`).toBeLessThanOrEqual(budgets.js.qr);
+    expect(min).toContain('/*! Tupik UI');
+    expect(min.length).toBeLessThan(source.length);
+  });
+
+  it('the QR code script stays out of ui.js', async () => {
+    const script = await buildScript();
+    for (const mark of ['svgMarkup', 'rsDivisor', 'shape-rendering']) expect(script, mark).not.toContain(mark);
   });
 });

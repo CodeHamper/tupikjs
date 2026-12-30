@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { buildUi } from '../scripts/build.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { componentClasses, utilityClasses } = await buildUi();
-const known = new Set([...componentClasses, ...utilityClasses]);
+const { componentClasses, utilityClasses, scopeClasses } = await buildUi();
+const known = new Set([...componentClasses, ...utilityClasses, ...scopeClasses]);
 
 for (const file of ['AGENTS.md', 'README.md']) {
   describe(`${file}: HTML examples`, async () => {

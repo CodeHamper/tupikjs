@@ -30,7 +30,9 @@
     "./dist/data.js",
     "./dist/data.min.js",
     "./dist/mask.js",
-    "./dist/mask.min.js"
+    "./dist/mask.min.js",
+    "./dist/qr.js",
+    "./dist/qr.min.js"
   ],
   "publishConfig": {
     "access": "public"
@@ -45,6 +47,8 @@
     "./css": { "types": "./dist/css.d.ts", "default": "./dist/ui.css" },
     "./css/base": { "types": "./dist/css.d.ts", "default": "./dist/css/base.css" },
     "./css/base/min": { "types": "./dist/css.d.ts", "default": "./dist/css/base.min.css" },
+    "./css/base/scoped": { "types": "./dist/css.d.ts", "default": "./dist/css/base.scoped.css" },
+    "./css/base/scoped/min": { "types": "./dist/css.d.ts", "default": "./dist/css/base.scoped.min.css" },
     "./css/actions": { "types": "./dist/css.d.ts", "default": "./dist/css/actions.css" },
     "./css/actions/min": { "types": "./dist/css.d.ts", "default": "./dist/css/actions.min.css" },
     "./css/forms": { "types": "./dist/css.d.ts", "default": "./dist/css/forms.css" },
@@ -69,6 +73,8 @@
     "./js/data/readable": "./dist/data.js",
     "./js/mask": "./dist/mask.min.js",
     "./js/mask/readable": "./dist/mask.js",
+    "./js/qr": "./dist/qr.min.js",
+    "./js/qr/readable": "./dist/qr.js",
     "./classes": "./dist/classes.txt",
     "./manifest": "./dist/manifest.json",
     "./config": "./ui.config.mjs",

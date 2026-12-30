@@ -2,6 +2,7 @@
   "_comment": "Gzip budgets (bytes) of the published entries, checked by entries.test.mjs. Each is the measured size plus about 3%, rounded up to 100 bytes. Raise one only with a reason in the changeset.",
   "css": {
     "base": 4400,
+    "base.scoped": 4500,
     "actions": 3400,
     "forms": 5000,
     "navigation": 4000,
@@ -15,6 +16,7 @@
   "js": {
     "min": 13000,
     "data": 1540,
-    "mask": 1700
+    "mask": 1700,
+    "qr": 3900
   }
 }
