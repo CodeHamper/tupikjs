@@ -221,7 +221,7 @@ class Context<TDeps extends Record<string, unknown>, TInput extends InputShape>
   json = (data: unknown, contentType?: string): Response => {
     const shape = this[SHAPE_RESPONSE];
     const value = shape === undefined ? data : shape(data, this.#statusCode ?? 200);
-    return this.#respond(JSON.stringify(value), 'application/json; charset=utf-8', contentType);
+    return this.#respond(JSON.stringify(value) ?? '', 'application/json; charset=utf-8', contentType);
   };
 
   text = (data: string): Response => this.#respond(data, 'text/plain; charset=utf-8');
