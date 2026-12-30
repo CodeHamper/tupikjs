@@ -12,6 +12,23 @@ export interface RetryOptions {
   maxDelayMs?: number;
   /** Statuses worth retrying. Default 408, 425, 429, 500, 502, 503, 504. */
   statuses?: readonly number[];
+  /**
+   * Called once each time a retry is scheduled, before the wait; never after the final attempt.
+   * Observation only: an error it throws is ignored and does not change the request.
+   */
+  onRetry?: (info: RetryInfo) => void;
+}
+
+/** What `RetryOptions.onRetry` receives for a scheduled retry. */
+export interface RetryInfo {
+  /** The upcoming retry, 1-based: the first retry is 1. */
+  readonly attempt: number;
+  /** Milliseconds the client waits before that retry. */
+  readonly delayMs: number;
+  /** Status of the response being retried; absent when the attempt failed without a response. */
+  readonly status?: number;
+  /** The error that failed the attempt; present only when there was no response. */
+  readonly error?: unknown;
 }
 
 /** Fetch controls set on the client (defaults) and per call (overrides; signals combine). */
@@ -218,6 +235,18 @@ function retryDelay(retry: RetryOptions, attempt: number, response: Response | u
   return after > maxDelay ? undefined : after;
 }
 
+function notifyRetry(
+  onRetry: (info: RetryInfo) => void,
+  attempt: number,
+  delayMs: number,
+  response: Response | undefined,
+  error: unknown,
+): void {
+  const info: RetryInfo = response === undefined ? { attempt, delayMs, error } : { attempt, delayMs, status: response.status };
+  // Observation must never change control flow: a throwing observer is ignored.
+  try { onRetry(info); } catch { /* ignored */ }
+}
+
 function sleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(signal.reason); return; }
@@ -268,6 +297,7 @@ export class TupikClient {
         if (delay === undefined) return response === undefined ? failure(call, error) : await toResult<TData>(response);
         // The body is discarded before the retry; a body that already failed must not abort the retry.
         await response?.body?.cancel().catch(() => undefined);
+        if (retry?.onRetry !== undefined) notifyRetry(retry.onRetry, attempt + 1, delay, response, error);
         await sleep(delay, call.signal);
       }
     } catch (error) {
