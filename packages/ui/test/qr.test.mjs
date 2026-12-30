@@ -151,7 +151,9 @@ const CAPACITY = {
 /**
  * The mask penalty, written here from the four rules and apart from the script: runs of five or more (3 points, plus 1
  * per extra module), 2x2 blocks (3), the 1:1:3:1:1 finder-like pattern with 4 light modules on one side (40, at any
- * module width; the light quiet zone counts) and the dark balance (10 per 5% away from half).
+ * module width; the light quiet zone counts) and the dark balance: 10 points for each whole 5% step the dark share is
+ * away from 50%, counted as ceil(|share - 50%| / 5%) - 1. So 45% to 55% costs nothing, 40% to 45% (or 55% to 60%)
+ * costs 10, and a share that lands exactly on a step, like 60% on a 25x25 symbol, takes the lower rating (10, not 20).
  */
 function penaltyOf(modules) {
   const n = modules.length;
@@ -435,6 +437,36 @@ describe('@tupik/ui/js/qr: SVG', () => {
     expect(svg.getAttribute('aria-label')).toBe('a b c\nd\te');
     expect(svg.children[0].textContent).toBe('a b c\nd\te');
     expect(() => domQr.svg('ok', { label: 'a\u001db' })).toThrow(/XML/);
+  });
+
+  it('falls back to the label "QR code" when the text has nothing left to read once cleaned', () => {
+    // The default label is the text with each character XML refuses turned into a space; blank after that, it is "QR code".
+    const { qr: domQr } = load(minified, { document: fakeDocument() });
+    for (const text of ['   ', '\u001d \u0001', '\t\n', '\u0001\u0002']) {
+      const markup = qr.svgMarkup(text);
+      expect(markup, JSON.stringify(text)).toContain('aria-label="QR code"');
+      expect(markup, JSON.stringify(text)).toContain('<title>QR code</title>');
+      expect(fromPath(/d="([^"]+)"/.exec(markup)[1], 21, 4)).toEqual(qr.matrix(text));
+      const svg = domQr.svg(text);
+      expect(svg.getAttribute('aria-label')).toBe('QR code');
+      expect(svg.children[0].textContent).toBe('QR code');
+    }
+    // A text with something readable keeps it as the label, spaces and all.
+    expect(qr.svgMarkup(' a ')).toContain('aria-label=" a "');
+  });
+
+  it('writes the tab and line break of an explicit label as they are', () => {
+    // XML 1.0 allows both, so the label is accepted and written unchanged in the attribute and in <title>. An XML parser
+    // reading the markup normalizes each of them to a space in the attribute value, and keeps them in <title>.
+    const label = 'Tupik\tsite\nhome';
+    const markup = qr.svgMarkup('HELLO WORLD', { label });
+    expect(markup).toContain('aria-label="Tupik\tsite\nhome"');
+    expect(markup).toContain('<title>Tupik\tsite\nhome</title>');
+    expect(markup).not.toMatch(/[\0-\x08\v\f\x0e-\x1f]/);
+    const { qr: domQr } = load(minified, { document: fakeDocument() });
+    const svg = domQr.svg('HELLO WORLD', { label });
+    expect(svg.getAttribute('aria-label')).toBe(label);
+    expect(svg.children[0].textContent).toBe(label);
   });
 
   it('builds the same SVG as an element, with textContent and never innerHTML', () => {
