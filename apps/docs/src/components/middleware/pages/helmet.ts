@@ -10,6 +10,25 @@ app.use(helmet({
   referrerPolicy: 'strict-origin-when-cross-origin',
 }));`;
 
+const PAGES_CSP_CODE = `import { helmet } from '@tupik/middleware';
+import { INLINE_STYLE_HASHES } from '@tupik/pages';
+
+app.use(
+  helmet({
+    contentSecurityPolicy: [
+      "default-src 'none'",
+      "script-src 'self'",
+      // «viewTransition only when viewTransitions is on|viewTransition só com viewTransitions ligado»
+      \`style-src 'self' \${INLINE_STYLE_HASHES.island} \${INLINE_STYLE_HASHES.viewTransition}\`,
+      "img-src 'self'",
+      "connect-src 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'none'",
+      "form-action 'self'", // «page forms post to their own URL|formulários de página postam na própria URL»
+    ].join('; '),
+  }),
+);`;
+
 export const helmet: MiddlewareDoc = {
   lead: l(
     'Add a conservative set of security headers to matched responses, without overwriting values the app already set.',
@@ -32,6 +51,32 @@ export const helmet: MiddlewareDoc = {
       ),
     ),
     section(TITLES.example, code(HELMET_CODE, 'helmet.ts')),
+    section(
+      l('With @tupik/pages', 'Com @tupik/pages'),
+      p(
+        "The default CSP (<code>default-src 'none'; ...</code>) blocks what a <code>@tupik/pages</code> page loads: its same-origin scripts and stylesheets, and the inline blocks of the default document. Those are an inline <code>&lt;style&gt;</code> with <code>tupik-island{display:contents}</code> on every page, a second one with <code>@view-transition{navigation:auto}</code> when <code>viewTransitions</code> is on, the speculation-rules script when <code>prefetch</code> is on (unless <code>prefetchRules: 'header'</code>), <code>consentGate()</code> and any inline <code>head.scripts</code>. To serve pages behind <code>helmet()</code>, pass a policy of your own.",
+        "A CSP padrão (<code>default-src 'none'; ...</code>) bloqueia o que uma página do <code>@tupik/pages</code> carrega: seus scripts e folhas de estilo da mesma origem e os blocos inline do documento padrão. São eles um <code>&lt;style&gt;</code> inline com <code>tupik-island{display:contents}</code> em toda página, um segundo com <code>@view-transition{navigation:auto}</code> quando <code>viewTransitions</code> está ligado, o script de speculation rules quando <code>prefetch</code> está ligado (a menos que <code>prefetchRules: 'header'</code>), o <code>consentGate()</code> e qualquer <code>head.scripts</code> inline. Para servir páginas atrás do <code>helmet()</code>, passe uma política própria.",
+      ),
+      code(PAGES_CSP_CODE, 'helmet.ts'),
+      list(
+        l(
+          "The string replaces the whole default policy, so repeat the default directives you still want (<code>frame-ancestors</code>, <code>base-uri</code>). <code>INLINE_STYLE_HASHES.island</code> is <code>'sha256-V+zaJ1xn6x5MLpHONka0E7zlPMxYJL8PnkaNPe/fY5k='</code> and <code>INLINE_STYLE_HASHES.viewTransition</code> is <code>'sha256-SREix9zPMZHrSuo8zRSjb672r1gsHIh96MJuaZq6iJo='</code>.",
+          "A string substitui a política padrão inteira, então repita as diretivas padrão que ainda quiser (<code>frame-ancestors</code>, <code>base-uri</code>). <code>INLINE_STYLE_HASHES.island</code> é <code>'sha256-V+zaJ1xn6x5MLpHONka0E7zlPMxYJL8PnkaNPe/fY5k='</code> e <code>INLINE_STYLE_HASHES.viewTransition</code> é <code>'sha256-SREix9zPMZHrSuo8zRSjb672r1gsHIh96MJuaZq6iJo='</code>.",
+        ),
+        l(
+          "With <code>prefetch</code> on, set <code>prefetchRules: 'header'</code> or add <code>'inline-speculation-rules'</code> to <code>script-src</code>.",
+          "Com <code>prefetch</code> ligado, use <code>prefetchRules: 'header'</code> ou adicione <code>'inline-speculation-rules'</code> ao <code>script-src</code>.",
+        ),
+        l(
+          '<code>consentGate()</code> needs its hash in <code>script-src</code> (or a nonce your own <code>document</code> writes), and so does each inline <code>head.scripts</code> entry.',
+          'O <code>consentGate()</code> precisa do próprio hash no <code>script-src</code> (ou de um nonce que o seu <code>document</code> escreva), e o mesmo vale para cada entrada inline de <code>head.scripts</code>.',
+        ),
+        l(
+          '<code>createPages</code> checks the inline styles and speculation rules only against the CSP in its own <code>headers</code> option. It does not see the headers <code>helmet()</code> adds at runtime, so a policy here that blocks them fails silently in the browser.',
+          'O <code>createPages</code> confere os estilos inline e as speculation rules só contra a CSP da sua própria opção <code>headers</code>. Ele não vê os headers que o <code>helmet()</code> adiciona em tempo de execução, então uma política aqui que os bloqueie falha em silêncio no navegador.',
+        ),
+      ),
+    ),
     section(
       TITLES.api,
       table(
