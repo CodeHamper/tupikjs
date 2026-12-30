@@ -243,8 +243,14 @@ function notifyRetry(
   error: unknown,
 ): void {
   const info: RetryInfo = response === undefined ? { attempt, delayMs, error } : { attempt, delayMs, status: response.status };
-  // Observation must never change control flow: a throwing observer is ignored.
-  try { onRetry(info); } catch { /* ignored */ }
+  // Observation must never change control flow: a throwing observer is ignored, and so is a rejected promise an async
+  // observer returns (the type accepts one), which would otherwise surface as an unhandled rejection.
+  try {
+    const result: unknown = onRetry(info);
+    if (typeof (result as { then?: unknown } | null)?.then === 'function') {
+      Promise.resolve(result).catch(() => undefined);
+    }
+  } catch { /* ignored */ }
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

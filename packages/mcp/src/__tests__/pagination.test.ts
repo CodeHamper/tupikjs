@@ -86,6 +86,9 @@ describe.each(MODES)('createMcpServer — tools/list pagination (%s)', (mode) =>
     ['zero (the first page has no cursor)', 'MA'],
     ['negative', 'LTE'],
     ['non-canonical encoding', 'Mg=='],
+    ['non-canonical trailing bits (decodes to "2", does not round-trip)', 'Mh'],
+    ['leading zero ("01")', 'MDE'],
+    ['leading zero ("02")', 'MDI'],
     ['not a number', 'YWJj'],
   ])('refuses a %s cursor with invalidParams', async (_label, cursor) => {
     const reply = await list(server({ toolsPageSize: 2 }), mode, { cursor });
@@ -100,6 +103,14 @@ describe('createMcpServer — toolsPageSize validation', () => {
   it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])('throws RangeError for %s', (toolsPageSize) => {
     expect(() => server({ toolsPageSize })).toThrow(RangeError);
     expect(() => server({ toolsPageSize })).toThrow(/toolsPageSize/);
+  });
+
+  it('accepts Number.MAX_SAFE_INTEGER and returns every tool without nextCursor', async () => {
+    const huge = server({ toolsPageSize: Number.MAX_SAFE_INTEGER });
+    const reply = await list(huge, 'stateful');
+    expect(reply.error).toBeUndefined();
+    expect(reply.result?.tools).toEqual(huge.tools);
+    expect(reply.result !== undefined && 'nextCursor' in reply.result).toBe(false);
   });
 
   it('accepts a page size of 1', async () => {

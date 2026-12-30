@@ -66,7 +66,8 @@ and follows `Retry-After`; a `Retry-After` above `maxDelayMs` ends the retries.
 
 `onRetry` observes the retries: it is called once before each wait, never after the final attempt, with a `RetryInfo`
 (`attempt` counts retries from 1, `delayMs` is the wait, `status` is set when a response came back and `error` when
-none did). An error it throws is ignored, so logging or metrics never change the request.
+none did). An error it throws, or a rejected promise it returns, is ignored, so logging or metrics never change the
+request.
 
 ```ts
 const client = createClient({

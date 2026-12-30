@@ -95,6 +95,36 @@ describe('@tupik/client — retry observer (onRetry)', () => {
     expect(calls).toBe(2);
   });
 
+  it('ignores a rejected promise from an async observer without an unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const r = counting((n) => new Response(n < 3 ? null : 'ok', { status: n < 3 ? 502 : 200 }));
+      let calls = 0;
+      const onRetry = async (): Promise<void> => {
+        calls += 1;
+        throw new Error('async observer failure');
+      };
+      // A thenable that is not a native Promise and rejects is ignored the same way.
+      const thenable = { then: (_: unknown, reject: (e: unknown) => void): void => { reject(new Error('thenable failure')); } };
+      const result = await createClient({ baseUrl: 'http://h', fetch: r.fetch }).get('/x', { retry: { attempts: 3, baseDelayMs: 1, onRetry } });
+      const other = counting((n) => new Response(null, { status: n === 1 ? 503 : 200 }));
+      const second = await createClient({ baseUrl: 'http://h', fetch: other.fetch }).get('/x', {
+        retry: { attempts: 1, baseDelayMs: 1, onRetry: () => thenable },
+      });
+      // Let Node run its unhandled-rejection check before asserting.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(result.ok).toBe(true);
+      expect(second.ok).toBe(true);
+      expect(r.calls()).toBe(3);
+      expect(calls).toBe(2);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('uses the per-call retry options instead of the client defaults', async () => {
     const clientObserver = observer();
     const callObserver = observer();
