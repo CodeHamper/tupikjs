@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 import { minify } from '../../../scripts/css-minify.mjs';
 import { loadManifest, manifestJson } from './manifest.mjs';
-import { SCOPE_CLASS, scopeBase } from './scope.mjs';
+import { SCOPE_CLASS, scopeBase, scopeTokens } from './scope.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -453,13 +453,13 @@ export async function buildUi() {
     groups[name] = { css: text, min: minify(text) };
   }
 
-  // A base com escopo (dist/css/base.scoped.css): os mesmos tokens, com o reset e o layout valendo só dentro de
-  // .tk-scope. Fica fora de `groups`: ela substitui a base, não soma a ela.
+  // A base com escopo (dist/css/base.scoped.css): os mesmos tokens, com o reset, o layout e o color-scheme valendo
+  // só dentro de .tk-scope. Fica fora de `groups`: ela substitui a base, não soma a ela.
   const scopedSheets = scopeBase(base, layout);
   const scopedCss = [
     banner(` | base com escopo: reset e layout só dentro de .${SCOPE_CLASS}`),
     `@layer ${LAYER_ORDER};\n`,
-    tokens,
+    scopeTokens(tokens),
     `@layer tk.base {\n${scopedSheets.base}\n}\n`,
     `@layer tk.layout {\n${scopedSheets.layout}\n}\n`,
   ].join('\n');

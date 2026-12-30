@@ -355,8 +355,8 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
         {
           kind: 'md',
           text: l(
-            'The QR code generator is a script of its own, `@tupik/ui/js/qr` (3.7 kB gzip), with or without `ui.js` and with no dependency. It adds `TupikUI.qr` and touches no element when it loads, so it also runs on the server. `svg()` returns an `<svg>` element built with `createElementNS` (never `innerHTML`); `svgMarkup()` returns the same SVG as text, with every user string escaped; `encode()` and `matrix()` return the symbol itself.',
-            'O gerador de código QR é um script à parte, `@tupik/ui/js/qr` (3,7 kB em gzip), com ou sem o `ui.js` e sem dependências. Ele acrescenta `TupikUI.qr` e não mexe em nenhum elemento ao carregar, então também roda no servidor. `svg()` devolve um elemento `<svg>` montado com `createElementNS` (nunca `innerHTML`); `svgMarkup()` devolve o mesmo SVG como texto, com todo texto do usuário escapado; `encode()` e `matrix()` devolvem o próprio símbolo.',
+            'The QR code generator is a script of its own, `@tupik/ui/js/qr` (3.8 kB gzip), with or without `ui.js` and with no dependency. It adds `TupikUI.qr` and touches no element when it loads, so it also runs on the server. `svg()` returns an `<svg>` element built with `createElementNS` (never `innerHTML`); `svgMarkup()` returns the same SVG as text, with every user string escaped; `encode()` and `matrix()` return the symbol itself.',
+            'O gerador de código QR é um script à parte, `@tupik/ui/js/qr` (3,8 kB em gzip), com ou sem o `ui.js` e sem dependências. Ele acrescenta `TupikUI.qr` e não mexe em nenhum elemento ao carregar, então também roda no servidor. `svg()` devolve um elemento `<svg>` montado com `createElementNS` (nunca `innerHTML`); `svgMarkup()` devolve o mesmo SVG como texto, com todo texto do usuário escapado; `encode()` e `matrix()` devolvem o próprio símbolo.',
           ),
         },
         {
@@ -394,10 +394,10 @@ qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules 
             | \`margin\` | integer 0 to 32: the quiet zone, in modules | \`4\` |
             | \`color\` | a CSS colour or \`var(--x)\` | \`'#000'\` |
             | \`background\` | a CSS colour; \`'transparent'\` or \`'none'\` draws no background | \`'#fff'\` |
-            | \`label\` | text for \`aria-label\` and \`<title>\` | the encoded text |
+            | \`label\` | text for \`aria-label\` and \`<title>\`, without control characters (tab and line breaks are fine) | the encoded text, control characters as spaces |
             | \`mask\` | integer 0 to 7 | the lowest penalty |
 
-            The text is encoded as UTF-8 in byte mode, in the smallest version that holds it (1 to 40, up to 2953 bytes at \`L\` and 1273 at \`H\`), with Reed-Solomon error correction and the mask chosen by the penalty rules of the standard. Bad input throws at once: \`TypeError\` for text that is not a string, an unknown option or a value of the wrong type; \`RangeError\` for empty text, text that does not fit and numbers out of range.
+            The text is encoded as UTF-8 in byte mode, in the smallest version that holds it (1 to 40, up to 2953 bytes at \`L\` and 1273 at \`H\`), with Reed-Solomon error correction and the mask chosen by the penalty rules of the standard. Bad input throws at once: \`TypeError\` for text that is not a string, an unknown option or a value of the wrong type (\`null\` too: only \`undefined\` takes the default); \`RangeError\` for empty text, text that does not fit and numbers out of range.
 
             - Keep dark modules on a light background, in the dark theme too: many readers fail on inverted codes, so the defaults ignore the theme.
             - Pass a short \`label\` when the text is long or should not be read aloud (a Wi-Fi password, a token).
@@ -411,10 +411,10 @@ qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules 
             | \`margin\` | inteiro de 0 a 32: a zona de silêncio, em módulos | \`4\` |
             | \`color\` | uma cor CSS ou \`var(--x)\` | \`'#000'\` |
             | \`background\` | uma cor CSS; \`'transparent'\` ou \`'none'\` não desenha fundo | \`'#fff'\` |
-            | \`label\` | texto do \`aria-label\` e do \`<title>\` | o texto codificado |
+            | \`label\` | texto do \`aria-label\` e do \`<title>\`, sem caracteres de controle (tab e quebra de linha podem) | o texto codificado, com os caracteres de controle como espaço |
             | \`mask\` | inteiro de 0 a 7 | a de menor penalidade |
 
-            O texto vai em UTF-8 no modo byte, na menor versão em que cabe (1 a 40, até 2953 bytes em \`L\` e 1273 em \`H\`), com correção de erros Reed-Solomon e a máscara escolhida pelas regras de penalidade da norma. Entrada errada lança na hora: \`TypeError\` para texto que não é string, opção desconhecida ou valor do tipo errado; \`RangeError\` para texto vazio, texto que não cabe e número fora da faixa.
+            O texto vai em UTF-8 no modo byte, na menor versão em que cabe (1 a 40, até 2953 bytes em \`L\` e 1273 em \`H\`), com correção de erros Reed-Solomon e a máscara escolhida pelas regras de penalidade da norma. Entrada errada lança na hora: \`TypeError\` para texto que não é string, opção desconhecida ou valor do tipo errado (\`null\` também: só \`undefined\` vale o padrão); \`RangeError\` para texto vazio, texto que não cabe e número fora da faixa.
 
             - Mantenha módulo escuro sobre fundo claro, também no tema escuro: muitos leitores falham com código invertido, então o padrão ignora o tema.
             - Passe um \`label\` curto quando o texto for longo ou não deva ser lido em voz alta (senha de Wi-Fi, token).

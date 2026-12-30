@@ -102,7 +102,7 @@ const page: UiDocPage = {
             | \`utilities\` (every utility class) | 16.8 kB |
             | all of it (\`ui.min.css\`) | 36.6 kB |
 
-            The script is 12.3 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. The [data table](/ui/docs/data-display/#data-table) has a script of its own, 1.5 kB (\`@tupik/ui/js/data\`), and the [masked fields](/ui/docs/form-fields/#mask) have theirs, 1.6 kB (\`@tupik/ui/js/mask\`), loaded only on pages with masked fields, and the [QR code generator](/ui/docs/content/#qr-code) has one too, 3.7 kB (\`@tupik/ui/js/qr\`). Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
+            The script is 12.3 kB gzip minified (\`@tupik/ui/js\`); the readable source is \`@tupik/ui/js/readable\`. The [data table](/ui/docs/data-display/#data-table) has a script of its own, 1.5 kB (\`@tupik/ui/js/data\`), and the [masked fields](/ui/docs/form-fields/#mask) have theirs, 1.6 kB (\`@tupik/ui/js/mask\`), loaded only on pages with masked fields, and the [QR code generator](/ui/docs/content/#qr-code) has one too, 3.8 kB (\`@tupik/ui/js/qr\`). Blocks and charts are separate packages: a page that does not import them does not load them. The sizes are the build of this version; the README of \`@tupik/ui\` lists them with the full definition of each entry.
 
             ### Inside a page that is not yours
 
@@ -120,7 +120,7 @@ const page: UiDocPage = {
             </div>
             \`\`\`
 
-            The \`.tk-scope\` element takes what \`html\` and \`body\` set on a page (box sizing, font, line height, text colour and the canvas background), not the page-level settings (\`text-size-adjust\`, smooth scrolling, \`scroll-padding-top\`, \`min-height: 100dvh\`). Put \`data-theme\` or \`data-brand\` on it to theme only the region. Components and utilities are classes and need no scope; keep toasts and dialogs inside the region if they should get the reset.
+            The \`.tk-scope\` element takes what \`html\` and \`body\` set on a page (box sizing, font, line height, text colour and the canvas background), not the page-level settings (\`text-size-adjust\`, smooth scrolling, \`scroll-padding-top\`, \`min-height: 100dvh\`). Put \`data-theme\` or \`data-brand\` on it to theme only the region. The \`color-scheme\` stays in the region too: the tokens of this entry do not set it on \`:root\` (that would make the browser ignore the page's \`<meta name="color-scheme">\`), only \`.tk-scope\` and the themes inside it get it. The layout classes apply to elements inside \`.tk-scope\`, not to the \`.tk-scope\` element itself: put \`stack\` or \`container\` on a child. Components and utilities are classes and need no scope; keep toasts and dialogs inside the region if they should get the reset.
             `,
             `
             Há três jeitos. Todos entregam os mesmos dois arquivos: \`ui.css\` (obrigatório) e \`ui.js\` (opcional, só para abas, modais, menus e troca de tema; as animações de entrada ficam no \`@tupik/ui-motion\`).
@@ -180,7 +180,7 @@ const page: UiDocPage = {
             | \`utilities\` (todas as classes utilitárias) | 16,8 kB |
             | tudo (\`ui.min.css\`) | 36,6 kB |
 
-            O script tem 12,3 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. A [tabela de dados](/ui/docs/data-display/#data-table) tem um script próprio, de 1,5 kB (\`@tupik/ui/js/data\`), e os [campos com máscara](/ui/docs/form-fields/#mask) têm o deles, de 1,6 kB (\`@tupik/ui/js/mask\`), carregado só em páginas com campos mascarados, e o [gerador de código QR](/ui/docs/content/#qr-code) também tem o seu, de 3,7 kB (\`@tupik/ui/js/qr\`). Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista essas entradas com a definição completa de cada uma.
+            O script tem 12,3 kB em gzip minificado (\`@tupik/ui/js\`); a fonte legível é \`@tupik/ui/js/readable\`. A [tabela de dados](/ui/docs/data-display/#data-table) tem um script próprio, de 1,5 kB (\`@tupik/ui/js/data\`), e os [campos com máscara](/ui/docs/form-fields/#mask) têm o deles, de 1,6 kB (\`@tupik/ui/js/mask\`), carregado só em páginas com campos mascarados, e o [gerador de código QR](/ui/docs/content/#qr-code) também tem o seu, de 3,8 kB (\`@tupik/ui/js/qr\`). Blocos e gráficos são pacotes separados: a página que não os importa não os carrega. Os tamanhos são do build desta versão; o README do \`@tupik/ui\` lista essas entradas com a definição completa de cada uma.
 
             ### Dentro de uma página que não é sua
 
@@ -198,7 +198,7 @@ const page: UiDocPage = {
             </div>
             \`\`\`
 
-            O elemento \`.tk-scope\` recebe o que \`html\` e \`body\` definem numa página (box-sizing, fonte, altura de linha, cor do texto e o fundo do canvas), não as configurações da página inteira (\`text-size-adjust\`, rolagem suave, \`scroll-padding-top\`, \`min-height: 100dvh\`). Ponha \`data-theme\` ou \`data-brand\` nele para mudar o tema só da região. Componentes e utilitários são classes e não precisam de escopo; deixe avisos e diálogos dentro da região se eles devem receber o reset.
+            O elemento \`.tk-scope\` recebe o que \`html\` e \`body\` definem numa página (box-sizing, fonte, altura de linha, cor do texto e o fundo do canvas), não as configurações da página inteira (\`text-size-adjust\`, rolagem suave, \`scroll-padding-top\`, \`min-height: 100dvh\`). Ponha \`data-theme\` ou \`data-brand\` nele para mudar o tema só da região. O \`color-scheme\` também fica na região: os tokens desta entrada não o põem em \`:root\` (isso faria o navegador ignorar o \`<meta name="color-scheme">\` da página), só \`.tk-scope\` e os temas dentro dele o recebem. As classes de layout valem nos elementos dentro de \`.tk-scope\`, não no próprio \`.tk-scope\`: ponha \`stack\` ou \`container\` num filho. Componentes e utilitários são classes e não precisam de escopo; deixe avisos e diálogos dentro da região se eles devem receber o reset.
             `,
           ),
         },

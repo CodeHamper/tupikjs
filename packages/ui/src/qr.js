@@ -41,6 +41,9 @@
   const MAX_MARGIN = 32;
   // Uma cor CSS ou var(--x): nada de aspas, sinais de marcação nem url().
   const COLOR = /^(?!.*url\s*\()[#\w\s(),.%/+-]{1,64}$/i;
+  // O que o XML 1.0 não aceita num documento: controles C0 (menos tab, LF e CR), U+FFFE e U+FFFF. Metade de par
+  // substituto fica com hasLoneSurrogate.
+  const NOT_XML = /[\0-\x08\v\f\x0e-\x1f\ufffe\uffff]/g;
 
   /** Metade de um par substituto sem a outra: o UTF-8 trocaria por U+FFFD em silêncio. @param {string} text */
   const hasLoneSurrogate = (text) => {
@@ -234,7 +237,8 @@
     if (typeof text !== 'string') throw new TypeError('TupikUI.qr: text must be a string');
     if (text === '') throw new RangeError('TupikUI.qr: text is empty');
     if (hasLoneSurrogate(text)) throw new TypeError('TupikUI.qr: text has an unpaired surrogate');
-    const ecc = o.ecc ?? 'M';
+    // Só undefined vale o padrão: null e os outros valores caem no erro, como nas outras opções.
+    const ecc = o.ecc === undefined ? 'M' : o.ecc;
     if (typeof ecc !== 'string' || !ECC_NAMES.includes(/** @type {Ecc} */ (ecc))) throw new TypeError('TupikUI.qr: ecc must be "L", "M", "Q" or "H"');
     const level = /** @type {Ecc} */ (ecc);
     const forcedMask = o.mask === undefined ? -1 : intOption(o, 'mask', 0, 7, 0);
@@ -411,8 +415,13 @@
     const margin = intOption(o, 'margin', 0, MAX_MARGIN, 4);
     const color = colorOption(o, 'color', '#000');
     const background = colorOption(o, 'background', '#fff');
-    const label = o.label === undefined ? text : o.label;
+    // O rótulo vai para <title> e aria-label: um caractere que o XML 1.0 não aceita deixaria o SVG malformado.
+    // O rótulo explícito com um deles é recusado; o padrão (o próprio texto) troca cada um por espaço, e um texto só de
+    // controles fica com o rótulo "QR code".
+    const fromText = text.replace(NOT_XML, ' ');
+    const label = o.label === undefined ? (fromText.trim() === '' ? 'QR code' : fromText) : o.label;
     if (typeof label !== 'string' || label.trim() === '') throw new TypeError('TupikUI.qr: label must be a non-empty string');
+    if (label.search(NOT_XML) !== -1 || hasLoneSurrogate(label)) throw new TypeError('TupikUI.qr: label has a character XML does not allow');
     // Um retângulo por sequência horizontal de módulos escuros.
     let d = '';
     code.modules.forEach((row, y) => {

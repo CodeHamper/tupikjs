@@ -200,12 +200,50 @@ describe('@tupik/ui/css/base/scoped', () => {
     expect(ui.scoped.min.length).toBeLessThan(ui.scoped.css.length);
   });
 
-  it('declares the same layer order first and carries the tokens of the base entry, unchanged', () => {
+  it('declares the same layer order first and carries the tokens of the base entry, with color-scheme kept inside the scope', () => {
     expect(ui.scoped.css).toContain(`@layer ${LAYERS};`);
     expect(ui.scoped.min).toContain(`@layer ${LAYERS.replace(/, /g, ',')};`);
     expect(ui.scoped.css.indexOf(`@layer ${LAYERS};`)).toBeLessThan(ui.scoped.css.indexOf('@layer tk.tokens {'));
-    expect(layer(ui.scoped.css, 'tk.tokens')).toBe(layer(ui.groups.base.css, 'tk.tokens'));
+    // Same rules, at-rules, selectors and custom properties, in the same order; only color-scheme becomes
+    // --tk-color-scheme, and one rule at the end reads it inside .tk-scope.
+    const base = rules(layer(ui.groups.base.css, 'tk.tokens'));
+    const scoped = rules(layer(ui.scoped.css, 'tk.tokens'));
+    expect(scoped.slice(0, -1)).toEqual(base.map((rule) => ({ ...rule, decls: rule.decls.map((d) => d.replace(/^color-scheme: /, '--tk-color-scheme: ')) })));
+    expect(base.filter((rule) => rule.decls.some((d) => d.startsWith('color-scheme: '))).length).toBeGreaterThanOrEqual(3);
+    expect(scoped.at(-1)).toEqual({ at: [], selectors: [':where(.tk-scope, .tk-scope [data-theme], .tk-scope [data-brand])'], decls: ['color-scheme: var(--tk-color-scheme)'] });
     for (const name of ['tk.components', 'tk.utilities', 'tk.motion']) expect(ui.scoped.css).not.toContain(`@layer ${name} {`);
+  });
+
+  it('never sets color-scheme outside .tk-scope, so the color-scheme meta of the page still applies', () => {
+    // A color-scheme on :root makes the browser ignore <meta name="color-scheme">: a page dark only through the meta
+    // would turn light just by loading this entry.
+    for (const css of [ui.scoped.css, ui.scoped.min]) {
+      const setters = rules(css).filter((rule) => rule.selectors && rule.decls.some((d) => /^color-scheme ?:/.test(d)));
+      expect(setters.length, 'color-scheme rules').toBe(1);
+      for (const selector of setters.flatMap((rule) => rule.selectors)) {
+        expect(selector, selector).not.toMatch(/(^|[\s,(>])(html|body|:root)\b/);
+        expect(selector, selector).toMatch(/^:where\(\.tk-scope[,)]/);
+        expect(specificity(selector), selector).toEqual([0, 0, 0]);
+        const inner = /^:where\((.*)\)$/.exec(selector)?.[1] ?? '';
+        for (const part of split(inner, ',')) expect(part, selector).toMatch(/^\.tk-scope( |$)/);
+      }
+    }
+    // Page elements outside the scope, themed or not, get no color-scheme; the scope and the themes inside it do.
+    const setters = rules(layer(ui.scoped.css, 'tk.tokens')).filter((rule) => rule.decls.some((d) => d.startsWith('color-scheme')));
+    const sets = (node) => setters.some((rule) => rule.selectors.some((selector) => matches(node, selector)));
+    const inner = el('div[data-theme=dark]');
+    const brand = el('div[data-brand=ocean]');
+    const scope = el('div.tk-scope', inner, brand);
+    const themed = el('section[data-theme=dark]', el('div[data-brand=ocean]'));
+    const page = el('html', el('body[data-theme=light]', themed, scope));
+    for (const node of [page, page.children[0], themed, themed.children[0]]) expect(sets(node), node.tag).toBe(false);
+    for (const node of [scope, inner, brand]) expect(sets(node), node.tag).toBe(true);
+    // The value follows the tokens: the same selectors that pick light or dark tokens pick --tk-color-scheme.
+    const tokens = rules(layer(ui.scoped.css, 'tk.tokens'));
+    const schemeOf = (selector) => tokens.filter((rule) => rule.selectors?.includes(selector)).flatMap((rule) => rule.decls).filter((d) => d.startsWith('--tk-color-scheme'));
+    expect(schemeOf(':root')).toEqual(['--tk-color-scheme: light']);
+    expect(schemeOf('[data-theme="dark"]')).toEqual(['--tk-color-scheme: dark']);
+    expect(schemeOf('[data-theme="auto"]')).toEqual(['--tk-color-scheme: dark']);
   });
 
   it('leaves the base entry exactly as base.css and layout.css write it', () => {

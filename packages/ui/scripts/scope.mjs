@@ -154,3 +154,24 @@ function scopeSheet(css, kind, indent = '') {
 export function scopeBase(base, layout) {
   return { base: `${scopeSheet(base, 'base')}\n`, layout: `${scopeSheet(layout, 'layout')}\n` };
 }
+
+/** A propriedade que leva o esquema de cores dos tokens até .tk-scope na base com escopo. */
+export const SCHEME_PROPERTY = '--tk-color-scheme';
+
+/**
+ * A camada de tokens da base com escopo. As propriedades --tk-* e os seletores de tema e marca são os mesmos da
+ * entrada base, mas `color-scheme` não vai para :root, [data-theme] nem [data-brand]: um `color-scheme` em :root faz o
+ * navegador ignorar o <meta name="color-scheme"> da página. Cada `color-scheme: x` vira `--tk-color-scheme: x` (uma
+ * propriedade herdada, que não muda nada sozinha), e só .tk-scope e os temas e marcas dentro dele leem o valor.
+ * Assim a região segue o tema dos tokens que ela usa, e o resto da página fica como estava.
+ * @param {string} tokens a camada tk.tokens da entrada base, com o `@layer` em volta
+ */
+export function scopeTokens(tokens) {
+  const found = tokens.match(/\bcolor-scheme: (?:light|dark);/g) ?? [];
+  if (found.length === 0) throw new Error('scopeTokens: a camada de tokens não declara color-scheme');
+  const renamed = tokens.replace(/(^|[;{\s])color-scheme: (light|dark);/g, `$1${SCHEME_PROPERTY}: $2;`);
+  if (/(^|[;{\s])color-scheme\s*:/.test(renamed)) throw new Error('scopeTokens: color-scheme fora do formato esperado');
+  const end = renamed.lastIndexOf('}');
+  const read = `:where(${SCOPE}, ${SCOPE} [data-theme], ${SCOPE} [data-brand]) {\n  color-scheme: var(${SCHEME_PROPERTY});\n}\n`;
+  return `${renamed.slice(0, end)}\n${read}${renamed.slice(end)}`;
+}

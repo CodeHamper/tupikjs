@@ -42,6 +42,11 @@ const GOLDEN = [
   ['a'.repeat(300), 'L', 11, 1, '05d878285ce2a1e9268f6f7e534f288a7bdf36bdeab55da549e6abca7f6a0f6d'],
   ['https://tupik.org/ui/', 'M', 2, 1, 'aada2554bd092a64d42a9d725a9e6d5467d920648a2a06fbe50b48a9fd225891'],
   ['a'.repeat(2953), 'L', 40, 1, '6620e9cef6a5e3b03c0500f72006c3c2537d18a0cc202b02d9849ab0c1f46afb'],
+  // The edge where the byte count grows from 8 to 16 bits (version 9 to 10), at M and at L.
+  ['a'.repeat(180), 'M', 9, 1, '1b7b323979f38a62436f25e51f9c44695141028c4a7e9708e94d93bf9dc48f00'],
+  ['a'.repeat(181), 'M', 10, 1, '2b37fb4ed6b1ebcfa9611873f1081d6de91a021139e31c346fa75c3619cae790'],
+  ['a'.repeat(230), 'L', 9, 1, '6e0b0e0a6113f4a861b88e32c5398f0f3d339491b4193841ecde88786b0dfe90'],
+  ['a'.repeat(231), 'L', 10, 1, 'cd7cf4ddc49781dca523b7c05c41af7143f7f61416a531f2e4d276fdc55faa41'],
 ];
 
 /** BCH(15,5) of the format information, written here apart from the script. */
@@ -133,6 +138,56 @@ function fakeDocument() {
     createElementNS: node,
     createElement: () => { throw new Error('createElement makes HTML, not SVG'); },
   };
+}
+
+// Bytes that fit in each version (index 0 = version 1), from the capacity table of the standard.
+const CAPACITY = {
+  L: [17, 32, 53, 78, 106, 134, 154, 192, 230, 271, 321, 367, 425, 458, 520, 586, 644, 718, 792, 858, 929, 1003, 1091, 1171, 1273, 1367, 1465, 1528, 1628, 1732, 1840, 1952, 2068, 2188, 2303, 2431, 2563, 2699, 2809, 2953],
+  M: [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666, 711, 779, 857, 911, 997, 1059, 1125, 1190, 1264, 1370, 1452, 1538, 1628, 1722, 1809, 1911, 1989, 2099, 2213, 2331],
+  Q: [11, 20, 32, 46, 60, 74, 86, 108, 130, 151, 177, 203, 241, 258, 292, 322, 364, 394, 442, 482, 509, 565, 611, 661, 715, 751, 805, 868, 908, 982, 1030, 1112, 1168, 1228, 1283, 1351, 1423, 1499, 1579, 1663],
+  H: [7, 14, 24, 34, 44, 58, 64, 84, 98, 119, 137, 155, 177, 194, 220, 250, 280, 310, 338, 382, 403, 439, 461, 511, 535, 593, 625, 658, 698, 742, 790, 842, 898, 958, 983, 1051, 1093, 1139, 1219, 1273],
+};
+
+/**
+ * The mask penalty, written here from the four rules and apart from the script: runs of five or more (3 points, plus 1
+ * per extra module), 2x2 blocks (3), the 1:1:3:1:1 finder-like pattern with 4 light modules on one side (40, at any
+ * module width; the light quiet zone counts) and the dark balance (10 per 5% away from half).
+ */
+function penaltyOf(modules) {
+  const n = modules.length;
+  const lines = [...modules, ...modules.map((_, x) => modules.map((row) => row[x]))];
+  let runs = 0;
+  let finders = 0;
+  for (const line of lines) {
+    const r = [];
+    for (let i = 0; i < n;) {
+      let j = i;
+      while (j < n && line[j] === line[i]) j++;
+      r.push({ dark: line[i], len: j - i });
+      i = j;
+    }
+    for (const { len } of r) if (len >= 5) runs += 3 + (len - 5);
+    const lens = r.map(({ dark, len }, k) => (!dark && (k === 0 || k === r.length - 1) ? len + n : len));
+    for (let k = 0; k + 4 < r.length; k++) {
+      const u = lens[k];
+      if (!r[k].dark || lens[k + 1] !== u || lens[k + 2] !== 3 * u || lens[k + 3] !== u || lens[k + 4] !== u) continue;
+      const before = k > 0 ? lens[k - 1] : n;
+      const after = k + 5 < r.length ? lens[k + 5] : n;
+      if (before >= 4 * u && after >= u) finders++;
+      if (after >= 4 * u && before >= u) finders++;
+    }
+  }
+  let blocks = 0;
+  let dark = 0;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const v = modules[y][x];
+      if (v) dark++;
+      if (x < n - 1 && y < n - 1 && modules[y][x + 1] === v && modules[y + 1][x] === v && modules[y + 1][x + 1] === v) blocks++;
+    }
+  }
+  const away = Math.ceil(Math.abs(dark * 20 - n * n * 10) / (n * n)) - 1;
+  return runs + blocks * 3 + finders * 40 + away * 10;
 }
 
 describe('@tupik/ui/js/qr: loading', () => {
@@ -266,6 +321,41 @@ describe('@tupik/ui/js/qr: encoding', () => {
     expect(version('😀'.repeat(4), 'L')).toBe(1); // 16 bytes
     expect(version('a'.repeat(1273), 'H')).toBe(40);
   });
+
+  it.each(['L', 'M', 'Q', 'H'])('fills every version at %s up to the byte capacity of the standard, and not one byte more', (ecc) => {
+    CAPACITY[ecc].forEach((cap, index) => {
+      const version = index + 1;
+      expect(qr.encode('a'.repeat(cap), { ecc, mask: 0 }).version, `${cap} bytes`).toBe(version);
+      if (version < 40) expect(qr.encode('a'.repeat(cap + 1), { ecc, mask: 0 }).version, `${cap + 1} bytes`).toBe(version + 1);
+      else expect(() => qr.encode('a'.repeat(cap + 1), { ecc, mask: 0 }), `${cap + 1} bytes`).toThrow(RangeError);
+    });
+  }, 20_000);
+
+  it('picks the mask with the lowest penalty, the first one on a tie', () => {
+    // Each sample's choice moves if one rule changes: the run weight (1, 9), the dark balance (116, 397) or the tie (16, 35).
+    const samples = [['1', 'L', 6], ['9', 'M', 6], ['116', 'L', 4], ['397', 'M', 5], ['16', 'M', 2], ['35', 'Q', 0]];
+    for (const [path, ecc, mask] of samples) {
+      const text = `https://tupik.org/${path}`;
+      const scores = Array.from({ length: 8 }, (_, m) => penaltyOf(qr.encode(text, { ecc, mask: m }).modules));
+      const best = Math.min(...scores);
+      expect(scores.indexOf(best), `${text} ${ecc}: ${scores}`).toBe(mask);
+      for (const api of [qr, load(minified).qr]) expect(api.encode(text, { ecc }).mask, `${text} ${ecc}`).toBe(mask);
+    }
+    // The tie samples really tie: two masks share the lowest score and the first one wins.
+    for (const [path, ecc, mask, other] of [['16', 'M', 2, 6], ['35', 'Q', 0, 6]]) {
+      const scores = Array.from({ length: 8 }, (_, m) => penaltyOf(qr.encode(`https://tupik.org/${path}`, { ecc, mask: m }).modules));
+      expect(scores[other], path).toBe(scores[mask]);
+      expect(Math.min(...scores), path).toBe(scores[mask]);
+    }
+    // And the rule holds over a wider set: the chosen mask is always the first with the lowest score.
+    for (let i = 0; i < 24; i++) {
+      for (const ecc of ['L', 'M', 'Q', 'H']) {
+        const text = `Tupik ${i} ${'x'.repeat(i)}`;
+        const scores = Array.from({ length: 8 }, (_, m) => penaltyOf(qr.encode(text, { ecc, mask: m }).modules));
+        expect(qr.encode(text, { ecc }).mask, `${text} ${ecc}`).toBe(scores.indexOf(Math.min(...scores)));
+      }
+    }
+  });
 });
 
 describe('@tupik/ui/js/qr: errors', () => {
@@ -284,6 +374,7 @@ describe('@tupik/ui/js/qr: errors', () => {
     const bad = [
       [null, TypeError], [[], TypeError], ['M', TypeError], [{ level: 'M' }, TypeError], [{ ecc: 'm' }, TypeError], [{ ecc: 'X' }, TypeError],
       [{ mask: 8 }, RangeError], [{ mask: -1 }, RangeError], [{ mask: 1.5 }, TypeError], [{ scale: 2 }, TypeError],
+      [{ ecc: null }, TypeError], [{ mask: null }, TypeError], [{ ecc: '' }, TypeError], [{ ecc: 0 }, TypeError],
     ];
     for (const [options, error] of bad) expect(() => qr.encode('HELLO', options), JSON.stringify(options)).toThrow(error);
     const badSvg = [
@@ -291,6 +382,8 @@ describe('@tupik/ui/js/qr: errors', () => {
       [{ margin: -1 }, RangeError], [{ margin: 33 }, RangeError], [{ color: '"/><script>' }, TypeError], [{ color: 'url(#x)' }, TypeError],
       [{ background: '' }, TypeError], [{ color: 3 }, TypeError], [{ label: '' }, TypeError], [{ label: '   ' }, TypeError], [{ label: 1 }, TypeError],
       [{ width: 100 }, TypeError],
+      [{ scale: null }, TypeError], [{ margin: null }, TypeError], [{ color: null }, TypeError], [{ background: null }, TypeError], [{ label: null }, TypeError],
+      [{ label: 'a\u0001b' }, TypeError], [{ label: 'a\u001bb' }, TypeError], [{ label: 'a\0' }, TypeError], [{ label: '\uFFFF' }, TypeError], [{ label: 'a\uD800' }, TypeError],
     ];
     for (const [options, error] of badSvg) expect(() => qr.svgMarkup('HELLO', options), JSON.stringify(options)).toThrow(error);
   });
@@ -325,6 +418,23 @@ describe('@tupik/ui/js/qr: SVG', () => {
     expect(markup).not.toContain('<script>');
     expect(markup).toContain('aria-label="&#60;script&#62;alert(&#34;x&#34;)&#60;/script&#62; &#38; &#39;q&#39;"');
     expect(markup.match(/</g)).toHaveLength(6); // svg, title, /title, rect, path, /svg
+  });
+
+  it('keeps the markup well-formed XML when the text has control characters', () => {
+    // A GS1 text uses the group separator (U+001D); a vCard uses line breaks. XML 1.0 refuses the first and keeps the second.
+    const text = 'a\u001db\u0001c\nd\te';
+    const markup = qr.svgMarkup(text);
+    expect(markup).toContain('aria-label="a b c\nd\te"');
+    expect(markup).toContain('<title>a b c\nd\te</title>');
+    expect(markup).not.toMatch(/[\0-\x08\v\f\x0e-\x1f]/);
+    expect(fromPath(/d="([^"]+)"/.exec(markup)[1], 21, 4)).toEqual(qr.matrix(text));
+    expect(qr.svgMarkup('\u0001\u0002')).toContain('aria-label="QR code"');
+    expect(qr.svgMarkup('ok', { label: 'line\nbreak' })).toContain('<title>line\nbreak</title>');
+    const { qr: domQr } = load(minified, { document: fakeDocument() });
+    const svg = domQr.svg(text);
+    expect(svg.getAttribute('aria-label')).toBe('a b c\nd\te');
+    expect(svg.children[0].textContent).toBe('a b c\nd\te');
+    expect(() => domQr.svg('ok', { label: 'a\u001db' })).toThrow(/XML/);
   });
 
   it('builds the same SVG as an element, with textContent and never innerHTML', () => {
