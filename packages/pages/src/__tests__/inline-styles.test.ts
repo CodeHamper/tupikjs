@@ -62,6 +62,23 @@ describe('createPages under a Content-Security-Policy that restricts styles', ()
     expect(pages(csp("style-src 'self' 'unsafe-inline' 'nonce-abc'"))).toThrow(island);
   });
 
+  it("refuses style-src 'none' and an empty style-src, naming the island hash", () => {
+    const none = pages(csp("style-src 'none'"));
+    expect(none).toThrow(island);
+    expect(none).toThrow(/INLINE_STYLE_HASHES\.island/);
+    expect(none).not.toThrow(/INLINE_STYLE_HASHES\.viewTransition/);
+    // An empty source list allows nothing, the same as 'none'.
+    expect(pages(csp('style-src'))).toThrow(island);
+    expect(pages(csp("default-src 'self'; style-src;"))).toThrow(island);
+    expect(pages(csp('style-src'), { viewTransitions: true })).toThrow(/INLINE_STYLE_HASHES\.island.*INLINE_STYLE_HASHES\.viewTransition/);
+  });
+
+  it("accepts 'none' next to the island hash, since browsers ignore 'none' once another source is listed", () => {
+    expect(pages(csp(`style-src 'none' ${island}`))).not.toThrow();
+    expect(pages(csp(`default-src 'none'; style-src 'none' ${island}`))).not.toThrow();
+    expect(pages(csp(`style-src 'none' ${island}`), { viewTransitions: true })).toThrow(viewTransition);
+  });
+
   it('reads style-src-elem first, then style-src, then default-src', () => {
     expect(pages(csp(`default-src 'self'; style-src 'self'; style-src-elem 'self' ${island}`))).not.toThrow();
     expect(pages(csp(`default-src 'self'; style-src 'self' ${island}; style-src-elem 'self'`))).toThrow(island);

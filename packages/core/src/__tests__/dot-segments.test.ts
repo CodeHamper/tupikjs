@@ -117,6 +117,39 @@ describe('dot segments are resolved before matching', () => {
   });
 });
 
+describe('a backslash and an encoded `..` resolve the same way for every request form', () => {
+  const routes = createApp().register(
+    createModule()
+      .access('public')
+      .get('/a/b', { handler: () => ({ route: 'a/b' }) })
+      .get('/one/:name', { handler: (ctx) => ({ name: ctx.params.name }) }),
+  );
+
+  it.each(FORMS)('`/a\\b` matches `/a/b` through %s', async (_name, make) => {
+    const response = await routes.fetch(make('/a\\b'));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ route: 'a/b' });
+  });
+
+  it('`http://h/a\\b` as a RequestLike matches what the parsed Request does', async () => {
+    expect(new Request('http://h/a\\b').url).toBe('http://h/a/b');
+    const fromLike = await routes.fetch(like('http://h/a\\b'));
+    const fromRequest = await routes.fetch(new Request('http://h/a\\b'));
+    expect([fromLike.status, await fromLike.json()]).toEqual([200, { route: 'a/b' }]);
+    expect([fromRequest.status, await fromRequest.json()]).toEqual([200, { route: 'a/b' }]);
+  });
+
+  it.each(FORMS)('`/one/%%2E%%2E` resolves to `/`, which has no route, through %s', async (_name, make) => {
+    const response = await routes.fetch(make('/one/%2E%2E'));
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ code: 'NOT_FOUND', message: 'Route not found' });
+  });
+
+  it.each(FORMS)('`/one/a\\b` resolves to `/one/a/b`, two segments past the parameter, through %s', async (_name, make) => {
+    expect((await routes.fetch(make('/one/a\\b'))).status).toBe(404);
+  });
+});
+
 describe('pathnameOf', () => {
   it.each([
     ['http://h/a/../b', '/b'],

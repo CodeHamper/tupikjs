@@ -411,7 +411,7 @@ qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules 
             | \`margin\` | inteiro de 0 a 32: a zona de silêncio, em módulos | \`4\` |
             | \`color\` | uma cor CSS ou \`var(--x)\` | \`'#000'\` |
             | \`background\` | uma cor CSS; \`'transparent'\` ou \`'none'\` não desenha fundo | \`'#fff'\` |
-            | \`label\` | texto do \`aria-label\` e do \`<title>\`, sem caracteres de controle (tab e quebra de linha podem) | o texto codificado, com os caracteres de controle como espaço |
+            | \`label\` | texto do \`aria-label\` e do \`<title>\`, sem caracteres de controle (tab e quebra de linha são aceitos) | o texto codificado, com os caracteres de controle trocados por espaço |
             | \`mask\` | inteiro de 0 a 7 | a de menor penalidade |
 
             O texto vai em UTF-8 no modo byte, na menor versão em que cabe (1 a 40, até 2953 bytes em \`L\` e 1273 em \`H\`), com correção de erros Reed-Solomon e a máscara escolhida pelas regras de penalidade da norma. Entrada errada lança na hora: \`TypeError\` para texto que não é string, opção desconhecida ou valor do tipo errado (\`null\` também: só \`undefined\` vale o padrão); \`RangeError\` para texto vazio, texto que não cabe e número fora da faixa.

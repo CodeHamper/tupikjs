@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../index.js';
 import type { RetryInfo, RetryOptions } from '../index.js';
@@ -106,7 +107,8 @@ describe('@tupik/client — retry observer (onRetry)', () => {
         calls += 1;
         throw new Error('async observer failure');
       };
-      // A thenable that is not a native Promise and rejects is ignored the same way.
+      // A hand-written thenable (not a Promise of any realm) that rejects is ignored the same way; the next test covers a
+      // real Promise from another realm.
       const thenable = { then: (_: unknown, reject: (e: unknown) => void): void => { reject(new Error('thenable failure')); } };
       const result = await createClient({ baseUrl: 'http://h', fetch: r.fetch }).get('/x', { retry: { attempts: 3, baseDelayMs: 1, onRetry } });
       const other = counting((n) => new Response(null, { status: n === 1 ? 503 : 200 }));
@@ -119,6 +121,31 @@ describe('@tupik/client — retry observer (onRetry)', () => {
       expect(second.ok).toBe(true);
       expect(r.calls()).toBe(3);
       expect(calls).toBe(2);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('ignores a rejected Promise from another realm without an unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const r = counting((n) => new Response(n < 3 ? null : 'ok', { status: n < 3 ? 502 : 200 }));
+      const returned: unknown[] = [];
+      const onRetry = (): unknown => {
+        // A Promise built by another realm's constructor: `instanceof Promise` is false here, yet it is a real promise.
+        const foreign: unknown = runInNewContext('Promise.reject(new Error("x"))');
+        returned.push(foreign);
+        return foreign;
+      };
+      const result = await createClient({ baseUrl: 'http://h', fetch: r.fetch }).get('/x', { retry: { attempts: 3, baseDelayMs: 1, onRetry } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(result.ok).toBe(true);
+      expect(r.calls()).toBe(3);
+      expect(returned).toHaveLength(2);
+      expect(returned.every((value) => !(value instanceof Promise) && typeof (value as { then?: unknown }).then === 'function')).toBe(true);
       expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);

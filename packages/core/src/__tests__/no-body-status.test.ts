@@ -112,3 +112,44 @@ describe('ctx.redirect with a target it refuses', () => {
     error.mockRestore();
   });
 });
+
+describe('no-body statuses through app.fetch with caller headers', () => {
+  const app = createApp().register(
+    createModule()
+      .access('public')
+      .get('/no-content', { handler: (ctx) => ctx.status(204).header('content-type', 'application/json').text('') })
+      .get('/not-modified', { handler: (ctx) => ctx.status(304).header('etag', '"v1"').json({ ok: true }) })
+      .get('/not-modified-length', { handler: (ctx) => ctx.status(304).header('etag', '"v1"').header('content-length', '5').text('hello') }),
+  );
+
+  it('keeps a content type the caller set on a 204, and sends no body', async () => {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await app.fetch(new Request('http://h/no-content', { method }));
+      expect(response.status).toBe(204);
+      expect(response.headers.get('content-type')).toBe('application/json');
+      expect(response.body).toBeNull();
+    }
+  });
+
+  it('answers HEAD with the same 304 as GET: no body, no content type, the caller headers kept', async () => {
+    const get = await app.fetch(new Request('http://h/not-modified'));
+    const head = await app.fetch(new Request('http://h/not-modified', { method: 'HEAD' }));
+    for (const response of [get, head]) {
+      expect(response.status).toBe(304);
+      expect(response.body).toBeNull();
+      expect(response.headers.get('etag')).toBe('"v1"');
+      expect(response.headers.get('content-type')).toBeNull();
+    }
+    expect([...head.headers]).toEqual([...get.headers]);
+  });
+
+  it('adds no content-length to a 304 and keeps one the caller set', async () => {
+    expect((await app.fetch(new Request('http://h/not-modified'))).headers.get('content-length')).toBeNull();
+    for (const method of ['GET', 'HEAD']) {
+      const response = await app.fetch(new Request('http://h/not-modified-length', { method }));
+      expect(response.status).toBe(304);
+      expect(response.headers.get('content-length')).toBe('5');
+      expect(await response.text()).toBe('');
+    }
+  });
+});
