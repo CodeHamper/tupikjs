@@ -106,7 +106,8 @@ describe('/docs/ui-native/reference/', () => {
 
   it('shows every prop with its type, its default and whether it is required, in both languages', async () => {
     const html = await get(REFERENCE_PATH);
-    const cell = (text: string) => text.replace(/\|/g, '\\|');
+    // Backslash first, then the pipe, as a Markdown table cell needs; the reference data has no backslash today.
+    const cell = (text: string) => text.replace(/[\\|]/g, '\\$&');
     const row = (prop: ReferenceProp, lang: MarkdownLang) => {
       const required = prop.required ? (lang === 'en' ? ' required' : ' obrigatória') : '';
       const description = lang === 'en' ? prop.description : referencePt[prop.description]!;

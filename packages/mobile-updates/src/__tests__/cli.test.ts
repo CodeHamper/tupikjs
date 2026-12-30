@@ -28,6 +28,9 @@ const EXPORT = {
 };
 const TARGET = ['--platform', 'android', '--runtime-version', '1'];
 
+/** Whether a request goes to the token endpoint of the run, by the origin of its parsed URL rather than a text prefix. */
+const toRunIdentity = (input: RequestInfo | URL): boolean => new URL(input instanceof Request ? input.url : String(input)).origin === 'https://actions.test';
+
 async function cli(server: Setup | undefined, argv: readonly string[], env: Record<string, string | undefined> = {}, deps: UpdatesCliDeps = {}) {
   const out: string[] = [];
   const err: string[] = [];
@@ -83,7 +86,7 @@ describe('tupik-updates publish', () => {
     const oidc = { ACTIONS_ID_TOKEN_REQUEST_URL: 'https://actions.test/token?api=1', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-secret' };
     let answers = 0;
     const fetch: typeof globalThis.fetch = async (input, init) => {
-      if (!String(input).startsWith('https://actions.test')) {
+      if (!toRunIdentity(input)) {
         server.clock.now += 60_000;
         return server.fetch(input, init);
       }
@@ -106,7 +109,7 @@ describe('tupik-updates publish', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     let signal: AbortSignal | null | undefined;
     const fetch: typeof globalThis.fetch = async (input, init) => {
-      if (!String(input).startsWith('https://actions.test')) return server.fetch(input, init);
+      if (!toRunIdentity(input)) return server.fetch(input, init);
       signal = init?.signal;
       return Response.json({ value: server.ci });
     };

@@ -125,7 +125,8 @@ describe('quickstart next steps', () => {
     expect(start).toBeGreaterThan(html.indexOf('5. Test without a server'));
     const section = html.slice(start, html.indexOf('</article>', start) === -1 ? undefined : html.indexOf('</article>', start));
     expect(section).toContain('Próximos passos');
-    expect(section.match(new RegExp(`<a href="${COURSE_URL}" rel="noopener">`, 'g'))?.length).toBe(2);
+    // Exact text, no pattern: the URL has dots that a regular expression would read as any character.
+    expect(section.split(`<a href="${COURSE_URL}" rel="noopener">`)).toHaveLength(3);
     expect(section).toMatch(/<p lang="en">[^]*?<a href="[^"]+" rel="noopener">Course: Intro to Tupik<\/a>[^]*?<\/p>/);
     expect(section).toMatch(/<p lang="pt-BR">[^]*?<a href="[^"]+" rel="noopener">Curso: Introdução ao Tupik<\/a>[^]*?<\/p>/);
     expect(section).toContain('there is a free course');

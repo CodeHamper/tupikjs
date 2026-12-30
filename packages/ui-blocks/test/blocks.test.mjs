@@ -169,10 +169,36 @@ describe('validarHtml', () => {
   });
 });
 
+/**
+ * Tira os comentários HTML de um template do pacote, do `<!--` ao primeiro `-->`, como `/<!--[\s\S]*?-->/g`.
+ * Um comentário sem fim fica no texto. Serve para comparar a estrutura, não para limpar HTML de fora.
+ */
+const semComentarios = (/** @type {string} */ html) => {
+  let texto = '';
+  let de = 0;
+  for (;;) {
+    const abre = html.indexOf('<!--', de);
+    const fecha = abre === -1 ? -1 : html.indexOf('-->', abre + 4);
+    if (fecha === -1) return texto + html.slice(de);
+    texto += html.slice(de, abre);
+    de = fecha + 3;
+  }
+};
+
+describe('semComentarios', () => {
+  it('tira cada comentário inteiro e deixa o resto', () => {
+    expect(semComentarios('<p>a</p><!-- x --><p>b</p>')).toBe('<p>a</p><p>b</p>');
+    expect(semComentarios('<!-- um\n<b> -->a<!--dois-->b')).toBe('ab');
+    expect(semComentarios('<!-- a --> b --> c')).toBe(' b --> c');
+    expect(semComentarios('a <!-- sem fim')).toBe('a <!-- sem fim');
+    expect(semComentarios('<!---->x')).toBe('x');
+  });
+});
+
 describe('templates em inglês e em português', () => {
   /** Sequência de tags com role, type e class: ignora texto, ids e rótulos, que mudam com a língua. */
   const estrutura = (/** @type {string} */ html) =>
-    [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)].map(([, tag, attrs]) => {
+    [...semComentarios(html).matchAll(/<([a-zA-Z][\w-]*)\b([^>]*)>/g)].map(([, tag, attrs]) => {
       const valor = (/** @type {string} */ nome) => (attrs?.match(new RegExp(`\\s${nome}=(["'])(.*?)\\1`, 's')) ?? [])[2] ?? '';
       return [tag?.toLowerCase(), valor('role'), valor('type'), valor('class')].join('|');
     });

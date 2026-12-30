@@ -52,7 +52,7 @@ export function rulesOf(css) {
 }
 
 const gz = (text) => gzipSync(text).length;
-const escapeClass = (name) => name.replace(/([.:/%])/g, '\\$1');
+const escapeClass = (name) => name.replace(/([\\.:/%])/g, '\\$1');
 
 describe('@tupik/ui CSS groups', () => {
   it('puts every component in exactly one group', () => {

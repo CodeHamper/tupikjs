@@ -11,6 +11,7 @@ import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
 import { paths } from '../src/static/middleware.js';
 import { handWritten } from '../src/components/middleware/pages/index.js';
+import { stripTags } from './strip-tags.js';
 
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
@@ -39,7 +40,7 @@ function findDoc(slug: string) {
 }
 
 function plain(value: string): string {
-  return value.replace(/<[^>]+>/g, '');
+  return stripTags(value);
 }
 
 describe('middleware overview', () => {

@@ -247,7 +247,7 @@ describe('course link', () => {
       for (const text of ['Course: Intro to Tupik', 'Curso: Introdução ao Tupik', 'Free introductory course', 'Curso gratuito de introdução']) {
         expect(link, `${path} ${text}`).toContain(text);
       }
-      expect(header.match(new RegExp(`href="${COURSE_URL}"`, 'g'))?.length, path).toBe(1);
+      expect(header.split(`href="${COURSE_URL}"`), path).toHaveLength(2);
     }
   });
 });

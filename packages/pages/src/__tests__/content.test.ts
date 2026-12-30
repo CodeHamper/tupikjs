@@ -302,7 +302,18 @@ describe('renderMarkdown', () => {
   it('escapes raw HTML everywhere', () => {
     const html = renderMarkdown('<script>alert(1)</script>\n\n# <img src=x onerror=alert(1)>\n\n- <b>x</b>\n\n> <iframe>\n\n`<script>`');
 
-    expect(html).not.toMatch(/<(script|img|iframe|b)[ >]/);
+    // The whole output, so any raw tag, whatever its case or the space after its name, fails the test.
+    expect(html).toBe(
+      [
+        '<p>&#60;script&#62;alert(1)&#60;/script&#62;</p>',
+        '<h1>&#60;img src=x onerror=alert(1)&#62;</h1>',
+        '<ul><li>&#60;b&#62;x&#60;/b&#62;</li></ul>',
+        '<blockquote><p>&#60;iframe&#62;</p></blockquote>',
+        '<p><code>&#60;script&#62;</code></p>',
+      ].join('\n'),
+    );
+    // Only the tags Markdown itself writes; every `<` of the source became `&#60;`.
+    expect(new Set([...html.matchAll(/<\/?([^\s/>]+)/g)].map((match) => match[1]))).toEqual(new Set(['p', 'h1', 'ul', 'li', 'blockquote', 'code']));
     expect(html).toContain('&#60;script&#62;alert(1)&#60;/script&#62;');
   });
 
