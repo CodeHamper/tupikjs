@@ -66,6 +66,44 @@ Secure by default: `rateLimit` needs `trust: 'cloudflare' | 'proxy'` or `keyGene
 `__Host-tupik_csrf` cookie, `MemoryStore` keeps at most 100 000 keys, `cors` throws on `'*'` with credentials, and `serializeCookie` emits
 `Secure; HttpOnly; SameSite=Lax` unless turned off. `Vary: *` absorbs every other name a middleware adds to `Vary`.
 
+### `helmet` in front of `@tupik/pages`
+
+The default `content-security-policy` (`default-src 'none'; ...`) blocks what a `@tupik/pages` page loads: its
+same-origin scripts and stylesheets, and the inline blocks of the default document. Those are an inline `<style>` with
+`tupik-island{display:contents}` on every page, a second one with `@view-transition{navigation:auto}` when
+`viewTransitions` is on, the speculation-rules script when `prefetch` is on (unless `prefetchRules: 'header'`),
+`consentGate()` and any inline `head.scripts`. To serve pages behind `helmet()`, pass a policy of your own:
+
+```ts
+import { helmet } from '@tupik/middleware';
+import { INLINE_STYLE_HASHES } from '@tupik/pages';
+
+app.use(
+  helmet({
+    contentSecurityPolicy: [
+      "default-src 'none'",
+      "script-src 'self'",
+      // viewTransition only when viewTransitions is on
+      `style-src 'self' ${INLINE_STYLE_HASHES.island} ${INLINE_STYLE_HASHES.viewTransition}`,
+      "img-src 'self'",
+      "connect-src 'self'",
+      "frame-ancestors 'none'",
+      "base-uri 'none'",
+      "form-action 'self'", // page forms post to their own URL
+    ].join('; '),
+  }),
+);
+```
+
+- The string replaces the whole default policy, so repeat the default directives you still want (`frame-ancestors`,
+  `base-uri`). `INLINE_STYLE_HASHES.island` is `'sha256-V+zaJ1xn6x5MLpHONka0E7zlPMxYJL8PnkaNPe/fY5k='` and
+  `INLINE_STYLE_HASHES.viewTransition` is `'sha256-SREix9zPMZHrSuo8zRSjb672r1gsHIh96MJuaZq6iJo='`.
+- With `prefetch` on, set `prefetchRules: 'header'` or add `'inline-speculation-rules'` to `script-src`.
+- `consentGate()` needs its hash in `script-src` (or a nonce your own `document` writes), and so does each inline
+  `head.scripts` entry.
+- `createPages` checks the inline styles and speculation rules only against the CSP in its own `headers` option. It
+  does not see the headers `helmet()` adds at runtime, so a policy here that blocks them fails silently in the browser.
+
 ## Key API
 
 | Export | Purpose |
