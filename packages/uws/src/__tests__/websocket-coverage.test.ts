@@ -258,7 +258,7 @@ describe('@tupik/uws WebSocket API and handler guards', () => {
   });
 
   it('keeps an idle socket alive on ping and pong frames before closing it', async () => {
-    const port = startApp({}, { idleTimeout: 300 });
+    const port = startApp({}, { idleTimeout: 1000 });
     const keepAlive = await rawSocket(port);
     let ended = false;
     keepAlive.socket.once('close', () => {

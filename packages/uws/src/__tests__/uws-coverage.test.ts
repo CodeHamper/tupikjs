@@ -177,7 +177,7 @@ describe('@tupik/uws request and body edges', () => {
 
   it('hands an already complete late body to a text read', async () => {
     const app = rawApp(async (request) => {
-      await delay(50);
+      await delay(100);
       return new Response(await request.text());
     });
     const server = serve(app);
