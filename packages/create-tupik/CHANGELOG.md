@@ -1,5 +1,9 @@
 # create-tupik
 
+## 1.24.12
+
+No changes in this release.
+
 ## 1.24.11
 
 No changes in this release.
