@@ -1,6 +1,6 @@
 {
   "name": "@tupik/mobile-updates",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Self-hosted over-the-air updates for React Native apps: a Tupik server with signed manifests, gradual rollout, instant rollback and adoption numbers, and a CLI that publishes from your own GitHub Actions.",
   "license": "MIT",
   "keywords": [
