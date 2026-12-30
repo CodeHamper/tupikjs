@@ -37,7 +37,7 @@
     "ui-native:reference:check": "node scripts/build-ui-native-reference.mjs --check",
     "templates:sync": "node scripts/templates/sync.mjs",
     "templates:check": "node scripts/templates/sync.mjs --check",
-    "test:smoke": "node --test scripts/templates/smoke.test.mjs scripts/templates/smoke-table.test.mjs scripts/templates/demos.test.mjs",
+    "test:smoke": "node --test scripts/templates/smoke.test.mjs scripts/templates/smoke-table.test.mjs scripts/templates/demos.test.mjs scripts/templates/overlays.test.mjs",
     "templates:demos": "node scripts/templates/demos.mjs",
     "test:llms": "node --test scripts/build-llms.test.mjs",
     "changeset": "changeset",

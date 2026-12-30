@@ -16,11 +16,18 @@ function addGitignore(files, entry) {
   if (!current.split('\n').includes(entry)) files['.gitignore'] = current.trimEnd() + '\n' + entry + '\n';
 }
 
+// Base images pinned by digest (tag kept for readability). Both digests are multi-arch image indexes, so the same
+// reference builds on amd64 and arm64. Refresh the digest together with the tag.
+export const DOCKER_BASE_IMAGES = {
+  node: 'node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e',
+  bun: 'oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8',
+};
+
 function dockerFiles(files, spec) {
   const pkg = packageOf(files);
   if (pkg.scripts?.start === undefined) throw new Error(spec.slug + ': docker needs a start script');
   const bun = spec.runtime === 'bun';
-  const image = bun ? 'oven/bun:1' : 'node:22-slim';
+  const image = bun ? DOCKER_BASE_IMAGES.bun : DOCKER_BASE_IMAGES.node;
   const install = bun ? 'RUN bun install' : 'RUN npm install --no-audit --no-fund';
   const build = bun ? (pkg.scripts.build === undefined ? '' : 'RUN bun run build\n') : 'RUN npm run build --if-present\n';
   const cmd = bun ? '["bun", "run", "start"]' : '["npm", "start"]';
