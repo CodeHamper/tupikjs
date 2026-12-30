@@ -1,5 +1,12 @@
 # @tupik/middleware
 
+## 1.25.2
+
+### Patch Changes
+
+- 87f4e76: Docs only: document how `helmet()`'s default Content-Security-Policy interacts with `@tupik/pages`. The default policy blocks the inline `<style>` blocks and inline scripts of the Pages default document; the README and the helmet docs page now show a `contentSecurityPolicy` that adds `INLINE_STYLE_HASHES` to `style-src`, explain `prefetchRules: 'header'` or `'inline-speculation-rules'` for the speculation rules, the hashes `consentGate()` and inline `head.scripts` need, and that `createPages` validates only the CSP in its own `headers` option, not headers a middleware adds at runtime. No runtime change.
+- @tupik/core@1.25.2
+
 ## 1.25.1
 
 ### Patch Changes

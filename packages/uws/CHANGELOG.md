@@ -1,5 +1,12 @@
 # @tupik/uws
 
+## 1.25.2
+
+### Patch Changes
+
+- @tupik/core@1.25.2
+  - @tupik/node@1.25.2
+
 ## 1.25.1
 
 ### Patch Changes
