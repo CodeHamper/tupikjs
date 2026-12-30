@@ -358,6 +358,29 @@ describe('@tupik/ui/js/qr: encoding', () => {
       }
     }
   });
+
+  it('rates a dark share of exactly 60% at 10 for the balance rule, and one module more at 20', () => {
+    // The script's own penalty, taken out of the readable source and run alone, so the boundary is pinned on the code
+    // that picks the mask and not only on penaltyOf above.
+    const start = readable.indexOf('const penalty = (m) => {');
+    const end = readable.indexOf('\n  };\n', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const penalty = vm.runInNewContext(`(() => { ${readable.slice(start, end + 5)} return penalty; })()`);
+    // 25x25, every row and column `11010` shifted by one per row: 15 of 25 modules dark on each line, 375 of 625 in
+    // all (60%), with no run of five, no 2x2 block and no finder-like pattern, so the balance rule is the whole score.
+    // 60% is exactly two 5% steps from half: ceil(2) - 1 = 1 step, 10 points, not 20.
+    const sixty = Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => [1, 1, 0, 1, 0][(x + y) % 5] === 1));
+    expect(sixty.flat().filter(Boolean)).toHaveLength(375);
+    expect(penalty(sixty)).toBe(10);
+    expect(penaltyOf(sixty)).toBe(10);
+    // One light module turned dark (376 of 625, past 60%) adds no run, block or finder, and the rating goes to 20.
+    const past = sixty.map((row) => [...row]);
+    expect(past[0][2]).toBe(false);
+    past[0][2] = true;
+    expect(penalty(past)).toBe(20);
+    expect(penaltyOf(past)).toBe(20);
+  });
 });
 
 describe('@tupik/ui/js/qr: errors', () => {

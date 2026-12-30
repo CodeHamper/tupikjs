@@ -394,7 +394,7 @@ qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules 
             | \`margin\` | integer 0 to 32: the quiet zone, in modules | \`4\` |
             | \`color\` | a CSS colour or \`var(--x)\` | \`'#000'\` |
             | \`background\` | a CSS colour; \`'transparent'\` or \`'none'\` draws no background | \`'#fff'\` |
-            | \`label\` | text for \`aria-label\` and \`<title>\`, without control characters (tab and line breaks are fine) | the encoded text, control characters as spaces |
+            | \`label\` | optional text for \`aria-label\` and \`<title>\`, in \`svgMarkup\` and \`svg\`: tab, line feed, carriage return and DEL are kept; any other C0 control (U+0000 to U+001F), U+FFFE, U+FFFF, an unpaired surrogate or a blank label (empty or only whitespace) throws \`TypeError\` | the encoded text, each refused C0 control, U+FFFE and U+FFFF turned into a space and all else kept (the text itself cannot hold an unpaired surrogate); \`'QR code'\` when nothing but whitespace is left |
             | \`mask\` | integer 0 to 7 | the lowest penalty |
 
             The text is encoded as UTF-8 in byte mode, in the smallest version that holds it (1 to 40, up to 2953 bytes at \`L\` and 1273 at \`H\`), with Reed-Solomon error correction and the mask chosen by the penalty rules of the standard. Bad input throws at once: \`TypeError\` for text that is not a string, an unknown option or a value of the wrong type (\`null\` too: only \`undefined\` takes the default); \`RangeError\` for empty text, text that does not fit and numbers out of range.
@@ -411,7 +411,7 @@ qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules 
             | \`margin\` | inteiro de 0 a 32: a zona de silêncio, em módulos | \`4\` |
             | \`color\` | uma cor CSS ou \`var(--x)\` | \`'#000'\` |
             | \`background\` | uma cor CSS; \`'transparent'\` ou \`'none'\` não desenha fundo | \`'#fff'\` |
-            | \`label\` | texto do \`aria-label\` e do \`<title>\`, sem caracteres de controle (tab e quebra de linha são aceitos) | o texto codificado, com os caracteres de controle trocados por espaço |
+            | \`label\` | texto opcional do \`aria-label\` e do \`<title>\`, em \`svgMarkup\` e \`svg\`: tab, quebra de linha (LF), retorno de carro (CR) e DEL são mantidos; qualquer outro controle C0 (U+0000 a U+001F), U+FFFE, U+FFFF, metade de par substituto sem a outra ou rótulo em branco (vazio ou só espaços) lança \`TypeError\` | o texto codificado, com cada controle C0 recusado, U+FFFE e U+FFFF trocado por espaço e o resto mantido (o próprio texto não aceita metade de par substituto); \`'QR code'\` quando só sobram espaços |
             | \`mask\` | inteiro de 0 a 7 | a de menor penalidade |
 
             O texto vai em UTF-8 no modo byte, na menor versão em que cabe (1 a 40, até 2953 bytes em \`L\` e 1273 em \`H\`), com correção de erros Reed-Solomon e a máscara escolhida pelas regras de penalidade da norma. Entrada errada lança na hora: \`TypeError\` para texto que não é string, opção desconhecida ou valor do tipo errado (\`null\` também: só \`undefined\` vale o padrão); \`RangeError\` para texto vazio, texto que não cabe e número fora da faixa.
