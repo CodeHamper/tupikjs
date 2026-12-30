@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cachedHosts, requestUrl } from '../fast-path.js';
 
+// These tests share the module-level host cache; each fills it past its 64 entries, so they pass in either order.
 describe('requestUrl host cache', () => {
   it('stays bounded and evicts only the oldest hosts when many distinct hosts arrive', () => {
     expect(requestUrl('api.example.com', '/a')).toBe('http://api.example.com/a');

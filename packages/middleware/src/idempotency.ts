@@ -87,9 +87,11 @@ const DEFAULT_METHODS = ['POST', 'PATCH'] as const;
  * there, so a large body is never held in memory, and the original keeps the whole body for the client.
  */
 async function readResponseBody(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  // A null body is stored as empty whatever its `content-length` says, as before the cap.
+  if (response.body === null) return new Uint8Array(0);
   const declared = response.headers.get('content-length');
   if (declared !== null && /^\d+$/.test(declared) && Number(declared) > maxBytes) return undefined;
-  const body = response.body === null ? null : response.clone().body;
+  const body = response.clone().body;
   return body === null ? new Uint8Array(0) : readLimited(body, maxBytes);
 }
 
@@ -199,7 +201,14 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
       await attempts.release(storeKey, pending, context);
       return response;
     }
-    const bytes = await readResponseBody(response, maxBytes);
+    let bytes: Uint8Array<ArrayBuffer> | undefined;
+    try {
+      bytes = await readResponseBody(response, maxBytes);
+    } catch (error) {
+      // The body failed while being read: nothing to store, and a retry must not wait out `pendingTtlMs`.
+      await attempts.release(storeKey, pending, context);
+      throw error;
+    }
     if (bytes === undefined) {
       await attempts.release(storeKey, pending, context);
       return response;

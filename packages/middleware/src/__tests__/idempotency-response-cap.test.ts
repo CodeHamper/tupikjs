@@ -111,4 +111,35 @@ describe('idempotency response size cap', () => {
     expect(replay.headers.get('idempotent-replayed')).toBe('true');
     expect(app.runs()).toBe(1);
   });
+
+  it('stores and replays a null body even when its content-length is above maxBytes', async () => {
+    const app = setup(8, () => new Response(null, { status: 202, headers: { 'content-length': '1000' } }));
+    expect((await app.send()).status).toBe(202);
+    const replay = await app.send();
+    expect(replay.status).toBe(202);
+    expect(replay.headers.get('idempotent-replayed')).toBe('true');
+    expect(await replay.text()).toBe('');
+    expect(app.runs()).toBe(1);
+  });
+
+  it('releases the key when the response body errors while being read', async () => {
+    let calls = 0;
+    const app = setup(1024, () => {
+      calls++;
+      if (calls > 1) return new Response('ok', { status: 200 });
+      const stream = new ReadableStream<Uint8Array>({
+        pull() {
+          throw new Error('body failed');
+        },
+      });
+      return new Response(stream, { status: 200 });
+    });
+    const first = await app.send();
+    expect(first.status).toBeGreaterThanOrEqual(500);
+    // Released: the retry runs the handler again instead of answering 409 until pendingTtlMs.
+    const retry = await app.send();
+    expect(retry.status).toBe(200);
+    expect(await retry.text()).toBe('ok');
+    expect(app.runs()).toBe(2);
+  });
 });
