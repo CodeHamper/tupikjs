@@ -4,7 +4,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 /**
  * Per-package floors (percent) at the totals measured on the last full run, rounded down, so a package cannot
  * slip below its own level while the aggregate still passes. Packages with a floor under the 95% goal
- * (node, uws, password, mcp, client, ...) are the ones to raise first. The CSS packages (@tupik/ui and
+ * (password, mcp, client, testing, middleware, ...) are the ones to raise first. The CSS packages (@tupik/ui and
  * its add-ons) are not listed: their sources are plain JS (the coverage include reads TypeScript), so they have no
  * measured totals yet.
  */
@@ -22,7 +22,7 @@ const packageFloors = {
   middleware: { statements: 94, branches: 89, functions: 96, lines: 97 },
   mobile: { statements: 99, branches: 99, functions: 97, lines: 99 },
   'mobile-updates': { statements: 98, branches: 96, functions: 97, lines: 99 },
-  node: { statements: 82, branches: 76, functions: 74, lines: 86 },
+  node: { statements: 99, branches: 95, functions: 98, lines: 100 },
   openapi: { statements: 96, branches: 90, functions: 95, lines: 98 },
   password: { statements: 89, branches: 81, functions: 96, lines: 94 },
   postgres: { statements: 100, branches: 96, functions: 100, lines: 100 },
@@ -31,7 +31,7 @@ const packageFloors = {
   testing: { statements: 94, branches: 86, functions: 95, lines: 97 },
   'ui-native': { statements: 99, branches: 94, functions: 99, lines: 99 },
   'ui-react': { statements: 99, branches: 96, functions: 98, lines: 100 },
-  uws: { statements: 82, branches: 71, functions: 84, lines: 88 },
+  uws: { statements: 99, branches: 97, functions: 100, lines: 100 },
 };
 
 /** One Vitest project per package, discovered from the workspace layout. */
