@@ -1,5 +1,12 @@
 # @tupik/ui-react
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [483afae]
+  - @tupik/ui@0.14.0
+
 ## 0.2.2
 
 ### Patch Changes
