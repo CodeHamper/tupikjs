@@ -139,7 +139,7 @@ describe('a backslash and an encoded `..` resolve the same way for every request
     expect([fromRequest.status, await fromRequest.json()]).toEqual([200, { route: 'a/b' }]);
   });
 
-  it.each(FORMS)('`/one/%%2E%%2E` resolves to `/`, which has no route, through %s', async (_name, make) => {
+  it.each(FORMS)('`/one/` plus an upper-case percent-encoded `..` resolves to `/`, which has no route, through %s', async (_name, make) => {
     const response = await routes.fetch(make('/one/%2E%2E'));
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ code: 'NOT_FOUND', message: 'Route not found' });
