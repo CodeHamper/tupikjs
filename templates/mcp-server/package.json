@@ -21,16 +21,16 @@
     "node": ">=22.12"
   },
   "dependencies": {
-    "@tupik/core": "^1.24.11",
-    "@tupik/mcp": "^1.24.11",
-    "@tupik/node": "^1.24.11",
-    "@tupik/schema": "^1.24.11"
+    "@tupik/core": "^1.24.12",
+    "@tupik/mcp": "^1.24.12",
+    "@tupik/node": "^1.24.12",
+    "@tupik/schema": "^1.24.12"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@tupik/lint": "^1.24.11",
-    "@tupik/openapi": "^1.24.11",
-    "@tupik/testing": "^1.24.11",
+    "@tupik/lint": "^1.24.12",
+    "@tupik/openapi": "^1.24.12",
+    "@tupik/testing": "^1.24.12",
     "tsx": "^4.23.15",
     "typescript": "^5.6.0",
     "vitest": "^5.1.2"

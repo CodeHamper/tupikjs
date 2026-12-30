@@ -1,5 +1,11 @@
 # @tupik/edge
 
+## 1.24.12
+
+### Patch Changes
+
+- @tupik/core@1.24.12
+
 ## 1.24.11
 
 ### Patch Changes
