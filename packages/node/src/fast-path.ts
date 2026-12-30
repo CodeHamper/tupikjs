@@ -120,7 +120,8 @@ function plainHost(host: string): boolean {
 /**
  * Hosts that passed `plainHost` (a server sees one or a few: its names, with
  * and without port), so the per-request check is one `Set` lookup. Bounded:
- * cleared when full, so spoofed `Host` values cannot grow it.
+ * when full, the oldest entry (insertion order) makes room, so spoofed `Host`
+ * values cannot grow it nor wipe the server's own names all at once.
  */
 const knownHosts = new Set<string>(['localhost']);
 const MAX_KNOWN_HOSTS = 64;
@@ -134,9 +135,19 @@ function isKnownHost(host: string): boolean {
   if (knownHosts.has(host)) return true;
   if (UNSAFE_HOST.test(host)) throw new TypeError('Invalid Host header');
   if (!plainHost(host)) return false;
-  if (knownHosts.size >= MAX_KNOWN_HOSTS) knownHosts.clear();
+  if (knownHosts.size >= MAX_KNOWN_HOSTS) {
+    for (const oldest of knownHosts) {
+      knownHosts.delete(oldest);
+      break;
+    }
+  }
   knownHosts.add(host);
   return true;
+}
+
+/** @internal The cached hosts, oldest first (tests only; not exported by the package). */
+export function cachedHosts(): readonly string[] {
+  return [...knownHosts];
 }
 
 /**

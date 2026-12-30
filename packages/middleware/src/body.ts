@@ -7,7 +7,8 @@ interface BodyContext extends StoreHolder {
   readonly req: Request;
 }
 
-async function readLimited(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+/** Reads `body` until it ends or passes `maxBytes`: `undefined` means it passed, and the reader is cancelled there. */
+export async function readLimited(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;

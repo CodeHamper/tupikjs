@@ -7327,6 +7327,11 @@ database is about 10x cheaper: it is below the OWASP minimum. Use `light` only w
 move to `owasp` later with `needsRehash(phc)` (it returns `true` for `light` hashes by default), which upgrades
 each user on their next login.
 
+Memory is the other Workers limit: a Worker gets 128 MB, and the default `maxMemoryCost` (262144 KiB, 256 MiB) is
+above it, so one stored hash near that ceiling (hostile or corrupted) can exhaust the isolate. When you verify hashes you
+do not control, pass a lower ceiling: `verifyPassword(phc, password, { maxMemoryCost: 65536 })` (64 MiB) still covers the
+default of common Argon2 libraries.
+
 Keep sign-in endpoints rate limited (`rateLimit` from `@tupik/middleware`): a slow hash is also a cheap way to
 spend your CPU budget.
 

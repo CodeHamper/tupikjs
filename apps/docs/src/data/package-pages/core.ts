@@ -113,6 +113,10 @@ export const core: PackageLanding = {
     },
     points: [
       l('Handlers return an object, a string, a `Response` or use `ctx.json`, `ctx.status` and `ctx.redirect`.', 'Handlers devolvem um objeto, uma string ou um `Response`, ou usam `ctx.json`, `ctx.status` e `ctx.redirect`.'),
+      l(
+        '`ctx.status(204).json(data)`, `.text()` and `.html()` answer an empty `Response` with that status: 204, 205 and 304 never carry a body.',
+        '`ctx.status(204).json(data)`, `.text()` e `.html()` respondem um `Response` vazio com esse status: 204, 205 e 304 nunca levam corpo.',
+      ),
       l('`authenticate` runs on demand, once per request, and `access` reuses the result.', 'O `authenticate` roda sob demanda, uma vez por requisição, e o `access` reaproveita o resultado.'),
       l('ESM only, Node.js 22.12 or later, Bun or Workers, TypeScript 5.4+.', 'Somente ESM, Node.js 22.12 ou superior, Bun ou Workers, TypeScript 5.4+.'),
     ],

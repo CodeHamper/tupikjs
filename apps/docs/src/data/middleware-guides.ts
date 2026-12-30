@@ -348,7 +348,7 @@ const payments = createModule('/payments')
       opt('methods', 'readonly string[]', "['POST', 'PATCH'].", "['POST', 'PATCH']."),
       opt('required', 'boolean', 'false. true answers 400 IDEMPOTENCY_KEY_REQUIRED without the header.', 'false. true responde 400 IDEMPOTENCY_KEY_REQUIRED sem o header.'),
       opt('storeRetries, storeRetryDelayMs, onStoreError', 'number, number, (error, { operation }) => void', '2, 50 ms, console.error. A store that still fails after the handler ran is reported, and the client gets the response of the handler; the key answers 409 until pendingTtlMs.', '2, 50 ms, console.error. Um store que ainda falha depois do handler é reportado, e o cliente recebe a resposta do handler; a chave responde 409 até pendingTtlMs.'),
-      opt('maxBytes', 'number', '1 MiB for the request fingerprint and the stored response.', '1 MiB para o fingerprint da requisição e a resposta guardada.'),
+      opt('maxBytes', 'number', '1 MiB for the request fingerprint and the stored response. A larger response is read only up to this size (not at all when its content-length is larger), is not stored and still reaches the client whole.', '1 MiB para o fingerprint da requisição e a resposta guardada. Uma resposta maior é lida só até esse tamanho (nem é lida quando o content-length já é maior), não é guardada e chega inteira ao cliente.'),
     ],
     shape: 'interface IdempotencyOptions { store; principal?; ttlMs?; pendingTtlMs?; methods?; required?; maxBytes?; storeRetries?; storeRetryDelayMs?; onStoreError? }',
     errors: [
