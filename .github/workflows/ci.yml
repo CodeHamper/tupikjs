@@ -98,7 +98,7 @@ jobs:
         run: pnpm --filter @tupik/docs test
 
   bench:
-    # Router regression gate: match() worst case <= TUPIK_BENCH_MAX_NS, plus the core size budget.
+    # Router regression gate: match() worst case <= TUPIK_BENCH_MAX_NS, plus the core size and startup budgets.
     name: bench
     needs: verify
     runs-on: ubuntu-latest
@@ -106,6 +106,8 @@ jobs:
     env:
       TURBO_TELEMETRY_DISABLED: 1
       TUPIK_BENCH_MAX_NS: 200
+      TUPIK_STARTUP_IMPORT_MAX_MS: 40
+      TUPIK_STARTUP_MAX_MS: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -124,6 +126,9 @@ jobs:
       # node.bench.ts / compare.mjs depend on sockets and hardware and stay local.
       - name: Router regression gate
         run: pnpm bench:ci
+      # Cold import and minimal cold start of @tupik/core, best of 7 fresh Node processes each.
+      - name: Startup gate (import <= TUPIK_STARTUP_IMPORT_MAX_MS, cold start <= TUPIK_STARTUP_MAX_MS)
+        run: pnpm bench:startup
       # Unit tests of the benchmark scripts: gates, budgets, summaries and reports (no server is started).
       - name: Benchmark helper tests
         run: pnpm test:parity

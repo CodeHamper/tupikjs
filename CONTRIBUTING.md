@@ -30,6 +30,7 @@ Run before opening a pull request; CI runs the same commands.
 | `pnpm test:skill` | every `ts compile` example of the Agent Skill and of this README compiles |
 | `pnpm contract:check` | the reference contract did not break |
 | `pnpm bench:ci` | the router did not regress |
+| `pnpm bench:startup` | importing `@tupik/core` and a minimal cold start stay within `startup` of `benchmarks/budgets.json` (needs `@tupik/core` built) |
 | `pnpm llms:check` | `llms.txt` and `llms-full.txt` match their sources |
 | `pnpm test:llms` | the generator of `llms.txt` and `llms-full.txt` |
 | `pnpm test:workflows` | every GitHub Action is pinned by commit, tokens are read-only by default, and the CodeQL gate is in place |

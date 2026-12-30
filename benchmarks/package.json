@@ -7,6 +7,7 @@
     "bench:compare": "node compare.mjs",
     "bench:alloc": "node --import tsx alloc.bench.ts",
     "bench:ci": "node --import tsx router.ci.ts",
+    "bench:startup": "node startup.ci.mjs",
     "bench:body": "node --import tsx body.bench.ts",
     "bench:drivers": "node drivers.bench.mjs",
     "bench:password": "node password.bench.mjs"

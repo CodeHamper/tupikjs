@@ -101,6 +101,7 @@ export const performanceGuide: ContentGuide = {
         [l('Command', 'Comando'), l('What it measures', 'O que mede')],
         [
           ['<code>pnpm bench:ci</code>', l('Worst <code>RadixRouter.match()</code> lookup, gated at 200 ns.', 'Pior lookup do <code>RadixRouter.match()</code>, com limite de 200 ns no CI.')],
+          ['<code>pnpm bench:startup</code>', l('Cold <code>import</code> of <code>@tupik/core</code> and a minimal cold start (one route, first <code>app.fetch</code>), best of 7 fresh processes, gated at 40 ms and 80 ms.', '<code>import</code> a frio do <code>@tupik/core</code> e uma partida a frio mínima (uma rota, primeiro <code>app.fetch</code>), melhor de 7 processos novos, com limites de 40 ms e 80 ms no CI.')],
           ['<code>pnpm bench:drivers</code>', l('Requests per second of the same app on <code>@tupik/node</code>, with 1 process and with 4 workers, and on <code>@tupik/uws</code>.', 'Requisições por segundo do mesmo app no <code>@tupik/node</code>, com 1 processo e com 4 workers, e no <code>@tupik/uws</code>.')],
           ['<code>pnpm bench:parity</code>', l('Requests per second of a <code>GET</code> JSON route on Node, with autocannon.', 'Requisições por segundo de uma rota <code>GET</code> JSON no Node, com autocannon.')],
           ['<code>pnpm bench:body</code>', l('POST with a JSON body: synchronous vs asynchronous validator.', 'POST com corpo JSON: validador síncrono vs assíncrono.')],
