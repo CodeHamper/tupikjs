@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { transform } from 'esbuild';
 import { minify } from '../../../scripts/css-minify.mjs';
 import { loadManifest, manifestJson } from './manifest.mjs';
+import { SCOPE_CLASS, scopeBase } from './scope.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -452,10 +453,23 @@ export async function buildUi() {
     groups[name] = { css: text, min: minify(text) };
   }
 
+  // A base com escopo (dist/css/base.scoped.css): os mesmos tokens, com o reset e o layout valendo só dentro de
+  // .tk-scope. Fica fora de `groups`: ela substitui a base, não soma a ela.
+  const scopedSheets = scopeBase(base, layout);
+  const scopedCss = [
+    banner(` | base com escopo: reset e layout só dentro de .${SCOPE_CLASS}`),
+    `@layer ${LAYER_ORDER};\n`,
+    tokens,
+    `@layer tk.base {\n${scopedSheets.base}\n}\n`,
+    `@layer tk.layout {\n${scopedSheets.layout}\n}\n`,
+  ].join('\n');
+  const scoped = { css: scopedCss, min: minify(scopedCss) };
+
   const min = minify(css);
   const compClasses = componentClasses(`${layout}\n${components}`);
-  const classesTxt = `# @tupik/ui v${pkg.version}: todas as classes válidas (gerado pelo build).\n# Componentes e layout\n${compClasses.join('\n')}\n# Utilitários\n${utilities.classes.join('\n')}\n`;
-  return { css, min, tokens, groups, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, utilityCount: utilities.count };
+  const scopeClasses = [SCOPE_CLASS];
+  const classesTxt = `# @tupik/ui v${pkg.version}: todas as classes válidas (gerado pelo build).\n# Componentes e layout\n${compClasses.join('\n')}\n# Utilitários\n${utilities.classes.join('\n')}\n# Escopo da base (só em css/base/scoped)\n${scopeClasses.join('\n')}\n`;
+  return { css, min, tokens, groups, scoped, classesTxt, componentClasses: compClasses, utilityClasses: utilities.classes, scopeClasses, utilityCount: utilities.count };
 }
 
 /** O manifesto (dist/manifest.json): tokens, componentes e links, conferidos contra o CSS e o JS do pacote. */
@@ -482,6 +496,11 @@ export async function buildMaskScript() {
   return readFile(path.join(root, 'src', 'mask.js'), 'utf8');
 }
 
+/** O gerador de código QR (dist/qr.js, @tupik/ui/js/qr): um arquivo à parte, que nunca entra no ui.js. */
+export async function buildQrScript() {
+  return readFile(path.join(root, 'src', 'qr.js'), 'utf8');
+}
+
 /**
  * The script minified, for dist/ui.min.js. Local names are shortened: the bundle is two functions that call themselves,
  * so TupikUI is the only name it declares on the page and no other one is reachable from outside (test/components.test.mjs checks that).
@@ -496,7 +515,7 @@ export async function minifyScript(source) {
 
 async function build() {
   const t0 = performance.now();
-  const { css, min, tokens, groups, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
+  const { css, min, tokens, groups, scoped, classesTxt, componentClasses: compClasses, utilityClasses, utilityCount } = await buildUi();
   const dist = path.join(root, 'dist');
   await mkdir(dist, { recursive: true });
   // Tipo das entradas de CSS: o TypeScript 6+ recusa `import '@tupik/ui/css'` de um arquivo sem tipos (TS2882).
@@ -513,7 +532,12 @@ async function build() {
   const maskScript = await buildMaskScript();
   await writeFile(path.join(dist, 'mask.js'), maskScript);
   await writeFile(path.join(dist, 'mask.min.js'), await minifyScript(maskScript));
+  const qrScript = await buildQrScript();
+  await writeFile(path.join(dist, 'qr.js'), qrScript);
+  await writeFile(path.join(dist, 'qr.min.js'), await minifyScript(qrScript));
   await mkdir(path.join(dist, 'css'), { recursive: true });
+  await writeFile(path.join(dist, 'css', 'base.scoped.css'), scoped.css);
+  await writeFile(path.join(dist, 'css', 'base.scoped.min.css'), scoped.min);
   for (const [name, group] of Object.entries(groups)) {
     await writeFile(path.join(dist, 'css', `${name}.css`), group.css);
     await writeFile(path.join(dist, 'css', `${name}.min.css`), group.min);

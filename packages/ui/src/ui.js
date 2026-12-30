@@ -639,7 +639,9 @@
     }
     focusFirst(fields);
   };
-  Object.assign(window, { TupikUI: { setErrors, clearErrors } });
+  // Junta ao TupikUI que já existir (o qr.js também põe o dele lá), em qualquer ordem de carga.
+  const host = /** @type {Window & { TupikUI?: Record<string, unknown> }} */ (window);
+  host.TupikUI = Object.assign(host.TupikUI ?? {}, { setErrors, clearErrors });
 
   /** O ponto caiu no fundo escuro de um modal, e não na caixa dele. */
   /** @param {EventTarget | null} target @param {MouseEvent} e @returns {target is HTMLDialogElement} */

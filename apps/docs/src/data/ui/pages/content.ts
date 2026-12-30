@@ -23,6 +23,9 @@ const iconGrid = commonIcons
   .map((i) => `<div class="stack stack-xs items-center text-center">${icon(i.paths, 'icon icon-lg')}<code>${i.name}</code></div>`)
   .join('\n  ');
 
+/** Gerado com TupikUI.qr.svgMarkup('https://tupik.org/ui/', { label: 'Tupik UI site' }) do @tupik/ui/js/qr. */
+const qrSample = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" width="132" height="132" role="img" aria-label="Tupik UI site" shape-rendering="crispEdges"><title>Tupik UI site</title><rect width="33" height="33" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h1v1h-1zM14 4h2v1h-2zM18 4h1v1h-1zM20 4h1v1h-1zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM15 5h1v1h-1zM17 5h2v1h-2zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h3v1h-3zM17 6h1v1h-1zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h2v1h-2zM17 7h2v1h-2zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h5v1h-5zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM18 9h1v1h-1zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM13 11h1v1h-1zM15 11h2v1h-2zM18 11h2v1h-2zM4 12h1v1h-1zM6 12h1v1h-1zM10 12h2v1h-2zM14 12h3v1h-3zM19 12h1v1h-1zM23 12h1v1h-1zM26 12h1v1h-1zM28 12h1v1h-1zM4 13h1v1h-1zM6 13h3v1h-3zM11 13h2v1h-2zM14 13h2v1h-2zM17 13h1v1h-1zM19 13h5v1h-5zM25 13h1v1h-1zM27 13h2v1h-2zM4 14h1v1h-1zM6 14h2v1h-2zM9 14h5v1h-5zM15 14h1v1h-1zM17 14h3v1h-3zM22 14h5v1h-5zM28 14h1v1h-1zM7 15h3v1h-3zM11 15h3v1h-3zM15 15h1v1h-1zM18 15h4v1h-4zM23 15h1v1h-1zM25 15h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM10 16h3v1h-3zM14 16h3v1h-3zM18 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM28 16h1v1h-1zM5 17h2v1h-2zM8 17h2v1h-2zM11 17h1v1h-1zM14 17h1v1h-1zM16 17h2v1h-2zM19 17h5v1h-5zM27 17h2v1h-2zM4 18h3v1h-3zM10 18h2v1h-2zM14 18h1v1h-1zM16 18h1v1h-1zM19 18h4v1h-4zM25 18h2v1h-2zM28 18h1v1h-1zM6 19h2v1h-2zM9 19h1v1h-1zM12 19h2v1h-2zM15 19h2v1h-2zM18 19h3v1h-3zM23 19h3v1h-3zM4 20h2v1h-2zM7 20h4v1h-4zM13 20h1v1h-1zM17 20h2v1h-2zM20 20h5v1h-5zM27 20h1v1h-1zM12 21h1v1h-1zM17 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM28 21h1v1h-1zM4 22h7v1h-7zM12 22h1v1h-1zM15 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM14 23h1v1h-1zM17 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM13 24h1v1h-1zM15 24h3v1h-3zM19 24h6v1h-6zM28 24h1v1h-1zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM19 25h3v1h-3zM24 25h1v1h-1zM26 25h2v1h-2zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM12 26h1v1h-1zM14 26h1v1h-1zM16 26h4v1h-4zM21 26h1v1h-1zM23 26h3v1h-3zM27 26h2v1h-2zM4 27h1v1h-1zM10 27h1v1h-1zM14 27h3v1h-3zM18 27h1v1h-1zM20 27h1v1h-1zM22 27h3v1h-3zM4 28h7v1h-7zM12 28h3v1h-3zM17 28h2v1h-2zM20 28h1v1h-1zM22 28h1v1h-1zM25 28h1v1h-1zM28 28h1v1h-1z"/></svg>';
+
 const page: UiDocPage = {
   slug: 'content',
   group: 'components',
@@ -341,6 +344,82 @@ enviarLembrete({ canal: 'whatsapp', antecedencia: dias });</code></pre>
           text: l(
             'Accessibility: an icon next to text takes `aria-hidden="true"`. An icon alone inside a button or link needs an `aria-label` on the button (`<button aria-label="Delete invoice">`). An icon that carries meaning without nearby text (an alert) needs an alternative text close by.',
             'Acessibilidade: ícone ao lado de texto leva `aria-hidden="true"`. Ícone sozinho dentro de botão ou link exige `aria-label` no botão (`<button aria-label="Excluir cobrança">`). Ícone que carrega sentido sem texto por perto (um alerta) precisa de um texto alternativo próximo.',
+          ),
+        },
+      ],
+    },
+    {
+      id: 'qr-code',
+      title: l('QR code', 'Código QR'),
+      blocks: [
+        {
+          kind: 'md',
+          text: l(
+            'The QR code generator is a script of its own, `@tupik/ui/js/qr` (3.7 kB gzip), with or without `ui.js` and with no dependency. It adds `TupikUI.qr` and touches no element when it loads, so it also runs on the server. `svg()` returns an `<svg>` element built with `createElementNS` (never `innerHTML`); `svgMarkup()` returns the same SVG as text, with every user string escaped; `encode()` and `matrix()` return the symbol itself.',
+            'O gerador de código QR é um script à parte, `@tupik/ui/js/qr` (3,7 kB em gzip), com ou sem o `ui.js` e sem dependências. Ele acrescenta `TupikUI.qr` e não mexe em nenhum elemento ao carregar, então também roda no servidor. `svg()` devolve um elemento `<svg>` montado com `createElementNS` (nunca `innerHTML`); `svgMarkup()` devolve o mesmo SVG como texto, com todo texto do usuário escapado; `encode()` e `matrix()` devolvem o próprio símbolo.',
+          ),
+        },
+        {
+          kind: 'html',
+          html: l(
+            `<figure class="stack stack-sm items-center">${qrSample}<figcaption class="text-sm text-muted">https://tupik.org/ui/</figcaption></figure>`,
+            `<figure class="stack stack-sm items-center">${qrSample}<figcaption class="text-sm text-muted">https://tupik.org/ui/</figcaption></figure>`,
+          ),
+          markdown: l('QR code of https://tupik.org/ui/, drawn by `svgMarkup()` with the default options.', 'Código QR de https://tupik.org/ui/, desenhado por `svgMarkup()` com as opções padrão.'),
+        },
+        {
+          kind: 'code',
+          lang: 'js',
+          code: `
+import '@tupik/ui/js/qr'; // dist/qr.min.js
+const { qr } = globalThis.TupikUI;
+
+// In a page: an <svg> element with role="img", aria-label and <title>.
+document.querySelector('#site-qr').append(qr.svg('https://tupik.org/ui/', { label: 'Tupik UI site' }));
+
+// On the server: the same SVG as text.
+const markup = qr.svgMarkup('https://tupik.org/ui/', { ecc: 'Q', scale: 6 });
+
+// The symbol: rows from the top, true is a dark module, no quiet zone.
+qr.encode('HELLO WORLD'); // { version: 1, ecc: 'M', mask: 4, size: 21, modules }`,
+        },
+        {
+          kind: 'md',
+          text: l(
+            `
+            | Option | Values | Default |
+            | --- | --- | --- |
+            | \`ecc\` | \`'L'\`, \`'M'\`, \`'Q'\`, \`'H'\` (about 7, 15, 25 and 30% can be damaged) | \`'M'\` |
+            | \`scale\` | integer 1 to 64: pixels per module | \`4\` |
+            | \`margin\` | integer 0 to 32: the quiet zone, in modules | \`4\` |
+            | \`color\` | a CSS colour or \`var(--x)\` | \`'#000'\` |
+            | \`background\` | a CSS colour; \`'transparent'\` or \`'none'\` draws no background | \`'#fff'\` |
+            | \`label\` | text for \`aria-label\` and \`<title>\` | the encoded text |
+            | \`mask\` | integer 0 to 7 | the lowest penalty |
+
+            The text is encoded as UTF-8 in byte mode, in the smallest version that holds it (1 to 40, up to 2953 bytes at \`L\` and 1273 at \`H\`), with Reed-Solomon error correction and the mask chosen by the penalty rules of the standard. Bad input throws at once: \`TypeError\` for text that is not a string, an unknown option or a value of the wrong type; \`RangeError\` for empty text, text that does not fit and numbers out of range.
+
+            - Keep dark modules on a light background, in the dark theme too: many readers fail on inverted codes, so the defaults ignore the theme.
+            - Pass a short \`label\` when the text is long or should not be read aloud (a Wi-Fi password, a token).
+            - The SVG has a \`viewBox\` in modules: size it with CSS (\`w-40\`) and it stays sharp.
+            `,
+            `
+            | Opção | Valores | Padrão |
+            | --- | --- | --- |
+            | \`ecc\` | \`'L'\`, \`'M'\`, \`'Q'\`, \`'H'\` (cerca de 7, 15, 25 e 30% podem se perder) | \`'M'\` |
+            | \`scale\` | inteiro de 1 a 64: pixels por módulo | \`4\` |
+            | \`margin\` | inteiro de 0 a 32: a zona de silêncio, em módulos | \`4\` |
+            | \`color\` | uma cor CSS ou \`var(--x)\` | \`'#000'\` |
+            | \`background\` | uma cor CSS; \`'transparent'\` ou \`'none'\` não desenha fundo | \`'#fff'\` |
+            | \`label\` | texto do \`aria-label\` e do \`<title>\` | o texto codificado |
+            | \`mask\` | inteiro de 0 a 7 | a de menor penalidade |
+
+            O texto vai em UTF-8 no modo byte, na menor versão em que cabe (1 a 40, até 2953 bytes em \`L\` e 1273 em \`H\`), com correção de erros Reed-Solomon e a máscara escolhida pelas regras de penalidade da norma. Entrada errada lança na hora: \`TypeError\` para texto que não é string, opção desconhecida ou valor do tipo errado; \`RangeError\` para texto vazio, texto que não cabe e número fora da faixa.
+
+            - Mantenha módulo escuro sobre fundo claro, também no tema escuro: muitos leitores falham com código invertido, então o padrão ignora o tema.
+            - Passe um \`label\` curto quando o texto for longo ou não deva ser lido em voz alta (senha de Wi-Fi, token).
+            - O SVG tem \`viewBox\` em módulos: defina o tamanho pelo CSS (\`w-40\`) e ele continua nítido.
+            `,
           ),
         },
       ],
