@@ -64,6 +64,18 @@ const result = await client.get('/users/:id', { params: { id: '7' }, signal: Abo
 (default 408, 425, 429, 500, 502, 503, 504). The delay starts at `baseDelayMs` (100), doubles up to `maxDelayMs` (5000)
 and follows `Retry-After`; a `Retry-After` above `maxDelayMs` ends the retries.
 
+`onRetry` observes the retries: it is called once before each wait, never after the final attempt, with a `RetryInfo`
+(`attempt` counts retries from 1, `delayMs` is the wait, `status` is set when a response came back and `error` when
+none did). An error it throws, or a rejected promise it returns, is ignored, so logging or metrics never change the
+request.
+
+```ts
+const client = createClient({
+  baseUrl: 'https://api.example.com',
+  retry: { attempts: 3, onRetry: ({ attempt, delayMs, status }) => console.warn('retry', attempt, 'in', delayMs, 'ms', status) },
+});
+```
+
 On a typed call `error.code` is one of the codes the route declares, of `access`, or of the engine. A request refused by a
 schema is a `problem` with status 400 and the code `VALIDATION_ERROR`:
 

@@ -46,6 +46,7 @@ gets `NOT_FOUND`, and the doctor gets the record without `email` and `diagnosis`
 | `maxBodyBytes` | `1048576` (1 MiB) | Largest JSON-RPC request body; bigger ones get 413 |
 | `name`, `version`, `instructions` | `tupik`, `0.0.0` | Sent on `initialize` and `server/discover` |
 | `cache` | `{ ttlMs: 300000, scope: 'private' }` | How long a client may keep `tools/list` (version `2026-07-28`); `public` lets a shared proxy serve the list to anyone |
+| `toolsPageSize` | none (one page) | Most tools per `tools/list` page (positive integer). A longer list returns an opaque `nextCursor` to send back as `params.cursor`; an unknown cursor is `-32602` |
 | `schemaConverter` | none | Standard Schema to JSON Schema for the tool input schemas |
 
 A call always targets its own route: path params must be non-empty and free of `.`/`..` segments, a `body`

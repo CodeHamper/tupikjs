@@ -3,6 +3,7 @@ import type { SchemaConverter } from '@tupik/openapi';
 import { isRecord, JSON_RPC_ERRORS, JsonRpcError, jsonRpcError, jsonRpcResult, MCP_PROTOCOL_VERSIONS, MCP_STATELESS_VERSIONS, parseMessage } from './protocol.js';
 import type { JsonRpcRequest } from './protocol.js';
 import { DEFAULT_MAX_BODY_BYTES, readBodyText } from './body.js';
+import { pageOf } from './pagination.js';
 import { redact } from './redact.js';
 import { bindTool, callTarget } from './tools.js';
 import type { McpRoute, McpTool, ToolBinding } from './tools.js';
@@ -41,6 +42,13 @@ export interface McpServerOptions {
    * with the same credentials. `public` lets a shared proxy hand the tool list to anyone.
    */
   readonly cache?: { readonly ttlMs?: number; readonly scope?: 'public' | 'private' };
+  /**
+   * Largest number of tools per `tools/list` page (a positive integer). When set, a longer list is split into pages:
+   * the result carries an opaque `nextCursor` while tools remain, and the client sends it back as `params.cursor`;
+   * a cursor the server did not hand out is an `invalidParams` error. Default: no pages, every tool in one result
+   * and any `cursor` ignored.
+   */
+  readonly toolsPageSize?: number;
   /** Standard Schema → JSON Schema for the tool input schemas. */
   readonly schemaConverter?: SchemaConverter;
 }
@@ -111,6 +119,15 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
   const capabilities = { tools: { listChanged: false } };
   const instructions = options.instructions === undefined ? {} : { instructions: options.instructions };
   if (!Number.isFinite(maxBodyBytes) || maxBodyBytes < 0) throw new RangeError('@tupik/mcp: maxBodyBytes must be a non-negative number');
+  const pageSize = options.toolsPageSize;
+  if (pageSize !== undefined && (!Number.isSafeInteger(pageSize) || pageSize < 1)) throw new RangeError('@tupik/mcp: toolsPageSize must be a positive integer');
+
+  /** `tools/list` result: every tool, or one page of them when `toolsPageSize` is set. */
+  function listTools(params: unknown): { readonly tools: readonly McpTool[]; readonly nextCursor?: string } {
+    if (pageSize === undefined) return { tools };
+    const page = pageOf(tools, pageSize, params);
+    return page.nextCursor === undefined ? { tools: page.items } : { tools: page.items, nextCursor: page.nextCursor };
+  }
 
   function bindingOf(params: unknown): ToolBinding {
     const name = (params as { name?: unknown } | undefined)?.name;
@@ -166,12 +183,12 @@ export function createMcpServer(app: McpApp, options: McpServerOptions = {}): Mc
   const METHODS: Readonly<Record<string, Method>> = {
     initialize: (_request, params) => ({ protocolVersion: negotiate(params), capabilities, serverInfo, ...instructions }),
     ping: () => ({}),
-    'tools/list': () => ({ tools }),
+    'tools/list': (_request, params) => listTools(params),
     'tools/call': callTool,
   };
   const STATELESS_METHODS: Readonly<Record<string, Method>> = {
     'server/discover': () => ({ supportedVersions: MCP_STATELESS_VERSIONS, capabilities, ...instructions, ...cacheHint }),
-    'tools/list': () => ({ tools, ...cacheHint }),
+    'tools/list': (_request, params) => ({ ...listTools(params), ...cacheHint }),
     'tools/call': callToolStateless,
   };
 
