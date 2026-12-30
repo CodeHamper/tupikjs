@@ -24,8 +24,11 @@ export function targetKey({ appId, channel, platform, runtimeVersion }: UpdateTa
   return [appId, channel, platform, runtimeVersion].join('/');
 }
 
+/** `url` without its trailing `/`: one scan from the end, linear in the length of `url`. */
 export function trimSlash(url: string): string {
-  return url.replace(/\/+$/, '');
+  let end = url.length;
+  while (end > 0 && url.charCodeAt(end - 1) === 0x2f) end--;
+  return url.slice(0, end);
 }
 
 /** A time limit in ms. `setTimeout` and `AbortSignal.timeout` fire at once for a delay past 2^31-1 ms. */

@@ -234,6 +234,14 @@ describe('createTestApp — inject', () => {
     expect(res.body.url).toBe('https://api.example.com/echo?q=1');
   });
 
+  it('trims 100k trailing slashes from baseUrl and nothing else', async () => {
+    const t = createTestApp(buildApp(), { baseUrl: `https://api.example.com/v1${'/'.repeat(100_000)}` });
+    expect(t.baseUrl).toBe('https://api.example.com/v1');
+    expect(createTestApp(buildApp(), { baseUrl: '/' }).baseUrl).toBe('');
+    expect(createTestApp(buildApp(), { baseUrl: '' }).baseUrl).toBe('');
+    expect(createTestApp(buildApp(), { baseUrl: 'https://api.example.com//v1' }).baseUrl).toBe('https://api.example.com//v1');
+  });
+
   it('defaults baseUrl to http://test.local and exposes the app', async () => {
     const app = buildApp();
     const t = createTestApp(app);

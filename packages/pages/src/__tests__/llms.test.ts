@@ -72,6 +72,15 @@ describe('defineCollection({ llms })', () => {
     expect(llmsEntries()).toEqual([{ base: 'blog', slug: 'hello', body: 'hi' }]);
   });
 
+  it('trims 100k slashes around `llms.base`, and refuses one made only of slashes', () => {
+    const many = '/'.repeat(100_000);
+    defineCollection({ schema, files: { './posts/hello.md': 'hi' }, llms: { base: `${many}docs/v2${many}` } });
+    expect(llmsEntries()).toEqual([{ base: 'docs/v2', slug: 'hello', body: 'hi' }]);
+    for (const base of ['/', many]) {
+      expect(() => defineCollection({ schema, files: {}, llms: { base } })).toThrow('content: `llms.base`');
+    }
+  });
+
   it('refuses an `llms.base` that is not a plain path', () => {
     for (const base of ['../up', 'a//b', './a', 'a\\b', '']) {
       expect(() => defineCollection({ schema, files: {}, llms: { base } })).toThrow('content: `llms.base`');

@@ -105,9 +105,20 @@ function isAbsolute(path: string): boolean {
   return path.startsWith('/') || path.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(path);
 }
 
+/** `path` without its trailing `/` and `\\`: one scan from the end, linear in the length of `path`. */
+function trimTrailingSeparators(path: string): string {
+  let end = path.length;
+  while (end > 0) {
+    const code = path.charCodeAt(end - 1);
+    if (code !== 0x2f && code !== 0x5c) break;
+    end--;
+  }
+  return path.slice(0, end);
+}
+
 export function resolvePath(cwd: string | undefined, path: string): string {
   if (cwd === undefined || isAbsolute(path)) return path;
-  return `${cwd.replace(/[\\/]+$/, '')}/${path}`;
+  return `${trimTrailingSeparators(cwd)}/${path}`;
 }
 
 function isPathSpecifier(spec: string): boolean {

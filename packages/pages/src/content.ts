@@ -10,6 +10,7 @@ import { renderMarkdownWithToc } from './markdown.js';
 import type { MarkdownDocument, MarkdownHeading, MarkdownOptions } from './markdown.js';
 import { memoGet, memoSet, renderMemoEnabled } from './render-memo.js';
 import type { MemoKey } from './render-memo.js';
+import { trimSlashes } from './slashes.js';
 
 export { checkReferences, defineData } from './data.js';
 export type { DataCollection, DataEntry, DataOptions, ReferenceCheck, ReferenceTarget } from './data.js';
@@ -256,7 +257,7 @@ function llmsBase<TSchema extends StandardSchemaV1>(options: Omit<CollectionOpti
   const llms = options.llms;
   if (llms === undefined || llms === false) return undefined;
   if (llms !== true && llms.base !== undefined) {
-    const base = typeof llms.base === 'string' ? llms.base.replace(/^\/+|\/+$/g, '') : '';
+    const base = typeof llms.base === 'string' ? trimSlashes(llms.base) : '';
     if (base === '' || !plainPath(base)) throw new Error('content: `llms.base` must be plain path segments such as "blog" or "docs/v2"');
     return { base };
   }

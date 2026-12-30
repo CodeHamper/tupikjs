@@ -1,5 +1,6 @@
 import { h } from 'preact';
 import type { VNode } from 'preact';
+import { trimLeadingSlashes, trimTrailingSlashes } from './slashes.js';
 
 /** Builds the URL of `src` at `width` pixels. */
 export type ImageLoader = (src: string, width: number) => string;
@@ -58,7 +59,7 @@ function checkSrc(src: string): void {
 
 /** Loader for Cloudflare Image Resizing: `/cdn-cgi/image/width=W,format=auto/<src>`, optionally on another `origin`. */
 export function cloudflareImages(origin = ''): ImageLoader {
-  return (src, width) => `${origin.replace(/\/+$/, '')}/cdn-cgi/image/width=${width},format=auto/${src.replace(/^\/+/, '')}`;
+  return (src, width) => `${trimTrailingSlashes(origin)}/cdn-cgi/image/width=${width},format=auto/${trimLeadingSlashes(src)}`;
 }
 
 /** Loader that adds the width as a query parameter (`?w=640`), for servers that resize on request. */

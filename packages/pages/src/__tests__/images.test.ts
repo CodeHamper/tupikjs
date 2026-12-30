@@ -84,6 +84,15 @@ describe('imageManifest with sharp', () => {
     expect((await sharp(join(dir, '_v', 'img', 'hero-400w.webp')).metadata()).format).toBe('webp');
   });
 
+  it('trims 100k slashes around `variants`, and refuses one made only of slashes', async () => {
+    const many = '/'.repeat(100_000);
+    const manifest = await imageManifest({ dir, widths: [400], format: 'webp', variants: `${many}_v${many}`, include: /^img\/hero\.png$/ });
+    expect(manifest['/img/hero.png']?.srcset).toBe('/_v/img/hero-400w.webp 400w, /img/hero.png 1200w');
+    for (const variants of ['/', many]) {
+      await expect(imageManifest({ dir, variants })).rejects.toThrow('images: `variants` must be a folder name inside `dir`');
+    }
+  });
+
   it('keeps a variant that is newer than its source and writes it again when the source changes', async () => {
     const real = sharp as unknown as SharpLike;
     const written: string[] = [];
@@ -180,5 +189,21 @@ describe('tupikImages', () => {
     await hook(plugin, 'load')(id);
     expect(scans).toHaveBeenCalledTimes(2);
     expect(Object.keys(listeners).sort()).toEqual(['add', 'change', 'unlink']);
+  });
+
+  it('ignores changes inside `variants` given with 100k slashes around it', () => {
+    const many = '/'.repeat(100_000);
+    const plugin = tupikImages({ variants: `${many}_v${many}`, include: /\.png$/ });
+    hook(plugin, 'configResolved')({ root, publicDir: dir });
+    const id = hook(plugin, 'resolveId')(VIRTUAL) as string;
+    const listeners: Record<string, (file: string) => void> = {};
+    const invalidated: string[] = [];
+    const environment = { moduleGraph: { getModuleById: (module: string) => ({ id: module }), invalidateModule: (module: { id: string }) => void invalidated.push(module.id) }, hot: { send: vi.fn() } };
+    hook(plugin, 'configureServer')({ watcher: { on: (event: string, listener: (file: string) => void) => void (listeners[event] = listener) }, environments: { client: environment } });
+
+    listeners['change']?.(join(dir, '_v', 'img', 'hero-400w.png'));
+    expect(invalidated).toEqual([]);
+    listeners['change']?.(join(dir, 'img', 'hero.png'));
+    expect(invalidated).toEqual([id]);
   });
 });

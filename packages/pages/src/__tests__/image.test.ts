@@ -67,6 +67,13 @@ describe('loaders', () => {
     expect(cloudflareImages()('https://x.dev/a.jpg', 50)).toBe('/cdn-cgi/image/width=50,format=auto/https://x.dev/a.jpg');
   });
 
+  it('cloudflareImages trims 100k slashes from the origin and the src without touching the rest', () => {
+    const many = '/'.repeat(100_000);
+    expect(cloudflareImages(`https://img.dev${many}`)(`${many}p//a.jpg?v=/`, 100)).toBe('https://img.dev/cdn-cgi/image/width=100,format=auto/p//a.jpg?v=/');
+    expect(cloudflareImages(many)(many, 10)).toBe('/cdn-cgi/image/width=10,format=auto/');
+    expect(cloudflareImages('/')('/', 10)).toBe('/cdn-cgi/image/width=10,format=auto/');
+  });
+
   it('queryLoader adds the width and keeps existing queries and fragments', () => {
     expect(queryLoader()('/a.jpg', 320)).toBe('/a.jpg?w=320');
     expect(queryLoader('width')('/a.jpg?v=2#x', 320)).toBe('/a.jpg?v=2&width=320#x');
