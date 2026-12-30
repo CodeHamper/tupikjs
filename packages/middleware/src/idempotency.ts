@@ -1,6 +1,6 @@
 import { getRouteMeta, withTags } from '@tupik/core';
 import type { MiddlewareHandler, TupikContext } from '@tupik/core';
-import { readRawBody } from './body.js';
+import { readLimited, readRawBody } from './body.js';
 import { concatBytes, fromBase64, sha256Hex, toBase64, utf8 } from './crypto.js';
 import { problem } from './headers.js';
 import type { Awaitable } from './headers.js';
@@ -41,7 +41,11 @@ export interface IdempotencyOptions<TDeps extends Record<string, unknown> = Reco
   methods?: readonly string[];
   /** Answer `400 IDEMPOTENCY_KEY_REQUIRED` when the header is missing. Default `false`. */
   required?: boolean;
-  /** Largest request body fingerprinted and response body stored. Default 1 MiB. */
+  /**
+   * Largest request body fingerprinted and response body stored. Default 1 MiB. A larger response is not stored:
+   * its copy is read only until it passes this size (not at all when `content-length` already says so), and the
+   * client still gets the whole body.
+   */
   maxBytes?: number;
 }
 
@@ -77,6 +81,17 @@ function isReplayed(name: string): boolean {
   return !NOT_REPLAYED.has(name) && name !== 'ratelimit' && !name.startsWith('ratelimit-');
 }
 const DEFAULT_METHODS = ['POST', 'PATCH'] as const;
+
+/**
+ * The response bytes when they fit in `maxBytes`, read from a clone; `undefined` once more arrive. Reading stops
+ * there, so a large body is never held in memory, and the original keeps the whole body for the client.
+ */
+async function readResponseBody(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  const declared = response.headers.get('content-length');
+  if (declared !== null && /^\d+$/.test(declared) && Number(declared) > maxBytes) return undefined;
+  const body = response.body === null ? null : response.clone().body;
+  return body === null ? new Uint8Array(0) : readLimited(body, maxBytes);
+}
 
 function isEntry(value: unknown): value is Entry {
   if (typeof value !== 'object' || value === null) return false;
@@ -184,8 +199,8 @@ export function idempotency<TDeps extends Record<string, unknown> = Record<strin
       await attempts.release(storeKey, pending, context);
       return response;
     }
-    const bytes = new Uint8Array(await response.clone().arrayBuffer());
-    if (bytes.length > maxBytes) {
+    const bytes = await readResponseBody(response, maxBytes);
+    if (bytes === undefined) {
       await attempts.release(storeKey, pending, context);
       return response;
     }

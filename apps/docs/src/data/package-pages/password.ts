@@ -105,6 +105,16 @@ export const password: PackageLanding = {
           'O plano gratuito permite 10 ms de CPU por requisição e o `owasp` não cabe. O perfil `light` (4096 KiB, t=1) cabe, mas fica abaixo do mínimo da OWASP. Use-o só quando o plano obrigar, e suba depois com `needsRehash`.',
         ),
       },
+      {
+        id: 'workers-memory',
+        icon: 'alert-triangle',
+        wide: true,
+        title: l('Mind the Workers memory limit', 'Atenção ao limite de memória do Workers'),
+        text: l(
+          'A Worker gets 128 MB and the default `maxMemoryCost` is 262144 KiB (256 MiB), so a hostile or corrupted stored hash near that ceiling can exhaust it. When verifying hashes you do not control, pass `{ maxMemoryCost: 65536 }` (64 MiB), which still covers the default of common Argon2 libraries.',
+          'Um Worker tem 128 MB e o `maxMemoryCost` padrão é 262144 KiB (256 MiB), então um hash guardado hostil ou corrompido perto desse teto pode esgotá-lo. Ao conferir hashes que você não controla, passe `{ maxMemoryCost: 65536 }` (64 MiB), que ainda cobre o padrão das bibliotecas Argon2 comuns.',
+        ),
+      },
     ],
   },
   showcase: {
