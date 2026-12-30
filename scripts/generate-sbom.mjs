@@ -134,7 +134,8 @@ function installedLicenses(root) {
   return found;
 }
 
-const npmPurl = (name, version) => `pkg:npm/${name.replace('@', '%40')}@${encodeURIComponent(version)}`;
+/** Purl of an npm package: only the `@` that opens a scope is encoded; an unscoped name has none. */
+const npmPurl = (name, version) => `pkg:npm/${name.startsWith('@') ? `%40${name.slice(1)}` : name}@${encodeURIComponent(version)}`;
 const npmTarball = (name, version) => `${REGISTRY}/${name}/-/${name.split('/').at(-1)}-${version}.tgz`;
 
 /** Purl of a tarball: GitHub archives have their own purl type, with a lowercase owner and repository. */

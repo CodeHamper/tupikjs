@@ -13,6 +13,7 @@ import docsLayout from '../src/pages/docs/_layout.js';
 import layout from '../src/pages/_layout.js';
 import notFoundPage from '../src/pages/_404.js';
 import { paths } from '../src/static/guides.js';
+import { stripTags } from './strip-tags.js';
 
 // The page modules are imported directly (no Vite); keys match `import.meta.glob('./pages/**/*.tsx')`.
 const PAGES = {
@@ -69,8 +70,8 @@ describe('content guides', () => {
       expect(html).toContain(guide.lead.pt);
       expect(html).toContain(doc.title.en);
       expect(html).toContain(doc.title.pt);
-      expect(html).toContain(firstSection.title.en.replace(/<[^>]+>/g, ''));
-      expect(html).toContain(firstSection.title.pt.replace(/<[^>]+>/g, ''));
+      expect(html).toContain(stripTags(firstSection.title.en));
+      expect(html).toContain(stripTags(firstSection.title.pt));
       expect(html).toContain(`rel="canonical" href="https://tupik.org/docs/${guide.slug}/"`);
       expect(html).toContain('data-island="search-docs"');
     });
@@ -102,7 +103,7 @@ describe('content guides', () => {
     expect(html).toContain('There is no LTS line');
 
     // Markup, case and the final period differ between the two; everything else must be equal, row by row.
-    const plain = (cell: string) => cell.replace(/<[^>]+>|`/g, '').trim().replace(/\.$/, '').toLowerCase();
+    const plain = (cell: string) => stripTags(cell).replaceAll('`', '').trim().replace(/\.$/, '').toLowerCase();
     const policy = readFileSync(new URL('../../../docs/RELEASING.md', import.meta.url), 'utf8').split('### Support windows')[1]?.split('\n## ')[0] ?? '';
     const [head, , ...rows] = policy.split('\n').filter((line) => line.startsWith('|')).map((line) => line.split('|').slice(1, -1).map(plain));
     const page = contentGuides

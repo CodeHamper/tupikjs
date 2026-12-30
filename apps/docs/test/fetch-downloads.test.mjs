@@ -147,7 +147,7 @@ test('mergeDownloads preserva o total all-time e limita o histórico à janela',
 
 test('buildDownloads descarta dia final todo zero enquanto o npm não fechou o dia', async () => {
   const fetchImpl = async (url) => {
-    if (url.includes('registry.npmjs.org')) return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
+    if (new URL(url).host === 'registry.npmjs.org') return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
     return json({
       downloads: [
         { day: '2026-12-01', downloads: 5 },
@@ -167,7 +167,7 @@ test('buildDownloads descarta dia final todo zero enquanto o npm não fechou o d
 
 test('buildDownloads mantém o dia final zero quando não há dia anterior com downloads', async () => {
   const fetchImpl = async (url) => {
-    if (url.includes('registry.npmjs.org')) return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
+    if (new URL(url).host === 'registry.npmjs.org') return json({ time: { created: '2026-12-01T00:00:00.000Z' } });
     return json({ downloads: [{ day: '2026-12-01', downloads: 0 }, { day: '2026-12-02', downloads: 0 }] });
   };
   const data = await buildDownloads({ names: ['@tupik/core'], through: '2026-12-02', fetchImpl, attempts: 1 });
@@ -215,7 +215,7 @@ test('mergeDownloads remove dia final todo zero que ficou gravado de um build an
 
 test('buildDownloads soma o total, mantém só o histórico recente e ordena os pacotes', async () => {
   const fetchImpl = async (url) => {
-    if (url.includes('registry.npmjs.org')) {
+    if (new URL(url).host === 'registry.npmjs.org') {
       return json({ time: { created: '2026-11-01T12:00:00.000Z' } });
     }
     const match = url.match(/range\/(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})\//);

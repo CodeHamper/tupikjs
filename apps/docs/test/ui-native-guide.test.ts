@@ -15,6 +15,7 @@ import { pickLang } from '@site-lib/highlight';
 import { uiLlmsTxt } from '@site-lib/ui-page-markdown';
 import { createSite } from '../src/site.js';
 import { staticPaths } from '../src/static/index.js';
+import { stripTags } from './strip-tags.js';
 
 const SITE_DIR = resolve(import.meta.dirname, '..');
 const REPO_ROOT = resolve(SITE_DIR, '../..');
@@ -126,7 +127,7 @@ describe('@tupik/ui-native guide: content', () => {
         expect([...pt.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), en).toEqual([...en.matchAll(/href="([^"]+)"/g)].map((match) => match[1]));
         for (const text of [en, pt]) expect(text).not.toMatch(/[—–]/);
         // A sentence left in English would be equal in both.
-        if (en.replace(/<[^>]+>/g, '').split(' ').length > 5) expect(pt).not.toBe(en);
+        if (stripTags(en).split(' ').length > 5) expect(pt).not.toBe(en);
       }
     }
   });
