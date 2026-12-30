@@ -20,6 +20,8 @@
     "HtmlFiles",
     "Hydrate",
     "I18nOptions",
+    "INLINE_STYLE_CSS",
+    "INLINE_STYLE_HASHES",
     "ISLAND_TAG",
     "InlineScript",
     "Island",

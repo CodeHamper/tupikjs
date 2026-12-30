@@ -163,10 +163,12 @@ export const lessons = defineCollection({
     ),
 });`;
 
-export const headersSnippet = `createPages({
+export const headersSnippet = `import { createPages, INLINE_STYLE_HASHES } from '@tupik/pages';
+
+createPages({
   pages,
   headers: {
-    'Content-Security-Policy': "default-src 'self'",
+    'Content-Security-Policy': \`default-src 'self'; style-src 'self' \${INLINE_STYLE_HASHES.island}\`,
     'X-Content-Type-Options': 'nosniff',
   },
 });`;

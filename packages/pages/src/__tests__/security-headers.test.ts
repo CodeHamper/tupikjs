@@ -1,14 +1,15 @@
 import { h } from 'preact';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '@tupik/core';
-import { createPages, definePage, notFound } from '../index.js';
+import { createPages, definePage, INLINE_STYLE_HASHES, notFound } from '../index.js';
 import { island } from '../island.js';
 import { clearPrerender, collectBuildFiles } from '../prerender-registry.js';
 
 beforeEach(() => clearPrerender());
 
 const html = (path: string) => new Request('http://localhost' + path, { headers: { accept: 'text/html' } });
-const CSP = "default-src 'self'";
+// The default document's island style needs its hash once a policy restricts styles (see inline-styles.test.ts).
+const CSP = `default-src 'self'; style-src 'self' ${INLINE_STYLE_HASHES.island}`;
 const SECURITY = { 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' };
 const home = { default: definePage({ access: 'public', component: () => h('h1', null, 'Home') }) };
 const buildFile = (name: string) => collectBuildFiles([]).find((file) => file.file === name);
@@ -80,7 +81,7 @@ describe('_headers in the static build', () => {
     createPages({ pages: {}, redirects: { '/old': '/new' }, headers: SECURITY });
     expect(buildFile('_headers')).toMatchObject({
       path: '/_headers',
-      body: "/*\n  Content-Security-Policy: default-src 'self'\n  X-Content-Type-Options: nosniff\n",
+      body: `/*\n  Content-Security-Policy: ${CSP}\n  X-Content-Type-Options: nosniff\n`,
       contentType: 'text/plain; charset=utf-8',
     });
     expect(buildFile('_redirects')?.body).toBe('/old /new 308\n');
