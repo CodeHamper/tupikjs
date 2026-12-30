@@ -1,7 +1,8 @@
 {
-  "$comment": "Performance budgets (Phase P). router.matchP99MaxNs: worst-case match() ns (bench:ci, env TUPIK_BENCH_MAX_NS). core.maxGzipBytes: packages/core/dist/index.mjs gzip limit. schemaBuilders.maxGzipBytes: packages/schema/dist/builders.mjs gzip limit (size:core checks both). parity.*: hardware-independent req/s ratios vs a same-machine baseline (bench:parity / bench:parity:bun; env TUPIK_PARITY_MIN overrides nodeVsRawMin and bunVsRawMin, TUPIK_PARITY_HONO_MIN overrides nodeVsHonoMin).",
+  "$comment": "Performance budgets (Phase P). router.matchP99MaxNs: worst-case match() ns (bench:ci, env TUPIK_BENCH_MAX_NS). core.maxGzipBytes: packages/core/dist/index.mjs gzip limit. schemaBuilders.maxGzipBytes: packages/schema/dist/builders.mjs gzip limit (size:core checks both). parity.*: hardware-independent req/s ratios vs a same-machine baseline (bench:parity / bench:parity:bun; env TUPIK_PARITY_MIN overrides nodeVsRawMin and bunVsRawMin, TUPIK_PARITY_HONO_MIN overrides nodeVsHonoMin). startup.coreImportMaxMs / startup.coreColdStartMaxMs: milliseconds, best (minimum) of 7 fresh Node processes running benchmarks/lib/startup-probe.mjs against packages/core/dist: the cold await import('@tupik/core'), and the import plus createApp with one GET route and the first app.fetch (bench:startup; env TUPIK_STARTUP_IMPORT_MAX_MS and TUPIK_STARTUP_MAX_MS). Refresh: run pnpm bench:startup a few times on an idle machine and keep about 5x the best result, since shared CI runners are slower and noisier.",
   "router": { "matchP99MaxNs": 200 },
   "core": { "maxGzipBytes": 18600 },
   "schemaBuilders": { "maxGzipBytes": 3072 },
-  "parity": { "nodeVsRawMin": 0.8, "nodeVsHonoMin": 0.9, "bunVsRawMin": 0.75 }
+  "parity": { "nodeVsRawMin": 0.8, "nodeVsHonoMin": 0.9, "bunVsRawMin": 0.75 },
+  "startup": { "coreImportMaxMs": 40, "coreColdStartMaxMs": 80 }
 }
