@@ -52,14 +52,20 @@ jobs:
           node-version: 24
           cache: 'pnpm'
           registry-url: 'https://registry.npmjs.org'
-      # Trusted Publishing needs npm >= 11.5.1. The npm bundled with Node 24 already meets it (Node 24.21.0 ships
-      # npm 11.21.1), so nothing is installed: the step only fails the job when the bundled npm is older.
+      # Trusted Publishing needs npm >= 11.5.1. The npm bundled with Node 24 already meets it (Node 24.23.0 ships
+      # npm 11.21.3), so nothing is installed: the step only fails the job when the bundled npm is older.
+      # A prerelease (11.5.1-pre) or an unparsable version counts as older.
       - name: npm with Trusted Publishing support
         run: |
           npm -v
           node -e '
-            const [major, minor, patch] = process.argv[1].split(".").map(Number);
-            if (major < 11 || (major === 11 && (minor < 5 || (minor === 5 && patch < 1)))) {
+            const [core, pre] = process.argv[1].trim().split("-");
+            const parts = core.split(".").map((part) => Number.parseInt(part, 10));
+            const [major, minor, patch] = parts;
+            if (
+              parts.length !== 3 || parts.some(Number.isNaN) ||
+              major < 11 || (major === 11 && (minor < 5 || (minor === 5 && (patch < 1 || (patch === 1 && pre !== undefined)))))
+            ) {
               console.error(`npm ${process.argv[1]} is older than 11.5.1, the first release with Trusted Publishing`);
               process.exit(1);
             }
