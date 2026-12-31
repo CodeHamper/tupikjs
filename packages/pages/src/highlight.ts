@@ -14,7 +14,6 @@ const ALIASES: Readonly<Record<string, string>> = {
 export const HIGHLIGHT_LANGUAGES: readonly string[] = [...Object.keys(LANGUAGES), ...Object.keys(ALIASES)].sort();
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/;
-const CALL = /\s*\(/y;
 const compiled = new Map<string, RegExp>();
 
 function definition(language: string): Language | undefined {
@@ -38,14 +37,28 @@ function scanner(name: string, language: Language): RegExp {
   return pattern;
 }
 
+/** The characters `\s` matches in a JavaScript regex: ASCII spaces, line ends and the Unicode space separators. */
+function isSpace(code: number): boolean {
+  if (code <= 0x20) return code === 0x20 || (code >= 0x09 && code <= 0x0d);
+  if (code < 0xa0) return false;
+  return code === 0xa0 || code === 0x1680 || (code >= 0x2000 && code <= 0x200a) || code === 0x2028 || code === 0x2029 ||
+    code === 0x202f || code === 0x205f || code === 0x3000 || code === 0xfeff;
+}
+
+/** True when `(` comes after `end`, past any whitespace: a call. One pass, no backtracking. */
+function callFollows(code: string, end: number): boolean {
+  let at = end;
+  while (at < code.length && isSpace(code.charCodeAt(at))) at++;
+  return code.charCodeAt(at) === 0x28;
+}
+
 function identifierKind(language: Language, word: string, code: string, end: number): TokenKind | undefined {
   const key = language.caseInsensitive === true ? word.toLowerCase() : word;
   if (language.keywords.has(key)) return 'keyword';
   if (language.constants?.has(key) === true) return 'constant';
   if (language.types?.has(key) === true) return 'type';
   if (language.macros === true && code[end] === '!' && code[end + 1] !== '=') return 'macro';
-  CALL.lastIndex = end;
-  if (language.calls !== false && CALL.test(code)) return 'function';
+  if (language.calls !== false && callFollows(code, end)) return 'function';
   if (language.capitalizedTypes === true && /^[A-Z]/.test(word)) return 'type';
   return undefined;
 }
