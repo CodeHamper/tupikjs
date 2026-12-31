@@ -241,6 +241,52 @@ describe('expectFormErrors', () => {
     await expect(expectFormErrors(response, { values: { code: '123' } })).rejects.toThrow('the answer is JSON, which echoes no values');
   });
 
+  it('reads the page text past comments, script, style and template elements and tags as before', async () => {
+    const text = async (html: string): Promise<string> =>
+      (await expectFormErrors(new Response(html, { status: 422, headers: { 'content-type': 'text/html' } }))).text;
+
+    // Comments: closed, empty, `<!-->` whose `-->` starts inside the opener, and unclosed ones.
+    expect(await text('a<!-- hidden -->b')).toBe('a b');
+    expect(await text('a<!---->b')).toBe('a b');
+    expect(await text('a<!-->hidden-->b')).toBe('a b');
+    expect(await text('a<!--->b')).toBe('a b');
+    expect(await text('a<!-- open > b')).toBe('a b');
+    expect(await text('a<!-- open')).toBe('a<!-- open');
+    // Script, style and template: any case, spaces before `>` of the closing tag, the name as a whole word.
+    expect(await text('a<SCRIPT type="x">hidden</script >b<Style>hidden</STYLE\n\t>c<template><p>hidden</p></template>d')).toBe('a b c d');
+    expect(await text('a<style>hidden</style\u00a0\u3000\ufeff>b')).toBe('a b');
+    expect(await text('a<style>h</style\u200b>b')).toBe('a h b');
+    expect(await text('a<scripts>b</scripts><script-x>hidden</script>c')).toBe('a b c');
+    expect(await text('<script>hidden</scripts>hidden</script x>hidden</script>z')).toBe('z');
+    expect(await text('a<script></script>b')).toBe('a b');
+    // Unclosed, nested and repeated blocks: the first closing tag ends the element, an unclosed one only loses its tag.
+    expect(await text('a<script>shown')).toBe('a shown');
+    expect(await text('a<script>1<script>2</script>3</script>b<style>x</style>c')).toBe('a 3 b c');
+    expect(await text('a<style>shown<script>hidden</script>b')).toBe('a shown b');
+    expect(await text('<template><!-- </template> --></template>z')).toBe('z');
+    // Tags end at the first `>`; a `<` with no `>` after it stays.
+    expect(await text('a<<b>>c')).toBe('a >c');
+    expect(await text('x<>y')).toBe('x y');
+    expect(await text('1 < 2 > 0')).toBe('1 0');
+    expect(await text('a < b')).toBe('a < b');
+    expect(await text('<p>a &lt;b&gt;</p>')).toBe('a <b>');
+  });
+
+  it('reads the page text in linear time on hostile markup', async () => {
+    const text = async (html: string): Promise<string> =>
+      (await expectFormErrors(new Response(html, { status: 422, headers: { 'content-type': 'text/html' } }))).text;
+    // 20,000 openers that never close: linear scans take a few ms, a backtracking scan takes seconds.
+    for (const html of ['<script'.repeat(20_000), '<!--'.repeat(20_000), '<style>'.repeat(20_000), '</template \t'.repeat(20_000)]) {
+      // CPU time of this process: a busy machine makes the clock run on, not the work grow.
+      const start = process.cpuUsage();
+      await text(html);
+      const { user, system } = process.cpuUsage(start);
+      expect((user + system) / 1000, html.slice(0, 8)).toBeLessThan(500);
+    }
+    expect(await text('<script'.repeat(3))).toBe('<script<script<script');
+    expect(await text('<style>'.repeat(3) + 'x')).toBe('x');
+  });
+
   it('takes a Response, and refuses an answer that is neither the page nor the JSON', async () => {
     const page = new Response('<p class="error">Too&nbsp;short &#38; plain</p><script>var hidden = "no";</script>', {
       status: 422,

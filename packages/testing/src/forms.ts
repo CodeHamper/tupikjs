@@ -101,12 +101,96 @@ function decodeEntities(value: string): string {
   });
 }
 
-/** What a visitor reads on the page: no markup, no script or style text, entities decoded, spaces collapsed. */
+/** Each `open`, what follows and the first `close` after it, as one space; an `open` never closed stays as it is. */
+function replaceSpans(text: string, open: string, close: string): string {
+  let out = '';
+  let from = 0;
+  for (let start = text.indexOf(open); start !== -1; start = text.indexOf(open, from)) {
+    const end = text.indexOf(close, start + open.length);
+    // No close after this open means none after a later one either.
+    if (end === -1) break;
+    out += text.slice(from, start) + ' ';
+    from = end + close.length;
+  }
+  return out + text.slice(from);
+}
+
+const RAW_TEXT = ['script', 'style', 'template'] as const;
+type RawText = (typeof RAW_TEXT)[number];
+
+/** The characters `\s` matches in a JavaScript regex: ASCII spaces, line ends and the Unicode space separators. */
+function isSpace(code: number): boolean {
+  if (code <= 0x20) return code === 0x20 || (code >= 0x09 && code <= 0x0d);
+  if (code < 0xa0) return false;
+  return code === 0xa0 || code === 0x1680 || (code >= 0x2000 && code <= 0x200a) || code === 0x2028 || code === 0x2029 ||
+    code === 0x202f || code === 0x205f || code === 0x3000 || code === 0xfeff;
+}
+
+/** An ASCII letter, digit or `_`: what `\w` matches without the `u` flag. */
+function isWordChar(code: number): boolean {
+  const lower = code | 0x20;
+  return (lower >= 0x61 && lower <= 0x7a) || (code >= 0x30 && code <= 0x39) || code === 0x5f;
+}
+
+/** True when `text` holds `name` at `at`, ASCII letters in any case (`name` is lower case). */
+function hasName(text: string, at: number, name: string): boolean {
+  if (at + name.length > text.length) return false;
+  for (let index = 0; index < name.length; index++) {
+    if ((text.charCodeAt(at + index) | 0x20) !== name.charCodeAt(index)) return false;
+  }
+  return true;
+}
+
+/** The raw text element whose name follows `at` as a whole word, as in `<script>` and not `<scripts>`. */
+function rawTextAt(text: string, at: number): RawText | undefined {
+  for (const name of RAW_TEXT) {
+    if (hasName(text, at, name) && !isWordChar(text.charCodeAt(at + name.length))) return name;
+  }
+  return undefined;
+}
+
+/** The index after the first `</name>` from `from` (any case, spaces allowed before `>`), or -1. */
+function closingTagEnd(text: string, name: RawText, from: number): number {
+  for (let start = text.indexOf('</', from); start !== -1; start = text.indexOf('</', start + 2)) {
+    if (!hasName(text, start + 2, name)) continue;
+    let at = start + 2 + name.length;
+    while (at < text.length && isSpace(text.charCodeAt(at))) at++;
+    if (text.charCodeAt(at) === 0x3e) return at + 1;
+  }
+  return -1;
+}
+
+/** Each `<script>`, `<style>` and `<template>` with its content up to its closing tag, as one space. */
+function replaceRawText(text: string): string {
+  // A name with no closing tag after some point has none after any later point: each is searched to the end once.
+  const unclosed = new Set<RawText>();
+  let out = '';
+  let from = 0;
+  let start = text.indexOf('<');
+  while (start !== -1) {
+    const name = rawTextAt(text, start + 1);
+    if (name !== undefined && !unclosed.has(name)) {
+      const end = closingTagEnd(text, name, start + 1 + name.length);
+      if (end !== -1) {
+        out += text.slice(from, start) + ' ';
+        from = end;
+        start = text.indexOf('<', from);
+        continue;
+      }
+      unclosed.add(name);
+    }
+    start = text.indexOf('<', start + 1);
+  }
+  return out + text.slice(from);
+}
+
+/**
+ * What a visitor reads on the page: no markup, no script or style text, entities decoded, spaces collapsed.
+ * Comments go first, then script, style and template elements, then every tag up to its first `>`. Index scans,
+ * each linear in the page.
+ */
 function visibleText(html: string): string {
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ');
+  const text = replaceSpans(replaceRawText(replaceSpans(html, '<!--', '-->')), '<', '>');
   return decodeEntities(text).replace(/\s+/g, ' ').trim();
 }
 

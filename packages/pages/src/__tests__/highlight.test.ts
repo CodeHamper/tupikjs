@@ -49,6 +49,27 @@ describe('highlight', () => {
     }
   });
 
+  it('marks a call past any whitespace before the parenthesis, as \\s reads it', () => {
+    expect(tokens(highlight('add \t\n\r\v\f\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\ufeff(1, 2)', 'ts'), 'function')).toEqual(['add']);
+    expect(tokens(highlight(`run${' '.repeat(200_000)}()`, 'ts'), 'function')).toEqual(['run']);
+    // Every UTF-16 code unit between the name and the parenthesis: a call exactly when \s matches it.
+    for (let code = 0; code <= 0xffff; code++) {
+      if (code === 0x28) continue;
+      const unit = String.fromCharCode(code);
+      expect(tokens(highlight(`f${unit}(`, 'ts'), 'function').includes('f'), `U+${code.toString(16)}`).toBe(/\s/.test(unit));
+    }
+  });
+
+  it('marks no call without a parenthesis next, nor in a language without calls', () => {
+    expect(tokens(highlight('value \t\n x', 'ts'), 'function')).toEqual([]);
+    expect(tokens(highlight('value \u200b(x)', 'ts'), 'function')).toEqual([]);
+    expect(tokens(highlight('value', 'ts'), 'function')).toEqual([]);
+    expect(tokens(highlight('value \t\n\u3000', 'ts'), 'function')).toEqual([]);
+    expect(tokens(highlight(`value${' '.repeat(200_000)}`, 'ts'), 'function')).toEqual([]);
+    expect(tokens(highlight('deploy   (x)\nbuild(y)', 'bash'), 'function')).toEqual([]);
+    expect(tokens(highlight('key = 1\nname (2)', 'toml'), 'function')).toEqual([]);
+  });
+
   it('stays linear on hostile code', () => {
     // About 25,000 characters each: linear code takes a few ms, a quadratic scan would take seconds.
     const hostile = ['"'.repeat(25000), '/*'.repeat(12000), "'a".repeat(12000), 'r#"'.repeat(8000), '#['.repeat(12000), 'a('.repeat(12000), '<!--'.repeat(6000), '`'.repeat(25000), '$'.repeat(25000), ' --x'.repeat(6000), 'x = '.repeat(6000), '"""'.repeat(8000)];
