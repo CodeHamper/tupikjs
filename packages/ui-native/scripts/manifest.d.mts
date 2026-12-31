@@ -26,3 +26,4 @@ export interface Manifest {
 }
 export function buildManifest(): Promise<Manifest>;
 export function propsMarkdown(manifest: Manifest): string;
+export function cell(text: string): string;

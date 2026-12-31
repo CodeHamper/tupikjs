@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { staleFiles } from '../scripts/generate.mjs';
-import { buildManifest } from '../scripts/manifest.mjs';
+import { buildManifest, cell } from '../scripts/manifest.mjs';
 import type { Manifest } from '../scripts/manifest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -171,5 +171,34 @@ describe('package', () => {
     const { components } = await import('../specs/components.mjs');
     const agents = read('AGENTS.md');
     for (const { name } of components) expect(agents, name).toContain(`\`${name}\``);
+  });
+});
+
+describe('cell (text of a props table cell)', () => {
+  // The previous form plus the backslash, for texts without one (where both agree): the README must stay byte-identical.
+  // Texts with a backslash have their own explicit cases below.
+  const previous = (text: string): string => text.replace(/[\\|]/g, '\\$&');
+
+  it('matches the previous escaping on every prop of the manifest and on edge cases', async () => {
+    const manifest = await buildManifest();
+    const props = manifest.components.flatMap((component) => component.props);
+    const propTexts = props.flatMap((prop) => [prop.type, prop.default ?? '', prop.description]);
+    // No prop text has a backslash today; one that gains it needs an explicit case below.
+    expect(propTexts.filter((text) => text.includes('\\'))).toEqual([]);
+    const texts = [...propTexts, '', '|', "'a' | 'b'", '`code` | <b>tag</b> "quote"', 'line\nbreak', 'ação → ✓ | 🚀'];
+    for (const text of texts) expect(cell(text), text).toBe(previous(text));
+  });
+
+  it('leaves a backslash that is not before a pipe as it is', () => {
+    expect(cell('a\\b')).toBe('a\\b');
+    expect(cell('trailing\\')).toBe('trailing\\');
+    expect(cell('\\\\')).toBe('\\\\');
+    expect(cell('`C:\\dir` | x')).toBe('`C:\\dir` \\| x');
+  });
+
+  it('keeps a pipe escaped after backslashes, so it never breaks the row', () => {
+    expect(cell('a\\|b')).toBe('a\\\\\\|b');
+    expect(cell('a\\\\|b')).toBe('a\\\\\\\\\\|b');
+    expect(cell('\\|')).toBe('\\\\\\|');
   });
 });

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { icons } from '../src/icons.mjs';
-import { indice, sprite, svgAvulso, validarIcone } from '../scripts/build.mjs';
+import { foraDosElementos, indice, sprite, svgAvulso, validarIcone } from '../scripts/build.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CATEGORIAS = new Set(['arrows', 'interface', 'security', 'files', 'communication', 'commerce', 'data', 'devices', 'media', 'people', 'status', 'places', 'tools', 'nature', 'development']);
@@ -98,5 +98,47 @@ describe('ícones', () => {
     if (!existsSync(sprite)) return;
     const texto = readFileSync(sprite, 'utf8');
     for (const icon of icons) expect(texto).toContain(`id="i-${icon.name}"`);
+  });
+});
+
+describe('foraDosElementos', () => {
+  // A forma anterior (um replace global) serve de referência, escrita aqui como split/join com o mesmo padrão: a sobra
+  // tem de ser a mesma, byte a byte. O padrão nunca casa com texto vazio, então os dois cortam nos mesmos pontos.
+  const referencia = (texto) => texto.split(/<[a-z]+(?:\s+[a-zA-Z][a-zA-Z0-9]*="[^"<>]*")*\s*\/>/).join('');
+
+  it('dá a mesma sobra da forma anterior em todos os ícones', () => {
+    for (const icon of icons) expect(foraDosElementos(icon.path), icon.name).toBe(referencia(icon.path));
+  });
+
+  it('dá a sobra esperada (e a mesma da forma anterior) em casos de borda', () => {
+    /** @type {Array<[string, string]>} */
+    const casos = [
+      ['', ''],
+      ['   ', '   '],
+      ['\n<path d="M1 1"/>\n', '\n\n'],
+      ['<path d="M1 1"/>texto<circle r="2"/>', 'texto'],
+      ['<<path d="M1 1"/>path d="M2 2"/>>', '<path d="M2 2"/>>'],
+      ['<pa<path d="M1 1"/>th d="M2 2"/>', '<path d="M2 2"/>'],
+      ['<path d="a>b"/>', '<path d="a>b"/>'],
+      ["<path d='M1 1'/>", "<path d='M1 1'/>"],
+      ['<path d="M1 1">', '<path d="M1 1">'],
+      ['</path>', '</path>'],
+      ['<path d="M1 1" / >', '<path d="M1 1" / >'],
+      // Elemento com conteúdo e fechamento separado: não é autofechado, fica inteiro na sobra.
+      ['<div>alert(1)</div>', '<div>alert(1)</div>'],
+      ['<path d="M1 1">conteúdo</path>', '<path d="M1 1">conteúdo</path>'],
+      ['<path d="\\"/>', ''],
+      ['<rect\nwidth="2"\theight="2"\n/>', ''],
+    ];
+    for (const [caso, sobra] of casos) {
+      expect(foraDosElementos(caso), caso).toBe(sobra);
+      expect(referencia(caso), caso).toBe(sobra);
+    }
+  });
+
+  it('não remonta um elemento com o que sobrou: a sobra de um elemento partido segue sendo erro', () => {
+    const path = '<pa<path d="M1 1"/>th d="M2 2"/>';
+    expect(foraDosElementos(path)).toBe('<path d="M2 2"/>');
+    expect(validarIcone({ name: 'teste', category: 'interface', tags: ['x'], path })).toContain('teste: marcação inválida perto de "<path d="M2 2"/>"');
   });
 });

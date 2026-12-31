@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildUi } from '../scripts/build.mjs';
+import { buildUi, esc } from '../scripts/build.mjs';
 
 const out = await buildUi();
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
@@ -197,5 +197,26 @@ describe('@tupik/ui build', () => {
       if (animated && !css.includes('prefers-reduced-motion')) missing.push(file);
     }
     expect(missing).toEqual([]);
+  });
+});
+
+describe('esc (class name in a CSS selector)', () => {
+  // The previous form plus the backslash, which no name below has: the output must stay byte-identical.
+  const previous = (s) => s.replace(/([.:/%\\])/g, '\\$1');
+
+  it('matches the previous escaping on every generated utility class and on edge cases', () => {
+    const names = [...out.utilityClasses, ...out.componentClasses, '', 'w-1/2', 'md:hover:p-0.5', 'w-50%', 'a:b.c/d%e', '<x>', '"q"', 'line\nbreak', 'ação'];
+    for (const name of names) expect(esc(name), name).toBe(previous(name));
+  });
+
+  it('escapes a backslash too, so it cannot join the escape that follows it', () => {
+    expect(esc('a\\b')).toBe('a\\\\b');
+    expect(esc('a\\.b')).toBe('a\\\\\\.b');
+    expect(esc('\\')).toBe('\\\\');
+  });
+
+  it('escapes each character once, in one pass', () => {
+    expect(esc('..')).toBe('\\.\\.');
+    expect(esc(esc('a.b'))).toBe('a\\\\\\.b');
   });
 });

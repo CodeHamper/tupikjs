@@ -47,7 +47,16 @@ const LAYER_ORDER = 'tk.tokens, tk.base, tk.layout, tk.components, tk.motion, tk
 // especiais e dos componentes de aplicação (data, comandos, árvore, painéis), que dividem as constantes do field-helpers.js (import/export saem no bundle). A ordem importa: fields-init.js liga tudo no fim.
 export const FIELD_SCRIPTS = ['field-helpers.js', 'fields.js', 'date.js', 'files.js', 'command.js', 'tree.js', 'panes.js', 'fields-init.js'];
 
-const esc = (s) => s.replace(/([.:/%])/g, '\\$1');
+// Caracteres de nome de classe que precisam de escape no seletor CSS. A barra invertida entra junto: sem ela, uma barra
+// já presente no nome se juntaria ao escape seguinte. Uma passada, cada caractere escapado no máximo uma vez.
+const CSS_ESCAPE = new Set(['\\', '.', ':', '/', '%']);
+
+/** Nome de classe pronto para seletor: prefixa com barra invertida os caracteres de CSS_ESCAPE. */
+export function esc(s) {
+  let out = '';
+  for (const ch of s) out += CSS_ESCAPE.has(ch) ? `\\${ch}` : ch;
+  return out;
+}
 
 async function loadConfig() {
   const url = pathToFileURL(path.join(root, 'ui.config.mjs'));

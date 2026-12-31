@@ -18,6 +18,26 @@ const FORMAS = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon',
  */
 const ATRIBUTOS = new Set(['d', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'pathLength']);
 
+/** Um elemento de forma bem formado e autofechado, com atributos entre aspas duplas. */
+const ELEMENTO = /<[a-z]+(\s+[a-zA-Z][a-zA-Z0-9]*="[^"<>]*")*\s*\/>/g;
+
+/**
+ * O que sobra da marcação fora dos elementos bem formados, na ordem original. Uma só passada da esquerda para a
+ * direita: os trechos entre os elementos são concatenados e nada é removido de novo depois. Serve só para conferir
+ * que a sobra é espaço em branco (e citar o trecho no erro); o texto nunca é gravado.
+ * @param {string} marcacao
+ * @returns {string}
+ */
+export function foraDosElementos(marcacao) {
+  let sobra = '';
+  let fim = 0;
+  for (const elemento of marcacao.matchAll(ELEMENTO)) {
+    sobra += marcacao.slice(fim, elemento.index);
+    fim = elemento.index + elemento[0].length;
+  }
+  return sobra + marcacao.slice(fim);
+}
+
 /**
  * Valida a marcação de um ícone. Devolve a lista de problemas (vazia = ok).
  * @param {IconDef} icon
@@ -42,7 +62,7 @@ export function validarIcone(icon) {
   for (const [, atributo] of icon.path.matchAll(/\s([^\s=<>"]+)=/g)) {
     if (!ATRIBUTOS.has(atributo ?? '')) erros.push(`${icon.name}: atributo não permitido ${atributo}`);
   }
-  const semAtrib = icon.path.replace(/<[a-z]+(\s+[a-zA-Z][a-zA-Z0-9]*="[^"<>]*")*\s*\/>/g, '');
+  const semAtrib = foraDosElementos(icon.path);
   if (semAtrib.trim() !== '') erros.push(`${icon.name}: marcação inválida perto de "${semAtrib.trim().slice(0, 40)}"`);
   return erros;
 }
