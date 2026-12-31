@@ -35,6 +35,9 @@ jobs:
     permissions:
       contents: write # push the release tags
       pull-requests: write # open/update the "Version Packages" pull request
+      # Dispatch ci.yml and codeql.yml on the "Version Packages" branch with the workflow token, when no Release App
+      # opens that pull request: workflow_dispatch is the one event a GITHUB_TOKEN may still start.
+      actions: write
       id-token: write # npm Trusted Publishing (OIDC) and provenance
     env:
       TURBO_TELEMETRY_DISABLED: 1
@@ -103,6 +106,28 @@ jobs:
           commit-message: 'chore(release): version packages'
           pr-title: 'chore(release): version packages'
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+
+      # A pull request pushed with GITHUB_TOKEN starts no workflow, so without the Release App the "Version Packages"
+      # pull request would get no CI and no CodeQL check. workflow_dispatch is the one event that token may still start:
+      # dispatch both workflows on the pull request branch, so their checks report on its head commit. With the App
+      # configured, GitHub starts them as ordinary pull request events and this step is skipped.
+      - name: CI and CodeQL on the version pull request
+        if: steps.changesets.outputs.has-changesets == 'true' && vars.RELEASE_APP_ID == ''
+        run: |
+          if [ -z "$PR" ]; then
+            echo "changesets/action reported no pull request number" >&2
+            exit 1
+          fi
+          branch="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName --jq .headRefName)"
+          if [ -z "$branch" ]; then
+            echo "no head branch for pull request $PR" >&2
+            exit 1
+          fi
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.changesets.outputs.pr-number }}
 
       # Step 2. No pending changesets: publish only if some package version is missing on npm.
       - name: Unpublished versions

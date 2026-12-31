@@ -139,9 +139,9 @@ Flow: **Version Packages pull request** (changesets/action).
    The job stops there.
 3. **Merging that pull request is the release decision** and requires explicit maintainer authorization.
    GitHub does not start other workflows for a pull request opened with `GITHUB_TOKEN`. With the release GitHub
-   App configured (see "Release GitHub App" below) the pull request is opened with the App's token and CI runs on
-   it by itself; without it, run CI by hand (close and reopen the pull request, or push a commit to its branch)
-   so the required checks below report.
+   App configured (see "Release GitHub App" below) the pull request is opened with the App's token and CI and
+   CodeQL run on it as ordinary pull request events; without it, the release job dispatches `ci.yml` and
+   `codeql.yml` on the pull request branch itself, so the required checks below report on its head commit.
 4. The push of the merge runs `release.yml` again. With no changesets left, `.github/scripts/publish.mjs --check`
    asks npm which package versions are missing. None missing: the job ends without doing anything (this is
    every ordinary push to `main`). Something missing: `pnpm typecheck`, `pnpm build`, `pnpm test`, then each
@@ -178,7 +178,18 @@ ranges in `package.json`; no tests, no source maps; `bin` files present.
 
 ### Release GitHub App (optional, recommended)
 
-So that CI runs on the "Version Packages" pull request without a manual nudge:
+The "Version Packages" pull request gets its CI and CodeQL checks without a manual nudge in both setups:
+
+- **Without the App**, `changesets/action` pushes the pull request with `GITHUB_TOKEN`, and GitHub starts no
+  `pull_request` workflow for a push made with that token. `workflow_dispatch` is the one event the token may still
+  start, so the release job (which holds `actions: write` for this) reads the head branch of the pull request
+  (`gh pr view`) and runs `gh workflow run ci.yml` and `gh workflow run codeql.yml` on it. The checks report on the
+  head commit of the pull request, under the `workflow_dispatch` event. Jobs that run only for `pull_request` events
+  (the `changeset` job of CI) are skipped in those runs.
+- **With the App**, the pull request is opened with the App's token, GitHub starts `ci.yml` and `codeql.yml` as
+  ordinary `pull_request` events, and the release job skips the dispatch.
+
+To set up the App:
 
 1. GitHub, organization settings, Developer settings, GitHub Apps, **New GitHub App**: any name (for example
    `tupik-release`), no webhook, repository permissions **Contents: Read and write** and **Pull requests: Read
@@ -188,7 +199,7 @@ So that CI runs on the "Version Packages" pull request without a manual nudge:
    **`RELEASE_APP_PRIVATE_KEY`** (the whole `.pem`).
 
 `release.yml` then mints a short-lived token with `actions/create-github-app-token` for `changesets/action`. Without
-the variable it falls back to `GITHUB_TOKEN`.
+the variable it falls back to `GITHUB_TOKEN` and dispatches the checks as described above.
 
 ## One-time setup on npmjs.com (maintainer)
 
