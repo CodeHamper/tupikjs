@@ -403,7 +403,7 @@ jobs:
       - name: Install, check and bundle
         working-directory: ${{ runner.temp }}/mobile-app
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run check
           npm run bundle
 
@@ -443,13 +443,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter="./packages/*"
       # The template ranges point at the next version, which reaches npm only after this commit releases:
-      # install the packages built here instead.
+      # install the packages built here instead (use-local-packs.mjs also writes the lockfile `npm ci` reads).
       - run: pnpm -r --filter "./packages/*" pack --pack-destination "$RUNNER_TEMP/tupik-packs"
       - run: node scripts/templates/use-local-packs.mjs "templates/${{ matrix.slug }}" "$RUNNER_TEMP/tupik-packs"
       - name: Install and check ${{ matrix.slug }}
         working-directory: templates/${{ matrix.slug }}
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run typecheck --if-present
           npm run build --if-present
 
@@ -510,7 +510,7 @@ jobs:
       - name: Install and build ${{ matrix.template }}
         working-directory: templates/${{ matrix.template }}
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run build --if-present
       # The script starts the server, waits for it, runs the cases and stops the whole process group.
       - name: Smoke ${{ matrix.template }} on ${{ matrix.runtime }}

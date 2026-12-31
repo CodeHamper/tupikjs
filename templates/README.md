@@ -19,4 +19,7 @@ installs and deploys without the monorepo workspace.
 
 Each folder also has `template.json` with the metadata read by the marketplace page.
 
-Regenerate with `pnpm templates:sync`; `pnpm templates:check` fails when a generated file is out of date.
+The templates with a Dockerfile that runs npm also commit `package-lock.json`, so the image installs with `npm ci`.
+
+Regenerate with `pnpm templates:sync` (it keeps the lockfiles) and refresh the lockfiles with
+`pnpm templates:lockfiles`; `pnpm templates:check` fails when a generated file or a lockfile is out of date.
