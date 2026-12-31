@@ -42,8 +42,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # The commit the green CI ran on (a manual run has no workflow_run and uses the branch tip).
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # No ref override: the checkout is github.sha, the tip of the default branch (main), for both the
+          # workflow_run trigger and a manual run. Code from the triggering run is never checked out.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.34.9
