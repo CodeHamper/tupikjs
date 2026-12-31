@@ -150,7 +150,26 @@ export async function buildManifest() {
   };
 }
 
-const cell = (text) => text.replace(/\|/g, '\\|');
+/**
+ * Text ready for a cell of a GFM table, in one left-to-right pass. A `|` becomes `\|`. A run of backslashes right before a
+ * `|` is doubled, so the pipe stays escaped (otherwise `\\|` reads as an escaped backslash followed by a cell break). Any
+ * other backslash is left as is: inside a code span it is literal, so doubling it would change what the table shows.
+ * @param {string} text
+ * @returns {string}
+ */
+export function cell(text) {
+  let out = '';
+  let backslashes = 0;
+  for (const ch of text) {
+    if (ch === '\\') {
+      backslashes += 1;
+      continue;
+    }
+    out += ch === '|' ? `${'\\'.repeat(backslashes * 2)}\\|` : `${'\\'.repeat(backslashes)}${ch}`;
+    backslashes = 0;
+  }
+  return out + '\\'.repeat(backslashes);
+}
 
 /** The props tables of the README. */
 export function propsMarkdown(manifest) {

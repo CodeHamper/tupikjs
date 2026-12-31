@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { icons } from '../src/icons.mjs';
-import { indice, sprite, svgAvulso, validarIcone } from '../scripts/build.mjs';
+import { foraDosElementos, indice, sprite, svgAvulso, validarIcone } from '../scripts/build.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CATEGORIAS = new Set(['arrows', 'interface', 'security', 'files', 'communication', 'commerce', 'data', 'devices', 'media', 'people', 'status', 'places', 'tools', 'nature', 'development']);
@@ -98,5 +98,37 @@ describe('ícones', () => {
     if (!existsSync(sprite)) return;
     const texto = readFileSync(sprite, 'utf8');
     for (const icon of icons) expect(texto).toContain(`id="i-${icon.name}"`);
+  });
+});
+
+describe('foraDosElementos', () => {
+  // A forma anterior (um replace global) serve de referência: a sobra tem de ser a mesma, byte a byte.
+  const referencia = (texto) => texto.replace(/<[a-z]+(\s+[a-zA-Z][a-zA-Z0-9]*="[^"<>]*")*\s*\/>/g, '');
+
+  it('dá a mesma sobra da forma anterior em todos os ícones e em casos de borda', () => {
+    const casos = [
+      ...icons.map((icon) => icon.path),
+      '',
+      '   ',
+      '\n<path d="M1 1"/>\n',
+      '<path d="M1 1"/>texto<circle r="2"/>',
+      '<<path d="M1 1"/>path d="M2 2"/>>',
+      '<pa<path d="M1 1"/>th d="M2 2"/>',
+      '<path d="a>b"/>',
+      "<path d='M1 1'/>",
+      '<path d="M1 1">',
+      '</path>',
+      '<path d="M1 1" / >',
+      '<script>alert(1)</script>',
+      '<path d="\\"/>',
+      '<rect\nwidth="2"\theight="2"\n/>',
+    ];
+    for (const caso of casos) expect(foraDosElementos(caso), caso).toBe(referencia(caso));
+  });
+
+  it('não remonta um elemento com o que sobrou: a sobra de um elemento partido segue sendo erro', () => {
+    const path = '<pa<path d="M1 1"/>th d="M2 2"/>';
+    expect(foraDosElementos(path)).toBe('<path d="M2 2"/>');
+    expect(validarIcone({ name: 'teste', category: 'interface', tags: ['x'], path })).toContain('teste: marcação inválida perto de "<path d="M2 2"/>"');
   });
 });
