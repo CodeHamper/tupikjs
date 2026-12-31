@@ -132,7 +132,10 @@ Flow: **Version Packages pull request** (changesets/action).
    the pull request **`chore(release): version packages`**, whose single commit runs
    `.github/scripts/version-packages.mjs`: `changeset version` (bumps the 17 core packages and the 5 UI packages, each
    group in lockstep, writes the
-   `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE` and the site's `VERSION`.
+   `CHANGELOG.md` files) plus the update of `create-tupik`'s `VERSION` and `TUPIK_RANGE` and the site's `VERSION`,
+   then regenerates `templates/` (`scripts/templates/sync.mjs`) and the `package-lock.json` of the templates whose
+   Dockerfile runs `npm ci` (`scripts/templates/lockfiles.mjs`). Their `@tupik/*` entries point at the registry
+   tarballs of the new versions, without an integrity hash, so those images build once the publish finishes.
    The job stops there.
 3. **Merging that pull request is the release decision** and requires explicit maintainer authorization.
    GitHub does not start other workflows for a pull request opened with `GITHUB_TOKEN`. With the release GitHub

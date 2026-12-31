@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // CI only: points a template at the @tupik/* tarballs packed from this commit, so the templates job checks
 // the code being released. The published ranges (^next version) do not exist on npm until the release runs.
+// The committed package-lock.json points at those registry versions, so it is replaced by one resolved against the
+// local tarballs, which the job then installs with `npm ci`.
 //   node scripts/templates/use-local-packs.mjs <template dir> <packs dir>
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const [templateDir, packsDir] = process.argv.slice(2).map((path) => resolve(path));
@@ -29,3 +32,6 @@ for (const field of ['dependencies', 'devDependencies']) {
 manifest.overrides = { ...manifest.overrides, ...Object.fromEntries(local) };
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`${manifestPath}: ${local.size} @tupik packages from ${packsDir}`);
+rmSync(join(templateDir, 'package-lock.json'), { force: true });
+execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: templateDir, stdio: 'inherit' });
+console.log(`${join(templateDir, 'package-lock.json')}: resolved against the local packages`);

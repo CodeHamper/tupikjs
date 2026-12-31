@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // `pnpm templates:sync` regenerates templates/ from the create-tupik source. `--check` generates into a
 // temporary folder and fails when templates/ differs, so CI catches a stale generated tree.
+// templates/<slug>/package-lock.json is not generated here: scripts/templates/lockfiles.mjs writes it (it needs the
+// registry) and checks it (`pnpm templates:check` runs both checks). The comparison skips it, and a regeneration
+// keeps the committed lockfiles.
 
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { generateAll, repoRoot } from './generate.mjs';
@@ -57,8 +61,14 @@ try {
       process.exitCode = 1;
     }
   } else {
+    const lockfiles = new Map();
+    for (const spec of TEMPLATES) {
+      const path = join(target, spec.slug, 'package-lock.json');
+      if (existsSync(path)) lockfiles.set(path, await readFile(path, 'utf8'));
+    }
     await rm(target, { recursive: true, force: true });
     await cp(expected, target, { recursive: true });
+    for (const [path, contents] of lockfiles) await writeFile(path, contents);
     console.log(`templates: wrote ${TEMPLATES.length} templates`);
   }
 } finally {

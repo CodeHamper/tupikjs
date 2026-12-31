@@ -1,4 +1,5 @@
-// Unit tests of the deploy overlays: every generated Dockerfile pins its build and runtime base image by digest.
+// Unit tests of the deploy overlays: every generated Dockerfile pins its build and runtime base image by digest, and
+// the npm ones install from the committed lockfile with `npm ci`.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -58,6 +59,27 @@ describe('docker overlay', () => {
       const dockerfile = readFileSync(join(repoRoot, 'templates', spec.slug, 'Dockerfile'), 'utf8');
       const expected = DOCKER_BASE_IMAGES[spec.runtime === 'bun' ? 'bun' : 'node'];
       assert.deepEqual(pinnedImages(dockerfile), [expected, expected], spec.slug);
+    }
+  });
+
+  it('installs with npm ci from the lockfile on Node and with bun install on Bun', () => {
+    const node = overlayDockerfile({ slug: 'app-node', runtime: 'node', deploy: ['docker'] });
+    assert.match(node, /^COPY package\.json package-lock\.json \.\/$/m);
+    assert.match(node, /^RUN npm ci --no-audit --no-fund$/m);
+    assert.doesNotMatch(node, /npm install/);
+    const bun = overlayDockerfile({ slug: 'app-bun', runtime: 'bun', deploy: ['docker'] });
+    assert.match(bun, /^COPY package\.json \.\/$/m);
+    assert.match(bun, /^RUN bun install$/m);
+    assert.doesNotMatch(bun, /npm (ci|install)|package-lock/);
+  });
+
+  it('no committed template Dockerfile runs npm install, and the npm ones copy the lockfile', () => {
+    for (const spec of dockerTemplates) {
+      const dockerfile = readFileSync(join(repoRoot, 'templates', spec.slug, 'Dockerfile'), 'utf8');
+      assert.doesNotMatch(dockerfile, /npm install/, spec.slug);
+      if (spec.runtime === 'bun') continue;
+      assert.match(dockerfile, /^COPY package\.json package-lock\.json \.\/$/m, spec.slug);
+      assert.match(dockerfile, /^RUN npm ci --no-audit --no-fund$/m, spec.slug);
     }
   });
 });

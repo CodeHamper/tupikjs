@@ -42,6 +42,11 @@ console.log(`create-tupik VERSION, TUPIK_RANGE and the site VERSION set to ${ver
 // create-tupik first, which is why it sees the new VERSION.
 execFileSync('node', ['scripts/templates/sync.mjs'], { cwd: root, stdio: 'inherit' });
 console.log('templates regenerated');
+// The Docker templates install with `npm ci`: their package-lock.json moves to the new versions too. The @tupik/*
+// entries point at the registry tarballs this release publishes (no integrity hash), so the images build as soon
+// as the publish finishes; the rest is resolved from the registry.
+execFileSync('node', ['scripts/templates/lockfiles.mjs'], { cwd: root, stdio: 'inherit' });
+console.log('template lockfiles regenerated');
 // The UI manifest embeds the @tupik/ui version and its package files; keep the site's copy in step with the
 // version bump so the release commit passes the manifest check.
 execFileSync('node', ['scripts/build-ui-manifest.mjs'], { cwd: root, stdio: 'inherit' });
