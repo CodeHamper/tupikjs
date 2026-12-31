@@ -2,7 +2,8 @@
 // `pnpm templates:lockfiles` writes templates/<slug>/package-lock.json for every template whose Dockerfile runs
 // npm (the Docker deploy target on a runtime other than Bun), so the image installs with `npm ci` from a lockfile.
 // `--check` (part of `pnpm templates:check`) reads the committed lockfiles and fails when one is missing or no
-// longer matches its package.json and the workspace versions. It needs no network and no npm.
+// longer matches its package.json and the workspace versions, or still resolves a version its package.json overrides
+// (an `overrides` key such as `ws@>=8.0.0 <8.23.4`). It needs no network and no npm.
 //
 // The @tupik/* versions a template asks for reach npm only when the release that bumps them publishes, so the
 // lockfile is resolved against stub tarballs of the workspace packages (their package.json only: the dependency
@@ -65,6 +66,48 @@ function sameRecord(actual, expected) {
   return true;
 }
 
+/** The numeric x.y.z of a version string, or undefined when it is not one. */
+function versionParts(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(version));
+  return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
+}
+
+/**
+ * The selector of an override key written as `name@<comparators>` (e.g. `ws@>=8.0.0 <8.23.4`): the package name and
+ * a test that tells whether a version falls in the overridden range. Undefined for any other key shape.
+ */
+export function overrideSelector(key) {
+  const at = key.indexOf('@', 1);
+  if (at === -1) return undefined;
+  const name = key.slice(0, at);
+  const comparators = key.slice(at + 1).trim().split(/\s+/).map((part) => /^(>=|<=|>|<|=)?(\d+\.\d+\.\d+)$/.exec(part));
+  if (comparators.length === 0 || comparators.some((match) => match === null)) return undefined;
+  const tests = comparators.map((match) => {
+    const operator = match[1] ?? '=';
+    const bound = versionParts(match[2]);
+    return (parts) => {
+      const order = compareVersions(parts, bound);
+      if (operator === '>=') return order >= 0;
+      if (operator === '<=') return order <= 0;
+      if (operator === '>') return order > 0;
+      if (operator === '<') return order < 0;
+      return order === 0;
+    };
+  });
+  return {
+    name,
+    matches: (version) => {
+      const parts = versionParts(version);
+      return parts !== undefined && tests.every((test) => test(parts));
+    },
+  };
+}
+
 /**
  * Checks one template lockfile against its manifest and the workspace versions. Returns the problems found (empty
  * when the lockfile is valid). `lock` is the lockfile text or its parsed object; `versions` maps every workspace
@@ -107,8 +150,14 @@ export function validateLockfile(slug, manifest, lock, versions) {
       if (versions.has(name) && packages[`node_modules/${name}`] === undefined) report(`${name} is missing from the lockfile`);
     }
   }
+  const selectors = Object.keys(manifest.overrides ?? {}).map(overrideSelector).filter((selector) => selector !== undefined);
   for (const [key, entry] of Object.entries(packages)) {
     if (key === '') continue;
+    for (const selector of selectors) {
+      if (packageNameOf(key) === selector.name && selector.matches(entry.version)) {
+        report(`${key} is at ${entry.version}, which package.json overrides`);
+      }
+    }
     if (typeof entry.resolved === 'string' && entry.resolved.startsWith('file:')) report(`${key} resolves to a local file`);
     if (entry.link === true) report(`${key} is a link`);
     const name = packageNameOf(key);
@@ -195,7 +244,11 @@ function lockTemplate(slug, workspace, packed, work) {
       if (packed.has(name)) local[field][name] = `file:${packed.get(name)}`;
     }
   }
-  local.overrides = Object.fromEntries([...packed].map(([name, tarball]) => [name, `file:${tarball}`]));
+  // The template's own overrides (e.g. a patched transitive release) still apply; the stub tarballs are added on top.
+  local.overrides = {
+    ...(manifest.overrides ?? {}),
+    ...Object.fromEntries([...packed].map(([name, tarball]) => [name, `file:${tarball}`])),
+  };
   writeFileSync(join(app, 'package.json'), `${JSON.stringify(local, null, 2)}\n`);
   npm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], app);
 

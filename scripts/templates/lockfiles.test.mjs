@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { repoRoot } from './generate.mjs';
-import { LOCKED_TEMPLATES, checkLockfiles, registryTarball, validateLockfile, workspacePackages } from './lockfiles.mjs';
+import { LOCKED_TEMPLATES, checkLockfiles, overrideSelector, registryTarball, validateLockfile, workspacePackages } from './lockfiles.mjs';
+import { WS_OVERRIDE } from './overlays.mjs';
 import { TEMPLATES } from './templates.mjs';
 
 const versions = new Map([
@@ -118,6 +119,37 @@ describe('template lockfile check', () => {
     delete missing.packages['node_modules/@tupik/node'];
     assert.match(problemsOf(missing).join('\n'), /@tupik\/node is missing from the lockfile/);
     assert.match(problemsOf('{ not json').join('\n'), /not valid JSON/);
+  });
+
+  it('parses override selectors written as name@comparators, and only those', () => {
+    const ws = overrideSelector('ws@>=8.0.0 <8.23.4');
+    assert.equal(ws?.name, 'ws');
+    assert.equal(ws?.matches('8.23.1'), true);
+    assert.equal(ws?.matches('8.0.0'), true);
+    assert.equal(ws?.matches('8.23.4'), false);
+    assert.equal(ws?.matches('7.5.10'), false);
+    assert.equal(ws?.matches('not-a-version'), false);
+    assert.equal(overrideSelector('@scope/pkg@<2.0.0')?.name, '@scope/pkg');
+    assert.equal(overrideSelector('@scope/pkg@<2.0.0')?.matches('1.9.9'), true);
+    assert.equal(overrideSelector('@tupik/core'), undefined);
+    assert.equal(overrideSelector('ws@^8.0.0'), undefined);
+  });
+
+  it('refuses an entry still at a version package.json overrides, at any depth', () => {
+    const overridden = { ...manifest, overrides: { ...WS_OVERRIDE } };
+    const check = (lock) => validateLockfile('app', overridden, lock, versions);
+    const patched = validLock();
+    patched.packages['node_modules/ws'] = { version: '8.23.4', resolved: 'https://registry.npmjs.org/ws/-/ws-8.23.4.tgz', dev: true };
+    patched.packages['node_modules/legacy/node_modules/ws'] = { version: '7.5.10', dev: true };
+    assert.deepEqual(check(patched), []);
+    const top = structuredClone(patched);
+    top.packages['node_modules/ws'].version = '8.23.1';
+    assert.match(check(top).join('\n'), /node_modules\/ws is at 8\.23\.1, which package\.json overrides/);
+    const nested = structuredClone(patched);
+    nested.packages['node_modules/miniflare/node_modules/ws'] = { version: '8.23.1', dev: true };
+    assert.match(check(nested).join('\n'), /node_modules\/miniflare\/node_modules\/ws is at 8\.23\.1/);
+    // Without the override in package.json the same lockfile is not judged on ws.
+    assert.deepEqual(problemsOf(top), []);
   });
 
   it('locks every template whose Dockerfile runs npm, and only those', () => {
