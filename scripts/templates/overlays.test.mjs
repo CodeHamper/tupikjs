@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { repoRoot } from './generate.mjs';
-import { DOCKER_BASE_IMAGES, applyOverlays } from './overlays.mjs';
+import { DOCKER_BASE_IMAGES, WS_OVERRIDE, applyOverlays } from './overlays.mjs';
 import { TEMPLATES } from './templates.mjs';
 
 const PINNED = /^[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64}$/;
@@ -80,6 +80,38 @@ describe('docker overlay', () => {
       if (spec.runtime === 'bun') continue;
       assert.match(dockerfile, /^COPY package\.json package-lock\.json \.\/$/m, spec.slug);
       assert.match(dockerfile, /^RUN npm ci --no-audit --no-fund$/m, spec.slug);
+    }
+  });
+});
+
+describe('cloudflare overlay', () => {
+  const overlayPackage = (spec, extra = {}) => {
+    const files = {
+      'package.json': JSON.stringify({ name: spec.slug, scripts: { build: 'tsc' }, devDependencies: { vite: '^8.0.0' }, ...extra }),
+      '.gitignore': 'node_modules\n',
+      'README.md': '# app\n',
+      'wrangler.jsonc': '{}\n',
+    };
+    applyOverlays(files, spec);
+    return JSON.parse(files['package.json']);
+  };
+
+  it('overrides the patched ws release on a Pages site and keeps its own overrides', () => {
+    const site = { slug: 'site-app', runtime: 'node', kind: 'site', deploy: ['cloudflare'] };
+    assert.deepEqual(overlayPackage(site).overrides, { 'ws@>=8.0.0 <8.23.4': '^8.23.4' });
+    assert.deepEqual(overlayPackage(site, { overrides: { glob: '^11.0.0' } }).overrides, { glob: '^11.0.0', ...WS_OVERRIDE });
+    const api = { slug: 'api-app', runtime: 'workers', kind: 'api', deploy: ['cloudflare'] };
+    assert.equal(overlayPackage(api).overrides, undefined);
+  });
+
+  it('every committed Pages site template carries the ws override, and the Workers API template does not', () => {
+    const cloudflare = TEMPLATES.filter((spec) => spec.deploy.includes('cloudflare'));
+    const sites = cloudflare.filter((spec) => !(spec.runtime === 'workers' && spec.kind === 'api'));
+    assert.ok(sites.length >= 4);
+    for (const spec of cloudflare) {
+      const pkg = JSON.parse(readFileSync(join(repoRoot, 'templates', spec.slug, 'package.json'), 'utf8'));
+      if (sites.includes(spec)) assert.deepEqual(pkg.overrides, { ...WS_OVERRIDE }, spec.slug);
+      else assert.equal(pkg.overrides, undefined, spec.slug);
     }
   });
 });

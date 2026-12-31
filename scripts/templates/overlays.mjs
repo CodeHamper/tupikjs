@@ -156,6 +156,9 @@ export default defineConfig(({ mode }) => ({
 }));
 `;
 
+/** The npm override the Cloudflare overlay adds to the Pages site templates: ws below 8.23.4 resolves to the fix. */
+export const WS_OVERRIDE = Object.freeze({ 'ws@>=8.0.0 <8.23.4': '^8.23.4' });
+
 function cloudflareFiles(files, spec) {
   const pkg = packageOf(files);
   if (spec.runtime === 'workers' && spec.kind === 'api') {
@@ -167,6 +170,8 @@ function cloudflareFiles(files, spec) {
   pkg.scripts['build:workers'] = 'vite build --mode workers';
   pkg.scripts.deploy = 'npm run build:workers && wrangler deploy';
   pkg.devDependencies = { ...pkg.devDependencies, wrangler: '^4.0.0' };
+  // Wrangler's local runtime pins a ws release with known advisories; keep the dev toolchain's ws at the patched one.
+  pkg.overrides = { ...(pkg.overrides ?? {}), ...WS_OVERRIDE };
   setPackage(files, pkg);
   files['vite.config.ts'] = (files['vite.config.ts'] ?? '').includes('@mdx-js/rollup') ? PAGES_MDX_VITE_CONFIG : PAGES_VITE_CONFIG;
   files['wrangler.jsonc'] = `{
