@@ -400,6 +400,90 @@ const RELEASE_DEFECTS = [
   ['a quoted ref override', RELEASE_FETCH_DEPTH, `${RELEASE_FETCH_DEPTH}          'ref': main\n`],
 ];
 
+const VERSION_PR_STEP_NAME = 'name: CI and CodeQL on the version pull request';
+
+/** The step that dispatches CI and CodeQL on the "Version Packages" branch, as configuration lines (no comments). */
+const VERSION_PR_CHECKS = `${VERSION_PR_STEP_NAME}
+if: steps.changesets.outputs.has-changesets == 'true' && vars.RELEASE_APP_ID == ''
+run: |
+  if [ -z "$PR" ]; then
+    echo "changesets/action reported no pull request number" >&2
+    exit 1
+  fi
+  branch="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName --jq .headRefName)"
+  if [ -z "$branch" ]; then
+    echo "no head branch for pull request $PR" >&2
+    exit 1
+  fi
+  gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+  gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+env:
+  GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+  PR: \${{ steps.changesets.outputs.pr-number }}`;
+
+/** A run of the release job after `changesets/action`: its outputs and whether the Release App is configured. */
+const versioned = (hasChangesets, appId = '') => ({ steps: { changesets: { outputs: { 'has-changesets': hasChangesets, 'pr-number': '7' } } }, vars: { RELEASE_APP_ID: appId } });
+
+/** [scenario, context, whether the checks are dispatched]. An unset variable reads as '' in Actions. */
+const VERSION_PR_SCENARIOS = [
+  ['pending changesets and no Release App', versioned('true'), true],
+  ['pending changesets with the Release App, which already starts the pull request events', versioned('true', '123456'), false],
+  ['no pending changesets (the publish path)', versioned('false'), false],
+  ['no pending changesets with the Release App', versioned('false', '123456'), false],
+];
+
+/**
+ * Without the Release App, the "Version Packages" pull request would get no checks: the release job may dispatch workflows
+ * (actions: write) and, after `changesets/action`, dispatches ci.yml and codeql.yml on the head branch of that pull request.
+ */
+function assertVersionPrChecks(text) {
+  const job = releaseJob(text);
+  assert.ok(block(job, 'permissions:').includes('actions: write'), 'the release job grants actions: write');
+  const steps = stepsOf(job);
+  const versioning = steps.findIndex((step) => step.split('\n').includes('name: Version Packages pull request'));
+  const dispatch = steps.findIndex((step) => step.split('\n')[0] === VERSION_PR_STEP_NAME);
+  assert.notEqual(versioning, -1, 'a "Version Packages pull request" step');
+  assert.notEqual(dispatch, -1, `a step "${VERSION_PR_STEP_NAME}"`);
+  assert.ok(dispatch > versioning, 'the checks are dispatched after the "Version Packages pull request" step');
+  assert.equal(steps[dispatch], VERSION_PR_CHECKS);
+  const condition = /^if: (.+)$/m.exec(steps[dispatch])?.[1];
+  assert.ok(condition, 'the dispatch step has a condition');
+  for (const [scenario, context, runs] of VERSION_PR_SCENARIOS) assert.equal(evaluate(condition, context), runs, scenario);
+}
+
+/** Both workflows the release job dispatches accept workflow_dispatch. */
+function assertDispatchable(text) {
+  assert.ok(keysOf(block(settings(text), 'on:')).includes('workflow_dispatch'), 'workflow_dispatch among the triggers');
+}
+
+const VERSION_PR_STEP = /\n( {6}# A pull request pushed with GITHUB_TOKEN[\s\S]*?\n {10}PR: .*\n)/;
+const VERSION_PR_GUARD = "steps.changesets.outputs.has-changesets == 'true' && vars.RELEASE_APP_ID == ''";
+
+/** Edits that would leave the version pull request without checks: [what, edit of release.yml]. */
+const VERSION_PR_DEFECTS = [
+  ['no actions: write', (text) => text.replace('      actions: write\n', '')],
+  ['actions: read', (text) => text.replace('      actions: write\n', '      actions: read\n')],
+  ['no condition', (text) => text.replace(`        if: ${VERSION_PR_GUARD}\n`, '')],
+  ['no has-changesets guard', (text) => text.replace(VERSION_PR_GUARD, "vars.RELEASE_APP_ID == ''")],
+  ['no Release App guard', (text) => text.replace(VERSION_PR_GUARD, "steps.changesets.outputs.has-changesets == 'true'")],
+  ['an inverted Release App guard', (text) => text.replace("&& vars.RELEASE_APP_ID == ''", "&& vars.RELEASE_APP_ID != ''")],
+  ['guards joined with ||', (text) => text.replace("== 'true' && vars.RELEASE_APP_ID", "== 'true' || vars.RELEASE_APP_ID")],
+  ['the dispatch before the version pull request', (text) => {
+    const step = VERSION_PR_STEP.exec(text)?.[1] ?? '';
+    return text.replace(step, '').replace('      - name: Version Packages pull request\n', () => `${step}      - name: Version Packages pull request\n`);
+  }],
+  ['no dispatch step', (text) => text.replace(VERSION_PR_STEP, '\n')],
+  ['no CI dispatch', (text) => text.replace('          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"\n', '')],
+  ['no CodeQL dispatch', (text) => text.replace('          gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"\n', '')],
+  ['a dispatch on main', (text) => text.replace('codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"', 'codeql.yml --repo "$GITHUB_REPOSITORY" --ref main')],
+  ['a dispatch that ignores a failure', (text) => text.replace('--ref "$branch"\n', '--ref "$branch" || true\n')],
+  ['no check of the head branch', (text) => text.replace('          if [ -z "$branch" ]; then\n            echo "no head branch for pull request $PR" >&2\n            exit 1\n          fi\n', '')],
+  ['a head branch read from another field', (text) => text.replace('--json headRefName --jq .headRefName', '--json baseRefName --jq .baseRefName')],
+  ['another pull request number', (text) => text.replace('PR: ${{ steps.changesets.outputs.pr-number }}', "PR: '1'")],
+  ['no token for gh', (text) => text.replace('          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n          PR:', '          PR:')],
+  ['continue-on-error on the dispatch', (text) => text.replace(`        if: ${VERSION_PR_GUARD}\n`, `        if: ${VERSION_PR_GUARD}\n        continue-on-error: true\n`)],
+];
+
 describe('release.yml', () => {
   const release = workflows.find(([name]) => name === 'release.yml')[1];
 
@@ -424,6 +508,41 @@ describe('release.yml', () => {
     assert.equal(evaluate("github.sha == 'B" + 'b'.repeat(39) + "'", ciFinished({})), true, 'case-insensitive strings');
     assert.equal(evaluate("github.missing.path == ''", ciFinished({})), false);
   });
+
+  it('dispatches CI and CodeQL on the version pull request branch when no Release App opens it', () => assertVersionPrChecks(release));
+
+  for (const [scenario, context, runs] of VERSION_PR_SCENARIOS) {
+    it(`${runs ? 'dispatches' : 'does not dispatch'} the version pull request checks for ${scenario}`, () => {
+      const condition = /^if: (.+)$/m.exec(VERSION_PR_CHECKS)?.[1];
+      assert.equal(evaluate(condition, context), runs);
+    });
+  }
+
+  it('the version pull request checks may gain and lose comments', () => {
+    const bare = release.replace(/^ *#.*\n/gm, '');
+    assert.notEqual(bare, release);
+    assertVersionPrChecks(bare);
+  });
+
+  for (const [defect, plant] of VERSION_PR_DEFECTS) {
+    it(`is refused with ${defect}`, () => {
+      const planted = plant(release);
+      assert.notEqual(planted, release, 'the defect was not planted: update its row');
+      assert.throws(() => assertVersionPrChecks(planted), assert.AssertionError);
+    });
+  }
+
+  for (const name of ['ci.yml', 'codeql.yml']) {
+    const text = workflows.find(([file]) => file === name)[1];
+
+    it(`${name}, dispatched on the version pull request, accepts workflow_dispatch`, () => assertDispatchable(text));
+
+    it(`${name} is refused without workflow_dispatch`, () => {
+      const planted = text.replace(/^ {2}workflow_dispatch:\n/m, '');
+      assert.notEqual(planted, text, 'the defect was not planted: update its row');
+      assert.throws(() => assertDispatchable(planted), assert.AssertionError);
+    });
+  }
 });
 
 describe('drop-empty-changesets.mjs', () => {
