@@ -2,7 +2,8 @@ name: Release
 on:
   # Runs only when the CI workflow finished on main: a release waits for the whole CI gate (lint, typecheck,
   # build, coverage, llms, site, contract, bench, types, examples) to be green on the same commit, instead of a
-  # copy of some of those checks here. A failed or cancelled CI run releases nothing.
+  # copy of some of those checks here. A failed or cancelled CI run releases nothing, and neither does a CI run for
+  # a commit that is no longer the tip of main (the job `if` below): the CI run of the newer commit releases it.
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -22,12 +23,13 @@ jobs:
   release:
     name: release
     # Trusted Publishing only trusts the canonical repository (forks have no npm configuration), and only
-    # main publishes: a manual run (workflow_dispatch) from another branch must not reach npm.
+    # main publishes: a manual run (workflow_dispatch) from another branch must not reach npm. A workflow_run
+    # releases only when the commit CI was green on is still github.sha, the tip of main when this run was created.
     if: >-
       github.repository == 'CodeHamper/tupikjs' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
         (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
-          github.event.workflow_run.head_branch == 'main'))
+          github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -42,8 +44,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          # No ref override: the checkout is github.sha, the tip of the default branch (main), for both the
-          # workflow_run trigger and a manual run. Code from the triggering run is never checked out.
+          # No ref override: the checkout is github.sha. For workflow_run, the job `if` requires head_sha == github.sha,
+          # so github.sha is exactly the commit CI was green on; code from the triggering run is never checked out.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.34.9

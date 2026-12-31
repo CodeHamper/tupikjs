@@ -283,6 +283,149 @@ describe('workflows', () => {
   });
 });
 
+/**
+ * Evaluates the part of the GitHub Actions expression syntax the release condition uses: context paths, string literals,
+ * `==`, `!=`, `!`, `&&`, `||` and parentheses. Anything else (a function call, a number) throws, so a condition that
+ * leaves this subset is refused instead of guessed. Strings compare case-insensitively, as in Actions; a missing path is null.
+ */
+function evaluate(expression, context) {
+  const tokens = expression.match(/'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
+  let position = 0;
+  const peek = () => tokens[position];
+  const take = (expected) => {
+    const token = tokens[position++];
+    if (expected !== undefined && token !== expected) throw new Error(`expected ${expected}, found ${token}`);
+    return token;
+  };
+  const lookup = (path) => path.split('.').reduce((value, key) => (value !== null && typeof value === 'object' && key in value ? value[key] : null), context);
+  const equal = (left, right) => (typeof left === 'string' && typeof right === 'string' ? left.toLowerCase() === right.toLowerCase() : left === right);
+  const truthy = (value) => value !== null && value !== false && value !== '';
+  function primary() {
+    const token = take();
+    if (token === '(') {
+      const value = or();
+      take(')');
+      return value;
+    }
+    if (token === '!') return !truthy(primary());
+    if (token?.startsWith("'")) return token.slice(1, -1).replaceAll("''", "'");
+    if (token !== undefined && /^[A-Za-z_][\w.-]*$/.test(token) && peek() !== '(') return lookup(token);
+    throw new Error(`unsupported token ${token}`);
+  }
+  function comparison() {
+    const left = primary();
+    if (peek() === '==' || peek() === '!=') {
+      const negate = take() === '!=';
+      return equal(left, primary()) !== negate;
+    }
+    return left;
+  }
+  function and() {
+    let value = comparison();
+    while (peek() === '&&') {
+      take();
+      const right = comparison();
+      value = truthy(value) ? right : value;
+    }
+    return value;
+  }
+  function or() {
+    let value = and();
+    while (peek() === '||') {
+      take();
+      const right = and();
+      value = truthy(value) ? value : right;
+    }
+    return value;
+  }
+  const value = or();
+  if (position !== tokens.length) throw new Error(`unexpected ${peek()}`);
+  return truthy(value);
+}
+
+/** The `release` job of release.yml, as configuration lines. */
+const releaseJob = (text) => block(block(settings(text), 'jobs:'), 'release:');
+
+/** The `if:` of the release job, folded into one line as `>-` does. */
+const releaseCondition = (text) => block(releaseJob(text), 'if: >-').join(' ');
+
+const OLD_COMMIT = 'a'.repeat(40);
+const MAIN_TIP = 'b'.repeat(40);
+
+/** A run of release.yml: the github context of each trigger. */
+const ciFinished = (workflowRun, sha = MAIN_TIP) => ({
+  github: {
+    repository: 'CodeHamper/tupikjs',
+    ref: 'refs/heads/main',
+    sha,
+    event_name: 'workflow_run',
+    event: { workflow_run: { conclusion: 'success', event: 'push', head_branch: 'main', head_sha: sha, ...workflowRun } },
+  },
+});
+const dispatched = (ref = 'refs/heads/main') => ({ github: { repository: 'CodeHamper/tupikjs', ref, sha: MAIN_TIP, event_name: 'workflow_dispatch', event: {} } });
+
+/** [scenario, context, whether the release job runs]. */
+const RELEASE_SCENARIOS = [
+  ['green CI for an older commit while main is already at a newer one', ciFinished({ head_sha: OLD_COMMIT }), false],
+  ['green CI for the commit that is the tip of main', ciFinished({}), true],
+  ['a manual run from main', dispatched(), true],
+  ['a manual run from another branch', dispatched('refs/heads/dev'), false],
+  ['a failed CI run for the tip of main', ciFinished({ conclusion: 'failure' }), false],
+  ['a cancelled CI run for the tip of main', ciFinished({ conclusion: 'cancelled' }), false],
+  ['green CI of a pull request', ciFinished({ event: 'pull_request' }), false],
+  ['green CI of another branch', ciFinished({ head_branch: 'dev' }), false],
+];
+
+/** The release runs only on the commit its green CI ran on, and the checkout keeps the default github.sha. */
+function assertReleaseGuard(text) {
+  const condition = releaseCondition(text);
+  for (const [scenario, context, runs] of RELEASE_SCENARIOS) assert.equal(evaluate(condition, context), runs, scenario);
+  const checkout = stepsOf(releaseJob(text)).map(actionOf).find(({ action }) => action === 'actions/checkout');
+  assert.ok(checkout, 'a checkout step');
+  assert.doesNotMatch(checkout.inputs, /^\s*['"]?ref['"]?\s*:/m, 'no ref override on the checkout');
+}
+
+const HEAD_SHA_GUARD = ' && github.event.workflow_run.head_sha == github.sha';
+const RELEASE_FETCH_DEPTH = '          fetch-depth: 0\n';
+
+/** Edits that would release a commit CI was not green on: [what, text to replace, replacement]. */
+const RELEASE_DEFECTS = [
+  ['no head_sha guard', HEAD_SHA_GUARD, ''],
+  ['an inverted head_sha guard', 'head_sha == github.sha', 'head_sha != github.sha'],
+  ['a guard on another commit', 'head_sha == github.sha', "head_sha == 'main'"],
+  ['a guard that accepts any commit', HEAD_SHA_GUARD, ' && (github.event.workflow_run.head_sha == github.sha || github.sha != \'\')'],
+  ['no manual run', "github.event_name == 'workflow_dispatch' ||", "github.event_name == 'never' ||"],
+  ['a checkout of the triggering commit', RELEASE_FETCH_DEPTH, `${RELEASE_FETCH_DEPTH}          ref: \${{ github.event.workflow_run.head_sha || github.sha }}\n`],
+  ['a checkout of main by name', RELEASE_FETCH_DEPTH, `${RELEASE_FETCH_DEPTH}          ref: main\n`],
+  ['a quoted ref override', RELEASE_FETCH_DEPTH, `${RELEASE_FETCH_DEPTH}          'ref': main\n`],
+];
+
+describe('release.yml', () => {
+  const release = workflows.find(([name]) => name === 'release.yml')[1];
+
+  it('releases only the commit its green CI ran on, from a checkout without a ref override', () => assertReleaseGuard(release));
+
+  for (const [scenario, context, runs] of RELEASE_SCENARIOS) {
+    it(`${runs ? 'runs' : 'skips'} for ${scenario}`, () => assert.equal(evaluate(releaseCondition(release), context), runs));
+  }
+
+  for (const [defect, from, to] of RELEASE_DEFECTS) {
+    it(`is refused with ${defect}`, () => {
+      const planted = release.replace(from, () => to);
+      assert.notEqual(planted, release, 'the defect was not planted: update its row');
+      assert.throws(() => assertReleaseGuard(planted), assert.AssertionError);
+    });
+  }
+
+  it('the condition evaluator refuses what it does not understand', () => {
+    assert.throws(() => evaluate("always() || github.sha == 'x'", ciFinished({})), /unsupported token/);
+    assert.throws(() => evaluate('github.sha == 1', ciFinished({})), /unsupported token/);
+    assert.throws(() => evaluate("(github.sha == 'x'", ciFinished({})), /expected \)/);
+    assert.equal(evaluate("github.sha == 'B" + 'b'.repeat(39) + "'", ciFinished({})), true, 'case-insensitive strings');
+    assert.equal(evaluate("github.missing.path == ''", ciFinished({})), false);
+  });
+});
+
 describe('drop-empty-changesets.mjs', () => {
   const script = new URL('drop-empty-changesets.mjs', import.meta.url).pathname;
   const dirs = [];
