@@ -201,8 +201,8 @@ describe('@tupik/ui build', () => {
 });
 
 describe('esc (class name in a CSS selector)', () => {
-  // The previous form, for every name without a backslash: the output must stay byte-identical.
-  const previous = (s) => s.replace(/([.:/%])/g, '\\$1');
+  // The previous form plus the backslash, which no name below has: the output must stay byte-identical.
+  const previous = (s) => s.replace(/([.:/%\\])/g, '\\$1');
 
   it('matches the previous escaping on every generated utility class and on edge cases', () => {
     const names = [...out.utilityClasses, ...out.componentClasses, '', 'w-1/2', 'md:hover:p-0.5', 'w-50%', 'a:b.c/d%e', '<x>', '"q"', 'line\nbreak', 'ação'];
