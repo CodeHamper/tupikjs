@@ -1,6 +1,6 @@
 {
   "name": "@tupik/pages",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "description": "Pages on Tupik: file routes, Preact SSR and islands, with every loader behind access and data classes.",
   "license": "MIT",
   "publishConfig": {

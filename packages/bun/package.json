@@ -1,6 +1,6 @@
 {
   "name": "@tupik/bun",
-  "version": "1.25.3",
+  "version": "1.25.4",
   "description": "Bun adapter for Tupik: serve a Tupik app with Bun.serve.",
   "license": "MIT",
   "keywords": [
