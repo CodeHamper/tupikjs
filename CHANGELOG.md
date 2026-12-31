@@ -10,20 +10,130 @@ Each line moves together inside itself, not across lines:
 
 | Line | Packages | Current version | Changelog |
 | --- | --- | --- | --- |
-| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.24.4 | `packages/<name>/CHANGELOG.md` |
-| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.10.0 | `packages/ui*/CHANGELOG.md` |
-| Pages, 0.x | `@tupik/pages` | 0.18.1 | `packages/pages/CHANGELOG.md` |
-| UI Native, 0.x | `@tupik/ui-native` | 0.2.2 | `packages/ui-native/CHANGELOG.md` |
-| UI React, 0.x | `@tupik/ui-react` | 0.1.2 | `packages/ui-react/CHANGELOG.md` |
+| Core, 1.x (semver since 1.0.0) | `@tupik/core`, `@tupik/schema`, `@tupik/node`, `@tupik/edge`, `@tupik/bun`, `@tupik/client`, `@tupik/openapi`, `@tupik/infra`, `@tupik/middleware`, `@tupik/testing`, `create-tupik`, `@tupik/env`, `@tupik/hono`, `@tupik/lint`, `@tupik/mcp`, `@tupik/password`, `@tupik/uws` | 1.25.5 | `packages/<name>/CHANGELOG.md` |
+| UI, 0.x | `@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks` | 0.14.1 | `packages/ui*/CHANGELOG.md` |
+| Pages, 0.x | `@tupik/pages` | 0.20.2 | `packages/pages/CHANGELOG.md` |
+| UI Native, 0.x | `@tupik/ui-native` | 0.2.4 | `packages/ui-native/CHANGELOG.md` |
+| UI React, 0.x | `@tupik/ui-react` | 0.2.3 | `packages/ui-react/CHANGELOG.md` |
 | Postgres, 0.x | `@tupik/postgres` | 0.3.1 | `packages/postgres/CHANGELOG.md` |
 | Redis, 0.x | `@tupik/redis` | 0.2.1 | `packages/redis/CHANGELOG.md` |
 | Mobile, 0.x | `@tupik/mobile` | 0.2.2 | `packages/mobile/CHANGELOG.md` |
-| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.2 | `packages/mobile-updates/CHANGELOG.md` |
+| Mobile Updates, 0.x | `@tupik/mobile-updates` | 0.1.3 | `packages/mobile-updates/CHANGELOG.md` |
 
 The sections below list the release trains of the core line, newest first. A train is the set of versions bumped by
 one "Version Packages" pull request; the date is the day that pull request merged. A package with no entry under a
 train has no change in it; packages that only had a dependency bump are not listed. The 0.x lines release on their
 own schedules; see "Other version lines (0.x)" at the end for where their contents and dates live.
+
+## 1.25.5 (2026-12-31)
+
+- `create-tupik`: the published package now ships the dependency ranges of the current web and mobile starters
+  (`@tupik/pages` `^0.20.2`, the `@tupik/ui` packages `^0.14.1`, `@tupik/mobile` `^0.2.2` and `@tupik/ui-native`
+  `^0.2.4`).
+
+## 1.25.4 (2026-12-30)
+
+- `@tupik/testing`: two regular expressions flagged by static analysis are now linear scans: `highlight` finds the `(`
+  of a function call by skipping whitespace with a character loop, and `expectFormErrors` drops comments, `script`,
+  `style` and `template` elements and tags with index scans, so markup with many unclosed openers is read in linear
+  time. The output is unchanged for every input.
+
+## 1.25.3 (2026-12-30)
+
+- `@tupik/lint`: leading and trailing slashes are trimmed with linear index scans instead of regular expressions, so a
+  lint directory pattern and other inputs with long runs of slashes are trimmed in linear time. Security hardening
+  flagged by static analysis; no behavior change.
+- `@tupik/openapi`: leading and trailing slashes are trimmed with linear index scans instead of regular expressions,
+  so inputs with long runs of slashes are trimmed in linear time. Security hardening flagged by static analysis; no
+  behavior change.
+- `@tupik/testing`: leading and trailing slashes are trimmed with linear index scans instead of regular expressions,
+  so inputs with long runs of slashes (such as the test app `baseUrl`) are trimmed in linear time. Security hardening
+  flagged by static analysis; no behavior change.
+
+## 1.25.2 (2026-12-30)
+
+- `@tupik/middleware`: docs note on how the default Content-Security-Policy of `helmet()` meets `@tupik/pages`: the
+  README and the helmet docs page show a `contentSecurityPolicy` that adds `INLINE_STYLE_HASHES` to `style-src`,
+  explain `prefetchRules: 'header'` or `'inline-speculation-rules'` for the speculation rules and the hashes that
+  `consentGate()` and inline `head.scripts` need, and note that `createPages` validates only the CSP in its own
+  `headers` option. No runtime change.
+
+## 1.25.1 (2026-12-30)
+
+- `@tupik/core`: `ctx.json(undefined)` (and any value `JSON.stringify` leaves undefined, such as a symbol or a
+  function) sends an empty body with `content-type: application/json; charset=utf-8` through the same path as other
+  JSON bodies, instead of a response without a content type. 204, 205 and 304 still carry no body and no content type.
+
+## 1.25.0 (2026-12-29)
+
+- `@tupik/client`: `retry.onRetry`, an observer called before each scheduled retry (never after the final attempt)
+  with the 1-based `attempt`, the `delayMs` wait and the response `status` or the network `error`. An error it throws
+  or a promise it rejects is ignored; without it the retry behavior is unchanged.
+- `@tupik/mcp`: `createMcpServer({ toolsPageSize })` pages `tools/list` with an opaque `nextCursor` that the client
+  sends back as `params.cursor`; a cursor the server did not hand out is an `invalidParams` (`-32602`) error, and a
+  non-positive or non-integer value throws `RangeError`. Without the option every tool comes in one result, as before.
+
+## 1.24.12 (2026-12-29)
+
+- `@tupik/middleware`: `idempotency()` no longer buffers a whole response to check it against `maxBytes`: the stored
+  copy is read in chunks and reading stops once it passes `maxBytes` (or is skipped when `content-length` is already
+  larger), the key is released and the client still gets the whole body. If the body fails while being read, the key
+  is released and the error propagates, so a retry runs the handler again instead of answering `409`.
+- `@tupik/node`: the cache of known `Host` values evicts only its oldest entry when full instead of clearing all
+  entries at once; it stays bounded at 64 entries.
+- `@tupik/password`: the documentation notes that the default `maxMemoryCost` (256 MiB) is above a Worker's 128 MB,
+  so pass a lower ceiling such as `{ maxMemoryCost: 65536 }` when verifying hashes you do not control. Defaults are
+  unchanged.
+
+## 1.24.11 (2026-12-29)
+
+- `@tupik/core`: a driver's `RequestLike` with an absolute URL whose path holds a `\` (`http://h/files/x\..\b`) is
+  resolved as `Request.url` resolves it before matching, so a wildcard no longer receives `x\..\b`; `%2F`, `%5C` and
+  `%00` stay encoded in parameters. `decodeParam` is deprecated (the router does not use it) but still exported.
+- `@tupik/middleware`: the `RateLimitStore` contract states that `increment` must be one atomic step in a store shared
+  by several processes (concurrent hits each get a different count and the same `resetAt`); the JSDoc, the README and
+  the docs page say which backend primitives fit and point to `rateLimitStoreContract` of `@tupik/testing`.
+- `@tupik/openapi`: `generateOpenApiDocument` throws when `securitySchemes` has several entries, no `securityScheme`
+  is set, the document has no `security` and a route takes its security from `access`, instead of documenting that
+  route as anonymous. A public route (`auth: 'none'`) always gets `security: []`, even when a custom `routeSecurity`
+  returns a requirement, and `snapshotContract` records security by the same rule.
+
+## 1.24.10 (2026-12-29)
+
+- `@tupik/core`: `ctx.json`, `ctx.text`, `ctx.html` and `ctx.stream` after `ctx.status(204)`, `205` or `304` answer
+  that status with no body and no `content-type` of their own (keeping the headers set with `ctx.header`) instead of
+  ending in a 500, and a stream passed with such a status is cancelled. A request URL whose path still holds `.` or
+  `..` segments (`%2E` included) is resolved as `Request.url` resolves it before matching. The docs state which routes
+  get the early 401 of `accessFirst` and that a refused `ctx.redirect` target never sets `Location`.
+
+## 1.24.9 (2026-12-29)
+
+- `@tupik/core`: route matching treats percent-escapes of unreserved characters (`A-Z a-z 0-9 - . _ ~`) as the literal
+  character: `GET /res%75mo` matches `/resumo` in static segments and params, and `fetch`, `matches` and the `Allow`
+  header of 405/OPTIONS see the same path. Every other escape stays encoded (`%2F` never becomes a segment boundary)
+  and paths without `%` are handled exactly as before.
+
+## 1.24.8 (2026-12-29)
+
+- `create-tupik`: the published package now ships the dependency ranges of the current web starter (`@tupik/pages`
+  `^0.19.0`, the `@tupik/ui` packages `^0.13.0`).
+
+## 1.24.7 (2026-12-29)
+
+- `@tupik/middleware`: IPv6 zone identifiers are stripped at the first `%` with a linear scan instead of a
+  backtracking regular expression, so long hostile header values cannot stall parsing; the zone is everything from the
+  first `%` to the end of the value, line breaks included.
+- `@tupik/openapi`: backslashes are escaped before pipes in the Markdown table cells of the personal data map, so
+  values containing `\` or `\|` keep their columns aligned.
+
+## 1.24.6 (2026-12-29)
+
+- `@tupik/core`: the request path is logged as a separate argument to `console.error`, so a pathname containing printf
+  specifiers (`%d`, `%c`, `%s`, `%o`) can no longer corrupt or drop the error message and stack.
+
+## 1.24.5 (2026-12-29)
+
+- `create-tupik`: the starter templates' dependency ranges are refreshed for the current UI release.
 
 ## 1.24.4 (2026-12-28)
 
@@ -423,13 +533,13 @@ pnpm add @tupik/core @tupik/node
 The 0.x lines move on their own release trains. The contents of each version are in the package changelogs
 (`packages/*/CHANGELOG.md`); the release dates are in the GitHub releases and Git tags:
 
-- `@tupik/pages` (0.18.1): `packages/pages/CHANGELOG.md`
+- `@tupik/pages` (0.20.2): `packages/pages/CHANGELOG.md`
 - Tupik UI (`@tupik/ui`, `@tupik/ui-motion`, `@tupik/ui-charts`, `@tupik/ui-icons`, `@tupik/ui-blocks`, lockstep at
-  0.10.0): `packages/ui/CHANGELOG.md`, `packages/ui-motion/CHANGELOG.md`, `packages/ui-charts/CHANGELOG.md`,
+  0.14.1): `packages/ui/CHANGELOG.md`, `packages/ui-motion/CHANGELOG.md`, `packages/ui-charts/CHANGELOG.md`,
   `packages/ui-icons/CHANGELOG.md`, `packages/ui-blocks/CHANGELOG.md`
-- `@tupik/ui-native` (0.2.2): `packages/ui-native/CHANGELOG.md`
-- `@tupik/ui-react` (0.1.2): `packages/ui-react/CHANGELOG.md`
+- `@tupik/ui-native` (0.2.4): `packages/ui-native/CHANGELOG.md`
+- `@tupik/ui-react` (0.2.3): `packages/ui-react/CHANGELOG.md`
 - `@tupik/postgres` (0.3.1): `packages/postgres/CHANGELOG.md`
 - `@tupik/redis` (0.2.1): `packages/redis/CHANGELOG.md`
 - `@tupik/mobile` (0.2.2): `packages/mobile/CHANGELOG.md`
-- `@tupik/mobile-updates` (0.1.2): `packages/mobile-updates/CHANGELOG.md`
+- `@tupik/mobile-updates` (0.1.3): `packages/mobile-updates/CHANGELOG.md`
