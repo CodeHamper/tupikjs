@@ -193,11 +193,12 @@ jobs:
       # The packages and the site typecheck against the dist d.ts of the other packages.
       - run: pnpm exec turbo run build --filter="./packages/*"
       # Outside the workspace: a second `typescript` in it would compete for the `tsc` command.
-      - run: npm install --prefix "$RUNNER_TEMP/ts-native" --no-audit --no-fund typescript@7.1.2
+      # .github/ts-native/package-lock.json pins the exact version and its integrity hash.
+      - run: npm ci --prefix .github/ts-native --no-audit --no-fund
       - name: Comparison self-test
         run: pnpm test:typecheck-native
       - name: Compare the diagnostics of the two compilers
-        run: node scripts/typecheck-native.mjs "$RUNNER_TEMP/ts-native/node_modules/typescript/bin/tsc"
+        run: node scripts/typecheck-native.mjs .github/ts-native/node_modules/typescript/bin/tsc
 
   contract:
     # Route contract: tupik-contract --fail-on-breaking --fail-on-weakening against contract/baseline.json.
@@ -288,7 +289,9 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - name: Install Bun
-        run: npm install -g bun@1.4.5 && bun --version
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@tupik/postgres...
       - name: Stores and transactions on pg and postgres
@@ -331,7 +334,9 @@ jobs:
           node-version: 22
           cache: 'pnpm'
       - name: Install Bun
-        run: npm install -g bun@1.4.5 && bun --version
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build --filter=@tupik/redis...
       - name: Stores on ioredis and node-redis
@@ -489,10 +494,12 @@ jobs:
         with:
           node-version: 22
           cache: 'pnpm'
-      # Bun from its npm package at an exact version, the one @types/bun of the template follows.
+      # Bun at an exact version, the one @types/bun of the template follows.
       - name: Install Bun
         if: matrix.runtime == 'bun'
-        run: npm install -g bun@1.4.5 && bun --version
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       - name: Smoke script self-test
         run: node --test scripts/templates/smoke.test.mjs
       - run: pnpm install --frozen-lockfile

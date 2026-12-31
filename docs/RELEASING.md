@@ -160,8 +160,9 @@ Flow: **Version Packages pull request** (changesets/action).
 
 Why not `changeset publish`: in a pnpm workspace it runs `pnpm publish`, and pnpm (10.x, pinned in
 `packageManager`) does not support Trusted Publishing. Trusted Publishing needs npm CLI 11.5.1+ on Node 22.14+;
-the release job runs Node 24 and installs `npm@^11.5.1`. It works only on GitHub-hosted runners, and
-`repository.url` of every `package.json` must be exactly `https://github.com/CodeHamper/tupikjs.git` (it is).
+the release job runs Node 24 and checks that its bundled npm is 11.5.1 or later (nothing is installed). It works only
+on GitHub-hosted runners, and `repository.url` of every `package.json` must be exactly
+`https://github.com/CodeHamper/tupikjs.git` (it is).
 
 Optional local dry run of the artifacts before merging the version pull request (no registry access needed):
 
@@ -300,6 +301,11 @@ GitHub Actions in `.github/workflows/` are pinned by full commit SHA, with the r
 (`uses: actions/checkout@<sha> # v7.0.1`). Dependabot proposes the new SHA and keeps the comment; review the
 release notes of the new version before merging, since the release job holds `id-token: write`. Do not pin to
 a moving tag such as `@v7`.
+
+Tools the workflows install are pinned too: Bun through `oven-sh/setup-bun` with an exact `bun-version`, and the
+native TypeScript compiler of the `types-native` job through `.github/ts-native/package-lock.json` (`npm ci`, outside
+the pnpm workspace). To move that compiler, change the exact version in `.github/ts-native/package.json` and run
+`npm install --package-lock-only --ignore-scripts --prefix .github/ts-native`.
 
 ## Artifacts
 

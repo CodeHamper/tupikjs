@@ -1,0 +1,8 @@
+{
+  "name": "tupik-ts-native",
+  "private": true,
+  "description": "The native TypeScript compiler for the types-native CI job, kept outside the pnpm workspace.",
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
